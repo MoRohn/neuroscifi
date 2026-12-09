@@ -9354,3 +9354,506 @@ on a live individual are not run until calendar time has passed with sleep on.
 
 The protocol is a document and a thresholds file; a change to either after a run is a new version with a new
 ledger line, never an edit in place.
+
+# ADR-114 Neuro in every activity scene: the creature uses its object; the 22 px indicator keeps the object alone. R
+
+Status: accepted, except item 5: not approved, to be shown to the owner. 2026-12-08, round six 2026-12-09, on branch
+`living` (package L1); the owner's decision. Detail: `docs/presence/CHARACTER.md`.
+
+## Context
+
+Nine of the twelve activity scenes (listening, ideation, construction, achievement, execution, discovery,
+experiment, exploration, growth) drew the object of the reference grid alone: headphones, a bulb, cubes, a
+mountain, gears, a rocket, a flask, a map, a seedling. Reading, computing and researching already drew the entity
+with its object. The entity is the hero of every interaction view, so in nine scenes there was no hero.
+
+## Decision
+
+The owner, verbatim: "The nine object-only drawings are redrawn as Neuro using the object (wearing the headphones, on
+the summit by the flag). The objects from your reference grid stay; the tiny 28 px indicator keeps today's drawing."
+
+1. **One creature.** All twelve scenes draw the same seated creature (`canonical.creature`, body radius 19.5, the
+   seated eye pair) on the same ground line, using the reference object: it wears, carries or holds it, or turns
+   toward it and looks at it. The object is today's drawing, made smaller by a similarity (`copyAt`). The 23
+   names, the 14 slots and one accent colour per scene stay; each object fits five ink marks and three accent
+   marks, and `m5` and `a3` stay free for the condition marks.
+2. **Roles.** Each composition names the role of each mark (`roles`: held, standing, spark), and `held` lists what is
+   worn or carried. The motion engine reads them in place of its old guess from the slot name. A held mark moves
+   exactly with the body.
+3. **Sizes.** The full and compact sizes show the creature, from one drawing per scene. At 40 px the clear gap
+   between the eyes is at least 1 px (1.21 px, 3.4 units), and the creature's area is at least 0.62 of the solo
+   figure (0.67 by scale).
+4. **The indicator keeps today's drawing.** At the indicator size (<= 28 px; Pocket's navigation draws 22 px) a
+   scene draws the object marks it names (`indicator`), no creature. Pocket's indicator is a second renderer on the
+   compact header figure; it keeps those marks whatever size the figure is (`renderer.keeping`) and draws them at
+   1 / `indicatorScale` (`renderer.zoom`), so the object has today's size and stroke weight. Measured once on
+   2026-12-08 against today's renderer: six of the nine are today's picture within 0.22 px at 22 px; execution's
+   gear differs by up to 0.45 px (an object slot has 28 points where the body slot had 72); experiment's liquid is
+   smaller than today's by up to 2.7 px, because in the scene it must stay clear of the flask's stroke.
+5. **Not approved, to be shown to the owner** (round six, 2026-12-09; the picks are provisional until the owner has
+   seen them; the owner's sheet is `.omc/handoffs/living/l1/owner-choices-*.png`, the kept drawings
+   `tests/presence/variants.mjs`, test data only, never shipped):
+   - **Five indicators differ from today's** (measured at 22 px against today's renderer; the other seven equal
+     today's within 0.45 px, construction among them again, as it draws today's two cubes below the one being
+     added): reading, computing and researching (today the same bare figure for all three; now the book, the laptop
+     and the telescope); growth (both leaves of the seedling; today's one leaf read as a joystick); experiment (its
+     liquid smaller than today's by up to 2.7 px, because in the scene it must stay clear of the flask's stroke).
+     The owner may restore today's (`.omc/handoffs/living/l1/indicator-*.png`).
+   - **The achievement seat.** The owner's example puts Neuro "on the summit by the flag". Drawn there in the first
+     rounds, the creature was taller than the mountain and the seat read as an arm hugging it, so it ships sitting at
+     the foot of the mountain, looking up at the flag. A drawing on the summit (a flat-topped peak) and one with the
+     flag planted beside it are kept.
+   - **The rocket for discovery.** Four cold readers read every rocket drawn as a launch, none as a discovery. It
+     ships with the rocket, the owner's reference object; a drawing without a rocket (a shining find on the ground)
+     is kept.
+   - **Computing: the laptop against the monitor.** It ships with today's laptop and a blinking cursor; a reader
+     found a screen with code brackets clearer at 40 px; it is kept.
+   - **The eyes toward the object.** In every activity scene the eyes sit toward the object (`TOWARD`, 0.35 of the
+     body's radius to the right; in ideation up toward the bulb) instead of centred. Shown to the owner with the
+     sheet (`gaze-pairs-light.png`); not approved.
+   - **An offered improvement: the achievement indicator with its flag.** Today's indicator and the shipped one drop
+     the flag, and what is left reads as a tent or a mast at 22 px (three readers). The shipped indicator stays
+     today's; a kept variant keeps a flag a third larger.
+
+6. **Focus.** Each activity scene names the object its creature attends to; the planner passes it to the scene as
+   a point in scene units (`scene.focus`), data only, for the behaviour layer to turn the eyes toward.
+
+## Rejected
+
+- **The creature at the indicator size too.** At 22 px the creature and its object together are a few pixels each:
+  the indicator would show one blob for all twelve activities.
+- **A smaller creature beside a full-size object.** Below 0.62 of the solo size the two eyes close into one mark at
+  40 px; the character would not read as the same one.
+- **Redrawing the system and entity states** (responding, waiting, error and the others). Not asked; they are the
+  creature already.
+- **The object in front of the creature, over its face.** Strokes are not filled, so a mark across the body would be
+  read as a feature of it. Objects touch or cross the outline only at its edge (a cup on the ear, the map against
+  the side); nothing lies inside the outline near the eyes, and the check holds this.
+- **A compact drawing of its own for construction.** Tried in the first round: the header figure is compact, so
+  Pocket's indicator showed the compact drawing's cubes, not today's. One drawing per scene; the carried cube moved
+  from the head to the side, which also keeps it clear of the eyes.
+- **A ledge on the mountain for achievement.** Tried in the second round: the stroke from the creature's belly to the
+  slope read as an arm, and the mountain was smaller than the creature. The creature has no arms; only what it wears
+  or carries touches its outline.
+- **A lean toward the object.** Tilts of 3 to 12° were drawn in the first two rounds; no reader saw them at 112 px.
+  The creature sits upright, and its eyes carry the attention.
+- **The creature on the right in discovery, with smoke on the ground** (third round): a fresh reader saw a launch,
+  the smoke as a second little creature, and a creature that did not watch. It sits on the left like every scene.
+- **A carried cube held against the side** (third round): nothing was brought anywhere, in the still or the clip.
+  The top cube of today's three now hangs over the two below and is set down into the notch between them.
+
+## Consequences
+
+Re-recorded on purpose: the plan snapshots, the gallery pictures (and two new ones, `gallery-indicator-*.png`), both
+reduced-motion digests of `motion_check.mjs` (the static geometry and the re-plan sequence), and Pocket's shell cache
+name with its pin in `tests/js/offline_check.mjs`. Changed pins: `client_check.mjs` (reading's indicator draws its
+book; body and eyes are pinned on `present`), the e2e indicator tests in `tests/e2e/test_presence.py` (listening in
+Pocket's navigation; all twelve in the gallery's indicator panel; construction keeps today's cubes). Scenes carry a
+`focus` field (validated: a point on the canvas, or null). State fixtures are unchanged.
+`tests/presence/character_check.mjs` holds the size, eye, face, ground, role and indicator rules for every scene.
+
+## Rollback
+
+Revert the L1 commits: the drawings, the roles and the indicator marks are data in `canonical.mjs`; the planner,
+validator and renderer read them only when a composition names them.
+
+# ADR-115 One focus task per page, and its state drawn as the ask box's foot ("the thread"), not as a strip under the entity. R
+
+Status: accepted, 2026-12-08, on branch `living`, package LIVING S1. Owner decision: `LIVING-ANSWERS` 3 and 4
+(`OWNER_DECISIONS.md`, answered 2026-12-08). Design: `.omc/handoffs/living/DESIGN_SURFACES.md` §5 V2-1..V2-8 and §6
+V3-1..V3-6.
+
+## Context
+
+A running research task was shown in five places at once on the console (the entity's word, the report's status
+badge, its five stage pills, the history row and the ask box's line) and in three on Pocket (the entity, the card's
+stage line, the ask box's line), with two Cancel buttons on Pocket and the "Who drives this research" box inside the
+card. The owner chose one quiet line joined to the ask box, holding the step, a mark per page read and Stop, with
+the stages, counts, who asked, the kind and why, the budget and (Pocket) the hand-off controls opening from it, and
+the stage said once, by the entity. Two questions follow: which task that line is about, and where it is drawn.
+
+## Decision
+
+1. **One focus task per page**, kept in page memory only by the page's ask-box adapter (`ask-console.mjs`,
+   `ask-pocket.mjs`): the task this page last sent, continued or resumed, or the report or card the person opened.
+   Only what the person does sets it; a poll's row follows the focus task and never makes another task the focus (a
+   monitor's, sleep's or another device's task, or a report the page drew after a reload). A Send whose answer is not
+   a task leaves the earlier focus task the focus. While it runs it is followed; when it ends its outcome and its
+   action stay until a new question is sent or another task is opened. There is no Dismiss and no timer.
+2. **The thread is the ask box's foot**, the state above the pill that already stands on the phone keyboard
+   (`presence/web/ask.mjs`; view model `ask-state.mjs` `thread`, `say`). Cancel is its last action, one Shift+Tab
+   from the field, and while the focus task can be cancelled its Cancel stays in the foot whatever else the line
+   shows (a question back, an error, a question waiting on the device). Reading and Tab order: the sentence, the
+   step, Details, the details it opens, the actions. The details open in place, outside the ask box's form (the
+   pill's form holds nothing else), never in the entity's band. A poll draws the focus task's line over its own
+   thread or an empty line, never over a message. The view model is the ask box's existing state table, extended;
+   `line` keeps today's sentences, so the table's pins hold, and `thread`/`say` carry what is drawn and announced.
+   **The room it takes.** The thread is one row (compact) whenever, drawn in two rows, it would make the ask box cover
+   more than 40 % of the visible height (`COMPACT_SHARE`, measured on the laid-out box, so a phone held sideways, the
+   keyboard open and large text on any screen all count). The one row is the floor: the pill and one row with the
+   step, Details and Cancel; where even that covers more, the box is that floor (measured on Pocket at 320×568 with
+   200 % text: 53 % of the height, where the base's box took 90 %; on a phone at 390×844 with 200 % text 34 %, the
+   base's 53 %). The page's scroll padding follows the box's real height (`--ask-h`), so every control of the page
+   can be brought whole into view above it (`tests/e2e/test_thread_e2e.py`, 100 % and 200 % text, 320 px wide). In compact the sentence is one clipped row (its whole text first in Details) and the page marks leave
+   the row; their count stays whole in Details ("n pages so far"). When the actions no longer share one line (tight),
+   all but Accept and the last move into Details. **In every mode** the step and Cancel stay on the line, and an
+   offered hand-off keeps its whole sentence and Accept on the line and is announced once (`LIVING-ANSWERS` 4, "an
+   offered hand-off still surfaces by itself"; Pocket has no Decline: an offer lapses after five minutes). **A
+   reading the owner can overrule:** answer 3 says the line holds the step, the page marks and Stop; that the marks
+   may leave the line in compact and tight (only then, and only with their count whole in Details) is the lead's
+   reading of it for small rooms, not the owner's words; it is on the owner's list.
+3. **Each stage is announced by one live region.** The page's entity line writes its lead task on the box
+   (`data-lead`). While that is the focus task the entity's own live region says the stage with its step and the
+   thread's status region says only what the entity does not (cancelling, no worker, an offer, an ending, a Send's
+   outcome); otherwise the thread says it. The console's `#researchLive` says every ending and the open report's
+   changes as before S1, never the focus task's. On screen the console's line leaves the running stage word to the
+   entity when the entity shows that task (`LIVING-ANSWERS` 3); Pocket's line says the stage word always
+   (`LIVING-ANSWERS` 4, "one stage line on Pocket, by the ask box"). The entity's detail line (`#presenceLine`) and
+   the voice page's notice show as before S1.
+
+## Alternatives rejected
+
+- **A strip under the entity** (a progress band in the hero or the band beside the work). Rejected: it would sit in
+  the entity's band, which the entity owns on every device (owner rule: the entity is the centrepiece), would add a
+  third place for the same state rather than replace two, would be out of reach of the phone keyboard (Cancel must
+  stay above it and next to the field in Tab order), and would need its own place in every layout class where the
+  ask box's foot already has one, measured and tested (RESPONSIVE_SPEC §3.5).
+- **Following every running task** (a list in the foot). Rejected: the line would be about tasks the person did not
+  ask about on this page (monitors, sleep, other devices), and Cancel would no longer have one obvious target.
+- **Removing the ended focus on a timer**. Rejected: the outcome and its action (Open, Resume, Run again) are the
+  home of the facts the badge and pills held; a timer would take them away while the person reads.
+
+## Consequences
+
+The console report keeps what is about the report (Live or From cache, Answered from memory, kind, origin, times)
+and the sentences that say more than the stage (cancel requested, no worker, the worker stopped, the error, Resume or
+Run again); its stage pills and "nothing is estimated" are the thread's details, and its status badge shows only
+while the line does not speak for it (another task is the focus, a report the page drew without the person opening
+it, or a message on the line). Pocket's card keeps the answer; its stage line (`#researchstage`, a live region) and
+its second Cancel are gone while its task is the focus task and the line speaks for it; otherwise the card shows the
+stage line's text and its own Cancel and Continue. That text is a status region (`#researchcardstage`, one node)
+only while the card's task is not the focus task (between an accepted Send and its `openTask`, or for good when that
+`research_get` fails), the one case nobody else says its stages; for the focus task the thread says them (or its
+line under a message), so each stage is still said once. "Who drives this research" is the thread's details
+(feature-parity approvals under `LIVING-ANSWERS`). For the focus task, Pocket's old stage line announced every stage
+itself; the thread's status region (or the entity's) does now: the owner is asked to confirm that replacement.
+
+Measuring (P2): S1 removed the card's stage line, which ended Pocket's window in `scripts/ui/living_measure.py`'s
+layout part; commit d55aaa49 ends it at the ask box's line instead. With that same window the phone gives 0.035 /
+0.846 / 0.035 / 0.035 on the base and 0.021 to 0.152 on S1. The large runs come from a race that exists on the base
+(the run's end and its report land in different frames, and the list row above the card shrinks by a line between
+them); S1's part of it, the footer pushed off by the report, is gone (`#researchview[data-running]` keeps the
+report's room). The row is the list's own, drawn as before S1, so it is left as it is
+(`docs/living/BASELINE.md`).
+
+## Rollback
+
+Revert the package's commits: the thread is additive in the view model (`line` is unchanged), and the removed
+markup and labels are restored with the commits that removed them.
+
+# ADR-116 The answer's frame: one shared module draws the form the answer model chose, above every section of today's report ("stage open"). R
+
+Status: accepted, 2026-12-09, on branch `living`, package LIVING S2b-2. Design: `.omc/handoffs/living/DESIGN_SURFACES.md`
+SD-3, §5 V2-5..V2-8 and §6 V3-2..V3-6; brief `BRIEF_S2B2.md`. The owner's question 7.1 (may the sections under the
+answer be closed by default?) is not answered: this is the stage that needs no answer.
+
+## Context
+
+The answer model (`presence/web/answer-model.mjs`, S2a and S2b-1) chooses a report's form by fixed rules over its
+fields (verdict, compare, memory, brief, findings, document) and composes a validated response
+(`nsf.response/1`) with a trust line and the cautions in words; no page drew it. The console (`console.js`
+reportBody) and Pocket (`research-ui.mjs` show) each drew every report in one fixed order, in their own code.
+
+## Decision
+
+1. **One shared module draws the response**: `presence/web/answer-frame.mjs` `drawAnswer(task, source, {h, cite,
+   actions, list, listCount})`, served by the console and Pocket (precached by Pocket). It reads facts with the
+   source's adapter, composes, validates, and draws one block type or caution per function, as text nodes and the
+   page's own components: its element builder `h`, its citation marks `cite` (links to its own `#src-n` or
+   `#rsrc-n` only), the actions it already offers, and its own model-answer list (`#modelAnswer`, `#rmodelanswer`,
+   as today's code draws it: the claim labels, states and self-check words stay the page's). The frame never parses
+   or writes markup, sets no style, makes no link of its own, and uses only the answer model's words and five fixed
+   words of its own (`WORDS`: Answer, n more, Aspect, the empty cell's dash, an item's two "not known here" sentences).
+2. **Today's report whenever the frame cannot draw**: no report, a response that fails `validateResponse`, a form or
+   block type it has no drawing for, a list that does not hold exactly the response's sentences, compose's own
+   fallback (`invalid-response`, `invalid-facts`), or any throw return null, and the page draws today's report
+   exactly. The person never sees a broken frame.
+3. **Stage open** (`STAGE = 'open'`): the frame stands above today's report and replaces nothing but the model
+   answer's list and its heading, which become the form's body; every section of today's report follows, visible,
+   in today's order (verdict, comparison, the model label and notes, the extractive answer, contradictions, limits,
+   freshness, sources, review link; Budget and usage, Evidence and Technical detail closed as today). The verdict
+   sentence, the comparison and the model label therefore show twice (owner question 7.2, not built). For the
+   document form the frame is the trust line and the cautions only, placed under the report's answer list so that
+   nothing comes before the answer (reader fix 6).
+4. **The forms**: verdict, the model's sentence with the word in `strong` and the contradictions in the same
+   sentence, its citations, then the sentences (not one that only restates the checked claim) and the items;
+   compare (on the console only: Pocket's comparison is the owner's open point O-S3, its compare form waiting for
+   its signed shape, so the frame returns null there and Pocket shows today's report), the conclusion sentence above
+   a real table (caption, column heads, one row head per aspect, citations in
+   cells, an empty side said in words: "The sources read say nothing about this for <item>."); memory, the
+   sentences and, on the console only, "Research this on the web now" (the ask box's research path, as the
+   stored-history answer's button), its trust line only "From a saved copy last checked on <day>, not checked now."
+   (the day from the cited cached sources' `retrieved_at`, left out when any is missing; no counts or checks) and
+   the cache caution not repeated; brief, the sentences in reading type; findings, the sentences and the items each
+   with its own cautions in words. A sentence that cites one source is marked "Cites one source." (the mark the
+   model label promises), and the gaps caution says the gaps themselves ("Missing from the evidence: ...") or is
+   left out (reader fixes 1-5).
+5. **The cautions**: every severe one in words, always; mild ones three at a time, the rest behind one "n more"
+   button (`aria-expanded`), and only those whose facts the page's own sections below always say (`SHOWN_BELOW`:
+   on the console the source flags, Limitations and Uncertainties; on Pocket "Undated" and Limitations, so Pocket
+   folds too, only those two). Any other mild caution is shown on top. Severe rows come first in the table and
+   validateResponse refuses any other order, so none is ever behind "n more". Pocket's citations now move the focus
+   to their source, as the console's do, each leaving one history entry so that Back returns to the citation.
+
+## Alternatives rejected
+
+- **The frame drawing the sentences from the response** (its own list). Rejected: the response does not carry the
+  claim labels or the self-check's problem word that today's list shows, so they would be lost; the page's own
+  list keeps them, and the frame checks it holds the same sentences.
+- **Closing the sections under the answer** (SD-3, R2, O-S2). Not built: it puts visible content behind a
+  disclosure, the owner's question 7.1.
+- **Moving the console's presenter registry** (`console/web/workspace.mjs`) into presence/web. Rejected: it carries
+  the console's artifact viewers; it stays the one registry. No page passes it a `draw.report` today (the code, not
+  the brief), so nothing there changes; a page that does would pass `renderReport`, which draws the frame.
+
+## Consequences
+
+A report's first screen holds the answer in its form, the trust line and the cautions before the evidence; nothing
+that showed is gone or closed. The verdict, the comparison and the model label show twice until the owner answers
+7.2. With no language model every report is the document form (V3-6). The frame does not draw the evidence map
+(S2c), history (S3b), Pocket's compare form or a timeline (O-S3, the owner's open point: a comparison on Pocket is
+today's report), charts or illustrations (O-S4).
+
+## Rollback
+
+Revert the package's commits: the pages call `drawAnswer` in one place each (console.js reportBody, research-ui.mjs
+frameAbove) and draw today's report when it returns null.
+
+# ADR-117 The entity's behaviour: our own small statechart on our own spring engine, no third-party library. R
+
+Status: accepted (design), 2026-12-08, on branch `living` (package L2b); not yet approved by the owner (the gestures
+are to be shown to the owner). Code: `presence/web/events.mjs`,
+`director.mjs`, `behavior.mjs`; documents: `docs/presence/MOTION_ENGINE.md` §Behaviour engine and
+`COGNITIVE_STATE_MAPPING.md` §Events. Library facts: `.omc/handoffs/living/LIB_FACTS.md` (pages read 2026-12-08).
+
+## Context
+
+The LIVING directive asks the existing entity to react to what really happens: a question accepted, a stage passed,
+a run finished or failed, a question for the person, the connection lost and back. The rule above all is that every
+gesture and every state shown is caused by an event that names its evidence. Nothing may come from elapsed time
+alone, from randomness, or from a guess about what a model is doing. When in doubt, nothing plays.
+
+The pages are vanilla ES modules under a strict CSP, with no build step (ADR-001). The figure is 14 SVG paths
+driven by our own spring engine (`motion.mjs`: per-point springs that keep their velocity when the target changes,
+a pose rig with hard limits, reduced motion drawing exact static geometry). The decision logic must be testable
+under node without a DOM, and it must be deterministic.
+
+## Decision
+
+1. **Events** come from a pure diff of two readings (`events.mjs`). Each event has a type, a key and its evidence.
+   A baseline gives no events. Each key fires once. "The reading changed" is never an event.
+2. **The director** is our own statechart (`director.mjs`), pure and total. It has four parallel regions
+   (connection, work, attention, vitality), one table per work state, one table of the gesture per event, a fixed
+   priority (A6), and guards (connection not live, unknown, reduced motion, dim, 600 ms after a gesture). It is
+   about 100 lines and has no dependency.
+3. **Gestures are data** (`behavior.mjs`): three timed beats of rig targets, played through `engine.pose`. The
+   existing springs carry positions and speeds through every interruption. Nothing new is drawn: the rig moves the
+   figure the compositions already draw. The end of a task claims no outcome: every finish plays the same
+   settle (a breath out: wider and lower, no lift; partial reports and runs that were not answered finish too), a
+   failure a still beat (everything stops, the idle motion too; no droop). Each gesture's main movement is on its own
+   channel or direction and is at least 3 px on a 240 px figure. Only events something sends are defined: the
+   answer events and their turn come with the package that sends them.
+   No eye's ink comes within 1.1 units of the outline as drawn: the eyes' travel (pointer and rig) is limited per
+   direction against the outline at rest (`eyeLimiter`, smoothed to at most 0.25 units for a 1° turn of the
+   pointer, without steps), the eyes ride the body's own bob, and on each frame the engine moves the eyes off the
+   outline by any shortfall its flow, breath or squash makes (`motion.mjs` `_eyesOff`). Attention to the work is the drawing's own (the eyes are drawn looking at the object, ADR-114):
+   no gaze is moved toward `scene.focus`, which stays as data.
+5. **What the ask box says** (`nsf:ask`): transitions only, the detail exactly `{ kind }` or `{ kind, taskId }`; never
+   per keystroke and never an element, so no listener can read the text, its length or the rhythm of typing.
+6. **The fact layer first.** `commit()` writes the word, the accessible name and the live region before the
+   behaviour step. Which fact leads is the aggregator's, unchanged by this package: a question waiting for the person
+   leads over a finish notice, as before.
+4. **No third-party library** for animation or state.
+
+## What was rejected, and why
+
+- **Rive.**
+  - The runtime is MIT, but its output is a canvas or WebGL bitmap: no SVG or DOM, no `forced-colors`, no CSS
+    theming. That loses the accessible, themable figure.
+  - Loading it needs `wasm-unsafe-eval` in the CSP, and the wasm is fetched separately (222 KB brotli for
+    canvas-lite, most of it wasm).
+  - Authoring is a separate editor or an account-bound CLI, so it is not code-only.
+  - By our reading it cannot drive arbitrary point sets from our own springs; it plays pre-authored state machines.
+- **GSAP.**
+  - The licence is a proprietary no-charge grant from Webflow, not open source. It can be terminated or changed by
+    posting new terms, and it says nothing on vendoring the files into a public repository.
+  - Its CSP behaviour and whether its springs keep velocity when retargeted were not verified.
+  - It would duplicate what `motion.mjs` already does for our paths.
+- **Motion (motion.dev).**
+  - MIT and small (3.2 kB mini). Its springs carry the velocity of an interrupted animation.
+  - Arbitrary `d` morphing is unverified, and the likely route would be one `animate` per coordinate. That is a
+    second spring integrator beside ours, with no gain we found.
+  - Its source was not audited for `eval`.
+- **XState v5.**
+  - MIT, 14.2 kB gzip, no dependencies. It has parallel states, guards, delayed transitions and a simulated clock.
+  - What we need is four regions and two tables, which fit in a pure function of about 100 lines. The library would
+    add a dependency loaded from a CDN or vendored, a version to track (6.0.0-beta is out, and the v5 to v6
+    migration removes or renames core APIs), and an interpreter whose `after` timers would put the clock inside the
+    state machine. Our rule keeps the clock outside: the page passes `now`, and the only clock that ends something
+    (a run of typing) is the ask box's own.
+
+## Consequences
+
+The behaviour engine adds three modules to both apps' shared list and to Pocket's shell (on `living` with the answer
+frame, 51 to 54 assets, as `tests/js/offline_check.mjs` counts them). Their
+purity is checked like the interpreter's (no clock, randomness, DOM or timer in `events.mjs`, `director.mjs`,
+`behavior.mjs`). Totality, the tables and the guards are tested over every combination. Sequences recorded from the
+real aggregator are played through the client pipeline. Anything a later package wants (idle variation in L2c, the
+answers shown, with a gesture toward them and a real sender) is a new row in a table, not a new mechanism.
+
+## Rollback
+
+Remove the `behave()` call in `presence.mjs`: the rig stays at rest, and every drawing and word is as before
+(nothing in the fact layer depends on the behaviour engine).
+
+# ADR-119 The Research page's four management cards move to System and Mind pages. R
+
+Status: accepted, 2026-12-09, on branch `living` (package S3a); the owner's decision (answer 2 of 2026-12-08,
+`LIVING-ANSWERS`). Detail: `docs/ui/PRESENCE_ARCHITECTURE.md` §3.2.
+
+## Context
+
+Under the report, the console's Research page held four cards that block no research task: Web settings, Monitors,
+Provider health and Language model. The owner was asked what should happen to them and chose, verbatim: "They leave
+the Research page and become destinations under the menu's System and Mind groups. Cleaner page, but a larger
+change to where things live." The inventory's rows already named System > Privacy and web as the home of the web
+settings and System > Overview as the home of provider health and the language model (§3.2).
+
+## Decision
+
+1. **Where each card goes.** Web settings: the first card of System > Privacy and web (`#privacy`). Monitors: a new
+   page of Mind (`#monitors`, `order: 15`, second after Knowledge; hint "Topics {agent} re-checks on a schedule"),
+   whose h1 is the card's heading promoted (same id, `h-monitors`). Provider health, then Language model: System >
+   Overview, after Regulation. Two cards join pages the architecture already gave them; one page is new.
+2. **Nothing is lost.** Every control, sentence, status line and live region moves whole, with its id, words and
+   behaviour. The table of homes (checked by `tests/console/test_moved_cards.py` against the page and this table):
+
+   | Card | Home | Kept whole there |
+   |---|---|---|
+   | Web settings | `#privacy`, first card | heading `h-websettings`; `webSummary`; `webSettings` ("Change web settings", still closed by default); `webSwitches` with `swEnabled`, `swAutonomous`, `swPocket`, `swBrowser`, `swPocketRecent`; the status `webSettingsStatus` |
+   | Monitors | `#monitors` | heading `h-monitors` (the page's h1); the sentence "A monitor re-runs a topic on a schedule and records a finding only when something meaningful changed."; `monitorList` with Pause, Resume, Stop and the stop confirmation (`confirmDialog`); `monitorForm` with `monTopic`, `monHours`, `monMode` ("Kind of research"), `monitorBtn` and its why-text `monitorBtn-why`; the status `monitorStatus` |
+   | Provider health | `#overview`, after Regulation | heading `h-providers`; "As recorded by the last research runs; opening this page contacts nothing."; `providerTable` |
+   | Language model | `#overview`, after Provider health | heading `h-reasoning`; its sentence ("Opening this page asks the configured model endpoint for its state", true there too); `llmStatus` with `llmState` |
+
+   The moved h2s take `tabindex="-1"`, so an old deep link focuses them. Two Refresh buttons are new
+   (`refreshPrivacy`, `refreshMonitors`); Research's Refresh used to re-read these cards. The monitors' table has a
+   new accessible name, read only by a screen reader: its caption was "Monitors" and is "Monitored topics". The move
+   forces it: every table's wrapper is a region named by its caption, on a page of its own the section is a region
+   named "Monitors" by its h1, and two regions of one name fail axe's landmark-unique rule (the owner is told).
+3. **Old addresses and links.** Each old address (`#h-websettings`, `#webSummary`, `#webSettings`, `#webSwitches`,
+   `#sw*`, `#h-monitors`, `#monitorList`, `#monitorForm`, `#monTopic`, `#monHours`, `#monMode`, `#h-providers`,
+   `#providerTable`, `#h-reasoning`, `#llmStatus`) opens its new page at that element by the router's anchor rule
+   (§3.1 rule 4), unchanged. Autonomy's "Research → Web settings" (`#research`) becomes "Privacy and web → Web
+   settings" (`#h-websettings`). The notice "Web access is off", which stays on Research because web access off
+   blocks research, links its existing words "Web settings" to `#h-websettings`. An old address whose element cannot
+   take focus (`#webSummary`, `#webSettings`, `#webSwitches`, `#webSettingsStatus`, `#monitorList`, `#monitorForm`,
+   `#monitorStatus`, `#providerTable`, `#llmStatus`, a disabled `#monitorBtn`) leaves the focus on its card's heading,
+   or on Monitors' h1 (`focusCard` in `onRoute`, and on an address inside the page already open, which does not
+   route; the shell is unchanged). On Monitors, while web access is off, the
+   why-text's own words "Turn on web access" link to the notice's button on Research (`#webEnable`), as the ask box's
+   line does; no word is added. The palette finds each card by its heading's words: Overview gains the keyword
+   "provider health" ("language model", "web settings" and "monitors" already matched).
+4. **"Web access is on" is still seen where the person acted.** The notice's "Turn on web access" writes its outcome
+   to Research's own status line, `taskStatusMsg` (`role="status"`, in the Research history card). It stays there
+   until web access goes off (the notice "Web access is off" never stands beside it), the next question is sent, or
+   the person leaves Research; another message in that line is never cleared (`webOnNoLongerNews`). That line is the
+   one live region that says it. The switch's line on Privacy and web, `webSettingsStatus`, is
+   written too, unseen and unsaid while its page is hidden. As before the move, the floating notice (`announce`,
+   6 s, `aria-live="off"`) shows it when the line is out of view: at 1440 x 900 and 1280 x 900 the line is in the
+   first screen, at 390 x 844 it is below it. Focus still goes to the ask field.
+5. **Loading.** Each card is read when its page opens and on its Refresh (`loadPrivacy`, `loadMonitors`,
+   `loadWebHealth` from `loadOverview`), never by Research; no new timer. Research still reads the web status, for
+   its notice. Opening Overview asks the configured model endpoint for its state, as opening Research did (the
+   disclosure moves with it). The research poll (ADR-098) is unchanged.
+
+## Rejected
+
+- **Four new pages.** Privacy and web and Overview were already these cards' recorded homes; four entries would
+  lengthen the menu for three read-only panels.
+- **One folded row under the report** (the lead's recommendation to the owner): not chosen by the owner.
+- **Announcing "Web access is on" only, or showing it in the floating notice only.** A sentence the person could see
+  before must still be seen where they acted, and the notice lasts 6 s; Research's status line keeps it.
+
+## Consequences
+
+`destinations.mjs` (precached by Pocket) gains an entry: Pocket's shell cache name moves up by one. The inventory
+records the new `current` and `target` of the moved rows; Autonomy's link and capability sentence changed under the
+owner's answer 2 (`LIVING-ANSWERS`). The browser tests that used the four cards on Research open their new pages;
+`tests/e2e/test_console_moved_cards.py` walks every old link.
+
+## Rollback
+
+Revert the S3a commits: the cards' markup moves back under Research's grid and `loadResearch` reads them again; the
+ids never changed.
+
+# ADR-120 Research history becomes a quiet list: an ordered list, every fact of the table on the item in words. R
+
+Status: accepted, 2026-12-09, on branch `living` (package S3b); the owner's decision (answer 3 of 2026-12-08,
+`LIVING-ANSWERS`), whose words end "History becomes a quiet list."; nothing else about history is decided.
+
+## Context
+
+Research history was a six-column table (Status, Kind of research, Objective, Created, Origin, Actions) in a focusable
+scroll region, stacked into labelled rows below 640 px. Pocket's history was already a quiet list (question, a small
+stage line, Open).
+
+## Decision
+
+1. **An ordered list.** `#taskList` holds `<ol class="history" aria-label="Research tasks, newest first">` (the old
+   caption), one `<li data-task="{id}">` per task, the newest first. The same layout at every width.
+2. **The item (`historyItem` in `console/web/history.mjs`, drawn by `historyRow` in console.js).** Line 1: the question.
+   Line 2, quiet small text: the status word with a small mark before it (a shape, never the meaning; the warn tone
+   only for Partial and Failed), "no worker yet" when it applies, the exact UTC time it was asked (`fmtTime`), where it
+   came from (`originLabel`) and the kind of research (`modeLabel`), separated by commas drawn as dots (a screen reader
+   reads a pause, not the dot; the mark and the dots are drawn by the stylesheet, no element of their own). Then
+   the item's buttons, `taskActions` unchanged: Open/Shown, Cancel, Resume or Run again, with today's names. Every row
+   has the same anatomy: the row of the task the ask box's thread speaks for keeps its status word and its Cancel (the
+   lead's decision 1; dropping them as a duplicate changes when a control shows, which the answers do not cover).
+3. **Table of homes** (checked by `tests/js/history_check.mjs` and `tests/e2e/test_history_list.py`):
+
+   | Table | List |
+   |---|---|
+   | Status (stage or end word, Proposed, cancelling, tone) | line 2, first, with its mark |
+   | "no worker yet" | line 2, after the status |
+   | Objective | line 1 |
+   | Created | line 2, exact UTC time |
+   | Origin | line 2 |
+   | Kind of research | line 2, last |
+   | Actions: Open/Shown, Cancel, Resume, Run again | the item's buttons, same names and ids |
+   | caption "Research tasks, newest first" | the list's accessible name |
+   | `taskFilter`, `taskStatus`, `taskText`, the empty and loading sentences, `taskStatusMsg`, `researchLive` | unchanged, same places |
+   | column headers, stacked labels below 640 px, the scroll region's Tab stop | gone: each fact names itself |
+
+4. **A full list says so.** When the list shows the server's whole answer and that answer is the newest 100
+   (`loadTaskList` asks for `?limit=100`), one sentence follows it: "The newest 100 are shown." (new words, true today).
+5. **Screen readers.** Lost: the table's row and column count, moving by column, and the header words read before a
+   value ("Created", "Origin", "Kind of research"); the values name themselves (a UTC time, "Owner console",
+   "Monitor #3", "Quick lookup"). Gained: "list, N items" and each item's position; moving item by item; each item
+   read once, in one order, as one sentence; no empty header cells; one Tab stop fewer.
+
+## Rejected
+
+- **A quietly styled table.** It keeps column navigation, but keeps the header row, the stacked labels on phones and
+  the scroll region's Tab stop, which make the history loud.
+- **Dropping the thread's task's status and Cancel**: offered to the owner, not built (decision 1 above).
+- For the owner, not built: renaming "Research history", grouping by day or friendlier dates, hiding kind, origin or
+  date, dropping a filter, paging.
+
+## Consequences
+
+Tests and scripts find a task by `#taskList li[data-task]`. The inventory row `console.research.history` keeps its
+controls and scripted names (no approval); its note and check say the list. No precached file changed.
+
+## Rollback
+
+Revert the S3b commits: `renderTaskList` draws the table again; the ids and the buttons never changed.

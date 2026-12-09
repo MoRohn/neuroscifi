@@ -1,0 +1,3356 @@
+{
+ "finish_then_fail": [
+  {
+   "note": "the first run searches",
+   "now": 1899999951500,
+   "state": {
+    "activities": [
+     {
+      "activity": "searching",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Searching for sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999951.0,
+      "step": {
+       "index": 1,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.3,
+    "interaction": [],
+    "primary": {
+     "activity": "searching",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Searching for sources",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999951.0,
+     "step": {
+      "index": 1,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 3,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the first run finished",
+   "now": 1899999960300,
+   "state": {
+    "activities": [
+     {
+      "activity": "responding",
+      "category": "technical",
+      "concept": "achievement",
+      "confidence": 1.0,
+      "detail": "Research finished",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "communication",
+      "progress": null,
+      "rank": 4,
+      "secondary": [],
+      "since": 1899999960.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "responding",
+     "category": "technical",
+     "concept": "achievement",
+     "confidence": 1.0,
+     "detail": "Research finished",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "communication",
+     "progress": null,
+     "rank": 4,
+     "secondary": [],
+     "since": 1899999960.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a second run searches inside the finished window",
+   "now": 1899999962000,
+   "state": {
+    "activities": [
+     {
+      "activity": "responding",
+      "category": "technical",
+      "concept": "achievement",
+      "confidence": 1.0,
+      "detail": "Research finished",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "communication",
+      "progress": null,
+      "rank": 4,
+      "secondary": [],
+      "since": 1899999960.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "searching",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Searching for sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999961.5,
+      "step": {
+       "index": 1,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-2"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.3,
+    "interaction": [],
+    "primary": {
+     "activity": "responding",
+     "category": "technical",
+     "concept": "achievement",
+     "confidence": 1.0,
+     "detail": "Research finished",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "communication",
+     "progress": null,
+     "rank": 4,
+     "secondary": [],
+     "since": 1899999960.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 3,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the second run failed, inside the first one's finished window",
+   "now": 1899999963200,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": "technical",
+      "concept": "error",
+      "confidence": 1.0,
+      "detail": "A research task failed: every read failed",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999963.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-2"
+     },
+     {
+      "activity": "responding",
+      "category": "technical",
+      "concept": "achievement",
+      "confidence": 1.0,
+      "detail": "Research finished",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "communication",
+      "progress": null,
+      "rank": 4,
+      "secondary": [],
+      "since": 1899999960.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "error"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "waiting",
+     "category": "technical",
+     "concept": "error",
+     "confidence": 1.0,
+     "detail": "A research task failed: every read failed",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999963.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-2"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a reading later",
+   "now": 1899999965200,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": "technical",
+      "concept": "error",
+      "confidence": 1.0,
+      "detail": "A research task failed: every read failed",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999963.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-2"
+     },
+     {
+      "activity": "responding",
+      "category": "technical",
+      "concept": "achievement",
+      "confidence": 1.0,
+      "detail": "Research finished",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "communication",
+      "progress": null,
+      "rank": 4,
+      "secondary": [],
+      "since": 1899999960.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "error"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "waiting",
+     "category": "technical",
+     "concept": "error",
+     "confidence": 1.0,
+     "detail": "A research task failed: every read failed",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999963.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-2"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ],
+ "question_arrives": [
+  {
+   "note": "ready, nothing runs",
+   "now": 1899999980000,
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "idle",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Ready; nothing is running",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": 1899999910.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a question for the person",
+   "now": 1899999990500,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": null,
+      "concept": "asking",
+      "confidence": 1.0,
+      "detail": "Waiting for your answer: 1 open question (1 about research)",
+      "label": null,
+      "origin": null,
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999990.0,
+      "step": null,
+      "subsystem": "executive",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "awaiting_permission"
+    ],
+    "intensity": 0.0,
+    "interaction": [
+     "tool_awaiting_confirmation"
+    ],
+    "primary": {
+     "activity": "waiting",
+     "category": null,
+     "concept": "asking",
+     "confidence": 1.0,
+     "detail": "Waiting for your answer: 1 open question (1 about research)",
+     "label": null,
+     "origin": null,
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999990.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 1,
+     "inflight_inference": 0,
+     "open_questions": 1,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the question still waits",
+   "now": 1899999994000,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": null,
+      "concept": "asking",
+      "confidence": 1.0,
+      "detail": "Waiting for your answer: 1 open question (1 about research)",
+      "label": null,
+      "origin": null,
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999990.0,
+      "step": null,
+      "subsystem": "executive",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "awaiting_permission"
+    ],
+    "intensity": 0.0,
+    "interaction": [
+     "tool_awaiting_confirmation"
+    ],
+    "primary": {
+     "activity": "waiting",
+     "category": null,
+     "concept": "asking",
+     "confidence": 1.0,
+     "detail": "Waiting for your answer: 1 open question (1 about research)",
+     "label": null,
+     "origin": null,
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999990.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 1,
+     "inflight_inference": 0,
+     "open_questions": 1,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "answered",
+   "now": 1899999997500,
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "idle",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Ready; nothing is running",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": 1899999910.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ],
+ "rest": [
+  {
+   "note": "ready, nothing runs",
+   "now": 1899999360000,
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "idle",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Ready; nothing is running",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": 1899999350.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "ten quiet minutes: resting",
+   "now": 1899999955000,
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": 1899999350.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "resting",
+   "now": 1899999990000,
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": 1899999350.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ],
+ "run_fails": [
+  {
+   "note": "searching, stage 1",
+   "now": 1899999961500,
+   "state": {
+    "activities": [
+     {
+      "activity": "searching",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Searching for sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999961.0,
+      "step": {
+       "index": 1,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.3,
+    "interaction": [],
+    "primary": {
+     "activity": "searching",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Searching for sources",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999961.0,
+     "step": {
+      "index": 1,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 3,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "reading, stage 2",
+   "now": 1899999965500,
+   "state": {
+    "activities": [
+     {
+      "activity": "reading",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Reading sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999961.0,
+      "step": {
+       "index": 2,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "reading",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Reading sources",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999961.0,
+     "step": {
+      "index": 2,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 5,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "failed",
+   "now": 1899999969400,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": "technical",
+      "concept": "error",
+      "confidence": 1.0,
+      "detail": "A research task failed: every read failed",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999969.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "error"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "waiting",
+     "category": "technical",
+     "concept": "error",
+     "confidence": 1.0,
+     "detail": "A research task failed: every read failed",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999969.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "failed, a reading later",
+   "now": 1899999972000,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": "technical",
+      "concept": "error",
+      "confidence": 1.0,
+      "detail": "A research task failed: every read failed",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999969.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "error"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "waiting",
+     "category": "technical",
+     "concept": "error",
+     "confidence": 1.0,
+     "detail": "A research task failed: every read failed",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999969.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ],
+ "run_to_finish": [
+  {
+   "note": "queued",
+   "now": 1899999940500,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Queued for the research worker",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999940.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.1,
+    "interaction": [],
+    "primary": {
+     "activity": "waiting",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Queued for the research worker",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999940.0,
+     "step": null,
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 1,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 1,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "searching, stage 1",
+   "now": 1899999942500,
+   "state": {
+    "activities": [
+     {
+      "activity": "searching",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Searching for sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 1,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.3,
+    "interaction": [],
+    "primary": {
+     "activity": "searching",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Searching for sources",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 1,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 3,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "reading, stage 2",
+   "now": 1899999950500,
+   "state": {
+    "activities": [
+     {
+      "activity": "reading",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Reading sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 2,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "reading",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Reading sources",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 2,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 5,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "verifying, stage 3",
+   "now": 1899999960500,
+   "state": {
+    "activities": [
+     {
+      "activity": "verifying",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Checking claims against independent sources",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research",
+       "evidence_verification"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 3,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.5,
+    "interaction": [],
+    "primary": {
+     "activity": "verifying",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Checking claims against independent sources",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research",
+      "evidence_verification"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 3,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 7,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (17 tokens)",
+   "now": 1899999970400,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 17 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 7,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 17
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (34 tokens)",
+   "now": 1899999970733,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 34 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 7,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 34
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (51 tokens)",
+   "now": 1899999971067,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 51 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 7,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 51
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (68 tokens)",
+   "now": 1899999971400,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 68 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 7,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 68
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (85 tokens)",
+   "now": 1899999971733,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 85 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 7,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 85
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (102 tokens)",
+   "now": 1899999972067,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 102 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 5,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 102
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "writing, the model streams (119 tokens)",
+   "now": 1899999972400,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": "technical",
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Writing the report",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "foreground",
+      "progress": null,
+      "rank": 3,
+      "secondary": [
+       "web_research"
+      ],
+      "since": 1899999942.0,
+      "step": {
+       "index": 4,
+       "of": 4
+      },
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     },
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (research_answer; 119 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999970.2,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.7,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": "technical",
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Writing the report",
+     "label": "Was the Zephyr compiler version 4.2.0 released?",
+     "origin": "owner",
+     "priority": "foreground",
+     "progress": null,
+     "rank": 3,
+     "secondary": [
+      "web_research"
+     ],
+     "since": 1899999942.0,
+     "step": {
+      "index": 4,
+      "of": 4
+     },
+     "subsystem": "web_cortex",
+     "task_id": "task-1"
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 5,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 1,
+     "tokens_30s": 119
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "finished; its consolidation question asked at the same time: the question leads",
+   "now": 1899999974300,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": null,
+      "concept": "asking",
+      "confidence": 1.0,
+      "detail": "Waiting for your answer: 1 open question (1 about research)",
+      "label": null,
+      "origin": null,
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999974.0,
+      "step": null,
+      "subsystem": "executive",
+      "task_id": null
+     },
+     {
+      "activity": "responding",
+      "category": "technical",
+      "concept": "achievement",
+      "confidence": 1.0,
+      "detail": "Research finished",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "communication",
+      "progress": null,
+      "rank": 4,
+      "secondary": [],
+      "since": 1899999974.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "awaiting_permission"
+    ],
+    "intensity": 0.0,
+    "interaction": [
+     "tool_awaiting_confirmation"
+    ],
+    "primary": {
+     "activity": "waiting",
+     "category": null,
+     "concept": "asking",
+     "confidence": 1.0,
+     "detail": "Waiting for your answer: 1 open question (1 about research)",
+     "label": null,
+     "origin": null,
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999974.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 1,
+     "inflight_inference": 0,
+     "open_questions": 1,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "finished, a reading later",
+   "now": 1899999977000,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": null,
+      "concept": "asking",
+      "confidence": 1.0,
+      "detail": "Waiting for your answer: 1 open question (1 about research)",
+      "label": null,
+      "origin": null,
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999974.0,
+      "step": null,
+      "subsystem": "executive",
+      "task_id": null
+     },
+     {
+      "activity": "responding",
+      "category": "technical",
+      "concept": "achievement",
+      "confidence": 1.0,
+      "detail": "Research finished",
+      "label": "Was the Zephyr compiler version 4.2.0 released?",
+      "origin": "owner",
+      "priority": "communication",
+      "progress": null,
+      "rank": 4,
+      "secondary": [],
+      "since": 1899999974.0,
+      "step": null,
+      "subsystem": "web_cortex",
+      "task_id": "task-1"
+     }
+    ],
+    "condition": [
+     "awaiting_permission"
+    ],
+    "intensity": 0.0,
+    "interaction": [
+     "tool_awaiting_confirmation"
+    ],
+    "primary": {
+     "activity": "waiting",
+     "category": null,
+     "concept": "asking",
+     "confidence": 1.0,
+     "detail": "Waiting for your answer: 1 open question (1 about research)",
+     "label": null,
+     "origin": null,
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999974.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 1,
+     "inflight_inference": 0,
+     "open_questions": 1,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the finished window has ended: the question still leads",
+   "now": 1899999982500,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": null,
+      "concept": "asking",
+      "confidence": 1.0,
+      "detail": "Waiting for your answer: 1 open question (1 about research)",
+      "label": null,
+      "origin": null,
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999974.0,
+      "step": null,
+      "subsystem": "executive",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "awaiting_permission"
+    ],
+    "intensity": 0.0,
+    "interaction": [
+     "tool_awaiting_confirmation"
+    ],
+    "primary": {
+     "activity": "waiting",
+     "category": null,
+     "concept": "asking",
+     "confidence": 1.0,
+     "detail": "Waiting for your answer: 1 open question (1 about research)",
+     "label": null,
+     "origin": null,
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999974.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 1,
+     "inflight_inference": 0,
+     "open_questions": 1,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the question still waits",
+   "now": 1899999983500,
+   "state": {
+    "activities": [
+     {
+      "activity": "waiting",
+      "category": null,
+      "concept": "asking",
+      "confidence": 1.0,
+      "detail": "Waiting for your answer: 1 open question (1 about research)",
+      "label": null,
+      "origin": null,
+      "priority": "user_critical",
+      "progress": null,
+      "rank": 5,
+      "secondary": [],
+      "since": 1899999974.0,
+      "step": null,
+      "subsystem": "executive",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "awaiting_permission"
+    ],
+    "intensity": 0.0,
+    "interaction": [
+     "tool_awaiting_confirmation"
+    ],
+    "primary": {
+     "activity": "waiting",
+     "category": null,
+     "concept": "asking",
+     "confidence": 1.0,
+     "detail": "Waiting for your answer: 1 open question (1 about research)",
+     "label": null,
+     "origin": null,
+     "priority": "user_critical",
+     "progress": null,
+     "rank": 5,
+     "secondary": [],
+     "since": 1899999974.0,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 1,
+     "inflight_inference": 0,
+     "open_questions": 1,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ],
+ "stream_only": [
+  {
+   "note": "a model call streams (9 tokens)",
+   "now": 1899999996000,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 9 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 9 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 9
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (18 tokens)",
+   "now": 1899999996333,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 18 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 18 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 18
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (27 tokens)",
+   "now": 1899999996667,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 27 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 27 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 27
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (36 tokens)",
+   "now": 1899999997000,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 36 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 36 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 36
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (45 tokens)",
+   "now": 1899999997333,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 45 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 45 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 45
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (54 tokens)",
+   "now": 1899999997667,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 54 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.4,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 54 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 54
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (63 tokens)",
+   "now": 1899999998000,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 63 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.5,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 63 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 63
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (72 tokens)",
+   "now": 1899999998333,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 72 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.5,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 72 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 72
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (81 tokens)",
+   "now": 1899999998667,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 81 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.5,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 81 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 81
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "a model call streams (90 tokens)",
+   "now": 1899999999000,
+   "state": {
+    "activities": [
+     {
+      "activity": "generating",
+      "category": null,
+      "concept": null,
+      "confidence": 1.0,
+      "detail": "Model call in progress (presence_scene; 90 tokens streamed so far)",
+      "label": null,
+      "origin": null,
+      "priority": "tool",
+      "progress": null,
+      "rank": 2,
+      "secondary": [],
+      "since": 1899999995.0,
+      "step": null,
+      "subsystem": "reasoning",
+      "task_id": null
+     }
+    ],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.5,
+    "interaction": [],
+    "primary": {
+     "activity": "generating",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Model call in progress (presence_scene; 90 tokens streamed so far)",
+     "label": null,
+     "origin": null,
+     "priority": "tool",
+     "progress": null,
+     "rank": 2,
+     "secondary": [],
+     "since": 1899999995.0,
+     "step": null,
+     "subsystem": "reasoning",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 1,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 90
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ]
+}

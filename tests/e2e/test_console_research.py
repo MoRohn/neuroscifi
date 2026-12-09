@@ -111,6 +111,7 @@ def enable_web(page):
     page.locator("#webEnable").click()
     expect(page.locator("#webOff")).to_be_hidden()
     expect(page.locator("#webSettingsStatus")).to_have_text("Web access is on. Research tasks may now contact the public web.")
+    expect(page.locator("#taskStatusMsg")).to_have_text("Web access is on. Research tasks may now contact the public web.")
     expect(page.locator("#askObjective")).to_be_focused()
 
 
@@ -121,8 +122,12 @@ def ask(page, objective):
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
 
 
+# LIVING S1: the report's status badge and stage pills are the ask box thread's: its details list each stage in words
+STAGE = "#askForm .ask-details-item[data-mark='{}']"
+
+
 def finish(page):
-    expect(page.locator("#report .stages li.end-completed")).to_have_text(re.compile("Completed"), timeout=60_000)
+    expect(page.locator(STAGE.format("finished"))).to_have_text("Completed (finished)", timeout=60_000)
     expect(page.locator("html[data-inflight='0']")).to_have_count(1)
 
 
@@ -139,14 +144,14 @@ def test_research_journey(research, new_page):
     # submit; the stage the server reports is shown until the run reaches Completed (a claim: a claim check)
     claim = CLAIM
     ask(page, claim)
-    expect(page.locator("#taskList tbody tr")).to_have_count(1)
-    expect(page.locator("#taskList tbody tr").first).to_contain_text("Owner console")
+    expect(page.locator("#taskList li[data-task]")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]").first).to_contain_text("Owner console")
     expect(page.locator("#report .question")).to_have_text(claim)
     expect(page.locator("#report")).to_contain_text("Check a claim")
     finish(page)
-    expect(page.locator("#report .stages li.done")).to_have_count(5)
-    expect(page.locator("#taskList tbody tr").first.locator(".badge")).to_have_text("Completed")
-    expect(page.locator("#researchLive")).to_contain_text("Completed")
+    expect(page.locator(STAGE.format("done"))).to_have_count(4)
+    expect(page.locator("#taskList li[data-task]").first.locator(".state")).to_have_text("Completed")
+    expect(page.locator("#askForm .ask-say")).to_contain_text("Completed")     # said once, by the thread
 
     # the report: quotes, citations to the source list, live indicator, freshness, sources with their flags
     report = page.locator("#report")
@@ -185,21 +190,21 @@ def test_research_journey(research, new_page):
     # cancel a slow task while it is reading; the report says what was cancelled
     ask(page, "Where does the okapi live?")
     expect(page.locator("#report .question")).to_have_text("Where does the okapi live?")
-    expect(page.locator("#report .stages li.current")).to_contain_text("Reading", timeout=30_000)
-    row = page.locator("#taskList tbody tr", has_text="okapi")
+    expect(page.locator(STAGE.format("current"))).to_have_text("Reading (in progress)", timeout=30_000)
+    row = page.locator("#taskList li[data-task]", has_text="okapi")
     row.get_by_role("button", name=re.compile("^Cancel research task")).click()
     expect(page.locator("#taskStatusMsg")).to_contain_text(re.compile("Cancel requested|Cancelled"))
-    expect(page.locator("#report .stages li.end-cancelled")).to_have_text(re.compile("Cancelled"), timeout=30_000)
+    expect(page.locator(STAGE.format("finished"))).to_have_text("Cancelled (finished)", timeout=30_000)
     expect(page.locator("#report")).to_contain_text("cancelled by request")
     expect(row.get_by_role("button", name=re.compile("^Run again research task"))).to_be_visible()   # W-21: requeue wording
     expect(page.locator("#reportResume")).to_have_text("Run again as a new task")
 
     # the history filter
     page.locator("#taskStatus").select_option("cancelled")
-    expect(page.locator("#taskList tbody tr")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]")).to_have_count(1)
     page.locator("#taskStatus").select_option("")
     page.locator("#taskText").fill("zephyr")
-    expect(page.locator("#taskList tbody tr")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]")).to_have_count(1)
     page.locator("#taskText").fill("")
 
     # knowledge: the provisional item from the first run is accepted by the owner
@@ -216,8 +221,8 @@ def test_research_journey(research, new_page):
     expect(page.locator("#knowledgeList article[data-knowledge]").first).to_contain_text("4.2.0")
     page.screenshot(path=str(SHOTS / "console-knowledge-desktop.png"), full_page=True)
 
-    # monitors and settings live in the Research view
-    go(page, "research")
+    # monitors (Mind), provider health (Overview) and the web settings (Privacy and web) since LIVING S3a (ADR-119)
+    go(page, "monitors")
     page.locator("#monTopic").fill("Zephyr compiler releases")
     page.locator("#monitorBtn").click()
     expect(page.locator("#monitorStatus")).to_contain_text("Monitoring")
@@ -226,10 +231,13 @@ def test_research_journey(research, new_page):
     expect(page.locator("#monitorList tbody")).to_contain_text("none yet")
     page.locator("#monitorList").get_by_role("button", name=re.compile("^Pause monitor")).click()
     expect(page.locator("#monitorList .badge")).to_have_text("Paused")
+    go(page, "overview")
     expect(page.locator("#providerTable")).to_contain_text("corpus")
+    go(page, "privacy")
     page.locator("#webSettings summary").click()
     page.locator("#swEnabled").uncheck()
     expect(page.locator("#webSettingsStatus")).to_have_text("Web access is off.")
+    go(page, "research")
     expect(page.locator("#webOff")).to_be_visible()
     page.locator("#askObjective").fill("Where does the okapi live?")    # with web access off nothing is sent
     page.locator("#askBtn").click()
@@ -277,11 +285,14 @@ def test_accessibility_axe(research, new_page, size):
     finish(page)
     page.locator("#report details.evidence summary").click()
     expect(page.locator("#report details.evidence .evsource").first).to_be_visible()
+    expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+    scan(page, found, "research-report")
+    go(page, "monitors")                       # the monitor's table is on Monitors since LIVING S3a (ADR-119)
     page.locator("#monTopic").fill("Zephyr compiler releases")
     page.locator("#monitorBtn").click()
     expect(page.locator("#monitorList tbody tr")).to_have_count(1)
     expect(page.locator("html[data-inflight='0']")).to_have_count(1)
-    scan(page, found, "research-report")
+    scan(page, found, "monitors")
     go(page, "knowledge")
     expect(page.locator("#knowledgeList article[data-knowledge]").first).to_be_visible()
     scan(page, found, "knowledge")

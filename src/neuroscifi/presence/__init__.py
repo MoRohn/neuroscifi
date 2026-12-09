@@ -21,7 +21,7 @@ MIME = {".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; chars
 SHARED = ("ui.css", "theme-boot.js", "theme.css", "theme.mjs", "contracts.mjs", "geometry.mjs", "canonical.mjs", "composer.mjs",
           "validator.mjs", "interpreter.mjs", "planner.mjs", "motion.mjs", "renderer.mjs", "a11y.mjs", "channel.mjs",
           "presence.mjs", "destinations.mjs", "shell.mjs", "shell.css", "ask.mjs", "ask-state.mjs", "ask.css", "line.mjs",
-          "agent.mjs")
+          "agent.mjs", "answer-model.mjs", "answer-frame.mjs", "events.mjs", "director.mjs", "behavior.mjs")
 POCKET = SHARED + ("pocket-boot.mjs",)
 CONSOLE = SHARED + ("console-boot.mjs", "gallery.html", "gallery.mjs", "gallery.css")
 

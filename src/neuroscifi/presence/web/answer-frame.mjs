@@ -1,0 +1,254 @@
+// The answer's frame (LIVING package S2b-2, ADR-116; .omc/handoffs/living/BRIEF_S2B2.md): a report opens with its
+// answer in the form the answer model chose (answer-model.mjs: verdict, compare, memory, brief, findings or
+// document), one trust line and the cautions in words, drawn alike by the console (console.js reportBody) and Pocket
+// (research-ui.mjs show), above today's report sections, which follow unchanged.
+//
+//   drawAnswer(task, source, {h, cite, actions, list, listCount}) -> {form, rule, nodes} | null
+//     source     'console' (GET /api/web/tasks/{id}) or 'pocket' (the signed research_get task)
+//     h          the page's element builder h(tag, attrs, ...kids): attrs `class`, `text` (textContent), `on<event>`
+//                (a listener), any other attribute set as a string; a built-in one when the page passes none
+//     cite       the page's citation marks for a list of source numbers (links to its own #src-n or #rsrc-n)
+//     actions    {id: function} for the action blocks the page already offers (the console's "Research this on the
+//                web now"); an action the page does not pass is not drawn
+//     list       () -> the page's own model-answer list (today's component, #modelAnswer or #rmodelanswer), placed as
+//                the form's body; listCount: how many sentences that list holds
+//   null means: draw today's report exactly, and nothing else. It is returned for a task with no report, a response
+//   that fails validateResponse, a form or block type this module has no drawing for, a model-answer list that does
+//   not hold the response's sentences, Pocket's comparison (the owner's open point O-S3: Pocket's compare form waits
+//   for its signed shape) and any throw.
+//
+// What is drawn: only what compose() returned and validateResponse() accepted, as text nodes and the page's own
+// components; words from the answer model's tables and the few fixed words below; links only through the page's
+// `cite` (its own anchors). Model sentences stay text. No markup is parsed or written here.
+
+import { factsFromConsole, factsFromPocket, compose, validateResponse, FORMS, CAUTIONS } from './answer-model.mjs';
+
+// Stage "open" (owner question 7.1 not answered): today's sections follow the frame, all visible, in today's order;
+// none is closed by the frame. The stage that closes them is not built.
+export const STAGE = 'open';
+const ADAPTERS = { console: factsFromConsole, pocket: factsFromPocket };
+// a report the frame has nothing to add to, or a response compose() could only give as its fallback: today's report
+const TODAY = new Set(['no-report', 'invalid-facts', 'invalid-response']);
+// the forms a surface does not draw yet: today's report (DESIGN_SURFACES O-S3, the owner's open point)
+const NOT_DRAWN = Object.freeze({ console: Object.freeze([]), pocket: Object.freeze(['compare']) });
+// the actions a surface offers: only the console researches on the web from an answer (the lead's decision 3)
+const OFFERS = Object.freeze({ console: true, pocket: false });
+const LIGHT = new Set(['verdict', 'compare', 'memory', 'brief', 'findings']);
+// the forms whose answer items are drawn in the frame as well as in today's section (BRIEF_S2B2 6)
+const WITH_ITEMS = new Set(['verdict', 'findings']);
+export const MILD_SHOWN = 3;
+// The mild caution rows whose facts today's sections below the frame always show in words, per surface: only these
+// may wait behind "n more" (the lead's decision 4); every other row is shown on top. Console: the source flags
+// (sourceFlags: undated, encyclopedia, needs JavaScript, hidden elements removed, read not cited) and the Limitations
+// and Uncertainties lists. Pocket: "Undated" on each source and the Limitations and Uncertainties lists.
+export const SHOWN_BELOW = Object.freeze({
+  console: Object.freeze(['undated', 'limitations', 'tertiary', 'needs-javascript', 'hidden-removed', 'read-not-cited']),
+  pocket: Object.freeze(['undated', 'limitations']),
+});
+export const WORDS = Object.freeze({ answer: 'Answer', more: (n) => `${n} more`, aspect: 'Aspect',
+  // a comparison side with no statement: no claim of the sources read mentions that item for this aspect
+  // (webcortex/synthesis.py _comparison)
+  empty: (name) => `The sources read say nothing about this for ${name}.`,
+  // the mark the model label promises ("single-source statements are marked"), on a sentence that cites one source
+  oneSource: 'Cites one source.',
+  // the memory form's trust line: a saved copy, its date only where the report gives one (the cited cached sources'
+  // retrieved_at, for a memory answer the knowledge item's last check), never counts or checks as if made now
+  saved: (when) => `From a saved copy${when ? ` last checked ${when}` : ''}, not checked now.`,
+  // the gaps caution, said as the gaps themselves (reasoning.gaps[].text)
+  gap: (text) => `Missing from the evidence: ${text}`,
+  moreGaps: (n) => `${n} more ${n === 1 ? 'gap' : 'gaps'} in the evidence.`,
+  status: 'Its status is not known here.', state: 'Whether its sources were checked against each other is not known here.' });
+// the memory form says "not checked now" in its trust line, so the cache caution is not said a second time on top
+const SAID_BY_TRUST = Object.freeze({ memory: Object.freeze(['not-live']) });
+const DRAWN_BLOCKS = new Set(['sentence', 'verdict', 'item', 'compare', 'row', 'note', 'action', 'document']);
+const ROWS = new Map(CAUTIONS.map((row) => [row.id, row]));
+
+// what each task's frame last showed: whether "n more" was open, and whether it was drawn before (no second fade)
+const opened = new Set();
+const drawnBefore = new Set();
+
+function builtIn(tag, attrs = {}, ...kids) {
+  const el = globalThis.document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'class') el.className = value;
+    else if (key === 'text') el.textContent = value;
+    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else el.setAttribute(key, value === true ? '' : String(value));
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid);
+  }
+  return el;
+}
+
+export function drawAnswer(task, source, options = {}) {
+  try {
+    if (!Object.hasOwn(ADAPTERS, source)) return null;
+    return frame(compose(ADAPTERS[source](task)), task, source, options && typeof options === 'object' ? options : {});
+  } catch {
+    return null;
+  }
+}
+
+// The same drawing for a response given here (tests/presence/answer_frame_check.mjs gives broken ones); the pages call
+// drawAnswer, which draws only what compose() returns.
+export function drawResponse(response, task, source, options = {}) {
+  try {
+    if (!Object.hasOwn(ADAPTERS, source)) return null;
+    return frame(response, task, source, options && typeof options === 'object' ? options : {});
+  } catch {
+    return null;
+  }
+}
+
+function frame(r, task, source, { h = builtIn, cite = () => [], actions = {}, list = null, listCount = 0 }) {
+  if (typeof h !== 'function' || typeof cite !== 'function') return null;
+  if (!validateResponse(r).ok || !FORMS.includes(r.form) || TODAY.has(r.rule) || NOT_DRAWN[source].includes(r.form)) return null;
+  if (!r.blocks.every((b) => DRAWN_BLOCKS.has(b.type)) || !r.cautions.every((c) => ROWS.has(c.id))) return null;
+  const light = LIGHT.has(r.form);
+  const said = r.blocks.filter((b) => b.type === 'sentence');
+  const sentences = said.length;
+  let answerList = null, entries = [];
+  if (light) {
+    // the form's body holds the page's own list; it must hold exactly the response's sentences, one entry each
+    if (typeof list !== 'function' || listCount !== sentences || sentences < 1) return null;
+    answerList = list();
+    if (!answerList || typeof answerList !== 'object') return null;
+    entries = Array.from(answerList.children ?? []);
+    if (entries.length !== sentences) return null;
+  }
+  // the claim form: a sentence that only restates the checked claim is not listed again under it
+  const claim = r.form === 'verdict' ? r.blocks.find((b) => b.type === 'verdict')?.statement : null;
+  const restates = said.map((b) => Boolean(claim) && plain(b.text) === plain(claim));
+  const listed = light && restates.some((x) => !x);
+  const id = typeof task?.id === 'string' ? task.id : '';
+  const marks = (numbers) => [cite(numbers)].flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false);
+  const kids = [];
+  if (light) {
+    kids.push(h('h4', { text: WORDS.answer }));
+    kids.push(...body(r, h, marks, listed ? answerList : null, OFFERS[source] ? actions : {}));
+  }
+  kids.push(h('p', { class: 'answertrust', id: 'answerTrust', text: r.form === 'memory' ? WORDS.saved(savedWhen(task, source)) : r.trust.words }));
+  kids.push(...cautionList(r, h, source, id));
+  // last, once nothing can fail: the page's list loses the restated claim and gains the one-source marks
+  const marked = entries.map((li, i) => (!restates[i] && said[i].citations.length === 1 ? h('p', { class: 'answersingle', text: WORDS.oneSource }) : null));
+  entries.forEach((li, i) => { if (restates[i]) answerList.removeChild(li); else if (marked[i]) li.append(marked[i]); });
+  if (light && !listed) answerList.parentNode?.removeChild(answerList);
+  const fresh = id && !drawnBefore.has(id);
+  if (id) drawnBefore.add(id);
+  const node = h('div', { class: `answerframe${fresh ? ' arrive' : ''}`, id: 'answerFrame', 'data-form': r.form,
+    'data-rule': r.rule }, kids);
+  return { form: r.form, rule: r.rule, nodes: [node] };
+}
+
+// ---- one function per block type --------------------------------------------------------------------------------
+
+// in the response's order: the verdict, the sentences (the page's list, once; for a comparison its conclusion above
+// the table), the comparison, the memory action, then the items. The memory note is not drawn: the trust line says it.
+function body(r, h, marks, answerList, actions) {
+  const out = [];
+  const rows = r.blocks.filter((b) => b.type === 'row');
+  const items = r.blocks.filter((b) => b.type === 'item');
+  let placed = false;
+  for (const b of r.blocks) {
+    switch (b.type) {
+      case 'verdict': out.push(verdict(r.lead, b, h, marks)); break;
+      case 'compare':
+        if (!placed && answerList) { out.push(answerList); placed = true; }
+        out.push(compare(r.lead, b, rows, h, marks)); break;
+      case 'sentence': if (!placed && answerList) { out.push(answerList); placed = true; } break;
+      case 'note': break;
+      case 'action': if (Object.hasOwn(actions ?? {}, b.id) && typeof actions[b.id] === 'function') out.push(action(b, h, actions[b.id])); break;
+      case 'row': case 'item': break;
+      default: throw new Error(`no drawing for ${b.type}`);
+    }
+  }
+  if (WITH_ITEMS.has(r.form) && items.length) out.push(itemList(items, r, h, marks));
+  return out;
+}
+
+// "<Verdict>. ..." with the word in strong, the rest of the model's sentence as text, then the verdict's citations
+function verdict(lead, b, h, marks) {
+  const word = typeof b.word === 'string' && lead.startsWith(`${b.word}.`) ? b.word : null;
+  return h('p', { class: 'answerlead', id: 'answerLead' }, word ? h('strong', { text: word }) : null,
+    word ? lead.slice(word.length) : lead, b.citations.length ? ' ' : null, marks(b.citations));
+}
+
+function compare(lead, b, rows, h, marks) {
+  const cell = (x, name) => (x.text ? [x.text, x.citations.length ? ' ' : null, marks(x.citations)] : WORDS.empty(name));
+  return h('table', { class: 'answercompare', id: 'answerCompare' },
+    h('caption', { text: lead }),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: WORDS.aspect }), h('th', { scope: 'col', text: b.a }),
+      h('th', { scope: 'col', text: b.b }))),
+    h('tbody', {}, rows.map((row) => h('tr', {}, h('th', { scope: 'row', text: row.aspect }), h('td', {}, cell(row.A, b.a)),
+      h('td', {}, cell(row.B, b.b))))));
+}
+
+function action(b, h, run) {
+  return h('p', { class: 'buttons' }, h('button', { type: 'button', class: 'answeraction', id: 'answerResearchWeb', text: b.words,
+    onclick: () => run() }));
+}
+
+function itemList(items, r, h, marks) {
+  const words = new Map(r.cautions.map((c) => [c.id, c.words]));
+  // a list of its own, unnumbered: the items are not further sentences of the answer above (whose numbers they would restart)
+  return h('ul', { class: 'answeritems', id: 'answerItems' }, items.map((b) => h('li', {},
+    h('p', {}, b.text, b.citations.length ? ' ' : null, marks(b.citations)),
+    [...b.cautions.map((id) => words.get(id)), ...b.notKnownHere.map((k) => (Object.hasOwn(WORDS, k) && typeof WORDS[k] === 'string' ? WORDS[k] : null))].filter(Boolean)
+      .map((text) => h('p', { class: 'answeritemcaution', text })))));
+}
+
+// ---- the cautions: every severe one, the mild ones three at a time where the same facts show below ---------------
+
+function cautionList(r, h, source, id) {
+  const skip = new Set(SAID_BY_TRUST[r.form] ?? []);
+  // the gaps caution only where the gaps themselves can be said
+  const listed = r.cautions.filter((c) => !skip.has(c.id) && (c.id !== 'gaps' || c.detail.length > 0));
+  if (!listed.length) return [];
+  const below = new Set(SHOWN_BELOW[source]);
+  const shown = [];
+  const folded = [];
+  let mild = 0;
+  for (const c of listed) {
+    if (!c.neverFolded && below.has(c.id) && mild >= MILD_SHOWN) folded.push(c);
+    else shown.push(c);
+    if (!c.neverFolded) mild += 1;
+  }
+  const item = (c) => (c.id === 'gaps'
+    ? [...c.detail.map(WORDS.gap), c.count > c.detail.length ? WORDS.moreGaps(c.count - c.detail.length) : null].filter(Boolean)
+    : [c.words]).map((text) => h('li', { class: c.neverFolded ? 'severe' : null, 'data-answer-caution': c.id, text }));
+  const out = [h('ul', { class: 'answercautions', id: 'answerCautions' }, shown.map(item))];
+  if (!folded.length) return out;
+  const open = opened.has(id);
+  const rest = h('ul', { class: 'answercautions', id: 'answerCautionsMore', hidden: !open }, folded.map(item));
+  const more = h('button', { type: 'button', class: 'answermore', id: 'answerMore', 'aria-expanded': open ? 'true' : 'false',
+    'aria-controls': 'answerCautionsMore', text: WORDS.more(folded.length),
+    onclick: (ev) => {
+      const now = ev?.currentTarget?.getAttribute?.('aria-expanded') !== 'true';
+      ev.currentTarget.setAttribute('aria-expanded', now ? 'true' : 'false');
+      rest.hidden = !now;
+      if (now) opened.add(id); else opened.delete(id);
+    } });
+  return [...out, rest, h('p', { class: 'buttons' }, more)];
+}
+
+// ---- small readings ---------------------------------------------------------------------------------------------
+
+// a sentence and the checked claim compared as words: case, spacing and a closing full stop aside
+function plain(text) {
+  return String(text).trim().replace(/\s+/g, ' ').replace(/[.]+$/, '').toLowerCase();
+}
+
+// when the saved copy behind a memory answer was last checked: the day (UTC) of the cited cached sources'
+// retrieved_at, or the first and last day; null when any is missing or not a time
+function savedWhen(task, source) {
+  const report = source === 'console' ? task?.result : task?.report;
+  const sources = Array.isArray(report?.sources) ? report.sources.filter((s) => s && s.retrieval_mode === 'cache' && s.cited !== false) : [];
+  const times = sources.map((s) => s.retrieved_at);
+  if (!times.length || !times.every((t) => typeof t === 'number' && Number.isFinite(t) && t > 0 && t < 1e11)) return null;
+  const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+  const first = day(Math.min(...times)), last = day(Math.max(...times));
+  return first === last ? `on ${first}` : `between ${first} and ${last}`;
+}

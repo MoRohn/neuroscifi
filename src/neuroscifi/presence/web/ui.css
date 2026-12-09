@@ -268,6 +268,37 @@ dialog::backdrop { background: var(--scrim); }
 .presence-stage .pc-panel { left: 50%; right: auto; transform: translateX(-50%); top: calc(100% + 4px); }
 .pc-panel .pc-stage:empty { display: none; }
 
+/* ---- 5b. the answer's frame (presence/web/answer-frame.mjs, ADR-116): the form on top of a report, its trust line and
+   cautions in words; the console and Pocket draw it alike. Grayscale: a severe caution's mark is the one warn hue. -- */
+.answerframe { max-width: var(--measure); margin: 0 0 var(--sp-4); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+.answerframe.arrive { animation: answer-in var(--dur-3) var(--ease-out) both; }
+@keyframes answer-in { from { opacity: 0; } to { opacity: 1; } }
+.answerframe > h4 { margin: var(--sp-2) 0 var(--sp-1); }
+.answerlead { margin: var(--sp-2) 0; font-size: var(--fs-lg); line-height: 1.45; overflow-wrap: anywhere; }
+.answerlead strong { font-weight: 700; }
+.answerframe[data-form="brief"] :is(#modelAnswer .generated, #rmodelanswer li > span:first-child) { font-size: var(--fs-lg); line-height: 1.5; }
+.answercompare { table-layout: fixed; margin: var(--sp-2) 0; overflow-wrap: anywhere; }
+.answercompare caption { font-weight: 600; }
+.answercompare th[scope="row"] { font-variant-caps: normal; letter-spacing: 0; color: var(--ink); }
+.answercompare :is(th, td) { padding: var(--sp-2); vertical-align: top; text-align: start; border-top: 1px solid var(--line); }
+.answernote { margin: var(--sp-2) 0; color: var(--ink-muted); }
+.answeritems { margin: var(--sp-2) 0; padding-left: 26px; }
+.answeritems li { margin: var(--sp-2) 0; }
+.answeritems p { margin: 0; overflow-wrap: anywhere; }
+.answeritems .answeritemcaution { color: var(--ink-muted); font-size: var(--fs-sm); }
+.answersingle { margin: 2px 0 0; color: var(--ink-muted); font-size: var(--fs-sm); }
+/* the document form sits between the answer and the next section, whose heading draws the rule: no second rule */
+.answerframe[data-form="document"] { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.nowrap { white-space: nowrap; }
+.answertrust { margin: var(--sp-3) 0 var(--sp-2); color: var(--ink-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.answercautions { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.answercautions li { position: relative; margin: 4px 0; padding-left: var(--sp-4); overflow-wrap: anywhere; }
+.answercautions li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; border-radius: 50%;
+  border: 1.5px solid var(--ink-muted); }
+.answercautions li.severe::before { border-color: var(--warn); background: var(--warn); }
+.answerframe .buttons { margin: var(--sp-2) 0 0; }
+@media print { .answerframe.arrive { animation: none; } }
+
 /* ---- 6. motion and modes ------------------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important;

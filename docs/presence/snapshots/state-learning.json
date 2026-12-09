@@ -23,12 +23,15 @@
   "blend": null,
   "breathe": false,
   "slots": {
-   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50.4,83.8]},
-   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[54.5,39.3]},
-   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[57.4,36.5]},
-   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[36.5,45.8]},
-   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[52.6,58.4]},
-   "a0": {"tone":"yellow","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["twinkle"],"centre":[39.7,60.2]}
+   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,84]},
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[22.7,61]},
+   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[24.9,61.8]},
+   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[32.7,61.8]},
+   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[74.7,30.4]},
+   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[77.4,27.5]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[56.5,36.8]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[72.6,49.4]},
+   "a0": {"tone":"yellow","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["twinkle","bob"],"centre":[59.7,51.2]}
   }
  }
 }

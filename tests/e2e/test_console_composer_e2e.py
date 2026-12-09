@@ -170,9 +170,10 @@ def test_cancel_from_the_ask_box_ends_the_task_cancelled(research, new_page):
     cancel = page.locator("#askForm").get_by_role("button", name="Cancel")
     expect(cancel).to_be_visible(timeout=10_000)
     cancel.click()
+    # LIVING S1: once the entity no longer shows this task, the thread names it ("Cancelled · “question”")
     expect(line(page)).to_have_text(re.compile("^(Cancel requested: the run stops before its next network request.|"
-                                               "Cancelled)$"))
-    expect(line(page)).to_have_text("Cancelled", timeout=30_000)
+                                               "Cancelled)( · “.+”)?$"))
+    expect(line(page)).to_have_text(re.compile("^Cancelled( · “.+”)?$"), timeout=30_000)
     expect(page.locator("#askForm").get_by_role("button", name="Run again as a new task")).to_be_visible()
     assert page.problems == [], page.problems
 

@@ -345,8 +345,8 @@ def console_research(browser, tmp, raw):
         tcr.go(page, "research", "Research")
         slow_down(r.web, PYTHON, SLOW_READ)
         tcr.ask(page, PYTHON_Q)
-        expect(page.locator("#report .stages li.current")).to_contain_text("Reading", timeout=60_000)
-        row = page.locator("#taskList tbody tr", has_text="Zephyr")
+        expect(page.locator("#askForm .ask-details-item[data-mark='current']")).to_contain_text("Reading", timeout=60_000)
+        row = page.locator("#taskList li[data-task]", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
         expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
@@ -355,7 +355,8 @@ def console_research(browser, tmp, raw):
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [["#instanceId", "demo"]])
-            page.evaluate("() => { const c = document.querySelector('#report').closest('.card') ?? "
+            # the page's heading whole under the header, the report under it (since LIVING S3a nothing stands between)
+            page.evaluate("() => { const c = document.querySelector('#research .viewhead') ?? "
                           "document.querySelector('#report'); window.scrollTo(0, c.getBoundingClientRect().top + "
                           "scrollY - " + BELOW_HEADER + "); }")
             clear_cut(page, "#report")
@@ -713,7 +714,7 @@ def pocket(browser, tmp, raw):
         expect(phone.locator("#handoff")).to_contain_text("Enter on your other device")
         code = phone.locator("#handoff").inner_text().rsplit(": ", 1)[1].strip()
         tpr.ask(phone)
-        expect(phone.locator(".rstage")).to_have_text("Completed", timeout=60_000)
+        expect(phone.locator("#researchmsg")).to_contain_text("Completed", timeout=60_000)
 
         tablet_ctx, tablet = pocket_page(browser, 820, 1180, "light")
         tablet.goto(s.url)
@@ -722,17 +723,17 @@ def pocket(browser, tmp, raw):
         nav.go(tablet, "research")          # pairing is on Your Spark; the list is on Research (package 3C)
         expect(tablet.locator("#researchlist")).to_contain_text("Completed")
         tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
-        expect(tablet.locator(".rstage")).to_have_text("Completed")
+        expect(tablet.locator("#researchmsg")).to_contain_text("Completed")
 
         # moment 2: the phone's second question, read slowly; the tablet opens it from its list
         slow_down(s.web, NUMPY, SLOW_READ)
         tpr.ask(phone, NUMPY_Q)
-        expect(phone.locator(".rstage")).to_contain_text("Reading", timeout=60_000)
+        expect(phone.locator("#researchmsg")).to_contain_text("Reading", timeout=60_000)
         nav.go(phone, "presence")           # the phone is shown on Presence: the entity large above the ask box
         wait_activity(phone, "reading", 30_000)
         tablet.locator("#researchtasks").get_by_role("button", name="Refresh questions").click()
         tablet.get_by_role("button", name="Open: " + NUMPY_Q).click()
-        expect(tablet.locator(".rstage")).to_contain_text("Reading")
+        expect(tablet.locator("#researchmsg")).to_contain_text("Reading")
         wait_activity(tablet, "reading", 30_000)
         if os.environ.get("NSF_SHOTS_DEBUG"):
             phone.screenshot(path=str(raw / "pocket-phone-reading-full.png"), full_page=True)
@@ -751,7 +752,7 @@ def pocket(browser, tmp, raw):
             phone.screenshot(path=str(raw / "pocket-phone-answered-full.png"), full_page=True)
         # then the tablet on the first question's finished report, the entity calm again
         tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
-        expect(tablet.locator(".rstage")).to_have_text("Completed")
+        expect(tablet.locator("#researchmsg")).to_contain_text("Completed")
         calm = tablet.locator("[data-presence-dock] .nsf-presence:is(" +
                               ", ".join(f"[data-activity='{a}']" for a in FIRST_ACTIVITIES) + ")")
         expect(calm).to_have_count(1, timeout=30_000)

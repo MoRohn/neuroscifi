@@ -4,8 +4,10 @@
 // back to the nearest canonical composition. Overlays: one background activity as an orbiting dot, one non-primary
 // condition as a small shape. Detail is simplified for small sizes (SIZES[].slots).
 // Blends (docs/presence/COGNITIVE_STATE_MAPPING.md §Blends): the partner's accent mark goes into the first free slot.
+// Every scene names the role of each mark it draws (held, standing, spark) and, for an activity scene, the marks the
+// indicator keeps (its object) and the size that object is drawn at against today's drawing of it.
 // The planner and the cue are pure: the same intent (or state) gives the same plan; no clock, no randomness, no DOM.
-import { SLOTS, SIZES, pointsFor } from './contracts.mjs';
+import { SLOTS, SIZES, HOLDABLE, pointsFor } from './contracts.mjs';
 import { composition, CANONICAL, SYSTEM, OVERLAY, ACCENT } from './canonical.mjs';
 import { composeSpec, specToComposition } from './composer.mjs';
 import { validateScene, validateSpec } from './validator.mjs';
@@ -27,10 +29,16 @@ export function nearest(concept) {
   return 'present';
 }
 
+// The role of a mark the composition does not name (Tier B and C scenes, which name none): held when it is listed as
+// held, a spark in an accent slot (a0-a3), otherwise a standing object.
+const defaultRole = (name, held) => (held.includes(name) ? 'held' : name[0] === 'a' ? 'spark' : 'standing');
+
 // Resample a composition into the fixed slot pool; hidden slots stay in the pool (collapsed, opacity 0).
+// The indicator size keeps the composition's indicator marks when it names them (its object), else body and eyes.
 export function finalize(comp, sizeName = 'normal') {
   const size = SIZES[sizeName];
-  const keep = size?.objectSlots && !comp.slots.eyeL ? size.objectSlots : size?.slots;
+  const indicator = Array.isArray(comp.indicator) && comp.indicator.length ? comp.indicator : null;
+  const keep = sizeName === 'indicator' && indicator ? indicator : size?.objectSlots && !comp.slots.eyeL ? size.objectSlots : size?.slots;
   const slots = {};
   for (const name of SLOTS) {
     const s = comp.slots[name];
@@ -40,7 +48,14 @@ export function finalize(comp, sizeName = 'normal') {
     slots[name] = { pts, closed: s.shape.closed, tone: s.tone, width: s.width, fill: s.fill, dash: s.dash,
       anims: s.anims, cx, cy, visible: !keep || keep.includes(name) };
   }
-  return { id: comp.id, tier: comp.tier, breathe: comp.breathe, slots, template: comp.template ?? null, blend: comp.blend ?? null };
+  // held: the object slots that move with the body (motion.mjs), only those the scene draws; roles: every mark's
+  const held = (Array.isArray(comp.held) ? comp.held : []).filter((name) => slots[name]);
+  const named = comp.roles && typeof comp.roles === 'object' ? comp.roles : {};
+  const roles = Object.fromEntries(HOLDABLE.filter((name) => slots[name]).map((name) => [name,
+    held.includes(name) ? 'held' : Object.hasOwn(named, name) && named[name] !== 'held' ? named[name] : defaultRole(name, held)]));
+  return { id: comp.id, tier: comp.tier, breathe: comp.breathe, slots, held, roles,
+    indicator: indicator ? indicator.filter((name) => slots[name]) : null, indicatorScale: indicator ? (comp.indicatorScale ?? 1) : null,
+    focus: Array.isArray(comp.focus) ? [...comp.focus] : null, template: comp.template ?? null, blend: comp.blend ?? null };
 }
 
 // Slots a blend accent may take, in order: m3 and a1 stay visible at the compact size; m5 and a3 are the overlays'.
@@ -50,10 +65,11 @@ function withOverlays(comp, intent) {
   const slots = { ...comp.slots };
   const conds = Array.isArray(intent.condition) ? intent.condition : [];
   const blend = blendOf(intent);
+  const roles = { ...(comp.roles ?? {}) };
   let accent = null;
   if (blend) {
     const free = ACCENT_SLOTS.find((k) => !slots[k]);
-    if (free) { slots[free] = ACCENT[blend.accent](); accent = free; }
+    if (free) { slots[free] = ACCENT[blend.accent](); accent = free; roles[free] = free[0] === 'a' ? 'spark' : 'standing'; }
   }
   // the orbit stands for background work beside the lead; a partner already drawn as an accent is not drawn twice
   const others = (Array.isArray(intent.others) ? intent.others : []).filter((o) => !accent || o !== blend.partner);
@@ -67,7 +83,11 @@ function withOverlays(comp, intent) {
   // m5 and a3 belong to the overlay whenever one is due: a composition's own mark there gives way, so a question
   // mark, a "!" or a broken ring is always whole, and background work always shows its dot
   if (overlay) Object.assign(slots, overlay);
-  return { ...comp, slots, blend: accent ? blend.id : null };
+  // a slot the overlay took is the overlay's mark, no longer one the body holds: a condition mark stands (m5), the
+  // orbiting dot and the mark's second half are sparks (a3)
+  if (overlay) for (const name of Object.keys(overlay)) roles[name] = name[0] === 'a' ? 'spark' : 'standing';
+  const held = (Array.isArray(comp.held) ? comp.held : []).filter((name) => !overlay || !(name in overlay));
+  return { ...comp, slots, held, roles, blend: accent ? blend.id : null };
 }
 
 const conceptOf = (intent) => (typeof intent.concept === 'string' && intent.concept ? intent.concept : 'present');
@@ -80,7 +100,8 @@ export function planKey(intent, size = 'normal', spec = null) {
   const blend = blendOf(intent);
   const others = Array.isArray(intent.others) ? intent.others : [];
   return JSON.stringify([conceptOf(intent), size, spec ?? null, Array.isArray(intent.condition) ? intent.condition : [],
-    !!intent.subtle, intent.priority ?? null, blend?.id ?? null, others.map((o) => [o?.priority ?? null, o === blend?.partner])]);
+    !!intent.subtle, intent.priority ?? null, blend?.id ?? null, others.map((o) => [o?.priority ?? null, o === blend?.partner]),
+    ...(intent.retrying === true ? ['retrying'] : [])]);
 }
 
 export function plan(intent, { size = 'normal', spec = null } = {}) {
@@ -92,7 +113,7 @@ export function plan(intent, { size = 'normal', spec = null } = {}) {
     if (errors.length) fallbackReason = `model spec rejected: ${errors[0]}`;
     else comp = specToComposition(spec, { tier: 'C' });
   }
-  if (!comp && (CANONICAL[concept] || SYSTEM[concept])) comp = composition(concept);
+  if (!comp && (CANONICAL[concept] || SYSTEM[concept])) comp = composition(concept, { retrying: intent.retrying === true });
   if (!comp) {
     const { spec: sp, template } = composeSpec(concept);
     const errors = validateSpec(sp);

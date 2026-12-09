@@ -8,6 +8,7 @@ paired Spark offers voice, its first use opening Voice, never capturing on its o
 a phone, 56 on a tablet) at rest and with a state line, in light and dark; nothing focusable under it."""
 from contextlib import closing
 import json
+import re
 
 import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
@@ -193,7 +194,8 @@ def test_queued_working_completed_then_offline_waits_and_is_sent_once(spark, new
     send(page, QUESTION)
     expect(line(page)).to_contain_text("Queued on your machine")
     spark.work()
-    expect(line(page)).to_have_text("Completed", timeout=45_000)
+    # LIVING S1: once the entity no longer shows this task, the thread names it ("Completed · “question”")
+    expect(line(page)).to_have_text(re.compile(r"^Completed( · “.+”)?$"), timeout=45_000)
     expect(page.locator("#researchform").get_by_role("button", name="Open")).to_be_visible()
     offline(page, spark, True)
     page.locator("#objective").fill("Compare the Zephyr and Aurora compilers")
@@ -706,6 +708,8 @@ def test_a_low_control_stays_clear_when_the_dock_grows(spark, new_page):
     nav.go(page, "research")
     send(page, QUESTION)
     expect(page.get_by_role("button", name="Cancel research")).to_be_visible()
+    # LIVING S1: the thread's Cancel shows from the Send, before the task opens (and takes the focus) on Research
+    expect(page.locator("#researchview h3")).to_have_text(QUESTION)
     page.locator("#objective").fill("")
     page.evaluate(SETTLE)
     low = page.evaluate(LOW, "#researchform")

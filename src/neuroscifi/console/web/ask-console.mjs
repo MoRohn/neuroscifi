@@ -65,23 +65,51 @@ export function pollFor({ token, view, hidden, offline, webOn, active, asked } =
 // top() (the y the box may not rise above: ask.mjs)
 export function mountConsoleAsk(root, ctx) {
   let following = null;   // the task the ask box started, until it finishes
-  let about = null;       // the task the line is about (its "Open", "Cancel", "Resume")
+  // the task the line is about (its "Open", "Cancel", "Resume"): the page's focus task (LIVING S1, V2-3), the one this
+  // page last sent or opened (the report shown), in page memory only; it stays when it ends, until a new question is
+  // sent or another task is opened (no Dismiss: LIVING S1 fix round, M4)
+  let about = null;
+  let lastRow = null;     // the focus task's latest row (its Cancel while a message shows: B2)
+  let held = null;        // while a Send is in flight: the focus task before it, whose Cancel stays (B2)
   let locked = false;
   const holder = root.ownerDocument.createElement('span');
   const talk = mountTalk(holder, { app: 'console', onOpenVoice: () => ctx.go('voice') });
   talk.button.dataset.keep = '';   // a live microphone can always be stopped, also while the server is stopped
 
+  const modelOf = (task) => fromTask(task, { app: 'console', ...ctx.taskOptions(task) });
+  // the focus task's Cancel while it can be cancelled, named with its question (ask.mjs draws it whatever the line shows)
+  function keep() {
+    const id = about ?? held?.about, row = about ? lastRow : held?.lastRow;
+    if (!id || !row || row.id !== id) return null;
+    const vm = modelOf(row);
+    const cancel = [vm.primary, vm.secondary].find((a) => a && a.action === 'cancel');
+    if (!cancel) return null;
+    const question = vm.thread ? vm.thread.question : '';
+    return Object.freeze({ ...cancel, name: question ? `${cancel.label} · “${question}”` : cancel.label });
+  }
+  // a poll's row of the focus task (and of no other: M1): drawn over the task's own thread or an empty line; while the
+  // line shows a message (the person's own Send, its error, a question back, web access off, the stored answer) only
+  // its Cancel follows the row
   function follow(task) {
-    if (!task || typeof task !== 'object' || task.id !== following) return;
-    ask.render(fromTask(task, { app: 'console', ...ctx.taskOptions(task) }));
-    if (TERMINAL.includes(task.status)) following = null;
+    if (!task || typeof task !== 'object' || typeof task.id !== 'string' || task.id !== about) return;
+    const had = Boolean(keep());
+    lastRow = task;
+    if (TERMINAL.includes(task.status) && following === task.id) following = null;
+    const shown = ask.shown();
+    if ((shown.thread && shown.thread.id === about) || (!shown.thread && !shown.line)) ask.render(modelOf(task));
+    else if (had !== Boolean(keep())) ask.redraw();
   }
 
   async function send({ text, disclose, route }) {
-    // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1)
+    // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1); when
+    // the question does not become a task (a question back, an error, web access off, the stored answer), the earlier
+    // focus task is the focus again, followed as before, so its Cancel stays (LIVING S1 fix round, B2 and M1)
+    const before = { about, following, lastRow };
+    held = before;
     following = null;
     about = null;
     talk.setDisabled(true);
+    let became = false;
     try {
       let status;
       try { status = await ctx.webStatus(); } catch (error) { ctx.after(error); return outcomeOfError(error); }
@@ -95,18 +123,22 @@ export function mountConsoleAsk(root, ctx) {
       }
       const outcome = outcomeOf(t);
       if (outcome.kind === 'task' && typeof t.id === 'string') {
+        became = true;
         about = t.id;
+        lastRow = t;
         following = TERMINAL.includes(t.status) ? null : t.id;
       }
       if (outcome.kind === 'task' || outcome.kind === 'history') await ctx.accepted(t);
       return outcome;
     } finally {
+      if (!became && about === null) ({ about, following, lastRow } = before);
+      held = null;
       talk.setDisabled(locked);
     }
   }
 
   async function act(action) {
-    const id = about;
+    const id = about ?? held?.about;   // the kept Cancel of the focus task while a Send is in flight (B2)
     try {
       if (action === 'web-on') { await ctx.go('research'); ctx.showWebOff(); return; }
       if (!id) return;
@@ -117,7 +149,9 @@ export function mountConsoleAsk(root, ctx) {
       else return;
       const task = await ctx.api('GET', `/api/web/tasks/${encodeURIComponent(next)}`);
       about = following = next;
-      follow(task);
+      lastRow = task;
+      ask.render(modelOf(task));
+      if (TERMINAL.includes(task.status)) following = null;
       ctx.refresh();
     } catch (error) {
       ctx.after(error);
@@ -132,6 +166,7 @@ export function mountConsoleAsk(root, ctx) {
     onSubmit: send,
     confirm: (action, d) => ctx.confirmAction(d.title, d.text, d.ok),
     onAction: (action) => { act(action); },
+    keep,
     top: () => (typeof ctx.top === 'function' ? ctx.top() : null),
   });
   for (const part of [ask.field, root.ownerDocument.getElementById(IDS.send), root.ownerDocument.getElementById(IDS.disclose)]) {
@@ -143,6 +178,25 @@ export function mountConsoleAsk(root, ctx) {
     talk,
     follow,
     following: () => following,
+    // the page's focus task (LIVING S1), or null
+    focused: () => about,
+    // whether the line says this task's state now (its thread, not a message): the report leaves its status word to
+    // the line only then (G7; a message shown over the focus task: LIVING S1 fix round, M1)
+    saying(id) { const s = ask.shown(); return Boolean(id && s.thread && s.thread.id === id); },
+    // a task row of the report the page shows (console.js loadTask): opened by the person (chosen: a report opened,
+    // resumed or continued), the task becomes the page's focus task, followed by the poll while it runs; a poll's row
+    // only follows the focus task it already is and never makes another the focus (LIVING S1 fix round, M1)
+    open(task, chosen = false) {
+      if (!task || typeof task !== 'object' || typeof task.id !== 'string') return;
+      if (chosen) {
+        about = task.id;
+        lastRow = task;
+        following = TERMINAL.includes(task.status) ? null : task.id;
+        ask.render(modelOf(task));
+        return;
+      }
+      follow(task);
+    },
     // a followed task the server no longer has (404): it is not asked for again
     forget(id) { if (following === id) following = null; },
     // "Research this on the web now" (a stored answer's button): a Send of the question that was answered, with route

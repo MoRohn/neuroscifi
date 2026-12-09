@@ -22,7 +22,7 @@ from test_console_research import QUESTION, Research, enable_web, finish
 
 TOKEN = "e2e-uat-token-" + "u" * 30
 VIEWS = ["overview", "teach", "evidence", "questions", "research", "knowledge", "graphs", "checkpoints",
-         "memory"]   # destination ids (presence/web/destinations.mjs holds their labels)
+         "memory", "monitors", "privacy"]   # destination ids (presence/web/destinations.mjs holds their labels)
 DAY = 86400
 
 
@@ -143,7 +143,7 @@ def new_verdict_report(now):
 
 
 def open_report(page, objective):
-    row = page.locator("#taskList tbody tr", has_text=objective)
+    row = page.locator("#taskList li[data-task]", has_text=objective)
     row.get_by_role("button", name=re.compile("^Open research task")).click()
     expect(page.locator("#report .question")).to_have_text(objective)
     settle(page, "research")
@@ -167,8 +167,19 @@ def test_phone_tables_stack_and_keep_actions_on_screen(uat, new_page):
     db.close()
     page = new_page(390, 844)
     page.goto(uat.url)
+    # Research history: a quiet list since LIVING S3b (ADR-120), every fact in words on the item, no table to stack
     go(page, "research")
-    for slot in ("#taskList", "#monitorList"):
+    expect(page.locator("#taskList li[data-task]").first).to_be_visible()
+    assert page.evaluate("(() => { const l = document.querySelector('#taskList ol.history'); "
+                         "return l.scrollWidth <= l.clientWidth; })()")
+    buttons = page.locator("#taskList li[data-task] button")
+    assert buttons.count() >= 2
+    for b in buttons.all():
+        box = b.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= 390 and box["height"] >= 43.5, ("#taskList", box)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "research"
+    for view, slot in (("monitors", "#monitorList"),):   # Monitors: a page since LIVING S3a
+        go(page, view)
         expect(page.locator(f"{slot} td[data-label]").first).to_be_visible()
         assert page.locator(f"{slot} thead").bounding_box()["height"] <= 1, "header row is visually hidden"
         assert page.evaluate(f"(() => {{ const w = document.querySelector('{slot} .tablewrap'); "
@@ -178,14 +189,16 @@ def test_phone_tables_stack_and_keep_actions_on_screen(uat, new_page):
         for b in buttons.all():
             box = b.bounding_box()
             assert box["x"] >= 0 and box["x"] + box["width"] <= 390 and box["height"] >= 43.5, (slot, box)
-    expect(page.locator("#taskList td[data-label='Actions']").first).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.locator("#taskList").screenshot(path=str(SHOTS / "uat-phone-history-390.png"))
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), view
     page.locator("#monitorList").screenshot(path=str(SHOTS / "uat-phone-monitors-390.png"))
+    go(page, "research")
+    expect(page.locator("#taskList li[data-task] .acts").first).to_be_visible()
+    page.locator("#taskList").screenshot(path=str(SHOTS / "uat-phone-history-390.png"))
     desktop = new_page(1280, 900)
     desktop.goto(uat.url)
     go(desktop, "research")
-    assert desktop.locator("#taskList thead").bounding_box()["height"] > 20, "a real table from 640 px"
+    expect(desktop.locator("#taskList ol.history[aria-label='Research tasks, newest first'] > li").first).to_be_visible()
+    assert desktop.locator("#taskList table").count() == 0, "an ordered list, the same at every width"
     assert not page.problems and not desktop.problems, (page.problems, desktop.problems)
 
 
@@ -407,12 +420,18 @@ def test_web_turned_off_elsewhere_and_writes_paused(uat, new_page):
     # the ask box's line offers the switch; the focus stays in the field (ASK-A: Send answers web-off itself)
     expect(page.locator("#askForm").get_by_role("link", name="Turn on web access")).to_be_visible()
     expect(page.locator("#askObjective")).to_be_focused()
-    # U-30: disabled buttons say why, and Add monitor is off with web access
+    # U-30: disabled buttons say why, and Add monitor is off with web access (on Monitors since LIVING S3a)
+    go(page, "monitors")
     expect(page.locator("#monitorBtn")).to_be_disabled()
     why = page.locator("#monitorBtn").get_attribute("aria-describedby").split()[-1]
     expect(page.locator(f"#{why}")).to_have_text("Turn on web access first.")
+    go(page, "research")
     page.locator("#webEnable").click()
+    expect(page.locator("#taskStatusMsg")).to_have_text("Web access is on. Research tasks may now contact the public web.")
+    go(page, "monitors")
     expect(page.locator("#monitorBtn")).to_be_enabled()
+    go(page, "research")
+    expect(page.locator("#askObjective")).to_have_value("How deep is Lake Orrin in winter?")
     page.locator("#askBtn").click()                 # what the owner can then do: the same question is accepted
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     # U-07: 507 refreshes the header and says what to do
@@ -689,6 +708,7 @@ def test_axe_every_view(research, new_page, size):
     page.locator("#askObjective").fill(QUESTION)
     page.locator("#askBtn").click()
     finish(page)
+    go(page, "monitors")
     page.locator("#monTopic").fill("Zephyr compiler releases")
     page.locator("#monitorBtn").click()
     expect(page.locator("#monitorList tbody tr")).to_have_count(1)
@@ -724,8 +744,15 @@ def test_row_actions_stay_inside_the_table_box_on_tablets(uat, new_page, width, 
     db.close()
     page = new_page(width, height)
     page.goto(uat.url)
-    go(page, "research")
-    for slot in ("#taskList", "#monitorList"):
+    go(page, "research")   # Research history: a quiet list since LIVING S3b, inside its card at every width
+    card = page.locator("#taskList").bounding_box()
+    assert page.evaluate("(() => { const l = document.querySelector('#taskList ol.history'); "
+                         "return l.scrollWidth <= l.clientWidth; })()"), width
+    for b in page.locator("#taskList li[data-task] button").all():
+        r = b.bounding_box()
+        assert r["x"] >= card["x"] - 1 and r["x"] + r["width"] <= card["x"] + card["width"] + 1, ("#taskList", width, r, card)
+    for view, slot in (("monitors", "#monitorList"),):   # Monitors: a page since LIVING S3a
+        go(page, view)
         wrap = page.locator(f"{slot} .tablewrap")
         expect(wrap).to_be_visible()
         assert page.evaluate(f"(() => {{ const w = document.querySelector('{slot} .tablewrap'); "
@@ -954,7 +981,7 @@ def test_provider_health_shows_failing_searxng(uat, new_page):
     db.close()
     page = new_page(1280, 900)
     page.goto(uat.url)
-    go(page, "research")
+    go(page, "overview")                       # Provider health is on Overview since LIVING S3a (ADR-119)
     row = page.locator("#providerTable tbody tr", has_text="searxng")
     expect(row).to_contain_text("failing: last call failed")
     expect(row).to_contain_text("56 ok, 1 failed; last success")

@@ -220,7 +220,13 @@ def compose_answer(task, caution=None) -> Reply:
         reply = Reply("research_result", speech=speech, text="\n".join(lines) or "No answer was found.",
                       source="template", label=label, task_id=task.get("id"), sources=_sources(report))
     note = reasoning.get("note") if isinstance(reasoning.get("note"), dict) else {}
-    note = str(note.get("text") or "").strip()[:300]
+    if note.get("text"):
+        # cut after a whole sentence, never inside one (REVIEW_S2B1 M1): the verdict note, the period words and the
+        # sense note together can pass 300 characters
+        from ..webcortex.reasoning import cut_note
+        note = cut_note(str(note["text"]), 300)
+    else:
+        note = ""
     if note:
         # D-R5-3: the verdict did not evaluate or establish the checked statement; say so whatever the model wrote
         reply.text = note + "\n" + reply.text

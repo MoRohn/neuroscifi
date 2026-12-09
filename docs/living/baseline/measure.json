@@ -1,0 +1,4686 @@
+{
+ "schema": "nsf.living.measure/1",
+ "label": "before",
+ "measured_at": "2026-12-08T21:11:55-0500",
+ "commit": "dbec4253c05482c57d820fa2fccdaf05c39929ed",
+ "tree_dirty": false,
+ "dirty_paths": [],
+ "script_sha256": "78080b0f65589947eeca25a3ef1a3354f6b0b011ba9c97b3703ee1e4727b5988",
+ "script_matches_commit": true,
+ "parts": [
+  "census",
+  "vocabulary",
+  "transitions",
+  "frames",
+  "layout",
+  "responsiveness",
+  "a11y",
+  "pictures"
+ ],
+ "devices": {
+  "console": {
+   "app": "console",
+   "width": 1440,
+   "height": 900,
+   "touch": false
+  },
+  "tablet": {
+   "app": "pocket",
+   "width": 820,
+   "height": 1180,
+   "touch": true
+  },
+  "phone": {
+   "app": "pocket",
+   "width": 390,
+   "height": 844,
+   "touch": true
+  }
+ },
+ "gaps": [],
+ "host": {
+  "machine": "aarch64",
+  "system": "Linux 7.3.0-3.1-omarchy",
+  "cpus": 20,
+  "memory_gb": 121.9,
+  "python": "3.12.16",
+  "playwright": "1.64.1",
+  "chromium": "156.0.8078.4",
+  "headless": true,
+  "note": "This host is a desktop-class machine, not a phone: frame times, script costs and the 4x CPU throttle describe this host's Chromium, not a real phone's browser."
+ },
+ "census": {
+  "console": {
+   "first_open": {
+    "entity": {
+     "activity": "resting",
+     "concept": "resting"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 9
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 9
+    },
+    "g_hidden_words": {
+     "words": 11,
+     "not_allowed": 6
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "typing": {
+    "entity": {
+     "activity": "idle",
+     "concept": "present"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 9
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 9
+    },
+    "g_hidden_words": {
+     "words": 11,
+     "not_allowed": 6
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "question_accepted": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "waiting"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 27,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 27,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "g_hidden_words": {
+     "words": 12,
+     "not_allowed": 7
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "searching": {
+    "entity": {
+     "activity": "searching",
+     "concept": "researching"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 3,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 3,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "g_hidden_words": {
+     "words": 12,
+     "not_allowed": 7
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "reading": {
+    "entity": {
+     "activity": "reading",
+     "concept": "reading"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 3,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 3,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "g_hidden_words": {
+     "words": 12,
+     "not_allowed": 7
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "verifying": {
+    "entity": {
+     "activity": "verifying",
+     "concept": "evaluating evidence"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 8,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 8,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "g_hidden_words": {
+     "words": 12,
+     "not_allowed": 7
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "writing": {
+    "entity": {
+     "activity": "generating",
+     "concept": "responding"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 6,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 6,
+     "f_coloured": 0,
+     "sum_abcd": 12
+    },
+    "g_hidden_words": {
+     "words": 12,
+     "not_allowed": 7
+    },
+    "h_closed_controls": {
+     "controls": 20,
+     "unmatched": 18
+    }
+   },
+   "answer_arrived": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "asking"
+    },
+    "first_screen": {
+     "a_navigation": 3,
+     "b_controls": 4,
+     "c_containers": 6,
+     "d_headings": 0,
+     "e_words": 14,
+     "f_coloured": 0,
+     "sum_abcd": 13
+    },
+    "document": {
+     "a_navigation": 3,
+     "b_controls": 4,
+     "c_containers": 6,
+     "d_headings": 0,
+     "e_words": 14,
+     "f_coloured": 0,
+     "sum_abcd": 13
+    },
+    "g_hidden_words": {
+     "words": 17,
+     "not_allowed": 12
+    },
+    "h_closed_controls": {
+     "controls": 21,
+     "unmatched": 19
+    }
+   },
+   "report_open": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "asking"
+    },
+    "first_screen": {
+     "a_navigation": 3,
+     "b_controls": 9,
+     "c_containers": 21,
+     "d_headings": 4,
+     "e_words": 152,
+     "f_coloured": 0,
+     "sum_abcd": 37
+    },
+    "document": {
+     "a_navigation": 3,
+     "b_controls": 28,
+     "c_containers": 75,
+     "d_headings": 13,
+     "e_words": 671,
+     "f_coloured": 3,
+     "sum_abcd": 119
+    },
+    "g_hidden_words": {
+     "words": 36,
+     "not_allowed": 17
+    },
+    "h_closed_controls": {
+     "controls": 28,
+     "unmatched": 19
+    }
+   },
+   "failed_task": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "error"
+    },
+    "first_screen": {
+     "a_navigation": 3,
+     "b_controls": 7,
+     "c_containers": 21,
+     "d_headings": 4,
+     "e_words": 132,
+     "f_coloured": 0,
+     "sum_abcd": 35
+    },
+    "document": {
+     "a_navigation": 3,
+     "b_controls": 18,
+     "c_containers": 65,
+     "d_headings": 8,
+     "e_words": 422,
+     "f_coloured": 1,
+     "sum_abcd": 94
+    },
+    "g_hidden_words": {
+     "words": 41,
+     "not_allowed": 22
+    },
+    "h_closed_controls": {
+     "controls": 28,
+     "unmatched": 19
+    }
+   },
+   "disconnected": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "disconnected"
+    },
+    "first_screen": {
+     "a_navigation": 3,
+     "b_controls": 8,
+     "c_containers": 15,
+     "d_headings": 6,
+     "e_words": 144,
+     "f_coloured": 4,
+     "sum_abcd": 32
+    },
+    "document": {
+     "a_navigation": 3,
+     "b_controls": 23,
+     "c_containers": 70,
+     "d_headings": 13,
+     "e_words": 555,
+     "f_coloured": 6,
+     "sum_abcd": 109
+    },
+    "g_hidden_words": {
+     "words": 73,
+     "not_allowed": 44
+    },
+    "h_closed_controls": {
+     "controls": 28,
+     "unmatched": 19
+    }
+   }
+  },
+  "tablet": {
+   "first_open": {
+    "entity": {
+     "activity": "idle",
+     "concept": "present"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "g_hidden_words": {
+     "words": 48,
+     "not_allowed": 38
+    },
+    "h_closed_controls": {
+     "controls": 13,
+     "unmatched": 9
+    }
+   },
+   "typing": {
+    "entity": {
+     "activity": "idle",
+     "concept": "present"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "g_hidden_words": {
+     "words": 48,
+     "not_allowed": 38
+    },
+    "h_closed_controls": {
+     "controls": 13,
+     "unmatched": 9
+    }
+   },
+   "question_accepted": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "waiting"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 9,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 123,
+     "f_coloured": 0,
+     "sum_abcd": 26
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 9,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 123,
+     "f_coloured": 0,
+     "sum_abcd": 26
+    },
+    "g_hidden_words": {
+     "words": 68,
+     "not_allowed": 58
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "searching": {
+    "entity": {
+     "activity": "searching",
+     "concept": "researching"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 112,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 112,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 59,
+     "not_allowed": 49
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "reading": {
+    "entity": {
+     "activity": "reading",
+     "concept": "reading"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 112,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 112,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 59,
+     "not_allowed": 49
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "verifying": {
+    "entity": {
+     "activity": "verifying",
+     "concept": "evaluating evidence"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 124,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 124,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 65,
+     "not_allowed": 55
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "writing": {
+    "entity": {
+     "activity": "generating",
+     "concept": "responding"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 130,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 130,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 65,
+     "not_allowed": 55
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "answer_arrived": {
+    "entity": {
+     "activity": "responding",
+     "concept": "achievement"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 11,
+     "c_containers": 14,
+     "d_headings": 6,
+     "e_words": 170,
+     "f_coloured": 2,
+     "sum_abcd": 33
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 18,
+     "c_containers": 25,
+     "d_headings": 9,
+     "e_words": 331,
+     "f_coloured": 2,
+     "sum_abcd": 54
+    },
+    "g_hidden_words": {
+     "words": 57,
+     "not_allowed": 47
+    },
+    "h_closed_controls": {
+     "controls": 15,
+     "unmatched": 11
+    }
+   },
+   "report_open": {
+    "entity": {
+     "activity": "responding",
+     "concept": "achievement"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 11,
+     "c_containers": 14,
+     "d_headings": 6,
+     "e_words": 170,
+     "f_coloured": 2,
+     "sum_abcd": 33
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 18,
+     "c_containers": 25,
+     "d_headings": 9,
+     "e_words": 331,
+     "f_coloured": 2,
+     "sum_abcd": 54
+    },
+    "g_hidden_words": {
+     "words": 57,
+     "not_allowed": 47
+    },
+    "h_closed_controls": {
+     "controls": 15,
+     "unmatched": 11
+    }
+   },
+   "failed_task": {
+    "entity": {
+     "activity": "responding",
+     "concept": "achievement"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 4,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 15,
+     "f_coloured": 0,
+     "sum_abcd": 10
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 4,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 15,
+     "f_coloured": 0,
+     "sum_abcd": 10
+    },
+    "g_hidden_words": {
+     "words": 51,
+     "not_allowed": 41
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 9
+    }
+   },
+   "disconnected": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "disconnected"
+    },
+    "first_screen": {
+     "a_navigation": 3,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 13,
+     "f_coloured": 1,
+     "sum_abcd": 13
+    },
+    "document": {
+     "a_navigation": 3,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 13,
+     "f_coloured": 1,
+     "sum_abcd": 13
+    },
+    "g_hidden_words": {
+     "words": 55,
+     "not_allowed": 44
+    },
+    "h_closed_controls": {
+     "controls": 15,
+     "unmatched": 10
+    }
+   }
+  },
+  "phone": {
+   "first_open": {
+    "entity": {
+     "activity": "idle",
+     "concept": "present"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "g_hidden_words": {
+     "words": 48,
+     "not_allowed": 38
+    },
+    "h_closed_controls": {
+     "controls": 13,
+     "unmatched": 9
+    }
+   },
+   "typing": {
+    "entity": {
+     "activity": "idle",
+     "concept": "present"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 3,
+     "c_containers": 3,
+     "d_headings": 0,
+     "e_words": 0,
+     "f_coloured": 0,
+     "sum_abcd": 8
+    },
+    "g_hidden_words": {
+     "words": 48,
+     "not_allowed": 38
+    },
+    "h_closed_controls": {
+     "controls": 13,
+     "unmatched": 9
+    }
+   },
+   "question_accepted": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "waiting"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 9,
+     "c_containers": 9,
+     "d_headings": 3,
+     "e_words": 97,
+     "f_coloured": 0,
+     "sum_abcd": 23
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 9,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 123,
+     "f_coloured": 0,
+     "sum_abcd": 26
+    },
+    "g_hidden_words": {
+     "words": 68,
+     "not_allowed": 58
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "searching": {
+    "entity": {
+     "activity": "searching",
+     "concept": "researching"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 3,
+     "e_words": 88,
+     "f_coloured": 0,
+     "sum_abcd": 25
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 112,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 59,
+     "not_allowed": 49
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "reading": {
+    "entity": {
+     "activity": "reading",
+     "concept": "reading"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 9,
+     "d_headings": 3,
+     "e_words": 104,
+     "f_coloured": 0,
+     "sum_abcd": 24
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 130,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 65,
+     "not_allowed": 55
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "verifying": {
+    "entity": {
+     "activity": "verifying",
+     "concept": "evaluating evidence"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 8,
+     "c_containers": 10,
+     "d_headings": 2,
+     "e_words": 78,
+     "f_coloured": 0,
+     "sum_abcd": 22
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 124,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 65,
+     "not_allowed": 55
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "writing": {
+    "entity": {
+     "activity": "generating",
+     "concept": "responding"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 8,
+     "c_containers": 10,
+     "d_headings": 2,
+     "e_words": 74,
+     "f_coloured": 0,
+     "sum_abcd": 22
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 10,
+     "c_containers": 10,
+     "d_headings": 5,
+     "e_words": 130,
+     "f_coloured": 0,
+     "sum_abcd": 27
+    },
+    "g_hidden_words": {
+     "words": 65,
+     "not_allowed": 55
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 10
+    }
+   },
+   "answer_arrived": {
+    "entity": {
+     "activity": "responding",
+     "concept": "achievement"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 9,
+     "c_containers": 12,
+     "d_headings": 3,
+     "e_words": 113,
+     "f_coloured": 2,
+     "sum_abcd": 26
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 18,
+     "c_containers": 25,
+     "d_headings": 9,
+     "e_words": 331,
+     "f_coloured": 2,
+     "sum_abcd": 54
+    },
+    "g_hidden_words": {
+     "words": 57,
+     "not_allowed": 47
+    },
+    "h_closed_controls": {
+     "controls": 15,
+     "unmatched": 11
+    }
+   },
+   "report_open": {
+    "entity": {
+     "activity": "responding",
+     "concept": "achievement"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 9,
+     "c_containers": 12,
+     "d_headings": 3,
+     "e_words": 113,
+     "f_coloured": 2,
+     "sum_abcd": 26
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 18,
+     "c_containers": 25,
+     "d_headings": 9,
+     "e_words": 331,
+     "f_coloured": 2,
+     "sum_abcd": 54
+    },
+    "g_hidden_words": {
+     "words": 57,
+     "not_allowed": 47
+    },
+    "h_closed_controls": {
+     "controls": 15,
+     "unmatched": 11
+    }
+   },
+   "failed_task": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "error"
+    },
+    "first_screen": {
+     "a_navigation": 2,
+     "b_controls": 4,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 31,
+     "f_coloured": 0,
+     "sum_abcd": 10
+    },
+    "document": {
+     "a_navigation": 2,
+     "b_controls": 4,
+     "c_containers": 4,
+     "d_headings": 0,
+     "e_words": 31,
+     "f_coloured": 0,
+     "sum_abcd": 10
+    },
+    "g_hidden_words": {
+     "words": 62,
+     "not_allowed": 52
+    },
+    "h_closed_controls": {
+     "controls": 14,
+     "unmatched": 9
+    }
+   },
+   "disconnected": {
+    "entity": {
+     "activity": "waiting",
+     "concept": "disconnected"
+    },
+    "first_screen": {
+     "a_navigation": 3,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 8,
+     "f_coloured": 1,
+     "sum_abcd": 13
+    },
+    "document": {
+     "a_navigation": 3,
+     "b_controls": 5,
+     "c_containers": 5,
+     "d_headings": 0,
+     "e_words": 8,
+     "f_coloured": 1,
+     "sum_abcd": 13
+    },
+    "g_hidden_words": {
+     "words": 60,
+     "not_allowed": 44
+    },
+    "h_closed_controls": {
+     "controls": 15,
+     "unmatched": 10
+    }
+   }
+  }
+ },
+ "a11y": {
+  "console": {
+   "first_open": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Resting. Show details",
+     "live": {
+      "polite": "Resting. Nothing is running; conserving resources.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "typing": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Present and ready. Show details",
+     "live": {
+      "polite": "Present and ready. Ready; nothing is running.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "question_accepted": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Waiting. Show details",
+     "live": {
+      "polite": "Waiting. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Queued for the research worker.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "searching": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Searching for sources. Show details",
+     "live": {
+      "polite": "Searching for sources (step 1 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "reading": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Reading sources. Show details",
+     "live": {
+      "polite": "Planning (step 1 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Planning the web searches.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "tab_stops_ask_to_cancel": {
+    "forward": 9,
+    "backward": 1,
+    "fewest": 1
+   },
+   "verifying": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Verifying evidence. Show details",
+     "live": {
+      "polite": "Verifying evidence (step 3 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Checking claims against independent sources.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "writing": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Writing a response. Show details",
+     "live": {
+      "polite": "Writing a response (step 4 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Writing the report.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "answer_arrived": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Waiting for your answer. Show details",
+     "live": {
+      "polite": "",
+      "assertive_1": "Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Also: responding, predicting. Note: questions are waiting for you."
+     },
+     "role": "button"
+    }
+   },
+   "report_open": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Waiting for your answer. Show details",
+     "live": {
+      "polite": "",
+      "assertive_1": "Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Also: responding, predicting. Note: questions are waiting for you."
+     },
+     "role": "button"
+    }
+   },
+   "failed_task": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: A task failed. Show details",
+     "live": {
+      "polite": "",
+      "assertive_1": "A task failed. \u201cWhat does the Quokka telescope firmware 7.1 change?\u201d. A research task failed: Nothing could be read: every source tried failed (quokka-one.example: dns_failure, quokka-two.example: dns_failure). Note: questions are waiting for you; a task failed."
+     },
+     "role": "button"
+    }
+   },
+   "disconnected": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Not connected. Show details",
+     "live": {
+      "polite": "",
+      "assertive_1": "Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Note: questions are waiting for you; a task failed."
+     },
+     "role": "button"
+    }
+   }
+  },
+  "tablet": {
+   "first_open": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Present and ready. Show details",
+     "live": {
+      "polite": "Present and ready. Ready; nothing is running.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "typing": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Present and ready. Show details",
+     "live": {
+      "polite": "Present and ready. Ready; nothing is running.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "question_accepted": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Waiting. Show details",
+     "live": {
+      "polite": "Waiting. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Queued for the research worker.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "searching": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Searching for sources. Show details",
+     "live": {
+      "polite": "Searching for sources (step 1 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "reading": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Reading sources. Show details",
+     "live": {
+      "polite": "Reading sources (step 2 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "tab_stops_ask_to_cancel": {
+    "forward": 6,
+    "backward": 1,
+    "fewest": 1
+   },
+   "verifying": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Verifying evidence. Show details",
+     "live": {
+      "polite": "Verifying evidence (step 3 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Checking claims against independent sources.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "writing": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Writing a response. Show details",
+     "live": {
+      "polite": "Writing a response (step 4 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Writing the report.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "answer_arrived": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Finished. Show details",
+     "live": {
+      "polite": "Finished. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Research finished.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "report_open": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Finished. Show details",
+     "live": {
+      "polite": "Finished. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Research finished.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "failed_task": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: A task failed. Show details",
+     "live": {
+      "polite": "",
+      "assertive_1": "A task failed. \u201cWhat does the Quokka telescope firmware 7.1 change?\u201d. A research task failed: Nothing could be read: every source tried failed (quokka-one.example: dns_failure, quokka-two.example: dns_failure). Note: a task failed."
+     },
+     "role": "button"
+    }
+   },
+   "disconnected": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Not connected. Show details",
+     "live": {
+      "polite": "Not connected. Connection lost; activity unknown. Note: connection lost.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   }
+  },
+  "phone": {
+   "first_open": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Present and ready. Show details",
+     "live": {
+      "polite": "Present and ready. Ready; nothing is running.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "typing": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Present and ready. Show details",
+     "live": {
+      "polite": "Present and ready. Ready; nothing is running.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "question_accepted": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Waiting. Show details",
+     "live": {
+      "polite": "Waiting. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Queued for the research worker.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "searching": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Searching for sources. Show details",
+     "live": {
+      "polite": "Searching for sources (step 1 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "reading": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Reading sources. Show details",
+     "live": {
+      "polite": "Reading sources (step 2 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "tab_stops_ask_to_cancel": {
+    "forward": 6,
+    "backward": 1,
+    "fewest": 1
+   },
+   "verifying": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Verifying evidence. Show details",
+     "live": {
+      "polite": "Verifying evidence (step 3 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Checking claims against independent sources.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "writing": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Writing a response. Show details",
+     "live": {
+      "polite": "Writing a response (step 4 of 4). \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Writing the report.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "answer_arrived": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Finished. Show details",
+     "live": {
+      "polite": "Finished. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Research finished.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "report_open": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Finished. Show details",
+     "live": {
+      "polite": "Finished. \u201cWas the Zephyr compiler version 4.2.0 released?\u201d. Research finished.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   },
+   "failed_task": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: A task failed. Show details",
+     "live": {
+      "polite": "",
+      "assertive_1": "A task failed. \u201cWhat does the Quokka telescope firmware 7.1 change?\u201d. A research task failed: Nothing could be read: every source tried failed (quokka-one.example: dns_failure, quokka-two.example: dns_failure). Note: a task failed."
+     },
+     "role": "button"
+    }
+   },
+   "disconnected": {
+    "axe": {
+     "violations": 0,
+     "nodes": 0,
+     "serious_or_critical": 0,
+     "rules": {}
+    },
+    "entity": {
+     "name": "Your Neuro agent: Not connected. Show details",
+     "live": {
+      "polite": "Not connected. Connection lost; activity unknown. Note: connection lost.",
+      "assertive_1": ""
+     },
+     "role": "button"
+    }
+   }
+  }
+ },
+ "pictures": {
+  "console": [
+   "pictures/console-first_open-light.webp",
+   "pictures/console-first_open-dark.webp",
+   "pictures/console-typing-light.webp",
+   "pictures/console-typing-dark.webp",
+   "pictures/console-question_accepted-light.webp",
+   "pictures/console-question_accepted-dark.webp",
+   "pictures/console-searching-light.webp",
+   "pictures/console-searching-dark.webp",
+   "pictures/console-reading-light.webp",
+   "pictures/console-reading-dark.webp",
+   "pictures/console-verifying-light.webp",
+   "pictures/console-verifying-dark.webp",
+   "pictures/console-writing-light.webp",
+   "pictures/console-writing-dark.webp",
+   "pictures/console-answer_arrived-light.webp",
+   "pictures/console-answer_arrived-dark.webp",
+   "pictures/console-report_open-light.webp",
+   "pictures/console-report_open-dark.webp",
+   "pictures/console-failed_task-light.webp",
+   "pictures/console-failed_task-dark.webp",
+   "pictures/console-disconnected-light.webp",
+   "pictures/console-disconnected-dark.webp"
+  ],
+  "tablet": [
+   "pictures/tablet-first_open-light.webp",
+   "pictures/tablet-first_open-dark.webp",
+   "pictures/tablet-typing-light.webp",
+   "pictures/tablet-typing-dark.webp",
+   "pictures/tablet-question_accepted-light.webp",
+   "pictures/tablet-question_accepted-dark.webp",
+   "pictures/tablet-searching-light.webp",
+   "pictures/tablet-searching-dark.webp",
+   "pictures/tablet-reading-light.webp",
+   "pictures/tablet-reading-dark.webp",
+   "pictures/tablet-verifying-light.webp",
+   "pictures/tablet-verifying-dark.webp",
+   "pictures/tablet-writing-light.webp",
+   "pictures/tablet-writing-dark.webp",
+   "pictures/tablet-answer_arrived-light.webp",
+   "pictures/tablet-answer_arrived-dark.webp",
+   "pictures/tablet-report_open-light.webp",
+   "pictures/tablet-report_open-dark.webp",
+   "pictures/tablet-failed_task-light.webp",
+   "pictures/tablet-failed_task-dark.webp",
+   "pictures/tablet-disconnected-light.webp",
+   "pictures/tablet-disconnected-dark.webp"
+  ],
+  "phone": [
+   "pictures/phone-first_open-light.webp",
+   "pictures/phone-first_open-dark.webp",
+   "pictures/phone-typing-light.webp",
+   "pictures/phone-typing-dark.webp",
+   "pictures/phone-question_accepted-light.webp",
+   "pictures/phone-question_accepted-dark.webp",
+   "pictures/phone-searching-light.webp",
+   "pictures/phone-searching-dark.webp",
+   "pictures/phone-reading-light.webp",
+   "pictures/phone-reading-dark.webp",
+   "pictures/phone-verifying-light.webp",
+   "pictures/phone-verifying-dark.webp",
+   "pictures/phone-writing-light.webp",
+   "pictures/phone-writing-dark.webp",
+   "pictures/phone-answer_arrived-light.webp",
+   "pictures/phone-answer_arrived-dark.webp",
+   "pictures/phone-report_open-light.webp",
+   "pictures/phone-report_open-dark.webp",
+   "pictures/phone-failed_task-light.webp",
+   "pictures/phone-failed_task-dark.webp",
+   "pictures/phone-disconnected-light.webp",
+   "pictures/phone-disconnected-dark.webp"
+  ]
+ },
+ "states_notes": {
+  "console": {
+   "report_opened_by": "the ask box's Open",
+   "seconds_until_disconnected_shown": 5.5
+  },
+  "tablet": {
+   "report_opened_by": "Research's report",
+   "seconds_until_disconnected_shown": 2.0
+  },
+  "phone": {
+   "report_opened_by": "Research's report",
+   "seconds_until_disconnected_shown": 0.8
+  }
+ },
+ "vocabulary": {
+  "console": {
+   "summary": {
+    "states": 46,
+    "creature_visible_by_drawing": 30,
+    "eyes_drawn": 30,
+    "creature_by_table": 30,
+    "object_by_table": 16,
+    "drawing_agrees_with_table": 46,
+    "compositions": 23,
+    "not_delivered": []
+   },
+   "states": {
+    "analyzing_graph": {
+     "composition": "computing",
+     "tier": "A",
+     "activity": "analyzing",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "background_finished": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "blend_background_beside": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "blend_research_consolidation": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "blend_research_reasoning": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "comparing": {
+     "composition": "comparing",
+     "tier": "B",
+     "activity": "comparing",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "consolidating": {
+     "composition": "construction",
+     "tier": "A",
+     "activity": "consolidating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "executing_tool": {
+     "composition": "execution",
+     "tier": "A",
+     "activity": "executing",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "interpreting_voice": {
+     "composition": "thinking",
+     "tier": "A",
+     "activity": "interpreting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "listening_server": {
+     "composition": "listening",
+     "tier": "A",
+     "activity": "listening",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "making_artifact": {
+     "composition": "construction",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "model_call": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "monitor_finding": {
+     "composition": "discovery",
+     "tier": "A",
+     "activity": "learning",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "nearmiss_research_finding": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_research_report": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_research_writing": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_two_foreground": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "planning_query": {
+     "composition": "exploration",
+     "tier": "A",
+     "activity": "planning",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "predicting": {
+     "composition": "ideation",
+     "tier": "A",
+     "activity": "predicting",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "question_and_finished": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_fresh": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_newer": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "queued": {
+     "composition": "waiting",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reading": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reading_upload": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reasoning_model": {
+     "composition": "thinking",
+     "tier": "A",
+     "activity": "reasoning",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "research_background": {
+     "composition": "exploring",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "searching": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "simulating": {
+     "composition": "experiment",
+     "tier": "A",
+     "activity": "simulating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "speaking_voice": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_failed": {
+     "composition": "error",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "task_finished": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_finished_partial": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_recovering": {
+     "composition": "recovering",
+     "tier": "A-system",
+     "activity": "recovering",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "tasks_finished_two": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "verifying": {
+     "composition": "evaluating evidence",
+     "tier": "B",
+     "activity": "verifying",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "writes_paused": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "writing_report": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "idle_ready": {
+     "composition": "present",
+     "tier": "A",
+     "activity": "idle",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "idle_resting": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "listening_local": {
+     "composition": "listening",
+     "tier": "A",
+     "activity": "listening",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "memory_pressure": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_stale": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "speech_engines_down": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "connection_lost": {
+     "composition": "disconnected",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "signed_out": {
+     "composition": "disconnected",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    }
+   }
+  },
+  "tablet": {
+   "summary": {
+    "states": 46,
+    "creature_visible_by_drawing": 30,
+    "eyes_drawn": 30,
+    "creature_by_table": 30,
+    "object_by_table": 16,
+    "drawing_agrees_with_table": 46,
+    "compositions": 23,
+    "not_delivered": []
+   },
+   "states": {
+    "analyzing_graph": {
+     "composition": "computing",
+     "tier": "A",
+     "activity": "analyzing",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "background_finished": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "blend_background_beside": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "blend_research_consolidation": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "blend_research_reasoning": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "comparing": {
+     "composition": "comparing",
+     "tier": "B",
+     "activity": "comparing",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "consolidating": {
+     "composition": "construction",
+     "tier": "A",
+     "activity": "consolidating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "executing_tool": {
+     "composition": "execution",
+     "tier": "A",
+     "activity": "executing",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "interpreting_voice": {
+     "composition": "thinking",
+     "tier": "A",
+     "activity": "interpreting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "listening_server": {
+     "composition": "listening",
+     "tier": "A",
+     "activity": "listening",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "making_artifact": {
+     "composition": "construction",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "model_call": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "monitor_finding": {
+     "composition": "discovery",
+     "tier": "A",
+     "activity": "learning",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "nearmiss_research_finding": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_research_report": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_research_writing": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_two_foreground": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "planning_query": {
+     "composition": "exploration",
+     "tier": "A",
+     "activity": "planning",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "predicting": {
+     "composition": "ideation",
+     "tier": "A",
+     "activity": "predicting",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "question_and_finished": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_fresh": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_newer": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "queued": {
+     "composition": "waiting",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reading": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reading_upload": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reasoning_model": {
+     "composition": "thinking",
+     "tier": "A",
+     "activity": "reasoning",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "research_background": {
+     "composition": "exploring",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "searching": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "simulating": {
+     "composition": "experiment",
+     "tier": "A",
+     "activity": "simulating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "speaking_voice": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_failed": {
+     "composition": "error",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "task_finished": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_finished_partial": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_recovering": {
+     "composition": "recovering",
+     "tier": "A-system",
+     "activity": "recovering",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "tasks_finished_two": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "verifying": {
+     "composition": "evaluating evidence",
+     "tier": "B",
+     "activity": "verifying",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "writes_paused": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "writing_report": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "idle_ready": {
+     "composition": "present",
+     "tier": "A",
+     "activity": "idle",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "idle_resting": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "listening_local": {
+     "composition": "listening",
+     "tier": "A",
+     "activity": "listening",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "memory_pressure": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_stale": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "speech_engines_down": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "connection_lost": {
+     "composition": "disconnected",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "signed_out": {
+     "composition": "disconnected",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    }
+   }
+  },
+  "phone": {
+   "summary": {
+    "states": 46,
+    "creature_visible_by_drawing": 30,
+    "eyes_drawn": 30,
+    "creature_by_table": 30,
+    "object_by_table": 16,
+    "drawing_agrees_with_table": 46,
+    "compositions": 23,
+    "not_delivered": []
+   },
+   "states": {
+    "analyzing_graph": {
+     "composition": "computing",
+     "tier": "A",
+     "activity": "analyzing",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "background_finished": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "blend_background_beside": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "blend_research_consolidation": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "blend_research_reasoning": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "comparing": {
+     "composition": "comparing",
+     "tier": "B",
+     "activity": "comparing",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "consolidating": {
+     "composition": "construction",
+     "tier": "A",
+     "activity": "consolidating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "executing_tool": {
+     "composition": "execution",
+     "tier": "A",
+     "activity": "executing",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "interpreting_voice": {
+     "composition": "thinking",
+     "tier": "A",
+     "activity": "interpreting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "listening_server": {
+     "composition": "listening",
+     "tier": "A",
+     "activity": "listening",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "making_artifact": {
+     "composition": "construction",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "model_call": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "monitor_finding": {
+     "composition": "discovery",
+     "tier": "A",
+     "activity": "learning",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "nearmiss_research_finding": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_research_report": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_research_writing": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "nearmiss_two_foreground": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "planning_query": {
+     "composition": "exploration",
+     "tier": "A",
+     "activity": "planning",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "predicting": {
+     "composition": "ideation",
+     "tier": "A",
+     "activity": "predicting",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "question_and_finished": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_fresh": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_newer": {
+     "composition": "asking",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "queued": {
+     "composition": "waiting",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reading": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reading_upload": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "reasoning_model": {
+     "composition": "thinking",
+     "tier": "A",
+     "activity": "reasoning",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "research_background": {
+     "composition": "exploring",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "searching": {
+     "composition": "researching",
+     "tier": "A",
+     "activity": "searching",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "simulating": {
+     "composition": "experiment",
+     "tier": "A",
+     "activity": "simulating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "speaking_voice": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_failed": {
+     "composition": "error",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "task_finished": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_finished_partial": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "task_recovering": {
+     "composition": "recovering",
+     "tier": "A-system",
+     "activity": "recovering",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "tasks_finished_two": {
+     "composition": "achievement",
+     "tier": "A",
+     "activity": "responding",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "verifying": {
+     "composition": "evaluating evidence",
+     "tier": "B",
+     "activity": "verifying",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "writes_paused": {
+     "composition": "reading",
+     "tier": "A",
+     "activity": "reading",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "writing_report": {
+     "composition": "responding",
+     "tier": "A",
+     "activity": "generating",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "idle_ready": {
+     "composition": "present",
+     "tier": "A",
+     "activity": "idle",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "idle_resting": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "listening_local": {
+     "composition": "listening",
+     "tier": "A",
+     "activity": "listening",
+     "eyes_drawn": false,
+     "creature_by_drawing": false,
+     "body_by_table": "object",
+     "delivered": true
+    },
+    "memory_pressure": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "question_stale": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "speech_engines_down": {
+     "composition": "resting",
+     "tier": "A",
+     "activity": "resting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "connection_lost": {
+     "composition": "disconnected",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    },
+    "signed_out": {
+     "composition": "disconnected",
+     "tier": "A-system",
+     "activity": "waiting",
+     "eyes_drawn": true,
+     "creature_by_drawing": true,
+     "body_by_table": "creature",
+     "delivered": true
+    }
+   }
+  }
+ },
+ "transitions": {
+  "console": {
+   "research": {
+    "changes": [
+     {
+      "change": "idle -> question accepted",
+      "from": "idle",
+      "arrival_ms_after_cause": 433.0,
+      "ms_to_commit": 2.6,
+      "ms_to_first_changed_frame": 2.6,
+      "threshold_units": 0.5,
+      "ms_to_settle": 752.6,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 280.4,
+      "peak_point_speed": 45.8,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 0,
+      "state_replaced_slots": [],
+      "state_replaced_kinds": {},
+      "to": {
+       "activity": "waiting",
+       "concept": "waiting"
+      },
+      "ms_to_settle_springs_old_rule": 269.3,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.158,
+      "springs_peak_err": 8.767,
+      "springs_calm_share": 0.057,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "question accepted -> searching",
+      "from": "waiting",
+      "arrival_ms_after_cause": 192.4,
+      "ms_to_commit": 9.4,
+      "ms_to_first_changed_frame": 9.4,
+      "threshold_units": 0.5,
+      "ms_to_settle": 359.4,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 524.6,
+      "peak_point_speed": 259.9,
+      "scene_commits": 1,
+      "visible_resets": 1,
+      "visible_reset_slots": [
+       "m1"
+      ],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [
+       "m1"
+      ],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 1,
+      "state_replaced_slots": [
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "m1": [
+        "spin"
+       ]
+      },
+      "to": {
+       "activity": "searching",
+       "concept": "researching"
+      },
+      "ms_to_settle_springs_old_rule": 526.0,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.377,
+      "springs_peak_err": 62.149,
+      "springs_calm_share": 0.008,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "searching -> reading",
+      "from": "searching",
+      "arrival_ms_after_cause": 335.1,
+      "ms_to_commit": 7.7,
+      "ms_to_first_changed_frame": 7.7,
+      "threshold_units": 0.89,
+      "ms_to_settle": 757.7,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 341.4,
+      "peak_point_speed": 213.8,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "a0",
+       "m0"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "m0": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "reading",
+       "concept": "reading"
+      },
+      "ms_to_settle_springs_old_rule": 341.1,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.159,
+      "springs_peak_err": 41.368,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "reading -> verifying",
+      "from": "reading",
+      "arrival_ms_after_cause": 257.9,
+      "ms_to_commit": 11.5,
+      "ms_to_first_changed_frame": 11.5,
+      "threshold_units": 0.5,
+      "ms_to_settle": 628.2,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 583.6,
+      "peak_point_speed": 186.1,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 4,
+      "state_replaced_slots": [
+       "a0",
+       "a1",
+       "a2",
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "a1": [
+        "twinkle"
+       ],
+       "a2": [
+        "twinkle"
+       ],
+       "m1": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "verifying",
+       "concept": "evaluating evidence"
+      },
+      "ms_to_settle_springs_old_rule": 544.9,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.391,
+      "springs_peak_err": 35.871,
+      "springs_calm_share": 0.014,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "verifying -> writing",
+      "from": "verifying",
+      "arrival_ms_after_cause": 221.3,
+      "ms_to_commit": 12.4,
+      "ms_to_first_changed_frame": 12.4,
+      "threshold_units": 0.5,
+      "ms_to_settle": 1379.0,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 275.4,
+      "peak_point_speed": 241.9,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "m0",
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "m0": [
+        "swing"
+       ],
+       "m1": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "generating",
+       "concept": "responding"
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 2.835,
+      "springs_tail_err_max": 2.268,
+      "springs_peak_err": 46.714,
+      "springs_calm_share": 0.061,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "writing -> finished",
+      "from": "generating",
+      "arrival_ms_after_cause": 283.1,
+      "ms_to_commit": 8.5,
+      "ms_to_first_changed_frame": 8.5,
+      "threshold_units": 0.5,
+      "ms_to_settle": 758.4,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 240.4,
+      "peak_point_speed": 69.3,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "a0",
+       "a1"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "a1": [
+        "twinkle"
+       ]
+      },
+      "to": {
+       "activity": "waiting",
+       "concept": "asking"
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 1.859,
+      "springs_tail_err_max": 1.487,
+      "springs_peak_err": 12.891,
+      "springs_calm_share": 0.144,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     }
+    ],
+    "frames": 1300,
+    "seconds": 21.7
+   },
+   "connection": {
+    "changes": [
+     {
+      "change": "connected -> lost",
+      "from": "waiting",
+      "arrival_ms_after_cause": 4632.5,
+      "ms_to_commit": 213.1,
+      "ms_to_first_changed_frame": 213.1,
+      "threshold_units": 0.5,
+      "ms_to_settle": 963.2,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 537.5,
+      "peak_point_speed": 160.8,
+      "scene_commits": 2,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "a0",
+       "a1"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "bob"
+       ],
+       "a1": [
+        "bob"
+       ]
+      },
+      "to": {
+       "activity": "waiting",
+       "concept": "disconnected"
+      },
+      "ms_to_settle_springs_old_rule": 529.9,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.0,
+      "springs_peak_err": 31.338,
+      "springs_calm_share": 0.016,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "lost -> back",
+      "from": "waiting",
+      "arrival_ms_after_cause": 20361.1,
+      "ms_to_commit": 2.7,
+      "ms_to_first_changed_frame": 19.3,
+      "threshold_units": 0.5,
+      "ms_to_settle": 752.6,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 303.4,
+      "peak_point_speed": 163.5,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 0,
+      "state_replaced_slots": [],
+      "state_replaced_kinds": {},
+      "to": {
+       "activity": "waiting",
+       "concept": "asking"
+      },
+      "ms_to_settle_springs_old_rule": 319.3,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.232,
+      "springs_peak_err": 29.587,
+      "springs_calm_share": 0.017,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     }
+    ],
+    "frames": 1854,
+    "seconds": 30.9,
+    "seconds_offline_until_shown": 4.9,
+    "seconds_online_until_shown": 23.5
+   }
+  },
+  "tablet": {
+   "research": {
+    "changes": [
+     {
+      "change": "idle -> question accepted",
+      "from": "idle",
+      "arrival_ms_after_cause": 2012.2,
+      "ms_to_commit": 13.1,
+      "ms_to_first_changed_frame": 13.1,
+      "threshold_units": 0.5,
+      "ms_to_settle": 29.7,
+      "settled_inside_window": false,
+      "ms_to_settle_springs": null,
+      "peak_point_speed": 28.9,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 0,
+      "state_replaced_slots": [],
+      "state_replaced_kinds": {},
+      "to": {
+       "activity": "waiting",
+       "concept": "waiting"
+      },
+      "ms_to_settle_springs_old_rule": 279.7,
+      "springs_calm_threshold": 10.958,
+      "springs_tail_err_max": 8.767,
+      "springs_peak_err": 8.767,
+      "springs_calm_share": 1.25,
+      "springs_settle_note": "the change arrived inside the hold's last 0.7 s, which defines calm",
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "question accepted -> searching",
+      "from": "waiting",
+      "arrival_ms_after_cause": 1353.5,
+      "ms_to_commit": 16.2,
+      "ms_to_first_changed_frame": 16.2,
+      "threshold_units": 0.75,
+      "ms_to_settle": 399.6,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 386.2,
+      "peak_point_speed": 260.8,
+      "scene_commits": 1,
+      "visible_resets": 1,
+      "visible_reset_slots": [
+       "m1"
+      ],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [
+       "m1"
+      ],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 1,
+      "state_replaced_slots": [
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "m1": [
+        "spin"
+       ]
+      },
+      "to": {
+       "activity": "searching",
+       "concept": "researching"
+      },
+      "ms_to_settle_springs_old_rule": 532.9,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.393,
+      "springs_peak_err": 62.547,
+      "springs_calm_share": 0.008,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "searching -> reading",
+      "from": "searching",
+      "arrival_ms_after_cause": 1420.5,
+      "ms_to_commit": 14.7,
+      "ms_to_first_changed_frame": 14.7,
+      "threshold_units": 0.5,
+      "ms_to_settle": 764.7,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 336.5,
+      "peak_point_speed": 221.1,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "a0",
+       "m0"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "m0": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "reading",
+       "concept": "reading"
+      },
+      "ms_to_settle_springs_old_rule": 348.0,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.187,
+      "springs_peak_err": 42.592,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "reading -> verifying",
+      "from": "reading",
+      "arrival_ms_after_cause": 1470.6,
+      "ms_to_commit": 16.9,
+      "ms_to_first_changed_frame": 16.9,
+      "threshold_units": 0.5,
+      "ms_to_settle": 716.9,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 336.3,
+      "peak_point_speed": 189.2,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 4,
+      "state_replaced_slots": [
+       "a0",
+       "a1",
+       "a2",
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "a1": [
+        "twinkle"
+       ],
+       "a2": [
+        "twinkle"
+       ],
+       "m1": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "verifying",
+       "concept": "evaluating evidence"
+      },
+      "ms_to_settle_springs_old_rule": 350.2,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.362,
+      "springs_peak_err": 36.195,
+      "springs_calm_share": 0.014,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "verifying -> writing",
+      "from": "verifying",
+      "arrival_ms_after_cause": 1502.5,
+      "ms_to_commit": 2.7,
+      "ms_to_first_changed_frame": 2.7,
+      "threshold_units": 0.5,
+      "ms_to_settle": 752.8,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 289.0,
+      "peak_point_speed": 241.9,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "m0",
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "m0": [
+        "swing"
+       ],
+       "m1": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "generating",
+       "concept": "responding"
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 2.842,
+      "springs_tail_err_max": 2.274,
+      "springs_peak_err": 46.623,
+      "springs_calm_share": 0.061,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "writing -> finished",
+      "from": "generating",
+      "arrival_ms_after_cause": 1455.4,
+      "ms_to_commit": 3.3,
+      "ms_to_first_changed_frame": 3.3,
+      "threshold_units": 1.31,
+      "ms_to_settle": 753.3,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 346.7,
+      "peak_point_speed": 259.9,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 4,
+      "state_replaced_slots": [
+       "a0",
+       "m0",
+       "m1",
+       "m2"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "m0": [
+        "dots"
+       ],
+       "m1": [
+        "dots"
+       ],
+       "m2": [
+        "dots"
+       ]
+      },
+      "to": {
+       "activity": "responding",
+       "concept": "achievement"
+      },
+      "ms_to_settle_springs_old_rule": 469.9,
+      "springs_calm_threshold": 0.53,
+      "springs_tail_err_max": 0.424,
+      "springs_peak_err": 51.286,
+      "springs_calm_share": 0.01,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     }
+    ],
+    "frames": 1601,
+    "seconds": 26.7
+   },
+   "connection": {
+    "changes": [
+     {
+      "change": "connected -> lost",
+      "from": "responding",
+      "arrival_ms_after_cause": 1176.0,
+      "ms_to_commit": 16.4,
+      "ms_to_first_changed_frame": 16.4,
+      "threshold_units": 0.5,
+      "ms_to_settle": 766.3,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 343.2,
+      "peak_point_speed": 222.2,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 0,
+      "state_replaced_slots": [],
+      "state_replaced_kinds": {},
+      "to": {
+       "activity": "waiting",
+       "concept": "disconnected"
+      },
+      "ms_to_settle_springs_old_rule": 349.6,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.0,
+      "springs_peak_err": 41.392,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "lost -> back",
+      "from": "waiting",
+      "arrival_ms_after_cause": 432.9,
+      "ms_to_commit": 14.6,
+      "ms_to_first_changed_frame": 31.2,
+      "threshold_units": 0.5,
+      "ms_to_settle": 764.6,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 331.0,
+      "peak_point_speed": 162.0,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 0,
+      "state_replaced_slots": [],
+      "state_replaced_kinds": {},
+      "to": {
+       "activity": "idle",
+       "concept": "present"
+      },
+      "ms_to_settle_springs_old_rule": 331.2,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.054,
+      "springs_peak_err": 29.587,
+      "springs_calm_share": 0.017,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     }
+    ],
+    "frames": 444,
+    "seconds": 7.4,
+    "seconds_offline_until_shown": 1.2,
+    "seconds_online_until_shown": 3.6
+   }
+  },
+  "phone": {
+   "research": {
+    "changes": [
+     {
+      "change": "idle -> question accepted",
+      "from": "idle",
+      "arrival_ms_after_cause": 2358.1,
+      "ms_to_commit": 13.6,
+      "ms_to_first_changed_frame": 13.6,
+      "threshold_units": 0.5,
+      "ms_to_settle": 30.2,
+      "settled_inside_window": false,
+      "ms_to_settle_springs": null,
+      "peak_point_speed": 29.5,
+      "scene_commits": 2,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 3,
+      "state_replaced_slots": [
+       "a0",
+       "a1",
+       "a2"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "a1": [
+        "twinkle"
+       ],
+       "a2": [
+        "twinkle"
+       ]
+      },
+      "to": {
+       "activity": "waiting",
+       "concept": "waiting"
+      },
+      "ms_to_settle_springs_old_rule": 280.2,
+      "springs_calm_threshold": 10.958,
+      "springs_tail_err_max": 8.767,
+      "springs_peak_err": 8.767,
+      "springs_calm_share": 1.25,
+      "springs_settle_note": "the change arrived inside the hold's last 0.7 s, which defines calm",
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "question accepted -> searching",
+      "from": "waiting",
+      "arrival_ms_after_cause": 1635.0,
+      "ms_to_commit": 14.7,
+      "ms_to_first_changed_frame": 14.7,
+      "threshold_units": 0.75,
+      "ms_to_settle": 398.1,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 528.0,
+      "peak_point_speed": 260.8,
+      "scene_commits": 1,
+      "visible_resets": 1,
+      "visible_reset_slots": [
+       "m1"
+      ],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [
+       "m1"
+      ],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 1,
+      "state_replaced_slots": [
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "m1": [
+        "spin"
+       ]
+      },
+      "to": {
+       "activity": "searching",
+       "concept": "researching"
+      },
+      "ms_to_settle_springs_old_rule": 531.3,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.393,
+      "springs_peak_err": 62.646,
+      "springs_calm_share": 0.008,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "searching -> reading",
+      "from": "searching",
+      "arrival_ms_after_cause": 1503.1,
+      "ms_to_commit": 2.2,
+      "ms_to_first_changed_frame": 2.2,
+      "threshold_units": 0.5,
+      "ms_to_settle": 752.2,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 349.7,
+      "peak_point_speed": 207.2,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "a0",
+       "m0"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "m0": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "reading",
+       "concept": "reading"
+      },
+      "ms_to_settle_springs_old_rule": 335.5,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.186,
+      "springs_peak_err": 40.298,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "reading -> verifying",
+      "from": "reading",
+      "arrival_ms_after_cause": 1428.2,
+      "ms_to_commit": 2.7,
+      "ms_to_first_changed_frame": 2.7,
+      "threshold_units": 0.5,
+      "ms_to_settle": 652.7,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 342.3,
+      "peak_point_speed": 188.0,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 4,
+      "state_replaced_slots": [
+       "a0",
+       "a1",
+       "a2",
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "a1": [
+        "twinkle"
+       ],
+       "a2": [
+        "twinkle"
+       ],
+       "m1": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "verifying",
+       "concept": "evaluating evidence"
+      },
+      "ms_to_settle_springs_old_rule": 336.0,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.297,
+      "springs_peak_err": 36.068,
+      "springs_calm_share": 0.014,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "verifying -> writing",
+      "from": "verifying",
+      "arrival_ms_after_cause": 1440,
+      "ms_to_commit": 1.5,
+      "ms_to_first_changed_frame": 1.5,
+      "threshold_units": 0.5,
+      "ms_to_settle": 751.5,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 272.3,
+      "peak_point_speed": 241.6,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 2,
+      "state_replaced_slots": [
+       "m0",
+       "m1"
+      ],
+      "state_replaced_kinds": {
+       "m0": [
+        "swing"
+       ],
+       "m1": [
+        "swing"
+       ]
+      },
+      "to": {
+       "activity": "generating",
+       "concept": "responding"
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 2.839,
+      "springs_tail_err_max": 2.271,
+      "springs_peak_err": 46.621,
+      "springs_calm_share": 0.061,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "writing -> finished",
+      "from": "generating",
+      "arrival_ms_after_cause": 1451.2,
+      "ms_to_commit": 6.1,
+      "ms_to_first_changed_frame": 6.1,
+      "threshold_units": 1.31,
+      "ms_to_settle": 8839.1,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 339.8,
+      "peak_point_speed": 259.9,
+      "scene_commits": 2,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 4,
+      "state_replaced_slots": [
+       "a0",
+       "m0",
+       "m1",
+       "m2"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "swing",
+        "twinkle"
+       ],
+       "m0": [
+        "dots"
+       ],
+       "m1": [
+        "dots"
+       ],
+       "m2": [
+        "dots"
+       ]
+      },
+      "to": {
+       "activity": "idle",
+       "concept": "present"
+      },
+      "ms_to_settle_springs_old_rule": 8405.8,
+      "springs_calm_threshold": 0.531,
+      "springs_tail_err_max": 0.424,
+      "springs_peak_err": 51.286,
+      "springs_calm_share": 0.01,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     }
+    ],
+    "frames": 5173,
+    "seconds": 86.2
+   },
+   "connection": {
+    "changes": [
+     {
+      "change": "connected -> lost",
+      "from": "idle",
+      "arrival_ms_after_cause": 3596.0,
+      "ms_to_commit": 5.9,
+      "ms_to_first_changed_frame": 5.9,
+      "threshold_units": 0.5,
+      "ms_to_settle": 755.8,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 335.8,
+      "peak_point_speed": 160.5,
+      "scene_commits": 2,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 3,
+      "state_replaced_slots": [
+       "a0",
+       "a1",
+       "a2"
+      ],
+      "state_replaced_kinds": {
+       "a0": [
+        "twinkle"
+       ],
+       "a1": [
+        "twinkle"
+       ],
+       "a2": [
+        "twinkle"
+       ]
+      },
+      "to": {
+       "activity": "waiting",
+       "concept": "disconnected"
+      },
+      "ms_to_settle_springs_old_rule": 322.5,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.0,
+      "springs_peak_err": 41.505,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     },
+     {
+      "change": "lost -> back",
+      "from": "waiting",
+      "arrival_ms_after_cause": 447.0,
+      "ms_to_commit": 5.5,
+      "ms_to_first_changed_frame": 22.2,
+      "threshold_units": 0.5,
+      "ms_to_settle": 755.5,
+      "settled_inside_window": true,
+      "ms_to_settle_springs": 316.8,
+      "peak_point_speed": 163.5,
+      "scene_commits": 1,
+      "visible_resets": 0,
+      "visible_reset_slots": [],
+      "visible_reset_same_motion_slots": [],
+      "phase_reset_slots": [],
+      "decay_reset_slots": [],
+      "state_replaced_not_visible_count": 0,
+      "state_replaced_slots": [],
+      "state_replaced_kinds": {},
+      "to": {
+       "activity": "idle",
+       "concept": "present"
+      },
+      "ms_to_settle_springs_old_rule": 322.2,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.052,
+      "springs_peak_err": 29.7,
+      "springs_calm_share": 0.017,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
+     }
+    ],
+    "frames": 589,
+    "seconds": 9.8,
+    "seconds_offline_until_shown": 3.7,
+    "seconds_online_until_shown": 3.6
+   }
+  }
+ },
+ "frames": {
+  "console": {
+   "x1": {
+    "rest_10s": {
+     "page_frames": 601,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.211,
+     "devtools_layout_ms_per_page_frame": 0.109,
+     "devtools_style_ms_per_page_frame": 0.063,
+     "devtools_task_ms_per_page_frame": 0.682,
+     "entity_frames": 602,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.2,
+     "entity_script_ms_p95": 0.3,
+     "requests_in_10s": 0
+    },
+    "motion_5s": {
+     "page_frames": 300,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 1.618,
+     "devtools_layout_ms_per_page_frame": 0.623,
+     "devtools_style_ms_per_page_frame": 0.456,
+     "devtools_task_ms_per_page_frame": 4.578,
+     "entity_frames": 302,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 1.7,
+     "entity_script_ms_p95": 2,
+     "activity": "reading"
+    },
+    "transition_2_5s": {
+     "page_frames": 149,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 33.4,
+     "long_frames_over_20ms": 1,
+     "long_frames_over_33ms": 1,
+     "devtools_script_ms_per_page_frame": 2.21,
+     "devtools_layout_ms_per_page_frame": 0.692,
+     "devtools_style_ms_per_page_frame": 0.547,
+     "devtools_task_ms_per_page_frame": 5.878,
+     "entity_frames": 150,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 2.2,
+     "entity_script_ms_p95": 2.6,
+     "to_activity": "verifying"
+    },
+    "transitions_200": {
+     "reports": 200,
+     "scene_commits": 11,
+     "heap_before_kb": 3700.9,
+     "heap_after_kb": 3774.0,
+     "heap_delta_kb": 73.1,
+     "dom_nodes_before": 2731,
+     "dom_nodes_after": 2731,
+     "document_elements_before": 1133,
+     "document_elements_after": 1133,
+     "listeners_before": 174,
+     "listeners_after": 174
+    }
+   },
+   "x4": {
+    "rest_10s": {
+     "page_frames": 600,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.539,
+     "devtools_layout_ms_per_page_frame": 0.394,
+     "devtools_style_ms_per_page_frame": 0.235,
+     "devtools_task_ms_per_page_frame": 2.075,
+     "entity_frames": 601,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.5,
+     "entity_script_ms_p95": 1.1,
+     "requests_in_10s": 0
+    },
+    "motion_5s": {
+     "page_frames": 300,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.772,
+     "devtools_layout_ms_per_page_frame": 0.318,
+     "devtools_style_ms_per_page_frame": 0.231,
+     "devtools_task_ms_per_page_frame": 2.354,
+     "entity_frames": 302,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.7,
+     "entity_script_ms_p95": 1.2,
+     "activity": "reading"
+    },
+    "transition_2_5s": {
+     "page_frames": 150,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.959,
+     "devtools_layout_ms_per_page_frame": 0.331,
+     "devtools_style_ms_per_page_frame": 0.289,
+     "devtools_task_ms_per_page_frame": 3.215,
+     "entity_frames": 151,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.8,
+     "entity_script_ms_p95": 1.3,
+     "to_activity": "verifying"
+    },
+    "transitions_200": {
+     "reports": 200,
+     "scene_commits": 13,
+     "heap_before_kb": 3637.9,
+     "heap_after_kb": 3755.7,
+     "heap_delta_kb": 117.8,
+     "dom_nodes_before": 2731,
+     "dom_nodes_after": 2731,
+     "document_elements_before": 1133,
+     "document_elements_after": 1133,
+     "listeners_before": 174,
+     "listeners_after": 174
+    }
+   }
+  },
+  "tablet": {
+   "x1": {
+    "rest_10s": {
+     "page_frames": 600,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.665,
+     "devtools_layout_ms_per_page_frame": 0.239,
+     "devtools_style_ms_per_page_frame": 0.171,
+     "devtools_task_ms_per_page_frame": 1.943,
+     "entity_frames": 603,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 0.3,
+     "entity_script_ms_p95": 1.9,
+     "requests_in_10s": 4
+    },
+    "motion_5s": {
+     "page_frames": 301,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 1.317,
+     "devtools_layout_ms_per_page_frame": 0.347,
+     "devtools_style_ms_per_page_frame": 0.274,
+     "devtools_task_ms_per_page_frame": 3.54,
+     "entity_frames": 302,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 1.5,
+     "entity_script_ms_p95": 2.2,
+     "activity": "reading"
+    },
+    "transition_2_5s": {
+     "page_frames": 151,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.425,
+     "devtools_layout_ms_per_page_frame": 0.104,
+     "devtools_style_ms_per_page_frame": 0.095,
+     "devtools_task_ms_per_page_frame": 1.145,
+     "entity_frames": 152,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 0.4,
+     "entity_script_ms_p95": 0.5,
+     "to_activity": "verifying"
+    },
+    "transitions_200": {
+     "reports": 200,
+     "scene_commits": 19,
+     "heap_before_kb": 4428.8,
+     "heap_after_kb": 4390.7,
+     "heap_delta_kb": -38.1,
+     "dom_nodes_before": 1388,
+     "dom_nodes_after": 1388,
+     "document_elements_before": 713,
+     "document_elements_after": 713,
+     "listeners_before": 230,
+     "listeners_after": 234
+    }
+   },
+   "x4": {
+    "rest_10s": {
+     "page_frames": 600,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.731,
+     "devtools_layout_ms_per_page_frame": 0.321,
+     "devtools_style_ms_per_page_frame": 0.219,
+     "devtools_task_ms_per_page_frame": 2.384,
+     "entity_frames": 603,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 0.7,
+     "entity_script_ms_p95": 1.2,
+     "requests_in_10s": 4
+    },
+    "motion_5s": {
+     "page_frames": 300,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.723,
+     "devtools_layout_ms_per_page_frame": 0.254,
+     "devtools_style_ms_per_page_frame": 0.205,
+     "devtools_task_ms_per_page_frame": 2.323,
+     "entity_frames": 301,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.7,
+     "entity_script_ms_p95": 1.1,
+     "activity": "reading"
+    },
+    "transition_2_5s": {
+     "page_frames": 150,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.757,
+     "devtools_layout_ms_per_page_frame": 0.264,
+     "devtools_style_ms_per_page_frame": 0.259,
+     "devtools_task_ms_per_page_frame": 2.388,
+     "entity_frames": 150,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.7,
+     "entity_script_ms_p95": 1.3,
+     "to_activity": "verifying"
+    },
+    "transitions_200": {
+     "reports": 200,
+     "scene_commits": 18,
+     "heap_before_kb": 4297.1,
+     "heap_after_kb": 4327.2,
+     "heap_delta_kb": 30.1,
+     "dom_nodes_before": 1390,
+     "dom_nodes_after": 1390,
+     "document_elements_before": 713,
+     "document_elements_after": 713,
+     "listeners_before": 230,
+     "listeners_after": 234
+    }
+   }
+  },
+  "phone": {
+   "x1": {
+    "rest_10s": {
+     "page_frames": 601,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.898,
+     "devtools_layout_ms_per_page_frame": 0.337,
+     "devtools_style_ms_per_page_frame": 0.203,
+     "devtools_task_ms_per_page_frame": 2.603,
+     "entity_frames": 601,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 0.4,
+     "entity_script_ms_p95": 2,
+     "requests_in_10s": 4
+    },
+    "motion_5s": {
+     "page_frames": 300,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 1.22,
+     "devtools_layout_ms_per_page_frame": 0.323,
+     "devtools_style_ms_per_page_frame": 0.249,
+     "devtools_task_ms_per_page_frame": 3.263,
+     "entity_frames": 302,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 0.5,
+     "entity_script_ms_p95": 2.2,
+     "activity": "reading"
+    },
+    "transition_2_5s": {
+     "page_frames": 150,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.478,
+     "devtools_layout_ms_per_page_frame": 0.133,
+     "devtools_style_ms_per_page_frame": 0.118,
+     "devtools_task_ms_per_page_frame": 1.365,
+     "entity_frames": 151,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.4,
+     "entity_script_ms_p95": 0.6,
+     "to_activity": "verifying"
+    },
+    "transitions_200": {
+     "reports": 200,
+     "scene_commits": 18,
+     "heap_before_kb": 4308.1,
+     "heap_after_kb": 4487.4,
+     "heap_delta_kb": 179.3,
+     "dom_nodes_before": 1390,
+     "dom_nodes_after": 1390,
+     "document_elements_before": 713,
+     "document_elements_after": 713,
+     "listeners_before": 230,
+     "listeners_after": 234
+    }
+   },
+   "x4": {
+    "rest_10s": {
+     "page_frames": 601,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.739,
+     "devtools_layout_ms_per_page_frame": 0.345,
+     "devtools_style_ms_per_page_frame": 0.218,
+     "devtools_task_ms_per_page_frame": 2.477,
+     "entity_frames": 602,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.7,
+     "entity_script_ms_p95": 1.2,
+     "requests_in_10s": 4
+    },
+    "motion_5s": {
+     "page_frames": 300,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.7,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.784,
+     "devtools_layout_ms_per_page_frame": 0.322,
+     "devtools_style_ms_per_page_frame": 0.282,
+     "devtools_task_ms_per_page_frame": 2.795,
+     "entity_frames": 302,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.7,
+     "entity_script_ms_p50": 0.7,
+     "entity_script_ms_p95": 1.3,
+     "activity": "reading"
+    },
+    "transition_2_5s": {
+     "page_frames": 151,
+     "raf_interval_ms_p50": 16.7,
+     "raf_interval_ms_p95": 16.8,
+     "raf_interval_ms_max": 16.8,
+     "long_frames_over_20ms": 0,
+     "long_frames_over_33ms": 0,
+     "devtools_script_ms_per_page_frame": 0.836,
+     "devtools_layout_ms_per_page_frame": 0.274,
+     "devtools_style_ms_per_page_frame": 0.256,
+     "devtools_task_ms_per_page_frame": 2.629,
+     "entity_frames": 151,
+     "entity_ambient_frames": 0,
+     "entity_interval_ms_p50": 16.7,
+     "entity_interval_ms_p95": 16.8,
+     "entity_script_ms_p50": 0.8,
+     "entity_script_ms_p95": 1.3,
+     "to_activity": "verifying"
+    },
+    "transitions_200": {
+     "reports": 200,
+     "scene_commits": 20,
+     "heap_before_kb": 4183.7,
+     "heap_after_kb": 4390.6,
+     "heap_delta_kb": 206.9,
+     "dom_nodes_before": 1388,
+     "dom_nodes_after": 1388,
+     "document_elements_before": 713,
+     "document_elements_after": 713,
+     "listeners_before": 230,
+     "listeners_after": 234
+    }
+   }
+  }
+ },
+ "layout": {
+  "console": {
+   "answer_arriving": {
+    "cls_without_recent_input": 0.0015,
+    "cls_all_shifts": 0.0098,
+    "shifts": 4,
+    "largest_shift": 0.005,
+    "largest_shift_sources": [
+     "form#askForm.ask-composer"
+    ],
+    "entity_box_moved_px_max": 0.0,
+    "entity_box_size_change_px_max": 0
+   },
+   "opening_report": {
+    "cls_without_recent_input": 0,
+    "cls_all_shifts": 0.5992,
+    "shifts": 2,
+    "largest_shift": 0.4153,
+    "largest_shift_sources": [
+     "div.grid"
+    ],
+    "entity_box_moved_px_max": 486.2,
+    "entity_box_size_change_px_max": 164
+   },
+   "entity_box_moved_px_at_report": 486.2,
+   "seconds_enter_to_answer": 2.1,
+   "report_opened_by": "the ask box's Open",
+   "observer": "layout-shift"
+  },
+  "tablet": {
+   "answer_arriving": {
+    "cls_without_recent_input": 0.4101,
+    "cls_all_shifts": 0.5913,
+    "shifts": 6,
+    "largest_shift": 0.4101,
+    "largest_shift_sources": [
+     "div#researchbody",
+     "footer"
+    ],
+    "entity_box_moved_px_max": 362.1,
+    "entity_box_size_change_px_max": 176
+   },
+   "opening_report": {
+    "cls_without_recent_input": 0,
+    "cls_all_shifts": 0,
+    "shifts": 0,
+    "largest_shift": 0.0,
+    "largest_shift_sources": [],
+    "entity_box_moved_px_max": 362.1,
+    "entity_box_size_change_px_max": 176
+   },
+   "entity_box_moved_px_at_report": 362.1,
+   "seconds_enter_to_answer": 3.1,
+   "report_opened_by": "Research's report",
+   "observer": "layout-shift"
+  },
+  "phone": {
+   "answer_arriving": {
+    "cls_without_recent_input": 0.0213,
+    "cls_all_shifts": 0.1856,
+    "shifts": 5,
+    "largest_shift": 0.1295,
+    "largest_shift_sources": [
+     "main#main"
+    ],
+    "entity_box_moved_px_max": 201.5,
+    "entity_box_size_change_px_max": 108.7
+   },
+   "opening_report": {
+    "cls_without_recent_input": 0,
+    "cls_all_shifts": 0,
+    "shifts": 0,
+    "largest_shift": 0.0,
+    "largest_shift_sources": [],
+    "entity_box_moved_px_max": 201.5,
+    "entity_box_size_change_px_max": 108.7
+   },
+   "entity_box_moved_px_at_report": 201.5,
+   "seconds_enter_to_answer": 3.1,
+   "report_opened_by": "Research's report",
+   "observer": "layout-shift"
+  }
+ },
+ "responsiveness": {
+  "console": {
+   "ms_enter_to_first_visible_change": 10.3,
+   "first_change": "button#askBtn.ask-btn",
+   "first_change_in_ask_box": true,
+   "ms_enter_to_first_visible_change_outside_ask_box": 27.0,
+   "first_change_outside_ask_box": "p#presenceLine.presence-line",
+   "ms_enter_to_entity_first_changed_frame": 393.6,
+   "ms_enter_to_entity_new_state": 393.6,
+   "entity_new_state": "waiting",
+   "threshold_units": 0.5,
+   "probe": "present"
+  },
+  "tablet": {
+   "ms_enter_to_first_visible_change": 8.6,
+   "first_change": "button#researchsubmit.ask-btn",
+   "first_change_in_ask_box": true,
+   "ms_enter_to_first_visible_change_outside_ask_box": 25.2,
+   "first_change_outside_ask_box": "p#presenceLine.presence-line",
+   "ms_enter_to_entity_first_changed_frame": 808.6,
+   "ms_enter_to_entity_new_state": 808.6,
+   "entity_new_state": "responding",
+   "threshold_units": 0.5,
+   "probe": "present"
+  },
+  "phone": {
+   "ms_enter_to_first_visible_change": 12.0,
+   "first_change": "button#researchsubmit.ask-btn",
+   "first_change_in_ask_box": true,
+   "ms_enter_to_first_visible_change_outside_ask_box": 28.7,
+   "first_change_outside_ask_box": "p#presenceLine.presence-line",
+   "ms_enter_to_entity_first_changed_frame": 595.3,
+   "ms_enter_to_entity_new_state": 228.6,
+   "entity_new_state": "idle",
+   "threshold_units": 0.5,
+   "probe": "present"
+  }
+ },
+ "recordings": {
+  "console": [
+   {
+    "file": "recordings/console-research.webp",
+    "seconds": 15.6
+   },
+   {
+    "file": "recordings/console-connection.webp",
+    "seconds": 28.3
+   }
+  ],
+  "tablet": [
+   {
+    "file": "recordings/tablet-research.webp",
+    "seconds": 18.7
+   },
+   {
+    "file": "recordings/tablet-connection.webp",
+    "seconds": 8.2
+   }
+  ],
+  "phone": [
+   {
+    "file": "recordings/phone-research.webp",
+    "seconds": 18.5
+   },
+   {
+    "file": "recordings/phone-connection.webp",
+    "seconds": 8.1
+   }
+  ]
+ },
+ "seconds": 1161,
+ "remeasured": {
+  "ms_to_settle_springs": "The one column re-measured with the corrected springs-settle rule (living_measure.py at c26dc7e) on the same old tree (8935a6f, a git archive with the corrected script in it), --only transitions, all three devices, 2026-12-08T22:00:27-0500, 142 s, 0 gaps. The value under the first rule (a fixed 0.5 units) is kept as ms_to_settle_springs_old_rule. Every other number of this file is from the run of 2026-12-08T21:11:55-0500.",
+  "rows": 24
+ }
+}

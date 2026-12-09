@@ -130,7 +130,7 @@ function pocket() {
   });
   const $ = (id) => doc.getElementById(id);
   const line = () => $('researchmsg').textContent;
-  const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); $('researchform').dispatch('submit'); await tick(); await tick(); };
+  const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); box.ask.sendForm.dispatch('submit'); await tick(); await tick(); };
   const press = (action) => all($('researchform')).find((n) => n.getAttribute('data-action') === action)?.dispatch('click');
   return { doc, box, calls, $, line, send, press, later, timers, talk: globalThis.__talk, answer: (a) => { answer = a; } };
 }
@@ -209,17 +209,22 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   p.box.follow({ id: 'other', status: 'reading' });
   eq(p.line(), L.queued, 'another task changes nothing');
   p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 3, pages: 2 } });
-  eq(p.line(), 'Reading · step 2 of 4 · 3 searches, 2 pages so far', 'a new stage: today\'s stageText');
+  // LIVING S1, the thread: today's stageText is now the stage word (said by the entity where it leads with this task),
+  // the step and one mark per page beside it, and the counts in the details
+  const part = (cls) => all(p.$('researchform')).find((n) => (n.getAttribute('class') ?? '').split(' ').includes(cls));
+  eq([p.line(), part('ask-step').textContent, part('ask-marks').getAttribute('aria-label'), all(part('ask-marks')).filter((n) => n.getAttribute('class') === 'ask-mark').length],
+    ['Reading', '2 of 4', '2 pages so far', 2], 'a new stage: the word, the step, a mark per page');
+  ok(all(part('ask-details')).some((n) => n.textContent === '3 searches, 2 pages so far'), 'the counts in the details');
   p.box.say('Evidence review loaded.');
   p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 3, pages: 2 } });
   eq(p.line(), 'Evidence review loaded.', 'the same stage again: the page\'s own sentence stays');
   p.press('cancel');
-  eq(p.calls.act.at(-1), undefined, 'a page message offers no action');
+  eq(p.calls.act.at(-1), ['cancel', 'task-1'], 'a page message is said on the thread: its Cancel stays next to the field');
   p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 4, pages: 2 } });
   p.press('cancel');
   eq(p.calls.act.at(-1), ['cancel', 'task-1'], '"Cancel research" is about the task the ask box sent');
   p.box.follow({ id: 'task-1', status: 'completed' });
-  eq([p.line(), p.box.following()], ['Completed', null], 'finished: no longer followed');
+  eq([p.line(), p.box.following(), p.box.focused()], ['Completed', null, 'task-1'], 'finished: no longer followed, still the focus');
   p.press('open');
   eq(p.calls.act.at(-1), ['open', 'task-1'], '"Open" opens it');
   p.box.follow({ id: 'task-1', status: 'reading' });
@@ -253,7 +258,7 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   await p.send('q');
   p.box.follow({ id: 'task-10', status: 'reading' });
   p.box.workerMissing('task-10');
-  eq(p.line(), 'Reading · step 2 of 4', 'nor once the poll has moved on');
+  eq(p.line(), 'Reading', 'nor once the poll has moved on (LIVING S1: the stage word; its step beside it)');
 }
 
 {
@@ -314,8 +319,14 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   eq(p.line(), L.refusedNote, 'an empty sentence gives the line back to the question that waits (fix round 2, W1)');
   p.box.outbox([], true);
   eq([p.line(), p.box.waiting()], ['', false], 'none waits any more: the line goes');
+  // LIVING S1: the question sent above is the page's focus task; an empty sentence gives the line back to its thread
+  // (it stays until a new question or another task: no Dismiss, fix round M4); the pairing ended (clear()) and an
+  // empty sentence clears the line
   p.box.say('');
-  eq(p.line(), '', 'and an empty sentence clears the line');
+  eq(p.line(), L.queued, 'an empty sentence gives the line back to the focus task\'s thread');
+  p.box.clear();
+  p.box.say('');
+  eq([p.line(), p.box.focused()], ['', null], 'the pairing ended: no focus, an empty sentence clears the line');
 }
 
 {
@@ -422,6 +433,111 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   const top = flat(named(braced(POCKET, 'function top() {')));
   eq(top.split(KEYBOARD).length, 2, 'top(): the keyboard\'s line, once');
   eq(flat(top.replace(KEYBOARD, '')), flat(braced(CONSOLE, 'function askTop() {')), 'top(): the console\'s askTop() but for the keyboard\'s line');
+}
+
+{
+  // LIVING S1, the focus task (V2-3) on Pocket: a task opened becomes the focus, followed while it runs; an offered
+  // hand-off surfaces on the thread with "Accept hand-off" (owner decision LIVING-ANSWERS 4); an ended focus stays
+  // until a new question or another task (no Dismiss: fix round, M4)
+  const p = pocket();
+  eq(p.box.focused(), null, 'no focus at first');
+  p.box.open({ id: 'o1', objective: 'What is an okapi?', status: 'reading', spent: { searches: 1, pages: 3 } });
+  eq([p.box.focused(), p.box.following(), p.line()], ['o1', 'o1', 'Reading · “What is an okapi?”'], 'opened: the focus, followed while it runs');
+  p.box.handoff('other', { owner: 'tablet' });
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'accept'), 'an offer of another task: nothing');
+  p.box.handoff('o1', { owner: 'tablet' });
+  ok(p.line().includes('“tablet” offers this research to this device.'), 'an offer of the focus task: said on the thread');
+  p.press('accept');
+  eq(p.calls.act.at(-1), ['accept', 'o1'], '"Accept hand-off" is about the focus task');
+  p.box.handoff('o1', null);
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'accept'), 'accepted: the offer goes');
+  p.press('cancel');
+  eq(p.calls.act.at(-1), ['cancel', 'o1'], 'Cancel research');
+  p.box.follow({ id: 'o1', objective: 'What is an okapi?', status: 'completed', spent: { searches: 1, pages: 3 } });
+  eq([p.box.focused(), p.box.following()], ['o1', null], 'ended: still the focus, no longer followed');
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'dismiss'), 'M4: no Dismiss');
+  eq(p.line(), 'Completed · “What is an okapi?”', 'its ending stays on the line');
+  p.box.open({ id: 'o9', objective: 'Why?', status: 'queued' });
+  eq([p.box.focused(), p.box.following()], ['o9', 'o9'], 'another task opened: the focus');
+}
+
+{
+  // LIVING S1 fix round, B2: while the focus task can be cancelled, its Cancel is in the foot whatever the line shows,
+  // last, named with its question, and it cancels that task; messages never take it away. Every message of the ask
+  // box crossed with a running focus task, and the next poll of that task (which replaces no message: M1)
+  const NAME = 'Cancel research · “What is an okapi?”';
+  const A1 = { id: 'A', objective: 'What is an okapi?', status: 'reading', spent: { searches: 1, pages: 1 } };
+  const rowActs = (p) => all(p.$('researchform')).filter((n) => n.getAttribute('class') === 'ask-action' && n.parentNode?.getAttribute?.('class') === 'ask-actions');
+  const CASES = [
+    ['an empty Send', async (p) => { await p.send(''); }],
+    ['Pocket\'s check that sent nothing (an e-mail address)', async (p) => { await p.send('Mail jo@example.org'); }],
+    ['a second question the Spark refuses (500)', async (p) => { p.answer(() => ({ kind: 'error', status: 500, message: 'boom' })); await p.send('again'); }],
+    ['a second question that throws', async (p) => { p.answer(() => { throw new Error('x'); }); await p.send('again'); }],
+    ['a second question kept on the device', async (p) => { p.answer(() => ({ kind: 'offline', kept: true })); await p.send('again'); p.later(P.REST_MS); }],
+    ['a question waiting on the device (offline)', async (p) => { p.box.outbox([row('waiting', 'Your machine is out of reach.')], false, { heldBy: 'network' }); }],
+    ['a refused question on the device', async (p) => { p.box.outbox([row('refused', 'Not sent: personal details')], true); }],
+    ['a sentence of the page', async (p) => { p.box.say('Evidence review loaded.'); }],
+    ['typing after a message', async (p) => { await p.send(''); p.box.ask.field.value = 'a new draft'; p.box.ask.field.dispatch('input'); }],
+  ];
+  for (const [what, act] of CASES) {
+    const p = pocket();
+    p.box.open(A1);
+    await act(p);
+    const said = p.line();
+    for (const spent of [{ searches: 2, pages: 2 }, { searches: 3, pages: 4 }]) p.box.follow({ ...A1, spent });
+    const acts = rowActs(p);
+    eq([acts.at(-1)?.getAttribute('data-action'), acts.at(-1)?.getAttribute('aria-label') ?? acts.at(-1)?.textContent],
+      ['cancel', what === 'a sentence of the page' ? 'Cancel research' : NAME], `B2, ${what}: the focus task's Cancel, last`);
+    if (what !== 'a sentence of the page') eq(p.line(), said, `M1, ${what}: the poll replaces nothing`);
+    eq(acts.filter((n) => n.getAttribute('data-action') === 'cancel').length, 1, `${what}: one Cancel`);
+    acts.at(-1).dispatch('click');
+    eq(p.calls.act.at(-1), ['cancel', 'A'], `${what}: it cancels the focus task`);
+  }
+  // while a second question is in flight, the earlier task's Cancel stays and cancels it
+  const f = pocket();
+  f.box.open(A1);
+  let release;
+  f.answer(() => new Promise((r) => { release = r; }));
+  f.box.ask.field.value = 'second'; f.box.ask.field.dispatch('input'); f.box.ask.sendForm.dispatch('submit');
+  await tick();
+  rowActs(f).find((n) => n.getAttribute('data-action') === 'cancel').dispatch('click');
+  eq(f.calls.act.at(-1), ['cancel', 'A'], 'in flight: the earlier task\'s Cancel cancels it');
+  release({ kind: 'task', task: { id: 'B' } });
+  await tick(); await tick();
+  eq(f.box.focused(), 'B', 'the new question is the focus task once accepted');
+  // the focus task ends while a message shows: its Cancel goes, the message stays
+  const e = pocket();
+  e.box.open(A1);
+  await e.send('');
+  const said = e.line();
+  e.box.follow({ ...A1, status: 'cancelled' });
+  eq([e.line(), rowActs(e).some((n) => n.getAttribute('data-action') === 'cancel')], [said, false], 'ended under a message: no Cancel, the message stays');
+}
+
+{
+  // fix round 2, R5: a poll never adopts a task as the focus, nor changes the thread's task: only what the person does
+  // (send, open, continue) does (ADR-115 §1)
+  const p = pocket();
+  for (const status of ['queued', 'reading', 'completed']) p.box.follow({ id: 'other', objective: 'Not asked here', status });
+  eq([p.box.focused(), p.box.following(), p.line(), p.box.ask.shown().thread], [null, null, '', null],
+    'R5: no focus: a poll\'s rows of a running or ended task adopt nothing and draw nothing');
+  p.box.open({ id: 'A', objective: 'What is an okapi?', status: 'reading' });
+  const line = p.line();
+  p.box.follow({ id: 'other', objective: 'Not asked here', status: 'evaluating' });
+  eq([p.box.focused(), p.box.ask.shown().thread.id, p.line()], ['A', 'A', line], 'R5: a focus: a poll of another task changes neither it nor the line');
+}
+
+{
+  // fix round 2, T1: the card leaves its stage line to the line exactly while the line shows that task's thread
+  const p = pocket();
+  p.box.open({ id: 'A', objective: 'What is an okapi?', status: 'reading' });
+  eq([p.box.saying('A'), p.box.saying('B')], [true, false], 'T1: its thread: the line speaks for A only');
+  p.box.say('Evidence review loaded.');
+  eq(p.box.saying('A'), false, 'T1: a sentence of the page on the line: it does not');
+  p.box.say('');
+  eq(p.box.saying('A'), true, 'T1: the sentence gone: it does again');
+  await p.send('');
+  eq(p.box.saying('A'), false, 'T1: a message: it does not');
 }
 
 console.log(`ask pocket check ok (${checks} checks)`);

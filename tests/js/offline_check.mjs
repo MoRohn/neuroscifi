@@ -24,7 +24,7 @@ vm.runInContext(readFileSync(new URL("../../src/neuroscifi/pocket/web/sw.js",imp
 async function lifecycle(name){let work;callbacks[name]({waitUntil:p=>work=p});await work;}
 async function read(path,method="GET"){let answer;callbacks.fetch({request:{url:"https://example.test"+path,method},respondWith:p=>answer=p});return answer;}
 await lifecycle("install");await lifecycle("activate");
-const installed=[...stores.get("neuroscifi-pocket-shell-39").keys()];
+const installed=[...stores.get("neuroscifi-pocket-shell-50").keys()];
 // The outbox module makes eleven app assets (ENGINEERING_PLAN.md §6 item 12). Plan p.20 names six shell assets; the manifest and its icon make eight (ADR-015) and the Research module nine
 // (ADR-028: saved findings must reopen offline), its node-key module ten (ADR-042 draft: the research module imports
 // it), plus the 16 Presence Cortex/theme files (docs/presence/) and the 7 Voice Cortex files (docs/voice/; vad.mjs and
@@ -34,17 +34,21 @@ const installed=[...stores.get("neuroscifi-pocket-shell-39").keys()];
 // five: the shared ask box (/presence/ask.mjs, ask-state.mjs, ask.css), Pocket's adapter (/ask-pocket.mjs) and the
 // microphone in the box (/voice/voice-talk.mjs): the page imports them, so without them Pocket would not open offline.
 // Package W adds one: the agent's words (/presence/agent.mjs), which the pages' sentences about the agent import.
+// Package S2a (LIVING) adds one: the answer model (/presence/answer-model.mjs), served for the composed answers to come.
+// Package S2b-2 (LIVING) adds one: the answer's frame (/presence/answer-frame.mjs), which the research module imports.
+// LIVING L2b adds three: the entity's behaviour engine (/presence/events.mjs, director.mjs, behavior.mjs), which
+// presence.mjs imports.
 // Every asset by name, so one that goes or comes is seen here.
 assert.deepEqual(installed.slice().sort(),["/","/apple-touch-icon.png","/ask-pocket.mjs","/field-model.mjs","/field-ui.mjs",
   "/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest","/mobile.js","/node-key.mjs",
-  "/outbox.mjs","/presence/a11y.mjs","/presence/agent.mjs","/presence/ask-state.mjs","/presence/ask.css","/presence/ask.mjs","/presence/canonical.mjs",
-  "/presence/channel.mjs","/presence/composer.mjs","/presence/contracts.mjs","/presence/destinations.mjs","/presence/geometry.mjs",
+  "/outbox.mjs","/presence/a11y.mjs","/presence/agent.mjs","/presence/answer-frame.mjs","/presence/answer-model.mjs","/presence/ask-state.mjs","/presence/ask.css","/presence/ask.mjs","/presence/behavior.mjs","/presence/canonical.mjs",
+  "/presence/channel.mjs","/presence/composer.mjs","/presence/contracts.mjs","/presence/destinations.mjs","/presence/director.mjs","/presence/events.mjs","/presence/geometry.mjs",
   "/presence/interpreter.mjs","/presence/line.mjs","/presence/motion.mjs","/presence/planner.mjs","/presence/pocket-boot.mjs",
   "/presence/presence.mjs","/presence/renderer.mjs","/presence/shell.css","/presence/shell.mjs","/presence/theme-boot.js",
   "/presence/theme.css","/presence/theme.mjs","/presence/ui.css","/presence/validator.mjs","/research-ui.mjs","/style.css","/sw.js",
   "/voice/capture-worklet.mjs","/voice/pocket-voice.mjs","/voice/vad.mjs","/voice/voice-check.mjs","/voice/voice-client.mjs",
   "/voice/voice-talk.mjs","/voice/voice-ui.mjs","/voice/voice.css"]);
-assert.equal(installed.length,49);
+assert.equal(installed.length,54);
 // every module the page loads is in the shell: each static import of a precached module names a precached file
 for(const path of installed.filter(p=>p.endsWith(".mjs"))){
   for(const m of (await read(path)).matchAll(/^import[^;]*?from\s*["'](\.{1,2}\/[^"']+)["']/gm)){
@@ -77,4 +81,4 @@ assert.equal(JSON.stringify(asked),JSON.stringify([{type:"window",includeUncontr
 assert.equal(JSON.stringify(told.slice(2)),JSON.stringify([{type:"pocket-open"}]));assert.equal(focused.length,1);
 assert.deepEqual(opened,["/#research"]);
 console.log("Passed generic empty-push notification, page refresh message and notification tap.");
-console.log("Passed deterministic offline asset replay, 49-asset shell named asset by asset (twelve app assets with manifest (share target), icon, four home-screen icons, research, node-key, outbox and ask-box adapter modules, plus 18 presence/theme/design-system, 3 shell, 3 ask-box, 1 agent-words and 8 voice files; every static import of a shell module is in the shell), cache upgrade, private API exclusion and URL query exclusion.");
+console.log("Passed deterministic offline asset replay, 54-asset shell named asset by asset (twelve app assets with manifest (share target), icon, four home-screen icons, research, node-key, outbox and ask-box adapter modules, plus 18 presence/theme/design-system, 3 shell, 3 ask-box, 1 agent-words, 1 answer-model, 1 answer-frame, 3 behaviour-engine and 8 voice files; every static import of a shell module is in the shell), cache upgrade, private API exclusion and URL query exclusion.");

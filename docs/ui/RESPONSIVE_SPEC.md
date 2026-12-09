@@ -355,6 +355,12 @@ It scrolls with the work, at the top of it, and the visible area under the heade
 own scrolling is what takes it out of view in that one case. Said plainly: on the smallest phone with a very tall
 keyboard, the report shows about three lines at a time while you type.
 
+The same holds on Pocket without the keyboard when the ask box leaves under 8rem of work between the band and the box
+(two lines of controls at the person's text size; LIVING S1 follow-up): on a 320×568 phone at 200 % text the box takes
+303 px and 97 px are left, less than a wrapped control (98 px). The band then scrolls with the work at its top and
+the scroll padding leaves it out (`pocket/web/style.css`, from `--ask-h` and `--vvh`), so every control can be brought
+whole into view above the box. At 100 % text, and on larger phones at 200 %, the band sticks as before.
+
 Why 72 px with the keyboard: it is the largest size that leaves at least 64 px of work visible with a 300 px keyboard
 on the smallest phone, and it stays in the `normal` size class with the 96–112 px band, so typing never changes the
 drawing's detail. The resize is not animated (it is a resize, not a move between hosts).
@@ -629,6 +635,29 @@ note (`#researchnote`) stands in its place above the bottom gap, saying why. "Ty
 on its own dock, as R5 says. With the on-screen keyboard open, `ask.mjs` writes `--vvh` and `--vv-top` and
 `data-keyboard="open"` (§3.6 steps 1-3 and 5) and the box stands 8 px above the keyboard; the rest of step 4 (Presence's
 root fixed, the line hidden, the 4 px gaps) is 6B's and not done.
+
+**The thread** (LIVING S1, owner decision `LIVING-ANSWERS` 3 and 4, ADR-115; `PRESENCE_ARCHITECTURE.md` §7.3). While
+the box follows the page's focus task, its state is one quiet line, on every class the same: the sentence, the step
+("2 of 4", tabular figures), the marks (6 px discs, 3 px apart, one per page so far up to 8, then "+n"; the room of
+all 8 and "+n" is kept while a stage runs, so a new mark shifts nothing), "Details", and the task's actions, Cancel
+last. It replaces the console report's status badge and stage pills and Pocket's stage line, its second "Cancel
+research" and its "Who drives this research" box. Every action and "Details" is at least `--control-h` (44 px) high.
+The line wraps, never scrolls sideways: at 320 px and at 200 % text the sentence takes its own line and the step,
+marks, "Details" and actions the next. With the keyboard open the state stands on the pill above the keyboard (the
+rules above), so Cancel stays on screen at 320×568 with the keyboard's height taken away; the actions stay at the
+lower edge of the part that scrolls (sticky, on the state's surface) while a long sentence or the details scroll above
+them. When the line in two rows would make the ask box cover more than 40 % of the visible height (ask.mjs
+`COMPACT_SHARE`, measured on the laid-out box: a phone held sideways, the keyboard open, large text on any screen) the
+line is one row: the sentence clipped with an ellipsis (its whole text first in the details), the step, "Details" and
+the actions, Cancel last; the page marks leave the row, their count whole in the details. That row and the pill are
+the floor: where even they cover more than 40 % (320×568 at 200 % text: 53 %) the box is that floor. When the actions no longer
+share that row all but Accept and the last are in the details, so Cancel stays whole on screen, one Shift+Tab from the
+field. In every mode an offered hand-off keeps its whole sentence and "Accept hand-off" on the line. Reading and Tab
+order: the sentence, the step, "Details", the details it opens, the actions. The details open in place inside the
+part that scrolls (on a phone the state is then a sheet on the pill, capped under the header as M3 says), never inside
+the entity's band; a hairline (`--line`) above and under them. No colour: the inks only (stage marks by
+shape: a filled disc done, a filled ring in progress, an empty ring not reached); hue stays for the warning and danger
+tones of the sentence.
 
 From the concept: the composer's radius is a third of its height on desktop and tablet (rx 9 on a 27-unit box) and
 37.5 % on the phone (rx 6 on 16), hence 18 px and 20 px. The concept draws it at 80 % of the frame's width on all

@@ -23,16 +23,16 @@
   "blend": null,
   "breathe": false,
   "slots": {
-   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,90]},
-   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[35,68]},
-   "m0": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[35,71.5]},
-   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[59.2,68]},
-   "m2": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[59.2,71.5]},
-   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[47.1,47]},
-   "m4": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[47.1,50.5]},
-   "a0": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[72,16]},
-   "a1": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[80,21.5]},
-   "a2": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[83,30.5]}
+   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,84]},
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[22.7,61]},
+   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[24.9,61.8]},
+   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[32.7,61.8]},
+   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[61.7,67]},
+   "m1": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[61.7,70.5]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[74,35.5]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[86.4,67]},
+   "m4": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[86.4,70.5]},
+   "a0": {"tone":"mint","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[74,39.1]}
   }
  }
 }

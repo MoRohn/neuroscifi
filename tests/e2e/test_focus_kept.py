@@ -78,7 +78,8 @@ def test_pocket_keeps_focus_on_its_research_list_and_open_question_while_they_ar
     ask(page)          # no research worker runs: the question stays queued, polled every 3 s, listed every 10 s
     listed = lambda: page.expect_response(lambda r: r.url.endswith("/research_list"))  # noqa: E731
     open_button = page.get_by_role("button", name="Open: " + QUESTION)
-    for control in (open_button, page.locator("#researchbody").get_by_role("button", name="Cancel research")):
+    # LIVING S1: the open question's Cancel is the ask box thread's (the research view's second one is gone)
+    for control in (open_button, page.locator("#researchform").get_by_role("button", name="Cancel research")):
         mark(control)
         for _ in range(2):           # a list refresh, then the polls after it (which used to redraw the open view)
             with listed():

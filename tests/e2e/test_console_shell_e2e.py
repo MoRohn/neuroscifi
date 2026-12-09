@@ -257,7 +257,7 @@ def test_the_composer_sends_the_question_where_you_are_and_privacy_says_why_in_t
     expect(page.locator("#askObjective")).to_have_value("")             # sent: the field is cleared
     nav.go(page, "research")
     expect(page.locator("#report .question")).to_have_text(question)
-    expect(page.locator("#taskList tbody tr", has_text="Varnel")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]", has_text="Varnel")).to_have_count(1)
     finish(page)
     # Privacy and web holds the sentence, in the same words, two actions from the menu button
     page.locator("#menuBtn").click()                                    # 1
@@ -1289,7 +1289,7 @@ def test_send_while_the_address_is_already_research_does_not_wait_for_a_route_th
     nav.go(page, "research")
     page.evaluate("""q => { const f = document.getElementById('askObjective'); f.value = q;
         f.dispatchEvent(new Event('input', { bubbles: true }));
-        document.getElementById('askForm').requestSubmit(); }""", "How long is the Varnel River?")
+        document.querySelector('#askForm form').requestSubmit(); }""", "How long is the Varnel River?")
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     assert [json.loads(b)["objective"] for b in posts] == ["How long is the Varnel River?"], posts
     page.locator("#askObjective").fill("And the Orrin?")

@@ -17,6 +17,17 @@ SW = WEB / "pocket" / "web" / "sw.js"
 SHELL = [
     ("neuroscifi-pocket-shell-38", "f484316e4a5d96445a5e9f3f45bb58c37c4b1ec83a258767800118d82e305c27"),
     ("neuroscifi-pocket-shell-39", "75be6363c78cbf0b0aa55ab6166f910ecebb95bd37809b9363673c99c5002830"),
+    ("neuroscifi-pocket-shell-40", "df1352bf988b7532ed53b2f7026f9b2bc604dc86685e1fbf8a7053b7f2864aba"),
+    ("neuroscifi-pocket-shell-41", "f49ce11d7b86c43b07b1ab767b4a64ad985ac23b5fee2fb55e19cb8ff93f9e8a"),
+    ("neuroscifi-pocket-shell-42", "bfc4da56bfb9b086ce4a71b8ce57ce87ae2d6c072b445198eb982c70e008f37c"),
+    ("neuroscifi-pocket-shell-43", "bbb459150216c7cc33b195689e3bf1e4d474b9cc5e26e05a0502ee01131e4345"),
+    ("neuroscifi-pocket-shell-44", "e520e57badd173c0b5d8fd8ebc466bcd76e278cba177adf55a4e3f1e9791f0ef"),
+    ("neuroscifi-pocket-shell-45", "1548e23d11a28b13572efd07b15275e619720ed11e3bee623ce1dbe56f2028f1"),
+    ("neuroscifi-pocket-shell-46", "c465f83fdd79bee73d971e773ecbd46d30358d1941d1ba8130d3fc239a8c3c93"),
+    ("neuroscifi-pocket-shell-47", "74b87d02982488d21adb896bc06b02fa0e6b8eb1c0e7a70bc137dc316a1229cd"),   # LIVING S3a
+    ("neuroscifi-pocket-shell-48", "977ddb6ec013bbc02fbf8b6033fd76e07f69220e2a2a2d4a4505bcb4726fc61b"),
+    ("neuroscifi-pocket-shell-49", "9d5eb074f95804314e4edb1b14d889f18d967a91e35a2e235eca88305192c1b5"),   # LIVING S2b-2
+    ("neuroscifi-pocket-shell-50", "33bdbf06e57529744990aba732e49bb1022b1699b631e8730cc5a1df149090c7"),   # LIVING L2b
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
@@ -56,7 +67,7 @@ def test_the_history_is_ordered_and_its_digests_distinct():
 
 def test_every_shell_path_is_a_file_of_the_product():
     _, paths = cache_and_shell(SW.read_text())
-    assert len(paths) == len(set(paths)) == 49, paths
+    assert len(paths) == len(set(paths)) == 54, paths
     assert [p for p in paths if not source(p).is_file()] == []
     assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
 

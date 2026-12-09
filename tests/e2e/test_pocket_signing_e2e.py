@@ -110,7 +110,8 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
 
     # Claim and hand-off, every change signed (the tablet with P-256, verifying the Spark with the fallback).
     ask(phone)
-    box = phone.locator("#researchview .rsession")
+    phone.locator("#researchform .ask-toggle").click()     # LIVING S1: who drives it is in the thread's details
+    box = phone.locator("#researchform .rsession")
     box.get_by_role("button", name="Take ownership").click()
     expect(box.locator(".rowner")).to_have_text("●This device")
     box.get_by_label("Hand off to (the name of another of your devices)").fill("tablet")
@@ -120,7 +121,8 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
     tablet.locator("#refresh").click()
     nav.go(tablet, "research")
     tablet.get_by_role("button", name="Open: " + QUESTION).click()
-    tbox = tablet.locator("#researchview .rsession")
+    tablet.locator("#researchform .ask-toggle").click()
+    tbox = tablet.locator("#researchform .rsession")
     expect(tbox.locator(".rowner")).to_have_text("◐Offered to this device")
     tbox.get_by_role("button", name="Accept hand-off").click()
     expect(tablet.locator("#researchmsg")).to_have_text("Hand-off accepted: this device now drives this research.")

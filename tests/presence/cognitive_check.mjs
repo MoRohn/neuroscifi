@@ -14,7 +14,7 @@ import { ACTIVITIES, CONDITIONS, RANK, SIZES } from '../../src/neuroscifi/presen
 const file = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const FIX = JSON.parse(readFileSync(file('./fixtures/cognitive_states.json'), 'utf8'));
 const DOC = readFileSync(file('../../docs/presence/COGNITIVE_STATE_MAPPING.md'), 'utf8');
-const MODULES = ['interpreter', 'planner', 'canonical'].map((m) => [m, readFileSync(file(`../../src/neuroscifi/presence/web/${m}.mjs`), 'utf8')]);
+const MODULES = ['interpreter', 'planner', 'canonical', 'events', 'director', 'behavior'].map((m) => [m, readFileSync(file(`../../src/neuroscifi/presence/web/${m}.mjs`), 'utf8')]);
 
 let checks = 0;
 const sites = new Set();   // the distinct checks: one per line of this file that asserts (loops repeat a line)
@@ -289,8 +289,10 @@ test('pure and deterministic', () => {
     for (const [name, f] of Object.entries(FIX)) {
       const a = interpret(clone(f.state), clone(f.local), f.now), b = interpret(clone(f.state), clone(f.local), f.now);
       ok(JSON.stringify(a) === JSON.stringify(b), `${name}: same input, same intent`);
-      const pa = plan(a), pb = plan(b);
-      ok(JSON.stringify(pa, (k, v) => (v instanceof Float64Array ? [...v] : v)) === JSON.stringify(pb, (k, v) => (v instanceof Float64Array ? [...v] : v)), `${name}: same intent, same plan`);
+      for (const size of ['normal', 'compact']) {   // compact too: Pocket's header figure, which its indicator draws
+        const pa = plan(a, { size }), pb = plan(b, { size });
+        ok(JSON.stringify(pa, (k, v) => (v instanceof Float64Array ? [...v] : v)) === JSON.stringify(pb, (k, v) => (v instanceof Float64Array ? [...v] : v)), `${name}: same intent, same plan at ${size}`);
+      }
       const st = clone(f.state);
       interpret(st, f.local, f.now);
       ok(JSON.stringify(st) === JSON.stringify(f.state), `${name}: the state is not changed`);
@@ -298,7 +300,7 @@ test('pure and deterministic', () => {
   } finally { Date.now = realNow; Math.random = realRandom; }
   for (const [m, src] of MODULES) {
     const code = src.replace(/\/\/.*$/gm, '');
-    ok(!/Date\.now|Math\.random|performance\.now|\bdocument\.|\bwindow\.|globalThis|localStorage|setTimeout|addEventListener/.test(code), `${m}.mjs: no clock, randomness, DOM or timer`);
+    ok(!/Date\.now|\bDate\(|Math\.random|performance\.now|\bdocument\.|\bwindow\.|globalThis|localStorage|setTimeout|addEventListener/.test(code), `${m}.mjs: no clock, randomness, DOM or timer`);
   }
 });
 

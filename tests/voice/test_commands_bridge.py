@@ -259,6 +259,22 @@ def test_compose_answer_speaks_what_was_not_established_when_the_guard_rejected_
     assert lines[0] == said and "Zephyr 4.2.0" in r.text and r.text.index("Zephyr") > r.text.index(said)
 
 
+def test_a_long_note_is_spoken_whole_sentences_only():
+    """REVIEW_S2B1 M1: a verdict note on a 200-character statement followed by the period words passes 300 characters;
+    voice says the verdict note whole and that further notes are left out, never a piece of the period words."""
+    from neuroscifi.webcortex import reasoning
+    statement = ("the Zephyr 4.2.0 compiler release from the Northwind language foundation is recommended for production "
+                 "builds on older embedded targets with very little memory in its long term support channel today")
+    verdict = reasoning.verdict_note({"verdict": {"statement": statement, "state": "insufficient"}})["text"]
+    text = (verdict + " No sentence of this answer rests on a statement dated within the period the question asks "
+            "about (the last 31 days).")
+    assert len(text) > 300
+    report = dict(REPORT_MODEL, reasoning=dict(REPORT_MODEL["reasoning"], note={"text": text, "by": "rules"}))
+    r = vbridge.compose_answer({"id": "t", "status": "completed", "objective": "q", "result": report})
+    said = verdict + " " + reasoning.NOTE_MORE
+    assert said in r.speech and r.text.splitlines()[0] == said and "No sentence" not in r.text.splitlines()[0]
+
+
 def test_compose_answer_says_the_verdict_note():
     """D-R5-3: the reasoning's system note (the verdict did not evaluate the checked statement) leads the text answer
     and is spoken, whatever the model wrote."""

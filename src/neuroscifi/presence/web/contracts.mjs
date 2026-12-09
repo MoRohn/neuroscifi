@@ -22,6 +22,12 @@ export const RANK = Object.freeze({ user_critical: 5, communication: 4, foregrou
 export const SLOTS = Object.freeze(['ground', 'body', 'eyeL', 'eyeR', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5',
   'a0', 'a1', 'a2', 'a3']);
 export const POINTS = Object.freeze({ body: 72, ground: 24, default: 28 });
+// The object slots a composition may name as held: they move with the body (motion.mjs). Body, eyes, ground never.
+export const HOLDABLE = Object.freeze(['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'a0', 'a1', 'a2', 'a3']);
+// What a mark is to the creature (docs/presence/CHARACTER.md): held (it wears or carries it, so it moves with the
+// body), standing (an object on its own) or spark (a small accent stroke). Each composition names the role of its
+// marks; the motion engine gives each role its spring and start delay (motion.mjs ROLES).
+export const ROLE_NAMES = Object.freeze(['held', 'standing', 'spark']);
 export const pointsFor = (slot) => POINTS[slot] ?? POINTS.default;
 
 export const TONES = Object.freeze(['ink', 'secondary', 'purple', 'blue', 'mint', 'yellow', 'pink']);
@@ -29,7 +35,8 @@ export const ACCENT_TONES = Object.freeze(['purple', 'blue', 'mint', 'yellow', '
 
 // Rendered size classes and what each keeps (detail simplification; stroke proportion stays constant).
 export const SIZES = Object.freeze({
-  // indicator: the entity's body and eyes; an object doodle without eyes (headphones, gears, bulb) keeps its first marks
+  // indicator: the entity's body and eyes; a scene that names its indicator marks (an activity told by its object:
+  // the headphones, the gears, the bulb) keeps those instead; a scene without eyes keeps body and its first marks
   indicator: { max: 28, slots: ['body', 'eyeL', 'eyeR'], objectSlots: ['body', 'm0', 'm1'] },
   compact: { max: 64, slots: ['body', 'eyeL', 'eyeR', 'm0', 'm1', 'm2', 'm3', 'a0', 'a1', 'ground', 'm5', 'a3'] },  // m5, a3: overlays
   normal: { max: 140, slots: null },

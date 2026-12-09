@@ -1,7 +1,7 @@
 // Geometry and spec validator (docs/presence/DOODLE_GRAMMAR.md §Validator). Every Tier B/C scene passes here before
 // display; a failure means the planner shows the nearest canonical composition instead.
 // validateSpec mirrors presence/scene_spec.py (the server validates first; this is the second, independent check).
-import { SCENE_SCHEMA, SLOTS, TONES, ACCENT_TONES, BUDGET, pointsFor } from './contracts.mjs';
+import { SCENE_SCHEMA, SLOTS, TONES, ACCENT_TONES, BUDGET, HOLDABLE, ROLE_NAMES, pointsFor } from './contracts.mjs';
 import { PRIMITIVES, BODIES, EYES, MOTIONS, facePattern } from './composer.mjs';
 import { TOKENS, contrast } from './theme.mjs';
 import { bbox } from './geometry.mjs';
@@ -156,5 +156,27 @@ export function validateScene(scene) {
   if (animated > BUDGET.maxAnimatedSlots + 2) errors.push('animation budget exceeded');
   if (points > 72 + 13 * 28) errors.push('complexity over budget');
   if (scene.slots?.body) errors.push(...eyeErrors(scene.slots), ...faceErrors(scene.slots));
+  if (scene.held !== undefined && (!Array.isArray(scene.held) || scene.held.some((n) => !HOLDABLE.includes(n) || !scene.slots?.[n]))) {
+    errors.push('held: only object slots the scene has');
+  }
+  const roles = scene.roles;
+  if (roles !== undefined) {
+    if (!roles || typeof roles !== 'object' || Array.isArray(roles)
+        || Object.entries(roles).some(([n, v]) => !HOLDABLE.includes(n) || !scene.slots?.[n] || !ROLE_NAMES.includes(v))) {
+      errors.push('roles: held, standing or spark, for object slots the scene has');
+    } else if (Array.isArray(scene.held) && (scene.held.some((n) => roles[n] !== 'held') || Object.keys(roles).some((n) => roles[n] === 'held' && !scene.held.includes(n)))) {
+      errors.push('roles: the held marks are exactly the ones listed as held');
+    }
+  }
+  const ind = scene.indicator;
+  if (ind != null && (!Array.isArray(ind) || !ind.length || ind.some((n) => !HOLDABLE.includes(n) || !scene.slots?.[n]))) {
+    errors.push('indicator: object marks the scene draws, never the creature (body, eyes) or the ground');
+  }
+  const k = scene.indicatorScale;
+  if (k != null && (ind == null || !Number.isFinite(k) || k < 0.4 || k > 1.2)) errors.push('indicatorScale: 0.4 to 1.2, with an indicator');
+  const f = scene.focus;
+  if (f != null && (!Array.isArray(f) || f.length !== 2 || !f.every((v) => Number.isFinite(v) && v >= -4 && v <= 104))) {
+    errors.push('focus: a point [x, y] on the canvas, or null');
+  }
   return errors;
 }

@@ -138,13 +138,15 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator("#askvoice button")).to_have_accessible_name("Talk")
     expect(page.locator("#dictate, #askmorebtn, .ask-more")).to_have_count(0)
     expect(page.locator("#researchsubmit")).to_be_disabled()
-    page.evaluate("""() => { window.stages = []; new MutationObserver(() => { const s = document.querySelector('.rstage');
-        if (s && window.stages.at(-1) !== s.textContent) window.stages.push(s.textContent); })
-        .observe(document.getElementById('researchview'), {subtree: true, childList: true, characterData: true}); }""")
+    # LIVING S1: the stage is the ask box thread's; its status region (#researchsay) says each change
+    page.evaluate("""() => { window.stages = []; const s = document.getElementById('researchsay');
+        new MutationObserver(() => { if (window.stages.at(-1) !== s.textContent) window.stages.push(s.textContent); })
+        .observe(s, {subtree: true, childList: true, characterData: true}); }""")
     ask(page)
-    expect(page.locator(".rstage")).to_contain_text("Queued")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued")
     slow_spark.work(background=True)
-    expect(page.locator(".rstage")).to_have_text("Completed", timeout=45_000)
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=45_000)
+    expect(page.locator("#researchsay")).to_have_text("Completed")
     stages = page.evaluate("window.stages")
     assert any(s.startswith("Reading") for s in stages), stages
     assert stages[-1] == "Completed" and stages.index(next(s for s in stages if s.startswith("Reading"))) < len(stages) - 1
@@ -186,7 +188,7 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator("#research")).to_be_visible()
     expect(page.locator("#researchform")).to_be_hidden()
     page.get_by_role("button", name="View saved: " + QUESTION).click()
-    expect(page.locator(".rstage")).to_have_text("Saved copy · Completed")
+    expect(page.locator("#researchbody .rsaved")).to_have_text("Saved copy · Completed")
     expect(page.locator("#researchview blockquote").first).to_contain_text("4.2.0")
     expect(page.locator(".rsources li")).to_have_count(3)
     # fix round 2 of ASK-B, W4: not paired on this reload, with findings saved here: Your machine says so, visibly
@@ -235,8 +237,9 @@ def test_tablet_continues_phone_research_and_polling_stops_when_hidden(spark, ne
     tablet.evaluate("""() => { Object.defineProperty(document,'hidden',{configurable:true,value:false});
         document.dispatchEvent(new Event('visibilitychange')); }""")
     tablet.get_by_role("button", name="Open: " + QUESTION).click()
-    tablet.get_by_role("button", name="Cancel research").click()
-    expect(tablet.locator(".rstage")).to_have_text("Cancelled")
+    tablet.get_by_role("button", name="Cancel research").click()     # the thread's Cancel (LIVING S1: the only one)
+    expect(tablet.locator("#researchmsg")).to_have_text("Research cancelled.")
+    expect(tablet.locator("#researchlist")).to_contain_text("Cancelled")
     refresh(phone)
     expect(phone.locator("#researchlist")).to_contain_text("Cancelled")
     # An unrelated pairing sees nothing; the owner (console/CLI) sees the task.
@@ -288,7 +291,8 @@ def test_pocket_says_when_the_spark_has_no_research_worker(spark, new_page):
     pair(page)
     ask(page)
     expect(page.locator("#researchmsg")).to_contain_text("your machine has no research worker running")
-    expect(page.locator("#researchstage")).to_have_text("Queued · Your machine has no research worker running")
+    # LIVING S1: the stage line is gone; the thread's sentence says it, in the warning tone
+    expect(page.locator("#researchmsg")).to_have_attribute("data-tone", "warn")
     expect(page.locator("#researchworker")).to_contain_text("Your machine has no research worker running")
     scheduler._beat(str(spark.instance), services.holder_id())          # a worker starts
     page.get_by_role("button", name="Refresh questions").click()
@@ -515,7 +519,7 @@ def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     assert len(shown) == 1 and shown[0]["title"] == "Pocket research finished"
     assert shown[0]["body"] == "Completed. Open Pocket to read it.", "no question text on a lock screen"
     assert page.evaluate("window.asked") == 0, "already granted: no prompt"
-    expect(page.locator(".rstage")).to_have_text("Completed")
+    expect(page.locator("#researchmsg")).to_contain_text("Completed")
     # Denied: the switch stays off and explains; the prompt is asked only from the switch.
     other = new_page()
     other.add_init_script(NOTIFY + """;window.deny = true;   // not yet decided; the owner declines the prompt

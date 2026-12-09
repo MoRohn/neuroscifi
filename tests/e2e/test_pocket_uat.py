@@ -527,12 +527,14 @@ def test_research_stage_is_one_persistent_live_region(research_spark, new_page):
     nav.go(page, "research")                    # pairing is on Your machine; the composer is on Research
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchstage")).to_contain_text("Queued")
-    page.evaluate("document.getElementById('researchstage').dataset.mark = 'same node'")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued")
+    # LIVING S1: the persistent region is the ask box thread's (#researchsay); the research view has none of its own
+    page.evaluate("document.getElementById('researchsay').dataset.mark = 'same node'")
     research_spark.work()
-    expect(page.locator("#researchstage")).to_have_text("Completed", timeout=15_000)
-    assert page.evaluate("document.getElementById('researchstage').dataset.mark") == "same node"
-    assert page.locator("#researchview [role=status]").count() == 1
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
+    assert page.evaluate("document.getElementById('researchsay').dataset.mark") == "same node"
+    assert page.locator("#researchview [role=status]").count() == 0
+    assert page.locator("#researchform [role=status]").count() == 1
     expect(page.locator("#researchbody .rsources li")).to_have_count(3)
 
 
@@ -663,9 +665,9 @@ def test_pocket_shows_copies_and_independent_sources(research_spark, new_page):
     nav.go(page, "research")                    # pairing is on Your machine; the composer is on Research
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchstage")).to_contain_text("Queued")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued")
     research_spark.work()
-    expect(page.locator("#researchstage")).to_have_text("Completed", timeout=15_000)
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
     expect(page.locator("#researchbody .rcopies").first).to_have_text("3 copies, 1 independent source")
 
 

@@ -66,4 +66,86 @@ await settle();
 eq(JSON.parse(asked[1].body), {}, 'after a restart Pocket asks for the whole state');
 p.stop();
 
+// ---- retrying (DESIGN_ENGINE A9) and the epoch (A6): `retrying` only while a request after a failure is in flight,
+// `disconnected` between attempts; the first reply after a start or a return to the page opens an epoch
+{
+  asked.length = 0;
+  const seen = [];
+  let fail = false, hold = null;
+  globalThis.fetch = async (url, init = {}) => {
+    asked.push({ url: String(url), body: init.body ?? null });
+    if (hold) await hold;
+    if (fail) throw new Error('refused');
+    return { ok: true, status: 200, json: async () => ({ version: 'r1', primary: { activity: 'idle' } }) };
+  };
+  const r = new ConsoleChannel({ token: () => 'T', onState: () => {}, onStatus: (st) => seen.push([st, r.epoch]) });
+  r.pace = () => 1e9;
+  r.start();
+  await settle();
+  eq(r.epoch, 1, 'the first reply opens the first epoch');
+  eq(seen.at(-1), ['ok', 1], 'and the status that comes with it is already in that epoch');
+  ok(asked[0].url.includes('wait=0'), 'the first request of an epoch is answered at once');
+  r.stop();
+  // a failure, then a retry held in flight: retrying while it is in flight, disconnected between the attempts
+  seen.length = 0; asked.length = 0; fail = true;
+  const sleeps = [];
+  const realSet = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => { sleeps.push(ms); return realSet(fn, 0); };
+  let release;
+  r.start();
+  await settle();
+  eq(seen[0], ['disconnected', 2], 'a failed first request: disconnected, and the failure opens the epoch');
+  ok(!seen.some(([st]) => st === 'retrying') || seen.findIndex(([st]) => st === 'retrying') > 0, 'never retrying before a failure');
+  hold = new Promise((res) => { release = res; });
+  fail = false;
+  for (let i = 0; i < 5 && seen.at(-1)[0] !== 'retrying'; i++) await settle();
+  eq(seen.at(-1), ['retrying', 2], 'the retry in flight: retrying, in the same epoch');
+  ok(asked.at(-1).url.includes('wait=0'), 'a retry asks to be answered at once (the long-poll would hold it while the server is back)');
+  release(); hold = null;
+  for (let i = 0; i < 5 && seen.at(-1)[0] !== 'ok'; i++) await settle();
+  eq(seen.at(-1), ['ok', 2], 'restored after a start that failed (connected before): ok, the same epoch');
+  eq(seen.map(([st]) => st), ['disconnected', 'retrying', 'disconnected', 'retrying', 'ok'].slice(-seen.length),
+    'between attempts the status is disconnected, retrying only around a request');
+  ok(sleeps.filter((ms) => ms > 0)[0] === 1000, 'the back-off between attempts is unchanged (1 s first)');
+  // connected, then lost, then restored: the same epoch (a live change the entity may show)
+  seen.length = 0; fail = true;
+  for (let i = 0; i < 5 && seen.at(-1)?.[0] !== 'disconnected'; i++) await settle();
+  eq(seen.at(-1), ['disconnected', 2], 'lost: disconnected, the same epoch');
+  fail = false;
+  for (let i = 0; i < 8 && seen.at(-1)[0] !== 'ok'; i++) await settle();
+  eq(seen.at(-1), ['ok', 2], 'connected, lost and restored: ok, still the same epoch (a live change, not a baseline)');
+  r.stop();
+  // a page never connected: its first request fails (that opens the epoch), then a reply comes: that reply is a
+  // baseline too (a new epoch), so the entity plays no wake for a connection it never had
+  seen.length = 0; fail = true;
+  const fresh = new ConsoleChannel({ token: () => 'T', onState: () => {}, onStatus: (st) => seen.push([st, fresh.epoch]) });
+  fresh.pace = () => 1e9;
+  fresh.start();
+  await settle();
+  eq(seen[0], ['disconnected', 1], 'never connected, the first request fails: disconnected, epoch 1');
+  fail = false;
+  for (let i = 0; i < 8 && seen.at(-1)[0] !== 'ok'; i++) await settle();
+  eq(seen.at(-1), ['ok', 2], 'its first reply opens a new epoch (a baseline: no wake)');
+  fresh.stop();
+  globalThis.setTimeout = realSet;
+  // a hidden page and back: the next reply opens a new epoch
+  seen.length = 0;
+  r.start();
+  await settle();
+  const before = r.epoch;
+  r.pause();
+  r.resume();
+  await settle();
+  eq(r.epoch, before + 1, 'a return to the page (pause, resume) opens a new epoch at its first reply');
+  r.stop();
+  // a 403 says locked at once and is not a failure to retry
+  seen.length = 0;
+  globalThis.fetch = async () => ({ ok: false, status: 403, json: async () => ({}) });
+  r.start();
+  await settle();
+  eq(seen.at(-1)[0], 'locked', 'refused access: locked, never retrying');
+  eq(r.failed, false, 'locked is not retried as a failure');
+  r.stop();
+}
+
 console.log(`presence channel checks passed (${checks} checks)`);

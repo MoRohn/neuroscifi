@@ -23,9 +23,9 @@ VIEW_WORDS = {"overview": "Overview", "teach": "Teach & beliefs", "evidence": "E
               "graphs": "Graphs", "checkpoints": "Checkpoints", "memory": "Memory log", "voice": "Voice",
               "phones": "Add a phone", "workspace": "Field session", "localmem": "Memory", "sensor": "Sense",
               "evening": "Evening review", "spark": "Your machine", "presence": "Presence", "growth": "Growth",
-              "privacy": "Privacy and web", "appearance": "Appearance"}
+              "privacy": "Privacy and web", "appearance": "Appearance", "monitors": "Monitors"}
 MODE_WORDS = {"control": "Control mode", "workspace": "Workspace mode", "presence": "Presence mode", "all": "every mode"}
-NEW_ROUTES = {"#growth", "#presence", "#privacy"}
+NEW_ROUTES = {"#growth", "#presence", "#privacy", "#monitors"}
 ROLE_WORDS = {"button": "button", "link": "link", "checkbox": "tick box", "radio": "choice", "combobox": "list",
               "textbox": "text field", "searchbox": "search field", "slider": "slider", "spinbutton": "number field",
               "disclosure": "fold", "dialog": "dialog", "alertdialog": "dialog", "key": "key",

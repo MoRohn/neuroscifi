@@ -4,7 +4,9 @@
 // on)", the state could not be read). The line is hidden at rest ("Ready; nothing is running", "Nothing is running;
 // conserving resources") and when it only says the word again (addsNothing below). Its row keeps one line's height
 // (RESPONSIVE_SPEC §2.3 gives the line one line); a sentence that wraps runs on below it, so nothing above the line
-// ever moves. The anticipative cue of O3 (b) ("Your research on … is ready", with Dismiss) is package 4A's.
+// ever moves. The anticipative cue of O3 (b) ("Your research on … is ready", with Dismiss) is package 4A's. The line
+// writes the entity's lead task on the ask box (data-lead), so the box's thread leaves the stage word to the entity
+// when it is the same task (LIVING S1); the line itself shows as before S1 (fix round, M2).
 //
 // addsNothing(word, detail): the two are compared as sets of words, without case or punctuation and without "a",
 // "the", "research" and "task" (the word already stands for the research and its task). Equal sets add nothing:
@@ -26,6 +28,12 @@ export function lineUnder(presence, line, composer) {
   const show = () => {
     const intent = presence.intent;
     const resting = intent && !intent.unknown && ['idle', 'resting'].includes(intent.activity);
+    // the entity's lead task, written on the ask box as data-lead (LIVING S1): the box's thread leaves the stage word
+    // to the entity when the two are the same task; this line carries details the thread does not say, so it stays
+    const lead = typeof intent?.taskId === 'string' && intent.taskId ? intent.taskId : null;
+    if (composer && composer.getAttribute('data-lead') !== lead) {
+      if (lead) composer.setAttribute('data-lead', lead); else composer.removeAttribute('data-lead');
+    }
     const detail = intent?.detail && !resting && !addsNothing(intent.short, intent.detail) ? intent.detail : '';
     if (line.textContent !== detail) line.textContent = detail;
     line.hidden = !detail;

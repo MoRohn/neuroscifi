@@ -126,6 +126,36 @@ def test_finished_and_failed_tasks(inst):
     assert "error" in s["condition"] and s["primary"]["activity"] == "idle"
 
 
+def test_a_waiting_question_leads_over_a_finish(inst):
+    """A question that waits for the person keeps the lead over a finish notice (user_critical before communication),
+    whether it was open before the run finished or the finishing run opened it as it finished (created_at ==
+    finished_at). Only the owner's console receives questions; Pocket's state never carries them."""
+    db, path = inst
+    done = orchestrator.submit(db, "Zephyr compiler latest", NOW - 60, origin="console")
+    db.execute("UPDATE web_tasks SET status='completed', finished_at=? WHERE id=?", (NOW - 2, done["id"]))
+    for asked in (NOW - 2, NOW - 300, NOW - 1):     # opened by the finish, older, newer
+        db.execute("DELETE FROM pending")
+        db.execute("INSERT INTO pending(kind,scope,question,created_at) VALUES('ask','web:knowledge:1','Keep it?',?)",
+                   (asked,))
+        s = derive(db, path)
+        assert s["primary"]["concept"] == "asking" and s["primary"]["since"] == asked, asked
+        assert any(c["concept"] == "achievement" and c["task_id"] == done["id"] for c in s["activities"])
+
+
+def test_among_several_questions_the_newest_fresh_one_decides(inst):
+    """Several open questions: the lead's time is the newest fresh one; stale ones (older than FRESH_QUESTION) only
+    count; the count of fresh ones is the signal the page compares between readings."""
+    db, path = inst
+    done = orchestrator.submit(db, "Zephyr compiler latest", NOW - 60, origin="console")
+    db.execute("UPDATE web_tasks SET status='completed', finished_at=? WHERE id=?", (NOW - 2, done["id"]))
+    for asked in (NOW - aggregator.FRESH_QUESTION - 50, NOW - 400, NOW - 2, NOW - 30):
+        db.execute("INSERT INTO pending(kind,scope,question,created_at) VALUES('ask','web:knowledge:1','Keep it?',?)",
+                   (asked,))
+    s = derive(db, path)
+    assert s["primary"]["concept"] == "asking" and s["primary"]["since"] == NOW - 2
+    assert s["signals"]["fresh_questions"] == 3 and s["signals"]["open_questions"] == 4
+
+
 def test_family_scope_sees_only_its_own_tasks(inst):
     db, path = inst
     mine = state.family_digest(db, "family-a")

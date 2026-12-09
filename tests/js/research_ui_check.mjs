@@ -87,7 +87,7 @@ window.setTimeout = (f, ms) => realTimeout(f, ms); window.clearTimeout = id => r
 // A question asked through the ask box: typed (when given), then Send, as a person does
 const ask = (text) => {
   if (text !== undefined) { $("objective").value = text; $("objective").dispatch("input"); }
-  $("researchform").dispatch("submit");
+  window.pocketAsk.ask.sendForm.dispatch("submit");
 };
 const storage = new Map();
 globalThis.localStorage = {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)};

@@ -12,7 +12,8 @@ style and the complexity ceiling. Snapshots of what the production renderer actu
   The rule is maximum expressiveness through minimum geometry.
 - The "eyes" are at most two small marks and follow one rule (below). No state relies on a facial expression.
   Each state differs in body shape, props and motion.
-- Props are objects beside or around the entity, never a second face (§No faces).
+- Props are objects beside or around the entity, never a second face (§No faces). In the twelve activity scenes the
+  entity is the seated creature using its object (CHARACTER.md, ADR-114).
 - No faces, big eyes, 3D, gradients, photorealism, emoji, text glyph fonts or neon.
 - A canvas is a 100 × 100 viewBox (drawn with a 6-unit margin). Bold strokes are 4.4 units and fine strokes 2.8
   units at every size, so the stroke proportion stays constant. Line caps and joins are round. Paths are
@@ -29,7 +30,9 @@ The entity's internal marks are always one of three pairs, chosen by activity en
 | working | working, Tier B with the working body or `converge` motion | chevrons `> <` facing each other |
 
 Tier A and Tier B draw the marks with the same function, scaled with the body and with floors that keep the two
-marks apart at small sizes (open: gap ≥ 6.2 units; closed: gap ≥ 10 units). A Tier B/C spec's `eyes` value can
+marks apart at small sizes (open: gap ≥ 6.2 units; closed: gap ≥ 10 units). The seated creature of the twelve
+activity scenes has its own attentive pair (`canonical.SEAT_EYES`: 7.8 units apart, 6.4 tall), which keeps a clear gap
+of 1.21 px between the strokes in the headers' 40 px figure (CHARACTER.md, Sizes). A Tier B/C spec's `eyes` value can
 only switch the marks off (`none`); which marks are drawn follows the rule. `validator.eyeErrors` rejects anything
 else on the finished geometry: horizontal dashes, a single dash, touching arcs that read as a squiggle, mixed kinds,
 chevrons facing away, uneven heights, or marks outside the body.
@@ -74,18 +77,18 @@ carrier of a meaning.
 | responding | Responding | speech bubble with tail, three dots, yellow strokes | dots bounce with output level, else intensity |
 | exploring | Curious/Exploring | scalloped body, eyes, pink "?" | gentle tilt, "?" twinkle |
 | resting | Resting | low dome, closed eyes, purple "z z" | z's bob and decay to stillness (≈55 s) |
-| reading | book | small body, open book, ground, purple strokes | page sways |
-| computing | laptop | body, laptop, screen dot, mint strokes | dot blinks |
-| researching | telescope | body, tube, legs, yellow sparkle | tube scans ±7° |
-| discovery | rocket | hull, window, fins, flame, cloud ground | bob, flame flicker |
-| ideation | bulb | bulb, filament, base lines, five yellow rays | rays twinkle |
-| experiment | flask | flask, rim, purple liquid, bubbles | bubbles rise |
-| exploration | map | folded map, folds, dashed route, x, purple pin | pin bobs |
-| construction | cubes | three isometric cubes, mint strokes | cubes converge (fragments organise) |
-| execution | gears | two gears, hubs, blue motion arcs | gears counter-rotate |
-| listening | headphones | band, cups, five mint level bars | bars scale with the **measured** mic level only |
-| growth | seedling | mound, stem, two leaves, mint arcs | leaves sway |
-| achievement | mountain | peak, snow line, pole, purple flag, clouds | flag waves |
+| reading | book | seated creature, open book (page edges curved into the spine), ground, purple strokes | page sways |
+| computing | laptop | seated creature, today's laptop, a line of text and a mint block cursor on the screen | the cursor blinks |
+| researching | telescope | seated creature, tube, legs, yellow sparkle | tube scans ±7° |
+| discovery | rocket | creature on the left looking up at the rocket, at today's size, in flight near and above it: hull, window, fins, flame | the rocket rises and comes back, the flame flickers |
+| ideation | bulb | creature looking up at the bulb a clear stroke width above its head: bulb, filament, one base line, three yellow rays | rays twinkle; the bulb moves with the creature |
+| experiment | flask | creature watching the flask: flask, rim, purple liquid, two solid bubbles, the smaller above | bubbles rise |
+| exploration | map | creature holding the map: folded map, folds, dashed route, x, purple pin | pin bobs; the map moves with the creature |
+| construction | cubes | creature beside today's three cubes: two on the ground, the top one above the notch between them, its inner edges mint | the top cube is set down into the notch and lifted again |
+| execution | gears | creature watching the big gear: two gears, hubs, two blue arcs on opposite sides of the big gear | gears counter-rotate |
+| listening | headphones | creature wearing the headphones, three mint level bars beside it | bars scale with the **measured** mic level only |
+| growth | seedling | creature by the seedling: mound, stem, two leaves, mint vein and a mint tick above | leaves sway, the tick bobs |
+| achievement | mountain | creature at the foot of a mountain taller than it, looking up at the flag: mountain, snow line, a dashed trail up the slope, pole, purple flag | flag waves |
 
 The system compositions use the same grammar: *asking* (present body with a pink "?"), *error* (deflated body with
 "!"), *waiting* (present body with a small clock), *recovering* (a circular arrow) and *disconnected* (a dome in
@@ -96,7 +99,7 @@ colour.
 
 | Size | Rendered width | Keeps | Where in the app |
 |---|---|---|---|
-| indicator | ≤ 28 px | body and eyes; an object doodle without eyes (headphones, gears, bulb) keeps body + its first two marks; the viewBox frames itself on them | Pocket navigation, beside "Research" (22 px) |
+| indicator | ≤ 28 px | body and eyes; an activity scene names its indicator marks (its object: headphones, gears, book and the others) and keeps those, not the creature, drawn at today's size (`indicatorScale`, ADR-114); a scene without eyes that names none keeps body + its first two marks; the viewBox frames itself on them | Pocket navigation, beside "Research" (22 px) |
 | compact | ≤ 64 px | body, eyes, four marks, two accents, ground, overlay slots | console header, Pocket header (40 px) |
 | normal | ≤ 140 px | everything | (between compact and the stage while a window is resized) |
 | expanded | > 140 px | everything | the interaction stage (`--stage-size`, 132–272 px: console research and voice, Pocket) and the panel (168 px) |

@@ -50,9 +50,15 @@ export function outcomeOfError(error) {
 
 // A sentence of the page (research-ui.mjs say(): "Evidence review loaded.", "Saved in your encrypted vault for 24
 // hours.", ...) on the ask box's one state line, as today's #researchmsg said it: the empty model of ask-state.mjs with
-// that line, from 'page' (no actions; the person's next input replaces it). An empty sentence clears the line.
-export function pageModel(text) {
-  return Object.freeze({ ...fromOutbox([], true), from: 'page', line: typeof text === 'string' ? text : '' });
+// that line, from 'page' (no actions; the person's next input replaces it). An empty sentence clears the line. While
+// the line is the thread of the page's focus task (LIVING S1), the sentence is said on the thread instead: the task's
+// step, marks, details and actions stay (Cancel stays next to the field), the sentence in place of the thread's own.
+export function pageModel(text, task = null) {
+  const line = typeof text === 'string' ? text : '';
+  const th = task && typeof task === 'object' && task.thread && typeof task.thread === 'object' ? task.thread : null;
+  if (!th || !line) return Object.freeze({ ...fromOutbox([], true), from: 'page', line });
+  return Object.freeze({ ...task, from: 'page', line, say: line,
+    thread: Object.freeze({ ...th, note: line, quiet: line, named: line }) });
 }
 
 // ctx (research-ui.mjs): submit(body) -> Promise<outcome> (the existing submit handler, outbox included), check(body) ->
@@ -64,8 +70,16 @@ export function mountPocketAsk(root, ctx) {
   const win = doc.defaultView ?? globalThis;
   const $ = (id) => doc.getElementById(id);
   let following = null;   // the task the ask box started (or continued), until it finishes
-  let about = null;       // the task the line is about (its "Open", "Cancel research", "Continue research")
+  // the task the line is about (its "Open", "Cancel research", "Continue research"): the page's focus task (LIVING S1,
+  // V2-3), the one this page last sent or opened, in page memory only; it stays when it ends, until a new question is
+  // sent or another task is opened
+  let about = null;
   let followed = '';      // the line last shown for it: the 3-second poll draws only a change
+  let tracked = false;    // a task the person just sent or continued, not drawn by a poll yet
+  let held = null;        // while a Send is in flight: the focus task before it, whose Cancel stays (B2)
+  let shownTask = null;   // its last model drawn (the thread a page sentence is said on)
+  let lastRow = null, lastMissing = false;   // its last row, drawn again when an offered hand-off comes or goes
+  let offer = null;       // an offered hand-off of the focus task to this device: { id, owner } (research_session)
   let waited = '';        // what the outbox showed last
   let outboxShown = false;   // the line is the outbox's (no sentence of the page, no task's stage since)
   // While a question waits on this device its line is the box's resting line (fix round 2, W1): the sentence said at
@@ -80,6 +94,10 @@ export function mountPocketAsk(root, ctx) {
 
   function track(id, workerMissing = false) {
     about = following = id;
+    tracked = true;          // the person sent or continued it: its first row is drawn whatever the line shows
+    // what ask.mjs draws for the outcome (fromSubmit): the thread a page sentence is said on until the first row
+    shownTask = fromSubmit({ kind: 'task', task: { id } }, { app: 'pocket', workerMissing });
+    lastRow = null;
     // the outcome's "Queued on your Spark. ..." says more than the poll's first "Queued · ...": that one is not drawn
     followed = fromTask({ id, status: 'queued' }, { app: 'pocket', workerMissing }).line;
   }
@@ -89,20 +107,46 @@ export function mountPocketAsk(root, ctx) {
     restTimer = 0;
     if (resting) { outboxShown = true; ask.render(resting); }
   }
+  // The page's focus task's Cancel while it can be cancelled, named with its question: ask.mjs draws it beside whatever
+  // the line shows (a question waiting on the device, an empty Send, a check that sent nothing, an error), last
+  // (LIVING S1 fix round, B2: Cancel is always there)
+  function keep() {
+    if (!about && held && held.about && held.lastRow) {
+      const vm = modelOf(held.lastRow, lastMissing);
+      const c = [vm.primary, vm.secondary].find((a) => a && a.action === 'cancel');
+      const q = vm.thread ? vm.thread.question : '';
+      return c ? Object.freeze({ ...c, name: q ? `${c.label} · “${q}”` : c.label }) : null;
+    }
+    if (!about) return null;
+    const task = lastRow && lastRow.id === about ? modelOf(lastRow, lastMissing)
+      : shownTask && shownTask.thread && shownTask.thread.id === about ? shownTask : null;
+    const cancel = task ? [task.primary, task.secondary].find((a) => a && a.action === 'cancel') : null;
+    if (!cancel) return null;
+    const question = task.thread ? task.thread.question : '';
+    return Object.freeze({ ...cancel, name: question ? `${cancel.label} · “${question}”` : cancel.label });
+  }
 
   async function send({ text }) {
-    // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1)
-    following = about = null;
+    // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1); if the
+    // question does not become a task (kept on the device, refused, failed) the earlier one is the focus task again,
+    // still not followed, so its Cancel stays beside the message (keep(); LIVING S1 fix round, B2)
+    const before = { about, lastRow: lastRow ?? (about ? { id: about, status: 'queued' } : null) };
+    held = before;
+    following = about = shownTask = lastRow = null;
+    tracked = false;
     outboxShown = false;
     win.clearTimeout(restTimer);
     talk.setDisabled(true);
+    let became = false;
     try {
       const outcome = await ctx.submit(requestBody(text));
-      if (outcome && outcome.kind === 'task' && typeof outcome.task?.id === 'string') track(outcome.task.id, outcome.workerMissing === true);
+      if (outcome && outcome.kind === 'task' && typeof outcome.task?.id === 'string') { became = true; track(outcome.task.id, outcome.workerMissing === true); }
       // kept on the device: the outcome's sentence first, then the line of what waits (W1)
       if (outcome && outcome.kind === 'offline' && outcome.kept === true) restTimer = win.setTimeout(rest, REST_MS);
       return outcome;
     } finally {
+      if (!became && about === null) ({ about, lastRow } = before);
+      held = null;
       talk.setDisabled(false);
     }
   }
@@ -114,7 +158,10 @@ export function mountPocketAsk(root, ctx) {
     onSubmit: send,
     // Pocket's own checks (too long, private details): said without "Sending…", nothing sent
     check: typeof ctx.check === 'function' ? (text) => ctx.check(requestBody(text)) : undefined,
-    onAction: (action, vm) => { ctx.act?.(action, vm && vm.from === 'outbox' ? null : about); },
+    onAction: (action, vm) => {
+      ctx.act?.(action, vm && vm.from === 'outbox' && action !== 'cancel' ? null : about ?? (action === 'cancel' ? held?.about ?? null : null));
+    },
+    keep,
     // the message bar ("Paired.") lies over the page above the dock: a focused control is kept clear of it too (B1)
     covers: () => [$('messagebar')],
     top,
@@ -179,19 +226,86 @@ export function mountPocketAsk(root, ctx) {
     }).observe(ask.root, { box: 'border-box' });
   }
 
+  // the focus task's model, with an offered hand-off when there is one
+  const modelOf = (task, workerMissing) => fromTask(task, { app: 'pocket', workerMissing,
+    ...(offer && offer.id === task.id ? { handoff: { owner: offer.owner } } : {}) });
+  function draw(vm) { shownTask = vm; outboxShown = false; ask.render(vm); }
+  // the pairing revoked or erased (research-ui.mjs): no focus task of the old pairing; the line gives way to the
+  // questions that wait, or clears. Not a control: an ended task's line stays until a new question or another task
+  // (no Dismiss: LIVING S1 fix round, M4)
+  function clear() {
+    about = following = shownTask = lastRow = offer = null;
+    followed = '';
+    ctx.cleared?.();
+    if (resting) rest(); else ask.render(pageModel(''));
+  }
+  // a poll's task row (research_get), of the focus task only (no other task becomes the focus by a poll: M1). Its line
+  // is drawn when it changes, over the task's own thread (a sentence of the page said on it included, as before) or an
+  // empty line; over a message (the outcome of the person's Send that is not this task, a question waiting on the
+  // device) only its change is said and its Cancel follows the row (B2); the card says its status meanwhile
+  // (saying()). No longer followed once finished (its thread stays until a new question or another task)
+  function follow(task, workerMissing = false) {
+    if (!task || typeof task !== 'object' || typeof task.id !== 'string' || task.id !== about) return;
+    // finished: not followed again (a later row of it that is not an ending is an older one)
+    if (lastRow && lastRow.id === about && TERMINAL.includes(lastRow.status) && !TERMINAL.includes(task.status)) return;
+    const had = Boolean(keep());
+    lastRow = task; lastMissing = workerMissing === true;
+    const vm = modelOf(task, lastMissing);
+    const shown = ask.shown();
+    const mine = Boolean(shown.thread && shown.thread.id === about);
+    if (mine) tracked = false;
+    if (mine || tracked || (!shown.thread && !shown.line)) {
+      if (vm.line !== followed || !mine) { followed = vm.line; draw(vm); }
+      tracked = false;
+    } else {
+      if (vm.line !== followed) { followed = vm.line; ask.tell(vm); }
+      if (had !== Boolean(keep())) ask.redraw();
+    }
+    if (TERMINAL.includes(task.status) && following === task.id) following = null;
+  }
+
   return {
     ask,
     talk,
     following: () => following,
+    // the page's focus task (LIVING S1): the one this page last sent or opened, or null
+    focused: () => about,
+    // whether the line says this task's state now (its thread, not a message nor a sentence of the page): the card
+    // leaves its status word to the line only then (LIVING S1 fix round, G7 on Pocket)
+    saying(id) { const s = ask.shown(); return Boolean(id && s.thread && s.thread.id === id && s.from !== 'page'); },
     track,
-    // a poll's task row (research_get): drawn while it is the followed one and its line changes; no longer followed
-    // once finished
-    follow(task, workerMissing = false) {
-      if (!task || typeof task !== 'object' || task.id !== following) return;
-      const vm = fromTask(task, { app: 'pocket', workerMissing: workerMissing === true });
-      if (vm.line !== followed) { followed = vm.line; outboxShown = false; ask.render(vm); }
-      if (TERMINAL.includes(task.status)) following = null;
+    follow,
+    // the person opened a task (research-ui.mjs openTask): it becomes the page's focus task, followed while it runs;
+    // the task already in focus is followed as a poll's row
+    open(task, workerMissing = false) {
+      if (!task || typeof task !== 'object' || typeof task.id !== 'string') return;
+      // the person opened it: the focus task, followed while it runs, its thread drawn (over any message); the focus
+      // task whose thread is already on the line (opened after its own Send) is followed as a poll's row, so the Send's
+      // fuller sentence stays until the stage changes
+      const shown = ask.shown();
+      if (task.id === about && shown.thread && shown.thread.id === about) {
+        following = TERMINAL.includes(task.status) ? null : task.id;
+        follow(task, workerMissing);
+        return;
+      }
+      about = task.id;
+      following = TERMINAL.includes(task.status) ? null : task.id;
+      offer = offer && offer.id === task.id ? offer : null;
+      lastRow = task; lastMissing = workerMissing === true;
+      const vm = modelOf(task, lastMissing);
+      followed = vm.line;
+      draw(vm);
     },
+    // research_session for the focus task: an offer of it to this device ({ owner }) or none (null); the thread
+    // shows the offer and "Accept hand-off" (owner decision LIVING-ANSWERS 4)
+    handoff(id, view) {
+      const next = id === about && view && typeof view === 'object' ? { id, owner: typeof view.owner === 'string' ? view.owner : null } : null;
+      if (JSON.stringify(next) === JSON.stringify(offer)) return;
+      offer = next;
+      const shown = ask.shown();
+      if (lastRow && lastRow.id === about && shown.thread && shown.thread.id === about && shown.from !== 'page') draw(modelOf(lastRow, lastMissing));
+    },
+    clear,
     // the questions waiting for this Spark (outbox.mjs rows): drawn when what they say changes; once none waits, a line
     // that is still the outbox's ("Sending…", "Waiting to send · …") is cleared, and any other line is left as it is
     // (research-ui.mjs says "Sent a waiting question to your Spark." before it draws the emptied outbox)
@@ -214,7 +328,12 @@ export function mountPocketAsk(root, ctx) {
       win.clearTimeout(restTimer);
       restTimer = 0;
       outboxShown = false;
-      if (!text && resting) rest(); else ask.render(pageModel(text));
+      // the focus task as its latest row says (its Cancel gone once it ended), else its last model
+      const task = about && lastRow && lastRow.id === about ? modelOf(lastRow, lastMissing)
+        : about && shownTask && shownTask.thread && shownTask.thread.id === about ? shownTask : null;
+      if (!text && resting) rest();
+      else if (task && !text) ask.render(task);
+      else ask.render(pageModel(text, task));
     },
     // whether a question waits on this device for this Spark (its line is the resting one; W1)
     waiting: () => resting !== null,
@@ -223,7 +342,7 @@ export function mountPocketAsk(root, ctx) {
     workerMissing(id) {
       if (id !== following || followed !== fromTask({ id, status: 'queued' }, { app: 'pocket' }).line) return;
       track(id, true);
-      ask.render(fromSubmit({ kind: 'task', task: { id } }, { app: 'pocket', workerMissing: true }));
+      draw(fromSubmit({ kind: 'task', task: { id } }, { app: 'pocket', workerMissing: true }));
     },
     // voice mode while the paired Spark offers voice (destinations.mjs `needs: 'voice'`)
     setVoice(on) { voice = on === true; speech(); },

@@ -180,9 +180,11 @@ export function arbitrate(server, local, now) {
 export function interpret(server, local, now) {
   local = isObj(local) ? { ...local, voice: isObj(local.voice) ? local.voice : null } : {};
   const conn = local.connection ?? 'connecting';
-  if (conn === 'disconnected' || conn === 'locked') {
+  // retrying: the channel's request after a failure is in flight (channel.mjs); the same dormant figure, its broken
+  // ring turning, and the word "Reconnecting…"; between attempts the status is disconnected again
+  if (conn === 'disconnected' || conn === 'locked' || conn === 'retrying') {
     return finish({ activity: 'waiting', concept: 'disconnected', priority: 'idle', condition: conn === 'locked' ? [] : ['disconnected'],
-      interaction: [], secondary: [], intensity: 0, level: null, others: [],
+      interaction: [], secondary: [], intensity: 0, level: null, others: [], ...(conn === 'retrying' ? { retrying: true } : {}),
       detail: conn === 'locked' ? 'Not signed in or not paired; activity unknown' : 'Connection lost; activity unknown' });
   }
   const read = readState(server);
@@ -245,7 +247,7 @@ function finish(intent) {
 
 // Accessible description: what is happening, from which real source, never a percentage that is not known.
 export function describe(intent) {
-  const base = intent.concept === 'disconnected' ? 'Not connected' : intent.concept === 'asking' ? 'Waiting for your answer'
+  const base = intent.concept === 'disconnected' ? (intent.retrying ? 'Reconnecting…' : 'Not connected') : intent.concept === 'asking' ? 'Waiting for your answer'
     : intent.concept === 'error' ? 'A task failed' : intent.concept === 'achievement' ? 'Finished'
     : intent.unknown ? 'Present'
     : ['idle', 'resting'].includes(intent.activity) && intent.sources?.background === 'quiet' ? 'Quiet'
@@ -264,5 +266,8 @@ export function describe(intent) {
   if (intent.interaction.includes('voice_muted')) parts.push('Voice output muted');
   if (intent.interaction.includes('text_only')) parts.push('Text only');
   const assertive = intent.priority === 'user_critical' || intent.condition.includes('error');
+  // a retry in flight changes the word only: the live region keeps "Not connected…", so a screen reader is not told
+  // of every attempt (the toggle's name, which carries the word, says "Reconnecting…")
+  if (intent.retrying) parts[0] = 'Not connected';
   return { text: parts.join('. ') + '.', short: base, assertive };
 }

@@ -182,6 +182,28 @@ export function resample(s, n) {
   return out;
 }
 
+// The least distance between two polylines (flat [x0, y0, x1, y1, ...]; their segments as listed, 0 where they
+// cross), centre line to centre line: the character's clearance rule less the two half strokes (CHARACTER.md; used by
+// tests/presence/character_check.mjs and the behaviour engine's eye room, behavior.mjs). dx, dy move the first.
+export function lineDistance(a, b, dx = 0, dy = 0) {
+  const pt = (px, py, x0, y0, x1, y1) => {
+    const vx = x1 - x0, vy = y1 - y0, L = vx * vx + vy * vy, t = L ? Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / L)) : 0;
+    return Math.hypot(px - x0 - t * vx, py - y0 - t * vy);
+  };
+  const cross = (x0, y0, x1, y1, x2, y2) => (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+  let d = Infinity;
+  for (let i = 0; i + 3 < a.length; i += 2) {
+    const ax = a[i] + dx, ay = a[i + 1] + dy, bx = a[i + 2] + dx, by = a[i + 3] + dy;
+    for (let j = 0; j + 3 < b.length; j += 2) {
+      const cx = b[j], cy = b[j + 1], ex = b[j + 2], ey = b[j + 3];
+      const d1 = cross(ax, ay, bx, by, cx, cy), d2 = cross(ax, ay, bx, by, ex, ey), d3 = cross(cx, cy, ex, ey, ax, ay), d4 = cross(cx, cy, ex, ey, bx, by);
+      if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0;
+      d = Math.min(d, pt(ax, ay, cx, cy, ex, ey), pt(bx, by, cx, cy, ex, ey), pt(cx, cy, ax, ay, bx, by), pt(ex, ey, ax, ay, bx, by));
+    }
+  }
+  return d;
+}
+
 // Signed area (shoelace); positive = clockwise on screen (y down).
 export function area(p) {
   let a = 0;

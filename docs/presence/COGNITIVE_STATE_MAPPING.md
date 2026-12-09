@@ -22,16 +22,16 @@ drawn).
 | # | State | Key | Status | Real signal (where the server sets it) | What you see |
 |---|---|---|---|---|---|
 | 1 | Idle equilibrium and presence | `idle` | supported | Nothing runs: no task, question or call (`aggregator.py:563-572`); resting after ten quiet minutes or with the quiet switch on | The calm four-lobed figure, breathing; when resting, the low figure with slow "z" marks |
-| 2 | Listening and sensory attention | `listening` | partly | The microphone captures: the voice hub's report (`aggregator.py:547-552`) or this page's `nsf:voice` report with its measured level (`interpreter.mjs voiceCandidates`) | Two ear cups and level bars that follow the measured microphone level |
-| 3 | Reasoning and planning | `reasoning` | supported | The local model writes an answer from the evidence (`aggregator.py:117-119`); the web searches are being planned (`:101-104`); a spoken request is being read (`interpreting`, `activity.track`, read at `:497-510`) | A circle with a slowly swinging ring; a map with a dashed route while searches are planned |
-| 4 | Research and evidence acquisition | `research` | supported | A research task's stage and newest event: searching, reading, verifying (`aggregator.py:101-112`, candidate at `:420-423`); a file you gave being read (`console/artifacts.py:743`) | A telescope, an open book, a magnifier over a page; background research is drawn calmly as the exploring figure |
-| 5 | Data exploration | `data` | partly | A graph job holds its lease (`aggregator.py:460-465`) | A small screen with a blinking point |
-| 6 | Creativity and imagination | `creativity` | supported | A prediction was recorded, or an imagined record was written, in the last 8 s (`aggregator.py:452-459`) | A light bulb (a prediction) or a beaker with bubbles (an imagined record), at half the motion and with the orbiting dot, because it is background work |
-| 7 | Artifact construction | `artifact` | supported | The console's Make runs (`activity.track("generating", subsystem="artifacts")`, `console/artifacts.py:615`; read at `aggregator.py:497-500`) | Three cubes settling together |
+| 2 | Listening and sensory attention | `listening` | partly | The microphone captures: the voice hub's report (`aggregator.py:547-552`) or this page's `nsf:voice` report with its measured level (`interpreter.mjs voiceCandidates`) | Neuro wearing the headphones, level bars beside it that follow the measured microphone level |
+| 3 | Reasoning and planning | `reasoning` | supported | The local model writes an answer from the evidence (`aggregator.py:117-119`); the web searches are being planned (`:101-104`); a spoken request is being read (`interpreting`, `activity.track`, read at `:497-510`) | A circle with a slowly swinging ring; Neuro holding a map with a dashed route while searches are planned |
+| 4 | Research and evidence acquisition | `research` | supported | A research task's stage and newest event: searching, reading, verifying (`aggregator.py:101-112`, candidate at `:420-423`); a file you gave being read (`console/artifacts.py:743`) | Neuro at a telescope or with an open book, a magnifier over a page; background research is drawn calmly as the exploring figure |
+| 5 | Data exploration | `data` | partly | A graph job holds its lease (`aggregator.py:460-465`) | Neuro at a small screen with a blinking point |
+| 6 | Creativity and imagination | `creativity` | supported | A prediction was recorded, or an imagined record was written, in the last 8 s (`aggregator.py:452-459`) | Neuro under a lit bulb (a prediction) or watching a flask with bubbles (an imagined record), at half the motion and with the orbiting dot, because it is background work |
+| 7 | Artifact construction | `artifact` | supported | The console's Make runs (`activity.track("generating", subsystem="artifacts")`, `console/artifacts.py:615`; read at `aggregator.py:497-500`) | Neuro setting a cube down on the two it has built |
 | 8 | Speaking and communication | `speaking` | supported | The answer is spoken, output not muted (`aggregator.py:553-557`, or this page's `nsf:voice`); a report is written (`:121-123`); a model call streams (`:497-510`) | A speech bubble whose dots follow the measured output level, or the motion energy while a report is written |
 | 9 | Reflection and metacognitive evaluation | `reflection` | unsupported | None reaches the entity: a reflection is stored (`webcortex/reflection.py:190-206`) but the aggregator does not read it | Nothing |
-| 10 | Learning and memory integration | `learning` | partly | A monitor found a meaningful change (`aggregator.py:447-449`) | A rocket lifting off (a finding) |
-| 11 | Consolidation and stabilization | `consolidation` | partly | Verified findings are consolidated into knowledge (`aggregator.py:115-120`) | Three cubes settling together |
+| 10 | Learning and memory integration | `learning` | partly | A monitor found a meaningful change (`aggregator.py:447-449`) | Neuro looking up at a rocket in flight (a finding) |
+| 11 | Consolidation and stabilization | `consolidation` | partly | Verified findings are consolidated into knowledge (`aggregator.py:115-120`) | Neuro setting a cube down on the two it has built |
 | 12 | Self-evaluation and improvement | `self_evaluation` | unsupported | None: the Metaplastic Cognitive System ships its first mechanism off and rules out a Presence word (ADR-093) | Nothing |
 | 13 | Uncertainty | `uncertainty` | partly | Sources disagree while claims are evaluated (contradiction links, `aggregator.py:108-111`) | A balance |
 | 14 | Degraded operation | `degraded` | supported | Writes paused, memory pressure, failing search providers, unreachable speech engines (`aggregator.py:516-529`, `:540-544`) | A small broken ring at the lower right, on whatever is shown; the words name the cause |
@@ -50,16 +50,16 @@ report (`tests/presence/cognitive_fixtures.py`); the check draws each one and fi
 | Key | Drawn as | Leads as | Reduced motion | Fixtures |
 |---|---|---|---|---|
 | `idle` | `present`, `resting` | `idle` | The same figure, still: no breath, no drifting "z" | `idle_resting`, `idle_ready` |
-| `listening` | `listening` | `communication` | The bars stand at their drawn heights; the level no longer moves them, the words still say "Listening" | `listening_server`, `listening_local` |
+| `listening` | `listening` | `communication` | Neuro sits still in its headphones; the bars stand at their drawn heights, the level no longer moves them, the words still say "Listening" | `listening_server`, `listening_local` |
 | `reasoning` | `thinking`, `exploration`, `exploring` | `communication`, `foreground`, `background` | The ring stands at its drawn angle | `reasoning_model`, `planning_query`, `interpreting_voice` |
 | `research` | `researching`, `reading`, `evaluating evidence`, `exploring` | `foreground`, `background` | The telescope, the page and the magnifier stand still | `searching`, `reading`, `verifying`, `research_background`, `reading_upload` |
-| `data` | `computing` | `foreground` | The point does not blink | `analyzing_graph` |
-| `creativity` | `ideation`, `experiment` | `background` | The rays and bubbles stand still | `predicting`, `simulating` |
-| `artifact` | `construction` | `foreground` | The cubes stand in their final places | `making_artifact` |
+| `data` | `computing` | `foreground` | The cursor does not blink | `analyzing_graph` |
+| `creativity` | `ideation`, `experiment` | `background` | Neuro, the rays and the bubbles stand still | `predicting`, `simulating` |
+| `artifact` | `construction` | `foreground` | The top cube hangs still over the two below | `making_artifact` |
 | `speaking` | `responding`, `exploring` | `communication`, `foreground`, `tool`, `background` | The dots stand in a row | `speaking_voice`, `writing_report`, `model_call` |
 | `reflection` | none | none | none | none |
-| `learning` | `discovery` | `background` | The rocket and its flame stand still | `monitor_finding` |
-| `consolidation` | `construction`, `exploring` | `foreground`, `background` | The cubes stand in their final places | `consolidating` |
+| `learning` | `discovery` | `background` | Neuro, the rocket and its flame stand still | `monitor_finding` |
+| `consolidation` | `construction`, `exploring` | `foreground`, `background` | The top cube hangs still over the two below | `consolidating` |
 | `self_evaluation` | none | none | none | none |
 | `uncertainty` | `comparing`, `exploring` | `foreground`, `background` | The balance stands level | `comparing` |
 | `degraded` | `overlay:degraded` | `overlay` | The broken ring is the same, it never moved | `writes_paused`, `memory_pressure`, `speech_engines_down` |
@@ -137,7 +137,8 @@ partner. Nothing is blended from timing, from a previous state or as decoration.
   background; it is drawn as an orbiting dot. A partner already drawn as an accent is not drawn twice. Near miss: two
   foreground tasks: no orbit.
 - Verifying leads no blend: its magnifier fills every slot an accent could take; the words still say "Also: …".
-- At the compact size the accent stays visible (slots `m3` or `a1`); at the indicator size only the body is drawn.
+- At the compact size the accent stays visible (slots `m3` or `a1`); at the indicator size only the lead's object is
+  drawn (ADR-114).
 
 ## The cue
 
@@ -194,11 +195,48 @@ the shell (package 4A); nothing calls `cue()` yet.
   percentage`).
 - It never changes what it shows under reduced motion, only how it moves (test: `reduced motion changes motion only`).
 - It never draws half a mark: when a question, a failed task, degraded operation or background work is to be shown,
-  slots `m5` and `a3` are the mark's, also for a picture that uses them itself, such as the light bulb of a recorded
-  prediction (test: `the overlay slots are the overlay's`).
+  slots `m5` and `a3` are the mark's; no composition draws in them (the twelve activity scenes keep them free,
+  CHARACTER.md), and a scene that did would give them up (test: `the overlay slots are the overlay's`).
 - It never keeps a picture that no longer holds: the page re-plans whenever anything the planner reads changes,
   including the blend's partner and the lead's priority (`planner.mjs planKey`, used by `presence.mjs`; test: `equal
   plan keys give equal plans`).
+
+## Events
+
+LIVING L2b (`events.mjs`; `MOTION_ENGINE.md` §Behaviour engine). An event exists only when two readings, or an act
+of the person, show it. Every event below names the evidence it is read from and the gesture the director plays for
+it. The first reading of an epoch is a baseline and gives no event.
+
+| Event | Evidence (source: what) | Key | Gesture |
+|---|---|---|---|
+| `connection.lost` | channel: the status went from ok to disconnected or retrying | the commit | none (the drawing goes dormant) |
+| `connection.retrying` | channel: a request after a failure is in flight | the commit | none (the broken ring turns, "Reconnecting…") |
+| `connection.restored` | channel: the status went from disconnected or retrying to ok | the commit | wake |
+| `activity.changed` | server: the lead activity changed (both known) | from, to, commit | none |
+| `rest.entered` | server: the server's lead activity became resting (the doze plays only where the page draws rest) | the commit | doze |
+| `rest.left` | server: the server's lead activity left resting (the page's own rule that a click shows idle for 60 s is not an event: it would end by the clock alone) | the commit | wake |
+| `stage.advanced` | server: the same task at a later stage (queued counts as stage 0) | task, stage | perk |
+| `task.finished` | server: the lead is a finished candidate with a task id | task | settle |
+| `task.failed` | server: the lead is a failed candidate with a task id | task | still |
+| `question.arrived` | server: `signals.open_questions` rose between two known readings | the commit | tilt |
+| `question.cleared` | server: open questions went to 0 | the commit | none |
+| `typing.started` | ask: `nsf:ask` typing, told once when a run of typing begins | the run's start | none (lean-in while it lasts) |
+| `typing.stopped` | ask: `nsf:ask` stopped (no change for 2.5 s by the ask box's own clock, the field emptied or left) or sent | the run's start | none (back upright) |
+| `send.started` | ask: `nsf:ask` sent | the record | none |
+| `task.accepted` | ask: `nsf:ask` accepted with the task id the ask box received | task | nod |
+| `send.refused` | ask: `nsf:ask` refused (private details: the console's screen, Pocket's own check or its machine) | the record | shake |
+| `send.failed` | ask: `nsf:ask` unsent (offline and not kept, an error, web access off, a submit that threw) | the record | shake |
+| `speech.started` | voice: this page started speaking an answer (`nsf:voice` speaking, not muted) | the commit | none |
+| `speech.interrupted` | voice: the person interrupted (`nsf:voice` interrupted) | its time | yield |
+
+- **Questions.** They are counted only between two known readings. A question that came while the page could not
+  see is drawn, not announced late. A question waiting for the person leads over a finish notice, whether it was
+  open before or the finishing run opened it as it finished (one gesture: tilt; the finish stays among the
+  activities, and a finish that never leads is not marked).
+- **Ask box records.** The ask box tells the page what happened with the window event `nsf:ask` (`ask.mjs`). A
+  history answer, a clarifying question, a question Pocket keeps for later, and an empty or too long text tell
+  nothing.
+- **Priority.** When events arrive together, one gesture plays, in A6 order (`MOTION_ENGINE.md`).
 
 ## Snapshots
 
@@ -311,3 +349,8 @@ and the predicting, simulating and analyzing rows (owner records). Global condit
 regulation still apply. `tests/presence/test_routes.py::test_pocket_presence_is_family_scoped` and
 `tests/e2e/test_presence.py::test_pocket_presence_shows_own_family_task` check that nothing of another family
 appears.
+
+Questions are the owner's: only the console receives them. Pocket's state never carries `pending`, so where the
+console shows a waiting question (it leads: user_critical before a finish notice, whether it was open before a run
+finished or the finishing run opened it as it finished), Pocket shows the finish. The two surfaces differ in scope,
+not in truth (`tests/presence/test_aggregator.py::test_a_waiting_question_leads_over_a_finish`).

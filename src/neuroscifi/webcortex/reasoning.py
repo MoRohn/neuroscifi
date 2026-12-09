@@ -3200,6 +3200,94 @@ def verdict_note(report: dict, asked: str = "owner") -> dict | None:
     return {"text": NOTE_LEAD + text, "by": "rules"}
 
 
+WINDOW_WORDS = ("no sentence of this answer rests on a statement dated within the period the question asks about "
+                "(the last {days} days)")
+WINDOW_UNDATED = "{n} of the statements it rests on {verb} undated"
+WINDOW_SEARCH_DATED = "{n} of the statements it rests on {verb} dated only by a search engine"
+
+
+def window_note(report: dict, b: dict, accepted: list, now: float) -> dict | None:
+    """LIVING S2b-1 (reader case 15): when the question names a period (freshness.window_seconds, set only by an
+    explicit recency cue: intent.py; "this month" is the last 31 days by temporal.py's rule, never the calendar
+    month, and the words say "the last 31 days") and no accepted sentence cites a claim dated inside it, a labelled
+    system note says so in fixed words. Inside means from the period's first day to the report's own day
+    (report["as_of"], else `now`), both included: a claim dated after that day (a planned release) is not inside.
+    A claim's date is its event date, else its publication date (temporal.effective_time), at the day the bundle
+    shows (_day). The event date is the FIRST date found in the claim's sentence, so a sentence that names an older
+    date first ("Since March 2020 ...; version 5 came out on 1 December") counts as dated then and a correct answer
+    can get the note (docs/mcs/KNOWN_LIMITATIONS.md). A claim with neither date takes the date a search engine
+    reported for one of its sources (the bundle's search_engine_reported_date), and the words count it as "dated
+    only by a search engine"; a claim with no date at all is counted as undated, never as outside the period.
+    Built from the bundle the model saw, after the guard; the answer, the guard and every score are unchanged: it
+    adds reasoning["period"] and appends to reasoning["note"]."""
+    window = (report.get("freshness") or {}).get("window_seconds")
+    if not accepted or not isinstance(window, (int, float)) or isinstance(window, bool) or window <= 0:
+        return None
+    as_of = report.get("as_of")
+    ref = float(as_of) if isinstance(as_of, (int, float)) and not isinstance(as_of, bool) else float(now)
+    start, today = _day(ref - float(window)), _day(ref)
+    if start is None or today is None:
+        return None
+    claims = {c["id"]: c for c in b.get("claims") or []}
+    reported = {s.get("id"): s.get("search_engine_reported_date") for s in b.get("sources") or []
+                if isinstance(s, dict) and s.get("search_engine_reported_date")}
+    cited = list(dict.fromkeys(cid for s in accepted for cid in s.get("claims") or []))
+    if not cited:
+        return None
+    undated = search_dated = 0
+    for cid in cited:
+        claim = claims.get(cid) or {}
+        day = claim.get("event") or claim.get("published")
+        if day is None:
+            engine = sorted(reported[n] for n in claim.get("sources") or [] if n in reported)
+            if not engine:
+                undated += 1
+                continue
+            search_dated += 1
+            day = engine[-1]
+        if start <= day <= today:
+            return None
+    text = WINDOW_WORDS.format(days=round(float(window) / 86400))
+    for n, words in ((undated, WINDOW_UNDATED), (search_dated, WINDOW_SEARCH_DATED)):
+        if n:
+            text += "; " + words.format(n=n, verb="is" if n == 1 else "are")
+    return {"text": NOTE_LEAD + text + ".", "by": "rules", "window_seconds": float(window), "claims": len(cited),
+            "undated": undated, "search_dated": search_dated}
+
+
+# M1 (REVIEW_S2B1): a composed note (verdict note, then the period words, then the sense note: the cautions first)
+# is shown or spoken under a length limit (voice 300, Pocket 600). It is cut only after a whole sentence, never inside
+# one; when sentences are left out it says so (NOTE_MORE), and when not even the first sentence fits with that, the
+# fixed short form NOTE_SHORT is given instead of a fragment.
+NOTE_MORE = "More notes are left out."     # short: the longest verdict note (270) fits with it in 300
+NOTE_SHORT = NOTE_LEAD + "this answer has notes too long to give here; they are in the full report."
+_SENTENCE_END = re.compile(r"[.!?][\"'»)\]]*(?=\s+[\"'«(\[]?[A-Z])")
+
+
+def note_sentences(text: str) -> list[str]:
+    """The sentences of a note: a cut after [.!?] (and any closing quote or bracket) before a capital letter."""
+    out, at = [], 0
+    for m in _SENTENCE_END.finditer(text):
+        out.append(text[at:m.end()].strip())
+        at = m.end()
+    out.append(text[at:].strip())
+    return [s for s in out if s]
+
+
+def cut_note(text: str, limit: int) -> str:
+    """`text` whole when it fits in `limit` characters; else its leading whole sentences that fit together with
+    NOTE_MORE after them; else NOTE_SHORT (never a fragment of a sentence)."""
+    text = " ".join(str(text or "").split())
+    if len(text) <= limit:
+        return text
+    kept = []
+    for sentence in note_sentences(text):
+        if len(" ".join([*kept, sentence, NOTE_MORE])) > limit:
+            break
+        kept.append(sentence)
+    return " ".join([*kept, NOTE_MORE]) if kept else NOTE_SHORT
+
+
 def _degraded_report(report, status, reason, *, asked: str = "owner", **extra) -> dict:
     reasoning = {"generated_by": TEMPLATE, "status": status, "label": LABEL_DEGRADED, "reason": reason,
                  "answer": [], "rejected": [], "gaps": [{"text": g, "by": "rules"} for g in rule_gaps(report)],
@@ -3389,6 +3477,12 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
     note = verdict_note(report, asked)
     if note:
         report["reasoning"]["note"] = note
+    window = window_note(report, b, accepted, now)
+    if window:
+        report["reasoning"]["period"] = window
+        body = window["text"][len(NOTE_LEAD):]
+        report["reasoning"]["note"] = ({"text": f"{note['text']} {body[:1].upper()}{body[1:]}", "by": "rules"} if note
+                                       else {"text": window["text"], "by": "rules"})
     if presentation:
         report["reasoning"]["presentation"] = _clean(presentation, 200)
     report["generated_by"] = generated_by
@@ -3402,4 +3496,4 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
 __all__ = ["ANSWER_SCHEMA", "HEDGES", "LABEL_DEGRADED", "LABEL_MODEL", "MIN_MODEL_SECONDS", "PROMPT_EXAMPLE",
            "SUPPORTED_STATES", "answer_schema", "apply", "attribution", "bundle", "check_sentence", "claim_state",
            "compose", "gateway_for", "guard", "hedged", "insufficiency", "messages", "restates", "rule_gaps",
-           "unanswered", "verdict_note"]
+           "unanswered", "verdict_note", "window_note", "cut_note", "note_sentences", "NOTE_MORE", "NOTE_SHORT"]

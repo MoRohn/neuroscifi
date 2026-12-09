@@ -10,6 +10,9 @@ import { Announcer, reducedMotion, onSystemReducedMotion } from './a11y.mjs';
 import { initTheme, themePref, setThemePref, THEME_PREFS } from './theme.mjs';
 import { validateSpec } from './validator.mjs';
 import { agentText } from './agent.mjs';
+import { readingOf, eventsBetween, ASK_RECORDS } from './events.mjs';
+import { direct, initialDirection, PLAIN } from './director.mjs';
+import { Performer, eyeLimiter } from './behavior.mjs';
 
 // Text entry only: typing into these means the owner is writing (a radio, checkbox or slider change is not typing).
 const TEXT_ENTRY = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type]), '
@@ -61,6 +64,17 @@ export class Presence {
     this.renderer = new Renderer(this.svg, { halo: true });
     this.player = new Player(this.engine, this.renderer);
     this.views = [this.svg];   // every SVG of this presence on the page (the main figure plus indicators)
+    // the behaviour engine (MOTION_ENGINE.md §Behaviour engine): readings -> events (events.mjs) -> the director
+    // (director.mjs) -> postures and gestures on the rig (behavior.mjs). The page's clock and timers are passed in.
+    this.ask = { typingSince: 0, stoppedAt: 0, stopWhy: null, log: [], seq: 0, dir: null };
+    this.reading = null;
+    this.memory = [];
+    this.direction = initialDirection();
+    this.behaviour = null;
+    this.seq = 0;
+    this.played = [];          // the last gestures played, with their evidence (read by the e2e checks)
+    this.performer = new Performer(this.engine, { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) },
+      () => { if (this.player?.raf) this.player.mode = 'physics'; });
 
     this.word = el('span', { class: 'pc-word', 'aria-hidden': 'true' }, 'Presence');
     this.name = el('span', { class: 'pc-vh' }, agentText('{Agent}'));
@@ -103,6 +117,8 @@ export class Presence {
     addEventListener('resize', this.onResize);
     this.onVoice = (e) => this.voice(e.detail ?? {});
     addEventListener('nsf:voice', this.onVoice);
+    this.onAsk = (e) => this.askEvent(e.detail ?? {});
+    addEventListener('nsf:ask', this.onAsk);
     this.onInput = (e) => {
       if (this.root.contains(e.target)) return;
       if (e.target?.matches?.(TEXT_ENTRY)) { this.local.typingAt = Date.now(); this.engine.tap(0.5); this.request(); }   // not radios etc. (T2-11)
@@ -264,6 +280,7 @@ export class Presence {
   // figure measured is the largest view on screen (the hero, or Pocket's small indicator when the hero is away).
   lookAt(x, y, type) {
     if (!this.engine.alive || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (this.behaviour?.gaze === 'ask') return;   // one gaze arbiter: the ask box wins over the pointer while typing
     const now = performance.now();
     if (!this.rect || now - this.rectAt > 400) {
       let best = null;
@@ -302,6 +319,69 @@ export class Presence {
     } else if (this.engine.level !== null) this.player.start();
   }
 
+  // What the ask box tells the page (ask.mjs nsf:ask: transitions only, { kind } or { kind, taskId }). A run of typing
+  // is kept as two times (its start, and its end with why); sent, accepted, refused and unsent as records, each one
+  // event (events.mjs). The page's behaviour clock is performance.now (a wall clock set back would hold gestures).
+  askEvent(d) {
+    const a = this.ask, now = performance.now(), kind = d.kind;
+    const typing = a.typingSince > a.stoppedAt;
+    if (kind === 'typing') {
+      if (!typing) { a.typingSince = now; a.dir = null; }
+    } else if (kind === 'stopped' || kind === 'sent') {
+      if (typing) { a.stoppedAt = now; a.stopWhy = kind === 'sent' ? 'the person sent the question' : 'the ask box said the typing stopped (no change for a moment, emptied or left)'; }
+    }
+    if (ASK_RECORDS.includes(kind)) {
+      a.log.push({ seq: ++a.seq, kind, taskId: typeof d.taskId === 'string' && d.taskId.length <= 200 ? d.taskId : null });
+      if (a.log.length > 16) a.log.shift();
+    }
+    if (kind === 'typing' || kind === 'stopped' || ASK_RECORDS.includes(kind)) this.request();
+  }
+
+  // The direction from the figure to the ask box (found by its class on this page), measured once per run of typing
+  // (a layout read, as lookAt's).
+  askDirection() {
+    const a = this.ask;
+    if (a.dir !== null && a.dir !== undefined) return a.dir;
+    a.dir = false;
+    const form = document.querySelector('.ask-composer');   // the composer (living S1: a div round the pill's form)
+    const box = form ? form.getBoundingClientRect() : null;
+    let fig = null;
+    for (const v of this.views) {
+      const r = v.getBoundingClientRect();
+      if (r.width && (!fig || r.width > fig.width)) fig = r;
+    }
+    if (!box || !fig || !box.width) return a.dir;
+    const dx = box.left + box.width / 2 - (fig.left + fig.width / 2), dy = box.top + box.height / 2 - (fig.top + fig.height / 2);
+    const m = Math.hypot(dx, dy);
+    if (m > 1) a.dir = { x: dx / m, y: dy / m };
+    return a.dir;
+  }
+
+  // The behaviour engine's step, at the end of every commit: this moment's reading, the events since the last one,
+  // the director's choice, and what the performer does with it. Under reduced motion nothing is posed or played.
+  behave(intent) {
+    const now = performance.now();
+    const reading = readingOf({ seq: ++this.seq, epoch: this.channel?.epoch ?? 0, connection: this.local.connection,
+      intent, server: this.server, ask: this.ask, voice: this.local.voice, now });
+    const { events, memory } = eventsBetween(this.reading, reading, this.memory);
+    this.reading = reading;
+    this.memory = memory;
+    const { state, behaviour } = direct(this.direction, { reading, events, reduced: this.engine.reduced, dim: this.engine.dim, now });
+    this.direction = state;
+    this.behaviour = behaviour;
+    if (events.length) this.events = events;
+    if (this.engine.reduced) { this.performer.stop(); return; }
+    const dir = behaviour.posture === 'lean-in' ? this.askDirection() : null;
+    this.performer.setPosture(dir ? 'lean-in' : 'upright', dir);
+    if (behaviour.gaze === 'ask') this.engine.release();
+    if (behaviour.gesture) {
+      this.performer.play(behaviour.gesture.name);
+      this.played.push({ name: behaviour.gesture.name, event: behaviour.gesture.event, key: behaviour.gesture.key,
+        evidence: behaviour.gesture.evidence, at: now });
+      if (this.played.length > 20) this.played.shift();
+    }
+  }
+
   // Coalesce requests: commit now, or at the end of the current gap (latest state wins).
   request(force = false) {
     if (force) this.forceNext = true;
@@ -328,6 +408,7 @@ export class Presence {
       this.transitions++;
       const t = performance.now() / 1000;
       this.engine.setScene(scene, { t, instant: this.engine.reduced || !this.scene0 });
+      this.engine.eyeLimit = eyeLimiter(scene);   // the eyes' whole travel within the eye rule (behavior.mjs)
       this.scene0 = true;
       this.root.dataset.concept = scene.concept;
       this.root.dataset.tier = scene.tier;
@@ -340,10 +421,12 @@ export class Presence {
     this.lastStep = step;
     // disconnected, signed out or not yet known: a faint breath and a low light, and no attention (nothing to claim)
     this.engine.dim = intent.concept === 'disconnected' || !!intent.unknown;
+    // the facts first (the word, the name, the live region), then the expression: a gesture never delays or changes them
     this.root.dataset.activity = intent.activity;
     this.word.textContent = intent.short;
     this.name.textContent = agentText('{Agent}: ') + intent.short + '. Show details';
     this.announcer.say(intent.text, { assertive: intent.assertive });
+    this.behave(intent);
     if (this.expanded) this.renderPanel();
   }
 
@@ -365,7 +448,10 @@ export class Presence {
       ['Progress', i.step ? `stage ${i.step.index} of ${i.step.of} (no percentage is known)` : 'not measured'],
       ['Intensity', i.intensity >= 0.6 ? 'high' : i.intensity >= 0.25 ? 'moderate' : 'low'],
       ['Conditions', i.condition.length ? i.condition.join(', ').replaceAll('_', ' ') : 'healthy'],
-      ['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]];
+      ['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`],
+      // the motion list: the last gesture by what it does, and the event that caused it (behavior.mjs, events.mjs)
+      ['Last gesture', this.engine.reduced ? 'none: reduced motion' : this.played.length
+        ? PLAIN[this.played.at(-1).event] ?? 'none yet' : 'none yet']];
     // the owner's quiet switch (ADR-050), only while it is on
     if (i.sources?.background === 'quiet') rows.splice(4, 0, ['Background work', 'quiet: nothing runs unless you ask']);
     this.facts.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
@@ -383,8 +469,10 @@ export class Presence {
     this.player.stop();
     this.announcer.dispose();
     clearTimeout(this.commitTimer);
+    this.performer.stop();
     removeEventListener('resize', this.onResize);
     removeEventListener('nsf:voice', this.onVoice);
+    removeEventListener('nsf:ask', this.onAsk);
     document.removeEventListener('input', this.onInput, true);
     document.removeEventListener('pointerdown', this.onInteract, true);
     document.removeEventListener('keydown', this.onInteract, true);
@@ -407,5 +495,12 @@ export function expose(presence) {
     frames: () => ({ intervals: presence.player.stats.intervals.slice(), scriptMs: presence.player.stats.scriptMs.slice() }),
     intent: () => JSON.parse(JSON.stringify(presence.intent)),
     scene: () => ({ concept: presence.scene?.concept, tier: presence.scene?.tier, fallbackReason: presence.scene?.fallbackReason ?? null, blend: presence.scene?.blend ?? null }),
+    // the engine's rig (each channel's value and target), each slot's role, and how many slots wait for their start
+    motion: () => ({ rig: presence.engine.rigState(), roles: Object.fromEntries([...presence.engine.slots].map(([n, s]) => [n, s.role])),
+      eyes: [presence.engine.eyeShownX ?? 0, presence.engine.eyeShownY ?? 0], eyeLimited: typeof presence.engine.eyeLimit === 'function',
+      waiting: [...presence.engine.slots.values()].filter((s) => s.pending).length }),
+    // the behaviour engine: the director's last output, the last events with their evidence, the gestures played
+    behaviour: () => JSON.parse(JSON.stringify({ behaviour: presence.behaviour, events: presence.events ?? [],
+      played: presence.played, reading: presence.reading })),
   };
 }

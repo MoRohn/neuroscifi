@@ -396,6 +396,9 @@ const TASKS = [
   T('Pocket failed', 'task_detail', () => A.fromTask(pocketTask({ status: 'failed', error: 'ConnectionError: x' }), { app: 'pocket' }),
     ['failed', TODAY_P.stageText(pocketTask({ status: 'failed' })), 'danger', 'open', 'continue']),
   T('Pocket completed', 'task_detail', () => A.fromTask(pocketTask({ status: 'completed' }), { app: 'pocket' }), ['completed', 'Completed', 'normal', 'open', null]),
+  // LIVING S1: an offer of the research to this device (research_session status offered_to_you) surfaces in the thread
+  T('Pocket reading, a hand-off offered', 'research_session offered_to_you', () => A.fromTask(pocketTask({ status: 'reading' }), { app: 'pocket', handoff: { owner: 'tablet' } }),
+    ['running', TODAY_P.stageText(pocketTask({ status: 'reading' })), 'normal', 'open', 'cancel']),
 ];
 const APP_P = { app: 'pocket' };
 const SUBMITS = [
@@ -434,10 +437,12 @@ const SUBMITS = [
   T('empty', 'submitResearch: no objective', () => A.fromSubmit({ kind: 'empty' }), ['empty', C_SENT.empty, 'warn', null, null, false]),
   T('too long', 'askCount', () => A.fromSubmit({ kind: 'too-long', chars: 2001, limit: 2000 }), ['drafted', consoleCount('x'.repeat(2001)).text, 'danger', null, null, false]),
   // Pocket: research_submit (pocket/server.py:648 201 {id}, :624/:632 200 {id, replayed}); fail() for the rest
-  T('Pocket queued', 'pocket/server.py:648', () => A.fromSubmit({ kind: 'task', task: { id: 'a1b2c3' } }, APP_P), ['queued', P_SENT.queued, 'normal', 'open', null, true]),
-  T('Pocket replayed', 'pocket/server.py:624', () => A.fromSubmit({ kind: 'task', task: { id: 'a1b2c3', replayed: true } }, APP_P), ['queued', P_SENT.queued, 'normal', 'open', null, true]),
+  // LIVING S1 (owner decision LIVING-ANSWERS 4): the card's Cancel research is gone, so the sent task's Cancel is the
+  // thread's from the moment it is sent, as the console's outcome has had it (secondary 'cancel', was null)
+  T('Pocket queued', 'pocket/server.py:648', () => A.fromSubmit({ kind: 'task', task: { id: 'a1b2c3' } }, APP_P), ['queued', P_SENT.queued, 'normal', 'open', 'cancel', true]),
+  T('Pocket replayed', 'pocket/server.py:624', () => A.fromSubmit({ kind: 'task', task: { id: 'a1b2c3', replayed: true } }, APP_P), ['queued', P_SENT.queued, 'normal', 'open', 'cancel', true]),
   T('Pocket queued, no worker', 'research-ui.mjs:889', () => A.fromSubmit({ kind: 'task', task: { id: 'a1b2c3' } }, { app: 'pocket', workerMissing: true }),
-    ['queued', P_SENT.queuedNoWorker, 'warn', 'open', null, true]),
+    ['queued', P_SENT.queuedNoWorker, 'warn', 'open', 'cancel', true]),
   T('Pocket sending', 'buttons(): busy', () => A.fromSubmit({ kind: 'sending' }, APP_P), ['submitted', pocketButtons('q', { busy: true }).hint, 'normal', null, null, false]),
   T('Pocket refused here', 'research-ui.mjs:878-883', () => A.fromSubmit({ kind: 'refused', kinds: ['email', 'file_path'] }, APP_P),
     ['drafted', P_SENT.refusedHere(['email', 'file_path']), 'warn', null, null, false]),
@@ -492,7 +497,7 @@ for (const [group, list] of [['fromTask', TASKS], ['fromSubmit', SUBMITS], ['fro
     eq(f.run(), vm, `${group} ${f.name}: the same input gives the same output`);
     ok(Object.isFrozen(vm) && Object.isFrozen(vm.controls.send) && Object.isFrozen(vm.kinds) && (!vm.primary || Object.isFrozen(vm.primary)), `${group} ${f.name}: frozen`);
     ok(A.STATES.includes(vm.state) && A.TONES.includes(vm.tone), `${group} ${f.name}: a known state and tone`);
-    for (const a of [vm.primary, vm.secondary].filter(Boolean)) {
+    for (const a of [vm.primary, vm.secondary, ...(vm.thread?.actions ?? [])].filter(Boolean)) {
       PRODUCED.add(a.action);
       ok(A.ACTIONS.includes(a.action) && typeof a.label === 'string' && a.label, `${group} ${f.name}: action ${a.action}`);
     }
@@ -583,7 +588,9 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   // the question that waits named (C6), and today's words that named Submit or a research-enabled Spark (B4, B4_WORDS)
   'pocket.line.refusedBySparkEdited', 'pocket.line.waitingQuestion', 'pocket.line.typeFirst', 'pocket.line.shorten',
   // fix round 2 of ASK-B: the waiting question named with how many others wait (L4); no "submit" (part 1, SEND_WORDS)
-  'pocket.line.waitingMore', 'pocket.line.refusedHere', 'pocket.line.refusedBySpark'];
+  'pocket.line.waitingMore', 'pocket.line.refusedHere', 'pocket.line.refusedBySpark',
+  // LIVING S1, the thread (owner decision LIVING-ANSWERS 3 and 4): its own words, each listed in the package's report
+  ...Object.keys(A.TEXT.thread).map((k) => `thread.${k}`)];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
@@ -644,7 +651,7 @@ const literals = (src) => [...code(src).matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"
   const bare = (text) => text.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''").replace('/`([^`]+)`/', '');  // strings, and the console's code-span rule
   ok(!/`/.test(bare(src)), 'no template literal builds a sentence');
   const askCode = code(ASK_SRC).replace(/throw new TypeError\('[^']*'\)/g, '');   // a programming error's message
-  eq(literals(askCode).filter((s) => !/^[a-z0-9 _:.\/-]*$|^[a-z]+[A-Z][a-zA-Z]*$|^Enter$|^A$|^M[\d .a-zA-Z-]+$/.test(s)), [], 'ask.mjs has no word of its own');
+  eq(literals(askCode).filter((s) => !/^[a-z0-9 _:.\/-]*$|^[a-z]+[A-Z][a-zA-Z]*$|^Enter$|^Escape$|^A$|^M[\d .a-zA-Z-]+$/.test(s)), [], 'ask.mjs has no word of its own');
   ok(!/`/.test(bare(code(ASK_SRC))), 'ask.mjs builds no text from a template literal');
 }
 
@@ -789,11 +796,14 @@ function mount(options = {}) {
     box: byClass(p.root, 'ask-disclose')[0] ?? null, row: byClass(p.root, 'ask-disclose-row')[0] ?? null, mic };
   return { ...p, ask, calls, parts, answer: (a) => { answer = a; }, confirmWith: (c) => { confirmAnswer = c; } };
 }
-const pressSend = (m) => { m.parts.send.focus(); m.parts.form.dispatch('submit'); };
+const pressSend = (m) => { m.parts.send.focus(); m.ask.sendForm.dispatch('submit'); };
 const allText = (root) => all(root).flatMap((n) => [...n.childNodes.filter((c) => c.text !== undefined).map((c) => c.text),
   ...[...n.attributes.values()]]).join('\n');
 // what a person sees under the pill: nothing at all, or the shown parts' words
 const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filter((n) => n.textContent).map((n) => n.textContent) : null);
+// LIVING S1: a task's line is drawn as the thread's sentence; with no entity's lead task on the form (this fake page
+// has no entity), the thread names the stage word and the question it belongs to (the model's line stays the pin)
+const said = (vm) => (vm.thread ? vm.thread.named : vm.line);
 
 {
   // at rest: one field, the microphone, nothing else (ASK-A D1, D5): no visible label, no count, no line, no space
@@ -838,10 +848,10 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   eq(both(), [true, true, null, false], 'text: Send usable');
   type(m.parts.field, '  \n ');
   eq(both(), [true, true, 'true', false], 'only spaces: dimmed again');
-  m.parts.form.dispatch('submit');
+  m.ask.sendForm.dispatch('submit');
   eq([m.calls.submit.length, m.parts.status.textContent], [0, A.TEXT.console.line.empty], 'a tap on the dimmed Send: the empty sentence, nothing sent');
   const kids = m.parts.form.childNodes;
-  ok(kids.indexOf(m.parts.foot) >= 0 && kids.indexOf(m.parts.foot) < kids.indexOf(one(m.root, 'ask-bar')),
+  ok(kids.indexOf(m.parts.foot) >= 0 && kids.indexOf(m.parts.foot) < kids.indexOf(m.ask.sendForm) && m.ask.sendForm.childNodes.includes(one(m.root, 'ask-bar')),
     'R2: the state part stands above the pill, in reading and Tab order too');
   ok(one(m.root, 'ask-slot-right').childNodes[0] === m.parts.voice && one(m.root, 'ask-slot-right').childNodes[1] === m.parts.send, 'the microphone, then Send, on the right');
 }
@@ -867,7 +877,7 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   const m = mount();
   type(m.parts.field, '   ');
   const ev = key(m.parts.field, {});
-  m.parts.form.dispatch('submit');
+  m.ask.sendForm.dispatch('submit');
   await tick();
   eq([m.calls.submit.length, ev.defaultPrevented, under(m), m.parts.say.textContent], [0, true, [C_SENT.empty], C_SENT.empty], 'console, empty: nothing sent, today\'s words');
   ok(m.doc.activeElement === m.parts.field, 'and the focus is in the field');
@@ -875,7 +885,7 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   eq(under(m), null, 'gone as soon as there is text');
   const p = mount({ app: 'pocket' });
   key(p.parts.field, {});
-  p.parts.form.dispatch('submit');
+  p.ask.sendForm.dispatch('submit');
   await tick();
   eq([p.calls.submit.length, under(p), p.parts.say.textContent], [0, ['Type a question first.'], 'Type a question first.'],
     'Pocket, empty: nothing sent, "Type a question first." said (C8)');
@@ -895,11 +905,11 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   eq(m.parts.status.textContent, 'Working…', 'the line says today\'s "Working…" at once');
   eq(under(m), ['Working…'], 'one line under the field');
   key(m.parts.field, {});
-  m.parts.form.dispatch('submit');
+  m.ask.sendForm.dispatch('submit');
   m.ask.render(A.fromTask(consoleTask({ id: 'older', status: 'reading' })));   // a poll's line arrives during the flight
   ok(m.parts.send.disabled, 'still in flight: Send stays disabled');
   eq(m.parts.status.textContent, A.TEXT.console.line.working, 'B1: a poll during the flight does not replace "Working…"');
-  m.parts.form.dispatch('submit');
+  m.ask.sendForm.dispatch('submit');
   eq(m.calls.submit.length, 1, 'nothing is sent twice');
   resolve({ kind: 'task', task: consoleTask() });
   await tick();
@@ -984,7 +994,7 @@ for (const [name, outcome, line, app = 'console'] of [
   const o = mount();
   type(o.parts.field, 'q');
   o.doc.activeElement = o.doc.body;
-  o.parts.form.dispatch('submit');                             // sent by the page, focus not in the composer
+  o.ask.sendForm.dispatch('submit');                             // sent by the page, focus not in the composer
   await tick();
   ok(o.doc.activeElement === o.doc.body, 'focus that was not in the composer is not taken');
 }
@@ -1062,7 +1072,7 @@ for (const [name, outcome, line, app = 'console'] of [
   await tick();
   let resolve;
   m.answer(() => new Promise((r) => { resolve = r; }));
-  m.parts.form.dispatch('submit');                             // Send again, undisclosed: in flight
+  m.ask.sendForm.dispatch('submit');                             // Send again, undisclosed: in flight
   ok(m.ask.busy && m.parts.box.disabled, 'in flight: the box is disabled');
   m.parts.box.checked = true;
   m.parts.box.dispatch('change');
@@ -1082,7 +1092,7 @@ for (const [name, outcome, line, app = 'console'] of [
   eq(m.calls.submit.filter((s) => s.disclose).length, 1, 'one disclosed send');
   m.parts.box.dispatch('change');
   key(m.parts.field, {});
-  m.parts.form.dispatch('submit');
+  m.ask.sendForm.dispatch('submit');
   await tick();
   eq(m.calls.submit.length, 3, 'nothing else while it is in flight');
   resolve({ kind: 'task', task: consoleTask() });
@@ -1175,7 +1185,7 @@ for (const [name, outcome, line, app = 'console'] of [
   m.ask.render(A.fromTask({ id: 't1', objective: 'q', status: 'completed' }));
   eq(under(m), [consoleCount('x'.repeat(2001)).text], 'over: the count is the one line, not the task\'s as well');
   type(m.parts.field, 'x');
-  eq(under(m), [A.fromTask({ id: 't1', objective: 'q', status: 'completed' }).line], 'fits again: the task\'s line');
+  eq(under(m), [said(A.fromTask({ id: 't1', objective: 'q', status: 'completed' }))], 'fits again: the task\'s line');
   const p = mount({ app: 'pocket' });
   for (const text of ['', 'a', 'x'.repeat(239), '𝄞'.repeat(200)]) {
     p.ask.setDraft(text);
@@ -1348,7 +1358,7 @@ for (const [name, outcome, line, app = 'console'] of [
   eq(byClass(m.root, 'ask-status').length + byClass(m.root, 'ask-why').length, 1, 'one state line');
   eq(m.parts.status.textContent, TODAY_C.WEB_OFF_WHY, 'the reason Send cannot be pressed comes first');
   m.ask.setAvailability({ send: true });
-  eq(m.parts.status.textContent, A.fromTask(consoleTask({ status: 'reading' })).line, 'then the request\'s state');
+  eq(m.parts.status.textContent, said(A.fromTask(consoleTask({ status: 'reading' }))), 'then the request\'s state');
   const p = mount({ app: 'pocket' });
   for (const [text, avail, want] of [['', { send: true }, { hint: '', disabled: true }], ['q', { send: true }, pocketButtons('q')],
     ['', { send: false, reason: 'unpaired' }, { hint: '', disabled: true }],
@@ -1425,36 +1435,37 @@ for (const [name, outcome, line, app = 'console'] of [
   const m = mount();
   const lines = [consoleTask(), consoleTask({ status: 'discovering' }), consoleTask({ status: 'reading' }), consoleTask({ status: 'completed' })].map((t) => A.fromTask(t));
   m.ask.render(lines[0]);
-  eq([m.parts.status.textContent, m.parts.say.textContent], ['Queued', 'Queued'], 'the first is shown and said at once');
+  // LIVING S1: the line drawn is the thread's sentence; what is said is the model's say (a stage with its step)
+  eq([m.parts.status.textContent, m.parts.say.textContent], [said(lines[0]), lines[0].say], 'the first is shown and said at once');
   now += 100;
   m.ask.render(lines[1]);
-  eq([m.parts.status.textContent, m.parts.say.textContent], ['Discovering', 'Queued'], 'the second is shown at once; its announcement waits');
+  eq([m.parts.status.textContent, m.parts.say.textContent], [said(lines[1]), lines[0].say], 'the second is shown at once; its announcement waits');
   now += 100;
   m.ask.render(lines[2]);
   eq(m.win.timers.size, 1, 'one timer, never one per render');
   m.win.advance(1299);
-  eq(m.parts.say.textContent, 'Queued', 'not before 1.5 s');
+  eq(m.parts.say.textContent, lines[0].say, 'not before 1.5 s');
   m.win.advance(1);
-  eq(m.parts.say.textContent, 'Reading', 'then the latest, the one in between skipped');
+  eq(m.parts.say.textContent, lines[2].say, 'then the latest, the one in between skipped');
   m.ask.render(lines[2]);
   eq(m.win.timers.size, 0, 'the same words again: nothing to wait for');
   m.win.advance(1500);
   m.ask.render(lines[2]);
-  eq(m.parts.say.textContent, 'Reading', 'still the same');
+  eq(m.parts.say.textContent, lines[2].say, 'still the same');
   m.win.advance(1500);
   m.ask.render(lines[3]);
-  eq(m.parts.say.textContent, 'Completed', 'after the gap: at once');
+  eq(m.parts.say.textContent, lines[3].say, 'after the gap: at once');
 }
 {
   // N2: each attempt is announced, even in the same words as the last one; a repeated render alone is said once
-  const said = (m) => {
+  const sayLog = (m) => {
     const log = [];
     const write = m.parts.say.replaceChildren.bind(m.parts.say);
     m.parts.say.replaceChildren = (...kids) => { log.push(kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join('')); write(...kids); };
     return log;
   };
   const m = mount();
-  const log = said(m);
+  const log = sayLog(m);
   const busy = C_SENT.error(503, 'instance busy; retry');
   m.answer({ kind: 'error', status: 503, message: 'instance busy; retry' });
   type(m.parts.field, 'Ask about the Zephyr compiler');
@@ -1467,7 +1478,7 @@ for (const [name, outcome, line, app = 'console'] of [
   m.win.advance(1500);
   eq([m.calls.submit.length, log.filter((x) => x === busy).length], [2, 2], 'the second attempt is announced too');
   const n = mount();
-  const nlog = said(n);
+  const nlog = sayLog(n);
   const vm = A.fromTask(consoleTask({ status: 'reading' }));
   n.ask.render(vm);
   n.win.advance(5000);
@@ -1475,10 +1486,10 @@ for (const [name, outcome, line, app = 'console'] of [
   n.win.advance(5000);
   n.ask.render(A.fromTask(consoleTask({ status: 'reading' })));
   n.win.advance(5000);
-  eq(nlog, ['Reading'], 'the same model rendered again with nothing between: said once');
+  eq(nlog, [vm.say], 'the same model rendered again with nothing between: said once');
   type(n.parts.field, 'q');
   n.ask.render(vm);
-  eq(nlog, ['Reading', 'Reading'], 'after an edit the same words are said again');
+  eq(nlog, [vm.say, vm.say], 'after an edit the same words are said again');
 }
 {
   // N4: a task poll or the outbox does not replace an open refusal; input, a new Send, clear() and setDraft() close it
@@ -1498,21 +1509,21 @@ for (const [name, outcome, line, app = 'console'] of [
   eq(open(), REFUSAL, 'a poll keeps the refusal\'s line, aria-invalid and the box');
   m.parts.field.value = 'Ask jo@example.org, and more';         // changed without an input event (dictation)
   m.ask.render(poll);
-  eq(m.parts.status.textContent, poll.line, 'the field no longer holds the refused text: the poll shows');
+  eq(m.parts.status.textContent, said(poll), 'the field no longer holds the refused text: the poll shows');
   await refuse();
   type(m.parts.field, 'Ask about it');
   m.ask.render(poll);
-  eq(open(), [poll.line, null, false], 'closed by input: the poll shows');
+  eq(open(), [said(poll), null, false], 'closed by input: the poll shows');
   for (const close of [() => m.ask.clear(), () => m.ask.setDraft('Ask jo@example.org')]) {
     await refuse();
     close();
     m.ask.render(poll);
-    eq(open(), [poll.line, null, false], 'closed by clear() and setDraft()');
+    eq(open(), [said(poll), null, false], 'closed by clear() and setDraft()');
   }
   await refuse();
   let resolve;
   m.answer(() => new Promise((r) => { resolve = r; }));
-  m.parts.form.dispatch('submit');
+  m.ask.sendForm.dispatch('submit');
   m.ask.render(poll);
   eq(open(), [A.TEXT.console.line.working, null, false], 'closed by a new Send; while it is in flight the poll does not replace "Working…" (B1)');
   resolve({ kind: 'task', task: consoleTask() });
@@ -1687,7 +1698,7 @@ for (const [name, outcome, line, app = 'console'] of [
     ['composer / inline-size', 'fixed', '0', '0', '0 var(--composer-gap-b)', 'var(--bg)'], 'Presence: a dock fixed at the bottom, the screen\'s width, the page\'s background');
   ok(/\(`container: composer \/ inline-size`\)/.test(SPEC), '§1.4 names that container');
   ok(/var\(--gutter\) \+ var\(--safe-l\)/.test(root['padding-inline']) && /var\(--safe-r\)/.test(root['padding-inline']), 'phone: the pill 100% - 2G, plus the side insets');
-  const parts = rule('.ask-composer > :is(.ask-more, .ask-foot, .ask-bar)');
+  const parts = rule(':is(.ask-composer, .ask-pill-form) > :is(.ask-more, .ask-foot, .ask-bar)');
   eq([parts['max-inline-size'], parts['margin-inline'], parts['inline-size']], ['var(--composer-max)', 'auto', '100%'], 'tablet and desktop: the pill and its state up to the token, centred');
   ok(!rules.some((r) => r.selectors.includes('.ask-composer') && /position:\s*(relative|static)/.test(r.body)), 'Presence: fixed on every class (§3.5), never in the flow');
   const work = rule(':root.shell-root[data-mode="workspace"] .ask-composer');
@@ -1701,7 +1712,13 @@ for (const [name, outcome, line, app = 'console'] of [
     ['calc(1lh + 2 * var(--sp-2))', 'nowrap', 'ellipsis', 'hidden', '0'], 'N1: empty, the field is one line and never wraps its placeholder');
   eq(rule(':root.shell-root[data-mode="workspace"] .ask-composer:has(> .ask-foot:not([hidden]))')['z-index'], 'var(--z-header)',
     'N7 g: with a state, over the entity\'s host (--z-header - 1) by a higher value, not by document order');
-  ok(!rules.some((r) => r.selectors.some((x) => x.includes('.ask-composer')) && /position:\s*sticky/.test(r.body)), 'M4: never sticky, which the page\'s end pushed up');
+  // LIVING S1: the box itself is never sticky; only its actions are, inside the state's own scrolling part (at its lower
+  // edge, by the pill: Stop on screen above the keyboard), which no page end can push
+  ok(!rules.some((r) => r.selectors.some((x) => x.includes('.ask-composer') && x !== '.ask-composer .ask-actions') && /position:\s*sticky/.test(r.body)),
+    'M4: never sticky, which the page\'s end pushed up');
+  const stick = rule('.ask-composer .ask-actions');
+  eq([stick.position, stick['inset-block-end'], stick.background], ['sticky', 'calc(-1 * var(--sp-2))', 'var(--surface)'],
+    'the thread\'s actions stay at the lower edge of the state\'s scrolling part, on its surface');
   const gapB = /^\| composer \| bottom gap `([^`]+)`/m.exec(SPEC);
   ok(gapB && gapB[1] === tokens['--composer-gap-b'][0], '§3.4\'s bottom gap is the token');
   const bar = rule('.ask-composer .ask-bar');
@@ -1742,6 +1759,168 @@ for (const [name, outcome, line, app = 'console'] of [
   ok(rule('.ask-composer .ask-send', ['@media (forced-colors: active)']).border.includes('ButtonText'), 'and the send and voice buttons too');
   ok(rules.some((r) => r.context.includes('@media (prefers-contrast: more)')), 'more contrast');
   ok(!/transition:[^;]*(color|background|inline-size|block-size|width|height|inset)/.test(css), 'no colour or size is animated');
+}
+
+// ---- 8b. LIVING S1, the thread: the foot as one quiet line about the focus task ---------------------------------------
+{
+  const m = mount();
+  const part = (cls) => one(m.root, cls);
+  const vm = A.fromTask(consoleTask({ status: 'reading', stages_done: ['discovering'], usage: { queries: 2, pages: 11 } }));
+  m.ask.render(vm);
+  eq(m.parts.form.getAttribute('data-focus'), 'a1b2c3', 'the form names the focus task');
+  eq([m.parts.status.textContent, part('ask-step').textContent, part('ask-marks').getAttribute('aria-label'),
+    byClass(m.root, 'ask-mark').length, part('ask-marks-more').textContent], [vm.thread.named, '2 of 4', '11 pages so far', A.MARKS_MAX, '+3'],
+  'the line: the word and the question, the step, a mark per page up to MARKS_MAX, then +n');
+  // the entity leads with this task (data-lead): the stage word is the entity's; the line says only what it adds
+  m.parts.form.setAttribute('data-lead', 'a1b2c3');
+  m.ask.render(vm);
+  eq(under(m), [], 'nothing to add: no sentence (the step, the marks and the actions stay)');
+  ok(shown(m.parts.foot) && shown(part('ask-progress')), 'the foot and its step stay');
+  m.parts.form.setAttribute('data-lead', 'other');
+  m.ask.render(vm);
+  eq(m.parts.status.textContent, vm.thread.named, 'another lead task: the line names the stage and the question');
+  // Details: a real disclosure, closed at first, opened and closed by its button and by Escape, the focus kept
+  const toggle = part('ask-toggle'), details = part('ask-details');
+  eq([toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-controls'), details.getAttribute('id'), shown(details)],
+    ['false', details.getAttribute('id'), details.getAttribute('id'), false], 'Details: closed, controlling its region');
+  toggle.focus();
+  toggle.dispatch('click');
+  eq([toggle.getAttribute('aria-expanded'), shown(details), m.doc.activeElement], ['true', true, toggle], 'opened by its button, the focus stays on it');
+  ok(allText(details).includes('Reading (in progress)') && allText(details).includes(A.TEXT.thread.honest) && allText(details).includes('2 searches, 11 pages so far'),
+    'the stages, "nothing is estimated" and the counts');
+  const esc = toggle.dispatch('keydown', { key: 'Escape' });
+  eq([toggle.getAttribute('aria-expanded'), shown(details), m.doc.activeElement, esc.defaultPrevented], ['false', false, toggle, true], 'Escape closes them, the focus on Details');
+  toggle.dispatch('click');
+  m.ask.render(vm);
+  eq(toggle.getAttribute('aria-expanded'), 'true', 'a poll\'s redraw leaves them open');
+  // closed by a click on Details while the focus is inside them: the focus goes back to Details, not to the page
+  const inside = details.childNodes.find((c) => c.tagName);
+  inside.focus();
+  toggle.dispatch('click');
+  eq([toggle.getAttribute('aria-expanded'), m.doc.activeElement], ['false', toggle], 'closed by a click with the focus inside: the focus on Details');
+  toggle.dispatch('click');
+  // order (fix round 2, minor 1): the sentence, the step, Details, the details it opens, the actions; Cancel last, next
+  // to the field (one Shift+Tab); Details named for what it opens, its visible word first
+  const kids = one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class'));
+  eq(['ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions'].map((k) => kids.indexOf(k)).every((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1])), true,
+    'the sentence, the step, Details, the details, then the actions');
+  eq(toggle.getAttribute('aria-label'), 'Details of this research', 'Details: a name of its own, its visible word first');
+  eq(byClass(one(m.root, 'ask-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open', 'cancel'], 'Cancel the last action');
+  // G1/G4: Details holds the whole sentence and the actions but the last, shown on a short screen only (ask.css)
+  eq(byClass(one(m.root, 'ask-details-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open'],
+    'the actions a short row has no room for, in Details; Cancel only on the row');
+  eq(one(m.root, 'ask-details-said').textContent, one(m.root, 'ask-status').textContent, 'the whole sentence, in Details');
+  // the focus on Cancel survives a redraw; when the action goes, Details has it, not the field (minor 9)
+  const cancel = () => byClass(m.root, 'ask-action').find((b) => b.getAttribute('data-action') === 'cancel');
+  cancel().focus();
+  m.ask.render(A.fromTask(consoleTask({ status: 'reading', stages_done: ['discovering'], usage: { queries: 3, pages: 12 } })));
+  eq(m.doc.activeElement, cancel(), 'Cancel keeps the focus across a redraw');
+  cancel().focus();
+  m.ask.render(A.fromTask(consoleTask({ status: 'reading', cancel_requested: 1 })));
+  eq(m.doc.activeElement, toggle, 'Cancel gone (cancelling): Details has the focus (no keyboard raised)');
+  // typing keeps the task's actions (Cancel next to the field while the person types)
+  type(m.parts.field, 'a new question');
+  ok(byClass(m.root, 'ask-action').some((b) => b.getAttribute('data-action') === 'open'), 'the task\'s actions stay while typing');
+  // the page's own part of the details (Pocket: who drives this research), the same node through redraws
+  const own = m.doc.createElement('section');
+  m.ask.setDetails(own);
+  m.ask.render(vm);
+  eq(details.childNodes.at(-1), own, 'the page\'s part, last in the details');
+  // B1: the page's part may hold a form of its own (Pocket's hand-off): the ask box's form (the pill's) holds no form,
+  // in no state, and a submit from the details does not run Send (the draft stays, nothing is sent)
+  const handoff = m.doc.createElement('form');
+  own.append(handoff);
+  m.ask.render(vm);
+  ok(!all(m.ask.sendForm).slice(1).some((n) => n.tagName === 'FORM') && !all(m.ask.sendForm).includes(details),
+    'B1: Details are outside the ask box\'s form, and that form holds no form');
+  const sentBefore = m.calls.submit.length;
+  handoff.dispatch('submit');
+  eq([m.calls.submit.length, m.parts.field.value], [sentBefore, 'a new question'], 'B1: a submit inside Details sends nothing; the draft stays');
+  for (const state of [A.fromDraft('', A.LIMITS.console), A.fromSubmit({ kind: 'empty' }), A.fromTask(consoleTask({ status: 'completed' }))]) {
+    m.ask.render(state);
+    ok(!all(m.ask.sendForm).slice(1).some((n) => n.tagName === 'FORM'), `B1: no form in the ask box's form (${state.from} ${state.state})`);
+  }
+  m.ask.render(vm);
+  // an ended task: its outcome and Open (no Dismiss: fix round, M4); no thread: no step, no Details, the details closed
+  // and emptied
+  m.ask.render(A.fromTask(consoleTask({ status: 'completed' })));
+  eq(byClass(one(m.root, 'ask-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open'], 'ended: Open, no Dismiss');
+  m.ask.render(A.fromDraft('', A.LIMITS.console));
+  eq([m.parts.form.getAttribute('data-focus'), shown(toggle), shown(part('ask-progress')), toggle.getAttribute('aria-expanded'), details.childNodes.length],
+    [null, false, false, 'false', 0], 'no thread: no focus named, no step, no Details');
+  // what is said: the stage with its step, once
+  const n = mount();
+  n.ask.render(vm);
+  eq(n.parts.say.textContent, 'Reading · step 2 of 4', 'the status region says the stage and its step');
+  // M3 (fix round): where the entity leads with this task (data-lead) its own live region says the stage with its step;
+  // the thread's says nothing then, but what the entity does not say: cancelling, an ending; tell() follows the rule
+  const q = mount();
+  q.parts.form.setAttribute('data-lead', 'a1b2c3');
+  q.ask.render(vm);
+  eq(q.parts.say.textContent, '', 'M3: the entity leads with it: the stage is not said twice');
+  q.ask.tell(vm);
+  eq(q.parts.say.textContent, '', 'M3: nor by tell()');
+  now += C.ANNOUNCE_GAP_MS;
+  q.ask.render(A.fromTask(consoleTask({ status: 'reading', cancel_requested: 1 })));
+  ok(q.parts.say.textContent.length > 0, 'M3: what the entity does not say (cancelling) is said');
+  now += C.ANNOUNCE_GAP_MS;
+  q.parts.form.setAttribute('data-lead', 'another');
+  q.ask.render(A.fromTask(consoleTask({ status: 'evaluating', stages_done: ['discovering', 'reading'] })));
+  eq(q.parts.say.textContent, 'Evaluating · step 3 of 4', 'M3: the entity leads with another task: the thread says the stage');
+}
+
+// ---- 8c. LIVING S1 fix round, G2: the box does not jump as the answer arrives ------------------------------------------
+{
+  // the foot keeps the height it had while its task ran once that task ends, until the line is about something else
+  const g = mount();
+  let h = 126;
+  g.parts.foot.getBoundingClientRect = () => ({ top: 0, bottom: h, left: 0, right: 390, width: 390, height: h });
+  g.parts.foot.style = { minHeight: '' };
+  g.ask.render(A.fromTask(consoleTask({ status: 'queued' })));
+  eq(g.parts.foot.style.minHeight, '', 'G2: a task not yet ended: its own height');
+  g.ask.render(A.fromTask(consoleTask({ status: 'completed', stages_done: ['discovering', 'reading', 'evaluating', 'synthesizing'] })));
+  eq(g.parts.foot.style.minHeight, '126px', 'G2: it ends: the foot keeps the height it had while it ran');
+  h = 105;
+  g.ask.render(A.fromTask(consoleTask({ status: 'completed', stages_done: ['discovering', 'reading', 'evaluating', 'synthesizing'] })));
+  eq(g.parts.foot.style.minHeight, '126px', 'G2: and keeps it through the next poll');
+  g.ask.render(A.fromTask(consoleTask({ id: 'other', status: 'queued' })));
+  eq(g.parts.foot.style.minHeight, '', 'G2: another task: its own height again');
+  g.ask.render(A.fromTask(consoleTask({ id: 'other', status: 'completed', stages_done: [] })));
+  g.ask.render(A.fromDraft('a new question'));
+  eq(g.parts.foot.style.minHeight, '', 'G2: the line about something else: its own height again');
+}
+
+// ---- 8d. fix round 2: an offered hand-off in every mode (R2), the focus when the thread goes (minor 10), the counts
+// a task reports (minor 5) ---------------------------------------------------------------------------------------------
+{
+  const o = mount({ app: 'pocket' });
+  const offered = A.fromTask(pocketTask({ status: 'reading', spent: { searches: 1, pages: 2 } }), { app: 'pocket', handoff: { owner: 'tablet' } });
+  o.ask.render(offered);
+  eq(o.parts.form.getAttribute('data-offer'), '', 'R2: an offer marks the box (ask.css keeps its sentence whole and Accept on the row in every mode)');
+  ok(!byClass(one(o.root, 'ask-details-actions'), 'ask-action').some((b) => b.getAttribute('data-action') === 'accept'),
+    'R2: Accept is never one of the actions a tight row moves into Details');
+  ok(o.parts.say.textContent.includes('“tablet” offers this research to this device.'), 'R2 / minor 8: the offer is announced when it appears');
+  const said = o.parts.say.textContent;
+  now += C.ANNOUNCE_GAP_MS;
+  o.ask.render(offered);
+  eq(o.parts.say.textContent, said, 'and once: a poll\'s redraw does not say it again');
+  o.ask.render(A.fromTask(pocketTask({ status: 'reading' }), { app: 'pocket' }));
+  eq(o.parts.form.getAttribute('data-offer'), null, 'the offer gone: the mark too');
+  // minor 10: the thread goes while the focus is inside its details: the field has the focus, not the page
+  const t = one(o.root, 'ask-toggle');
+  t.dispatch('click');
+  const inside = el => el;
+  const part = one(o.root, 'ask-details').childNodes.find((c) => c.tagName);
+  inside(part).focus();
+  o.ask.render(A.fromDraft(''));
+  o.ask.render(A.fromSubmit({ kind: 'offline', kept: true }, { app: 'pocket' }));
+  eq(o.doc.activeElement, o.parts.field, 'minor 10: the details closed under the focus: the field has it');
+  // minor 5: only the counts and limits the task reports
+  const counts = (vm) => (vm.thread.sections.find((x) => x.title === A.TEXT.thread.counts)?.items ?? []).map((i) => i.text);
+  eq(counts(A.fromTask(pocketTask({ status: 'reading', spent: { pages: 4 } }), { app: 'pocket' })), ['4 pages so far'], 'minor 5: pages only: no "0 searches"');
+  eq(counts(A.fromTask(consoleTask({ status: 'reading', usage: { queries: 2 } }))), ['2 searches so far'], 'minor 5: searches only');
+  const budget = A.fromTask(consoleTask({ status: 'reading', usage: { queries: 2 }, budget: { max_queries: 8, max_pages: 20 } }));
+  eq(budget.thread.sections.find((x) => x.title === A.TEXT.thread.budget).items.map((i) => i.text), ['2 of 8 searches'], 'minor 5: no "0 of 20 pages" for a use not reported');
 }
 
 // ---- 9. package ASK-B: what Pocket's wiring needs of the ask box ------------------------------------------------------
@@ -1866,7 +2045,10 @@ function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
 {
   // W3: in the state above the pill, the sentence and its actions first, the count under them
   const m = mount({ app: 'pocket' });
-  eq(one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class')), ['ask-status', 'ask-actions', 'ask-count'],
+  // LIVING S1 (fix round 2, minor 1): the sentence, the step and marks, Details, the details it opens (never between
+  // Cancel and the field), the actions (Cancel last, one Shift+Tab from the field), the count
+  eq(one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class')),
+    ['ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
     'W3: the count comes after the sentence and its actions, in reading order too');
 }
 // (e) fix round 2 of ASK-B, M2 and M3: keepFocusClear (WCAG 2.4.11 after a re-layout). One frame after the dock or the
@@ -1998,6 +2180,94 @@ function keeper() {
   o.relayout();
   o.frame();
   eq(o.moved.length, 1, 'M3: the dock on top: covered, brought clear');
+}
+
+// ---- 9. what the ask box tells the page (nsf:ask, the entity's behaviour engine; LIVING L2b) -----------------------
+{
+  // a page with window events: every told event is recorded; the ask box's own words and behaviour are unchanged
+  const told = (m) => {
+    const got = [];
+    m.win.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init.detail; } };
+    m.win.dispatchEvent = (e) => { got.push(e); return true; };
+    return got;
+  };
+  const kinds = (got) => got.map((e) => (e.detail.taskId ? `${e.detail.kind}:${e.detail.taskId}` : e.detail.kind));
+  const m = mount();
+  const got = told(m);
+  // transitions only: typing once per run, however many keystrokes, at whatever pace
+  for (const [i, text] of ['I', 'Is', 'Is n', 'Is nu', 'Is num'].entries()) { m.win.advance(i * 300); type(m.parts.field, text); }
+  ok(got.every((e) => e.type === 'nsf:ask'), 'nsf:ask on the window');
+  eq(kinds(got), ['typing'], 'a run of typing: typing once, not per keystroke');
+  // the detail is exactly { kind } or { kind, taskId }: no element, no text, no length, no time (P9: an added key fails)
+  ok(got.every((e) => JSON.stringify(Object.keys(e.detail)) === '["kind"]'), 'the detail of typing: exactly its kind');
+  m.win.advance(C.TYPING_MS - 1);
+  eq(kinds(got), ['typing'], 'no change for less than TYPING_MS: still the same run');
+  m.win.advance(1);
+  eq(kinds(got), ['typing', 'stopped'], 'no change for TYPING_MS: stopped, by the ask box\'s own clock');
+  type(m.parts.field, 'Is numpy');
+  eq(kinds(got).at(-1), 'typing', 'a new change after the stop: a new run');
+  type(m.parts.field, '');
+  eq(kinds(got).at(-1), 'stopped', 'the field emptied: stopped');
+  m.win.advance(C.TYPING_MS * 2);
+  eq(kinds(got).filter((k) => k === 'stopped').length, 2, 'and its clock says nothing more');
+  type(m.parts.field, 'Is numpy 2.5.5 recommended?');
+  m.parts.field.dispatch('blur');
+  eq(kinds(got).at(-1), 'stopped', 'the field left: stopped');
+  m.parts.field.dispatch('blur');
+  m.win.advance(C.TYPING_MS * 2);
+  eq(kinds(got).filter((k) => k === 'stopped').length, 3, 'a second blur without typing says nothing, nor the clock');
+  type(m.parts.field, 'Is numpy 2.5.5 recommended?');
+  got.length = 0;
+  key(m.parts.field);
+  await tick(); await tick();
+  eq(kinds(got), ['sent', 'accepted:a1b2c3'], 'sent, then the task id that came back');
+  eq(got.map((e) => Object.keys(e.detail).sort().join()), ['kind', 'kind,taskId'], 'the details: exactly kind, and kind with the task id');
+  m.win.advance(C.TYPING_MS * 2);
+  eq(kinds(got), ['sent', 'accepted:a1b2c3'], 'a send ends the run: its clock says nothing after it');
+  for (const [outcome, want] of [[{ kind: 'refused', kinds: ['email'] }, 'refused'], [{ kind: 'offline' }, 'unsent'],
+    [{ kind: 'error', status: 500, message: 'x' }, 'unsent'], [{ kind: 'web-off' }, 'unsent'], [{ kind: 'history', topic: 'numpy' }, null],
+    [{ kind: 'clarify', clarify: 'Which numpy?' }, null], [{ kind: 'task', task: { id: '' } }, null]]) {
+    const n = mount();
+    const g = told(n);
+    n.answer(outcome);
+    type(n.parts.field, 'Is numpy 2.5.5 recommended?');
+    g.length = 0;
+    key(n.parts.field);
+    await tick(); await tick();
+    eq(kinds(g), want ? ['sent', want] : ['sent'], `outcome ${outcome.kind}: ${want ?? 'nothing more'}`);
+  }
+  const t = mount();
+  const tg = told(t);
+  t.answer(() => Promise.reject(new Error('boom')));
+  type(t.parts.field, 'x');
+  tg.length = 0;
+  key(t.parts.field);
+  await tick(); await tick();
+  eq(kinds(tg), ['sent', 'unsent'], 'a submit that throws: unsent');
+  // Pocket: its own check refusing private details sends nothing and says refused; its Spark's private_data too;
+  // a question kept for later in the outbox says nothing more
+  const p = mount({ app: 'pocket', check: (text) => (text.includes('@') ? { kind: 'refused', kinds: ['email'] } : null) });
+  const pg = told(p);
+  type(p.parts.field, 'mail me at a@b.example');
+  pg.length = 0;
+  key(p.parts.field);
+  await tick();
+  eq(kinds(pg), ['refused'], 'Pocket\'s own check: refused, nothing sent');
+  for (const [outcome, want] of [[{ kind: 'error', status: 422, code: 'private_data' }, ['sent', 'refused']],
+    [{ kind: 'offline', kept: true }, ['sent']], [{ kind: 'task', task: { id: 'p9' } }, ['sent', 'accepted:p9']]]) {
+    const q = mount({ app: 'pocket' });
+    const qg = told(q);
+    q.answer(outcome);
+    type(q.parts.field, 'Okapi conservation status');
+    qg.length = 0;
+    key(q.parts.field);
+    await tick(); await tick();
+    eq(kinds(qg), want, `Pocket outcome ${outcome.kind}${outcome.code ? ' ' + outcome.code : ''}${outcome.kept ? ' kept' : ''}`);
+  }
+  // a page without window events (as every other check here): the ask box works as before
+  const quiet = mount();
+  type(quiet.parts.field, 'x');
+  ok(quiet.ask.value === 'x', 'no window events: nothing told, nothing broken');
 }
 
 Date.now = realNow;

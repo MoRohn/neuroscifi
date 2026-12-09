@@ -3,11 +3,12 @@
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
-import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs';
+import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer } from './presence/answer-frame.mjs';
+import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
-               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance'];
+               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance', 'monitors'];
 const CHANNEL_ROOT = { camera: 'Camera root', word: 'Partner (word root)', reference: 'Reference root' };
 const MAP_TEXT = { 0: 'as declared', 1: 'inverted', null: 'tied' };
 const CHECK_LABELS = {
@@ -61,7 +62,7 @@ function s(tag, attrs = {}, ...kids) {
 }
 // A table's box (.tablewrap) is a size container: WebKit lays a NEW one out first without its content, and clamps the page's scroll to that shorter page (package CW: at Research's end every redraw of a table threw the page up by the table's height, 1422 px at 390x844); the place is kept when the page fell further than it got shorter (a real clamp, Chromium's scroll anchoring: never more)
 function fill(slot, ...nodes) {
-  const at = nodes.flat().some((n) => n instanceof Element && (n.matches('.tablewrap') || n.querySelector('.tablewrap') !== null)) ? [scrollY, document.documentElement.scrollHeight] : null; slot.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false)); if (at && at[0] - scrollY > at[1] - document.documentElement.scrollHeight + 1) scrollTo(scrollX, at[0]);
+  const at = nodes.flat().some((n) => n instanceof Element && (n.matches('.tablewrap, ol.history') || n.querySelector('.tablewrap, ol.history') !== null)) ? [scrollY, document.documentElement.scrollHeight] : null; slot.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false)); if (at && at[0] - scrollY > at[1] - document.documentElement.scrollHeight + 1) scrollTo(scrollX, at[0]);
   slot.removeAttribute('aria-busy');
 }
 
@@ -410,7 +411,7 @@ async function loadHeader(measure = false) {
 
 async function loadOverview() {
   const slots = ['birth', 'regulation', 'inventory'].map($);
-  loadResources();
+  loadResources(); loadWebHealth();   // Provider health and Language model (LIVING S3a, ADR-119)
   loadSelf();   // its own request: the header and these panels never wait for it or fail with it (review1 A1)
   const inv = await load('overview', slots, () => loadHeader(true));
   if (!inv) return;
@@ -1514,10 +1515,6 @@ const LIMITATION_TEXT = {
 const RETRIEVAL_TEXT = { live: 'read live', cache: 'from the cache', api: 'from an API', feed: 'from a feed', rendered: 'rendered with JavaScript' };
 const KIND_TEXT = { page: 'Web page', pdf: 'PDF', api: 'Structured record', feed: 'Feed item' };
 const LIVE_MODES = ['live', 'api', 'feed', 'rendered'];
-const STAGES = [['discovering', 'Discovering'], ['reading', 'Reading'], ['evaluating', 'Evaluating'], ['synthesizing', 'Synthesizing']];
-const TASK_LABELS = { queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
-                      synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' };
-const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
 const POLL_MS = 2000;
 const QUEUED_HINT_S = 30;   // a task queued this long with no worker gets the "is the worker running?" hint
 const web = { status: null, tasks: [], taskId: null, task: null, taskSig: '', listSig: '', seen: new Map(), timer: null, polling: false,
@@ -1525,32 +1522,8 @@ const web = { status: null, tasks: [], taskId: null, task: null, taskSig: '', li
 
 const modeLabel = (m) => MODE_LABELS[m] ?? m ?? '—';
 const short = (text, n = 70) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const isActive = (t) => !TERMINAL.includes(t.status) && !t.proposed;
 const pct = (x) => (typeof x === 'number' ? `${Math.round(x * 100)}%` : '—');
 const fmtDay = (t) => (t === null || t === undefined ? 'undated' : new Date(t * 1000).toISOString().slice(0, 10));
-
-function taskLabel(t) {
-  if (t.proposed) return 'Proposed (awaiting your approval)';
-  const label = TASK_LABELS[t.status] ?? t.status;
-  return t.cancel_requested && isActive(t) ? `${label} · cancelling` : label;
-}
-
-function taskTone(t) {
-  if (t.status === 'completed') return 'ok';
-  if (t.status === 'partial' || t.status === 'failed') return 'warn';
-  if (t.status === 'cancelled' || t.status === 'queued' || t.proposed) return 'neutral';
-  return 'info';
-}
-
-function originLabel(t) {
-  if (t.origin_label) return t.origin_label;   // the backend's own wording when it provides one
-  const o = t.origin ?? '';
-  if (t.family || o.startsWith('pocket')) return 'Pocket device';
-  if (o.startsWith('monitor:')) return `Monitor #${o.slice(8)}`;
-  if (o.startsWith('refresh:')) return `Refresh of knowledge #${o.slice(8)}`;
-  if (o.startsWith('refresh-owner:')) return `Refresh of knowledge #${o.slice(14)}`;
-  return { console: 'Owner console', cli: 'Command line', mcp: 'MCP client', curiosity: 'Curiosity (autonomous)' }[o] ?? o;
-}
 
 function safeLink(url, text) {
   let parsed = null;
@@ -1579,13 +1552,13 @@ function rerender(slot, nodes) {
 }
 
 async function loadResearch() {
-  const result = await load('research', ['webSummary', 'taskList', 'monitorList', 'providerTable'].map($),
-    () => Promise.all([api('GET', '/api/web/status'), loadTaskList(), api('GET', '/api/web/monitors')]));
+  const result = await load('research', [$('taskList')],
+    () => Promise.all([api('GET', '/api/web/status'), loadTaskList()]));
   if (!result) return;
-  const [status, , monitors] = result;
-  renderWebStatus(status);
-  renderMonitors(monitors);
-  loadLlmStatus();
+  const [status] = result;
+  renderWebStatus(status);   // for the notice "Web access is off"; web settings, monitors, provider health and the
+  // language model have pages of their own since LIVING S3a (ADR-119): Privacy and web, Monitors (Mind), Overview
+  // (their loaders are at the end of this file)
   if (web.taskId) await loadTask(web.taskId);
   schedulePoll();
 }
@@ -1633,7 +1606,7 @@ function modelAnswerLabel(x) {
   return `Written by ${who ?? 'the local model'} from the collected evidence. Each sentence was checked against its cited sources; single-source statements are marked.`;
 }
 
-function reasoningBlock(r) {
+function reasoningBlock(r, framed = false) {   // framed: the answer's frame above holds the heading and the list
   const x = r.reasoning;
   if (!x) return [];
   if (x.generated_by === 'template' || !x.answer?.length) {
@@ -1643,9 +1616,9 @@ function reasoningBlock(r) {
       h('p', { class: 'msg warn', id: 'reasoningLabel', 'data-generated-by': 'template' }, badge('Extractive summary (template)', 'neutral'), ` ${x.label}`),
       x.reason ? technical(h('p', { text: `Why: ${x.reason}` })) : null];
   }
-  const out = [h('h4', { text: 'Answer' }),
+  const out = [framed ? null : h('h4', { text: 'Answer' }),
     h('p', { class: 'sub', id: 'reasoningLabel', 'data-generated-by': x.generated_by }, badge('Model-written summary', 'info'), ` ${modelAnswerLabel(x)}`),
-    h('ol', { class: 'answers', id: 'modelAnswer' }, x.answer.map((s) => h('li', {}, h('p', { class: 'generated', text: s.text }),
+    framed ? null : h('ol', { class: 'answers', id: 'modelAnswer' }, x.answer.map((s) => h('li', {}, h('p', { class: 'generated', text: s.text }),
       h('p', { class: 'answermeta' }, citeLinks(s.citations), ' ',
         Object.entries(s.states ?? {}).map(([id, st]) => badge(`${id}: ${statusText(st)}`, st === 'corroborated' || st === 'supported' ? 'ok' : 'neutral')),
         s.flag ? badge(`self-check flagged: ${s.flag.problem.replace(/_/g, ' ')} (not confirmed by the checks)`, 'neutral') : null))))];
@@ -1670,7 +1643,7 @@ function renderWebStatus(s) {
   web.status = s;
   const c = s.config;
   fillOptions($('monMode'), ['continuous', ...s.modes.filter((m) => m !== 'continuous')], modeLabel);
-  $('webOff').hidden = c.enabled;
+  $('webOff').hidden = c.enabled; if (!c.enabled) webOnNoLongerNews();   // never "on" beside the notice "off"
   for (const box of $('webSwitches').querySelectorAll('input[data-switch]')) {
     if (!state.busy.has(box)) box.checked = !!c[box.dataset.switch];
   }
@@ -1724,7 +1697,7 @@ function plainReason(reason) {
 // The queued-without-worker hint depends on the worker state and on time, not only on the task row.
 function rerenderReportIfStalled() {
   const t = web.task;
-  const sig = JSON.stringify([t.id, t.status, t.cancel_requested, t.updated_at, t.worker_alive, workerMissing(t)]);
+  const sig = JSON.stringify([t.id, t.status, t.cancel_requested, t.updated_at, t.worker_alive, workerMissing(t), Boolean(askBox?.saying(t.id))]);
   if (sig !== web.taskSig) { web.taskSig = sig; rerender($('report'), renderReport(t)); }
 }
 
@@ -1738,12 +1711,14 @@ async function loadTaskList() {
   return tasks;
 }
 
-// aria-live: one polite line when a task finishes, and stage changes of the task whose report is open.
+// aria-live: one polite line when a task finishes, and each change of the open report's task, as before S1; the page's
+// focus task (the question sent, the report the person opened) is said by the ask box's thread, or by the entity
+// where it leads with that task, once per change (LIVING S1 fix round, M3), so not here as well.
 function noteChanges(tasks) {
   const lines = [];
   for (const t of tasks) {
     const before = web.seen.get(t.id);
-    if (before && before !== t.status && (TERMINAL.includes(t.status) || t.id === web.taskId)) {
+    if (before && before !== t.status && (TERMINAL.includes(t.status) || t.id === web.taskId) && t.id !== askBox?.focused()) {
       lines.push(`Research “${short(t.objective, 50)}”: ${taskLabel(t)}.`);
     }
     web.seen.set(t.id, t.status);
@@ -1756,16 +1731,28 @@ function renderTaskList() {
   const needle = $('taskText').value.trim().toLowerCase();
   const shown = web.tasks.filter((t) => (filter !== 'active' || isActive(t)) && (!needle || t.objective.toLowerCase().includes(needle)));
   const sig = JSON.stringify([filter, needle, shown.map((t) => [t.id, t.status, t.cancel_requested, t.updated_at, t.worker_alive, workerMissing(t)]), web.taskId]);
-  if (sig === web.listSig && $('taskList').querySelector('table, .empty')) { $('taskList').removeAttribute('aria-busy'); return; }
+  if (sig === web.listSig && $('taskList').querySelector('ol, .empty')) { $('taskList').removeAttribute('aria-busy'); return; }
   web.listSig = sig;
+  const foot = historyFoot(shown.length, web.tasks.length);
   rerender($('taskList'), shown.length
-    ? table('Research tasks, newest first', ['Status', 'Kind of research', 'Objective', 'Created', 'Origin', 'Actions'], shown.map((t) => [
-        h('span', {}, badge(taskLabel(t), taskTone(t)), workerMissing(t) ? h('span', { class: 'sub stalled', text: ' no worker yet' }) : null),
-        modeLabel(t.mode), h('span', { class: 'objective', text: t.objective }), fmtTime(t.created_at),
-        originLabel(t), { actions: taskActions(t, $('taskStatusMsg')) }]))
+    ? [h('ol', HISTORY_LIST, shown.map(historyRow)), foot ? h('p', { class: 'sub', text: foot }) : null]
     : empty(needle ? 'No task matches the filter.'
       : filter ? `No ${$('taskStatus').selectedOptions[0].textContent.toLowerCase()} tasks.`
         : 'No research yet. Ask a question above.'));
+}
+
+// One item of the quiet list (LIVING S3b, ADR-120): the question; then its status word with a small mark, "no worker
+// yet", when, where from and the kind of research, read in that order; then the item's buttons (taskActions). The
+// separators are commas, read as a pause and drawn as dots (console.css); the mark is drawn by the stylesheet.
+function historyRow(t) {
+  const it = historyItem(t, { noWorker: workerMissing(t), time: fmtTime, kind: modeLabel });
+  const dot = () => [h('span', { class: 'sep', text: ',' }), ' '];
+  const facts = [h('span', { class: 'state', 'data-tone': it.tone, text: it.status }),
+    ...(it.noWorker ? [h('span', { class: 'stalled', text: NO_WORKER })] : []), ...it.facts];
+  return h('li', { 'data-task': it.id },
+    h('p', { class: 'objective', text: it.question }),
+    h('p', { class: 'facts' }, facts.flatMap((f, i) => (i ? [...dot(), f] : [f]))),
+    h('div', { class: 'acts' }, taskActions(t, $('taskStatusMsg'))));
 }
 
 function taskActions(t, statusEl) {
@@ -1795,6 +1782,7 @@ function resumeTask(t, control, statusEl) {
     web.taskId = next.id;
     web.taskSig = '';
     await refreshTasks();
+    await loadTask(next.id, true);   // the person resumed it: the page's focus task (LIVING S1 fix round, M1)
     if (next.requeued === 'existing' || next.deduplicated) return `Already running — opened the existing task for “${what}”.`;
     return next.id === t.id ? `Queued “${what}” again; it continues from its last checkpoint.`
       : `Continuing “${what}” as a new linked task; sources read before are reused from the cache where possible.`;
@@ -1826,35 +1814,22 @@ async function openTask(id) {
   web.taskId = id;
   web.taskSig = '';
   renderTaskList();
-  await loadTask(id);
+  await loadTask(id, true);
   $('h-report').focus();
 }
 
-async function loadTask(id) {
+// the report shown is the page's focus task: the ask box's thread follows it (its stage, counts and Cancel; LIVING S1)
+async function loadTask(id, chosen = false) {
   let task;
   try { task = await api('GET', `/api/web/tasks/${id}`); } catch (error) { say($('reportStatus'), errorText(error), 'error'); return; }
   if (id !== web.taskId) return;
   web.task = task;
-  const sig = JSON.stringify([task.id, task.status, task.cancel_requested, task.updated_at, task.worker_alive, workerMissing(task)]);
+  askBox?.open(task, chosen);
+  const sig = JSON.stringify([task.id, task.status, task.cancel_requested, task.updated_at, task.worker_alive, workerMissing(task),
+    Boolean(askBox?.saying(task.id))]);
   if (sig === web.taskSig) return;
   web.taskSig = sig;
   rerender($('report'), renderReport(task));
-}
-
-function stageList(t) {
-  const done = new Set(t.stages_done ?? []);
-  const terminal = TERMINAL.includes(t.status);
-  const items = STAGES.map(([key, label]) => {
-    const step = done.has(key) ? 'done' : t.status === key ? 'current' : 'todo';
-    return h('li', { class: step, 'aria-current': step === 'current' ? 'step' : null },
-      h('span', { class: 'mark', 'aria-hidden': 'true', text: step === 'done' ? '✓' : step === 'current' ? '›' : '·' }),
-      label, h('span', { class: 'vh', text: step === 'done' ? ' (done)' : step === 'current' ? ' (in progress)' : ' (not reached)' }));
-  });
-  const end = terminal ? taskLabel(t) : 'Completed';
-  items.push(h('li', { class: terminal ? `done end-${t.status}` : 'todo' },
-    h('span', { class: 'mark', 'aria-hidden': 'true', text: terminal ? (t.status === 'completed' ? '✓' : '!') : '·' }), end,
-    h('span', { class: 'vh', text: terminal ? ' (finished)' : ' (not reached)' })));
-  return h('ol', { class: 'stages', 'aria-label': 'Progress' }, items);
 }
 
 // A queued task nobody picks up: the task's own worker field when the backend reports one, else the worker state
@@ -1897,14 +1872,20 @@ function reportActions(t) {
     onclick: (ev) => resumeTask(t, ev.currentTarget, $('reportStatus')) }));
 }
 
+// The task's status and its stages are the ask box's thread (LIVING S1, owner decision LIVING-ANSWERS 3) while the
+// task is the page's focus task and the line says it: its sentence, its step and its details; a report the line does
+// not speak for (another task asked or opened since, a report the page drew without the person opening it, or a message
+// on the line) says its own status word (G7). The report keeps what is about the report (Live or From
+// cache, Answered from memory, the kind, who asked, the times) and what says more than the stage (cancel requested, no
+// worker, the worker stopped, the error, Resume or Run again).
 function renderReport(t) {
   const r = t.result;
+  const own = askBox?.saying(t.id) ? null : badge(taskLabel(t), taskTone(t));
+  const live = r ? liveBadge(r) : null, memory = r?.memory?.answered_from_memory ? badge('Answered from memory', 'neutral') : null;
   const head = [
     h('h3', { class: 'question', text: t.objective }),
-    h('p', { class: 'badges' }, badge(taskLabel(t), taskTone(t)), r ? liveBadge(r) : null,
-      r?.memory?.answered_from_memory ? badge('Answered from memory', 'neutral') : null,
-      ` ${modeLabel(t.mode)} · ${originLabel(t)} · created ${fmtTime(t.created_at)}${t.finished_at ? ` · finished ${fmtTime(t.finished_at)}` : ''}`),
-    stageList(t),
+    h('p', { class: 'badges' }, own, live, memory,
+      `${own || live || memory ? ' ' : ''}${modeLabel(t.mode)} · ${originLabel(t)} · created `, h('time', { class: 'nowrap', text: fmtTime(t.created_at) }), t.finished_at ? ' · finished ' : null, t.finished_at ? h('time', { class: 'nowrap', text: fmtTime(t.finished_at) }) : null),
     t.cancel_requested && isActive(t) ? h('p', { class: 'msg busy', text: 'Cancel requested: the run stops before its next network request.' }) : null,
     workerMissing(t) ? queuedHint() : null,
     isActive(t) && t.worker_alive === false
@@ -1913,7 +1894,7 @@ function renderReport(t) {
     reportActions(t),
   ];
   if (!r) {
-    return [...head, empty(isActive(t) ? 'The report appears when the run finishes. The stage above is the one the worker reports; nothing is estimated.'
+    return [...head, empty(isActive(t) ? 'The report appears when the run finishes.'
       : 'This task ended without a report.')];
   }
   return [...head, ...reportBody(r, t), usageBlock(t), evidenceBlock(t)];
@@ -2049,8 +2030,8 @@ function plainLimitation(text, r) {
 
 function reportBody(r, t) {
   const modelAnswer = r.reasoning && r.reasoning.generated_by !== 'template' && r.reasoning.answer?.length;
-  const out = [...reasoningBlock(r), h('h4', { text: modelAnswer ? 'Extractive summary (quoted evidence)' : 'Answer' }),
-    h('ol', { class: 'answers' }, (r.answer ?? []).map((a, i) => answerItem(a, r, i, t)))];
+  const frame = answerFrame(r, t), doc = frame?.form === 'document', out = [...(doc ? [] : frame?.nodes ?? []), ...reasoningBlock(r, Boolean(frame) && !doc), h('h4', { text: modelAnswer ? 'Extractive summary (quoted evidence)' : 'Answer' }),
+    h('ol', { class: 'answers' }, (r.answer ?? []).map((a, i) => answerItem(a, r, i, t))), ...(doc ? frame.nodes : [])];   // the document form's trust line and cautions: under the answer, never above it
   const claims = (r.sources ?? []).length > 0;
   if (r.verdict && claims) out.push(...verdictBlock(r), cautionLine(t?.caution?.verdict, 'caution-verdict'));
   if (r.comparison?.rows?.length) {
@@ -2182,7 +2163,7 @@ function monitorFindings(m) {
 
 function renderMonitors(monitors) {
   fill($('monitorList'), monitors.length
-    ? table('Monitors', ['Topic', 'Kind of research', 'Every', 'Status', 'Last run', { label: 'Runs', num: true }, 'Recent findings', 'Actions'], monitors.map((m) => [
+    ? table('Monitored topics', ['Topic', 'Kind of research', 'Every', 'Status', 'Last run', { label: 'Runs', num: true }, 'Recent findings', 'Actions'], monitors.map((m) => [
         h('span', { text: m.topic }), modeLabel(m.mode), `${fmtNum(m.interval_seconds / 3600, 0)} h`, badge(cap(m.status), m.status === 'active' ? 'ok' : m.status === 'proposed' ? 'info' : 'neutral'),
         fmtTime(m.last_run_at), m.runs, monitorFindings(m), { actions: monitorActions(m) }]))
     : empty('No monitors. Add a topic below to re-check it on a schedule.'));
@@ -2236,7 +2217,8 @@ async function poll() {
       if (!web.tasks.some(isActive)) await loadWebStatus();
     }
     const asked = askBox?.following();
-    if (asked) {
+    // the report's task was read just now (loadTask gives it to the ask box): not asked for twice
+    if (asked && !(why === 'research' && asked === web.taskId)) {
       try {
         askBox.follow(await api('GET', `/api/web/tasks/${enc(asked)}`));
       } catch (error) {
@@ -2509,7 +2491,7 @@ function autoStateBlock(s) {
   }
   if (s.candidates === null) {
     out.push(h('p', { class: 'sub' }, 'Web access is off, so nothing runs whatever this switch says. Turn it on under ',
-      h('a', { href: '#research', text: 'Research → Web settings' }), '.'));
+      h('a', { href: '#h-websettings', text: 'Privacy and web → Web settings' }), '.'));
   }
   return out;
 }
@@ -2807,7 +2789,7 @@ function enable(id, allowed, why = null) {
     el.after(note);
     el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), note.id].filter(Boolean).join(' '));
   }
-  note.textContent = allowed ? '' : why;
+  if (note.textContent !== (allowed ? '' : why)) note.textContent = allowed ? '' : why;   // a linked why-text stays
 }
 
 const WEB_OFF_WHY = 'Turn on web access first.';
@@ -2831,7 +2813,7 @@ function syncControls() {
   const webOn = !!web.status?.config?.enabled;
   // the ask box's Send stays usable with web access off: a question then says so on its line, with "Turn on web access"
   askBox?.setOffline(state.offline);
-  enable('monitorBtn', webOn, web.status ? WEB_OFF_WHY : '');
+  enable('monitorBtn', webOn, web.status ? WEB_OFF_WHY : ''); linkWebOn($('monitorBtn-why'));
   for (const b of document.querySelectorAll('#monitorList button')) {
     b.disabled = state.busy.has(b) || !webOn;
     b.setAttribute('aria-describedby', 'monitorBtn-why');
@@ -3106,14 +3088,14 @@ function mountAskBox() {
     api,
     confirmAction,
     async webStatus() {
-      if (!web.status?.config?.enabled) await loadWebStatus();
+      webOnNoLongerNews(); if (!web.status?.config?.enabled) await loadWebStatus();   // a question is sent: not news
       return web.status;
     },
     webOff: syncControls,
     // the ask box says what went wrong on its own line; the console's other reactions stay (a 409 for web access off
     // shows the notice on Research without taking the focus there, a 507 re-reads the header)
     after(error) {
-      if (isWebOff(error)) { if (web.status) web.status.config.enabled = false; $('webOff').hidden = false; syncControls(); return; }
+      if (isWebOff(error)) { if (web.status) web.status.config.enabled = false; $('webOff').hidden = false; webOnNoLongerNews(); syncControls(); return; }
       reactTo(error);
     },
     async accepted(t) {
@@ -3223,11 +3205,11 @@ const SWITCH_LABELS = { enabled: 'Web access', autonomous: 'Autonomous research'
 function wireResearch() {
   $('refreshResearch').addEventListener('click', loadResearch);
   $('refreshKnowledge').addEventListener('click', loadKnowledge);
-  $('webEnable').addEventListener('click', (ev) => act(ev.currentTarget, $('webSettingsStatus'), async () => {
+  $('webEnable').addEventListener('click', (ev) => act(ev.currentTarget, $('taskStatusMsg'), async () => {
     await api('POST', '/api/web/config', { enabled: true });
     await loadWebStatus();
-    $('askObjective').focus();
-    return 'Web access is on. Research tasks may now contact the public web.';
+    $('askObjective').focus(); say($('webSettingsStatus'), webOnText());
+    return $('webSettingsStatus').textContent;   // and on Research's own status line, where the switch was used (ADR-119)
   }));
   for (const box of $('webSwitches').querySelectorAll('input[data-switch]')) {
     box.addEventListener('change', (ev) => {
@@ -3321,7 +3303,7 @@ window.nsfConsoleToken = () => state.token;
 const LOADERS = { overview: loadOverview, teach: loadTeach, evidence: loadEvidence, questions: loadQuestions,
                   research: loadResearch, autonomy: loadAutonomy, knowledge: loadKnowledge, graphs: loadGraphs, checkpoints: loadCheckpoints,
                   memory: loadMemory, voice: loadVoice, phones: () => loadPhones(), artifacts: loadArtifacts, growth: loadGrowth,
-                  appearance: loadAppearance };
+                  appearance: loadAppearance, privacy: loadPrivacy, monitors: loadMonitors };
 
 // "Made and kept" (OMNIMIND lane U, ADR-079; console/web/artifacts.mjs): loaded on first visit, with this page's
 // helpers, so it requests, reports and confirms the way every other view does.
@@ -3464,12 +3446,12 @@ function refreshView() { if (state.token) LOADERS[state.view]?.(); }
 // The shell's `onRoute` (presence/web/shell.mjs): it has set data-mode, data-group and data-view on <html>, and moves the
 // focus to the heading itself when the route came from a link, the menu or code (never at load or on back/forward).
 // This shows the destination's sections, hides the others and runs the destination's loader once.
-function onRoute({ dest, anchor, from }) {
+function onRoute({ dest, anchor, from, focus }) {
   if (!state.token || !VIEWS.includes(dest.id)) return;
   const view = dest.id;
-  settleOn(anchor ? $(anchor) : null);
+  settleOn(anchor ? $(anchor) : null); if (anchor && focus) focusCard(anchor);
   if (view !== 'artifacts') artifactView?.leave();   // an explorable model is unmounted, a sound stops
-  if (from && from.id !== view) state.cameFrom = from.id;
+  if (from && from.id !== view) state.cameFrom = from.id; if (view !== 'research') webOnNoLongerNews();   // left Research
   state.view = view;
   for (const s of document.querySelectorAll('main > section.view')) s.hidden = !dest.sections.includes(s.id);
   // the one ask box, on the pages that have it (`ask: true`): the same element, so its draft goes along
@@ -3542,3 +3524,78 @@ function loadSleep() {
   import('/sleep.mjs').then((m) => m.show(ctx))
     .catch((error) => { fill($('sleepCard'), h('p', { class: 'msg error', text: `The Sleep card could not load: ${errorText(error)}` })); });
 }
+
+// LIVING S2b-2 (ADR-116): the answer's frame (presence/answer-frame.mjs) above today's report sections: the form the
+// answer model chose, with this page's own model-answer list as its body, one trust line and the cautions in words;
+// null (anything the frame cannot draw) leaves today's report exactly. Defined here at the end so that no line above
+// it moves.
+function answerFrame(r, t) {
+  const x = r.reasoning, model = Boolean(x && x.generated_by !== 'template' && x.answer?.length);
+  return drawAnswer(t, 'console', { h, cite: citeLinks, actions: { 'research-web': () => askBox?.research(t.objective) },
+    list: () => reasoningBlock(r).find((n) => n?.id === 'modelAnswer') ?? null, listCount: model ? x.answer.length : 0 });
+}
+
+// LIVING S3a (ADR-119; the owner's answer 2 of 2026-12-08): Web settings are on Privacy and web, Monitors is a page
+// of Mind, Provider health and Language model are on Overview. Each is read when its page opens and on its Refresh,
+// as Research read them before; no timer of their own. Defined here at the end so that no line above it moves.
+async function loadPrivacy() {
+  const status = await load('privacy', [$('webSummary')], () => api('GET', '/api/web/status'));
+  if (status) renderWebStatus(status);
+}
+
+// the kinds of research and the web-off rule come with the status; the list after it
+async function loadMonitors() {
+  const result = await load('monitors', [$('monitorList')],
+    () => Promise.all([api('GET', '/api/web/status'), api('GET', '/api/web/monitors')]));
+  if (!result) return;
+  renderWebStatus(result[0]);
+  renderMonitors(result[1]);
+  syncControls();
+}
+
+// Overview's Provider health (from the status the last research runs recorded; contacts no provider) and its Language
+// model (asks the configured model endpoint for its state, as opening Research did)
+function loadWebHealth() {
+  load('webhealth', [$('providerTable')], () => api('GET', '/api/web/status'))
+    .then((status) => { if (status) renderWebStatus(status); });
+  loadLlmStatus();
+}
+
+$('refreshPrivacy').addEventListener('click', loadPrivacy);
+$('refreshMonitors').addEventListener('click', loadMonitors);
+
+// Monitors' "Turn on web access first." (ADR-119): the switch is on Research, so its own words lead there, to the
+// notice's button (shown while web access is off); no word is added
+function linkWebOn(note) {
+  if (!note || note.textContent !== WEB_OFF_WHY || note.firstElementChild) return;
+  note.replaceChildren(h('a', { href: '#webEnable', text: 'Turn on web access' }), ' first.');
+}
+
+// An address of an element that cannot take focus (a list, a status line, a disabled button) leaves the focus on its
+// card's heading, or the page's, once the shell has tried the element itself (ADR-119)
+function focusCard(id) {
+  setTimeout(() => {
+    const el = $(id);
+    if (!el || el.contains(document.activeElement)) return;
+    const heading = el.closest('.card')?.querySelector(':scope > h2[tabindex="-1"]')
+      ?? el.closest('.view')?.querySelector('h1[tabindex="-1"]');
+    heading?.focus({ preventScroll: true });
+  });
+}
+
+// "Turn on web access" says so on Research's status line (ADR-119 §4). The line keeps it only while it is news: it is
+// cleared when web access is off again, when the next question is sent and when the person leaves Research; another
+// message in the line is never touched.
+function webOnText() { return 'Web access is on. Research tasks may now contact the public web.'; }
+function webOnNoLongerNews() {
+  const line = $('taskStatusMsg');
+  if (line.textContent === webOnText()) line.textContent = '';
+}
+
+// An address inside the page already open does not route (the shell only focuses and scrolls to it): when its element
+// cannot take focus, the focus lands on its card's heading as for an address on another page
+addEventListener('hashchange', () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const el = id && !id.includes('=') ? document.getElementById(id) : null;
+  if (el && !el.closest('.view')?.hidden) setTimeout(() => { if (document.activeElement === document.body) focusCard(id); });
+});

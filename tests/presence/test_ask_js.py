@@ -16,3 +16,12 @@ def test_composer_modules():
                          capture_output=True, text=True, timeout=120, cwd=ROOT)
     assert out.returncode == 0, out.stdout + out.stderr
     assert "ask checks passed" in out.stdout
+
+
+def test_thread_view_model():
+    """LIVING S1: the thread's view model (tests/js/thread_check.mjs): every state has a thread, and the table of homes
+    (each fact of a label S1 removed has a named home in the thread)."""
+    out = subprocess.run(["node", "--max-old-space-size=512", str(ROOT / "tests" / "js" / "thread_check.mjs")],
+                         capture_output=True, text=True, timeout=60, cwd=ROOT)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "thread check ok" in out.stdout

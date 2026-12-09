@@ -242,10 +242,11 @@ Existing addresses keep their names, their section ids and their heading ids. Ne
 |---|---|---|---|---|
 | `#presence` **new, default** | presence | Presence | Presence | entity (hero), state word and line, composer (the research form moved out of `#research`: `console.research.ask`); "What it is doing now / what we were just doing" (`console.overview.now`) inside the entity's details panel, closed at rest (directive §8, line 825: current cognitive activity belongs to Presence) |
 | `#voice` | presence | Presence | Voice | the voice panel beneath the entity (`console.voice`) |
-| `#research` | workspace | Workspace | Research | report, history, monitors, the web-off notice, the composer for a follow-up |
+| `#research` | workspace | Workspace | Research | report, history, the web-off notice, the composer for a follow-up (monitors, web settings, provider health and the language model left it: ADR-119) |
 | `#questions` | workspace | Workspace | Questions | questions waiting for your answer |
 | `#artifacts` | workspace | Workspace | Made and kept | make, upload, shown, kept |
 | `#knowledge` | control | Mind | Knowledge | `console.knowledge` (the list); `#knowledge/<id>` opens one item in Workspace (section 8.4) |
+| `#monitors` **new** | control | Mind | Monitors | the monitors (from Research: `console.research.monitors`, `console.disclose.stop-monitor`, `console.limit.monitor-hours`; ADR-119, the owner's answer 2 of 2026-12-08); second in Mind |
 | `#teach` | control | Mind | Teach & beliefs | `console.teach.*` |
 | `#evidence` | control | Mind | Evidence | `console.evidence.*` |
 | `#graphs` | control | Mind | Graphs | `console.graphs.*` (the list); `#graphs/<id>` opens one graph in Workspace (section 8.4) |
@@ -927,8 +928,9 @@ checks (too long, private details) run before anything is sent (`check`, §7.3) 
 **What stays behind in `#research`.** `askHistory` (`index.html:150`), the table of a topic's stored versions and
 timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3158-3161`), stays in the research
 section: it is a wide table, not a status line, and the `history` outcome opens `#research` (section 2.2). The web-off
-notice `#webOff` and its switch `#webEnable` are in `#research` at ASK-A's start (5E has not moved them to `#privacy`):
-"Turn on web access" opens `#research` and calls `showWebOff` there.
+notice `#webOff` and its switch `#webEnable` stay in `#research` (web access off blocks research; ADR-119 moved the
+web settings card to `#privacy` and kept the notice, whose words "Web settings" link there): "Turn on web access"
+opens `#research` and calls `showWebOff` there.
 
 **The privacy sentence is on the settings page, not in the composer.** Owner decision O27 (answered 2026-12-03):
 "This is not necessary in the always user facing UI. Add this to a settings page instead." The console's `askHelp`
@@ -977,7 +979,7 @@ paragraph after the table):
 | Waiting for you | `awaiting_approval` | a privacy refusal (`kind: 'refused'` or a 400 naming private data, `console.js:3147-3152`): only your explicit "send anyway" and its confirmation resend it, never an automatic resend; a task `proposed` by autonomy (`console.js:1529`) | the voice panel's confirmation (`voice-ui.mjs:152-153`) when the request was spoken |
 | Done | `completed` | `completed`; `partial` as "Done, partly" (the aggregator's words, `aggregator.py:443-445`); a stored answer (`kind: 'history'`) | `completed`, `partial` |
 | Failed | `failed` | `failed` (`console.js:1883`), and any HTTP error with its existing words (`errorText`, `console.js:185-196`) | `failed`; an outbox entry refused for good (`outbox.mjs:40`; state `refused` set at `research-ui.mjs:285`), with "Edit" |
-| Failed (web access off) | `failed`, note `web-off` | the submit's 409 "web access is disabled" (`isWebOff`, `console.js:183`): nothing was sent. The line says today's `WEB_OFF_TEXT` (`console.js:182`) with a link "Turn on web access" (`href="#webEnable"`). Activating it calls the existing `showWebOff` (`console.js:1802-1806`) once the page that holds the switch (`#privacy`) has loaded: that function shows `#webOff` and then focuses `#webEnable`. The anchor rule alone (section 3.1 rule 4) would focus before `#privacy`'s loader shows `#webOff`, so on a first visit the switch would still be hidden. The draft stays in the field | the Spark's answer that research is off (`research-ui.mjs:88`): "Research is not available from this Spark." (the owner turns it on at the Spark; Pocket has no switch for it) |
+| Failed (web access off) | `failed`, note `web-off` | the submit's 409 "web access is disabled" (`isWebOff`, `console.js:183`): nothing was sent. The line says today's `WEB_OFF_TEXT` (`console.js:182`) with a link "Turn on web access" (`href="#webEnable"`). Activating it calls the existing `showWebOff` (`console.js:1802-1806`) once the page that holds the switch (`#research`; the notice stays there, ADR-119) has loaded: that function shows `#webOff` and then focuses `#webEnable`. The anchor rule alone (section 3.1 rule 4) would focus before `#research`'s loader shows `#webOff`, so on a first visit the switch would still be hidden. The draft stays in the field | the Spark's answer that research is off (`research-ui.mjs:88`): "Research is not available from this Spark." (the owner turns it on at the Spark; Pocket has no switch for it) |
 | Paused | `paused` | writes paused by regulation at submit (HTTP 507, `console.js:192-194`: nothing was queued); a running task whose worker stopped responding (`t.worker_alive === false`, `console.js:1907-1908`: resumable) | the Spark held it (`heldBy === 'spark'`, `research-ui.mjs:294`: hourly limit, paused storage, research off; the words of `laterNote`, `:215-225`); the microphone paused because the page went to the background (`voice-ui.mjs:294`) |
 | Offline · waiting to send | `offline` | the console server stopped (`state.offline`, `console.js:288-291`): the draft stays; the word is "Offline", since nothing sends it later | a submit that got no answer or an unconfirmed one, kept in the outbox (`research-ui.mjs:910-922`); an outbox entry waiting because the network or the Spark is out of reach (`state: "waiting"`, `outbox.mjs:13`; `heldBy === 'network'`, `research-ui.mjs:294`) |
 | Cancelled | `cancelled` | `cancelled` | `cancelled` |
@@ -1023,8 +1025,9 @@ export function fromDraft(text, limits, { app, mode } = {});
 export function disclosure(kinds);                                        // -> { title, text, ok }
 export const LIMITS = Object.freeze({ console: { chars: 2000, bytes: 8192, reserve: 200 },
   pocket: { chars: 300, bytes: 1024, reserve: 0 } });
-// each mapping -> { from, state, word, line, tone, step, primary, secondary, accepted, invalid, override, kinds,
-//                   count, controls: { send, talk, more, attach } }
+// each mapping -> { from, state, word, line, say, tone, step, primary, secondary, accepted, invalid, override, kinds,
+//                   count, controls: { send, talk, more, attach }, thread }
+export const MARKS_MAX = 8;   // the thread's marks, one per page so far, then "+n"
 ```
 
 `app` is `'console'` (the default) or `'pocket'`. `workerMissing` is a flag the page computes (the console's
@@ -1055,6 +1058,24 @@ read again from the server's task row or the outbox, never derived from an earli
 mapping of the newest input. 5A's node check proves every state comes from one of these inputs, and that the same
 input always gives the same words.
 
+**The thread (LIVING S1, owner decision `LIVING-ANSWERS` 3 and 4, ADR-115).** A task's model (`fromTask`, and
+`fromSubmit` for an accepted task) carries `thread`: the ask box's foot drawn as one quiet line about the page's
+**focus task**, the task this page last sent or opened, kept in page memory only (§7.3). `thread` holds the task's
+`id`, `status`, stage `word`, `question` (cut to 60), `step` and `stepText` ("2 of 4"), `pages`, `marks` (up to
+`MARKS_MAX`), `moreText` ("+3") and `marksLabel` ("11 pages so far"), `note` (the line when it says more than the
+stage word: cancelling, no worker, the worker stopped, a proposal, an ending with its reason, the Send's own
+sentence), `offered` (Pocket: "“{owner}” offers this research to this device."), its own `actions` (`accept`, Pocket's
+"Accept hand-off"; `dismiss` once the task has ended) and two sentences: `quiet`, drawn while the entity's lead task is
+this one (a running stage is the entity's word, so only what the line adds), and `named`, drawn otherwise (the stage
+word or the note with the question). `sections` are the details: Stages (each stage in words, done, in progress or not
+reached, the end, and "The stage is the one the worker reports; nothing is estimated."), So far (the counts in words),
+Asked from, Chosen as (the kind and why it was chosen), Budget (console) and Your question (how a follow-up was read,
+"already running"). `say` is what the status region announces: a running stage with its step ("Reading · step 2 of
+4"), otherwise `line`. `line` stays today's sentence, so the table above and its pins are unchanged; `thread` and `say`
+are what the foot draws and says. A draft, the outbox, a refusal and every outcome without a task have no thread.
+tests/js/thread_check.mjs checks every state and the table of homes (each fact of a label S1 removed has its home in
+the thread).
+
 ### 7.3 The adapter per app, and the existing call behind each action
 
 `presence/web/ask.mjs` draws the composer and drives `ask-state.mjs`; it calls nothing on the network itself. Each app
@@ -1071,7 +1092,8 @@ export function mountAsk(root, { app, limits, onSubmit, check, confirm, onMore, 
 //            state above the pill may rise to (M3); past it the state scrolls inside itself
 //   slots: { attach: true | false, voice: Node, more: Node }   ids: { form, field, ... }
 // -> { root, field, slots: { voice, more }, value, busy, focus(), clear(), setDraft(text), send(text, extra),
-//      fit(), setAvailability({ send, reason, online }), render(viewModel), dispose() }
+//      fit(), setAvailability({ send, reason, online }), render(viewModel), setDetails(node), detailsOpen,
+//      openDetails(open), dispose() }
 export const ANNOUNCE_GAP_MS = 1500;
 ```
 
@@ -1137,11 +1159,37 @@ export const ANNOUNCE_GAP_MS = 1500;
   never per keystroke. A control of the state that takes the focus is scrolled fully into view inside it. The state
   is read from its first line when its kind changes; a refresh of the same kind (the 2-second poll) leaves it where
   the person scrolled it (fix round 3, N7 f).
+- **The thread** (LIVING S1, ADR-115). A model with a `thread` is drawn as one quiet line in the state above the pill,
+  in this order: the details (`.ask-details`, closed), the sentence (`askStatus`: `thread.quiet` while the form's
+  `data-lead` is the thread's task, else `thread.named`), the step and the marks (`.ask-progress`: "2 of 4", one 6 px
+  disc per page up to `MARKS_MAX`, then "+n"; the marks are one image named "11 pages so far"; their room is kept
+  while a stage runs, so a new mark moves nothing), "Details" (`.ask-toggle`, a button with `aria-expanded` and
+  `aria-controls`), and the actions, the thread's own first, then Open, then Cancel last: one Shift+Tab from the field,
+  and on a phone the pill with its state stands on the keyboard. The details open in place above the line inside the
+  part that scrolls, never in the entity's band; the focus stays on "Details"; Escape inside the state closes them and
+  gives the focus back to "Details"; a poll's redraw leaves them open. A redraw keeps the focus on the same action, or
+  gives it to the field when that action is gone (Cancel after a cancel). Typing keeps a thread's actions. The form
+  carries `data-focus` (the thread's task), which `line.mjs` reads: while the entity's lead task (`intent.taskId`,
+  written on the form as `data-lead`) is the focus task, the line under the entity hides, since the thread says that
+  task's state. `setDetails(node)` puts the page's own part last in the details (Pocket: "Who drives this research"),
+  the same node through redraws; `detailsOpen` and `openDetails(open)` read and set the disclosure. What is said is
+  `say` (a running stage with its step), once per change.
+- **The focus task** (LIVING S1, V2-3). Each adapter keeps one: the task this page last sent (`track`, or the Send's
+  outcome) or opened (`open(task, chosen)` from the console's `loadTask`, Pocket's `openTask`), in page memory only:
+  none after a reload, and a monitor's, sleep's or another device's task never becomes it by itself. `focused()` names
+  it. While it runs it is followed (`following()`; the console's poll reads it on any page, even when it was only
+  opened, and not twice on Research); when it ends its outcome and its one action stay, with Dismiss, until it is
+  dismissed, a new question is sent or another task is opened; no timer removes it. A dismissed task comes back on the
+  console only when the person opens it again. On Pocket a page sentence (`say`) is said on the thread while it is
+  drawn, so Cancel stays; `handoff(id, { owner } | null)` (from `research_session`) puts an offer of the focus task to
+  this device on the thread with "Accept hand-off"; Pocket's poll reads the focus task first and its session with it.
 
 | Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3286-3287`) | Pocket (inside Pocket's own modules) |
 |---|---|---|
 | submit | `POST /api/web/tasks` with `{ objective, mode: 'auto', authorization?, previous?, route? }` (`ask-console.mjs` `requestBody`), mapped by `outcomeOf` / `outcomeOfError`; web access off is answered without a request; an accepted task stays on the page it was sent from, a `history` answer opens `#research` | `research_submit` with `{ objective, request }`, no kind of research (`ask-pocket.mjs` `requestBody`, `outbox.mjs` `request`), through `submitQuestion` (`research-ui.mjs`), including the outbox when the Spark is out of reach (`keeps`); any other failure by status and code (`outcomeOfError`); Pocket's own checks first (`precheck`, given to the ask box as `check`); an accepted task opens on `#research` after "Queued" is said, and the line follows it (`follow`, `track`) |
-| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1771-1789`) | `cancelTask` (`research-ui.mjs:805-809`), from the line's "Cancel research" |
+| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1771-1789`) | `cancelTask` (`research-ui.mjs`), from the line's "Cancel research" (since LIVING S1 the only one: the research view's second "Cancel research" is gone) |
+| accept hand-off | none (the console has no session ownership) | `sessionAction(id, 'accept')` (`research-ui.mjs`), from the thread's "Accept hand-off" (LIVING S1) |
+| dismiss | the adapter's own: the focus task is let go, the line cleared | the same; the line gives way to the questions that wait, or clears |
 | resume / retry | `resumeTask` (`console.js:1791-1802`) | `continueTask(id, true)` (`research-ui.mjs:800-804`): the continued task is followed |
 | updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2218-2222`) and `poll` (`:2224-2253`) | Pocket's existing poll (`research-ui.mjs:858`), unchanged: it has no view guard today and gets none; each task row it reads goes to the adapter's `follow`, which draws the followed task's line when it changes; the outbox's rows go to `outbox` |
 | attach | not built: the console's ask box has no attach; uploads stay on the Artifacts page (`#artifacts`), and the console has no "More" | absent: Pocket shows no artifacts (ADR-079 consequences) |

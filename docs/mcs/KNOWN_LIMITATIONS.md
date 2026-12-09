@@ -322,3 +322,28 @@ deficiency or hold id), the commands' plants and mutants not re-run after their 
 in ended proposals, the console's guard for a malformed skipped-revision note, Pocket's outbox end-to-end failure
 and the intermittent tests, which wait for the owner's end-to-end pass.
 
+## 11. Limits of the period note (LIVING S2b-1, 2026-12-08)
+
+When a question names a period ("this month", "recent") and no sentence of the model-written answer rests on a
+statement dated inside it, a rules note says so (`webcortex/reasoning.py` `window_note`, `reasoning.period`). Its
+words are true about the rule below, and the rule has these limits:
+
+- **The event date is the first date in the sentence.** A claim's date is its event date, else its publication
+  date, and the event date is the first date found in the claim's sentence (`claims.py`, `events[0]`). A sentence
+  that names an older date first ("Since March 2020 the team has shipped; version 5 came out on 1 December 2026")
+  counts as dated in March 2020, so a correct answer about a release inside the period can get the note and the
+  answer model then shows it as not answered. The failure is toward over-warning; nothing is hidden.
+- **"This month" is the last 31 days, not the calendar month** (`temporal.py`'s existing rule, not changed here).
+  On 8 December a claim dated 15 November counts as inside, so no note is given; the words say "the last 31 days" and
+  never name a month.
+- **The period ends on the report's own day.** A claim dated later (a planned release) is not inside it.
+- **A search engine's date counts.** A claim with no date of its own takes the date a search engine reported for one
+  of its sources; when that puts it outside, the words count it as "dated only by a search engine", not as undated.
+  When that date falls inside the period, the claim counts as inside and no note is given, although a search
+  engine's date is less reliable than the page's own (the miss direction).
+- **Dates are compared by day**, so the period's first day is exact only to the day.
+- **A long composed note is cut after whole sentences** (voice at 300 characters, Pocket at 600): the verdict note
+  comes first, then the period words, then the word-sense note; what is left out is said to be left out ("More
+  notes are left out."), and when not even the first sentence fits the short form is given instead ("this answer
+  has notes too long to give here; they are in the full report"). Every verdict note the writer can produce (at
+  most 270 characters, from its 200-character statement cap) fits on voice with that line.
