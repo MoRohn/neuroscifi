@@ -69,6 +69,9 @@ STAGES = ("train", "reload")
 SETTINGS = {"rank": 8, "alpha": 16.0, "lr": 5e-4, "batch": 16, "eval_batch": 50, "divergence_budget": 0.1,
             "steps": {"supervised": 160, "self_distillation": 160, "test_time_rl": 60, "round": 60}, "seed": 7}
 RELOAD_TOLERANCE = 1e-5
+NOTE = ("The feedback line states the generator's hidden outcome (whether the mapping had changed), which the student "
+        "cannot see; test_time_rl was run although the first measurement said nothing to distil, because it uses no "
+        "teacher, and its adapter was discarded.")
 T0 = 1_800_000_000.0           # the scratch individual's clock (the harness's own; nothing reads a real clock)
 MASKED = -1e4
 
@@ -201,7 +204,9 @@ def first_measurement(run: Run, states) -> dict:
     better = diff["reward"]["low"] > 0
     return {"without_feedback": public(without), "with_feedback": public(with_), "difference": diff,
             "teacher_better": better, "result": "teacher better: distil" if better else "nothing to distil",
-            "feedback_from": "the student's own sampled action and that episode's verified outcome"}
+            "accuracy_difference": diff["accuracy"],
+            "rule": "the teacher is better when the paired reward difference's 95 % interval lies above zero",
+            "feedback_from": "the student's own sampled action and that episode's verified outcome", "note": NOTE}
 
 
 def _batches(rng, n, steps):
@@ -383,7 +388,7 @@ def stage_train(run: Run, material: dict) -> dict:
     adapters.mkdir(exist_ok=True)
     for old in adapters.glob("*"):
         old.unlink()
-    cache = binding.HashCache(scratch / "hash-cache.json")
+    cache = binding.BaseHashes()
     hashed = time.monotonic()
     base_sha = binding.base_sha256(run.model_dir, cache)
     out = {"stage": "train", "settings": SETTINGS, "material": {k: material[k] for k in ("generator", "seed", "window")},
@@ -563,7 +568,7 @@ def stage_reload(run: Run) -> dict:
     material = json.loads((scratch / "material.json").read_text())
     probe = material["probe"]
     adapters = scratch / "adapters"
-    cache = binding.HashCache(scratch / "hash-cache.json")
+    cache = binding.BaseHashes()
     out = {"stage": "reload", "load_seconds": round(run.load_seconds, 3), "checks": {}}
     checks = out["checks"]
     base_now = run.all_logits(probe).cpu()
@@ -575,14 +580,13 @@ def stage_reload(run: Run) -> dict:
     now = T0 + 1000
 
     def selected():
-        path = binding.select(db, adapters, run.model_dir, cache)
-        if path is None:
+        chosen = binding.select(db, adapters, run.model_dir, cache)
+        if chosen is None:
             return None, None
-        lora.load(run.model, path)
+        lora.load(run.model, chosen.data)                 # the bytes select() hashed and checked
         logits = run.all_logits(probe).cpu()
         lora.detach(run.model)
-        sha = cache.sha256(path)
-        return path.name, _max_diff(logits, json.loads((scratch / f"logits-{sha}.json").read_text()))
+        return chosen.name, _max_diff(logits, json.loads((scratch / f"logits-{chosen.sha256}.json").read_text()))
 
     name, diff = selected()
     checks["selected_first"] = {"active": by_id.get(record.active(db)), "file": name,
@@ -621,9 +625,9 @@ def stage_reload(run: Run) -> dict:
     name, diff = selected()
     checks["selected_again"] = {"file": name, "reload_max_diff": diff}
     record.rollback(db, bound["supervised"]["id"], now + 2, harness=record.HARNESS_OWNER)
-    path = binding.select(db, adapters, run.model_dir, cache)
+    chosen = binding.select(db, adapters, run.model_dir, cache)
     after = run.all_logits(probe).cpu()          # the model after every adapter above was loaded and detached
-    checks["rollback"] = {"selected": None if path is None else path.name, "active": record.active(db),
+    checks["rollback"] = {"selected": None if chosen is None else chosen.name, "active": record.active(db),
                           "max_diff_to_base_this_process": _max_diff(after, base_now),
                           "max_diff_to_base_train_process": _max_diff(
                               after, json.loads((scratch / "logits-base.json").read_text()))}

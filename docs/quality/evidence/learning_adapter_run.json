@@ -7,11 +7,11 @@
   "seconds": 0.293
  },
  "memory_limit": "10g",
- "model": "~/.local/share/neuroscifi/models/qwen3-reranker-0.6b",
+ "model": "<models>/qwen3-reranker-0.6b",
  "network": "none",
  "stages": {
   "reload": {
-   "command": "docker run --rm --pull=never --name nsf-learning-adapter-reload-9e7a01cc --network none --memory 10g --memory-swap 10g --user 1000:1000 --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/src:/repo/src:ro -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/tests:/repo/tests:ro -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/pyproject.toml:/repo/pyproject.toml:ro -v ~/.local/share/neuroscifi/models/qwen3-reranker-0.6b:/model:ro -v /tmp/claude-1000/nsf-learning-adapter:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage reload --model /model --scratch /scratch --max-seconds 480",
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-reload-9e7a01cc --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ./src:/repo/src:ro -v ./tests:/repo/tests:ro -v ./pyproject.toml:/repo/pyproject.toml:ro -v <models>/qwen3-reranker-0.6b:/model:ro -v <scratch>:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage reload --model /model --scratch /scratch --max-seconds 480",
    "record": {
     "checks": {
      "base_logits_across_processes_max_diff": 0.0,
@@ -117,7 +117,7 @@
    ]
   },
   "tests": {
-   "command": "docker run --rm --pull=never --name nsf-learning-adapter-tests-06bd955d --network none --memory 10g --memory-swap 10g --user 1000:1000 --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/src:/repo/src:ro -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/tests:/repo/tests:ro -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/pyproject.toml:/repo/pyproject.toml:ro -v ~/.local/share/neuroscifi/models/qwen3-reranker-0.6b:/model:ro -v /tmp/claude-1000/nsf-learning-adapter:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m pytest -q -p no:cacheprovider --basetemp=/tmp/pt tests/learning/test_learning_adapter_container.py",
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-tests-06bd955d --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ./src:/repo/src:ro -v ./tests:/repo/tests:ro -v ./pyproject.toml:/repo/pyproject.toml:ro -v <models>/qwen3-reranker-0.6b:/model:ro -v <scratch>:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m pytest -q -p no:cacheprovider --basetemp=/tmp/pt tests/learning/test_learning_adapter_container.py",
    "returncode": 0,
    "seconds": 34.84,
    "stopped": null,
@@ -127,7 +127,7 @@
    ]
   },
   "train": {
-   "command": "docker run --rm --pull=never --name nsf-learning-adapter-train-506ec15e --network none --memory 10g --memory-swap 10g --user 1000:1000 --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/src:/repo/src:ro -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/tests:/repo/tests:ro -v ~/neuroscifi/.claude/worktrees/agent-aa672af95c78be785/pyproject.toml:/repo/pyproject.toml:ro -v ~/.local/share/neuroscifi/models/qwen3-reranker-0.6b:/model:ro -v /tmp/claude-1000/nsf-learning-adapter:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage train --model /model --scratch /scratch --max-seconds 480 --material /scratch/material.json",
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-train-506ec15e --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ./src:/repo/src:ro -v ./tests:/repo/tests:ro -v ./pyproject.toml:/repo/pyproject.toml:ro -v <models>/qwen3-reranker-0.6b:/model:ro -v <scratch>:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage train --model /model --scratch /scratch --max-seconds 480 --material /scratch/material.json",
    "record": {
     "always_defer_reward": {
      "high": -0.0543915795574305,
@@ -215,6 +215,12 @@
       "owner_adoption": "refused: an adapter candidate is tried in the practice harness only; you cannot adopt it here"
      },
      "first_measurement": {
+      "accuracy_difference": {
+       "high": 0.07446888248332287,
+       "low": 0.005531117516677127,
+       "n": 400,
+       "value": 0.04
+      },
       "difference": {
        "accuracy": {
         "high": 0.07446888248332287,
@@ -230,7 +236,9 @@
        }
       },
       "feedback_from": "the student's own sampled action and that episode's verified outcome",
+      "note": "The feedback line states the generator's hidden outcome (whether the mapping had changed), which the student cannot see; test_time_rl was run although the first measurement said nothing to distil, because it uses no teacher, and its adapter was discarded.",
       "result": "nothing to distil",
+      "rule": "the teacher is better when the paired reward difference's 95 % interval lies above zero",
       "teacher_better": false,
       "with_feedback": {
        "accuracy": {

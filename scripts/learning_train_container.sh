@@ -6,7 +6,7 @@
 #   scripts/learning_train_container.sh                       run every stage, write docs/quality/evidence/learning_adapter_run.json
 #   scripts/learning_train_container.sh --stages train,reload  some stages only
 #   scripts/learning_train_container.sh --cpu                  no GPU
-#   scripts/learning_train_container.sh stop                   ask the running stage to stop (it stops before its next step)
+#   scripts/learning_train_container.sh stop --scratch DIR     ask the running stage to stop (DIR: the scratch folder the run printed)
 #
 # Everything is in src/neuroscifi/learning/adapter/runner.py; this only starts it with the repository's Python.
 set -euo pipefail

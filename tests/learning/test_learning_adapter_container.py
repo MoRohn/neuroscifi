@@ -79,7 +79,7 @@ def test_learning_container_training_changes_the_weights_and_a_saved_adapter_rel
     (tmp_path / "after.json").write_text(json.dumps(after.cpu().double().tolist()))
     script = ("import json, sys\nfrom pathlib import Path\nfrom neuroscifi.learning.adapter import lora, train\n"
               "here = Path(sys.argv[1])\nrun = train.Run(Path(sys.argv[2]), here, 300)\n"
-              "lora.load(run.model, here / 'a.safetensors')\n"
+              "lora.load(run.model, (here / 'a.safetensors').read_bytes())\n"
               "now = run.all_logits(json.loads((here / 'states.json').read_text())).cpu().double()\n"
               "print(train._max_diff(now, json.loads((here / 'after.json').read_text())))\n")
     done = subprocess.run([sys.executable, "-c", script, str(tmp_path), str(MODEL)], capture_output=True, text=True,
@@ -97,7 +97,7 @@ def test_learning_container_a_file_for_another_model_shape_is_refused(clean, tmp
     save_file({"model.layers.0.self_attn.q_proj.A": torch.zeros(8, 4)}, str(path),
               metadata={"rank": "8", "alpha": "16.0", "targets": "q_proj,v_proj"})
     with pytest.raises(ValueError, match="do not fit this model"):
-        lora.load(clean.model, path)
+        lora.load(clean.model, path.read_bytes())
     assert not lora.adapted(clean.model)
 
 

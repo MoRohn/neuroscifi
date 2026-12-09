@@ -14,8 +14,9 @@ logits equal the base logits exactly, not within a tolerance). disabled() turns 
 without removing it: self-distillation's anchor, the initial model, is read that way.
 
 save() writes A and B alone (safetensors, a few MB) with metadata strings: the base model's sha256, rank, alpha,
-targets, the template's digest, the trained form. load() reads such a file into a base model, with the shapes and
-scale it records. The file's sha256 binds it in the individual's database (binding.py).
+targets, the template's digest, the trained form. load() takes such a file's BYTES (binding.select reads them once,
+hashes them and hands them on), so what is loaded is what was checked; it puts them into a base model with the
+shapes and scale they record. The file's sha256 binds it in the individual's database (binding.py).
 
 load_base() reads the base model from its folder without writing to it (local files only), copying every tensor out
 of the file mapping before it is moved to the device (deploy/memory/server.py measured about 5 MB/s otherwise on the
@@ -159,13 +160,17 @@ def save(model, path: Path, metadata: dict) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def load(model, path: Path) -> dict:
-    """Attach an adapter to `model` with the shapes `path` records and load its matrices; returns its metadata."""
-    from safetensors import safe_open
+def load(model, data: bytes) -> dict:
+    """Attach an adapter to `model` with the shapes the adapter file's bytes `data` record and load its matrices from
+    those same bytes; returns its metadata."""
+    from safetensors.torch import load as from_bytes
+
+    from .binding import parse_header
     torch = torch_module()
-    with safe_open(str(path), framework="pt") as f:
-        meta = dict(f.metadata() or {})
-        tensors = {k: f.get_tensor(k) for k in f.keys()}
+    if not isinstance(data, bytes):
+        raise TypeError("load takes the adapter file's bytes (binding.select), not a path")
+    meta = dict(parse_header(data).get("__metadata__") or {})
+    tensors = from_bytes(data)
     attach(model, rank=int(meta["rank"]), alpha=float(meta["alpha"]), targets=tuple(meta["targets"].split(",")))
     found = dict(modules(model))
     if {f"{n}.{p}" for n in found for p in ("A", "B")} != set(tensors):
