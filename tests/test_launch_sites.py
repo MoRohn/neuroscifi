@@ -204,6 +204,10 @@ SITES = {
     ("neuroscifi.nervous.levels.input_wlr:_run", "process"):
         (1, "request", "one keyboard-injector run for one granted input operation (live_session grant, focus checked first), "
                        "argv list, no shell, bounded by TIMEOUT; never run by a test"),
+    ("neuroscifi.nervous.levels.mobile:_run", "process"):
+        (1, "request", "one adb command for one granted phone operation or read (configured adb path, loopback "
+                       "serial, server on 127.0.0.1, mDNS and USB off, never -a), argv list, no shell, nothing on "
+                       "stdin, bounded by its timeout; tests inject a fake runner"),
     ("neuroscifi.nervous.levels.structure_web:Session.run", "loop"):
         (1, "request", "waiting for one browser call while asking the task's stop; past its timeout plus GRACE, or on "
                        "a stop, it kills the browser tree and ends"),

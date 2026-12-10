@@ -1,0 +1,487 @@
+{
+ "a11y_tree": {
+  "resourceId": "",
+  "className": "android.widget.FrameLayout",
+  "packageName": "com.android.permissioncontroller",
+  "text": "",
+  "contentDescription": "",
+  "hint": "",
+  "stateDescription": "",
+  "tooltipText": "",
+  "paneTitle": "",
+  "error": "",
+  "boundsInScreen": {
+   "left": 18,
+   "top": 379,
+   "right": 701,
+   "bottom": 926
+  },
+  "boundsInParent": {
+   "left": 0,
+   "top": 0,
+   "right": 683,
+   "bottom": 547
+  },
+  "isClickable": false,
+  "isLongClickable": false,
+  "isContextClickable": false,
+  "isFocusable": false,
+  "isFocused": false,
+  "isAccessibilityFocused": false,
+  "isSelected": false,
+  "isCheckable": false,
+  "isChecked": false,
+  "isEnabled": true,
+  "isVisibleToUser": true,
+  "isEditable": false,
+  "isPassword": false,
+  "isShowingHintText": false,
+  "isScrollable": false,
+  "isDismissable": false,
+  "isMultiLine": false,
+  "isImportantForAccessibility": true,
+  "isScreenReaderFocusable": false,
+  "isHeading": false,
+  "isTextSelectable": false,
+  "inputType": 0,
+  "liveRegion": 0,
+  "windowId": 386,
+  "drawingOrder": 0,
+  "maxTextLength": -1,
+  "movementGranularities": 0,
+  "childCount": 1,
+  "actionCount": 4,
+  "actionList": [
+   {
+    "id": 4,
+    "label": "",
+    "name": "SELECT"
+   },
+   {
+    "id": 8,
+    "label": "",
+    "name": "CLEAR_SELECTION"
+   },
+   {
+    "id": 64,
+    "label": "",
+    "name": "UNKNOWN_64"
+   },
+   {
+    "id": 16908342,
+    "label": "",
+    "name": "UNKNOWN_16908342"
+   }
+  ],
+  "children": [
+   {
+    "resourceId": "",
+    "className": "android.widget.ScrollView",
+    "packageName": "com.android.permissioncontroller",
+    "text": "",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 18,
+     "top": 379,
+     "right": 701,
+     "bottom": 926
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 683,
+     "bottom": 547
+    },
+    "isClickable": false,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 386,
+    "drawingOrder": 1,
+    "maxTextLength": -1,
+    "movementGranularities": 0,
+    "childCount": 3,
+    "actionCount": 5,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": [
+     {
+      "resourceId": "com.android.permissioncontroller:id/permission_message",
+      "className": "android.widget.TextView",
+      "packageName": "com.android.permissioncontroller",
+      "text": "Allow Contacts to send you notifications?",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 88,
+       "top": 526,
+       "right": 631,
+       "bottom": 639
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 543,
+       "bottom": 113
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": true,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": true,
+      "isTextSelectable": false,
+      "textSelectionStart": -1,
+      "textSelectionEnd": -1,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 386,
+      "drawingOrder": 1,
+      "maxTextLength": -1,
+      "movementGranularities": 31,
+      "childCount": 0,
+      "actionCount": 7,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "com.android.permissioncontroller:id/permission_allow_button",
+      "className": "android.widget.Button",
+      "packageName": "com.android.permissioncontroller",
+      "text": "ALLOW",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 88,
+       "top": 681,
+       "right": 631,
+       "bottom": 765
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 543,
+       "bottom": 84
+      },
+      "isClickable": true,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": true,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": true,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "textSelectionStart": -1,
+      "textSelectionEnd": -1,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 386,
+      "drawingOrder": 7,
+      "maxTextLength": -1,
+      "movementGranularities": 31,
+      "childCount": 0,
+      "actionCount": 9,
+      "actionList": [
+       {
+        "id": 1,
+        "label": "",
+        "name": "FOCUS"
+       },
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 16,
+        "label": "",
+        "name": "CLICK"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "com.android.permissioncontroller:id/permission_deny_button",
+      "className": "android.widget.Button",
+      "packageName": "com.android.permissioncontroller",
+      "text": "DON’T ALLOW",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 88,
+       "top": 779,
+       "right": 631,
+       "bottom": 863
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 543,
+       "bottom": 84
+      },
+      "isClickable": true,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": true,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": true,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "textSelectionStart": -1,
+      "textSelectionEnd": -1,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 386,
+      "drawingOrder": 12,
+      "maxTextLength": -1,
+      "movementGranularities": 31,
+      "childCount": 0,
+      "actionCount": 9,
+      "actionList": [
+       {
+        "id": 1,
+        "label": "",
+        "name": "FOCUS"
+       },
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 16,
+        "label": "",
+        "name": "CLICK"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "phone_state": {
+  "currentApp": "Permission controller",
+  "packageName": "com.android.permissioncontroller",
+  "activityName": "",
+  "keyboardVisible": false,
+  "isEditable": false,
+  "focusedElement": {
+   "resourceId": ""
+  }
+ },
+ "device_context": {
+  "screen_bounds": {
+   "width": 720,
+   "height": 1348
+  },
+  "filtering_params": {
+   "min_element_size": 5,
+   "overlay_offset": 0
+  },
+  "display_metrics": {
+   "density": 1.75,
+   "densityDpi": 280,
+   "scaledDensity": 1.75,
+   "widthPixels": 720,
+   "heightPixels": 1264
+  }
+ }
+}

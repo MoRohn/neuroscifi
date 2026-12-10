@@ -52,7 +52,7 @@ SALIENT_ROLES = ("alert", "alertdialog", "dialog", "status", "textbox", "searchb
 # `authority.classify` reads to tell a reversible click from one that submits or leaves (AMENDMENTS A9; lane N4)
 FACT_KEYS = {"web": ("url", "title", "status", "controls"), "terminal": ("exit_status", "cwd"), "files": ("files",),
              "service": ("server", "tool", "result"), "desktop": ("application", "window"),
-             "mobile": ("package", "activity")}
+             "mobile": ("package", "activity", "screen")}     # screen: [w, h] in pixels (lane N4m)
 TERMINAL_PATHS = ("stdout", "stderr", "status")
 CHANGE_KINDS = ("entity", "fact", "text")
 CHANGE_OPS = ("added", "removed", "changed")

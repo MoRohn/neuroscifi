@@ -66,6 +66,8 @@ def test_each_module_imports_only_what_its_row_allows(relative):
     if relative == "levels/__init__.py":     # providers() imports each registered module by a literal (AMENDMENTS C1)
         from neuroscifi.nervous import levels
         product -= {f"neuroscifi.nervous.{m}" for m in levels.PROVIDER_MODULES}
+        if any(m.startswith("organs.") for m in levels.PROVIDER_MODULES):
+            product -= {"neuroscifi.nervous.organs"}   # `from ..organs import name` reads as the package (N4m)
     assert product <= ALLOWED[relative], product - ALLOWED[relative]
     assert other <= set(sys.stdlib_module_names) | THIRD_PARTY.get(relative, set()) | {"__future__"}, other
     assert not any(m.split(".")[1] in FORBIDDEN for m in product if m.count(".") >= 1)

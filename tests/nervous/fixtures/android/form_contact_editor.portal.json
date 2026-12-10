@@ -1,0 +1,2631 @@
+{
+ "a11y_tree": {
+  "resourceId": "",
+  "className": "android.widget.FrameLayout",
+  "packageName": "com.android.contacts",
+  "text": "",
+  "contentDescription": "",
+  "hint": "",
+  "stateDescription": "",
+  "tooltipText": "",
+  "paneTitle": "",
+  "error": "",
+  "boundsInScreen": {
+   "left": 0,
+   "top": 0,
+   "right": 720,
+   "bottom": 1348
+  },
+  "boundsInParent": {
+   "left": 0,
+   "top": 0,
+   "right": 720,
+   "bottom": 1348
+  },
+  "isClickable": false,
+  "isLongClickable": false,
+  "isContextClickable": false,
+  "isFocusable": false,
+  "isFocused": false,
+  "isAccessibilityFocused": false,
+  "isSelected": false,
+  "isCheckable": false,
+  "isChecked": false,
+  "isEnabled": true,
+  "isVisibleToUser": true,
+  "isEditable": false,
+  "isPassword": false,
+  "isShowingHintText": false,
+  "isScrollable": false,
+  "isDismissable": false,
+  "isMultiLine": false,
+  "isImportantForAccessibility": true,
+  "isScreenReaderFocusable": false,
+  "isHeading": false,
+  "isTextSelectable": false,
+  "inputType": 0,
+  "liveRegion": 0,
+  "windowId": 383,
+  "drawingOrder": 0,
+  "maxTextLength": -1,
+  "movementGranularities": 0,
+  "childCount": 4,
+  "actionCount": 4,
+  "actionList": [
+   {
+    "id": 4,
+    "label": "",
+    "name": "SELECT"
+   },
+   {
+    "id": 8,
+    "label": "",
+    "name": "CLEAR_SELECTION"
+   },
+   {
+    "id": 64,
+    "label": "",
+    "name": "UNKNOWN_64"
+   },
+   {
+    "id": 16908342,
+    "label": "",
+    "name": "UNKNOWN_16908342"
+   }
+  ],
+  "children": [
+   {
+    "resourceId": "",
+    "className": "android.widget.ImageButton",
+    "packageName": "com.android.contacts",
+    "text": "",
+    "contentDescription": "Cancel",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "Cancel",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 0,
+     "top": 42,
+     "right": 98,
+     "bottom": 140
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 98,
+     "bottom": 98
+    },
+    "isClickable": true,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 383,
+    "drawingOrder": 3,
+    "maxTextLength": -1,
+    "movementGranularities": 11,
+    "childCount": 0,
+    "actionCount": 10,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 16,
+      "label": "",
+      "name": "CLICK"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     },
+     {
+      "id": 16908356,
+      "label": "",
+      "name": "UNKNOWN_16908356"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "",
+    "className": "android.widget.TextView",
+    "packageName": "com.android.contacts",
+    "text": "Create new contact",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 126,
+     "top": 67,
+     "right": 430,
+     "bottom": 114
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 304,
+     "bottom": 47
+    },
+    "isClickable": false,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": false,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "textSelectionStart": -1,
+    "textSelectionEnd": -1,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 383,
+    "drawingOrder": 2,
+    "maxTextLength": -1,
+    "movementGranularities": 31,
+    "childCount": 0,
+    "actionCount": 7,
+    "actionList": [
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "com.android.contacts:id/editor_menu_save_button",
+    "className": "android.widget.Button",
+    "packageName": "com.android.contacts",
+    "text": "SAVE",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 608,
+     "top": 43,
+     "right": 720,
+     "bottom": 138
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 112,
+     "bottom": 95
+    },
+    "isClickable": true,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": true,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "textSelectionStart": -1,
+    "textSelectionEnd": -1,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 383,
+    "drawingOrder": 4,
+    "maxTextLength": -1,
+    "movementGranularities": 31,
+    "childCount": 0,
+    "actionCount": 9,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 16,
+      "label": "",
+      "name": "CLICK"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "com.android.contacts:id/contact_editor_scroller",
+    "className": "android.widget.ScrollView",
+    "packageName": "com.android.contacts",
+    "text": "",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 0,
+     "top": 140,
+     "right": 720,
+     "bottom": 1264
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 11,
+     "right": 720,
+     "bottom": 1135
+    },
+    "isClickable": false,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": true,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 383,
+    "drawingOrder": 1,
+    "maxTextLength": -1,
+    "movementGranularities": 0,
+    "childCount": 10,
+    "actionCount": 9,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 4096,
+      "label": "",
+      "name": "SCROLL_FORWARD"
+     },
+     {
+      "id": 8192,
+      "label": "",
+      "name": "SCROLL_BACKWARD"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     },
+     {
+      "id": 16908344,
+      "label": "",
+      "name": "UNKNOWN_16908344"
+     },
+     {
+      "id": 16908346,
+      "label": "",
+      "name": "UNKNOWN_16908346"
+     }
+    ],
+    "children": [
+     {
+      "resourceId": "com.android.contacts:id/photo_touch_intercept_overlay",
+      "className": "android.view.View",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "Add contact photo",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 0,
+       "top": 140,
+       "right": 720,
+       "bottom": 496
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 720,
+       "bottom": 367
+      },
+      "isClickable": true,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": true,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 1,
+      "maxTextLength": -1,
+      "movementGranularities": 11,
+      "childCount": 0,
+      "actionCount": 9,
+      "actionList": [
+       {
+        "id": 1,
+        "label": "",
+        "name": "FOCUS"
+       },
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 16,
+        "label": "",
+        "name": "CLICK"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "",
+      "className": "android.view.View",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 0,
+       "top": 496,
+       "right": 0,
+       "bottom": 496
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 0,
+       "bottom": 0
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": true,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": false,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 2,
+      "maxTextLength": -1,
+      "movementGranularities": 0,
+      "childCount": 0,
+      "actionCount": 5,
+      "actionList": [
+       {
+        "id": 1,
+        "label": "",
+        "name": "FOCUS"
+       },
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "com.android.contacts:id/account_header_container",
+      "className": "android.widget.LinearLayout",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "Saving to\nDevice",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 0,
+       "top": 496,
+       "right": 720,
+       "bottom": 591
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 720,
+       "bottom": 95
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 3,
+      "maxTextLength": -1,
+      "movementGranularities": 11,
+      "childCount": 2,
+      "actionCount": 7,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": [
+       {
+        "resourceId": "com.android.contacts:id/account_type",
+        "className": "android.widget.TextView",
+        "packageName": "com.android.contacts",
+        "text": "Saving to",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 126,
+         "top": 505,
+         "right": 720,
+         "bottom": 543
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 594,
+         "bottom": 38
+        },
+        "isClickable": false,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": false,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 1,
+        "maxTextLength": -1,
+        "movementGranularities": 31,
+        "childCount": 0,
+        "actionCount": 7,
+        "actionList": [
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 131072,
+          "label": "",
+          "name": "UNKNOWN_131072"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": []
+       },
+       {
+        "resourceId": "com.android.contacts:id/account_name",
+        "className": "android.widget.TextView",
+        "packageName": "com.android.contacts",
+        "text": "Device",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 126,
+         "top": 543,
+         "right": 720,
+         "bottom": 577
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 594,
+         "bottom": 34
+        },
+        "isClickable": false,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": false,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 2,
+        "maxTextLength": -1,
+        "movementGranularities": 31,
+        "childCount": 0,
+        "actionCount": 7,
+        "actionList": [
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 131072,
+          "label": "",
+          "name": "UNKNOWN_131072"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
+      "resourceId": "com.android.contacts:id/kind_icon",
+      "className": "android.widget.ImageView",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "Name",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 28,
+       "top": 616,
+       "right": 70,
+       "bottom": 658
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 42,
+       "bottom": 42
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 4,
+      "maxTextLength": -1,
+      "movementGranularities": 11,
+      "childCount": 0,
+      "actionCount": 7,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "",
+      "className": "android.widget.LinearLayout",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 119,
+       "top": 591,
+       "right": 720,
+       "bottom": 784
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 601,
+       "bottom": 193
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 5,
+      "maxTextLength": -1,
+      "movementGranularities": 0,
+      "childCount": 3,
+      "actionCount": 4,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": [
+       {
+        "resourceId": "",
+        "className": "android.widget.EditText",
+        "packageName": "com.android.contacts",
+        "text": "First name",
+        "contentDescription": "",
+        "hint": "First name",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 119,
+         "top": 591,
+         "right": 622,
+         "bottom": 686
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 503,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": true,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": true,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": true,
+        "isPassword": false,
+        "isShowingHintText": true,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 8289,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 4,
+        "maxTextLength": 5000,
+        "movementGranularities": 0,
+        "childCount": 0,
+        "actionCount": 9,
+        "actionList": [
+         {
+          "id": 2,
+          "label": "",
+          "name": "CLEAR_FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 32,
+          "label": "",
+          "name": "LONG_CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 2097152,
+          "label": "",
+          "name": "SET_TEXT"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         },
+         {
+          "id": 16908372,
+          "label": "Enter",
+          "name": "UNKNOWN_16908372"
+         }
+        ],
+        "children": []
+       },
+       {
+        "resourceId": "",
+        "className": "android.widget.EditText",
+        "packageName": "com.android.contacts",
+        "text": "Last name",
+        "contentDescription": "",
+        "hint": "Last name",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 119,
+         "top": 686,
+         "right": 622,
+         "bottom": 781
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 503,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": true,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": true,
+        "isPassword": false,
+        "isShowingHintText": true,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 8289,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 6,
+        "maxTextLength": 5000,
+        "movementGranularities": 0,
+        "childCount": 0,
+        "actionCount": 8,
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 32,
+          "label": "",
+          "name": "LONG_CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 2097152,
+          "label": "",
+          "name": "SET_TEXT"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": []
+       },
+       {
+        "resourceId": "com.android.contacts:id/expansion_view_container",
+        "className": "android.widget.FrameLayout",
+        "packageName": "com.android.contacts",
+        "text": "",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 622,
+         "top": 591,
+         "right": 720,
+         "bottom": 686
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 98,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 8,
+        "maxTextLength": -1,
+        "movementGranularities": 0,
+        "childCount": 1,
+        "actionCount": 6,
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": [
+         {
+          "resourceId": "com.android.contacts:id/expansion_view",
+          "className": "android.widget.ImageView",
+          "packageName": "com.android.contacts",
+          "text": "",
+          "contentDescription": "Show more name fields",
+          "hint": "",
+          "stateDescription": "",
+          "tooltipText": "",
+          "paneTitle": "",
+          "error": "",
+          "boundsInScreen": {
+           "left": 622,
+           "top": 591,
+           "right": 720,
+           "bottom": 686
+          },
+          "boundsInParent": {
+           "left": 0,
+           "top": 0,
+           "right": 98,
+           "bottom": 95
+          },
+          "isClickable": false,
+          "isLongClickable": false,
+          "isContextClickable": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isAccessibilityFocused": false,
+          "isSelected": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": true,
+          "isVisibleToUser": true,
+          "isEditable": false,
+          "isPassword": false,
+          "isShowingHintText": false,
+          "isScrollable": false,
+          "isDismissable": false,
+          "isMultiLine": false,
+          "isImportantForAccessibility": true,
+          "isScreenReaderFocusable": false,
+          "isHeading": false,
+          "isTextSelectable": false,
+          "inputType": 0,
+          "liveRegion": 0,
+          "windowId": 383,
+          "drawingOrder": 1,
+          "maxTextLength": -1,
+          "movementGranularities": 11,
+          "childCount": 0,
+          "actionCount": 7,
+          "actionList": [
+           {
+            "id": 4,
+            "label": "",
+            "name": "SELECT"
+           },
+           {
+            "id": 8,
+            "label": "",
+            "name": "CLEAR_SELECTION"
+           },
+           {
+            "id": 64,
+            "label": "",
+            "name": "UNKNOWN_64"
+           },
+           {
+            "id": 256,
+            "label": "",
+            "name": "UNKNOWN_256"
+           },
+           {
+            "id": 512,
+            "label": "",
+            "name": "UNKNOWN_512"
+           },
+           {
+            "id": 131072,
+            "label": "",
+            "name": "UNKNOWN_131072"
+           },
+           {
+            "id": 16908342,
+            "label": "",
+            "name": "UNKNOWN_16908342"
+           }
+          ],
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "resourceId": "com.android.contacts:id/kind_icon",
+      "className": "android.widget.ImageView",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "Phone",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 28,
+       "top": 809,
+       "right": 70,
+       "bottom": 851
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 42,
+       "bottom": 42
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 11,
+      "maxTextLength": -1,
+      "movementGranularities": 11,
+      "childCount": 0,
+      "actionCount": 7,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "",
+      "className": "android.widget.LinearLayout",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 119,
+       "top": 784,
+       "right": 622,
+       "bottom": 974
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 503,
+       "bottom": 190
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 12,
+      "maxTextLength": -1,
+      "movementGranularities": 0,
+      "childCount": 2,
+      "actionCount": 4,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": [
+       {
+        "resourceId": "",
+        "className": "android.widget.EditText",
+        "packageName": "com.android.contacts",
+        "text": "Phone",
+        "contentDescription": "",
+        "hint": "Phone",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 119,
+         "top": 784,
+         "right": 622,
+         "bottom": 879
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 503,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": true,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": true,
+        "isPassword": false,
+        "isShowingHintText": true,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 3,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 1,
+        "maxTextLength": 5000,
+        "movementGranularities": 0,
+        "childCount": 0,
+        "actionCount": 8,
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 32,
+          "label": "",
+          "name": "LONG_CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 2097152,
+          "label": "",
+          "name": "SET_TEXT"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": []
+       },
+       {
+        "resourceId": "",
+        "className": "android.widget.Spinner",
+        "packageName": "com.android.contacts",
+        "text": "",
+        "contentDescription": "Phone",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 119,
+         "top": 879,
+         "right": 396,
+         "bottom": 974
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 277,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": true,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": true,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 2,
+        "maxTextLength": -1,
+        "movementGranularities": 11,
+        "childCount": 1,
+        "actionCount": 10,
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 32,
+          "label": "",
+          "name": "LONG_CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 131072,
+          "label": "",
+          "name": "UNKNOWN_131072"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": [
+         {
+          "resourceId": "android:id/text1",
+          "className": "android.widget.TextView",
+          "packageName": "com.android.contacts",
+          "text": "Mobile",
+          "contentDescription": "",
+          "hint": "",
+          "stateDescription": "",
+          "tooltipText": "",
+          "paneTitle": "",
+          "error": "",
+          "boundsInScreen": {
+           "left": 126,
+           "top": 879,
+           "right": 211,
+           "bottom": 974
+          },
+          "boundsInParent": {
+           "left": 0,
+           "top": 0,
+           "right": 85,
+           "bottom": 95
+          },
+          "isClickable": false,
+          "isLongClickable": false,
+          "isContextClickable": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isAccessibilityFocused": false,
+          "isSelected": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": true,
+          "isVisibleToUser": true,
+          "isEditable": false,
+          "isPassword": false,
+          "isShowingHintText": false,
+          "isScrollable": false,
+          "isDismissable": false,
+          "isMultiLine": true,
+          "isImportantForAccessibility": true,
+          "isScreenReaderFocusable": false,
+          "isHeading": false,
+          "isTextSelectable": false,
+          "textSelectionStart": -1,
+          "textSelectionEnd": -1,
+          "inputType": 0,
+          "liveRegion": 0,
+          "windowId": 383,
+          "drawingOrder": 1,
+          "maxTextLength": -1,
+          "movementGranularities": 31,
+          "childCount": 0,
+          "actionCount": 7,
+          "actionList": [
+           {
+            "id": 4,
+            "label": "",
+            "name": "SELECT"
+           },
+           {
+            "id": 8,
+            "label": "",
+            "name": "CLEAR_SELECTION"
+           },
+           {
+            "id": 64,
+            "label": "",
+            "name": "UNKNOWN_64"
+           },
+           {
+            "id": 256,
+            "label": "",
+            "name": "UNKNOWN_256"
+           },
+           {
+            "id": 512,
+            "label": "",
+            "name": "UNKNOWN_512"
+           },
+           {
+            "id": 131072,
+            "label": "",
+            "name": "UNKNOWN_131072"
+           },
+           {
+            "id": 16908342,
+            "label": "",
+            "name": "UNKNOWN_16908342"
+           }
+          ],
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "resourceId": "com.android.contacts:id/kind_icon",
+      "className": "android.widget.ImageView",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "Email",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 28,
+       "top": 1002,
+       "right": 70,
+       "bottom": 1044
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 42,
+       "bottom": 42
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 14,
+      "maxTextLength": -1,
+      "movementGranularities": 11,
+      "childCount": 0,
+      "actionCount": 7,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 131072,
+        "label": "",
+        "name": "UNKNOWN_131072"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": []
+     },
+     {
+      "resourceId": "",
+      "className": "android.widget.LinearLayout",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 119,
+       "top": 977,
+       "right": 622,
+       "bottom": 1167
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 503,
+       "bottom": 190
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 15,
+      "maxTextLength": -1,
+      "movementGranularities": 0,
+      "childCount": 2,
+      "actionCount": 4,
+      "actionList": [
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": [
+       {
+        "resourceId": "",
+        "className": "android.widget.EditText",
+        "packageName": "com.android.contacts",
+        "text": "Email",
+        "contentDescription": "",
+        "hint": "Email",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 119,
+         "top": 977,
+         "right": 622,
+         "bottom": 1072
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 503,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": true,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": true,
+        "isPassword": false,
+        "isShowingHintText": true,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 33,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 1,
+        "maxTextLength": 5000,
+        "movementGranularities": 0,
+        "childCount": 0,
+        "actionCount": 8,
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 32,
+          "label": "",
+          "name": "LONG_CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 2097152,
+          "label": "",
+          "name": "SET_TEXT"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": []
+       },
+       {
+        "resourceId": "",
+        "className": "android.widget.Spinner",
+        "packageName": "com.android.contacts",
+        "text": "",
+        "contentDescription": "Email",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 119,
+         "top": 1072,
+         "right": 307,
+         "bottom": 1167
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 188,
+         "bottom": 95
+        },
+        "isClickable": true,
+        "isLongClickable": true,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": true,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 2,
+        "maxTextLength": -1,
+        "movementGranularities": 11,
+        "childCount": 1,
+        "actionCount": 10,
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 32,
+          "label": "",
+          "name": "LONG_CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 131072,
+          "label": "",
+          "name": "UNKNOWN_131072"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": [
+         {
+          "resourceId": "android:id/text1",
+          "className": "android.widget.TextView",
+          "packageName": "com.android.contacts",
+          "text": "Home",
+          "contentDescription": "",
+          "hint": "",
+          "stateDescription": "",
+          "tooltipText": "",
+          "paneTitle": "",
+          "error": "",
+          "boundsInScreen": {
+           "left": 126,
+           "top": 1072,
+           "right": 202,
+           "bottom": 1167
+          },
+          "boundsInParent": {
+           "left": 0,
+           "top": 0,
+           "right": 76,
+           "bottom": 95
+          },
+          "isClickable": false,
+          "isLongClickable": false,
+          "isContextClickable": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isAccessibilityFocused": false,
+          "isSelected": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": true,
+          "isVisibleToUser": true,
+          "isEditable": false,
+          "isPassword": false,
+          "isShowingHintText": false,
+          "isScrollable": false,
+          "isDismissable": false,
+          "isMultiLine": true,
+          "isImportantForAccessibility": true,
+          "isScreenReaderFocusable": false,
+          "isHeading": false,
+          "isTextSelectable": false,
+          "textSelectionStart": -1,
+          "textSelectionEnd": -1,
+          "inputType": 0,
+          "liveRegion": 0,
+          "windowId": 383,
+          "drawingOrder": 1,
+          "maxTextLength": -1,
+          "movementGranularities": 31,
+          "childCount": 0,
+          "actionCount": 7,
+          "actionList": [
+           {
+            "id": 4,
+            "label": "",
+            "name": "SELECT"
+           },
+           {
+            "id": 8,
+            "label": "",
+            "name": "CLEAR_SELECTION"
+           },
+           {
+            "id": 64,
+            "label": "",
+            "name": "UNKNOWN_64"
+           },
+           {
+            "id": 256,
+            "label": "",
+            "name": "UNKNOWN_256"
+           },
+           {
+            "id": 512,
+            "label": "",
+            "name": "UNKNOWN_512"
+           },
+           {
+            "id": 131072,
+            "label": "",
+            "name": "UNKNOWN_131072"
+           },
+           {
+            "id": 16908342,
+            "label": "",
+            "name": "UNKNOWN_16908342"
+           }
+          ],
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "resourceId": "com.android.contacts:id/more_fields",
+      "className": "android.widget.LinearLayout",
+      "packageName": "com.android.contacts",
+      "text": "",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 0,
+       "top": 1170,
+       "right": 720,
+       "bottom": 1264
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 720,
+       "bottom": 95
+      },
+      "isClickable": true,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": true,
+      "isFocused": false,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": false,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": true,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 383,
+      "drawingOrder": 24,
+      "maxTextLength": -1,
+      "movementGranularities": 0,
+      "childCount": 1,
+      "actionCount": 6,
+      "actionList": [
+       {
+        "id": 1,
+        "label": "",
+        "name": "FOCUS"
+       },
+       {
+        "id": 4,
+        "label": "",
+        "name": "SELECT"
+       },
+       {
+        "id": 8,
+        "label": "",
+        "name": "CLEAR_SELECTION"
+       },
+       {
+        "id": 16,
+        "label": "",
+        "name": "CLICK"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       }
+      ],
+      "children": [
+       {
+        "resourceId": "",
+        "className": "android.widget.TextView",
+        "packageName": "com.android.contacts",
+        "text": "More fields",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 0,
+         "top": 1170,
+         "right": 720,
+         "bottom": 1264
+        },
+        "boundsInParent": {
+         "left": 0,
+         "top": 0,
+         "right": 720,
+         "bottom": 95
+        },
+        "isClickable": false,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": false,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": true,
+        "isImportantForAccessibility": true,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 383,
+        "drawingOrder": 1,
+        "maxTextLength": -1,
+        "movementGranularities": 31,
+        "childCount": 0,
+        "actionCount": 7,
+        "actionList": [
+         {
+          "id": 4,
+          "label": "",
+          "name": "SELECT"
+         },
+         {
+          "id": 8,
+          "label": "",
+          "name": "CLEAR_SELECTION"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 131072,
+          "label": "",
+          "name": "UNKNOWN_131072"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         }
+        ],
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "phone_state": {
+  "currentApp": "Contacts",
+  "packageName": "com.android.contacts",
+  "activityName": "",
+  "keyboardVisible": false,
+  "isEditable": true,
+  "focusedElement": {
+   "text": "First name",
+   "className": "android.widget.EditText",
+   "resourceId": ""
+  }
+ },
+ "device_context": {
+  "screen_bounds": {
+   "width": 720,
+   "height": 1348
+  },
+  "filtering_params": {
+   "min_element_size": 5,
+   "overlay_offset": 0
+  },
+  "display_metrics": {
+   "density": 1.75,
+   "densityDpi": 280,
+   "scaledDensity": 1.75,
+   "widthPixels": 720,
+   "heightPixels": 1264
+  }
+ }
+}
