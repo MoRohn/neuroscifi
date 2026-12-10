@@ -20,8 +20,9 @@ sandbox's process group. A request the server sends is answered "method not foun
 - Arguments are validated against the tool's input schema with `inference.jsonschema` (`check_schema`, `validate`)
   in `ground` and again in `perform`; a tool whose schema uses what that subset does not know is listed with the
   state `disabled` and is never called (also one whose `pattern` does not compile or that nests past MAX_DEPTH).
-  A `pattern` is matched by Python's `re` in this process: a server can offer a pattern that backtracks for long on
-  some argument (a known limit of `inference.jsonschema`, which has no match budget).
+  A server's `pattern` is never matched here: it is the server's own check of its input, and Python's `re` has no
+  match budget, so a pattern that backtracks would hold this process (review M2). The schema kept for validation
+  is the server's without its `pattern` keywords (`_without_patterns`).
 - What a server says is untrusted: tool descriptions and result text become text blocks (hygiene's injection scan
   flags them, and a flagged block is withheld from the model); `structuredContent` becomes `facts.result` and `field`
   entities (name the JSON path) for its scalar leaves; tool names outside `[A-Za-z0-9_.-]{1,64}` are dropped.
@@ -296,7 +297,21 @@ def _tool_record(tool: dict) -> dict | None:
             usable = False
     description = tool.get("description")
     return {"name": name, "description": description if isinstance(description, str) else "",
-            "schema": schema if usable else None, "usable": usable}
+            "schema": _without_patterns(schema) if usable else None, "usable": usable}
+
+
+def _without_patterns(schema: dict, depth=0) -> dict:
+    """A checked schema without its `pattern` keywords (a property NAMED "pattern" stays): the server's regular
+    expressions never run in this process."""
+    if depth > MAX_DEPTH:
+        raise RecursionError("the schema nests too deep")
+    out = {k: v for k, v in schema.items() if k != "pattern"}
+    if isinstance(out.get("properties"), dict):
+        out["properties"] = {name: _without_patterns(sub, depth + 1) if isinstance(sub, dict) else sub
+                             for name, sub in out["properties"].items()}
+    if isinstance(out.get("items"), dict):
+        out["items"] = _without_patterns(out["items"], depth + 1)
+    return out
 
 
 def _patterns(schema, depth=0):
@@ -306,11 +321,11 @@ def _patterns(schema, depth=0):
     if isinstance(schema, dict):
         if "pattern" in schema:
             yield schema["pattern"]
-        for value in schema.values():
-            yield from _patterns(value, depth + 1)
-    elif isinstance(schema, list):
-        for value in schema:
-            yield from _patterns(value, depth + 1)
+        if isinstance(schema.get("properties"), dict):       # a property NAMED "pattern" is no pattern
+            for value in schema["properties"].values():
+                yield from _patterns(value, depth + 1)
+        if "items" in schema:
+            yield from _patterns(schema["items"], depth + 1)
 
 
 def _leaves(value, path="", out=None, depth=0):

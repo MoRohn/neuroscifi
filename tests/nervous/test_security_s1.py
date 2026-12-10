@@ -414,3 +414,42 @@ def test_an_entity_chosen_url_is_said_and_read_as_reversible():
     service = Env(kind="service")
     assert authority.classify(by_entity, service, host) == "reversible"
     assert authority.classify(by_param, service, host) == "observe"
+
+
+# ---- M2: a glob that backtracks; a server's pattern ----------------------------------------------------------------
+
+def test_url_matches_runs_in_linear_time():
+    import time as _time
+    from neuroscifi.nervous import verify
+    text = "a" * 5000
+    started = _time.perf_counter()
+    assert not verify.glob_match("*a" * 12 + "b", text)
+    assert not verify.glob_match("*a*a*a*a*a*a*a*a*b", text)
+    assert verify.glob_match("*a" * 12 + "*", text)
+    assert _time.perf_counter() - started < 0.1
+
+
+@pytest.mark.parametrize("pattern, text, expected", [
+    ("", "", True), ("", "a", False), ("*", "", True), ("**", "abc", True), ("a*c", "abc", True),
+    ("a*c", "abcd", False), ("a?c", "abc", True), ("a?c", "ac", False), ("?", "\n", True), ("*.org/*", "x.org/", True),
+    ("https://example.org/*", "https://example.org/a?b=1", True), ("a.c", "abc", False), ("a[b]c", "a[b]c", True),
+    ("a[b]c", "abc", False), ("*a*b*", "xxbxxa", False), ("*a*b*", "xaxb", True), ("a*a*a", "aa", False),
+    ("a***b", "ab", True), ("(a+)+$", "(a+)+$", True), ("\\d", "\\d", True), ("\\d", "1", False),
+])
+def test_glob_semantics_are_unchanged(pattern, text, expected):
+    from neuroscifi.nervous import verify
+    assert verify.glob_match(pattern, text) is expected
+
+
+def test_a_servers_pattern_never_runs_here():
+    from neuroscifi.nervous.levels import api_mcp
+    evil = {"type": "object", "properties": {"a": {"type": "string", "pattern": "^(a+)+$"},
+                                             "pattern": {"type": "string"}},
+            "items": {"type": "string", "pattern": "(x+x+)+y"}}
+    record = api_mcp._tool_record({"name": "t", "inputSchema": evil})
+    assert record["usable"]
+    assert "pattern" not in record["schema"]["properties"]["a"] and "pattern" in record["schema"]["properties"]
+    import time as _time
+    started = _time.perf_counter()
+    assert api_mcp.McpProvider.check_arguments(record, {"a": "a" * 40 + "!", "pattern": "x"}) is None
+    assert _time.perf_counter() - started < 0.1

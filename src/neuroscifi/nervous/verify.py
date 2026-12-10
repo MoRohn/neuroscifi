@@ -139,9 +139,25 @@ def _at_path(value, path: str):
 
 
 def glob_match(pattern: str, text: str) -> bool:
-    """`*` any run, `?` one character, everything else literal; the whole text must match."""
-    rx = "".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern)
-    return re.fullmatch(rx, text, re.DOTALL) is not None
+    """`*` any run, `?` one character, everything else literal; the whole text must match. Iterative, no `re`: two
+    pointers and the last `*` seen (a run of `*` is one), so a model's or a page's pattern costs at most
+    len(pattern) * len(text) steps and never backtracks further (review M2)."""
+    p, t, star, mark = 0, 0, -1, 0
+    while t < len(text):
+        if p < len(pattern) and pattern[p] == "*":
+            while p < len(pattern) and pattern[p] == "*":
+                p += 1
+            star, mark = p, t
+        elif p < len(pattern) and (pattern[p] == "?" or pattern[p] == text[t]):
+            p, t = p + 1, t + 1
+        elif star >= 0:
+            mark += 1
+            p, t = star, mark
+        else:
+            return False
+    while p < len(pattern) and pattern[p] == "*":
+        p += 1
+    return p == len(pattern)
 
 
 def _contains(haystack: str, needle: str, case: bool) -> bool:
