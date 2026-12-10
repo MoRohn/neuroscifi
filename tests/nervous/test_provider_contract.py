@@ -98,10 +98,14 @@ def test_contract_stops_at_unavailable():
     assert check_provider(WebFake(), blank)["available"] == "no workspace"
 
 
-def test_no_provider_module_yet_gives_nothing():
-    assert levels.PROVIDER_MODULES == () and levels.providers() == []
-    assert levels.registry() == {}
-    assert levels.available_providers(ENV) == [] and levels.availability(ENV) == []
+def test_the_registry_holds_what_the_literal_modules_list():
+    """W2: lanes add provider modules (N3, N4, ...). Every factory passes the static check, and the registry's keys
+    are exactly the (level, environment) pairs those factories name."""
+    factories = levels.providers()
+    for factory in factories:
+        check_factory(factory)
+    assert set(levels.registry()) == {(f.level, kind) for f in factories for kind in f.environments}
+    assert all(module.startswith(("levels.", "organs.")) for module in levels.PROVIDER_MODULES)
 
 
 @pytest.mark.parametrize("factory", levels.providers() or [pytest.param(None, marks=pytest.mark.skip(

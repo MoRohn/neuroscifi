@@ -63,6 +63,9 @@ def _imports(relative: str):
 @pytest.mark.parametrize("relative", sorted(ALLOWED))
 def test_each_module_imports_only_what_its_row_allows(relative):
     product, other = _imports(relative)
+    if relative == "levels/__init__.py":     # providers() imports each registered module by a literal (AMENDMENTS C1)
+        from neuroscifi.nervous import levels
+        product -= {f"neuroscifi.nervous.{m}" for m in levels.PROVIDER_MODULES}
     assert product <= ALLOWED[relative], product - ALLOWED[relative]
     assert other <= set(sys.stdlib_module_names) | THIRD_PARTY.get(relative, set()) | {"__future__"}, other
     assert not any(m.split(".")[1] in FORBIDDEN for m in product if m.count(".") >= 1)

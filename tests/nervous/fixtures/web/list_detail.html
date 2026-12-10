@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Notes</title></head>
+<body>
+<nav aria-label="Notes">
+  <ul>
+    <li><a href="#shopping" onclick="show('Shopping', 'Milk, bread and eggs.'); return false;">Shopping</a></li>
+    <li><a href="#garden" onclick="show('Garden', 'Water the tomatoes.'); return false;">Garden</a></li>
+    <li><a href="#books" onclick="show('Books', 'Return the library books.'); return false;">Books</a></li>
+  </ul>
+</nav>
+<main>
+  <h2 id="title">No note open</h2>
+  <div id="body" role="region" aria-label="Note body"></div>
+  <a href="/form.html">Order form</a>
+</main>
+<script>
+function show(title, body) {
+  document.getElementById('title').textContent = title;
+  document.getElementById('body').textContent = body;
+}
+</script>
+</body></html>

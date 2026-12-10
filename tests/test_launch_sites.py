@@ -198,6 +198,15 @@ SITES = {
                        "answer never read"),
     ("neuroscifi.webcortex.net:SafeFetcher._await", "loop"):
         (1, "request", "waiting for one read-ahead fetch, bounded"),
+    ("neuroscifi.nervous.levels.structure_web:Session.start", "thread"):
+        (1, "request", "the browser session of one action task on one web grant (Playwright's sync API on its own "
+                       "thread); closed at task end, killed with its whole process tree by the watchdog"),
+    ("neuroscifi.nervous.levels.input_wlr:_run", "process"):
+        (1, "request", "one keyboard-injector run for one granted input operation (live_session grant, focus checked first), "
+                       "argv list, no shell, bounded by TIMEOUT; never run by a test"),
+    ("neuroscifi.nervous.levels.structure_web:Session.run", "loop"):
+        (1, "request", "waiting for one browser call while asking the task's stop; past its timeout plus GRACE, or on "
+                       "a stop, it kills the browser tree and ends"),
     ("neuroscifi.webcortex.net:SafeFetcher.speculate", "thread"):
         (1, "request", "one read-ahead fetch inside a running research task (its own budget and gate)"),
     ("neuroscifi.webcortex.net:_Watchdog._watch", "loop"):

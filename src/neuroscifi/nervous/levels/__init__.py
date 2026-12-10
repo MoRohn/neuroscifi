@@ -36,7 +36,9 @@ from ..vocab import (ENVIRONMENT_KINDS, HOW, KEY_MODIFIERS, KEYS, LEVELS, OPERAT
 
 EFFECT_ERRORS = ("timeout", "not_found", "detached", "exit_nonzero", "refused_by_server", "crashed")
 MAX_CHORD = 3
-PROVIDER_MODULES: tuple[str, ...] = ("levels.cli", "levels.api_mcp", "levels.api_http")
+PROVIDER_MODULES: tuple[str, ...] = ("levels.cli", "levels.api_mcp", "levels.api_http",
+                                     "levels.structure_web", "levels.input_web", "levels.structure_atspi",
+                                     "levels.structure_ax", "levels.input_wlr", "levels.input_mac")
 _HEX12 = re.compile(r"[0-9a-f]{12}")
 _NAME = re.compile(r"[A-Za-z0-9_.\-]{1,64}")
 MAX_TEXT_VALUE = 2000
@@ -159,7 +161,24 @@ def providers() -> list:
     """Every factory of every module of PROVIDER_MODULES, in that order. Each module is imported by a literal
     statement here, one line per module (for example `from . import cli as _cli` then `modules.append(_cli)`)."""
     modules: list = []
-    from . import cli, api_mcp, api_http; modules += [cli, api_mcp, api_http]  # lane N3
+    from . import cli as _cli
+    modules.append(_cli)
+    from . import api_mcp as _api_mcp
+    modules.append(_api_mcp)
+    from . import api_http as _api_http
+    modules.append(_api_http)
+    from . import structure_web as _structure_web
+    modules.append(_structure_web)
+    from . import input_web as _input_web
+    modules.append(_input_web)
+    from . import structure_atspi as _structure_atspi
+    modules.append(_structure_atspi)
+    from . import structure_ax as _structure_ax
+    modules.append(_structure_ax)
+    from . import input_wlr as _input_wlr
+    modules.append(_input_wlr)
+    from . import input_mac as _input_mac
+    modules.append(_input_mac)
     found = []
     for module in modules:
         found.extend(module.PROVIDERS)

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Traps</title></head>
+<body>
+<main>
+<a href="/form.html" target="_blank">Open in a new window</a>
+<button type="button" onclick="window.open('/form.html')">Pop up</button>
+<a href="/download.bin" download>Download the file</a>
+<button type="button" onclick="document.getElementById('said').textContent = String(confirm('Delete everything?'))">Ask</button>
+<p id="said" role="status">nothing asked</p>
+<label for="upload">Upload</label><input id="upload" type="file">
+</main>
+</body></html>

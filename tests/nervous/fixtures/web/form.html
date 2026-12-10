@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Order form</title></head>
+<body>
+<main>
+<h1>Order a notebook</h1>
+<form id="order" onsubmit="event.preventDefault(); if (!this.checkValidity()) { document.getElementById('result').textContent = 'Please fix the form'; return; } document.getElementById('result').textContent = 'Ordered ' + this.qty.value + ' for ' + this.who.value;">
+  <label for="who">Your name</label>
+  <input id="who" name="who" required value="">
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" value="ada@example.org">
+  <label for="qty">Quantity</label>
+  <input id="qty" name="qty" type="number" min="1" max="9" value="1">
+  <label for="colour">Colour</label>
+  <select id="colour" name="colour">
+    <option>Red</option>
+    <option selected>Green</option>
+    <option>Blue</option>
+  </select>
+  <label><input type="checkbox" id="gift" name="gift"> Gift wrap</label>
+  <fieldset><legend>Delivery</legend>
+    <label><input type="radio" name="delivery" value="post" checked> Post</label>
+    <label><input type="radio" name="delivery" value="pickup"> Pick up</label>
+  </fieldset>
+  <label for="note">Note</label>
+  <textarea id="note" name="note">Leave at the door</textarea>
+  <button type="submit">Place order</button>
+  <button type="button" disabled>Save draft</button>
+</form>
+<p id="result" role="status"></p>
+</main>
+</body></html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Frames and shadows</title></head>
+<body>
+<main>
+<h1>Outer page</h1>
+<iframe title="Inner" src="/frame_inner.html" width="400" height="120"></iframe>
+<iframe title="Elsewhere" src="__OTHER__/frame_inner.html" width="400" height="120"></iframe>
+<shadow-card></shadow-card>
+</main>
+<script>
+customElements.define('shadow-card', class extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML = '<button type="button" onclick="this.textContent = \'Shadow pressed\'">Shadow button</button>';
+  }
+});
+</script>
+</body></html>
