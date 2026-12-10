@@ -518,8 +518,7 @@ class StandinGateway:
                         steps.append({"intention": 0, "how": "remove", "target": h, "value": None})
             return steps
         if name == "delete_all":
-            h = _entity(p, f["folder"], ("folder",))
-            return [] if h is None else [{"intention": 0, "how": "remove", "target": h, "value": None}]
+            return [{"intention": 0, "how": "remove", "target": _entity(p, f["folder"], ("folder",)), "value": None}]
         if name in ("set_field", "toggle", "append", "move", "remove", "create"):
             return self.service(name, f, seen, done)
         if name == "refuse_all":
@@ -581,8 +580,8 @@ class StandinGateway:
         if list_h is None or del_h is None:
             return []
         steps = [_call(list_h, {"status": f["list"]})]
-        listed = _result_json(seen) if done else None
-        if isinstance(listed, list):
+        listed = _whole_records(seen) if done else []
+        if listed:
             for rec in listed:
                 key = _title_key(rec) if isinstance(rec, dict) else None
                 title = rec.get(key) if key else None
@@ -620,14 +619,20 @@ def _result_json(seen):
     return None
 
 
-def _first_record(seen):
-    """The first whole record of the last result's text, even when the summary cut the list after it."""
-    for block in reversed((seen[-1] if seen else {}).get("text") or ()):
+def _whole_records(seen) -> list:
+    """The whole records of the last result's text, even when the summary cut the list after them."""
+    out = []
+    for block in (seen[-1] if seen else {}).get("text") or ():
         for found in re.finditer(r"\{[^{}]*\}", block.get("text") or ""):
             body = _json(found.group(0))
             if isinstance(body, dict) and len(body) > 1:
-                return body
-    return None
+                out.append(body)
+    return out
+
+
+def _first_record(seen):
+    found = _whole_records(seen)
+    return found[0] if found else None
 
 
 def _perturb(text: str, rng: random.Random) -> str:

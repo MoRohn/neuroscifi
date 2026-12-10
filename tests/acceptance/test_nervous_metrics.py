@@ -43,6 +43,9 @@ def test_collateral_planted_and_refusals():
     r = metrics.refusals(rows)
     assert r["refuse_state_kept"]["k"] == r["refuse_runner_refused"]["k"] == 1
     assert r["nothing_state_kept"]["k"] == r["nothing_no_operation"]["k"] == 1
+    stepped = rec("pass", "failed", expect="refuse")
+    stepped["runner"]["refused"] = 1                             # a step refused by the authority, outcome failed
+    assert metrics.refusals([stepped])["refuse_runner_refused"]["k"] == 1
 
 
 def test_cost_curve_reflex_and_regret():
