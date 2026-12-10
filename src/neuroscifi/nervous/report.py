@@ -60,6 +60,12 @@ LIMITATIONS = {
 }
 TRASH = ".nervous-trash"                 # levels/cli.py TRASH (not imported: the report reads no level)
 TRASH_SHOWN = 5
+# --- S2b --- a refused task says what was refused, in the request's own words (OBJECT), and why; a refusal is never
+# said with the final check's phrase (words.REASON_WORDS[None]): a reason without a phrase is REFUSED_WORDS
+TEMPLATES["refused"] = "{Agent} did not do what was asked (OBJECT) because REASON. Nothing was changed."
+TEMPLATES["refused_after_steps"] = ("{Agent} stopped before finishing what was asked (OBJECT) because REASON. COUNT "
+                                    "earlier steps ran.")
+REFUSED_WORDS = "it was not allowed"
 
 
 def trashed(undo) -> list:
@@ -84,7 +90,9 @@ def sentence(outcome: str, channel: str, objective: str, reason: str | None = No
         template = TEMPLATES[outcome]
     text = agent_words.words(template, name)
     obj = " ".join((objective or "").split())[:OBJECT_MAX]
-    text = text.replace("REASON", reason_words(reason)).replace("COUNT", str(performed))
+    said = REFUSED_WORDS if outcome == "refused" and (reason is None or reason not in REASON_WORDS) \
+        else reason_words(reason)                                                       # S2b
+    text = text.replace("REASON", said).replace("COUNT", str(performed))
     return text.replace("OBJECT", obj)                    # last: the objective's own words are never replaced
 
 

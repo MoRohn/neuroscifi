@@ -377,3 +377,28 @@ def test_a_target_inside_a_protected_folder_is_out_of_scope_whatever_the_grant_r
         assert decision.allowed, decision
     finally:
         db.close()
+
+
+# ---- item 9: a refused task's report -----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("reason", [None, "not_a_word", "out_of_scope", "risk_above_grant"])
+@pytest.mark.parametrize("performed", [0, 2])
+def test_a_refused_report_says_what_was_refused_and_why_never_the_final_check(reason, performed):
+    from neuroscifi.nervous import report, words
+    asked = "Delete the reports folder in docs"
+    rep = report.build(objective=asked, outcome="refused", channel="none", episode=None, steps=performed,
+                       levels=(), reason=reason, performed=performed)
+    text = rep["answer"][0]["text"]
+    assert f"({asked})" in text and "final check" not in text and words.REASON_WORDS[None] not in text
+    said = words.REASON_WORDS[reason] if reason is not None and reason in words.REASON_WORDS else report.REFUSED_WORDS
+    assert f" because {said}." in text and rep["action"]["reason"] == reason
+    assert text.startswith("Your Neuro agent did not do what was asked" if not performed else
+                           "Your Neuro agent stopped before finishing what was asked")
+
+
+def test_a_failed_report_keeps_the_final_check_phrase():
+    from neuroscifi.nervous import report
+    rep = report.build(objective="Rename a.txt", outcome="failed", channel="none", episode=None, steps=1,
+                       levels=(), reason=None)
+    assert "did not pass the final check" in rep["answer"][0]["text"]                  # not a refusal: unchanged
+

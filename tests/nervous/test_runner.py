@@ -240,8 +240,9 @@ def test_a_refusal_over_the_question_limit_ends_with_the_reason_and_no_question(
     assert all(o["result"]["action"]["reason"] == "no_grant" and o["status"] == "failed" for o in outs)
     open_now = db.execute("SELECT count(*) FROM pending WHERE scope LIKE 'web:action:%'").fetchone()[0]
     assert open_now == QUESTION_LIMIT
-    assert outs[-1]["result"]["answer"][0]["text"] == ("Your Neuro agent did not act: no permission covers that "
-                                                       "place. Nothing was changed.")
+    assert outs[-1]["result"]["answer"][0]["text"] == (
+        f"Your Neuro agent did not do what was asked (Rename a{QUESTION_LIMIT}.txt to b.txt) because no permission "
+        "covers that place. Nothing was changed.")                                     # S2b: what, in its words
 
 
 def test_daily_cap_fails_the_task_and_never_holds_it(world):
