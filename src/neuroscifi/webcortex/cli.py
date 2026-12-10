@@ -740,7 +740,9 @@ def _fetch(db, a, now):
 
 def _run_task(db, a, task_id, *, resume=False):
     from . import orchestrator, state
-    state.require_enabled(db)
+    row = db.execute("SELECT mode FROM web_tasks WHERE id=?", (str(task_id),)).fetchone()
+    if row is None or row[0] != orchestrator.ACT:     # an action does not need web access on (D-N7)
+        state.require_enabled(db)
     services = build_services(db, _db_path(a))
     try:
         return (orchestrator.resume if resume else orchestrator.run)(db, task_id, services)
@@ -1089,7 +1091,10 @@ def _work(a):
     path = _db_path(a)
     db = store.open_existing(path)
     try:
-        if a.once:
+        from ..nervous import intake
+        if not state.get_config(db).enabled and intake.actions_open(db):     # D-N7: actions do not need web access
+            print("nsf web work: web access is disabled; only action tasks run until it is enabled", file=sys.stderr)
+        elif a.once:
             state.require_enabled(db)
         elif not state.get_config(db).enabled:
             print("nsf web work: web access is disabled; waiting until it is enabled", file=sys.stderr)

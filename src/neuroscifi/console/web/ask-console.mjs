@@ -60,7 +60,8 @@ export function pollFor({ token, view, hidden, offline, webOn, active, asked } =
   return typeof asked === 'string' && asked ? 'asked' : null;
 }
 
-// ctx (console.js): api, confirmAction, webStatus() (the web status, read again unless it says web access is on),
+// ctx (console.js): api, confirmAction, webStatus() (the web status, read again unless it says web access is on; its
+// `actions` says an action may be asked for with web access off),
 // webOff(), after(error), accepted(t), previous(), go(dest), openTask(id), showWebOff(), refresh(), taskOptions(t),
 // top() (the y the box may not rise above: ask.mjs)
 export function mountConsoleAsk(root, ctx) {
@@ -113,7 +114,9 @@ export function mountConsoleAsk(root, ctx) {
     try {
       let status;
       try { status = await ctx.webStatus(); } catch (error) { ctx.after(error); return outcomeOfError(error); }
-      if (!status?.config?.enabled) { ctx.webOff(); return { kind: 'web-off' }; }
+      // web access off: nothing is sent, unless an action may be asked for (status.actions, owner decision D-N7);
+      // the server then takes only an action and answers anything else with web access's own 409
+      if (!status?.config?.enabled && status?.actions !== true) { ctx.webOff(); return { kind: 'web-off' }; }
       let t;
       try {
         t = await ctx.api('POST', '/api/web/tasks', requestBody({ text, disclose, previous: ctx.previous(), route }));

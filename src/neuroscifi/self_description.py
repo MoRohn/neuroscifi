@@ -23,9 +23,9 @@ Sections and the five questions they answer (record["answers"] lists the field p
                                          is in force or the nervous settings cannot be read (NERVOUS SPEC 16.2,
                                          nervous.observe): `can.act` (where actions are allowed, up to which risk,
                                          the budgets and today's use, the levels that have acted and their counts,
-                                         skills, devices, the stop switch, the settings' problem), `doing.acting`
-                                         (action tasks queued or acting, when there are any) and
-                                         `can.limits.actions` (while a grant is in force and web access is off)
+                                         skills, devices, the stop switch, the settings' problem) and `doing.acting`
+                                         (action tasks queued or acting, when there are any); actions do not need
+                                         web access on (owner decision D-N7), so no limit says they do
   decisions  What evidence supports that decision?  the executive's decision for the current epoch now (computed,
                                          not recorded) with its reason, the recorded decisions with their reasons and
                                          state_version, autonomy decisions, selective-broadcast decisions, the
@@ -830,11 +830,7 @@ def _build(db, path, now, scope, family, development=False) -> dict:
             record["can"]["capabilities"]["search"] = g("web settings", lambda: _search(db, now))
         act = g(ACT_SOURCE, lambda: _act(db, now))
         if act is not None:                # NERVOUS SPEC 16.2: only while a grant is in force or the row is damaged
-            record["can"]["act"] = act
-            if web:
-                needs = g("nervous_grants + web settings", lambda: _actions_limit(db, now))
-                if needs is not None:
-                    limits["actions"] = needs
+            record["can"]["act"] = act         # actions do not need web access on (owner decision D-N7): no limit
         record["decisions"] = {
             "executive_now": g("instance.executive.decide", lambda: _executive_now(db, path, epoch, now)),
             "executive_recorded": g("decisions", lambda: _executive_recorded(db, now))}
@@ -939,19 +935,6 @@ def _acting(db, now) -> dict | None:
     from .nervous import observe
     n = observe.acting(db)
     return _f(n, "web_tasks (mode act, queued or acting; nervous.observe.acting)", now, now) if n else None
-
-
-ACTIONS_NEED_WEB = "actions need the web switch on"
-
-
-def _actions_limit(db, now) -> dict | None:
-    """NERVOUS SPEC 16.2 and 21.12: while a grant is in force and web access is off, the one limit that says actions
-    need the web switch on (`nsf web config --enable`); None otherwise."""
-    from .nervous import observe
-    from .webcortex import state as wstate
-    if not observe.any_live(db, now) or wstate.get_config(db).enabled:
-        return None
-    return _f(ACTIONS_NEED_WEB, "nervous_grants (in force) + web settings (webcortex.state.get_config)", now, now)
 
 
 def _software(db, now, version) -> dict:

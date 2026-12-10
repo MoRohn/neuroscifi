@@ -475,9 +475,18 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     Without a mode, kind_choice.act_by_rules may make the question an action (mode `act`, before the model is asked,
     whatever the `kind_choice` setting); an explicit mode `act` is accepted only then. An action task's budget is the
     nervous settings' (intake.budget), no research allowance is clamped, and its objective's ceiling and the reason
-    for it (intake.ceiling, computed here once) are kept in its checkpoint and its 'submitted' event."""
+    for it (intake.ceiling, computed here once) are kept in its checkpoint and its 'submitted' event.
+    With web access off (owner decision D-N7): only a submission that becomes an action goes on (_acts_without_web:
+    places offered, and an explicit `act` or the rules' action cue); every other one is refused with web access's
+    own Conflict, before anything else, as before, and the model is never asked for a kind."""
     started = time.monotonic()
-    cfg = state.require_enabled(db)
+    try:
+        cfg, web_off = state.require_enabled(db), None
+    except Conflict as off:
+        if not _acts_without_web(db, objective, now, mode=mode, origin=origin, family=family,
+                                 nervous_offer=nervous_offer):
+            raise
+        cfg, web_off = state.get_config(db), off
     state.require_writable(db)
     context = _context(context)
     if not isinstance(objective, str) or not objective.strip():
@@ -521,6 +530,8 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             rules = None                # the switch off: the rules' kind, no choice recorded (as before AUTO-KIND)
     if mode not in MODES and not (mode == ACT and places):
         raise ValidationError(f"mode must be one of {', '.join(MODES)}")
+    if web_off is not None and mode != ACT:
+        raise web_off               # web access is off and this is no action (D-N7): refused as before
     action = None
     if mode == ACT:
         from ..nervous import intake
@@ -573,6 +584,20 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
             "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice, "action": action,
             "sleep_reserve": cfg.sleep_reserve}     # R1-C: read with the rest, so submit asks nothing more at 0
+
+
+def _acts_without_web(db, objective, now, *, mode, origin, family, nervous_offer) -> bool:
+    """Whether a submission goes on while web access is off (owner decision D-N7, 2026-12-10: actions do not need web
+    research on): nervous.intake.offer gives places for this origin and family (a live grant; the nervous settings
+    readable and not halted; never a family, an autonomous origin or MCP), and the mode is an explicit `act` or none
+    with the rules' action cue (intake.act_cue, the rules path of kind choice). Reads only; nothing is screened here."""
+    if not nervous_offer or mode not in (None, ACT) or not isinstance(objective, str):
+        return False
+    from ..nervous import intake
+    places = intake.offer(db, origin, family, now)
+    if not places:
+        return False
+    return mode == ACT or intake.act_cue(" ".join(objective.split()), places)
 
 
 def insert(db, prepared, now) -> str:

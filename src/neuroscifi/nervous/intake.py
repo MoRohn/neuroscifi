@@ -8,6 +8,10 @@ may offer, the budget an action task is given, the objective's risk ceiling and 
   domain (web, http_host; no `*.` and no port), its server (mcp_server), its application or its package. Grants have
   no label at schema 30 (the device labels of SPEC 4.3 come with migration 32), so none is offered.
 - `act_cue(objective, places, name=None)`: the rules path of kind choice (intent.act_cue, AMENDMENTS E6).
+- `actions_open(db, now=None)` -> whether an action task may run now: a live grant and the nervous settings readable
+  and not halted. The web-research switch is not read (owner decision D-N7, 2026-12-10: actions do not need web
+  research on). The worker reads it to run action tasks while web research is off (webcortex/scheduler.py work);
+  `offer` is the same rule for one origin and family.
 - `budget(db)` -> the per-task budget of an action task: the settings' max_* values at submission (SPEC 10.6).
 - `ceiling(db, objective, now=None)` -> (risk word, reason word of vocab.CEILING_REASONS), computed once at submission
   from the objective's text and the grants table only (ruling R-8): `intent.ceiling(objective)`, raised from
@@ -101,6 +105,13 @@ def offer(db, origin, family, now: float | None = None) -> list[dict] | None:
     return places[:MAX_PLACES] or None
 
 
+def actions_open(db, now: float | None = None) -> bool:
+    """Whether an action task may run now: a live grant, the settings readable and not halted (module doc, D-N7)."""
+    if config.load(db).inert:
+        return False
+    return bool(_live(db, time.time() if now is None else now))
+
+
 def act_cue(objective: str, places, name: str | None = None) -> bool:
     """The rules path of kind choice: an act opener first and a granted place named (intent.act_cue)."""
     return bool(places) and intent.act_cue(objective, places, name=name)
@@ -140,5 +151,5 @@ def open_action_question(db, task_id: str, question: str, now: float) -> int | N
     return knowledge.open_question(db, scope, question, now)
 
 
-__all__ = ["ACTION_SCOPE", "BUDGET_FIELDS", "MAX_PLACES", "act_cue", "budget", "ceiling", "offer",
+__all__ = ["ACTION_SCOPE", "BUDGET_FIELDS", "MAX_PLACES", "act_cue", "actions_open", "budget", "ceiling", "offer",
            "open_action_question", "place_name", "remote"]

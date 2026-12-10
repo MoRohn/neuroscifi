@@ -54,7 +54,6 @@ def without_the_seams(db, path, monkeypatch):
     with monkeypatch.context() as m:
         m.setattr(sd, "_act", lambda db, now: None)
         m.setattr(sd, "_acting", lambda db, now: None)
-        m.setattr(sd, "_actions_limit", lambda db, now: None)
         m.setattr(internal_state, "_nervous", lambda db, now: None)
         return records(db, path)
 
@@ -128,7 +127,7 @@ def test_present_with_grant(individual):
     assert record["doing"]["tasks"]["value"]["queued"] == 1          # the action task is a task like any other
     state.set_config(db, {"enabled": False}, NOW)
     record = sd.build(db, path, NOW)
-    assert record["can"]["limits"]["actions"]["value"] == "actions need the web switch on"
+    assert "actions" not in record["can"]["limits"]     # actions do not need web access on (owner decision D-N7)
     check = sd.consistency(db, path, record, NOW)
     assert check["comparable"] and not check["mismatches"], check
 

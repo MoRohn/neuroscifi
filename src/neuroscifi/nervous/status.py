@@ -3,7 +3,7 @@ stored rows only (nervous/observe.py) and the web switch the command line reads.
 
 build(db, now, *, web_on, name=None) -> (the figures as one object, the sentences). In this order: the settings
 problem (when the row cannot be read), where actions are allowed and how far (the grants in force, by place, with
-the risk in words), the stop switch, the web switch (actions need web access on; assumption A2, D-N7), the action
+the risk in words), the stop switch, the web switch (actions do not need it on: owner decision D-N7), the action
 tasks queued or acting, today's action tasks, operations and checked steps (the UTC day, assumption A9), the results
 by level from the routing statistics (decayed counts: recent results weigh more), skills, the last change regulation
 or the owner made to a regulated setting (record.policies; N17 D4: only when there is one), what is not tried enough
@@ -37,8 +37,8 @@ NO_GRANT = "No grant: {agent} does not act anywhere."
 UNREADABLE = ("The nervous settings could not be read (WORD); {agent} does nothing in your environments until you run "
               "`nsf nervous config reset`.")
 STOPPED = "Stopped by you: nothing acts until `nsf nervous resume` (the settings were last written WHEN)."
-WEB_OFF = ("Actions need web access on, and it is off: nothing acts until you turn it on "
-           "(`nsf web config --enable`).")
+WEB_OFF = ("Web research is off. Actions do not need it: {agent} still acts in the places you allowed (a site you "
+           "allowed included), and an action never searches the web.")
 NOW_ACTING = "Now: ACTING acting and QUEUED queued (newest: TASK)."
 TODAY = "Today: TASKS, OPERATIONS; PASSED checked and passed, FAILED failed, REFUSED refused."
 TODAY_UNCHECKED = " UNCHECKED done but not checked."
@@ -145,7 +145,7 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
     if loaded.config.halted:
         lines.append(STOPPED.replace("WHEN", when(loaded.set_at)))
     if grants and web_on is False:
-        lines.append(WEB_OFF)
+        lines.append(words(WEB_OFF, name))
     if active:
         acting = sum(1 for t in active if t["status"] == "acting")
         lines.append(NOW_ACTING.replace("ACTING", str(acting)).replace("QUEUED", str(len(active) - acting))
