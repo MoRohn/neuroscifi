@@ -118,7 +118,8 @@ KEY_DEL, KEY_MOVE_END = 67, 123
 INPUT_KINDS = ("touch_tap", "touch_swipe", "key_press", "type_text")
 _ROLE_CHARS = re.compile(r"[^a-z0-9_.\-]")
 _BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
-_FOCUS = re.compile(r"m(?:CurrentFocus|FocusedApp)=\S*\{[^}]*?\s(?:u\d+\s)?([A-Za-z0-9_.]+)(?:/([A-Za-z0-9_.$]+))?[\s}]")
+_FOCUS = re.compile(r"m(?:CurrentFocus|FocusedApp)=\S*\{[^}]*?\s(?:u\d+\s)?"
+                    r"([A-Za-z0-9_.]+)(?:/([A-Za-z0-9_.$]+))?[\s}]")
 
 # ---- the closed command set of the `cli` level --------------------------------------------------------------------
 INTENT_ACTIONS = ("android.intent.action.MAIN", "android.intent.action.INSERT")

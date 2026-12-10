@@ -5,8 +5,8 @@ report's owner table: perception of structure is the Portal, through `mobilerun-
   and its PostHog telemetry. The telemetry switches are set off anyway (TELEMETRY_ENV) before the import, and adb is
   pinned for the library (`pin_environment`, before the import): ADBUTILS_ADB_PATH is the configured adb
   (async_adbutils otherwise looks adb up on PATH), the server is 127.0.0.1 on the configured port, and ADB_ENV (mDNS
-  and USB off) is set for a server it would start. These are set in this process's environment. The import is guarded: without the
-  `nervous-mobile` extra this module still imports and `available()` says NO_EXTRA.
+  and USB off) is set for a server it would start. These are set in this process's environment. The import is
+  guarded: without the `nervous-mobile` extra this module still imports and `available()` says NO_EXTRA.
 - `available(env)` names the first missing piece: the extra (NO_EXTRA), the phone (the mobile level's reasons:
   serial, adb, connection), the Portal app on the phone (NO_PORTAL), its accessibility service (NO_SERVICE). The
   checks of the phone go through the mobile level's adb runner, not through the Portal.
