@@ -30,6 +30,7 @@ TRANSITIONS += ("POLICY_TRANSITIONS",)                                     # N9:
 TUPLES += ("MESH_REFUSALS", "EMBODY_REFUSALS")                             # N13: SPEC 15.3
 TUPLES += ("CONSOLIDATE_PARTS", "CONSOLIDATE_SKIPS", "REGULATION_WORDS", "REGULATION_HOLDS", "SENTINELS")  # N10
 TUPLES += ("EVIDENCE",)                                                    # N17: ruling R-12
+TUPLES += ("LABEL_STOP_WORDS",)                                            # S2: ruling R-14
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
@@ -38,6 +39,8 @@ N1_LISTS += ("CLAUSE_BREAKS", "CLAUSE_WORDS", "LEAD_INS", "LEAD_ADVERBS")   # S1
 # and the closed phone commands of ruling X3
 N5B_LISTS = ("OTHER_REASONS", "PHONE_COMMANDS", "PHONE_INTENT_ACTIONS", "PHONE_SETTINGS_NAMESPACES",
              "PHONE_MAX_BINDINGS", "PHONE_SLOTS")
+# lane S2a's list of folders (below `# --- S2 ---`; paths, not words: checked in test_the_words_are_the_specs)
+S2_LISTS = ("PROTECTED_HOME_DIRS",)
 
 
 def _public():
@@ -45,7 +48,7 @@ def _public():
 
 
 def test_every_public_name_is_a_declared_tuple_dict_or_transition_table():
-    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_LISTS) | set(N5B_LISTS)
+    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_LISTS) | set(N5B_LISTS) | set(S2_LISTS)
 
 
 def test_every_vocabulary_is_a_tuple_of_lowercase_words_with_no_duplicates():
@@ -84,6 +87,14 @@ def test_the_words_are_the_specs():
     assert vocab.REGULATED_FIELDS == ("exploration_share", "skill_k", "promotion_floor", "replay_weights",
                                       "retention_half_life_days", "night_operations")
     assert not set(vocab.MESH_REFUSALS) & set(vocab.EMBODY_REFUSALS)       # N13: a word names one side's refusal
+    # S2 (R-14): the review's labels and the ruling's examples are refused; a word that names a device is not
+    assert {"my", "the", "and", "report", "file", "files", "notes", "home", "phone"} <= set(vocab.LABEL_STOP_WORDS)
+    assert not {"laptop", "tablet"} & set(vocab.LABEL_STOP_WORDS)
+    assert list(vocab.LABEL_STOP_WORDS) == sorted(vocab.LABEL_STOP_WORDS)
+    # S2 (R-17): the ruling's folders, each relative to the home, written plainly
+    assert vocab.PROTECTED_HOME_DIRS == (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi",
+                                         ".config/systemd", ".config/autostart", ".ssh", ".gnupg")
+    assert all(re.fullmatch(r"\.[a-z]+(/[a-z]+)*", d) for d in vocab.PROTECTED_HOME_DIRS)
     assert vocab.GUARD_METRICS == ("verified_step_rate", "skill_live_failure_rate", "routing_regret",
                                    "reinduction_rate", "tokens_per_verified_task")
 

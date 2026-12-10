@@ -179,7 +179,7 @@ def test_an_invite_is_spent_once_and_expires(pair):
     d = Embodiment(other / "d.sqlite", transport=pair.wire)
     pair.extra.append(d)
     with pytest.raises(ValueError, match="invite_unknown"):
-        d.enrol(line, "phone")
+        d.enrol(line, "tablet")             # S2 (R-14): a label that passes the rules, so the invite is what fails
     assert pair.home.refused["invite_unknown"] == 1
     assert record.take_invite(pair.db, "x" * 22, time.time()) is None
     challenge = "y" * 22

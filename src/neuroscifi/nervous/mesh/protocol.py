@@ -16,18 +16,23 @@ bound to the request it answers. The enrolment request (`/mesh/enrol`) is the on
 the body signature over signing.canonical_install_challenge, made with the key it introduces.
 
 Caps: a request body at most MAX_REQUEST_BYTES (16 KiB), a result at most MAX_RESULT_BYTES (64 KiB), a response at
-most MAX_RESPONSE_BYTES; every socket has a TIMEOUT; the home allows RATE_PER_MINUTE messages a device a minute and
-ENROL_PER_MINUTE enrolment requests a minute in all.
+most MAX_RESPONSE_BYTES; every socket has a TIMEOUT; the home allows RATE_PER_MINUTE messages a minute to each device
+whose signature verified (counted after the check, so a forger never spends a device's minute), ENROL_PER_MINUTE
+enrolment requests a minute from one source address and ENROL_ALL_PER_MINUTE from all together, keeps at most
+MAX_BUCKETS rate buckets, and serves at most MAX_CONCURRENT requests at once (a 503, unsigned, past that: the device
+takes it as the home being out of reach).
 
 What crosses (SPEC 15.6, enforced by `screen` on every body either side sends, and by the builders here): operations
 with their literal values (never a secret's value: an operation whose value is a secret stays at home), the
-redacted percept summary (percept.summary without text blocks, workspace-relative paths only), digests, verdicts,
+redacted percept summary (the model's percept.summary without text blocks: what the injection scan flagged is withheld
+and its handles listed; workspace-relative paths only), digests, verdicts,
 grant copies for the device addressed, skill copies (references, never episodes) and adverts (no path, no file
 name). Never: a key named in FORBIDDEN_KEYS, a secret value the sender holds, an SQLite file, a capture id.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 import http.client
 import json
 import re
@@ -35,8 +40,8 @@ import secrets as _secrets
 from types import MappingProxyType
 
 from ...webcortex import signing
+from .. import hygiene, vocab
 from .. import percept as pc
-from .. import vocab
 
 MAX_REQUEST_BYTES = 16384
 MAX_RESULT_BYTES = 65536
@@ -46,8 +51,11 @@ LEASE_SECONDS = 60                      # a claimed request's lease (SPEC 15.5)
 LONG_POLL = 25                          # the longest a /mesh/next waits for a request, in seconds
 TIMEOUT = LONG_POLL + 10                # every socket's timeout, in seconds
 CHALLENGE_SECONDS = 600                 # an invite's life (SPEC 15.2)
-RATE_PER_MINUTE = 240
-ENROL_PER_MINUTE = 10
+RATE_PER_MINUTE = 240                   # messages a verified device may send a minute
+ENROL_PER_MINUTE = 10                   # enrolment requests a minute from one source address
+ENROL_ALL_PER_MINUTE = 30               # enrolment requests a minute from every address together
+MAX_BUCKETS = 1024                      # rate buckets the home keeps at most (expired ones go first)
+MAX_CONCURRENT = 32                     # requests the listener serves at once; past that it answers 503
 MAX_HEADER = 256
 PATHS = ("/mesh/enrol", "/mesh/advert", "/mesh/next", "/mesh/result", "/mesh/sync")   # SPEC 15.3
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
@@ -184,28 +192,65 @@ def screen(value, *, secrets=(), _depth=0) -> None:
             raise Refused("crossing", "a body may not hold a secret's value")
 
 
+def _unflagged_files(facts: dict) -> dict:
+    """`facts` with every path of facts.files the injection scan flags left out (a key the model summary would show
+    as `withheld#<n>`; facts.files maps paths to strings, so the path goes, and its entity carries the flag)."""
+    files = facts.get("files")
+    if not isinstance(files, dict) or not any(isinstance(k, str) and hygiene.flagged(k) for k in files):
+        return facts
+    return {**facts, "files": {k: v for k, v in files.items() if not (isinstance(k, str) and hygiene.flagged(k))}}
+
+
 def redacted(p: pc.Percept) -> dict:
-    """What of a percept crosses back to the home: its summary (names and values cut to 200 characters, facts to
-    4 KiB, no text block), without the facts that describe the device itself (LOCAL_FACTS)."""
-    out = pc.summary(p)
+    """What of a percept crosses back to the home: its summary as the model would read it (percept.summary with
+    for_model: the name and value of every entity the injection scan flagged withheld, flagged fact strings and keys
+    withheld, a flagged path of facts.files left out; names and values cut to 200 characters, facts to 4 KiB), no
+    text block, without the facts that describe the device itself (LOCAL_FACTS), and `injection`: the flagged entity
+    handles (the device's own flags; the home rescans everything all the same, percept_of)."""
+    facts = _unflagged_files(p.facts)
+    if facts is not p.facts:
+        p = replace(p, facts=facts, digest=pc.digest_of(p.env_kind, p.env_id, p.entities, p.text, facts))
+    out = pc.summary(p, for_model=True)
+    out.pop("text", None)
     out["facts"] = {k: v for k, v in out["facts"].items() if k not in LOCAL_FACTS}
+    kept = {e["h"] for e in out["entities"]}
+    out["injection"] = sorted(set(p.flags["injection"]) & kept)
     out["observed"] = p.digest
     return out
 
 
 def percept_of(summary: dict, device: str, at: float) -> pc.Percept:
     """The home's percept of a device's redacted summary: its entities, affordances and facts, no text; the digest is
-    the summary's own (the device's observation digest is `summary["observed"]`). ValueError for a malformed one."""
+    the summary's own (the device's observation digest is `summary["observed"]`). ValueError for a malformed one.
+
+    The home never trusts the device's flags alone (a device can under-report): every entity name and value is
+    scanned again here (hygiene.flagged), as is every path of facts.files; `flags.injection` is the union of the
+    device's `injection` handles, the entities it marked withheld and what the rescan found, and every flagged
+    entity's name and value are withheld here as the device withholds them (so nothing flagged is a target or a value
+    source at home), and a flagged path leaves facts.files. A summary without `injection` (a device older than this
+    rule) is refused, not rescanned-only: the body is signed whole, so a device cannot have dropped it in transit,
+    and a device that does not send it does not withhold flagged names either."""
     if not isinstance(summary, dict) or summary.get("schema") != pc.SUMMARY_SCHEMA:
         raise ValueError("not a percept summary")
+    told = summary.get("injection")
+    if not isinstance(told, list) or not all(isinstance(h, str) for h in told):
+        raise ValueError("a device's percept names its flagged handles (`injection`): update the device")
     env = summary["env"]
-    entities = tuple(pc.Entity(e["h"], e["role"], e["name"], e["value"], tuple(e["states"]), e["parent"], None)
+    flagged = set(told)
+    for e in summary["entities"]:
+        if e.get("withheld") is not None or any(isinstance(e.get(k), str) and hygiene.flagged(e[k])
+                                                for k in ("name", "value")):
+            flagged.add(e["h"])
+    entities = tuple(pc.Entity(e["h"], e["role"], None if e["h"] in flagged else e["name"],
+                               None if e["h"] in flagged else e["value"], tuple(e["states"]), e["parent"], None)
                      for e in summary["entities"])
+    if not flagged <= {e.h for e in entities}:
+        raise ValueError("a device flagged a handle its percept does not hold")
     affordances = tuple(pc.Affordance(a["h"], tuple(a["verbs"]), tuple(a["levels"])) for a in summary["affordances"])
-    facts = dict(summary["facts"])
+    facts = _unflagged_files(dict(summary["facts"]))
     digest = pc.digest_of(env["kind"], env["id"], entities, (), facts)
-    flags = {"injection": [], "redacted": 0, "truncated": bool(summary.get("truncated") or summary.get("cut")),
-             "capture": None}
+    flags = {"injection": sorted(flagged), "redacted": 0,
+             "truncated": bool(summary.get("truncated") or summary.get("cut")), "capture": None}
     return pc.Percept(env["kind"], env["id"], device, env["class"], at, entities, affordances, (), facts,
                       {"ms": 0, "bytes": 0, "tokens": 0}, flags, digest)
 
@@ -302,8 +347,9 @@ def post(url: str, path: str, body: bytes, headers: dict, *, timeout: float = TI
         conn.close()
 
 
-__all__ = ["CHALLENGE_SECONDS", "ENROL_PER_MINUTE", "FORBIDDEN_KEYS", "GRANT_FIELDS", "HEADERS", "HOME_HEADER", "PATHS",
-           "LEASE_SECONDS", "LOCAL_FACTS", "LONG_POLL", "LOOPBACK", "MAX_REQUEST_BYTES", "MAX_RESPONSE_BYTES",
+__all__ = ["CHALLENGE_SECONDS", "ENROL_ALL_PER_MINUTE", "ENROL_PER_MINUTE", "FORBIDDEN_KEYS", "GRANT_FIELDS", "HEADERS",
+           "HOME_HEADER", "PATHS", "LEASE_SECONDS", "LOCAL_FACTS", "LONG_POLL", "LOOPBACK", "MAX_BUCKETS",
+           "MAX_CONCURRENT", "MAX_REQUEST_BYTES", "MAX_RESPONSE_BYTES",
            "MAX_RESULT_BYTES", "OP_FIELDS", "RATE_PER_MINUTE", "REFUSAL_STATUS", "Refused", "SKEW", "TIMEOUT",
            "dumps", "grant_copy", "grant_copy_verified", "grant_json", "grant_of", "invite_line", "loads", "nonce",
            "op_json", "op_of", "parse_invite", "percept_of", "post", "read_headers", "redacted", "response_signature",

@@ -36,7 +36,7 @@ import time
 
 from ...webcortex import signing
 from .. import authority, levels, places, verify, vocab
-from . import protocol, store, sync
+from . import labels, protocol, store, sync
 from .protocol import Refused
 
 ADVERT_SECONDS = 600
@@ -80,6 +80,8 @@ class Embodiment:
             status, answer_headers, data = self.transport(home["url"], path, body, headers)
         except (OSError, ValueError) as error:
             raise Offline(str(error)) from None
+        if status == 503:                 # the home's listener is full: unsigned, it says only "later" (out of reach)
+            raise Offline("the home is busy")
         if not protocol.response_verified(home["home_key"], status, path, headers["X-NSF-Nonce"], data,
                                           answer_headers.get(protocol.HOME_HEADER)):
             raise self._refuse("bad_home_signature")
@@ -103,6 +105,8 @@ class Embodiment:
             raise ValueError("that is not an enrolment line of `nsf nervous mesh invite`")
         if store.home(self.db) is not None:
             raise ValueError("this device asked a home already; a new home is a new device (a new individual)")
+        if labels.label_reason(label) is not None:          # R-14: the home refuses it too, never trusting this check
+            raise ValueError(labels.label_reason(label))
         body = protocol.dumps({
             "challenge": invite["challenge"], "alg": signing.ED25519, "public_key": signing.b64(self.key.public),
             "label": label,
@@ -112,6 +116,8 @@ class Embodiment:
             status, headers, data = self.transport(invite["url"], "/mesh/enrol", body, {})
         except (OSError, ValueError) as error:
             raise Offline(str(error)) from None
+        if status == 503:
+            raise Offline("the home is busy: ask again in a minute")
         answer = protocol.loads(data, protocol.MAX_RESPONSE_BYTES)
         if status != 200:          # nothing is pinned or trusted from a refusal: the device simply does not enrol
             raise ValueError(f"the home refused: {answer.get('refused')}")

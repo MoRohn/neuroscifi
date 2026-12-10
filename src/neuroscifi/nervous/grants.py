@@ -8,7 +8,9 @@ rules of nervous/authority.py read it back: the scope through `authority.normali
 `authority.normalize_domain`, a command family's working folder as a granted folder, and its detail closed per scope
 kind (DETAIL_KEYS). A grant is never written for `/`, the home folder or a folder holding it, anything under
 authority.FORBIDDEN_ROOTS, or a folder holding the individual's own files (its database, its checkpoints, its
-`<stem>.nervous` folder) or inside them.
+`<stem>.nervous` folder) or inside them, or one holding or inside a folder of vocab.PROTECTED_HOME_DIRS under the
+user's home (ruling R-17: ~/.config/neuroscifi, ~/.local/share/neuroscifi, ~/.cache/neuroscifi, ~/.config/systemd,
+~/.config/autostart, ~/.ssh, ~/.gnupg; symlinks resolved).
 
 Every grant carries `detail.secrets` (A7: the secret names an operation under it may use; none by default). The
 secrets' values live in `<stem>.nervous/secrets.json` (record.secrets_path), written here only: mode 0600 in a 0700
@@ -24,6 +26,7 @@ from urllib.parse import urlsplit
 
 import json
 import os
+import pwd
 import re
 import secrets as _random
 import stat
@@ -51,14 +54,38 @@ SPEC_KEYS = ("device", "environment", "scope_kind", "scope_value", "risk_max", "
 CUA_URL_MAX = 200
 
 
-def protected(db) -> tuple:
-    """The individual's own files, which no folder grant may hold or lie inside: its database, its checkpoints and its
-    `<stem>.nervous` folder (empty for an in-memory individual)."""
+def _own_files(db) -> tuple:
     path = store.database_path(db)
     if path is None:
         return ()
     path = Path(path).resolve()
     return (str(path), str(path.parent / f"{path.stem}.checkpoints"), str(path.parent / f"{path.stem}.nervous"))
+
+
+def home_protected() -> tuple:
+    """vocab.PROTECTED_HOME_DIRS (ruling R-17) under this user's home ($HOME and the account's own home, when they
+    differ), each a real path: symlinks resolved."""
+    homes = {os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir}
+    return tuple(sorted({os.path.realpath(os.path.join(h, d)) for h in homes for d in vocab.PROTECTED_HOME_DIRS}))
+
+
+def protected(db) -> tuple:
+    """What no folder grant may hold or lie inside: the individual's own files (its database, its checkpoints and its
+    `<stem>.nervous` folder; none for an in-memory individual) and the folders of home_protected (R-17)."""
+    return _own_files(db) + home_protected()
+
+
+def _folder(db, value, elsewhere: bool) -> str:
+    """A folder of a grant as stored (authority.normalize_path), refused with the plain reason when it holds or lies
+    inside a folder of home_protected (on this machine; a folder on a device is checked by that device)."""
+    real = authority.normalize_path(value, protected=_own_files(db), elsewhere=elsewhere)
+    if elsewhere:
+        return real
+    for root in home_protected():
+        if real == root or real.startswith(root.rstrip("/") + "/") or root.startswith(real.rstrip("/") + "/"):
+            raise ValidationError(f"{real} holds or lies inside {root}: NeuroSciFi's own settings and data, your "
+                                  "session's start-up settings and your keys are never granted")
+    return authority.normalize_path(real, protected=protected(db))
 
 
 def _flag(value, what) -> int:
@@ -110,7 +137,7 @@ def _scope(db, environment, scope_kind, value, spec, detail):
         if trash == 0:
             detail["trash"] = 0
     if scope_kind == "path_prefix":
-        return authority.normalize_path(value, protected=protected(db), elsewhere=elsewhere)
+        return _folder(db, value, elsewhere)
     if scope_kind in ("domain", "http_host"):
         if loopback:
             detail["loopback"] = 1
@@ -120,7 +147,7 @@ def _scope(db, environment, scope_kind, value, spec, detail):
             raise ValidationError(f"a command family is one of {', '.join(vocab.COMMAND_FAMILIES)}")
         if spec.get("cwd") is None:
             raise ValidationError("a terminal grant names the folder its commands run in (--cwd)")
-        detail["cwd"] = authority.normalize_path(spec["cwd"], protected=protected(db), elsewhere=elsewhere)
+        detail["cwd"] = _folder(db, spec["cwd"], elsewhere)
         return value
     if scope_kind == "mcp_server":
         if not isinstance(value, str) or not authority.MCP_SERVER.fullmatch(value):
@@ -365,4 +392,4 @@ def set_secret(db, name: str, value: str) -> Path:
     return path
 
 
-__all__ = ["DEFAULT_BUDGET", "DETAIL_KEYS", "SPEC_KEYS", "protected", "grant", "revoke", "revoke_all", "set_secret"]
+__all__ = ["DEFAULT_BUDGET", "DETAIL_KEYS", "SPEC_KEYS", "home_protected", "protected", "grant", "revoke", "revoke_all", "set_secret"]

@@ -208,7 +208,10 @@ def test_b1_what_a_step_changed_reaches_the_next_step_and_a_task_reaches_the_nex
     (plan,) = [r for r in again.requests if r["purpose"] == loop.PLAN_PURPOSE]
     assert "narratives" not in json.dumps(plan["messages"])
     told = _step_requests(again)[0]["messages"][1]["content"]
-    assert '"narratives"' in told and "now reads 'Ada'" in told and '"outcome":"verified"' in told
+    # S2 (ruling R-16): a narrative names what changed and never says a value; it comes only from the same grant's
+    # episodes, and reflection.narratives gives nothing without a grant id (the loop lane passes self.env.grant_id;
+    # then "the textbox 'Your name' changed" and '"outcome":"verified"' are told here)
+    assert '"narratives"' in told and "now reads 'Ada'" not in told
     assert len(loop._canonical(loop.bounded_narratives([{"story": ["x" * 400] * 12}] * 3))) <= loop.NARRATIVE_ROOM
 
 
@@ -447,6 +450,16 @@ def test_d2_the_runner_gives_the_phone_level_the_practice_phone_while_it_runs(wo
     db, path, tmp = world
     assert mobile.PRACTICE_SERIAL == services.PHONE_SERIAL                  # one serial, two packages
     monkeypatch.setenv("NSF_MOBILE_DATA", str(tmp / "mobile"))
+    # S2 (review finding 4): its adb is this user's own, in folders no other account can change, and nothing of
+    # another account holds the two ports (a fake socket table: nothing listens)
+    from neuroscifi.resources import monitor
+    monkeypatch.setattr(monitor, "listeners", lambda port, folder=None: [])
+    adb = tmp / "mobile" / "cf" / "host" / "bin" / "adb"
+    adb.parent.mkdir(parents=True)
+    adb.write_text("#!/bin/sh\nexit 1\n")
+    adb.chmod(0o700)
+    for folder in (adb.parent, adb.parent.parent, adb.parent.parent.parent, tmp / "mobile"):
+        folder.chmod(0o755)
     seen = []
     real = loop.providers_for
 

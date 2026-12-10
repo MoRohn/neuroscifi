@@ -58,6 +58,7 @@ import os
 import re
 import shlex
 import socket
+import stat
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -76,6 +77,7 @@ DEFAULT_ADB_HOME = "~/.local/share/neuroscifi/mobile/adb-home"
 PRACTICE_SERIAL = "127.0.0.1:6520"
 PRACTICE_DATA = "~/.local/share/neuroscifi/mobile"        # NSF_MOBILE_DATA's default (deploy/mobile/mobile.env)
 PRACTICE_NOT_RUNNING = "the practice phone is not running on your machine"
+ADB_UNSAFE = "the practice phone's adb {adb} is not run: {why}"
 ADB_ENV = (("ADB_MDNS", "0"), ("ADB_USB", "0"), ("ADB_MDNS_AUTO_CONNECT", "0"))
 LOOPBACK_SERIAL = re.compile(r"(?:127\.0\.0\.1|localhost):([0-9]{1,5})")
 SAFE_PATH = re.compile(r"/[A-Za-z0-9/._+-]{1,4095}")
@@ -687,20 +689,66 @@ def listening(port: int, timeout: float = 0.5) -> bool:
         return False
 
 
+def adb_reason(adb: str, data: str) -> str | None:
+    """Why the practice phone's `adb` is not run (second security review finding 4), or None: it and every folder
+    above it up to the data folder `data` (its real path) must exist, be no link, belong to this user and be writable
+    by no other account (no group or world write bit); `adb` must be a regular file."""
+    root, rel = os.path.realpath(data), os.path.relpath(adb, data)
+    if rel == os.curdir or rel.split(os.sep)[0] == os.pardir:
+        return ADB_UNSAFE.format(adb=adb, why="it is outside the practice phone's folder")
+    here = path = os.path.join(root, rel)
+    while True:
+        what = "it" if here == path else f"the folder {here} above it"
+        try:
+            info = os.lstat(here)
+        except OSError:
+            return ADB_UNSAFE.format(adb=adb, why=f"{what} is missing")
+        if stat.S_ISLNK(info.st_mode):
+            return ADB_UNSAFE.format(adb=adb, why=f"{what} is a link")
+        if here == path and not stat.S_ISREG(info.st_mode):
+            return ADB_UNSAFE.format(adb=adb, why="it is not a regular file")
+        if info.st_uid != os.getuid():
+            return ADB_UNSAFE.format(adb=adb, why=f"{what} belongs to another account")
+        if info.st_mode & 0o022:
+            return ADB_UNSAFE.format(adb=adb, why=f"{what} can be changed by other accounts")
+        if here == root:
+            return None
+        here = os.path.dirname(here)
+
+
+def listener_reason(port: int) -> str | None:
+    """Why nothing may be sent to the practice phone's loopback `port`, or None: the listening socket that would
+    take the connection belongs to another account than this user's or root's (resources/monitor.stranger, the
+    check behind the inference gateway and resources/idle.listener_refusal)."""
+    from ...resources import monitor
+    return monitor.stranger(("127.0.0.1",), port, what="the practice phone")
+
+
 def practice_phone(context=None) -> tuple[dict, str | None]:
     """D2: the provider context keys of the practice phone while it runs, else ({}, why). It runs when both of its
     loopback ports answer: the phone's own adb port (PRACTICE_SERIAL, published by its container) and the adb server
-    of its organs (DEFAULT_PORT); nothing is sent and nothing starts. The keys: `mobile_serial` (always loopback),
-    `adb` (the adb of its host tools, NSF_MOBILE_DATA/cf/host/bin/adb), `adb_home` and `adb_port`. NSF_MOBILE_DATA is
-    the context key `mobile_data`, else the environment variable, else PRACTICE_DATA."""
+    of its organs (DEFAULT_PORT); nothing is sent and nothing starts. It is used only when both listeners belong to
+    this user or root (listener_reason) and its adb, and every folder above it up to the data folder, belong to this
+    user and no other account can change them (adb_reason); `nsf nervous probe` says why when not. The keys:
+    `mobile_serial` (always loopback), `adb` (the adb of its host tools, NSF_MOBILE_DATA/cf/host/bin/adb), `adb_home`
+    and `adb_port`. NSF_MOBILE_DATA is the context key `mobile_data`, else the environment variable, else
+    PRACTICE_DATA."""
     if not loopback_serial(PRACTICE_SERIAL):
         return {}, NOT_LOOPBACK.format(serial=PRACTICE_SERIAL)
     port = int(LOOPBACK_SERIAL.fullmatch(PRACTICE_SERIAL).group(1))
     if not (listening(port) and listening(DEFAULT_PORT)):
         return {}, PRACTICE_NOT_RUNNING
+    for held in (port, DEFAULT_PORT):
+        why = listener_reason(held)
+        if why is not None:
+            return {}, why
     data = os.path.expanduser(_opt(context, "mobile_data") or os.environ.get("NSF_MOBILE_DATA") or PRACTICE_DATA)
-    return {"mobile_serial": PRACTICE_SERIAL, "adb": os.path.join(data, "cf", "host", "bin", "adb"),
-            "adb_home": os.path.join(data, "adb-home"), "adb_port": DEFAULT_PORT}, None
+    adb = os.path.join(data, "cf", "host", "bin", "adb")
+    why = adb_reason(adb, data)
+    if why is not None:
+        return {}, why
+    return {"mobile_serial": PRACTICE_SERIAL, "adb": adb, "adb_home": os.path.join(data, "adb-home"),
+            "adb_port": DEFAULT_PORT}, None
 
 
 def connected_reason(device: MobileDevice) -> str | None:
@@ -1196,9 +1244,9 @@ class FixtureAdb:
 
 PROVIDERS = [MobileInput, MobileCli]
 
-__all__ = ["ADB_ENV", "AdbError", "AdbRunner", "COMMANDS", "DEFAULT_ADB_HOME", "DEFAULT_PORT", "FixtureAdb",
+__all__ = ["ADB_ENV", "ADB_UNSAFE", "AdbError", "AdbRunner", "COMMANDS", "DEFAULT_ADB_HOME", "DEFAULT_PORT", "FixtureAdb",
            "INTENT_ACTIONS", "KEYCODES", "MobileCli", "MobileDevice", "MobileInput", "NOT_CONNECTED", "NOT_LOOPBACK",
            "NO_ADB", "NO_SERVER", "PRACTICE_NOT_RUNNING", "PRACTICE_SERIAL", "PROVIDERS", "ROLE_OF", "UNTYPEABLE",
-           "build", "command", "connected_reason", "describe", "device_for", "hierarchy_text", "hows_of", "listening",
-           "loopback_serial", "nodes_from_portal", "nodes_from_xml", "parse_focus", "parse_rows", "pick",
+           "adb_reason", "build", "command", "connected_reason", "describe", "device_for", "hierarchy_text", "hows_of",
+           "listener_reason", "listening", "loopback_serial", "nodes_from_portal", "nodes_from_xml", "parse_focus", "parse_rows", "pick",
            "practice_phone", "read_facts", "role_of", "safe_xml", "serial_reason", "typeable", "value_source"]
