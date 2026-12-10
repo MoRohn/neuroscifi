@@ -1,0 +1,31 @@
+# NeuroSciFi phone organs: adb server + Appium 4 with the UiAutomator2 driver, loopback only.
+# No JDK: the UiAutomator2 driver installs its prebuilt server APKs and runs sessions without Java
+# (verified 2026-12-10 on a fresh device with java absent from PATH). No Android build-tools either
+# (Linux build-tools are x86-64 only).
+# adb is the AOSP-built, musl-linked aarch64 adb shipped in the Cuttlefish host package of the pinned
+# ci.android.com build (sha256-checked by run.sh fetch); run.sh build copies it and its libc_musl.so into the context.
+# Appium and the driver are pinned by version (npm resolves their dependencies at build time: not locked yet).
+ARG NODE_BASE
+FROM ${NODE_BASE}
+ARG APPIUM_VERSION
+ARG UIA2_VERSION
+ENV APPIUM_HOME=/opt/appium/home \
+    ANDROID_HOME=/opt/android-sdk \
+    APPIUM_SKIP_CHROMEDRIVER_INSTALL=1 \
+    npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false \
+    ADB_MDNS=0 ADB_USB=0 ADB_MDNS_AUTO_CONNECT=0
+COPY adb/adb /opt/android-sdk/platform-tools/adb
+COPY adb/libc_musl.so /opt/android-sdk/lib64/libc_musl.so
+RUN set -eux; \
+    mkdir -p /opt/appium && cd /opt/appium && echo '{"name":"organs","private":true}' > package.json; \
+    npm install --save-exact --no-audit --no-fund "appium@${APPIUM_VERSION}"; \
+    ./node_modules/.bin/appium driver install "uiautomator2@${UIA2_VERSION}"; \
+    npm cache clean --force; \
+    /opt/android-sdk/platform-tools/adb version; \
+    chown -R node:node /opt/appium
+USER node
+WORKDIR /opt/appium
+# adb keeps its key in $HOME/.android: HOME is a mounted volume (NSF_MOBILE_DATA/adb-home).
+ENV HOME=/data/home PATH=/opt/android-sdk/platform-tools:/opt/appium/node_modules/.bin:$PATH
+# `adb start-server` without -a: the server listens on 127.0.0.1:5037 only.
+CMD ["sh", "-c", "adb start-server && exec appium server --address \"$NSF_MOBILE_BIND\" --port \"$NSF_MOBILE_APPIUM_PORT\" --log-no-colors"]
