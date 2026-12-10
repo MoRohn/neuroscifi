@@ -8,6 +8,9 @@ percentages are computed.
 Sources (all read-only):
 - web_tasks (status, stage, origin, family, lease) and the newest web_events row per running task: sub-phase
   (searching, reading, verifying/comparing, generating, model reasoning, consolidating), contradictions found
+- an action task (web_tasks mode `act`, NERVOUS SPEC 16.1): the loop phase its newest event names, as an existing
+  activity of subsystem `nervous` with `tool_execution` (and `device_sync` for another device), never web research;
+  the loop's in-flight phases (subsystem `nervous`) are described, never counted as model calls
 - web_tasks finished in the last seconds: result delivered (achievement), failure (error)
 - pending (owner scope): questions and authorisation requests awaiting the owner
 - the inference ledger `<db stem>.inference.sqlite` (owner scope; family scope: the family's own tasks only)
@@ -123,6 +126,29 @@ def _running(task, last, contradictions, reasoning_on):
     if kind == "extract" and detail.get("from_memory"):
         return "generating", "Writing the answer from memory", 1.0, ["memory_retrieval"]
     return "generating", "Writing the report", 1.0, []
+
+
+# Action tasks (NERVOUS SPEC 16.1; no new word): the loop phase an act task's newest `stage`/`decision` event names
+# (`detail.phase`, SPEC 8.8) -> an existing activity, and what is said of it. `adapt` is `recovering` only when the
+# event names a rung; any other phase reads as `executing`.
+_NERVOUS_PHASE = {"perceive": "analyzing", "observe": "analyzing", "understand": "interpreting",
+                  "predict": "predicting", "decide": "planning", "act": "executing", "verify": "verifying"}
+_NERVOUS_DETAIL = {"analyzing": "Looking at the place you allowed", "interpreting": "Working out the steps",
+                   "predicting": "Writing down what should happen", "planning": "Choosing how to act",
+                   "executing": "Acting in a place you allowed", "verifying": "Checking the result",
+                   "recovering": "Trying another way", "learning": "Learning from what was done"}
+
+
+def _acting(last):
+    """(activity, detail, confidence, extra secondary) for a running action task from its newest event: the phase
+    it names, through _NERVOUS_PHASE; `device_sync` as well when that event is a decision naming a device other than
+    this machine."""
+    detail = (last or {}).get("detail") or {}
+    phase = detail.get("phase")
+    act = "recovering" if phase == "adapt" and detail.get("rung") else _NERVOUS_PHASE.get(phase, "executing")
+    device = detail.get("device")
+    away = (last or {}).get("kind") == "decision" and isinstance(device, str) and device != "home"
+    return act, _NERVOUS_DETAIL[act], 1.0, ["tool_execution"] + (["device_sync"] if away else [])
 
 
 def _loads(text):
@@ -432,8 +458,11 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
         priority = "foreground" if origin in ("owner", "pocket") else "background"
         label = _short(t["objective"])
         signals["events_30s"] += counts.get(t["id"], 0)
-        base = dict(subsystem="web_cortex", task_id=t["id"], category=t["mode"], label=label, origin=origin)
-        secondary = ["web_research"] + (["background_investigation"] if priority == "background" else [])
+        acts = t["mode"] == "act"       # an action task (SPEC 16.1): not web research, and not the web cortex's
+        base = dict(subsystem="nervous" if acts else "web_cortex", task_id=t["id"], category=t["mode"], label=label,
+                    origin=origin)
+        secondary = [] if acts else ["web_research"] + (["background_investigation"] if priority == "background"
+                                                         else [])
         if t["stage"] == "proposed":
             continue   # a proposal waits for the owner; it is counted through its pending question
         if origin != "owner" and origin != "pocket":
@@ -453,7 +482,11 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
                                     detail="The worker running this task stopped; it resumes from its checkpoint",
                                     secondary=secondary, **base))
             continue
-        act, detail, confidence, extra = _running(t, last.get(t["id"]), contradictions.get(t["id"], 0), reasoning_on)
+        if acts and not t["cancel_requested"]:
+            act, detail, confidence, extra = _acting(last.get(t["id"]))
+        else:
+            act, detail, confidence, extra = _running(t, last.get(t["id"]), contradictions.get(t["id"], 0),
+                                                      reasoning_on)
         step = {"index": STAGES.index(t["status"]) + 1, "of": len(STAGES)} if t["status"] in STAGES else None
         cands.append(_candidate(act, priority=priority, since=t["started_at"] or t["created_at"], detail=detail,
                                 step=step, secondary=secondary + extra, confidence=confidence, **base))
@@ -463,22 +496,24 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
     for t in recent:
         origin = _origin_class(t["origin"])
         fg = origin in ("owner", "pocket")
-        base = dict(subsystem="web_cortex", task_id=t["id"], category=t["mode"], label=_short(t["objective"]),
-                    origin=origin, since=t["finished_at"])
+        acts = t["mode"] == "act"
+        base = dict(subsystem="nervous" if acts else "web_cortex", task_id=t["id"], category=t["mode"],
+                    label=_short(t["objective"]), origin=origin, since=t["finished_at"])
         age = now - t["finished_at"]
         if t["status"] == "failed":
             conditions.add("error")
             if age <= FINISHED_WINDOW:
                 cands.append(_candidate("waiting", priority="user_critical" if fg else "background", concept="error",
-                                        detail="A research task failed: " + _short(t["error"] or "no detail", 120),
-                                        **base))
+                                        detail=("An action task failed: " if acts else "A research task failed: ")
+                                        + _short(t["error"] or "no detail", 120), **base))
         elif t["status"] in ("completed", "partial") and age <= FINISHED_WINDOW:
             if not fg:
                 interactions.add("background_task_completed")
             cands.append(_candidate("responding", priority="communication" if fg else "background",
                                     concept="achievement",
-                                    detail="Research finished" + (" with a partial report" if t["status"] == "partial"
-                                                                  else ""), **base))
+                                    detail=("Action finished" if acts else "Research finished")
+                                    + ((" with a partial result" if acts else " with a partial report")
+                                       if t["status"] == "partial" else ""), **base))
 
     if _findings(db, now, family):
         cands.append(_candidate("learning", subsystem="web_cortex", priority="background", concept="discovery",
@@ -515,7 +550,8 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
         signals["fresh_questions"] = len(fresh)
         if fresh:
             interactions.add("tool_awaiting_confirmation")
-            web = sum(1 for r in fresh if str(r[2]).startswith("web:"))
+            # an action task's question (scope web:action:<task id>, NERVOUS SPEC 6.5) is not about research
+            web = sum(1 for r in fresh if str(r[2]).startswith("web:") and not str(r[2]).startswith("web:action:"))
             cands.append(_candidate("waiting", subsystem="executive", priority="user_critical", concept="asking",
                                     since=fresh[0][3],
                                     detail=f"Waiting for your answer: {len(fresh)} open question"
@@ -535,7 +571,10 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
             published = []         # (review1b R1)
         for entry in inflight.snapshot() + published:
             act = entry["activity"] if entry["activity"] in ACTIVITIES else "generating"
-            if entry["subsystem"] == "artifacts" and act in _ARTIFACT_DETAIL:
+            if entry["subsystem"] == "nervous":     # a phase of an action task (SPEC 16.1): never a model call
+                act = act if act in _NERVOUS_DETAIL else "executing"
+                detail = _NERVOUS_DETAIL[act]
+            elif entry["subsystem"] == "artifacts" and act in _ARTIFACT_DETAIL:
                 detail = _ARTIFACT_DETAIL[act]
             elif act in _INFLIGHT_DETAIL:
                 detail = _INFLIGHT_DETAIL[act].format(purpose=_short(entry["purpose"], 40))

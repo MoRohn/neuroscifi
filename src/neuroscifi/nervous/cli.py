@@ -1,4 +1,4 @@
-"""`nsf nervous`: the owner's commands for the nervous system (NERVOUS SPEC 5.2, 6.1, 6.6, 16.3), wave W1 part.
+"""`nsf nervous`: the owner's commands for the nervous system (NERVOUS SPEC 5.2, 6.1, 6.6, 16.3, 16.4, 19).
 
   config show | set FIELD VALUE | reset [FIELD] | pin FIELD | unpin FIELD
                       the settings row (nervous/config.py; written here and by `nsf setup` only)
@@ -11,6 +11,22 @@
                       action tasks and revokes the open delegations, as far as the tables exist in this schema;
                       with --revoke every grant is revoked too (by `kill_switch`)
   resume              clears `halted`
+  status              what is allowed where, the stop and web switches, action tasks, today's figures, results by
+                      level, skills, devices (nervous/status.py, from the stored rows)
+  explain [ID] [--trace]
+                      the causal chain of an action task (its id, or an episode's ne_ id; the newest without one):
+                      objective, percept, prediction, operation, observation, verdict, what the record holds now
+                      (nervous/explain.py); with --trace the JSON lines of SPEC 16.4, one per event
+  probe [LEVEL]       what each level can do on your machine right now, for each grant in force: every registered
+                      provider's own `available` answer, and why not (a live check: an MCP grant's server is started
+                      to list its tools); kinds with no grant are said to have none; the sandbox's own check
+
+The subcommands of later waves live in their own modules, CLI_MODULES (`nervous/cli_skills.py`: `skills`;
+`nervous/mesh/cli.py`: `devices`, `mesh`, `embody`). Each is imported by a literal statement in `_later_modules`, and
+only when `importlib.util.find_spec` finds it: a module not merged yet is left out. This is the one tolerated absence
+of the programme (SPEC 19, AMENDMENTS C2), removed when W5 merges. Such a module offers `register(nsub, command)`:
+`command(parent, name, help_text, handler)` adds a subcommand with `--db` and `--json` whose `handler(db, args, now)`
+returns (the object `--json` prints, the lines printed otherwise) and raises `Refused` to refuse.
 
 Step 2 of `stop` acts on `web_tasks` rows with `mode = 'act'`, which exist from migration 30 (its CHECK names the
 status `acting`); step 3 on `nervous_requests`, which exists from migration 32. On a file without them each step
@@ -28,10 +44,12 @@ import shlex
 import sys
 import time
 
+import importlib.util
+
 from ..agent_words import words
 from ..instance import store
 from ..instance.errors import InstanceError, ValidationError
-from . import authority, config, grants, record, vocab
+from . import authority, config, explain, grants, record, status, vocab
 
 BY = "owner_cli"
 _now = time.time        # the commands' clock (tests set it)
@@ -39,16 +57,23 @@ DAY = 86400.0
 KINDS = {"files": ("files", "path_prefix"), "web": ("web", "domain"), "terminal": ("terminal", "command_family"),
          "service": ("service", "mcp_server"), "http": ("service", "http_host"), "desktop": ("desktop", "application"),
          "mobile": ("mobile", "android_package")}
-SCOPE_WORDS = {"path_prefix": "the folder", "domain": "the site", "command_family": "the commands",
-               "mcp_server": "the service", "http_host": "the address", "application": "the application",
-               "android_package": "the app"}
+SCOPE_WORDS = status.SCOPE_WORDS
 STOP_REASON = "stopped by the owner"
 HALTED = "Stopped: nothing acts until `nsf nervous resume`; {agent} does nothing in your environments meanwhile."
 RESUMED = "Resumed: action tasks may run again within the grants you hold."
 SECRET_STORED = "Stored {name}; the value is never shown to the model or sent to another device."
-NO_GRANT = "No grant: {agent} does not act anywhere."
-UNREADABLE = ("The nervous settings could not be read (WORD); {agent} does nothing in your environments until you run "
-              "`nsf nervous config reset`.")
+NO_GRANT = status.NO_GRANT
+UNREADABLE = status.UNREADABLE
+# `probe` (SPEC 16.3): one line per provider of each grant in force, then the kinds with no grant, then the sandbox.
+PROBE_READY = "PLACE, level LEVEL (PROVIDER): ready."
+PROBE_NOT = "PLACE, level LEVEL (PROVIDER): not available here: REASON."
+PROBE_NO_PROVIDER = "PLACE: no level is built for KIND environments yet."
+PROBE_NO_GRANT = "KIND (levels LEVELS): no grant, so nothing acts there."
+PROBE_NO_GRANT_NO_LEVEL = "KIND (no level is built for it yet): no grant, so nothing acts there."
+PROBE_SANDBOX = "The sandbox for commands and services: ready."
+PROBE_NO_SANDBOX = "The sandbox for commands and services: not available here: REASON."
+# SPEC 19: the subcommand modules of later waves, in the order `_later_modules` imports them (literal statements).
+CLI_MODULES = ("neuroscifi.nervous.cli_skills", "neuroscifi.nervous.mesh.cli")
 
 
 class Refused(Exception):
@@ -273,6 +298,114 @@ def _cmd_resume(db, args, now):
     return {"halted": False}, [RESUMED]
 
 
+# ---- what the owner reads: status, explain, probe --------------------------------------------------------------------
+
+def _web_on(db) -> bool:
+    """Whether web access is on (actions need it: SPEC 21.12)."""
+    from ..webcortex import state as wstate
+    return bool(wstate.get_config(db).enabled)
+
+
+def _cmd_status(db, args, now):
+    return status.build(db, now, web_on=_web_on(db))
+
+
+def _cmd_explain(db, args, now):
+    try:
+        if args.trace:
+            row, episode = explain.resolve(db, args.id)
+            if row is None:
+                raise Refused("no action task to trace" if episode is None else
+                              "the episode belongs to no task (an exploration has no events)")
+            return explain.trace(db, row["id"]), explain.trace_lines(db, row["id"])
+        return explain.explain(db, args.id, now)
+    except explain.Unknown as unknown:
+        raise Refused(str(unknown)) from None
+
+
+def environment(grant):
+    """The environment a grant opens (levels.Environment): its kind, id, device, grant, root (the folder, or the
+    commands' cwd) and detail (the grant's detail, never a secret value, with the scope under the key each provider
+    reads: `domain`, `host`, `server`, `application`, `package`, `family`; `network` and `live_session` as the grant's
+    integers)."""
+    from .levels import Environment
+    detail = dict(grant.detail or {})
+    env_id, root = f"{grant.environment}:{grant.id}", None
+    key = {"domain": "domain", "http_host": "host", "mcp_server": "server", "application": "application",
+           "android_package": "package", "command_family": "family"}.get(grant.scope_kind)
+    if key is not None:
+        detail[key] = grant.scope_value
+    if grant.scope_kind == "path_prefix":
+        root = grant.scope_value
+    elif grant.scope_kind == "command_family":
+        root = detail.get("cwd")
+    elif grant.scope_kind == "mcp_server":
+        env_id = f"service:{grant.scope_value}"
+    detail["network"], detail["live_session"] = int(grant.network), int(grant.live_session)
+    return Environment(grant.environment, env_id, grant.device, grant.id, root, detail)
+
+
+def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
+    """What each level can do on your machine right now (SPEC 16.3): for each grant in force, every provider
+    registered for its environment kind (of `level` only, when given) with its own `available` answer; then the kinds
+    no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again."""
+    from . import environments, levels
+    from .levels import sandbox
+    path = store.database_path(db)
+    context = {"root": str(environments.nervous_dir(path))} if path else None
+    table = levels.registry(factories)
+    out, lines = [], []
+    live = [g for g in authority.load(db) if g.live(now)] if record.present(db, "nervous_grants") else []
+    for grant in live:
+        place = status.place_words({"scope_kind": grant.scope_kind, "scope_value": grant.scope_value,
+                                    "risk_max": grant.risk_max, "detail": dict(grant.detail or {})})
+        env = environment(grant)
+        if not any((lv, env.kind) in table for lv in vocab.LEVELS):
+            lines.append(PROBE_NO_PROVIDER.replace("PLACE", place).replace("KIND", env.kind))
+            out.append({"grant": grant.id, "environment": env.kind, "level": None, "provider": None,
+                        "reason": "no level is built for this kind"})
+            continue
+        for provider, reason in levels.availability(env, context=context, factories=factories):
+            try:
+                if level not in (None, provider.level):
+                    continue
+                name = type(provider).__name__
+                out.append({"grant": grant.id, "environment": env.kind, "level": provider.level, "provider": name,
+                            "reason": reason})
+                said = PROBE_READY if reason is None else PROBE_NOT.replace("REASON", str(reason))
+                lines.append(said.replace("PLACE", place).replace("LEVEL", provider.level).replace("PROVIDER", name))
+            finally:
+                provider.close()
+    granted = {g.environment for g in live}
+    for kind in vocab.ENVIRONMENT_KINDS:
+        built = [lv for lv in vocab.LEVELS if (lv, kind) in table and level in (None, lv)]
+        if kind not in granted and (built or level is None):
+            said = PROBE_NO_GRANT.replace("LEVELS", ", ".join(built)) if built else PROBE_NO_GRANT_NO_LEVEL
+            lines.append(said.replace("KIND", kind))
+    reason = sandbox.available()
+    out.append({"grant": None, "environment": None, "level": None, "provider": "sandbox", "reason": reason})
+    lines.append(PROBE_SANDBOX if reason is None else PROBE_NO_SANDBOX.replace("REASON", str(reason)))
+    return out, lines
+
+
+def _cmd_probe(db, args, now):
+    return probe(db, now, level=args.level)
+
+
+def _later_modules() -> list:
+    """The modules of CLI_MODULES that are present, in that order, each imported by a literal statement (module
+    doc)."""
+    found = []
+    if importlib.util.find_spec("neuroscifi.nervous.cli_skills") is not None:
+        from . import cli_skills
+        found.append(cli_skills)
+    if importlib.util.find_spec("neuroscifi.nervous.mesh") is not None \
+            and importlib.util.find_spec("neuroscifi.nervous.mesh.cli") is not None:
+        from .mesh import cli as mesh_cli
+        found.append(mesh_cli)
+    return found
+
+
 # ---- the parser ------------------------------------------------------------------------------------------------------
 
 def _handler(command):
@@ -363,6 +496,14 @@ def register(sub):
     q = command(nsub, "stop", "stop every action now (and with --revoke, revoke every grant)", _cmd_stop)
     q.add_argument("--revoke", action="store_true")
     command(nsub, "resume", "let action tasks run again", _cmd_resume)
+    command(nsub, "status", "what is allowed where, and what acted today", _cmd_status)
+    q = command(nsub, "explain", "the causal chain of an action task, step by step", _cmd_explain)
+    q.add_argument("id", nargs="?", default=None, help="a task id, or an episode id (ne_...); the newest by default")
+    q.add_argument("--trace", action="store_true", help="the task's events as JSON lines (digests and handles only)")
+    q = command(nsub, "probe", "what each level can do on your machine right now, and why not", _cmd_probe)
+    q.add_argument("level", nargs="?", default=None, choices=vocab.LEVELS, help="one level only")
+    for module in _later_modules():
+        module.register(nsub, command)
 
 
-__all__ = ["register", "stop", "line"]
+__all__ = ["CLI_MODULES", "Refused", "environment", "line", "probe", "register", "stop"]
