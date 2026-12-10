@@ -186,11 +186,11 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     clock = services.clock
     cfg = config.load(db).config
     now = float(clock())
-    grant = loop.choose_grant(db, task, now)
+    grant, refusal = loop.grant_for(db, task, now)
     if grant is None:
         pending = loop.question(db, task_id, task["objective"], loop.QUESTION, now, verb="act",
-                                target=task["objective"], reason="no_grant")
-        return settle(db, task, services, loop.Result("refused", reason="no_grant", question=pending))
+                                target=task["objective"], reason=refusal)
+        return settle(db, task, services, loop.Result("refused", reason=refusal, question=pending))
     env = places.environment(grant, services.db_path)
     word = _hold_place(db, task, services, env, now)
     if word == "lost_lease":

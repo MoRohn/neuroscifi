@@ -184,3 +184,140 @@ def test_at_most_once_across_a_killed_connection(pair, monkeypatch):
     assert pair.device.handle(envelope)["result"] == {"refused": "redelivered"}
     assert not (pair.workspace / "out.txt").exists()
     provider.close()
+
+
+# ---- lane N17: the mesh wired into the commands and the runner --------------------------------------------------------
+WRITE = {"intentions": [{"verb": "create", "object": "out.txt", "expect": [],
+                         "parameters": {"path": "out.txt", "text": "hello from home"}}],
+         "goal": [{"p": "file_exists", "path": "out.txt"}]}
+
+
+def _queued(db, objective):
+    import json
+    import uuid
+    from neuroscifi.instance import store
+    task_id, now = str(uuid.uuid4()), time.time()
+    budget = {"max_steps": 30, "max_seconds": 300, "max_tokens": 24000, "max_rounds": 8, "max_replans": 1}
+    with store.write(db):
+        db.execute("INSERT INTO web_tasks(id, objective, mode, status, origin, budget, usage, checkpoint, created_at, "
+                   "updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                   (task_id, objective, "act", "queued", "cli", json.dumps(budget), "{}",
+                    json.dumps({"ceiling": "persistent", "ceiling_reason": "cue"}), now, now))
+    return task_id
+
+
+def _cli(pair, *argv):
+    import argparse
+    parser = argparse.ArgumentParser()
+    nervous_cli.register(parser.add_subparsers(dest="command"))
+    return parser.parse_args(["nervous", *argv, "--db", str(pair.home_path)])
+
+
+def test_a_grant_names_a_device_by_its_label(pair):
+    asked = pair.enrol(approve=False)
+    args = _cli(pair, "grant", "files", str(pair.workspace), "--up-to", "persistent", "--device", "laptop")
+    with pytest.raises(nervous_cli.Refused, match="waits for your approval"):
+        nervous_cli._cmd_grant(pair.db, args, time.time())
+    record.approve_device(pair.db, asked["fingerprint"], time.time())
+    out, _lines = nervous_cli._cmd_grant(pair.db, args, time.time())
+    assert [g.device for g in authority.load(pair.db) if g.id == out["id"]] == [pair.device_id]
+    with pytest.raises(nervous_cli.Refused, match="no device called desk"):
+        nervous_cli._cmd_grant(pair.db, _cli(pair, "grant", "files", str(pair.workspace), "--up-to", "persistent",
+                                             "--device", "desk"), time.time())
+    # a folder on the device is not looked up here: it need not exist on this machine, but it is written in full
+    elsewhere = _cli(pair, "grant", "files", "/srv/nsf-n17-absent/notes", "--up-to", "observe", "--device", "laptop")
+    assert nervous_cli._cmd_grant(pair.db, elsewhere, time.time())[0]["id"].startswith("ng_")
+    for bad in ("/srv/../etc", "relative/notes", "/etc/notes", "/"):
+        with pytest.raises(ValidationError):
+            nervous_cli._cmd_grant(pair.db, _cli(pair, "grant", "files", bad, "--up-to", "observe", "--device",
+                                                 "laptop"), time.time())
+    with pytest.raises(ValidationError, match="not an existing folder"):        # at home the folder must exist
+        nervous_cli._cmd_grant(pair.db, _cli(pair, "grant", "files", "/srv/nsf-n17-absent/notes", "--up-to",
+                                             "observe"), time.time())
+    record.revoke_device(pair.db, pair.device_id, time.time())
+    with pytest.raises(nervous_cli.Refused, match="was revoked"):
+        nervous_cli._cmd_grant(pair.db, args, time.time())
+
+
+def test_a_task_at_home_naming_the_laptop_runs_there_through_the_runner_and_is_verified(pair):
+    from nervous_loopkit import Scripted, act, call, run        # tests/nervous is on the path (mesh_testkit)
+    pair.ready()
+    pair.run_device(wait=0.5)
+    task_id = _queued(pair.db, "Write hello from home into out.txt in the work folder on the laptop")
+    gateway = Scripted(WRITE, [[act(0, "write", None, {"param": "text"})], [call("finish", summary="written")]])
+    out = run(pair.db, pair.home_path, task_id, gateway, clock=time.time)
+    action = out["result"]["action"]
+    assert (out["status"], action["outcome"], action["channel"]) == ("completed", "verified", "independent"), out
+    assert action["checked"] == [{"p": "file_exists", "subject": "out.txt", "value": None, "evidence": "read_back"}]
+    assert (pair.workspace / "out.txt").read_text() == "hello from home"
+    steps = record.steps(pair.db, action["episode"])
+    assert [(s["op"], s["device"], s["verdict"]) for s in steps] == [("write_file", pair.device_id, "pass")]
+    kinds = [k for (k,) in pair.db.execute("SELECT kind FROM nervous_requests ORDER BY created_at, id")]
+    assert "perform" in kinds and kinds.count("perform") == 1
+    # home stays the default: the same words without the device's label have no home grant to act under
+    plain = _queued(pair.db, "Write hello from home into out.txt in the work folder")
+    at_home = run(pair.db, pair.home_path, plain, Scripted(WRITE), clock=time.time)["result"]["action"]
+    assert (at_home["outcome"], at_home["reason"]) == ("refused", "no_grant")
+    # the device named, but no grant of it left: device_not_granted
+    from neuroscifi.nervous import grants
+    (live,) = [g for g in authority.load(pair.db) if g.live(time.time())]
+    grants.revoke(pair.db, live.id, time.time(), by="owner_cli")
+    other = _queued(pair.db, "Write hello from home into out.txt in the work folder on the laptop")
+    refused = run(pair.db, pair.home_path, other, Scripted(WRITE), clock=time.time)["result"]["action"]
+    assert (refused["outcome"], refused["reason"]) == ("refused", "device_not_granted")
+    assert (pair.workspace / "out.txt").read_text() == "hello from home"            # nothing more was done
+
+
+def test_stop_reaches_a_device_waiting_on_its_home_and_resume_clears_it(pair):
+    pair.ready()
+    pair.run_device(wait=0.5)
+    deadline = time.monotonic() + 5
+    while record.device(pair.db, pair.device_id)["last_seen"] is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    out, lines = nervous_cli._cmd_stop(pair.db, _cli(pair, "stop"), time.time())
+    assert out["devices"] == [{"device": pair.device_id, "label": "laptop", "reachable": True}]
+    assert lines[-1].startswith("laptop: in touch; every answer it gets from your machine now is the signed halt")
+    deadline = time.monotonic() + 5
+    while not pair.device.halted and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert pair.device.halted and not pair.device.refused                # the halt's signature checked on B
+    out, lines = nervous_cli._cmd_resume(pair.db, None, time.time())
+    assert out["devices"][0]["reachable"] and lines[-1] == "laptop: takes work again at its next call."
+    deadline = time.monotonic() + 5
+    while pair.device.halted and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not pair.device.halted
+
+
+def test_a_device_that_is_not_enrolled_is_refused_by_authority(pair):
+    env = pair.ready()
+    allowed = authority.decide(pair.db, _looking(), _list_op(env), env, time.time(), level_reason=lambda o, e: None,
+                               sandbox_reason=lambda: None, secret_names=())
+    assert allowed.allowed
+    # the schema never moves an enrolled device back to pending, so authority's reading of the row is replaced
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(record, "device", lambda db, device_id: {"state": "pending"})
+        decision = authority.decide(pair.db, _looking(), _list_op(env), env, time.time(),
+                                    level_reason=lambda o, e: None, sandbox_reason=lambda: None, secret_names=())
+    assert (decision.allowed, decision.reason) == (False, "device_not_granted")
+
+
+def _looking():
+    return authority.TaskContext(TASK, "cli", None, "0" * 64, "persistent", {0: "discover"})
+
+
+def _list_op(env):
+    from neuroscifi.nervous.levels import Operation, Target
+    return Operation("list_dir", "cli", "discover", "read", 0, (Target("path", env.root),), {"path": "."},
+                     idempotent=True)
+
+
+def test_the_prune_path_prunes_the_mesh(pair):
+    from neuroscifi.instance import store
+    pair.ready()
+    old = time.time() - (record.REQUEST_DAYS + 1) * record.DAY
+    request = record.send_request(pair.db, pair.device_id, "perceive", "observe", {"x": 1}, old)
+    with store.write(pair.db):
+        pair.db.execute("UPDATE nervous_requests SET state='revoked', updated_at=? WHERE id=?", (old, request["id"]))
+    assert record.prune(pair.db, time.time())["requests"] == 1
+    assert record.request(pair.db, request["id"]) is None

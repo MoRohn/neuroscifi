@@ -21,6 +21,7 @@ at home as for any place, and each operation is delegated, one at a time, to the
 
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 import time
 
@@ -203,6 +204,11 @@ class RemoteProvider:
         grant = self._grant(env)
         if grant is None:
             return Effect("not_performed", None, 0, {"refused": "no live grant of this place names the device"})
+        if op.kind == "write_file" and isinstance(op.args.get("content"), str):
+            # the runner keeps a parameter's literal in args["content"] (loop.relabel), a key that never crosses: the
+            # device is sent the text itself, as the cli grounder writes it (the secret check above came first)
+            args = {k: v for k, v in op.args.items() if k != "content"}
+            op = replace(op, value_source="text", value_ref=op.args["content"], args=args)
         risk = authority.classify(op, env, grant)
         attempts = RETRIES if risk == "observe" and op.idempotent else 1
         started = time.monotonic()

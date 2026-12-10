@@ -1,8 +1,8 @@
 """What the owner can see of actions (NERVOUS SPEC 16, 19; lane N7): the Presence vocabularies are unchanged, the
 readers of nervous/observe.py return only what the rows hold, `nsf nervous status`, `explain` (with `--trace`) and
 `probe` work from the stored rows and the providers' own answers, and the import rules hold (observe imports only
-config and vocab; the pinned modules reach it by a lazy literal import; the find_spec tolerance lives only in
-nervous/cli.py)."""
+config and vocab; the pinned modules reach it by a lazy literal import; since N17 no nervous module tolerates an
+absent one with find_spec)."""
 import ast
 from contextlib import closing
 import json
@@ -135,21 +135,19 @@ def test_the_pinned_modules_reach_observe_lazily_and_literally(relative):
         assert not found        # Presence reads web_tasks and web_events itself
 
 
-def test_find_spec_is_tolerated_only_in_the_nervous_cli():
+def test_find_spec_is_tolerated_nowhere_in_nervous():
+    """N17: every module of CLI_MODULES is merged, so the nervous cli's tolerance of an absent one is gone too."""
     hits = [p.relative_to(SRC).as_posix() for p in (SRC / "nervous").rglob("*.py") if "find_spec" in p.read_text()]
-    assert hits == ["nervous/cli.py"]
+    assert hits == []
 
 
 def test_cli_modules_match_the_literal_imports():
     tree = ast.parse((SRC / "nervous" / "cli.py").read_text())
     (fn,) = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_later_modules"]
-    specs = [c.args[0].value for c in ast.walk(fn) if isinstance(c, ast.Call)
-             and getattr(c.func, "attr", None) == "find_spec"]
     imported = [("neuroscifi.nervous." + (n.module + "." if n.module else "") + a.name)
                 for n in ast.walk(fn) if isinstance(n, ast.ImportFrom) for a in n.names]
     assert imported == list(nervous_cli.CLI_MODULES)
-    assert [s for s in specs if s in nervous_cli.CLI_MODULES] == list(nervous_cli.CLI_MODULES)
-    assert set(specs) - set(nervous_cli.CLI_MODULES) == {"neuroscifi.nervous.mesh"}   # the parent, checked first
+    assert [m.__name__ for m in nervous_cli._later_modules()] == list(nervous_cli.CLI_MODULES)
 
 
 # ---- the commands ----------------------------------------------------------------------------------------------------

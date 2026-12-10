@@ -243,12 +243,28 @@ def _under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip("/") + "/")
 
 
-def normalize_path(value, *, protected=()) -> str:
+def normalize_path(value, *, protected=(), elsewhere: bool = False) -> str:
     """A path_prefix scope as stored: the realpath of an existing directory, refused (ValidationError) for `/`, the home
     directory or one of its parents, anything under FORBIDDEN_ROOTS, or a folder holding one of `protected` (the
-    individual's own files) or lying inside one."""
+    individual's own files) or lying inside one.
+
+    `elsewhere`: the folder is on an enrolled device, not on this machine, so nothing here can be looked up: the
+    absolute path as written (no `~`, no `.` or `..` part, no doubled `/`), refused for `/`, anything under
+    FORBIDDEN_ROOTS and a path over 400 characters. The device checks the folder on its own disk (its owner's
+    allow-list and realpath rules) before anything is performed there."""
     if not isinstance(value, str) or not value or "\x00" in value:
         raise ValidationError("a folder must be a path")
+    if elsewhere:
+        real = value.rstrip("/") or "/"
+        if not real.startswith("/") or any(part in ("", ".", "..") for part in real.split("/")[1:]):
+            raise ValidationError("a folder on another device is an absolute path written in full (no ~, . or ..)")
+        if real == "/":
+            raise ValidationError("the whole file system cannot be granted")
+        if any(_under(real, root) for root in FORBIDDEN_ROOTS):
+            raise ValidationError("nothing under a system folder can be granted")
+        if len(real) > 400:
+            raise ValidationError("that folder's path is longer than 400 characters")
+        return real
     value = os.path.expanduser(value)
     if not os.path.isabs(value):
         raise ValidationError("a folder must be an absolute path")
@@ -1001,6 +1017,8 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         grants = [g for g in own if g.live(now)]
         if not grants:
             return refuse("device_not_granted")
+        if device != "home" and (record.device(db, device) or {}).get("state") != "enrolled":
+            return refuse("device_not_granted")         # pending, revoked or gone: its grants act nowhere
         grants = [g for g in grants if task.family is None and task.origin in cfg.origins and task.origin in g.origins]
         if not grants:
             return refuse("origin_not_granted")

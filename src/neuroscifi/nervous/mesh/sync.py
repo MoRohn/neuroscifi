@@ -53,7 +53,12 @@ def newer(a: dict, b: dict) -> bool:
 
 
 def _home_skills(db) -> dict:
-    """{lineage: the home's current row of it}: the highest version, an active one first. (N9 owns these tables.)"""
+    """{lineage: the home's current row of it}: the highest version, an active one first. (N9 owns these tables.)
+
+    Note (lane N17): this is one of three readers of nervous_skills (record.skills/skill for the skills lane,
+    observe.py's counts for Presence, and this one for the copies a device holds). They are left apart on purpose:
+    unifying them touches the skills lane's files, so it waits for that lane; until then a change of the table's
+    columns or states must be made in all three."""
     if not record.present(db, "nervous_skills"):
         return {}
     out = {}

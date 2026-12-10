@@ -22,15 +22,17 @@
                       to list its tools); kinds with no grant are said to have none; the sandbox's own check
 
 The subcommands of later waves live in their own modules, CLI_MODULES (`nervous/cli_skills.py`: `skills`;
-`nervous/mesh/cli.py`: `devices`, `mesh`, `embody`). Each is imported by a literal statement in `_later_modules`, and
-only when `importlib.util.find_spec` finds it: a module not merged yet is left out. This is the one tolerated absence
-of the programme (SPEC 19, AMENDMENTS C2), removed when W5 merges. Such a module offers `register(nsub, command)`:
+`nervous/mesh/cli.py`: `devices`, `mesh`, `embody`). Each is imported by a literal statement in `_later_modules`; both
+are merged, so the tolerance of an absent module (SPEC 19, AMENDMENTS C2) is gone. Such a module offers
+`register(nsub, command)`:
 `command(parent, name, help_text, handler)` adds a subcommand with `--db` and `--json` whose `handler(db, args, now)`
 returns (the object `--json` prints, the lines printed otherwise) and raises `Refused` to refuse.
 
 Step 2 of `stop` acts on `web_tasks` rows with `mode = 'act'`, which exist from migration 30 (its CHECK names the
 status `acting`); step 3 on `nervous_requests`, which exists from migration 32. On a file without them each step
-has nothing to act on and says so; neither is pretended. The signed `halt` to enrolled devices comes with W5.
+has nothing to act on and says so; neither is pretended. After the commit `stop` names each enrolled device and
+whether it is in touch (`devices_in_touch`): a device has no listener, and while `halted` is set every answer it gets
+is the home-signed halt (NSF-HALT-1), the one it waits on included; `resume` clears it the same way.
 
 Every sentence is a plain literal rendered by `agent_words.words` (tokens, never an f-string); no sentence claims an
 improvement. Exit 0 on success, 2 when the command is refused (one line on stderr).
@@ -43,8 +45,6 @@ import json
 import shlex
 import sys
 import time
-
-import importlib.util
 
 from ..agent_words import words
 from ..instance import store
@@ -61,6 +61,11 @@ SCOPE_WORDS = status.SCOPE_WORDS
 STOP_REASON = "stopped by the owner"
 HALTED = "Stopped: nothing acts until `nsf nervous resume`; {agent} does nothing in your environments meanwhile."
 RESUMED = "Resumed: action tasks may run again within the grants you hold."
+# what `stop` and `resume` say of each enrolled device (devices_in_touch)
+DEVICE_HALTED = ("LABEL: in touch; every answer it gets from your machine now is the signed halt, so it stops before "
+                 "its next operation.")
+DEVICE_HALTS_LATER = "LABEL: not in touch; the first answer it gets when it calls again is the signed halt."
+DEVICE_RESUMES = "LABEL: takes work again at its next call."
 SECRET_STORED = "Stored {name}; the value is never shown to the model or sent to another device."
 NO_GRANT = status.NO_GRANT
 UNREADABLE = status.UNREADABLE
@@ -178,17 +183,31 @@ def line(grant, used=None) -> str:
             + f"; {used['operations']} of {grant.budget['operations_per_day']} operations today; {when}")
 
 
+def enrolled_device(db, label: str) -> dict:
+    """The device row of `label` (`nsf nervous devices`), refused unless the owner approved it and has not revoked
+    it."""
+    found = [r for r in record.devices(db) if r["label"] == label]
+    row = next((r for r in found if r["state"] != "revoked"), found[-1] if found else None)
+    if row is None:
+        raise Refused(f"no device called {label} (see `nsf nervous devices`)")
+    if row["state"] == "pending":
+        raise Refused(f"{label} waits for your approval (`nsf nervous approve FINGERPRINT`); it can be granted after")
+    if row["state"] != "enrolled":
+        raise Refused(f"{label} was revoked: nothing can be granted to it")
+    return row
+
+
 def _cmd_grant(db, args, now):
     environment, scope_kind = KINDS[args.grant_kind]
     if args.up_to == "irreversible" and not args.yes_irreversible:
         raise Refused("a grant up to irreversible changes needs --yes-irreversible as well")
     if getattr(args, "live_session", False) and not args.yes_live_session:
         raise Refused("a live session grant needs --yes-live-session as well")
-    if args.device is not None:
-        raise Refused("no device of that name: only this machine can be granted for now")
     spec = {"environment": environment, "scope_kind": scope_kind, "scope_value": args.value, "risk_max": args.up_to,
             "budget": {"tasks_per_day": args.tasks, "operations_per_day": args.ops, "outward_per_day": args.outward},
             "secrets": args.secret or [], "note": args.note}
+    if args.device is not None:
+        spec["device"] = enrolled_device(db, args.device)["id"]
     if args.origins is not None:
         spec["origins"] = [w.strip() for w in args.origins.split(",") if w.strip()]
     if args.days is not None:
@@ -287,7 +306,24 @@ def stop(db, now: float, *, revoke: bool = False) -> dict:
                                                  "('sent', 'accepted')").rowcount
         if revoke:
             out["grants_revoked"] = grants.revoke_all(db, now, by="kill_switch")
+    out["devices"] = devices_in_touch(db, now)
     return out
+
+
+def devices_in_touch(db, now: float) -> list:
+    """The enrolled devices, each {"device", "label", "reachable"}: reachable when it called within the mesh's
+    OFFLINE_SECONDS. A device has no listener (SPEC 15.2): it waits on its home in a long poll, and while `halted` is
+    set every answer it gets is the home-signed halt (NSF-HALT-1, mesh/home.py), so a reachable device gets it at
+    once, on the call it is waiting on, and stops before its next operation; one out of touch gets it at its next
+    call, before anything else. `resume` clears `halted`, and the next answer clears the device's halt."""
+    from .mesh import delegate
+    return [{"device": r["id"], "label": r["label"],
+             "reachable": r["last_seen"] is not None and now - r["last_seen"] <= delegate.OFFLINE_SECONDS}
+            for r in record.devices(db) if r["state"] == "enrolled"]
+
+
+def _device_lines(devices, reachable: str, away: str) -> list:
+    return [(reachable if d["reachable"] else away).replace("LABEL", d["label"]) for d in devices]
 
 
 def _cmd_stop(db, args, now):
@@ -299,7 +335,7 @@ def _cmd_stop(db, args, now):
              f"{out['requests_revoked']} delegations revoked",
              f"{out['grants_revoked']} grants revoked"]
     lines = ["Stopped: " + ", ".join(parts) + ".", words(HALTED)]
-    return out, lines
+    return out, lines + _device_lines(out["devices"], DEVICE_HALTED, DEVICE_HALTS_LATER)
 
 
 def _cmd_resume(db, args, now):
@@ -308,7 +344,8 @@ def _cmd_resume(db, args, now):
         raise Refused(f"{loaded.problem}: the settings could not be read; run `nsf nervous config reset` first")
     with store.write(db):
         config.write_row(db, dataclasses.replace(loaded.config, halted=False), now, by=BY)
-    return {"halted": False}, [RESUMED]
+    devices = devices_in_touch(db, now)
+    return {"halted": False, "devices": devices}, [RESUMED] + _device_lines(devices, DEVICE_RESUMES, DEVICE_RESUMES)
 
 
 # ---- what the owner reads: status, explain, probe --------------------------------------------------------------------
@@ -393,17 +430,10 @@ def _cmd_probe(db, args, now):
 
 
 def _later_modules() -> list:
-    """The modules of CLI_MODULES that are present, in that order, each imported by a literal statement (module
-    doc)."""
-    found = []
-    if importlib.util.find_spec("neuroscifi.nervous.cli_skills") is not None:
-        from . import cli_skills
-        found.append(cli_skills)
-    if importlib.util.find_spec("neuroscifi.nervous.mesh") is not None \
-            and importlib.util.find_spec("neuroscifi.nervous.mesh.cli") is not None:
-        from .mesh import cli as mesh_cli
-        found.append(mesh_cli)
-    return found
+    """The modules of CLI_MODULES, in that order, each imported by a literal statement (module doc)."""
+    from . import cli_skills
+    from .mesh import cli as mesh_cli
+    return [cli_skills, mesh_cli]
 
 
 # ---- the parser ------------------------------------------------------------------------------------------------------
@@ -469,7 +499,8 @@ def register(sub):
         q.add_argument("--outward", type=int, default=grants.DEFAULT_BUDGET["outward_per_day"],
                        help="operations a day that send something out")
         q.add_argument("--secret", action="append", metavar="NAME", help="a secret operations may use (repeatable)")
-        q.add_argument("--device", help="an enrolled device (not yet available)")
+        q.add_argument("--device", metavar="LABEL",
+                       help="the place is on an enrolled device (its label in `nsf nervous devices`), not here")
         q.add_argument("--note", help="a note of up to 200 characters")
         q.add_argument("--yes-irreversible", action="store_true", help="confirm a grant up to irreversible")
         if kind in ("web", "http"):

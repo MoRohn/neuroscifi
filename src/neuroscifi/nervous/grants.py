@@ -92,7 +92,9 @@ def _budget(value) -> dict:
 
 
 def _scope(db, environment, scope_kind, value, spec, detail):
-    """The scope value as stored, filling `detail` with what the scope kind needs."""
+    """The scope value as stored, filling `detail` with what the scope kind needs. A folder of a grant that names an
+    enrolled device is on that device: it is checked as written, not looked up here (authority.normalize_path)."""
+    elsewhere = (spec.get("device") or "home") != "home"
     loopback = _flag(spec.get("loopback"), "loopback")
     if loopback and scope_kind not in ("domain", "http_host"):
         raise ValidationError("--loopback is for a web or http grant")
@@ -108,7 +110,7 @@ def _scope(db, environment, scope_kind, value, spec, detail):
         if trash == 0:
             detail["trash"] = 0
     if scope_kind == "path_prefix":
-        return authority.normalize_path(value, protected=protected(db))
+        return authority.normalize_path(value, protected=protected(db), elsewhere=elsewhere)
     if scope_kind in ("domain", "http_host"):
         if loopback:
             detail["loopback"] = 1
@@ -118,7 +120,7 @@ def _scope(db, environment, scope_kind, value, spec, detail):
             raise ValidationError(f"a command family is one of {', '.join(vocab.COMMAND_FAMILIES)}")
         if spec.get("cwd") is None:
             raise ValidationError("a terminal grant names the folder its commands run in (--cwd)")
-        detail["cwd"] = authority.normalize_path(spec["cwd"], protected=protected(db))
+        detail["cwd"] = authority.normalize_path(spec["cwd"], protected=protected(db), elsewhere=elsewhere)
         return value
     if scope_kind == "mcp_server":
         if not isinstance(value, str) or not authority.MCP_SERVER.fullmatch(value):

@@ -243,18 +243,36 @@ def place_name(grant) -> str:
     return value
 
 
-def choose_grant(db, task: dict, now: float):
-    """The live home grant the task acts under: the one intake named (`budget.grant`), else the one whose place the
-    objective names as a whole word, else the only live grant; None when none or several could be meant."""
-    live = [g for g in authority.load(db) if g.device == "home" and g.live(now)]
+def grant_for(db, task: dict, now: float):
+    """(the live grant the task acts under, None) or (None, the refusal word). At home, the default: the one intake
+    named (`budget.grant`), else the one whose place the objective names as a whole word, else the only live home
+    grant (`no_grant` otherwise). On an enrolled device: when the objective names the device's label as a whole
+    word, the one live grant of that device whose place the objective names, else that device's only live grant;
+    `device_not_granted` when the device is not enrolled or no single grant of it is meant."""
+    every = [g for g in authority.load(db) if g.live(now)]
     named = (task.get("budget") or {}).get("grant")
     if named is not None:
-        return next((g for g in live if g.id == named), None)
+        found = next((g for g in every if g.id == named), None)
+        return (found, None) if found is not None else (None, "no_grant")
     objective = task.get("objective") or ""
+    devices = [d for d in record.devices(db) if d["state"] != "revoked" and intent._whole_word(d["label"], objective)]
+    if devices:
+        if len(devices) != 1 or devices[0]["state"] != "enrolled":
+            return None, "device_not_granted"
+        live = [g for g in every if g.device == devices[0]["id"]]
+    else:
+        live = [g for g in every if g.device == "home"]
     said = [g for g in live if intent._whole_word(place_name(g), objective)]
     if len(said) == 1:
-        return said[0]
-    return live[0] if len(live) == 1 else None
+        return said[0], None
+    if not said and len(live) == 1:
+        return live[0], None
+    return None, "device_not_granted" if devices else "no_grant"
+
+
+def choose_grant(db, task: dict, now: float):
+    """The grant of `grant_for`, or None."""
+    return grant_for(db, task, now)[0]
 
 
 def provider_context(db_path, task_id: str, secrets: dict, clock, stop) -> dict:
@@ -1048,7 +1066,7 @@ class Loop:
         """(reader, fresh percept, files) of SPEC 7.7's table."""
         reader = verify.channel_for(pending.op, pending.predicates, self.env, list(self.s.providers))
         files = None
-        if reader.local_files:
+        if reader.local_files and self.env.device == "home":     # a device's folder is read there, by a fresh look
             paths = [p["path"] for p in pending.predicates if p["p"] in pr.FILE_PREDICATES]
             files = verify.read_files(self.env.root, paths)
         level = reader.level or (pending.op.level if pending.op.level in self.s.providers else None)
@@ -1430,6 +1448,6 @@ def gateway_for(db, db_path, task_id: str):
 
 __all__ = ["BUDGET_WORDS", "FAILED_WORDS", "HISTORY", "INTERRUPTED", "LEASE_SECONDS", "Loop", "PLAN_PURPOSE",
            "PLAN_SCHEMA", "PLAN_SYSTEM", "PLAN_TOKENS", "QUESTION", "QUESTION_REASONS", "Result", "STEP_PURPOSE",
-           "STEP_SYSTEM", "STEP_TOKENS", "Setup", "Stop", "choose_grant", "digest", "gateway_for",
+           "STEP_SYSTEM", "STEP_TOKENS", "Setup", "Stop", "choose_grant", "grant_for", "digest", "gateway_for",
            "perceive_operation", "place_name", "provider_context", "providers_for", "question", "secret_values",
            "close"]

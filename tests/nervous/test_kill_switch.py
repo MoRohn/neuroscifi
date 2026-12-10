@@ -57,7 +57,8 @@ def test_stop_sets_halted_and_nothing_is_allowed_until_resume(db, tmp_path):
     assert decide(db, op, Env()).allowed
     out = nervous_cli.stop(db, T0 + 1)
     assert out == {"halted": True, "tasks_cancelled": 0, "tasks_asked": 0, "requests_revoked": 0,
-                   "grants_revoked": 0}                     # (schema 30 holds action tasks, 32 requests: none here)
+                   "grants_revoked": 0, "devices": []}      # (schema 30 holds action tasks, 32 requests: none here;
+                                                            # N17: the enrolled devices the halt reaches, none)
     loaded = config.load(db)
     assert loaded.config.halted and loaded.set_by == "owner_cli" and loaded.inert
     assert decide(db, op, Env()).reason == "halted"
