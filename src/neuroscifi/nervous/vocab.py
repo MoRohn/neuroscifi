@@ -154,7 +154,8 @@ NAVIGATE_CUES = ("open", "go to", "visit", "browse", "navigate", "switch to", "s
 CHANGE_CUES = ("create", "make", "add", "write", "save", "edit", "change", "update", "set", "rename", "move", "copy",
                "sort", "organize", "organise", "tidy", "clean up", "convert", "fill in", "fill out", "enter", "type",
                "run", "execute", "install", "build", "delete", "remove", "trash", "archive", "replace", "append",
-               "extract", "merge", "split", "format", "download", "turn on", "turn off", "enable", "disable")
+               "extract", "merge", "split", "format", "download", "turn on", "turn off", "enable", "disable",
+               "put", "import", "insert", "paste")
 COMMUNICATE_CUES = ("send", "email", "e-mail", "mail", "message", "text", "post", "publish", "reply", "comment",
                     "submit", "share", "invite", "order", "buy", "purchase", "pay", "book", "subscribe", "upload")
 REMOVE_CUES = ("delete", "remove", "erase", "wipe", "purge")
