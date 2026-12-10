@@ -18,7 +18,6 @@ from neuroscifi.acceptance.nervous import bench
 from neuroscifi.acceptance.nervous.bench import androidworld, common, osworld, webarena
 from neuroscifi.inference.gateway import ChatResult
 from neuroscifi.instance import store
-from neuroscifi.nervous import grants as nervous_grants
 from neuroscifi.nervous import record
 from neuroscifi.webcortex import browser
 
@@ -31,7 +30,7 @@ AARCH64 = common.host() == ("linux", "aarch64")
 
 
 # ---- the task files ------------------------------------------------------------------------------------------------
-def test_osworld_meta_and_example_files_are_read_and_mapped():
+def test_osworld_meta_and_example_files_are_read_and_mapped(tmp_path):
     adapter = osworld.OSWorld()
     tasks = adapter.load(FIXTURES / "osworld" / "test_small.json")
     assert [t.id[:8] for t in tasks] == ["0f7c3a1e", "5b2e9c47", "a3c1d2e4"]
@@ -40,8 +39,21 @@ def test_osworld_meta_and_example_files_are_read_and_mapped():
     assert adapter.grants(chrome, {}) == [{"environment": "desktop", "scope_value": "Google Chrome",
                                            "risk_max": "irreversible", "origins": ["cli"], "live_session": True,
                                            "note": f"OSWorld task {chrome.id}"}]
-    assert osworld.GRANT_GAP in adapter.blockers(chrome, {"cua": "http://127.0.0.1:8000/mcp"})
-    assert "cua" not in nervous_grants.DETAIL_KEYS["application"], "grants can name a Cua computer: drop GRANT_GAP"
+    cua = {"cua": "http://127.0.0.1:8000/mcp", "cua_secret": "osworld_vm"}
+    assert adapter.blockers(chrome, cua) == []                  # a grant names the Cua computer: no gap is left
+    assert adapter.blockers(chrome, {}) == ["no Cua computer endpoint given (cua: the loopback MCP URL of the "
+                                            "driver inside the VM)"]
+    spec, = adapter.grants(chrome, cua)
+    assert spec["cua"] == cua["cua"] and spec["cua_secret"] == "osworld_vm"
+    assert common.grant_argv(spec)[-4:] == ["--cua", cua["cua"], "--cua-secret", "osworld_vm"]
+    store.create(tmp_path / "i.sqlite", T0).close()             # the owner's command writes it as the driver does
+    gid = common.owner(common.grant_argv(spec), tmp_path / "i.sqlite")["id"]
+    db = store.open_existing(tmp_path / "i.sqlite")
+    try:
+        detail = json.loads(db.execute("SELECT detail FROM nervous_grants WHERE id=?", (gid,)).fetchone()[0])
+        assert (detail["cua"], detail["cua_secret"]) == (cua["cua"], "osworld_vm")
+    finally:
+        db.close()
     assert any("not one application" in b for b in adapter.blockers(multi, {}))
     assert osworld.INFEASIBLE in adapter.blockers(os_task, {})
     single = adapter.load(FIXTURES / "osworld" / "examples" / "chrome" / f"{chrome.id}.json")

@@ -217,7 +217,7 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
         setup = loop.Setup(db, services.db_path, task, env, providers,
                            gateway if gateway is not None else loop.gateway_for(db, services.db_path, task_id),
                            clock, services.holder, cfg, ceiling, ceiling_reason,
-                           policy if policy is not None else loop.DEFAULT_POLICY, secrets, skipped)
+                           policy if policy is not None else loop.DEFAULT_POLICY, secrets=secrets, skipped=skipped)
         current.append(loop.Loop(setup))
         result = current[0].run(resume=resume)
     finally:
