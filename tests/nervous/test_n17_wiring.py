@@ -450,6 +450,16 @@ def test_d2_the_runner_gives_the_phone_level_the_practice_phone_while_it_runs(wo
     db, path, tmp = world
     assert mobile.PRACTICE_SERIAL == services.PHONE_SERIAL                  # one serial, two packages
     monkeypatch.setenv("NSF_MOBILE_DATA", str(tmp / "mobile"))
+    # S2 (review finding 4): its adb is this user's own, in folders no other account can change, and nothing of
+    # another account holds the two ports (a fake socket table: nothing listens)
+    from neuroscifi.resources import monitor
+    monkeypatch.setattr(monitor, "listeners", lambda port, folder=None: [])
+    adb = tmp / "mobile" / "cf" / "host" / "bin" / "adb"
+    adb.parent.mkdir(parents=True)
+    adb.write_text("#!/bin/sh\nexit 1\n")
+    adb.chmod(0o700)
+    for folder in (adb.parent, adb.parent.parent, adb.parent.parent.parent, tmp / "mobile"):
+        folder.chmod(0o755)
     seen = []
     real = loop.providers_for
 
