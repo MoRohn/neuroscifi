@@ -307,3 +307,11 @@ EXPLORE_SKIPS = ("no_operations", "no_sandbox", "above_observe", "needs_a_task",
 VALUE_SOURCES = VALUE_SOURCES + ("derived",)
 DERIVED_TRANSFORMS = ("swap_extension", "stem", "lowercase", "prefix", "suffix", "month_folder")
 DERIVED_TAKES_WORD = ("swap_extension", "prefix", "suffix")
+# --- S2b ---
+# Ruling R-14 (routing, nervous/loop.py `route`): words after which the rest of a sentence is data, not the owner's
+# naming of a place or a device ("the subject says report final"); text in quotation marks is data as well
+# (intent.unquoted). "named" and "called" are not here: "the folder called docs" names a place.
+QUOTE_LEAD_INS = ("says", "said", "saying", "reads", "quote", "quoting", "titled", "entitled")
+# Why an action task asked a question instead of acting, before any episode (the runner, nervous/loop.py `route`):
+# the request names more than one place it could act in (two devices, or a device and this machine)
+OTHER_REASONS = OTHER_REASONS + ("place_unclear",)

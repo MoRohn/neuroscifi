@@ -33,6 +33,7 @@ TUPLES += ("EVIDENCE",)                                                    # N17
 TUPLES += ("LABEL_STOP_WORDS",)                                            # S2: ruling R-14
 TUPLES += ("EXPLORE_GAPS", "EXPLORE_SKIPS")                                # N19: SPEC 14.1
 TUPLES += ("DERIVED_TRANSFORMS", "DERIVED_TAKES_WORD")                     # N18: derived values
+TUPLES += ("QUOTE_LEAD_INS",)                                              # S2b: ruling R-14 (routing)
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
@@ -97,6 +98,9 @@ def test_the_words_are_the_specs():
     assert vocab.PROTECTED_HOME_DIRS == (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi",
                                          ".config/systemd", ".config/autostart", ".ssh", ".gnupg")
     assert all(re.fullmatch(r"\.[a-z]+(/[a-z]+)*", d) for d in vocab.PROTECTED_HOME_DIRS)
+    # S2b (R-14): what follows these words is data; "named" and "called" name a place, so they are not here
+    assert "says" in vocab.QUOTE_LEAD_INS and not {"named", "called"} & set(vocab.QUOTE_LEAD_INS)
+    assert vocab.OTHER_REASONS[-1] == "place_unclear"
     assert vocab.GUARD_METRICS == ("verified_step_rate", "skill_live_failure_rate", "routing_regret",
                                    "reinduction_rate", "tokens_per_verified_task")
 
