@@ -390,3 +390,27 @@ def test_the_cli_level_removes_for_good_only_when_the_operation_and_the_grant_bo
         env = Environment("files", "files:ng_1", "home", "ng_1", str(work), detail)
         grounded = provider.ground(removal, "remove", None, None, provider.perceive(env))
         assert grounded.args.get("permanent") is asked
+
+
+# ---- L2: a URL a percept entity chose ------------------------------------------------------------------------------
+
+def test_an_entity_chosen_url_is_said_and_read_as_reversible():
+    from neuroscifi.nervous import environments, percept as pc
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import api_http
+    env = Environment("service", "service:api.example", "home", "ng_6", None, {"host": "api.example"})
+    provider = api_http.HttpProvider()
+    assert provider.available(env) is None
+    b = pc.Builder("service", env.id, env.device)
+    b.fact("server", "api.example")
+    h = b.entity("result:next", "field", "next", "https://api.example/items?page=2")
+    seen = b.build(env_class=environments.class_of(b), at=T0)
+    by_entity = provider.ground(intent.Intention(0, "discover", "items"), "read", h, None, seen)
+    assert (by_entity.kind, by_entity.value_source, by_entity.value_ref) == ("http_get", "entity", h)
+    by_param = provider.ground(intent.Intention(0, "discover", "items", {"url": "https://api.example/items"}),
+                               "read", None, None, seen)
+    assert (by_param.kind, by_param.value_source) == ("http_get", "none")
+    host = _grant_row(environment="service", scope_kind="http_host", scope_value="api.example")
+    service = Env(kind="service")
+    assert authority.classify(by_entity, service, host) == "reversible"
+    assert authority.classify(by_param, service, host) == "observe"

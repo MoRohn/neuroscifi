@@ -21,7 +21,9 @@ fetcher's; the exchange itself is `http.client` on a pinned socket, because the 
 - Methods map to operation kinds (METHODS); `ground` maps how words: read -> http_get, call -> http_post, write ->
   http_put (http_patch when the intention's parameter `method` is PATCH), remove -> http_delete. The URL is the
   intention's `url` parameter, or its `path` parameter under the granted origin, or the value of the target entity
-  (a `link` or `field` holding an http(s) URL); never free text from the model (AMENDMENTS A4).
+  (a `link` or `field` holding an http(s) URL); never free text from the model (AMENDMENTS A4). A GET of an entity's
+  URL says so (`value_source="entity"`, the handle as its reference), and authority reads it as `reversible`, not
+  `observe`.
 - The response becomes a `service` percept: `facts.server` (the granted host), `facts.tool` (method and path),
   `facts.result` (the parsed JSON, redacted, when it fits 16 KiB), a `status` entity, `field` entities for the JSON's
   scalar leaves, and the body text as untrusted text blocks when it is not JSON.
@@ -414,8 +416,11 @@ class HttpProvider:
         elif value is not None:
             return None
         args = {"method": METHODS[kind], "url": url}
+        source, ref = ("text", value) if value is not None else ("none", None)
+        if target is not None and kind == "http_get":
+            source, ref = "entity", target              # the URL an entity chose is said so (L2): reversible
         return Operation(kind, "api", intention.verb, how, intention.i, (Target("url", url),), args,
-                         "text" if value is not None else "none", value, needs_network=not scope.loopback,
+                         source, ref, needs_network=not scope.loopback,
                          target=target, idempotent=kind == "http_get")
 
     def perform(self, op, env, *, stop) -> Effect:

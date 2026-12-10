@@ -773,7 +773,9 @@ def classify(op, env, grant: Grant | None = None) -> str:
             risk = stated
         else:
             risk = "persistent" if grant is not None and grant.network is False else "outward"
-    if getattr(op, "value_source", None) == "entity":
+    if getattr(op, "value_source", None) == "entity" and kind == "http_get":
+        risk = _higher(risk, "reversible")     # L2: a GET of a URL an entity chose (on the granted host: `matches`)
+    elif getattr(op, "value_source", None) == "entity":
         stays = env_kind in ("files", "terminal") or _loopback_targets(op, grant)
         risk = _higher(risk, "persistent" if stays else "outward")
     floor = vocab.VERB_RISK_FLOOR.get(getattr(op, "verb", None), "irreversible")
