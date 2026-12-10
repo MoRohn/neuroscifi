@@ -285,7 +285,8 @@ def test_probe_gives_providers_the_context_keys_they_read(individual, monkeypatc
     nervous_cli.probe(db, NOW, factories=(Recording,))
     path = store.database_path(db)
     side = str(environments.nervous_dir(path))
-    assert seen and all(c == environments.provider_context(path) for c in seen)
+    # B5 (N5b): plus the individual's db, for the vision level's endpoint settings
+    assert seen and all(c == environments.provider_context(path) | {"db": db} for c in seen)
     assert seen[0]["sidecar_root"] == seen[0]["root"] == side and seen[0]["db_path"] == str(path)
     assert side in seen[0]["hide"] and os.path.dirname(os.path.abspath(path)) in seen[0]["hide"]
     assert "decided" not in seen[0]

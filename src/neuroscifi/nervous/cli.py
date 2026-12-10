@@ -332,11 +332,19 @@ def _cmd_explain(db, args, now):
 def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     """What each level can do on your machine right now (SPEC 16.3): for each grant in force, every provider
     registered for its environment kind (of `level` only, when given) with its own `available` answer; then the kinds
-    no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again."""
+    no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again. The context
+    is the runner's without `decided` (no MCP server starts) and with the vision level's keys (B5: the individual's
+    db for its vision endpoint, and on a phone the phone's capture, never called): an answer is the provider's own
+    check, which starts no server, browser, phone or model."""
     from . import environments, levels, places
     from .levels import sandbox
     path = store.database_path(db)
     context = environments.provider_context(path) if path else None     # the keys the levels read (S1, L6)
+    if context is not None:
+        context["db"] = db          # B5: the vision level reads the individual's own vision endpoint settings
+
+    def phone_capture(env):         # B5: the phone level's capture is wired, as the runner wires it; never used here
+        raise LookupError("the probe captures no screen")
     table = levels.registry(factories)
     out, lines = [], []
     live = [g for g in authority.load(db) if g.live(now)] if record.present(db, "nervous_grants") else []
@@ -349,7 +357,8 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
             out.append({"grant": grant.id, "environment": env.kind, "level": None, "provider": None,
                         "reason": "no level is built for this kind"})
             continue
-        for provider, reason in levels.availability(env, context=context, factories=factories):
+        here = dict(context, screencap=phone_capture) if context is not None and env.kind == "mobile" else context
+        for provider, reason in levels.availability(env, context=here, factories=factories):
             try:
                 if level not in (None, provider.level):
                     continue

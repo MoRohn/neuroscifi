@@ -310,6 +310,41 @@ def test_b3_a_phone_task_runs_through_the_loop_with_the_fixture_runner(world):
     assert ["input", "text", "Ada"] in adb.log
 
 
+# ---- B5: the probe's honest phone and vision answers, starting nothing ------------------------------------------
+def test_b5_the_probe_asks_the_phone_and_vision_levels_and_starts_nothing(world, monkeypatch):
+    from vision_fake import KEY, MODEL, VisionFake
+    from neuroscifi.inference import config as iconfig
+    from neuroscifi.nervous import cli as nervous_cli
+    from neuroscifi.nervous.levels import mobile, sandbox, structure_web
+    db, _path, tmp = world
+    started = []
+    monkeypatch.setattr(sandbox, "available", lambda: None)
+    monkeypatch.setattr(mobile, "_run", lambda *a, **k: started.append("adb"))
+    monkeypatch.setattr(structure_web.Session, "start", lambda self: started.append("browser"))
+    monkeypatch.setenv("NSF_VISION_MODEL_DIR", str(tmp / "no-weights"))
+    fake = VisionFake().start()
+    try:
+        key = tmp / "vision_api_key"
+        key.write_text(KEY + "\n")
+        key.chmod(0o600)
+        iconfig.set_config(db, {"base_url": fake.url, "model": MODEL, "key_file": str(key)}, T0, provider="vision")
+        grant(db, environment="mobile", scope_value="org.example.notes", risk_max="persistent")
+        grant(db, environment="web", scope_value="127.0.0.1:9", loopback=True, risk_max="persistent")
+        value, lines = nervous_cli.probe(db, T0 + 5)
+    finally:
+        fake.stop()
+    answers = {(v["environment"], v["provider"]): v["reason"] for v in value if v["environment"]}
+    # the phone levels say what they lack (no phone serial is wired into the product's context: report, not built)
+    assert answers[("mobile", "MobileInput")] == answers[("mobile", "MobileCli")] == mobile.NO_SERIAL
+    # vision reads the individual's own endpoint (db) and, on the phone, the phone's capture: the model is ready
+    assert answers[("mobile", "VisionLevel")] is None
+    web_ok, web_reason = structure_web._browser.BrowserRenderer(None).available()
+    assert answers[("web", "VisionLevel")] == (None if web_ok else web_reason)
+    assert not any("no level is built" in line for line in lines if line.startswith(("mobile", "web")))
+    assert started == [] and fake.requests == []                       # no adb, no browser, nothing sent
+    assert set(fake.paths) == {"/v1/models"}                            # the health read alone, no model call
+
+
 # ---- B9: the model's research tool never starts an action ------------------------------------------------------
 def test_b9_the_models_research_tool_queues_research_where_the_console_would_act(world, monkeypatch):
     db, _path, tmp = world
