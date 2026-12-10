@@ -80,6 +80,8 @@ class Embodiment:
             status, answer_headers, data = self.transport(home["url"], path, body, headers)
         except (OSError, ValueError) as error:
             raise Offline(str(error)) from None
+        if status == 503:                 # the home's listener is full: unsigned, it says only "later" (out of reach)
+            raise Offline("the home is busy")
         if not protocol.response_verified(home["home_key"], status, path, headers["X-NSF-Nonce"], data,
                                           answer_headers.get(protocol.HOME_HEADER)):
             raise self._refuse("bad_home_signature")
@@ -114,6 +116,8 @@ class Embodiment:
             status, headers, data = self.transport(invite["url"], "/mesh/enrol", body, {})
         except (OSError, ValueError) as error:
             raise Offline(str(error)) from None
+        if status == 503:
+            raise Offline("the home is busy: ask again in a minute")
         answer = protocol.loads(data, protocol.MAX_RESPONSE_BYTES)
         if status != 200:          # nothing is pinned or trusted from a refusal: the device simply does not enrol
             raise ValueError(f"the home refused: {answer.get('refused')}")

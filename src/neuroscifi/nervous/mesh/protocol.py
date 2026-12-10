@@ -16,8 +16,11 @@ bound to the request it answers. The enrolment request (`/mesh/enrol`) is the on
 the body signature over signing.canonical_install_challenge, made with the key it introduces.
 
 Caps: a request body at most MAX_REQUEST_BYTES (16 KiB), a result at most MAX_RESULT_BYTES (64 KiB), a response at
-most MAX_RESPONSE_BYTES; every socket has a TIMEOUT; the home allows RATE_PER_MINUTE messages a device a minute and
-ENROL_PER_MINUTE enrolment requests a minute in all.
+most MAX_RESPONSE_BYTES; every socket has a TIMEOUT; the home allows RATE_PER_MINUTE messages a minute to each device
+whose signature verified (counted after the check, so a forger never spends a device's minute), ENROL_PER_MINUTE
+enrolment requests a minute from one source address and ENROL_ALL_PER_MINUTE from all together, keeps at most
+MAX_BUCKETS rate buckets, and serves at most MAX_CONCURRENT requests at once (a 503, unsigned, past that: the device
+takes it as the home being out of reach).
 
 What crosses (SPEC 15.6, enforced by `screen` on every body either side sends, and by the builders here): operations
 with their literal values (never a secret's value: an operation whose value is a secret stays at home), the
@@ -48,8 +51,11 @@ LEASE_SECONDS = 60                      # a claimed request's lease (SPEC 15.5)
 LONG_POLL = 25                          # the longest a /mesh/next waits for a request, in seconds
 TIMEOUT = LONG_POLL + 10                # every socket's timeout, in seconds
 CHALLENGE_SECONDS = 600                 # an invite's life (SPEC 15.2)
-RATE_PER_MINUTE = 240
-ENROL_PER_MINUTE = 10
+RATE_PER_MINUTE = 240                   # messages a verified device may send a minute
+ENROL_PER_MINUTE = 10                   # enrolment requests a minute from one source address
+ENROL_ALL_PER_MINUTE = 30               # enrolment requests a minute from every address together
+MAX_BUCKETS = 1024                      # rate buckets the home keeps at most (expired ones go first)
+MAX_CONCURRENT = 32                     # requests the listener serves at once; past that it answers 503
 MAX_HEADER = 256
 PATHS = ("/mesh/enrol", "/mesh/advert", "/mesh/next", "/mesh/result", "/mesh/sync")   # SPEC 15.3
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
@@ -341,8 +347,9 @@ def post(url: str, path: str, body: bytes, headers: dict, *, timeout: float = TI
         conn.close()
 
 
-__all__ = ["CHALLENGE_SECONDS", "ENROL_PER_MINUTE", "FORBIDDEN_KEYS", "GRANT_FIELDS", "HEADERS", "HOME_HEADER", "PATHS",
-           "LEASE_SECONDS", "LOCAL_FACTS", "LONG_POLL", "LOOPBACK", "MAX_REQUEST_BYTES", "MAX_RESPONSE_BYTES",
+__all__ = ["CHALLENGE_SECONDS", "ENROL_ALL_PER_MINUTE", "ENROL_PER_MINUTE", "FORBIDDEN_KEYS", "GRANT_FIELDS", "HEADERS",
+           "HOME_HEADER", "PATHS", "LEASE_SECONDS", "LOCAL_FACTS", "LONG_POLL", "LOOPBACK", "MAX_BUCKETS",
+           "MAX_CONCURRENT", "MAX_REQUEST_BYTES", "MAX_RESPONSE_BYTES",
            "MAX_RESULT_BYTES", "OP_FIELDS", "RATE_PER_MINUTE", "REFUSAL_STATUS", "Refused", "SKEW", "TIMEOUT",
            "dumps", "grant_copy", "grant_copy_verified", "grant_json", "grant_of", "invite_line", "loads", "nonce",
            "op_json", "op_of", "parse_invite", "percept_of", "post", "read_headers", "redacted", "response_signature",

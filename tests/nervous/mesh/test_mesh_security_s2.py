@@ -3,6 +3,8 @@
 
 Finding 1: a device's injection flags reach the home, and the home rescans every entity itself.
 Finding 2 (ruling R-14): a device's label is the owner's; a common word or a short label is never a device's.
+Finding 6: the home limits by verified device, bounds its buckets and its concurrent requests, limits enrolment per
+address and in all, and reads the owner's address only from a regular file.
 """
 import argparse
 from dataclasses import replace
@@ -156,3 +158,95 @@ def test_a_stored_suggestion_that_breaks_the_rules_is_never_approved_as_is(pair)
     _, lines = mesh_cli._cmd_devices(pair.db, argparse.Namespace(), time.time())
     assert any("lap?top?" in line and "suggested" in line for line in lines), lines     # shown sanitized
     assert not any("é" in line for line in lines)
+
+
+# ---- finding 6: the home's limits ------------------------------------------------------------------------------------
+
+def _next(pair, key=None):
+    from neuroscifi.nervous.mesh import store as device_store
+    body = protocol.dumps({"n": device_store.next_counter(pair.device.db), "wait": 0})
+    return body, protocol.sign_request(key or pair.device.key, pair.device_id, "/mesh/next", body, time.time())
+
+
+def test_a_forger_cannot_spend_a_devices_rate(pair, monkeypatch):
+    """The rate is counted per verified device, after its signature: messages that only name a device's id, signed
+    by another key, are refused bad_signature and never spend that device's minute."""
+    pair.ready()
+    monkeypatch.setattr(protocol, "RATE_PER_MINUTE", 3)
+    other = signing.SparkKey.load_or_create(pair.root / "forger-key")
+    for _ in range(6):
+        status, _, data = protocol.post(pair.url, "/mesh/next", *_next(pair, other))
+        assert status == 401 and protocol.loads(data) == {"refused": "bad_signature"}
+    # the device's own minute is whole: its advert (in ready) and two messages, then the cap
+    for _ in range(2):
+        assert protocol.post(pair.url, "/mesh/next", *_next(pair))[0] == 200
+    status, _, data = protocol.post(pair.url, "/mesh/next", *_next(pair))
+    assert status == 429 and protocol.loads(data) == {"refused": "rate_limited"}
+
+
+def test_enrolment_is_limited_per_address_and_in_all_and_the_buckets_are_bounded(pair, monkeypatch):
+    monkeypatch.setattr(protocol, "ENROL_PER_MINUTE", 2)
+    monkeypatch.setattr(protocol, "ENROL_ALL_PER_MINUTE", 3)
+
+    def enrol(peer):
+        return protocol.loads(pair.home.handle("/mesh/enrol", {}, b"{}", peer=peer)[2])
+    assert enrol("127.0.0.1") != {"refused": "rate_limited"} and enrol("127.0.0.1") != {"refused": "rate_limited"}
+    assert enrol("127.0.0.1") == {"refused": "rate_limited"}                   # this address's minute
+    assert enrol("::1") != {"refused": "rate_limited"}                         # another address has its own
+    assert enrol("127.0.0.2") == {"refused": "rate_limited"}                   # but all of them share a cap
+    monkeypatch.setattr(protocol, "MAX_BUCKETS", 8)
+    monkeypatch.setattr(protocol, "ENROL_ALL_PER_MINUTE", 10 ** 6)
+    for i in range(50):
+        enrol(f"127.0.1.{i}")
+    assert len(pair.home._rate) <= 8
+
+
+def test_the_listener_answers_busy_past_its_concurrent_requests(pair, monkeypatch):
+    import socket
+    import threading
+    from neuroscifi.nervous.mesh import home as mesh_home
+    monkeypatch.setattr(protocol, "MAX_CONCURRENT", 1)
+    srv = mesh_home.server(pair.home, "127.0.0.1", 0)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    url = mesh_home.url_of(srv)
+    try:
+        held = socket.create_connection(srv.server_address[:2], timeout=5)    # a request that never finishes
+        time.sleep(0.2)
+        status, _, data = protocol.post(url, "/mesh/enrol", b"{}", {})
+        assert status == 503 and json.loads(data) == {"busy": True} and srv.busy == 1
+        held.close()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            status = protocol.post(url, "/mesh/enrol", b"{}", {})[0]
+            if status != 503:
+                break
+            time.sleep(0.05)
+        assert status == 400                                               # served again once the slot is free
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(10)
+
+
+def test_the_owners_address_file_must_be_a_regular_file(pair):
+    import os
+    import threading
+    from neuroscifi.nervous import environments
+    from neuroscifi.nervous.mesh import home as mesh_home
+    folder = environments.nervous_dir(pair.home_path)
+    folder.mkdir(parents=True, exist_ok=True)
+    where = folder / mesh_home.ADDRESS_FILE
+    where.mkdir()                                              # a folder of that name
+    assert mesh_home.owner_address(pair.home_path) is None
+    where.rmdir()
+    os.mkfifo(where, 0o600)                                    # a pipe: never read, and never waited on
+    got = []
+    t = threading.Thread(target=lambda: got.append(mesh_home.owner_address(pair.home_path)), daemon=True)
+    t.start()
+    t.join(5)
+    assert got == [None]
+    where.unlink()
+    where.write_text("192.0.2.7\n")
+    where.chmod(0o600)
+    assert mesh_home.owner_address(pair.home_path) == "192.0.2.7"

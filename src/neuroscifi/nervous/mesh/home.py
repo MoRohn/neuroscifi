@@ -23,8 +23,11 @@ Paths:
 
 The listener binds 127.0.0.1 (port 0 by default: an ephemeral port, printed). A non-loopback address is refused
 unless the owner wrote that exact address in `<individual stem>.nervous/mesh-address` (absent by default; nothing of
-NeuroSciFi writes it, and the agent's levels never see that folder). Nothing starts it but the owner's command; there
-is no discovery, no mDNS and no scanning. Every request has a size cap, a rate cap and a socket timeout.
+NeuroSciFi writes it, and the agent's levels never see that folder; it is read only when it is this user's regular
+file). Nothing starts it but the owner's command; there is no discovery, no mDNS and no scanning. Every request has a
+size cap, a rate cap and a socket timeout: the rate is counted per device after its key and signature verified,
+enrolment per source address and in all, the rate buckets are bounded, and the listener serves at most
+protocol.MAX_CONCURRENT requests at once (a plain 503 past that).
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ import http.server
 import ipaddress
 import os
 from pathlib import Path
+import stat
 import threading
 import time
 
@@ -54,14 +58,17 @@ def owner_address(db_path) -> str | None:
     """The one non-loopback address the owner allowed the listener (module docstring), or None."""
     path = environments.nervous_dir(db_path) / ADDRESS_FILE
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)      # a pipe is never waited on
     except OSError:
         return None
     try:
         info = os.fstat(fd)
-        if info.st_uid != os.getuid() or info.st_mode & 0o022 or info.st_size > 64:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022 \
+                or info.st_size > 64:
             return None
         return os.read(fd, 64).decode("ascii", "replace").strip() or None
+    except OSError:
+        return None
     finally:
         os.close(fd)
 
@@ -103,15 +110,27 @@ class Home:
             db.close()
             self._local.db = None
 
-    def _limit(self, who: str, per_minute: int) -> None:
+    def _limit(self, *limits: tuple[str, int]) -> None:
+        """Count one message against each (bucket, per minute) of `limits`, all or none; Refused `rate_limited` when
+        one is spent, or when a new bucket finds MAX_BUCKETS kept that are all still in their minute. A bucket is
+        kept only for a message it counted."""
         now = time.monotonic()
         with self._lock:
-            seen = self._rate.setdefault(who, deque())
-            while seen and seen[0] < now - 60:
-                seen.popleft()
-            if len(seen) >= per_minute:
+            buckets = [(who, self._rate.get(who, deque()), per_minute) for who, per_minute in limits]
+            for _, seen, _ in buckets:
+                while seen and seen[0] < now - 60:
+                    seen.popleft()
+            if any(len(seen) >= per_minute for _, seen, per_minute in buckets):
                 raise Refused("rate_limited")
-            seen.append(now)
+            new = sum(who not in self._rate for who, _, _ in buckets)
+            if new and len(self._rate) + new > protocol.MAX_BUCKETS:
+                for who in [k for k, seen in self._rate.items() if not seen or seen[-1] < now - 60]:
+                    del self._rate[who]
+                if len(self._rate) + new > protocol.MAX_BUCKETS:
+                    raise Refused("rate_limited")
+            for who, seen, _ in buckets:
+                seen.append(now)
+                self._rate[who] = seen
 
     def refusal(self, path: str, reason: str) -> tuple[int, dict, bytes]:
         """The signed, counted answer to a message refused before it was read (the listener's own checks)."""
@@ -119,14 +138,16 @@ class Home:
         status, data = protocol.REFUSAL_STATUS[reason], protocol.dumps({"refused": reason})
         return status, {protocol.HOME_HEADER: protocol.response_signature(self.key, status, path, "", data)}, data
 
-    def handle(self, path: str, headers, body: bytes) -> tuple[int, dict, bytes]:
-        """(status, headers, body) of the answer to one message; never raises for what a device sent."""
+    def handle(self, path: str, headers, body: bytes, *, peer: str = "") -> tuple[int, dict, bytes]:
+        """(status, headers, body) of the answer to one message from the source address `peer`; never raises for
+        what a device sent."""
         used_nonce = ""
         try:
             if path not in protocol.PATHS:
                 raise Refused("unknown_path")
             if path == "/mesh/enrol":
-                self._limit("enrol", protocol.ENROL_PER_MINUTE)
+                self._limit(("enrol:" + str(peer)[:64], protocol.ENROL_PER_MINUTE),
+                            ("enrol", protocol.ENROL_ALL_PER_MINUTE))
                 out, used_nonce = self._enrol(body)
             else:
                 used_nonce = headers.get("X-NSF-Nonce") or ""         # a refusal is bound to the message it answers
@@ -147,13 +168,13 @@ class Home:
         if len(body) > (protocol.MAX_RESULT_BYTES if path == "/mesh/result" else protocol.MAX_REQUEST_BYTES):
             raise Refused("oversized")
         device_id, ts, used_nonce, signature = protocol.read_headers(headers)
-        self._limit(device_id, protocol.RATE_PER_MINUTE)
         row = record.device(self.db(), device_id)
         if row is None:
             raise Refused("unknown_device")
         if not signing.verify(row["alg"], row["public_key"], signature,
                               signing.canonical_act_request(device_id, "POST", path, body, ts, used_nonce)):
             raise Refused("bad_signature")
+        self._limit(("device:" + device_id, protocol.RATE_PER_MINUTE))     # the verified device's own minute
         if row["state"] != "enrolled":
             raise Refused(row["state"])                                   # pending, revoked
         now = self.clock()
@@ -313,7 +334,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                                             else "malformed"))
             return
         body = self.rfile.read(int(length))
-        self._answer(*self.home.handle(self.path, self.headers, body))
+        self._answer(*self.home.handle(self.path, self.headers, body, peer=str(self.client_address[0])))
 
     def do_GET(self):                                        # noqa: N802
         self.close_connection = True
@@ -323,9 +344,43 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         return
 
 
+BUSY = protocol.dumps({"busy": True})
+
+
 class Server(http.server.ThreadingHTTPServer):
+    """The listener: one thread per request, at most protocol.MAX_CONCURRENT at once. Past that a connection gets a
+    plain 503 (unsigned: nothing was read; the device takes it as the home being out of reach) from the accepting
+    thread, and is closed; `busy` counts them."""
     daemon_threads = True
     request_queue_size = 16
+
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(protocol.MAX_CONCURRENT)
+        self.busy = 0
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.busy += 1
+            try:
+                request.settimeout(1.0)
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
+                                b"Content-Length: " + str(len(BUSY)).encode() + b"\r\nConnection: close\r\n\r\n" + BUSY)
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 
 def server(home: Home, host: str = "127.0.0.1", port: int = 0) -> Server:
@@ -369,6 +424,8 @@ def serve(db_path, host: str = "127.0.0.1", port: int = 0, *, say=print) -> int:
         if home.refused:
             say("Refused before any work: " + ", ".join(f"{n} {r}" for r, n in sorted(home.refused.items()) if n)
                 + ".")
+        if srv.busy:
+            say(f"Turned away while {protocol.MAX_CONCURRENT} requests were being served: {srv.busy}.")
     return 0
 
 
