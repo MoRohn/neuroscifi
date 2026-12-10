@@ -28,7 +28,18 @@ The stages, the row of each saying what it did (`ran`) and what comes next (`sta
           (next: wait_for_outcomes; `stopped` search_limit): the gap rule reopens it only on outcomes settled later.
   sets    the gap's signature (signature()) and candidate.search begun with the decisions left tonight: its practice
           sets drawn, the nearest-state probes when they fit, the fresh-process test's reserve set aside, no
-          evaluation yet. At the setting practice `generic` (config.PRACTICES) the search is begun in its generic mode
+          evaluation yet. At practice `own` (spec 20, RECURSIVE R4-B) practice is matched to the individual's own
+          decisions first: below MATCH_MIN traces nothing is searched ("practice cannot match yet"); else the parent
+          lives the search's pool variants (candidate.pool_lives), whose cells give the weights table and whose
+          figures the fidelity gate (practice.fidelity); a failed gate proposes nothing ("practice does not match
+          your situations"), and the gap waits for MATCH_MIN new traces; either row is `stopped`
+          practice_unmatched and its night does not count toward SEARCH_LIMIT. A passed gate hands the table, in the
+          signature, to the explanations' experiments and to the search, and the pool lives to the search in place of
+          its probes. The night's split at the default budget (2,500 simulated decisions): experiments before the
+          search at most hypotheses.PLAN_MOST (300), the pool lives about 200 (counted in the search's spent), the
+          test's reserve about 900, the search's evaluations the rest (about 1,100 to 1,300, at most
+          SEARCH_EVALUATIONS evaluations). At the setting practice `generic` (config.PRACTICES) the search is begun
+          in its generic mode
           instead: no signature, no recorded state (design generic=1, unseeded); the gap, the lineage, the test and
           the keep rule are the same. Nothing searches without a gap at either setting: an evaluator that wants a
           night's practice with no gap of the individual's own opens one itself (record.open_gap).
@@ -109,9 +120,10 @@ INTERRUPTED_MOST = 3            # tests of one candidate interrupted from outsid
 # lost, but it was computed): a sets try draws about 600 to 690 here, and the experiments before the search at most
 # hypotheses.PLAN_MOST by their estimate, 400 at the longest variants (RECURSIVE R4-A); a slice at most LEARN_SLICE
 LOST = {"detect": 0, "sets": 700 + 400, "slice": LEARN_SLICE}
+MATCH_MIN = 200                 # spec 20.2: the traces practice is matched on, at least (and new ones after a failed gate)
 # the fewest observations behind a figure of estimate.signature before it shapes the practice variants
 SIGNATURE_MIN = {"noise": 20, "change_rate": 50, "reference_reliability": 5}
-_PART = ("stratum", "noise", "change_rate", "reference_reliability")
+_PART = ("stratum", "noise", "noises", "warmup_share", "change_rate", "reference_reliability")  # practice.GENERATOR_KEYS
 _VERIFIER = "verify-v1"
 _TESTED = {"eligible": "as_predicted", "rejected": "not_as_predicted", "abstained": "not_run"}
 _JUDGED_AS = {"as_predicted": "eligible", "not_as_predicted": "rejected", "not_run": "abstained"}
@@ -378,7 +390,7 @@ def _window(db, cycle_id):
 def _nights(db, gap) -> set:
     """The nights the gap was searched on since its nights last reached SEARCH_LIMIT: the night days of the cycles
     whose rows drew its sets, ran a slice or tested its candidate; a night whose last such row is a test interrupted
-    from outside (nothing seen) is not counted."""
+    from outside (nothing seen), or a sets stage practice could not match (spec 20.2, 20.4), is not counted."""
     since = db.execute("SELECT max(created_at) FROM learning_experiments WHERE gap_id=? AND cycle_id IS NOT NULL AND "
                        "json_extract(result, '$.stopped') = 'search_limit'", (gap,)).fetchone()[0]
     tz, last = _zone(db), {}
@@ -388,7 +400,7 @@ def _nights(db, gap) -> set:
             "('sets','slice','test') ORDER BY e.created_at, c.window_start, e.substep",
             (gap, -1.0 if since is None else since)):
         last[_night_day(start, tz)] = stopped
-    return {day for day, stopped in last.items() if stopped != "interrupted"}
+    return {day for day, stopped in last.items() if stopped not in ("interrupted", "practice_unmatched")}
 
 
 def _choose(db):
@@ -447,25 +459,76 @@ def _late(db, work):
         raise
 
 
+def _unmatched(db, cycle_id, n, gap, now, budget, began, figures, decisions=0) -> dict:
+    """The row of a sets stage that practice could not match (spec 20.2, 20.4): `stopped` practice_unmatched with its
+    figures ("n": the traces; "fidelity": the checks that failed), nothing proposed, the gap left as it is."""
+    with store.write(db):
+        return _write(db, cycle_id, n, gap, now, budget, began, ran="sets", stage="done", cursor=figures,
+                      decisions=decisions, stopped="practice_unmatched")
+
+
+def _waiting(db, gap):
+    """After a failed fidelity gate the gap waits for MATCH_MIN new traces: (the failed checks, the traces since) while
+    it waits, else None. The gate's own row is the one that spent the pool lives (a waiting night's row spends
+    nothing and does not restart the wait)."""
+    row = db.execute("SELECT created_at, result FROM learning_experiments WHERE gap_id=? AND cycle_id IS NOT NULL AND "
+                     "json_extract(result, '$.stopped') = 'practice_unmatched' AND json_extract(result, '$.fidelity') "
+                     "IS NOT NULL AND json_extract(cost, '$.decisions') > 0 ORDER BY created_at DESC, substep DESC "
+                     "LIMIT 1", (gap,)).fetchone()
+    if row is None:
+        return None
+    since = db.execute("SELECT count(*) FROM learning_traces WHERE issued_at > ?", (row[0],)).fetchone()[0]
+    return None if since >= MATCH_MIN else (json.loads(row[1])["fidelity"], since)
+
+
+def _match(conn, gap, sig, seed, mixed):
+    """Spec 20.2, 20.4: the parent lives the search's pool variants (candidate.pool_lives); their cells and the
+    individual's `mixed` give the weights table, put in `sig`, and the fidelity gate is checked on them. Returns
+    (the pool lives, None), or (None, (the failed checks, the decisions the pool lives spent))."""
+    from . import candidate, practice
+
+    pool = candidate.pool_lives(conn, gap, sig, seed, candidate._parent(conn)[1])
+    table, unmatched = practice.weights(mixed["shares"], [r["cell"] for life in pool["lives"] for r in life])
+    gate = practice.fidelity(mixed, pool["lives"], table, unmatched)
+    if not gate["passed"]:
+        return None, (gate["failed"], pool["decisions"])
+    sig["weights"] = table
+    return pool, None
+
+
 def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
-    from . import candidate, hypotheses
+    from . import candidate, estimate, hypotheses
 
     generic = config.load(db).config.practice == "generic"
     left = budget["decisions"] - used["decisions"]
+    mixed = None
+    if not generic:             # spec 20: practice matched to the individual's own decisions
+        mixed = estimate.mix(db)
+        if mixed["n"] < MATCH_MIN:
+            return _unmatched(db, cycle_id, n, gap, now, budget, began, {"n": mixed["n"]})
+        waiting = _waiting(db, gap)
+        if waiting is not None:
+            return _unmatched(db, cycle_id, n, gap, now, budget, began, {"fidelity": waiting[0], "n": waiting[1]})
 
     def work(late):
         sig = None if generic else signature(db, gap)
+        pool = None
+        if not generic:         # the parent's pool lives: the weights, the fidelity gate, the early states
+            pool, failed = _match(late, gap, sig, _seed(cycle_id), mixed)
+            if failed is not None:
+                return ("practice_unmatched", *failed)
+        spent_pool = 0 if pool is None else pool["decisions"]
         # RECURSIVE R4-A: the experiment the gap's explanations call for before the search (none: the search as it
         # was); an explanation held ends the night's work on the gap; else the search runs, its starts the
         # explanations' shapes too (_decode)
-        planned = hypotheses.plan(late, gap, left, _seed(cycle_id), now, signature=sig, generic=generic)
+        planned = hypotheses.plan(late, gap, left - spent_pool, _seed(cycle_id), now, signature=sig, generic=generic)
         found = None if planned["no_change"] else candidate.search(
             late, gap, left - planned["spent"], _seed(cycle_id), signature=sig, now=now, slice_budget=0,
-            generic=generic)
+            generic=generic, pool=pool)
         late.begin()                # the write lock, for the checks and the writes only
         if _status(db, gap) != "investigating":
             db.execute("ROLLBACK")
-            return "gap_moved", planned["spent"] + (0 if found is None else found["spent"])
+            return "gap_moved", planned["spent"] + (spent_pool if found is None else found["spent"])
         written = sum(_written(db, "learning_experiments", e, _BEGUN + _ENDED)
                       for e in hypotheses.write(db, gap, planned, now))
         if found is None:           # held: closed with the explanation's odds, reopened by the gap rule later
@@ -473,11 +536,13 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
             record.move_gap(db, gap, "investigating", "closed", now, next_word="wait_for_outcomes",
                             figures=hypotheses.figures(db, gap, held, planned["odds"][held]))
             return _write(db, cycle_id, n, gap, now, budget, began, ran="sets", stage="done",
-                          decisions=planned["spent"], written=written, stopped=held)
+                          decisions=planned["spent"] + spent_pool, written=written, stopped=held)
         return _searched(db, cycle_id, n, gap, found, now, budget, began, ran="sets",
                          decisions=found["spent"] + planned["spent"],
                          written=written + _written(db, "learning_experiments", found["experiment"], _BEGUN))
     out = _late(db, work)
+    if isinstance(out, tuple) and out[0] == "practice_unmatched":     # the fidelity gate failed: nothing proposed
+        return _unmatched(db, cycle_id, n, gap, now, budget, began, {"fidelity": out[1], "n": mixed["n"]}, out[2])
     return _stop(db, cycle_id, n, gap, now, budget, began, "sets", *out) if isinstance(out, tuple) else out
 
 
@@ -682,6 +747,8 @@ def _encode(state) -> dict:
         out["arm"] = "defer_everything"
     if state["parent_utility"] is not None:
         out["baseline"] = state["parent_utility"]
+    if state.get("weights") is not None:
+        out["weights"] = list(state["weights"])
     if state.get("training") is not None:
         out |= {"training": dict(state["training"]), "divergence": state["divergence"]}
     return out
@@ -719,7 +786,8 @@ def _decode(db, gap, r, *, searching=True) -> dict | None:
              "steps": r["steps"], "cursor": r["cursor"], "sign": r["sign"], "step": r["size"],
              "gained": bool(r["gained"]), "utility": r.get("utility"), "parameters": r.get("parameters"),
              "start": r.get("control"), "deferred": r.get("arm") == "defer_everything",
-             "parent_utility": r.get("baseline"), "done": False}
+             "parent_utility": r.get("baseline"), "done": False, "weights": r.get("weights"),
+             "local": None if r.get("weights") is None else candidate.local_of(db, gap)}
     if "training" in r:
         state |= {"training": dict(r["training"]), "divergence": r["divergence"], "done": True}
     return state
@@ -735,7 +803,10 @@ def signature(db, gap) -> dict:
       stratum                the gap's stratum (estimate's "stratum"): it tilts the changed factor and the structure
       noise                  noise.value, the share of readings against their stretch's majority (practice's "share
                              of readings that disagree with the relation held"), cut to 0.5; when noise.n, the
-                             readings it rests on, is at least SIGNATURE_MIN["noise"]
+                             readings it rests on, is at least SIGNATURE_MIN["noise"], and no per-root figure
+      noises                 spec 20.2: the cameras' per-root noise figures (estimate._noise's "roots": each root's
+                             share over at least estimate.NOISE_ROOT_MIN readings, at most 16, sorted; no root named)
+      warmup_share           spec 20.2: estimate.mix's warmup_share, q, over the last estimate.MIX_LAST traces
       change_rate            change_rate.value, changes the owner confirmed per 100 learning readings (the same unit
                              as practice's); when change_rate.readings is at least SIGNATURE_MIN["change_rate"]
       reference_reliability  reference_reliability.arrived_share, the share of reference requests a reading served
@@ -759,8 +830,14 @@ def signature(db, gap) -> dict:
     flat = {"stratum": stratum, "cost_vector": nested["cost_vector"], "states": candidate._failing_states(db, gap),
             "patterns": set(practice.recorded_patterns(db))}
     noise = nested["noise"]
-    if noise["value"] is not None and noise["n"] >= SIGNATURE_MIN["noise"]:
+    roots = [min(0.5, v) for v in estimate._noise(db, "camera")["roots"]]
+    if roots:
+        flat["noises"] = roots
+    elif noise["value"] is not None and noise["n"] >= SIGNATURE_MIN["noise"]:
         flat["noise"] = min(0.5, noise["value"])
+    q = estimate.mix(db)["warmup_share"]
+    if q is not None:
+        flat["warmup_share"] = q
     rate = nested["change_rate"]
     if rate["value"] is not None and rate["readings"] >= SIGNATURE_MIN["change_rate"]:
         flat["change_rate"] = rate["value"]
@@ -888,6 +965,9 @@ def summary(db, cycle_id) -> dict:
     ]
     from . import diagnose
 
+    for x in results:           # spec 20.2, 20.4: practice could not be matched to the owner's decisions
+        if x.get("stopped") == "practice_unmatched":
+            lines.append(unmatched_sentence(x))
     for (cause,) in db.execute("SELECT DISTINCT cause FROM learning_gaps WHERE opened_at>=? AND (? IS NULL OR "
                                "opened_at<=?) ORDER BY cause", (opened_at, closed_at, closed_at)):
         if diagnose.evidence_sentence(cause):      # a gap from the scopes' own later readings (spec 19.3)
@@ -896,6 +976,15 @@ def summary(db, cycle_id) -> dict:
             "spent": used, "budget": budget, "next": word, "lines": lines}
 
 
-__all__ = ["BYTES_MOST", "DEFAULT_RATE", "GRACE", "INTERRUPTED_MOST", "LEARN_SLICE", "LOST", "N", "NOT_KEPT",
-           "SEARCH_LIMIT", "SEARCH_SLICES", "SETTLE_BATCH", "SIGNATURE_MIN", "STAGES", "active", "plan", "probe",
-           "prune", "signature", "spent", "step", "summary", "sweep"]
+def unmatched_sentence(result) -> str:
+    """The plain sentence of a sets row `stopped` practice_unmatched (spec 20.2, 20.4)."""
+    if "fidelity" not in result:
+        return f"Practice cannot match yet: {result['n']} of {MATCH_MIN} of your decisions."
+    checks = ", ".join(f"F{k}" for k in result["fidelity"])
+    return (f"Practice does not match your situations ({checks}): nothing is proposed until {MATCH_MIN} more of your "
+            "decisions are recorded.")
+
+
+__all__ = ["BYTES_MOST", "DEFAULT_RATE", "GRACE", "INTERRUPTED_MOST", "LEARN_SLICE", "LOST", "MATCH_MIN", "N",
+           "NOT_KEPT", "SEARCH_LIMIT", "SEARCH_SLICES", "SETTLE_BATCH", "SIGNATURE_MIN", "STAGES", "active", "plan",
+           "probe", "prune", "signature", "spent", "step", "summary", "sweep", "unmatched_sentence"]

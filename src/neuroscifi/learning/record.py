@@ -88,6 +88,8 @@ _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "s
               "training", "ran", "stage", "detect", "sets", "slice", "done",
               # why a sub-step stopped its stage (learning/cycle.py, RECURSIVE R3-A3 review fixes)
               "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
+              # practice matched to the individual's own decisions (spec 20, RECURSIVE R4-B)
+              "noises", "warmup_share", "fidelity", "practice_unmatched", "local", "not_local",
               # a gap's explanations (learning/hypotheses.py, RECURSIVE R4-A)
               *HYPOTHESIS_LABELS)
 JSON_WORDS = frozenset((*_JSON_KEYS, *STRATA, *REGIONS, "camera", "word", "mechanism", "act", "observe", "ask",

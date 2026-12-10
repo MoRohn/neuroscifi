@@ -98,7 +98,8 @@ class Episode:
             return
         self.db, self.gap = practice._born(env, policy.check(params))
         self.active = policy.digest(params)
-        self.day, self.seen, self.decisions = 1, 0, 0
+        self.day, self.decisions = 1, 0
+        self.seen = sum(len(today) for today in env.get("warmup") or ())      # spec 20.2: the warm-up's readings
         self.confirmed, self.served_ids, self.requests = set(), set(), set()
         self.records, self.choices = [], []
         self.fed = False
@@ -174,7 +175,8 @@ class Episode:
         record = {"day": day, "decision": out["decision"], "scored": scored,
                   "scopes": practice._scopes(assessed) if out["decision"] == "act" and assessed else [],
                   "questions": questions, "served": self.served, "unserved": len(ended),
-                  "readings": self.today, "seen": self.seen, "branch": False}
+                  "readings": self.today, "seen": self.seen, "branch": False} \
+            | practice._situation(db, practice.START + day * practice.DAY)       # the day's cell (spec 20.2)
         if scored and _HOLD not in out["reason"]:
             decision_id = db.execute("SELECT max(id) FROM decisions").fetchone()[0]
             row = db.execute("SELECT features, allowed, action, stratum FROM learning_traces WHERE decision_id=? "

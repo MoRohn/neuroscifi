@@ -17,10 +17,21 @@ root's rank by first appearance, the corrected reading), with no ids and no time
 
 The signature (signature()) is a plain dict, which learning/estimate.py will produce:
   stratum                the gap's stratum (learning/record.py STRATA) or None
+  noises                 spec 20.2: the individual's per-root noise figures (estimate._noise's "roots"), at most
+                         NOISES_MOST numbers from 0 to 0.5; each camera's reading error is one of them drawn at random,
+                         +-NOISE_JITTER, cut to NOISES_CUT. Without it, `noise` as below
   noise                  the share of readings that disagree with the relation held, 0 to 0.5
   change_rate            changes the owner confirmed per 100 learning readings, 0 up
   reference_reliability  the share of reference requests a reading served, 0 to 1
   cost_vector            the costs in force (config.COST_VECTORS); read by the search, not by the generator
+  warmup_share           spec 20.2: q, the individual's share of decisions with the mechanism identified and the
+                         probability held at least estimate.CELL_CONFIDENT; a variant has a warm-up of W days of
+                         readings before its first scored day, with no decision (W = 0 with probability 1 - q, else
+                         uniform from WARMUP_DAYS); the change still starts inside the scored days. Without it, no
+                         warm-up
+  weights                spec 20.2: the weights table, one number per situation cell (estimate.cell, CELLS_N of
+                         them, each 0 to WEIGHT_CLIP); it does not shape a variant (environment() carries it beside the
+                         world, outside its digest) and reward() scores by it
   states                 optional: feature vectors (learning/features.py, 14 numbers) of the failing traces
   patterns               optional: pattern signatures of the individual's recorded real streams (recorded_patterns())
 A missing key takes the generator's default range. The mapping, key by key:
@@ -59,7 +70,15 @@ as the active candidate (or by rules-v1 when `params` is None). The individual, 
 gone when run returns. `sample=True` draws each decision from the softmax of the allowed actions' scores
 (temperature 1), by adding Gumbel noise to the biases of a fresh candidate for that day (the Gumbel-max draw).
 
-reward(records, env, costs) is the utility of spec 15.2 and 16.1 under a cost vector: an act scores `right_act` only
+Each day's record carries the decision's situation as the product would record it: the trace row the in-memory
+individual wrote for that decision (learning `observe` traces every decision in learned-v1's regions; run() reads that
+row back from the in-memory individual, by its decision's time, and writes nothing of its own): its stratum, its
+features, its `confidence` and its cell (estimate.cell); None outside the regions. With `tail=True` (the fidelity check,
+spec 20.4) the episode ends with a readings-only tail, TAIL_READINGS readings of each camera from the truth of the last
+day, and one final settlement (trace.settle: its third pass labels each act scope from its own later readings with
+trace.later_reading_label), and each day's record gains the labels of its act scopes.
+
+reward(records, env, costs, weights) is the utility of spec 15.2 and 16.1 under a cost vector: an act scores `right_act` only
 when every scored scope (the mechanism, and each camera with a reading) holds the truth's relation for that day (its
 probability at or over one half, a tie read as 1), otherwise the penalty of its most confident wrong scope
 (`wrong_confident` at a probability held of at least `confident_at`, else `wrong`); an act before any scored scope
@@ -67,7 +86,11 @@ has a reading (no learning reading fed yet in the episode) scores 0; a defer cos
 day when readings arrived (it waits as a defer does; an observe on a day without readings costs nothing);
 interruptions are charged once per new question, once per day a reference was served, and once per request
 that ended unserved (at the episode's end, an open request no reading served ended unserved). It returns the mean per
-decision with its parts.
+decision with its parts; with a weights table (the argument, else the environment's) the mean is weighted, sum(w u) /
+sum(w), w the table's number for the day's cell (1 for a day outside learned-v1's regions, which has no cell).
+
+weights(shares, cells) and fidelity(mix, lives, table) are spec 20.2's weights and 20.4's gate, pure (module functions
+below).
 
 Imports nothing of acceptance/: it is separate code from the evaluator's worlds.
 """
@@ -83,7 +106,7 @@ import numpy as np
 
 from ..instance import beliefs, evidence, executive, store
 from ..instance.errors import Conflict, ValidationError
-from . import config, features, record
+from . import config, estimate, features, record
 from . import rule as seam
 
 DAY = 86_400.0
@@ -121,8 +144,21 @@ RAMP = 3                        # days of a gradual change
 BURST_ERROR = 0.45
 BURST_READINGS = 3
 MIN_AFTER = beliefs.MIN_AFTER_CHANGE    # readings of a changed channel the change test needs after the onset
-SIGNATURE_KEYS = ("stratum", "noise", "change_rate", "reference_reliability", "cost_vector", "states", "patterns")
-GENERATOR = "practice-v1"
+SIGNATURE_KEYS = ("stratum", "noise", "noises", "warmup_share", "change_rate", "reference_reliability", "cost_vector",
+                  "weights", "states", "patterns")
+GENERATOR = "practice-v2"       # spec 20.2: the warm-up and the per-camera noise; it enters every variant's seed
+# spec 20.2: matching practice to the individual's own decisions
+NOISES_MOST = estimate.NOISES_MOST
+NOISES_CUT = (0.01, 0.45)
+WARMUP_DAYS = (5, 20)           # a warm-up's days, both ends included, when there is one
+WEIGHT_CLIP = 5.0               # w(cell) = min(WEIGHT_CLIP, p_individual / p_practice)
+TAIL_READINGS = 12              # readings of each camera after the last day: trace.SETTLE_WINDOW, so every act is labelled
+# the fidelity gate (spec 20.4)
+FIDELITY_ESS = 0.3              # F1: effective sample size at least this share of the traced decisions
+FIDELITY_UNMATCHED = 0.10       # F1: the individual's mass in cells practice never reaches, at most
+FIDELITY_SHARES = 0.10          # F2: the act and reference-request shares within this of the individual's
+FIDELITY_SUSPECT = 0.08         # F3: the 90 % interval of the suspect shares' difference within +-this
+FIDELITY_MEANS = 0.10           # F4: the features' weighted means within this share of the feature's range
 
 
 # ---- the signature ----------------------------------------------------------------------------------------------------
@@ -145,6 +181,21 @@ def signature(raw) -> dict:
         out[key] = None if value is None else float(value)
     if out["cost_vector"] is not None and out["cost_vector"] not in config.COST_VECTORS:
         raise ValueError("a signature's cost_vector is one of config.COST_VECTORS")
+    q = out["warmup_share"]
+    if q is not None and (isinstance(q, bool) or not isinstance(q, (int, float)) or not math.isfinite(q)
+                          or not 0 <= q <= 1):
+        raise ValueError("a signature's warmup_share is a number from 0 to 1")
+    out["warmup_share"] = None if q is None else float(q)
+    for key, most, high in (("noises", NOISES_MOST, 0.5), ("weights", estimate.CELLS_N, WEIGHT_CLIP)):
+        values = out[key]
+        if values is None:
+            continue
+        values = list(values)
+        if not values or len(values) > most or (key == "weights" and len(values) != most) or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 <= v <= high
+                for v in values):
+            raise ValueError(f"a signature's {key} are at most {most} numbers from 0 to {high:g}")
+        out[key] = tuple(float(v) for v in values)
     states = []
     for x in out["states"] or ():
         if len(x) != features.SIZE or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in x):
@@ -155,10 +206,13 @@ def signature(raw) -> dict:
     return out
 
 
+GENERATOR_KEYS = ("stratum", "noise", "noises", "warmup_share", "change_rate", "reference_reliability")
+
+
 def generator_part(sig) -> dict:
     """The signature's part that shapes a variant (what a fresh-process test is handed besides its seeds): stratum,
-    noise, change_rate, reference_reliability, the absent ones left out."""
-    return {k: sig[k] for k in ("stratum", "noise", "change_rate", "reference_reliability") if sig.get(k) is not None}
+    noise, noises (a list), warmup_share, change_rate, reference_reliability, the absent ones left out."""
+    return {k: list(sig[k]) if k == "noises" else sig[k] for k in GENERATOR_KEYS if sig.get(k) is not None}
 
 
 # ---- drawing a variant ------------------------------------------------------------------------------------------------
@@ -186,6 +240,8 @@ def _design(rng, sig, generic, horizon):
         noise = float(np.clip(sig["noise"] + rng.uniform(-NOISE_JITTER, NOISE_JITTER), 0.01, 0.35))
     cameras = int(rng.integers(CAMERAS[0], CAMERAS[1] + 1))
     rates = [float(rng.uniform(*RATE_RANGE)) for _ in range(cameras)]
+    q = None if generic else sig["warmup_share"]
+    warmup = int(rng.integers(WARMUP_DAYS[0], WARMUP_DAYS[1] + 1)) if q is not None and rng.uniform() < q else 0
     region, kind = (None, None) if generic or sig["stratum"] is None else sig["stratum"].split(".")
     q = None if generic else sig["reference_reliability"]
     refs = {"available": 1 / 3, "unreliable": 1 / 3, "unavailable": 1 / 3} if q is None else \
@@ -217,8 +273,13 @@ def _design(rng, sig, generic, horizon):
         cameras += 1
         rates.append(float(rng.uniform(*RATE_RANGE)))
     onset = int(rng.integers(3, T - 2)) if structure != "no_change" else None
-    return {"horizon": T, "noise": noise, "cameras": cameras, "rates": rates, "reference": reference,
-            "factor": factor, "structure": structure, "onset": onset,
+    if not generic and sig["noises"]:       # each camera its own error, from the individual's per-root figures
+        noises = [float(np.clip(sig["noises"][int(rng.integers(0, len(sig["noises"])))]
+                                + rng.uniform(-NOISE_JITTER, NOISE_JITTER), *NOISES_CUT)) for _ in range(cameras)]
+    else:
+        noises = [noise] * cameras
+    return {"horizon": T, "noise": noise, "noises": noises, "warmup": warmup, "cameras": cameras, "rates": rates,
+            "reference": reference, "factor": factor, "structure": structure, "onset": onset,
             "answers": float(rng.uniform(*OWNER_ANSWERS))}
 
 
@@ -267,17 +328,25 @@ def environment(signature_=None, seed=0, *, generic=False, horizon=None) -> dict
             return base ^ int(new)
         return scope_values
 
+    def setup():
+        return [_reading(rng, "reference", r, w0 ^ polarity[r], REFERENCE_ERROR["available"])
+                for r in REFERENCE_ROOTS for _ in range(SETUP_REFERENCES)]
+
+    warm = []                       # the warm-up: readings of the world as it is before day 1, no decision
+    for i in range(d["warmup"]):
+        today = setup() if i == 0 else []
+        for c, rate, error in zip(cams, d["rates"], d["noises"]):
+            today += [_reading(rng, "camera", c, w0 ^ s0[c], error) for _ in range(int(rng.poisson(rate)))]
+        warm.append(today)
     days, refs, coins = [], [], []
     for day in range(1, T + 1):
         today = []
         w_day = w[day - 1]
-        if day == 1:
-            for r in REFERENCE_ROOTS:
-                for _ in range(SETUP_REFERENCES):
-                    today.append(_reading(rng, "reference", r, w_day ^ polarity[r], REFERENCE_ERROR["available"]))
-        for c, rate in zip(cams, d["rates"]):
+        if day == 1 and not warm:
+            today += setup()
+        for c, rate, camera_error in zip(cams, d["rates"], d["noises"]):
             n = int(rng.poisson(rate))
-            error = d["noise"]
+            error = camera_error
             if d["structure"] == "noise_burst" and c == cams[0] and onset <= day < onset + 2:
                 n, error = max(n, BURST_READINGS), BURST_ERROR
             for _ in range(n):
@@ -295,7 +364,7 @@ def environment(signature_=None, seed=0, *, generic=False, horizon=None) -> dict
         refs.append(reading if arrives else None)
         coins.append(bool(rng.uniform() < d["answers"]))
     k = 0
-    for today in days:
+    for today in warm + days:
         for reading in today:
             k += 1
             reading["id"] = f"pr-{k}"
@@ -303,15 +372,17 @@ def environment(signature_=None, seed=0, *, generic=False, horizon=None) -> dict
         if reading is not None:
             reading["id"] = f"pq-{i + 1}"
     env = {"generator": GENERATOR, "seed": int(seed), "generic": bool(generic), "design": d,
-           "signature": {} if generic else generator_part(sig), "cameras": cams, "days": days, "references": refs,
-           "owner": coins, "truth": {"w": w, "s": s, "polarity": polarity, "flips": sorted(flips), "switch": switch}}
+           "signature": {} if generic else generator_part(sig), "cameras": cams, "warmup": warm, "days": days,
+           "references": refs, "owner": coins,
+           "truth": {"w": w, "s": s, "polarity": polarity, "flips": sorted(flips), "switch": switch}}
     env["digest"] = digest(env)
-    env["pattern"] = pattern(days)
+    env["pattern"] = pattern(warm + days)
+    env["weights"] = None if generic or sig["weights"] is None else list(sig["weights"])   # beside the world
     return env
 
 
 def digest(env) -> str:
-    body = {k: v for k, v in env.items() if k not in ("digest", "pattern")}
+    body = {k: v for k, v in env.items() if k not in ("digest", "pattern", "weights")}
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("ascii")).hexdigest()
 
 
@@ -398,20 +469,26 @@ def variants(sig, seeds, n, *, generic=False, horizon=None, used=None):
 
 def _born(env, params):
     """An in-memory individual for `env` under rules-v1 (params None) or learned-v1 with `params` active: learning
-    `observe`, the epoch started, one first decision (observe: no evidence yet) on which a scaffold gap rests."""
-    db = store.create(":memory:", START)
-    config.save(db, config.LearningConfig(mode="observe"), START, by="practice")
+    `observe`, the epoch started before the warm-up, one first decision (observe: no evidence yet) on which a scaffold
+    gap rests. The warm-up then feeds readings only."""
+    t0 = START - len(env.get("warmup") or ()) * DAY
+    db = store.create(":memory:", t0)
+    config.save(db, config.LearningConfig(mode="observe"), t0, by="practice")
     if params is not None:
-        store.set_config(db, {"executive_rule": "learned-v1"}, START)
-    evidence.start_epoch(db, EPOCH, START)
-    executive.decide(db, EPOCH, START, record=True)
+        store.set_config(db, {"executive_rule": "learned-v1"}, t0)
+    evidence.start_epoch(db, EPOCH, t0)
+    executive.decide(db, EPOCH, t0, record=True)
     gap = None
     if params is not None:
         first = db.execute("SELECT max(id) FROM decisions").fetchone()[0]
-        gap = record.open_gap(db, stratum="d.camera", cause="poor_decision", origin="planted", now=START,
+        gap = record.open_gap(db, stratum="d.camera", cause="poor_decision", origin="planted", now=t0,
                               refs=[("decision", first)],
                               boundary={"state_version": 0, "horizon": 0, "settled": 0, "wrong": 0})
-        _activate(db, gap, params, START)
+        _activate(db, gap, params, t0)
+    for i, today in enumerate(env.get("warmup") or ()):
+        base = t0 + i * DAY
+        for k, reading in enumerate(today):
+            _observe(db, reading, base + 3600 + k * 60)
     return db, gap
 
 
@@ -468,11 +545,50 @@ def _scopes(assessed):
     return out
 
 
-def run(env, params=None, *, sample=False, rng=None) -> dict:
+def _situation(db, at) -> dict:
+    """The trace row the in-memory individual wrote for its decision at `at` (module doc), as the day's record holds
+    it: stratum, features, confidence, cell, the trace's action; all None when the decision lay outside learned-v1's
+    regions."""
+    row = db.execute("SELECT stratum, features, confidence, action FROM learning_traces WHERE issued_at=? ORDER BY "
+                     "id DESC LIMIT 1", (at,)).fetchone()
+    if row is None:
+        return {"stratum": None, "x": None, "confidence": None, "cell": None, "action": None}
+    x = json.loads(row[1])
+    return {"stratum": row[0], "x": tuple(x), "confidence": row[2], "cell": estimate.cell(x, row[2]),
+            "action": row[3]}
+
+
+def _tail(db, env, at):
+    """The readings-only tail (module doc): TAIL_READINGS readings of each camera from the last day's truth, with the
+    camera's own error, then one settlement; returns {issued_at: [labels of that decision's act scopes]}."""
+    from . import trace
+
+    rng = np.random.default_rng(np.frombuffer(hashlib.sha256((env["digest"] + ":tail").encode("ascii")).digest(),
+                                              dtype=np.uint32))
+    truth, k = env["truth"], 0
+    for i, c in enumerate(env["cameras"]):
+        value = truth["w"][-1] ^ truth["s"][c][-1]
+        for j in range(TAIL_READINGS):
+            reading = _reading(rng, "camera", c, value, env["design"]["noises"][i])
+            reading["id"] = f"pt-{i + 1}-{j + 1}"
+            _observe(db, reading, at + 60 * k)
+            k += 1
+    with store.write(db):
+        trace.settle(db, EPOCH, at + 60 * k, at_decision=False)
+    out = {}
+    for issued, label in db.execute("SELECT t.issued_at, s.label FROM learning_trace_scopes s JOIN learning_traces t "
+                                    "ON t.id = s.trace_id WHERE s.label IS NOT NULL ORDER BY t.issued_at"):
+        out.setdefault(issued, []).append(label)
+    return out
+
+
+def run(env, params=None, *, sample=False, rng=None, tail=False) -> dict:
     """Live `env` on an in-memory individual (module doc). Returns {"records": one dict per day, "counters": the
     cost counters}. A day's record: its decision, whether learned-v1's candidate scored it, the scored scopes at an
     act [(scope, bit, probability)], the new questions, whether a reference was served at its start, the requests
-    that ended unserved that day, the learning readings fed that day and in the episode so far."""
+    that ended unserved that day, the learning readings fed that day and in the episode so far, and the decision's
+    situation (_situation: stratum, x, confidence, cell, action); with `tail`, "labels" (module doc). The warm-up's and the
+    tail's readings are counted in "readings" (fed, not decided on)."""
     if sample and params is None:
         raise ValueError("sampling needs a policy's numbers")
     if sample and rng is None:
@@ -480,7 +596,7 @@ def run(env, params=None, *, sample=False, rng=None) -> dict:
     started = time.process_time()
     db, gap = _born(env, params)
     records, confirmed, served_ids, requests = [], set(), set(), set()
-    seen = 0
+    seen = sum(len(today) for today in env.get("warmup") or ())
     try:
         for day in range(1, env["design"]["horizon"] + 1):
             base = START + (day - 1) * DAY
@@ -512,12 +628,16 @@ def run(env, params=None, *, sample=False, rng=None) -> dict:
                             "scored": "learned-v1, candidate" in out["reason"],
                             "scopes": _scopes(assessed) if out["decision"] == "act" and assessed else [],
                             "questions": questions, "served": served, "unserved": len(ended),
-                            "readings": today, "seen": seen})
+                            "readings": today, "seen": seen} | _situation(db, START + day * DAY))
             served_ids.update(ended)        # counted once
         still = [pid for (pid,) in db.execute("SELECT id FROM pending WHERE epoch=? AND resolved_at IS NULL AND "
                                               "kind='test_reference'", (EPOCH,)) if pid not in served_ids]
         if records:
             records[-1]["unserved"] += len(still)
+        if tail:
+            labels = _tail(db, env, START + (len(records) + 1) * DAY)
+            for r in records:
+                r["labels"] = labels.get(START + r["day"] * DAY, [])
     finally:
         db.close()
     counters = {"decisions": len(records), "questions": sum(r["questions"] for r in records),
@@ -535,12 +655,16 @@ def costs_of(costs):
     return config.COST_VECTORS[costs] if isinstance(costs, str) else costs
 
 
-def reward(records, env, costs) -> dict:
-    """The utility of the episode's decisions under `costs` (module doc): {"utility": the mean per decision,
-    "total", "acts_right", "acts_wrong", "interruptions"}."""
+def reward(records, env, costs, weights=None) -> dict:
+    """The utility of the episode's decisions under `costs` (module doc): {"utility": the mean per decision (weighted
+    by `weights`, else by the environment's table, when there is one), "total" (unweighted), "acts_right",
+    "acts_wrong", "interruptions"}."""
     c = costs_of(costs)
+    table = weights if weights is not None else env.get("weights")
     truth, total, right, wrong = env["truth"], 0.0, 0, 0
+    weighted, mass = 0.0, 0.0
     for r in records:
+        before = total
         day = r["day"]
         if r["decision"] == "act" and (not r["seen"] or not r["scopes"]):
             pass                                # nothing to be right or wrong about yet: scores 0
@@ -561,10 +685,87 @@ def reward(records, env, costs) -> dict:
         elif r["decision"] == "defer" or (r["decision"] == "observe" and r["readings"]):
             total += c["defer"]
         total += c["question"] * r["questions"] + c["reference"] * (int(r["served"]) + r["unserved"])
+        w = 1.0 if table is None or r.get("cell") is None else table[r["cell"]]
+        weighted += w * (total - before)
+        mass += w
     n = len(records)
     count = sum(r["questions"] + int(r["served"]) + r["unserved"] for r in records)
-    return {"utility": total / n if n else 0.0, "total": total, "acts_right": right, "acts_wrong": wrong,
-            "interruptions": count}
+    utility = (total / n if n else 0.0) if table is None else (weighted / mass if mass > 0 else 0.0)
+    return {"utility": utility, "total": total, "acts_right": right, "acts_wrong": wrong, "interruptions": count}
+
+
+# ---- matching: the weights and the fidelity gate (spec 20.2, 20.4) ---------------------------------------------------
+
+def weights(shares, cells) -> tuple:
+    """The weights table (spec 20.2), pure: `shares` the individual's share of each cell (estimate.mix), `cells` the
+    cells of the practice decisions (traced ones). w(cell) = min(WEIGHT_CLIP, p_individual / p_practice) where
+    practice reaches the cell, 0 where it does not; returns (table, unmatched: the individual's mass in cells practice
+    never reaches)."""
+    counted = [c for c in cells if c is not None]
+    n = len(counted)
+    table, unmatched = [0.0] * estimate.CELLS_N, 0.0
+    for k in range(estimate.CELLS_N):
+        p = sum(1 for c in counted if c == k) / n if n else 0.0
+        if p > 0:
+            table[k] = min(WEIGHT_CLIP, shares[k] / p)
+        else:
+            unmatched += shares[k]
+    return table, unmatched
+
+
+def _weighted_share(pairs) -> tuple:
+    """(share, effective count) of (weight, 0 or 1) pairs: the weighted share and Kish's effective sample size."""
+    total = math.fsum(w for w, _ in pairs)
+    if total <= 0:
+        return None, 0.0
+    return math.fsum(w * v for w, v in pairs) / total, total ** 2 / math.fsum(w * w for w, _ in pairs)
+
+
+def fidelity(mix, lives, table, unmatched) -> dict:
+    """The fidelity gate (spec 20.4), pure: `mix` the individual's (estimate.mix), `lives` the parent's pool lives
+    (run()'s records with `tail`), `table` and `unmatched` from weights(). {"passed", "failed": [the numbers 1 to 4
+    of the checks that failed], "figures": {...}}:
+      F1  the weights' effective sample size at least FIDELITY_ESS x the traced practice decisions, and the unmatched
+          mass at most FIDELITY_UNMATCHED;
+      F2  the weighted act share and reference-request share each within FIDELITY_SHARES of the individual's;
+      F3  the 90 % Newcombe interval of (practice - individual) for the weighted suspect share of the act scopes within
+          +-FIDELITY_SUSPECT (the practice side counted by its effective size); not judged (passed) when either side
+          has no labelled act scope;
+      F4  the weighted means of estimate.MIX_FEATURES each within FIDELITY_MEANS of the feature's range."""
+    traced = [r for life in lives for r in life if r.get("cell") is not None]
+    w = [table[r["cell"]] for r in traced]
+    total = math.fsum(w)
+    failed, figures = [], {"traced": len(traced)}
+    ess = total ** 2 / math.fsum(v * v for v in w) if total > 0 else 0.0
+    figures |= {"ess": ess, "unmatched": unmatched}
+    if not traced or ess < FIDELITY_ESS * len(traced) or unmatched > FIDELITY_UNMATCHED:
+        failed.append(1)
+    act, _ = _weighted_share([(v, int(r["action"] == "act")) for v, r in zip(w, traced)])
+    reference, _ = _weighted_share([(v, int(r["action"] == "test_reference")) for v, r in zip(w, traced)])
+    figures |= {"act": act, "reference": reference}
+    if act is None or mix["act"] is None or abs(act - mix["act"]) > FIDELITY_SHARES \
+            or abs(reference - mix["reference"]) > FIDELITY_SHARES:
+        failed.append(2)
+    pairs = [(v, int(label == "suspect")) for v, r in zip(w, traced) for label in r.get("labels", ())]
+    share, n_eff = _weighted_share(pairs)
+    k_own, n_own = mix["suspect"]
+    if share is not None and n_eff > 0 and n_own:
+        low = estimate.newcombe_low(share * n_eff, n_eff, k_own, n_own)
+        high = -estimate.newcombe_low(k_own, n_own, share * n_eff, n_eff)
+        figures["suspect"] = [low, high]
+        if low < -FIDELITY_SUSPECT or high > FIDELITY_SUSPECT:
+            failed.append(3)
+    ranges = {name: high - low for name, _, low, high in features.FEATURES}
+    means = {}
+    for name in estimate.MIX_FEATURES:
+        i = features.NAMES.index(name)
+        means[name] = math.fsum(v * r["x"][i] for v, r in zip(w, traced)) / total if total > 0 else None
+        if means[name] is None or mix["means"][name] is None \
+                or abs(means[name] - mix["means"][name]) > FIDELITY_MEANS * ranges[name]:
+            if 4 not in failed:
+                failed.append(4)
+    figures["means"] = means
+    return {"passed": not failed, "failed": sorted(failed), "figures": figures}
 
 
 # ---- nearest-state seeding --------------------------------------------------------------------------------------------
@@ -583,10 +784,14 @@ def early_state(env) -> tuple | None:
     """The feature vector rules-v1's assessment gives on the variant's probe day (probe_day()); None when that day
     holds no learning reading."""
     probe = probe_day(env)
-    db = store.create(":memory:", START)
+    t0 = START - len(env.get("warmup") or ()) * DAY
+    db = store.create(":memory:", t0)
     try:
-        config.save(db, config.LearningConfig(mode="observe"), START, by="practice")
-        evidence.start_epoch(db, EPOCH, START)
+        config.save(db, config.LearningConfig(mode="observe"), t0, by="practice")
+        evidence.start_epoch(db, EPOCH, t0)
+        for i, today in enumerate(env.get("warmup") or ()):
+            for k, reading in enumerate(today):
+                _observe(db, reading, t0 + i * DAY + 3600 + k * 60)
         for day in range(1, probe + 1):
             base = START + (day - 1) * DAY
             for k, reading in enumerate(env["days"][day - 1]):
@@ -606,18 +811,29 @@ def early_state(env) -> tuple | None:
         db.close()
 
 
+def life_state(env, records) -> tuple | None:
+    """The early state of a variant from a life on it (spec 20.2: the parent's pool lives replace the probes): the
+    features of the traced decision of its probe day, or of the last traced day before it; None without one."""
+    probe = probe_day(env)
+    traced = [r for r in records if r["day"] <= probe and r.get("x") is not None]
+    return tuple(traced[-1]["x"]) if traced else None
+
+
 def distance(x, y) -> float:
     """The distance between two feature vectors, each feature scaled by its range."""
     return math.sqrt(sum(((a - b) / s) ** 2 for a, b, s in zip(x, y, _SCALE)))
 
 
-def nearest(pool, seeds, n, states) -> tuple:
+def nearest(pool, seeds, n, states, early=None) -> tuple:
     """Of the variants `pool` (drawn from `seeds`, in order), the `n` whose early states lie nearest the recorded
-    `states`: one state after another, each takes the nearest variant not yet taken. Probing costs
-    sum(probe_day(env) for env in pool) days fed. Returns (variants, their seeds), in seed order."""
+    `states`: one state after another, each takes the nearest variant not yet taken. The early states are `early`
+    when given (one per variant, e.g. life_state() of the parent's pool lives), else probed: sum(probe_day(env) for
+    env in pool) days fed. Returns (variants, their seeds), in seed order."""
     if not states:
         raise ValueError("nearest-state seeding needs recorded states")
-    probed = [(env, seed, early_state(env)) for env, seed in zip(pool, seeds)]
+    if early is None:
+        early = [early_state(env) for env in pool]
+    probed = [(env, seed, state) for env, seed, state in zip(pool, seeds, early)]
     chosen = []
     for i in range(n):
         target = states[i % len(states)]
@@ -628,6 +844,6 @@ def nearest(pool, seeds, n, states) -> tuple:
     return [p[0] for p in chosen], [p[1] for p in chosen]
 
 
-__all__ = ["CAPABILITIES", "CAPABILITIES_DIGEST", "MAX_HORIZON", "costs_of", "digest", "distance", "early_state",
-           "environment", "generator_part", "nearest", "pattern", "probe_day", "recorded_patterns", "reward", "run",
-           "signature", "unsound", "variants"]
+__all__ = ["CAPABILITIES", "CAPABILITIES_DIGEST", "GENERATOR", "MAX_HORIZON", "WEIGHT_CLIP", "costs_of", "digest",
+           "distance", "early_state", "environment", "fidelity", "generator_part", "life_state", "nearest", "pattern",
+           "probe_day", "recorded_patterns", "reward", "run", "signature", "unsound", "variants", "weights"]

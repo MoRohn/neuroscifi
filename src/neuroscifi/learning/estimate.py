@@ -95,6 +95,13 @@ FEW_READINGS = math.log1p(6) / math.log1p(features.READINGS_CAP)
 _TOLERANCE = 1e-9
 CELLS = {"change_building": lambda x: x.get("gain_share", -1.0) > 0.5,
          "few_readings": lambda x: x.get("readings_since", 1.0) <= FEW_READINGS + _TOLERANCE}
+# Spec 20.2: the situation cell of a traced decision (cell()) and the individual's mix over its recent traces (mix())
+CELL_CONFIDENT = 0.99           # the probability held from which a decision is a confident one in the cell
+CELLS_N = 8                     # (mechanism identified, confident, change building): two values each
+MIX_LAST = 2000                 # the most recent traces the mix is taken over
+MIX_FEATURES = ("gain_share", "margin", "mechanism_distance", "readings_since")     # fidelity F4's features
+NOISE_ROOT_MIN = 20             # readings of a root's stretches behind its own noise figure
+NOISES_MOST = 16                # per-root noise figures a signature holds, at most
 EVIDENCE_FIGURES = ("cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
 Labelled = namedtuple("Labelled", "trace scope kind root stratum label labelled_at features issued_at horizon "
                                   "epoch_digest decision_id")
@@ -361,7 +368,9 @@ def _noise(db, kind) -> dict:
     scope and of the mechanism; the mechanism's only, for reference readings), a reading against the stretch's
     majority is counted as noise; the share of those among the readings of stretches with at least two readings. A
     change the owner never confirmed is counted as noise too, so this is at most the true noise plus the unconfirmed
-    changes' share."""
+    changes' share. "roots" (spec 20.2): the same share per root (per epoch's root) with at least NOISE_ROOT_MIN such
+    readings, the NOISES_MOST roots with the most readings, as a sorted list of numbers: no root is named or
+    ordered by its name."""
     channel = NOISE_CHANNEL[kind]
     readings = db.execute(f"SELECT epoch, root, seq, bit != action FROM evidence WHERE channel=? AND "
                           f"{beliefs.learning_sql(db)}", (channel,)).fetchall()
@@ -379,9 +388,17 @@ def _noise(db, kind) -> dict:
         own = changes.get((epoch, _SCOPE_PREFIX[kind] + root), []) if kind != "mechanism" else []
         key = (epoch, root, beliefs._segment(changes.get((epoch, "mechanism"), []), seq), beliefs._segment(own, seq))
         groups.setdefault(key, [0, 0])[int(value)] += 1
-    counted = [g for g in groups.values() if sum(g) >= 2]
-    n = sum(sum(g) for g in counted)
-    return {"value": sum(min(g) for g in counted) / n if n else None, "n": n}
+    counted = {key: g for key, g in groups.items() if sum(g) >= 2}
+    n = sum(sum(g) for g in counted.values())
+    per_root = {}
+    for (epoch, root, *_), g in counted.items():
+        figures = per_root.setdefault((epoch, root), [0, 0])
+        figures[0] += min(g)
+        figures[1] += sum(g)
+    roots = sorted(((noise / total, total) for noise, total in per_root.values() if total >= NOISE_ROOT_MIN),
+                   key=lambda r: -r[1])[:NOISES_MOST]
+    return {"value": sum(min(g) for g in counted.values()) / n if n else None, "n": n,
+            "roots": sorted(round(share, 6) for share, _ in roots)}
 
 
 def _change_rate(db, kind) -> dict:
@@ -435,6 +452,50 @@ def signature(db, stratum) -> dict:
                                                                           "confident_wrong")}}
 
 
+# ---- the situation cell and the individual's mix (spec 20.2) ------------------------------------------------------------
+
+def cell(x, confidence) -> int:
+    """The situation cell of a traced decision (spec 20.2), 0 to 7: bit 1 the mechanism identified (mechanism_distance
+    = 0), bit 2 the probability held for the decided scope (the trace's `confidence`) at least CELL_CONFIDENT, bit 4 a
+    change building (gain_share above 0.5). `x` the decision's features as {name: value} or in FEATURES' order."""
+    x = x if isinstance(x, dict) else dict(zip(features.NAMES, x))
+    return (int(x["mechanism_distance"] <= 0.0) + 2 * int(confidence is not None and confidence >= CELL_CONFIDENT)
+            + 4 * int(x["gain_share"] > 0.5))
+
+
+def mix(db, last=MIX_LAST) -> dict:
+    """The individual's mix over its `last` most recent learning traces (spec 20.2, 20.4): {"n", "shares": [the share
+    of each cell, CELLS_N of them], "warmup_share": the share with the mechanism identified and confidence at least
+    CELL_CONFIDENT (q), "act", "reference": the shares of acts and of reference requests, "means": {MIX_FEATURES: the
+    mean}, "suspect": [suspect, labelled] act scopes of those traces (camera or partner, spec 19.2)}. Reads only."""
+    rows = db.execute("SELECT id, features, confidence, action FROM learning_traces ORDER BY issued_at DESC, id DESC "
+                      "LIMIT ?", (int(last),)).fetchall()
+    n = len(rows)
+    out = {"n": n, "shares": [0.0] * CELLS_N, "warmup_share": None, "act": None, "reference": None,
+           "means": dict.fromkeys(MIX_FEATURES), "suspect": [0, 0]}
+    if not n:
+        return out
+    cells, sums = [0] * CELLS_N, dict.fromkeys(MIX_FEATURES, 0.0)
+    for _, text, confidence, _ in rows:
+        x = dict(zip(features.NAMES, json.loads(text)))
+        cells[cell(x, confidence)] += 1
+        for name in MIX_FEATURES:
+            sums[name] += x[name]
+    ids = [r[0] for r in rows]
+    labels = dict.fromkeys(("suspect", "unsuspected"), 0)
+    for at in range(0, len(ids), 500):
+        part = ids[at:at + 500]
+        for label, count in db.execute(
+                f"SELECT label, count(*) FROM learning_trace_scopes WHERE label IS NOT NULL AND trace_id IN "
+                f"({','.join('?' * len(part))}) GROUP BY label", part):
+            labels[label] += count
+    return out | {"shares": [c / n for c in cells], "warmup_share": (cells[3] + cells[7]) / n,
+                  "act": sum(1 for r in rows if r[3] == "act") / n,
+                  "reference": sum(1 for r in rows if r[3] == "test_reference") / n,
+                  "means": {name: sums[name] / n for name in MIX_FEATURES},
+                  "suspect": [labels["suspect"], labels["suspect"] + labels["unsuspected"]]}
+
+
 def trace_features(db, trace_id) -> tuple:
     """(features as {name: value}, allowed {action: score}, action, confidence) of one trace."""
     row = db.execute("SELECT features, allowed, action, confidence FROM learning_traces WHERE id=?",
@@ -443,6 +504,6 @@ def trace_features(db, trace_id) -> tuple:
     return dict(zip(features.NAMES, values)), json.loads(row[1]), row[2], row[3]
 
 
-__all__ = ["CELLS", "EVIDENCE_FIGURES", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
+__all__ = ["CELLS", "CELLS_N", "CELL_CONFIDENT", "EVIDENCE_FIGURES", "MIX_FEATURES", "MIX_LAST", "cell", "mix", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
            "SPARSE", "Labelled", "Outcome", "estimate", "evidence_triggered", "gap_rule", "holds", "labelled",
            "newcombe_low", "outcomes", "runs", "signature", "trace_features", "triggered"]

@@ -253,6 +253,10 @@ def night(tmp_path, monkeypatch):
     sk.open_gate(monkeypatch)
     monkeypatch.setattr(learning, "_seed", lambda cycle_id: 11)
     monkeypatch.setattr(candidate, "search", functools.partial(candidate.search, **SMALL))
+    # the night's call site on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no MATCH_MIN
+    # and no matching step; the matching hands the explanations its table (tests/learning/test_learning_matched.py)
+    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
     opened = cycle.start_now(kit.db, NIGHT, by="owner:test")
     assert opened["action"] == "opened"
     yield kit, opened["cycle"]

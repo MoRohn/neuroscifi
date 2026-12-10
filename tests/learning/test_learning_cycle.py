@@ -32,6 +32,15 @@ NIGHT = T0 + DAY + 60
 ROOTS = ("garage-of-ana-cam", "porch-of-ana-cam", "attic-of-ana-cam")       # the owner's names: never in a signature
 
 
+@pytest.fixture(autouse=True)
+def unmatched(monkeypatch):
+    """The state machine is tested on practice as the night drew it before spec 20 (RECURSIVE R4-B): no MATCH_MIN
+    and no matching step (these planted individuals hold a handful of traces). The matching itself, its gates and
+    their rows are tests/learning/test_learning_matched.py's."""
+    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
+
+
 def history(kit, roots=(CAMERA, OTHER, "cam-c")):
     """Readings wrong a third of the time, three acts settled wrong on three cameras (a poor_decision gap),
     references that rarely arrive, changes confirmed elsewhere."""
@@ -97,12 +106,16 @@ def test_learning_cycle_signature_is_flat_from_the_records_and_holds_no_owner_te
     gap = diagnose.open_or_update(kit.db, T0 + 4000)[0]["gap"]
     flat = learning.signature(kit.db, gap)
     nested = estimate.signature(kit.db, "d.camera")
-    assert set(flat) == set(practice.SIGNATURE_KEYS)
-    assert flat["noise"] == nested["noise"]["value"] and nested["noise"]["n"] >= learning.SIGNATURE_MIN["noise"]
+    # spec 20.2 (RECURSIVE R4-B): the per-root figures stand for the single noise figure; the weights table is the
+    # matching step's, added at the night
+    assert set(flat) == set(practice.SIGNATURE_KEYS) - {"noise", "weights"}
+    assert flat["noises"] == estimate._noise(kit.db, "camera")["roots"] == [pytest.approx(13 / 39, abs=1e-6)]
+    assert nested["noise"]["n"] >= learning.SIGNATURE_MIN["noise"]
+    assert flat["warmup_share"] == estimate.mix(kit.db)["warmup_share"]
     assert flat["change_rate"] == nested["change_rate"]["value"]
     assert flat["reference_reliability"] == nested["reference_reliability"]["arrived_share"] == 0.1
     assert (flat["stratum"], flat["cost_vector"]) == ("d.camera", "V1") and len(flat["states"]) == 3
-    assert practice.signature(flat)["noise"] == flat["noise"]                  # the generator takes it as it is
+    assert practice.signature(flat)["noises"] == tuple(flat["noises"])          # the generator takes it as it is
     text = json.dumps(flat | {"patterns": sorted(flat["patterns"])})
     owner = [kit.instance, "desk", *ROOTS, *(r.split("-")[0] for r in ROOTS), "ana", "lg_"]
     assert not [w for w in owner if w in text]
@@ -122,7 +135,7 @@ def test_learning_cycle_signature_leaves_out_a_figure_resting_on_too_little(tmp_
         kit.wrong(T0 + 100 + i, scope="camera:" + name, confident_errors=0.5)
     gap = diagnose.open_or_update(kit.db, T0 + 4000)[0]["gap"]
     flat = learning.signature(kit.db, gap)
-    assert not {"noise", "change_rate", "reference_reliability"} & set(flat)   # the generator's default ranges
+    assert not {"noise", "noises", "change_rate", "reference_reliability"} & set(flat)   # the default ranges
     assert flat["stratum"] == "d.camera"
     kit.db.close()
 
@@ -554,7 +567,7 @@ def test_learning_cycle_practice_generic_searches_with_no_signature_and_own_is_u
     db, cid = kit.db, opener()
     run(db, cid, upto=1)
     gap = db.execute("SELECT id FROM learning_gaps WHERE status='investigating'").fetchone()[0]
-    keys = ("stratum", "noise", "change_rate", "reference_reliability")
+    keys = practice.GENERATOR_KEYS          # what shapes a variant (noises and warmup_share since RECURSIVE R4-B)
 
     def designs(conn):
         return [json.loads(d) for (d,) in conn.execute("SELECT design FROM learning_experiments WHERE kind='search' "

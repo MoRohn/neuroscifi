@@ -453,8 +453,14 @@ def test_an_evidence_gap_leads_the_night_to_sets_slices_and_a_test_aimed_at_its_
     planted(kit, (8, 6), (12, 1))
     sk.sleep_on(kit.db, at=T0 + 5000)
     sk.open_gate(monkeypatch)
-    monkeypatch.setattr(learning, "_seed", lambda cycle_id: 11)
+    # seed 1 since practice-v2 (RECURSIVE R4-B; the generator's version enters every draw): at 11 the search found no
+    # candidate to test; seeds 1 to 9 each end with a test
+    monkeypatch.setattr(learning, "_seed", lambda cycle_id: 1)
     monkeypatch.setattr(candidate, "search", functools.partial(candidate.search, **SMALL))
+    # the night on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no MATCH_MIN and no
+    # matching step (tests/learning/test_learning_matched.py has it), the probes aiming practice at the suspect states
+    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
     opened = cycle.start_now(kit.db, NIGHT, by="owner:test")
     assert opened["action"] == "opened", opened
     cid = opened["cycle"]

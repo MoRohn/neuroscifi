@@ -87,7 +87,10 @@ REJECTION_OBSERVATIONS = {
     "new_outcomes": "it was no better than its parent; new settled outcomes in this stratum",
     "larger_gain": "its gain was under the minimum useful size; a larger gain",
     "more_variants": "its gain's lower bound was not above zero; more test variants",
+    "not_local": "it changed decisions mostly outside the situations of its gap; a candidate that changes those only",
 }
+LOCAL_SHARE = 0.8               # spec 20.3: of the test's decisions where candidate and parent differ, the share that
+                                # must lie in the gap's cell
 WORDS = {"eligible": "passed its own practice test", "rejected": "did not pass its own practice test",
          "abstained": "did not pass its own practice test (the test did not complete)"}
 # ---- the night's budget, split between the search and its test (module doc) ---------------------------------------------
@@ -120,8 +123,12 @@ def _biases(act, test_reference, ask, defer) -> tuple:
 DEFER_EVERYTHING = _biases(0.0, 0.0, 0.0, 1.0)
 RULES_LIKE = _biases(2.0, 1.0, 3.0, 0.0)
 _MOVED = [a for a in policy.ACTIONS if a != "defer"]
+# spec 20.3: the weights on features that describe a history an in-memory episode cannot reproduce are never moved
+# (the start's values, the parent's when it starts from the parent, stay)
+FROZEN = ("change_rate", "confident_errors", "continues_setup", "budget_left")
 SEARCH_ORDER = tuple([_BIAS + policy.ACTIONS.index(a) for a in _MOVED]
-                     + [policy.ACTIONS.index(a) * _N + f for a in _MOVED for f in range(_N)])
+                     + [policy.ACTIONS.index(a) * _N + f for a in _MOVED for f in range(_N)
+                        if features.NAMES[f] not in FROZEN])
 
 
 # ---- evaluation -------------------------------------------------------------------------------------------------------
@@ -130,16 +137,49 @@ def _cost(envs) -> int:
     return sum(env["design"]["horizon"] for env in envs)
 
 
-def _episodes(envs, params, costs):
-    """[(utility, interruptions, decisions, (decisions the candidate scored, those it deferred))] of `params` (None:
-    rules-v1) on each variant."""
+def _scores(envs, lives, costs, weights=None):
+    """[(utility, interruptions, decisions, (decisions the candidate scored, those it deferred))] of the lives
+    (practice.run's results) on each variant, the utility weighted by `weights` (spec 20.2) when given."""
     out = []
-    for env in envs:
-        lived = practice.run(env, params)
+    for env, lived in zip(envs, lives):
         scored = [r for r in lived["records"] if r["scored"]]
-        out.append((practice.reward(lived["records"], env, costs)["utility"], lived["counters"]["interruptions"],
-                    lived["counters"]["decisions"], (len(scored), sum(r["decision"] == "defer" for r in scored))))
+        out.append((practice.reward(lived["records"], env, costs, weights)["utility"],
+                    lived["counters"]["interruptions"], lived["counters"]["decisions"],
+                    (len(scored), sum(r["decision"] == "defer" for r in scored))))
     return out
+
+
+def _episodes(envs, params, costs, weights=None):
+    """_scores of `params` (None: rules-v1) lived on each variant."""
+    return _scores(envs, [practice.run(env, params) for env in envs], costs, weights)
+
+
+def local_of(conn, gap) -> str:
+    """The gap's cell as the locality rule reads it (spec 20.3): its cause when that is a cell of estimate.CELLS
+    (change_building, few_readings), else its stratum."""
+    stratum, cause = conn.execute("SELECT stratum, cause FROM learning_gaps WHERE id=?", (gap,)).fetchone()
+    return cause if cause in estimate.CELLS else stratum
+
+
+def _inside(record_, local) -> bool:
+    """Whether a day's record (practice.run) lies in the cell `local` (local_of)."""
+    if record_.get("x") is None:
+        return False
+    if local in estimate.CELLS:
+        return estimate.CELLS[local](dict(zip(features.NAMES, record_["x"])))
+    return record_["stratum"] == local
+
+
+def _locality(mine, theirs, local) -> tuple:
+    """(differ, inside): the days where the candidate's and the parent's decisions differ, over paired lives of the
+    same variants, and of those the days whose decision by the candidate lies in the cell `local`."""
+    differ = inside = 0
+    for a, b in zip(mine, theirs):
+        for r, q in zip(a["records"], b["records"]):
+            if r["decision"] != q["decision"]:
+                differ += 1
+                inside += _inside(r, local)
+    return differ, inside
 
 
 def _merely_defers(runs) -> bool:
@@ -207,16 +247,64 @@ def _parent(conn):
         return None, None
 
 
-def _sets(sig, seed, n_train, n_test, horizon, generic, room):
+def _seeds(seed, odd) -> object:
+    base = int(seed) * SEED_SPACE
+    return (2 * (base + i) + int(odd) for i in range(SEED_SPACE))
+
+
+def _signature(conn, gap, signature, generic) -> dict:
+    """The search's practice signature (practice.signature): `signature` with the gap's stratum and the recorded
+    feature vectors of its failing traces when it has none, and the individual's recorded patterns refused."""
+    row = conn.execute("SELECT stratum FROM learning_gaps WHERE id=?", (gap,)).fetchone()
+    if row is None:
+        raise ValueError(f"no gap {gap}")
+    raw = dict(signature or {})
+    if not generic:
+        raw.setdefault("stratum", row[0])
+        if not raw.get("states"):
+            raw["states"] = _failing_states(conn, gap)
+    raw["patterns"] = set(raw.get("patterns") or ()) | practice.recorded_patterns(conn)
+    return practice.signature(raw)
+
+
+def pool_lives(conn, gap, signature, seed, parent, *, n_train=TRAIN_VARIANTS, horizon=None) -> dict:
+    """The parent's pool lives (spec 20.2, 20.4): the POOL x n_train training-pool variants a search of `gap` from
+    `seed` draws (the even seeds), each lived by `parent` (None: rules-v1) with the readings-only tail and its final
+    settlement. They give the night its weights, its fidelity check and the early states of nearest-state seeding
+    (practice.life_state), in place of the probes. Writes nothing. {"seeds", "digests", "lives": [the records of each
+    life], "states": [each variant's early state or None], "decisions", "cpu_seconds", "n_train", "horizon"}."""
+    started = time.process_time()
+    sig = _signature(conn, gap, signature, False)
+    envs, seeds = practice.variants(sig, _seeds(seed, False), POOL * n_train, horizon=horizon)
+    lives = [practice.run(env, parent, tail=True)["records"] for env in envs]
+    return {"seeds": seeds, "digests": [e["digest"] for e in envs], "lives": lives, "n_train": n_train,
+            "horizon": horizon,
+            "states": [practice.life_state(env, life) for env, life in zip(envs, lives)],
+            "decisions": sum(len(life) for life in lives), "cpu_seconds": time.process_time() - started}
+
+
+def _sets(sig, seed, n_train, n_test, horizon, generic, room, pool=None):
     """The training and test sets: seeds even and odd by construction, digests and patterns refused once used (so the
     two are disjoint by digest too), each chosen by nearest-state seeding when the signature holds recorded states
-    and `room` (the budget left after the test's reserve and the three starts) covers the probes. Returns (train,
-    test, decisions spent on probes, seeded)."""
+    and `room` (the budget left after the test's reserve and the three starts) covers the probes. With the parent's
+    `pool` lives (pool_lives(); spec 20.2) the training set is chosen among the pool's variants by the lives' early
+    states (no probe; the lives' decisions are what the sets spent) and the test set is the first n_test sound
+    variants of the odd seeds. Returns (train, test, decisions spent on probes or pool lives, seeded)."""
     used = set()
-    base = int(seed) * SEED_SPACE
-    even = (2 * (base + i) for i in range(SEED_SPACE))
-    odd = (2 * (base + i) + 1 for i in range(SEED_SPACE))
+    even, odd = _seeds(seed, False), _seeds(seed, True)
     states = sig["states"] if not generic else ()
+    if pool is not None:
+        if (pool["n_train"], pool["horizon"]) != (n_train, horizon):
+            raise ValueError("the pool lives were drawn for another training set's size or horizon")
+        envs = [practice.environment(sig, s, horizon=horizon) for s in pool["seeds"]]
+        if [e["digest"] for e in envs] != pool["digests"]:
+            raise ValueError("the pool's variants are not the ones its lives lived")
+        used.update(x for e in envs for x in (e["digest"], e["pattern"]))
+        seeded = bool(states)
+        train, train_seeds = (practice.nearest(envs, pool["seeds"], n_train, states, early=pool["states"])
+                              if seeded else (envs[:n_train], pool["seeds"][:n_train]))
+        test, test_seeds = practice.variants(sig, odd, n_test, horizon=horizon, used=used)
+        return (train, train_seeds), (test, test_seeds), pool["decisions"], seeded
     pool = POOL if states else 1
     train, train_seeds = practice.variants(sig, even, pool * n_train, generic=generic, horizon=horizon, used=used)
     test, test_seeds = practice.variants(sig, odd, pool * n_test, generic=generic, horizon=horizon, used=used)
@@ -231,17 +319,21 @@ def _sets(sig, seed, n_train, n_test, horizon, generic, room):
 # ---- the search -------------------------------------------------------------------------------------------------------
 
 def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_VARIANTS, n_test=TEST_VARIANTS,
-           evaluations=SEARCH_EVALUATIONS, horizon=None, generic=False, slice_budget=None, resume=None) -> dict:
+           evaluations=SEARCH_EVALUATIONS, horizon=None, generic=False, slice_budget=None, resume=None,
+           pool=None) -> dict:
     """The plain search for `gap` (module doc) within `budget` simulated decisions, its test's reserve included, from
     `seed`, in at most `evaluations` evaluations. `signature`: the
     gap's signature (practice.signature; from learning/estimate.py once it lands); without one, the gap's stratum and
     the recorded feature vectors of its failing traces. `generic`: the ablation arm (no signature, no recorded
     state). `slice_budget`: at most this many decisions in this call; then `resume` with the returned "state"
-    continues it. Writes the experiment (planned with its prediction, then running) on the first call and, when the
-    search ends, its result and the candidate (`proposed`) when one beats the parent. Returns the result with "done"."""
+    continues it. `pool`: the parent's pool lives (pool_lives(), spec 20.2), whose decisions the search counts as spent
+    and whose early states replace the probes. A signature with `weights` (spec 20.2) scores every evaluation, and
+    the test, by that table, and the test judges locality (spec 20.3) against the gap's cell (local_of). Writes the
+    experiment (planned with its prediction, then running) on the first call and, when the search ends, its result
+    and the candidate (`proposed`) when one beats the parent. Returns the result with "done"."""
     now = time.time() if now is None else now
     if resume is None:
-        state = _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations)
+        state = _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations, pool)
     else:
         state = json.loads(json.dumps(resume))
     train = [practice.environment(state["signature"], s, generic=state["generic"], horizon=state["horizon"])
@@ -265,7 +357,7 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
         else:
             label, proposal = None, _step(state, state["seed"])
             state["steps"] += 1
-        runs = _episodes(train, proposal, state["costs"])
+        runs = _episodes(train, proposal, state["costs"], state.get("weights"))
         state["spent"] += cost
         spent_here += cost
         state["evaluations"] += 1
@@ -293,25 +385,17 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
             "label": "defer_everything" if state["deferred"] else None}
 
 
-def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations):
+def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations, pool=None):
     if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
         raise ValueError("a search's budget is a whole number of simulated decisions from 1")
-    row = conn.execute("SELECT stratum FROM learning_gaps WHERE id=?", (gap,)).fetchone()
-    if row is None:
-        raise ValueError(f"no gap {gap}")
-    raw = dict(signature or {})
-    if not generic:
-        raw.setdefault("stratum", row[0])
-        if not raw.get("states"):
-            raw["states"] = _failing_states(conn, gap)
-    raw["patterns"] = set(raw.get("patterns") or ()) | practice.recorded_patterns(conn)
-    sig = practice.signature(raw)
+    sig = _signature(conn, gap, signature, generic)
     costs = sig["cost_vector"] or config.load(conn).config.cost_vector
     kept = kept_sets(conn, gap, costs)
     top = practice.MAX_HORIZON if horizon is None else horizon
     room = budget - _test_cost({"seeds": (), "kept": kept}) - 2 * n_test * top - 3 * n_train * top
     (train, train_seeds), (test, test_seeds), probes, seeded = _sets(sig, seed, n_train, n_test, horizon, generic,
-                                                                     room)
+                                                                     room, None if generic else pool)
+    table = None if generic or sig["weights"] is None else [round(v, 6) for v in sig["weights"]]
     if {e["digest"] for e in train} & {e["digest"] for e in test}:
         raise ValueError("the training and test variants share a digest")
     parent_id, parent = _parent(conn)
@@ -321,6 +405,8 @@ def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, ge
               "states": len(sig["states"]) if seeded else 0, "prediction": {"gain": KEEP_MIN_GAIN}} | part
     if horizon is not None:
         design["horizon"] = horizon
+    if table is not None:
+        design["weights"] = table
     experiment = record.add_experiment(conn, gap, kind="search", execution="search", design=design,
                                        verifier="verify-v1", budget={"decisions": budget}, now=now)
     record.start_experiment(conn, experiment, now)
@@ -330,7 +416,8 @@ def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, ge
                           "kept": kept})
     return {"gap": gap, "seed": int(seed), "budget": budget, "costs": costs, "generic": bool(generic),
             "horizon": horizon, "signature": part, "seeded": seeded, "experiment": experiment,
-            "reserve": reserve, "kept": kept, "most": int(evaluations),
+            "reserve": reserve, "kept": kept, "most": int(evaluations), "weights": table,
+            "local": None if table is None else local_of(conn, gap),
             "parent_id": parent_id, "parent": None if parent is None else list(parent),
             "train": {"seeds": train_seeds, "digests": [e["digest"] for e in train]},
             "test": {"seeds": test_seeds, "digests": [e["digest"] for e in test]},
@@ -393,6 +480,7 @@ _GUARD = ("import os, sys; p = os.environ.get('LEARNING_PARENT'); "
 _BOOT = _GUARD + _PLACE + "import runpy; runpy.run_module('neuroscifi.learning.candidate', run_name='__main__', alter_sys=True)"
 _SET_KEYS = {"seeds", "signature", "generic", "horizon"}
 _PAYLOAD_KEYS = {"candidate", "parent", "costs", "sets"}
+_MATCHED_KEYS = _PAYLOAD_KEYS | {"weights", "local"}       # spec 20.2, 20.3: a night at practice `own`
 _MAX_PAYLOAD = 1 << 20
 
 
@@ -401,17 +489,23 @@ def test_set(state) -> dict:
     are added by trial()."""
     return {"seeds": state["test"]["seeds"], "digests": state["test"]["digests"], "signature": state["signature"],
             "generic": state["generic"], "horizon": state["horizon"], "costs": state["costs"],
-            "train": state["train"]["digests"], "kept": []}
+            "train": state["train"]["digests"], "kept": [], "weights": state.get("weights"),
+            "local": state.get("local")}
 
 
 def payload(params, parent, spec) -> dict:
     """What the fresh process is handed: numbers, the cost vector's name, and each set's seeds with what shapes its
-    variants. Nothing else."""
+    variants. Nothing else. With a weights table (spec 20.2: a night at practice `own`) two keys more, and only then:
+    "weights", the table's CELLS_N numbers, and "local", the gap's cell (local_of: a cell word of estimate.CELLS or a
+    stratum); the child then scores by the table and returns, per set, "differ" and "local" (_locality)."""
     sets = [spec] + list(spec.get("kept") or ())
-    return {"candidate": list(policy.check(params)), "parent": None if parent is None else list(policy.check(parent)),
-            "costs": spec["costs"],
-            "sets": [{"seeds": [int(s) for s in one["seeds"]], "signature": dict(one["signature"]),
-                      "generic": bool(one["generic"]), "horizon": one["horizon"]} for one in sets]}
+    out = {"candidate": list(policy.check(params)), "parent": None if parent is None else list(policy.check(parent)),
+           "costs": spec["costs"],
+           "sets": [{"seeds": [int(s) for s in one["seeds"]], "signature": dict(one["signature"]),
+                     "generic": bool(one["generic"]), "horizon": one["horizon"]} for one in sets]}
+    if spec.get("weights") is not None:
+        out |= {"weights": [float(v) for v in spec["weights"]], "local": spec["local"]}
+    return out
 
 
 def _end(child):
@@ -546,24 +640,34 @@ def _remove(path) -> None:
 def _child(raw: str) -> dict:
     """The fresh process's work: the payload's sets, candidate and parent on each variant."""
     data = json.loads(raw)
-    if not isinstance(data, dict) or set(data) != _PAYLOAD_KEYS:
+    if not isinstance(data, dict) or set(data) not in (_PAYLOAD_KEYS, _MATCHED_KEYS):
         raise ValueError("the test is handed numbers and seeds only")
     candidate = policy.check(data["candidate"])
     parent = None if data["parent"] is None else policy.check(data["parent"])
     costs = data["costs"]
     if costs not in config.COST_VECTORS:
         raise ValueError("unknown cost vector")
+    table, local = None, None
+    if "weights" in data:
+        table = practice.signature({"weights": data["weights"]})["weights"]
+        local = data["local"]
+        if local not in estimate.CELLS and local not in record.STRATA:
+            raise ValueError("the gap's cell is a cell word or a stratum")
     out = []
     for one in data["sets"]:
         if not isinstance(one, dict) or set(one) != _SET_KEYS:
             raise ValueError("a test set is its seeds and what shapes its variants")
         envs = [practice.environment(one["signature"], int(s), generic=bool(one["generic"]), horizon=one["horizon"])
                 for s in one["seeds"]]
-        mine, theirs = _episodes(envs, candidate, costs), _episodes(envs, parent, costs)
-        out.append({"candidate": [u for u, *_ in mine], "parent": [u for u, *_ in theirs],
-                    "candidate_interruptions": sum(i for _, i, *_ in mine),
-                    "parent_interruptions": sum(i for _, i, *_ in theirs),
-                    "decisions": sum(d for *_, d, _ in mine), "digests": [e["digest"] for e in envs]})
+        lives = [practice.run(env, candidate) for env in envs], [practice.run(env, parent) for env in envs]
+        mine, theirs = (_scores(envs, side, costs, table) for side in lives)
+        item = {"candidate": [u for u, *_ in mine], "parent": [u for u, *_ in theirs],
+                "candidate_interruptions": sum(i for _, i, *_ in mine),
+                "parent_interruptions": sum(i for _, i, *_ in theirs),
+                "decisions": sum(d for *_, d, _ in mine), "digests": [e["digest"] for e in envs]}
+        if local is not None:
+            item["differ"], item["local"] = _locality(*lives, local)
+        out.append(item)
     return {"sets": out}
 
 
@@ -594,13 +698,16 @@ def keep(result) -> dict:
     sets = result.get("sets") or []
     if result.get("failed") or not sets or not sets[0]["candidate"]:
         return {"word": "abstained", "words": WORDS["abstained"], "observation": "test_completes", "gain": None,
-                "gain_low": None, "n": 0, "retention": [], "interruptions": None, "bound": None}
+                "gain_low": None, "n": 0, "retention": [], "interruptions": None, "bound": None, "local": None}
     gain, low, n = _paired(sets[0])
     retention = [_mean([c - p for c, p in zip(s["candidate"], s["parent"])]) for s in sets[1:]]
     decisions = sum(s["decisions"] for s in sets) or 1
     mine = sum(s["candidate_interruptions"] for s in sets) / decisions
     bound = max(sum(s["parent_interruptions"] for s in sets) / decisions, KEEP_INTERRUPTION_RATE)
-    if mine > bound + 1e-12:
+    differ = sets[0].get("differ") or 0
+    if differ and sets[0]["local"] < LOCAL_SHARE * differ:      # spec 20.3: its changes lie outside its gap's cell
+        observation = "not_local"
+    elif mine > bound + 1e-12:
         observation = "fewer_interruptions"
     elif any(loss < -KEEP_RETENTION_TOLERANCE for loss in retention):
         observation = "earlier_sets_kept"
@@ -614,7 +721,8 @@ def keep(result) -> dict:
         observation = None
     word = "eligible" if observation is None else "rejected"
     return {"word": word, "words": WORDS[word], "observation": observation, "gain": gain, "gain_low": low, "n": n,
-            "retention": retention, "interruptions": mine, "bound": bound}
+            "retention": retention, "interruptions": mine, "bound": bound,
+            "local": None if "differ" not in sets[0] else [sets[0]["local"], differ]}
 
 
 # ---- the trial: test and keep, written ----------------------------------------------------------------------------------
@@ -628,7 +736,7 @@ def kept_sets(conn, gap, costs) -> list:
             "AND e.design IS NOT NULL AND EXISTS (SELECT 1 FROM learning_candidates c WHERE c.gap_id = e.gap_id "
             "AND c.rule_word='eligible') ORDER BY e.created_at DESC, e.id LIMIT ?", (gap, KEEP_RETENTION_SETS)):
         design = json.loads(text)
-        part = {k: design[k] for k in ("stratum", "noise", "change_rate", "reference_reliability") if k in design}
+        part = {k: design[k] for k in practice.GENERATOR_KEYS if k in design}
         out.append({"seeds": design["seed"][:RETENTION_VARIANTS], "signature": part,
                     "generic": bool(design.get("generic")),
                     "horizon": design.get("horizon"), "costs": costs})
@@ -661,6 +769,8 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None, 
               "prediction": {"gain": round(state["training"]["gain"], 6)}} | spec["signature"]
     if spec["horizon"] is not None:
         design["horizon"] = spec["horizon"]
+    if spec["weights"] is not None:
+        design["weights"] = list(spec["weights"])
     experiment = record.add_experiment(conn, state["gap"], kind="test", execution="search", design=design,
                                        verifier="verify-v1", budget={"decisions": state["reserve"]}, now=now)
     before, wall = os.times(), time.time()
@@ -677,6 +787,8 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None, 
         figures["retention"] = [round(v, 6) for v in kept["retention"]]
     if kept["interruptions"] is not None:
         figures["interruptions"] = round(kept["interruptions"], 6)
+    if kept["local"] is not None:               # spec 20.3: [differing decisions in the gap's cell, all differing]
+        figures["local"] = list(kept["local"])
     decisions = 2 * sum(s["decisions"] for s in result["sets"])
     interrupted = result["failed"] == "stopped" or (result["failed"] == "timeout" and timeout < TEST_TIMEOUT)
     elapsed = time.time() - wall

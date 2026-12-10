@@ -59,6 +59,10 @@ def planted(tmp_path, monkeypatch, *, small=False, seed=11):
     sk.sleep_on(kit.db, at=T0 + 5000)
     sk.open_gate(monkeypatch)
     monkeypatch.setattr(learning, "_seed", lambda cycle_id: seed)
+    # Sleep's side of the night on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no
+    # MATCH_MIN and no matching step; the matching is tests/learning/test_learning_matched.py's
+    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
     if small:
         monkeypatch.setattr(candidate, "search", functools.partial(candidate.search, **SMALL))
     return kit
