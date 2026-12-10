@@ -14,22 +14,26 @@ from neuroscifi.stack import weights
 # What the docs quote: files and bytes per model folder (catalog.json, built from the reference host's folders).
 TOTALS = {"qwen3-30b-a3b-instruct-2507-fp8": (11, 31_195_072_366), "qwen3-embedding-0.6b": (10, 1_207_470_234),
           "qwen3-reranker-0.6b": (12, 1_207_472_032), "whisper-large-v3-turbo": (11, 1_622_443_339),
-          "kokoro-82m": (14, 333_495_623)}
+          "kokoro-82m": (14, 333_495_623), "holo-3.1-9b": (13, 18_842_763_653)}
 REPOS = {"qwen3-30b-a3b-instruct-2507-fp8": ("Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
                                              "5a5a776300a41aaa681dd7ff0106608ef2bc90db"),
          "qwen3-embedding-0.6b": ("Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"),
          "qwen3-reranker-0.6b": ("Qwen/Qwen3-Reranker-0.6B", "e61197ed45024b0ed8a2d74b80b4d909f1255473"),
          "whisper-large-v3-turbo": ("openai/whisper-large-v3-turbo", "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"),
-         "kokoro-82m": ("hexgrad/Kokoro-82M", "f3ff3571791e39611d31c381e3a41a3af07b4987")}
+         "kokoro-82m": ("hexgrad/Kokoro-82M", "f3ff3571791e39611d31c381e3a41a3af07b4987"),
+         "holo-3.1-9b": ("Hcompany/Holo-3.1-9B", "bcd6a36af9f100f57cba28e2bf6481ac3feedf33")}
 
 
-def test_the_catalog_pins_every_file_of_the_five_models():
+def test_the_catalog_pins_every_file_of_the_six_models():
+    """The five stack models and the optional vision model (NERVOUS N4v; files and sha256 checked against the
+    reference host's folder of that revision)."""
     data = weights.catalog()
     assert set(data) == set(TOTALS)
     for folder, entry in data.items():
         assert (entry["repo"], entry["revision"]) == REPOS[folder]
         assert re.fullmatch(r"[0-9a-f]{40}", entry["revision"])
-        assert entry["licence"] in ("Apache-2.0", "MIT") and entry["service"] in ("model", "memory", "voice")
+        assert entry["licence"] in ("Apache-2.0", "MIT") and \
+            entry["service"] in ("model", "memory", "voice", "vision")
         paths = [f["path"] for f in entry["files"]]
         assert len(paths) == len(set(paths)) and "config.json" in paths
         for item in entry["files"]:
@@ -38,7 +42,9 @@ def test_the_catalog_pins_every_file_of_the_five_models():
             assert not item["path"].startswith((".", "/")) and ".." not in item["path"]
             assert item["path"] not in ("REVISION", "README.md", ".gitattributes") and ".cache" not in item["path"]
         assert (len(entry["files"]), weights.total_bytes(folder)) == TOTALS[folder]
-    assert sum(total for _, total in TOTALS.values()) == 35_565_953_594
+    # the 35.6 GB the README quotes for the stack; the optional vision model adds 18.8 GB only when fetched by name
+    assert sum(total for name, (_, total) in TOTALS.items() if name != "holo-3.1-9b") == 35_565_953_594
+    assert weights.folders("vision") == ["holo-3.1-9b"]
     assert weights.folders("memory") == ["qwen3-embedding-0.6b", "qwen3-reranker-0.6b"]
     assert weights.folders("search") == []
 

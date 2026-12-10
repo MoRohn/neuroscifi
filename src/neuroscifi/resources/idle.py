@@ -32,6 +32,15 @@ The memory models differ in one way: nobody waits for them. A memory lookup that
 once from the lexical ranking and starts the reload in the background (`using_now()`, which never blocks;
 webcortex/semantic.py), so a later lookup is ranked by meaning again. Their reload is therefore not announced
 (`Service.background`): Presence shows "starting" only for a service somebody is waiting for.
+
+The vision model (`vision`, deploy/vision) is on demand (`Service.on_demand`): optional, never started by `nsf start`
+or setup, and always under the policy. A call that needs it (`using()`, from the gateway's Gateway.look) starts it
+when its container does not run (`wanted()`), through the same `load()`: the same headroom check refuses the start
+with a plain sentence when the memory it takes (24 GiB documented, then measured) would leave less than the critical
+threshold free, and the same events record it. While it is loaded and the owner set no timeout for it, its timeout is
+`idle_default_s` (10 minutes), so the idle pass (neuroscifi-idle.timer, or `nsf start`'s pass, which runs while any
+timeout is in force) stops it once idle. The owner's `nsf resources unload vision` stands until
+`nsf resources load vision`; `nsf resources idle --set vision=off` keeps it loaded once started.
 """
 from __future__ import annotations
 
@@ -84,6 +93,9 @@ class Service:
     documented_gib: float | None = None       # memory it takes when loaded (§4), until a load or unload measures it
     background: bool = False         # nobody waits for its reload (the memory models): not announced as "starting"
     ready: tuple | None = None       # (container port, path) answering 200 once it serves, for one without /metrics
+    on_demand: bool = False          # an optional service that runs only while used (the vision model): started by
+    #                                  the first call that needs it, stopped by the idle pass once idle
+    idle_default_s: float | None = None   # an on-demand service's idle timeout while the owner set none
 
 
 def _port(env, default):
@@ -258,6 +270,18 @@ def _build_services() -> dict:
                           units["rerank"],
                           f"http://127.0.0.1:{memory['rerank_port']}/metrics", 20.0, 15, 4.4,
                           background=True),
+        # The vision model (deploy/vision; nervous/levels/vision.py), optional and on demand: no unit, restart policy
+        # "no", never started by `nsf start` or setup; the first call that needs it starts it (inference.gateway
+        # Gateway.look through using()) when the memory check lets it, and the idle pass stops it once it has been
+        # idle for idle_default_s (or the owner's own timeout for it). Measured on the reference host: 155 s from a
+        # cold start to ready (41 to 77 s warm), about 20 GiB after load and 22.5 GiB under load: 24 GiB budgeted
+        # (.omc/handoffs/nervous/vision/REPORT.md).
+        "vision": Service("vision", "the vision model", "neuroscifi-vision",
+                          ("bash", "{repo}/deploy/vision/run.sh", "start"),
+                          ("bash", "{repo}/deploy/vision/run.sh", "stop"),
+                          ("bash", "{repo}/deploy/vision/run.sh", "wait", "600"), None,
+                          f"http://127.0.0.1:{_port('NSF_VISION_PORT', '8826')}/metrics", 155.0, 10, 24.0,
+                          on_demand=True, idle_default_s=600.0),
     }
 
 
@@ -530,8 +554,15 @@ class Idle:
         return float(value)
 
     def timeouts(self) -> dict:
-        data = self.read()["timeouts"]
-        return {name: data.get(name) for name in self.services}
+        """{service: seconds or None (off)}: the owner's timeouts; an on-demand service the owner set none for has
+        its own idle_default_s while it is loaded (so the pass runs only while it is up, and stops it once idle)."""
+        data = self.read()
+        out = {name: data["timeouts"].get(name) for name in self.services}
+        for name, svc in self.services.items():
+            if svc.on_demand and name not in data["timeouts"] and \
+                    (data["services"].get(name) or {}).get("state") == "loaded":
+                out[name] = svc.idle_default_s
+        return out
 
     # ---- facts ------------------------------------------------------------------------------------------------
     def _cmd(self, argv) -> list[str]:
@@ -689,6 +720,8 @@ class Idle:
         stopped under them even when only the other name has a timeout (review F4)."""
         data = self.read() if data is None else data
         names = self.group(name) if name in self.services else [name]
+        if any(self.services[other].on_demand for other in names if other in self.services):
+            return True                   # an on-demand service is always the policy's: started and stopped by it
         return any(data["timeouts"].get(other) is not None or
                    (data["services"].get(other) or {}).get("state") == "unloaded" for other in names)
 
@@ -773,6 +806,28 @@ class Idle:
     def unloaded_by_policy(self, name) -> bool:
         entry = self.read()["services"].get(name) or {}
         return entry.get("state") == "unloaded" and entry.get("by") == "idle policy"
+
+    def wanted(self, name) -> bool:
+        """Whether a call to `name` must (re)load it first: the idle policy unloaded it, or it is an on-demand
+        service whose container does not run and which the owner did not unload (`nsf resources unload vision`
+        stands until `nsf resources load vision`). An on-demand container found running unrecorded (started by
+        hand) is recorded as loaded, so the idle pass stops it once idle too."""
+        if self.unloaded_by_policy(name):
+            return True
+        svc = self.services.get(name)
+        if svc is None or not svc.on_demand:
+            return False
+        entry = self.read()["services"].get(name) or {}
+        if entry.get("state") == "unloaded":
+            return False                  # unloaded by the owner (the policy's own unload is the case above)
+        box = self.container(svc)
+        if box and box["running"]:
+            if entry.get("state") != "loaded":
+                with self._state() as data:
+                    data["services"].setdefault(name, {}).update(state="loaded", by="found running",
+                                                                 at=self.clock())
+            return False
+        return True
 
     def estimate(self, name) -> float | None:
         """The last measured reload of this service, else its documented cold start."""
@@ -944,8 +999,9 @@ class Idle:
         return getattr(self.runner(argv, COMMAND_TIMEOUT), "returncode", 1) == 0
 
     def ensure_loaded(self, name, *, purpose, notify=None) -> dict | None:
-        """Reload a service the idle policy unloaded (on demand); None when there was nothing to do."""
-        if not self.unloaded_by_policy(name):
+        """Reload a service the idle policy unloaded, or start an on-demand service that is not running (wanted);
+        None when there was nothing to do."""
+        if not self.wanted(name):
             return None
         return self.load(name, reason=f"on demand: {purpose}", by="on demand", notify=notify)
 
@@ -1047,7 +1103,7 @@ def _bounded_load(idle, name, *, purpose, notify, timeout) -> dict | None:
     and service in this process; later callers wait for the same one), so a caller whose time runs out gets
     {"action": "loading", "why", "told"} at once while the service keeps starting, and the next call finds it
     loaded. A crash-looping container therefore costs a call its own deadline, not the deploy's wait limit."""
-    if not idle.unloaded_by_policy(name):
+    if not idle.wanted(name):
         return None
     key = (str(idle.db_path), name)
     token = object()
@@ -1447,7 +1503,7 @@ def _requested_load(idle, name, *, purpose, notify, timeout) -> dict | None:
     """using() where reloads go through wake requests: ask for the reload and wait, no longer than `timeout`, until
     the state says the service is loaded. The results are those of _bounded_load: None (nothing to do), "load",
     "loading" (the caller's time ran out; it keeps starting), "refused" or "failed"."""
-    if not idle.unloaded_by_policy(name):
+    if not idle.wanted(name):
         return None
     told = idle.message(name)
     if notify is not None:
@@ -1455,7 +1511,7 @@ def _requested_load(idle, name, *, purpose, notify, timeout) -> dict | None:
     deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
     asked = False
     while True:
-        if asked and not idle.unloaded_by_policy(name):      # looked at first: a loaded service is not asked for
+        if asked and not idle.wanted(name):                  # looked at first: a loaded service is not asked for
             return {"action": "load", "why": f"on demand: {purpose}", "told": told}
         state = _background_reload(idle, name, purpose)      # asks once; later rounds find the request or the load
         asked = True

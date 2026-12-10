@@ -16,7 +16,9 @@
                                             --out writes the JSON report to a new file
 
 NAME is search, model, memory or voice; none means every service of the setup record's stack (all four without a
-record; none for a core install or a record of an earlier version). The individual's database (--db, else the setup
+record; none for a core install or a record of an earlier version). NAME may also be vision, the optional vision
+model, which is never part of the stack: named only (`nsf services fetch vision` downloads it after your yes); a
+vision step starts it and the idle pass stops it (resources/idle.py); probe has no rows for it. The individual's database (--db, else the setup
 record's, else $NSF_DB) is needed only to start the search engine and to tell a service the idle policy unloaded.
 Exit code 0: all done; 3: one needs attention; 2: an error; 130: stopped with Ctrl-C (a download continues where it
 stopped when it is run again). probe: 0 every required check passed; 3 one failed; 4 nothing failed, but not
@@ -208,10 +210,10 @@ def _main(a):
         print(f"nsf services: {OLD_RECORD}" if found["version"] == 1 else "nsf services: this is a core install, "
               "without the stack services (nsf setup --full adds them; nsf services status NAME shows one)",
               file=sys.stderr)
-    unknown = [name for name in names if name not in services.NAMES]
+    known = services.NAMES if probing else tuple(services.STACK)      # the contract rows cover the four only
+    unknown = [name for name in names if name not in known]
     if unknown:
-        print(f"nsf services: unknown service {', '.join(unknown)} (one of {', '.join(services.NAMES)})",
-              file=sys.stderr)
+        print(f"nsf services: unknown service {', '.join(unknown)} (one of {', '.join(known)})", file=sys.stderr)
         return 2
     if probing:
         return _probe(a, names)
@@ -256,7 +258,8 @@ def register(sub):
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action", nargs="?", default="status", choices=ACTIONS, help="status (default), start, stop, "
                                                                                "restart, wait, fetch, verify or probe")
-    p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack)")
+    p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack), "
+                                                            "or vision (the optional vision model, named only)")
     p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB)")
     p.add_argument("--record", type=Path, help="the setup record (default ~/.config/neuroscifi/setup.json)")
     p.add_argument("--timeout", type=float, metavar="S", help="start, restart, wait: seconds to wait for each "

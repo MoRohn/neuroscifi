@@ -1,7 +1,7 @@
 {
  "version": 1,
  "source": "https://huggingface.co",
- "about": "The model weights the stack services read (deploy/vllm, deploy/memory, deploy/voice), pinned per Hugging Face revision: every file with its size and sha256. Built from the reference host's folders and cross-checked against the Hugging Face tree API of each revision (sizes, and the LFS sha256 or the git blob id of every file).",
+ "about": "The model weights the stack services read (deploy/vllm, deploy/memory, deploy/voice, deploy/vision), pinned per Hugging Face revision: every file with its size and sha256. Built from the reference host's folders and cross-checked against the Hugging Face tree API of each revision (sizes, and the LFS sha256 or the git blob id of every file).",
  "models": {
   "qwen3-30b-a3b-instruct-2507-fp8": {
    "service": "model",
@@ -330,6 +330,79 @@
      "path": "voices/bm_lewis.pt",
      "size": 523425,
      "sha256": "b5204750dcba01029d2ac9cec17aec3b20a6d64073c579d694a23cb40effbd0e"
+    }
+   ]
+  },
+  "holo-3.1-9b": {
+   "service": "vision",
+   "repo": "Hcompany/Holo-3.1-9B",
+   "revision": "bcd6a36af9f100f57cba28e2bf6481ac3feedf33",
+   "licence": "Apache-2.0",
+   "files": [
+    {
+     "path": "chat_template.jinja",
+     "size": 7756,
+     "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+    },
+    {
+     "path": "config.json",
+     "size": 2788,
+     "sha256": "792d1562f87bda9db6f0eb3aee3b4bf4a4596b1e55b26953265b759ef8fc6316"
+    },
+    {
+     "path": "merges.txt",
+     "size": 3353259,
+     "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+    },
+    {
+     "path": "model-00001-of-00004.safetensors",
+     "size": 5276437440,
+     "sha256": "5f2ad9aeabab6515102cdc59d785344356555d00b479c8c966ef2ffa22d370f7"
+    },
+    {
+     "path": "model-00002-of-00004.safetensors",
+     "size": 5033175608,
+     "sha256": "ee0dbf2a952d2b4b3d512655c17d2478d88424cafcf84d5d08cb959b9363c0ba"
+    },
+    {
+     "path": "model-00003-of-00004.safetensors",
+     "size": 5234504992,
+     "sha256": "9a137a1c9b9700487eb88551929fe20e0d8f3223734127787d7d1df6dc1929bb"
+    },
+    {
+     "path": "model-00004-of-00004.safetensors",
+     "size": 3275664368,
+     "sha256": "069d139b6759086eb441fdb834b045d8c22f7f151f40988bb596e6c490828a72"
+    },
+    {
+     "path": "model.safetensors.index.json",
+     "size": 69216,
+     "sha256": "faff8c636b1a7278fe7ace18f79af91275db5777070ff064a361b2a46483e16c"
+    },
+    {
+     "path": "preprocessor_config.json",
+     "size": 390,
+     "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 12807982,
+     "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+    },
+    {
+     "path": "tokenizer_config.json",
+     "size": 16710,
+     "sha256": "316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8"
+    },
+    {
+     "path": "video_preprocessor_config.json",
+     "size": 385,
+     "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+    },
+    {
+     "path": "vocab.json",
+     "size": 6722759,
+     "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
     }
    ]
   }

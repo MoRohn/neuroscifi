@@ -1,9 +1,11 @@
-"""The four stack services and how to tell, start, stop and wait for them.
+"""The four stack services, the optional on-demand vision model, and how to tell, start, stop and wait for them.
 
   search  the search engine (SearXNG)              resources.idle's `searxng`
   model   the local model (vLLM)                   resources.idle's `vllm`
   memory  memory by meaning (embedding + reranker) resources.idle's `embed` and `rerank` (one container by default)
   voice   voice (speech recognition + synthesis)   resources.idle's `asr` and `tts`
+  vision  the vision model (Holo-3.1-9B on vLLM)   resources.idle's `vision`: ON_DEMAND, not in NAMES (never in a
+                                                   setup record's stack); started by the call that needs it
 
 The commands are resources.idle's table (`_build_services`): its start, stop and wait commands, containers and units,
 and its memory need per service. This module adds what a first install needs: whether the service can run here
@@ -66,8 +68,14 @@ STACK = {
     "memory": Stack("memory", "memory by meaning", "memory finds a fact asked in other words", ("embed", "rerank"),
                     True),
     "voice": Stack("voice", "voice", words("you can talk to {agent} and hear the answers"), ("asr", "tts"), True),
+    "vision": Stack("vision", "the vision model", "a step on a screen with nothing to read but its picture can find "
+                    "a control by its look", ("vision",), True),
 }
-NAMES = tuple(STACK)
+# Optional, on-demand services: named only when asked for (`nsf services fetch vision`, `nsf services status
+# vision`), never part of a setup record's stack, `nsf setup` or `nsf start`; resources.idle starts one when a call
+# needs it and stops it once idle.
+ON_DEMAND = ("vision",)
+NAMES = tuple(name for name in STACK if name not in ON_DEMAND)
 
 # Disk an image takes once pulled or built (`docker image inspect -f {{.Size}}` on the reference host): the vLLM
 # image the model and memory use, SearXNG's, and what each voice image adds on top of the vLLM image it is built on.
@@ -151,6 +159,8 @@ class Host:
         """The one command that fetches what `name` lacks without a question: `nsf setup --yes` where setup has run
         (its record keeps the parts the owner left out), else `nsf services fetch NAME --yes` (a system install
         has no setup record)."""
+        if name in ON_DEMAND:       # setup never fetches an on-demand service: only the owner's own fetch does
+            return f"nsf services fetch {name} --yes"
         return SETUP_FIX if self.has_record else f"nsf services fetch {name} --yes"
 
     def models_root(self) -> Path:
@@ -331,12 +341,16 @@ def _env_files(kind, host) -> list[Path]:
         return [host.repo / "deploy" / "vllm" / "vllm.env", home / ".config" / "neuroscifi" / "inference" / "vllm.env"]
     if kind == "voice":
         return [host.repo / "deploy" / "voice" / "voice.env", home / ".config" / "neuroscifi" / "voice" / "voice.env"]
+    if kind == "vision":
+        return [host.repo / "deploy" / "vision" / "vision.env",
+                home / ".config" / "neuroscifi" / "inference" / "vision.env"]
     folder = Path(os.environ.get("NSF_MEMORY_DIR") or home / ".config" / "neuroscifi" / "memory")
     return [host.repo / "deploy" / "memory" / "memory.env", folder / "memory.env"]
 
 
 IMAGE_SETTINGS = {"model": (("NSF_VLLM_IMAGE", "vllm", "pull"),),
                   "memory": (("NSF_MEMORY_IMAGE", "vllm", "pull"),),
+                  "vision": (("NSF_VISION_IMAGE", "vllm", "pull"),),
                   "voice": (("NSF_VOICE_ASR_IMAGE", "asr", "build"), ("NSF_VOICE_TTS_IMAGE", "tts", "build"),
                             ("NSF_VOICE_BASE_IMAGE", "vllm", "base"))}
 
@@ -413,7 +427,8 @@ def _missing_images(name, host) -> list[dict]:
 FOLDER_SETTINGS = {"qwen3-30b-a3b-instruct-2507-fp8": "NSF_VLLM_MODEL_DIR",
                    "qwen3-embedding-0.6b": "NSF_MEMORY_EMBED_MODEL_DIR",
                    "qwen3-reranker-0.6b": "NSF_MEMORY_RERANK_MODEL_DIR",
-                   "whisper-large-v3-turbo": "NSF_VOICE_ASR_MODEL_DIR", "kokoro-82m": "NSF_VOICE_TTS_MODEL_DIR"}
+                   "whisper-large-v3-turbo": "NSF_VOICE_ASR_MODEL_DIR", "kokoro-82m": "NSF_VOICE_TTS_MODEL_DIR",
+                   "holo-3.1-9b": "NSF_VISION_MODEL_DIR"}
 
 
 def weights_dir(folder, host) -> Path:
@@ -652,6 +667,8 @@ def status(name, host=None, *, db=None) -> dict:
     parts = [idle._services()[part].label for part in stopped] if len(STACK[name].parts) > 1 else []
     detail = f"{stack.label} is stopped" if not parts or len(parts) == len(STACK[name].parts) else \
         f"{' and '.join(parts)} stopped"
+    if name in ON_DEMAND:           # stopped is its resting state: the step that needs it starts it
+        return _with_state(out, "stopped", f"{detail}; it starts when a step needs it and stops once idle", None)
     return _with_state(out, "stopped", detail, f"nsf services start {name}")
 
 
@@ -779,9 +796,9 @@ def _load_lock(svc, db, waiting=None):
 def _mark_started(policy, svc):
     """A start the owner asked for ends the idle policy's "unloaded": its state says so no longer (Idle.load's
     own record of a load)."""
-    if policy is None or not any((policy.read()["services"].get(other) or {}).get("state") == "unloaded"
-                                 for other in policy.group(svc.name)):
-        return
+    if policy is None or not (svc.on_demand or any((policy.read()["services"].get(other) or {}).get("state")
+                                                   == "unloaded" for other in policy.group(svc.name))):
+        return           # an on-demand service (vision) is recorded whenever it is started: the idle pass stops it
     with policy._state() as data:
         for other in policy.group(svc.name):
             data["services"].setdefault(other, {}).update(state="loaded", by="owner: nsf services start",
