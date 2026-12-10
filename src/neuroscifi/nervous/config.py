@@ -8,7 +8,10 @@ A row that cannot be read means the defaults with `problem` set, and while `prob
 inert (SPEC 5.3: `authority.decide` refuses `settings_unreadable` for every operation, kind choice never offers `act`,
 the Sleep steps and the background pass do nothing).
 
-Every field is required in a row: there are no optional fields in version 1.
+Every field is required in a row: there are no optional fields in version 1. `regulation_frozen` (lane N10) is the
+owner's global freeze of regulation (nervous/regulation.py): while it is true regulation writes nothing (no change is
+made, and a change in force stays in force, unsettled, until the freeze ends); only the owner writes it, as every
+field outside REGULATED_FIELDS.
 
 Writers. `write_row(db, cfg, now, *, by)` takes `by` in OWNER_WRITERS (`owner_cli`: `nsf nervous ...`; `owner_setup`:
 `nsf setup`), must be called inside the caller's write transaction, and bumps the state version.
@@ -54,7 +57,7 @@ FIELDS = ("version", "halted", "origins", "promotion", "reflexes", "max_steps", 
           "max_rounds", "max_replans", "daily_tasks", "capture_days", "capture_bytes", "episodes_max",
           "exploration_share", "skill_k", "promotion_floor", "trial_variants", "replay_weights",
           "retention_half_life_days", "night_operations_cap", "night_operations", "pinned", "mesh_address",
-          "max_open_action_questions")
+          "max_open_action_questions", "regulation_frozen")
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's and Conflict's message; Loaded.problem).
 ERRORS = ("unreadable", "unknown_version", "unknown_field", "missing_field",
@@ -148,6 +151,7 @@ class NervousConfig:
     pinned: tuple = ()
     mesh_address: str | None = None
     max_open_action_questions: int = 3        # open `web:action:` questions at most (AMENDMENTS E3, intake)
+    regulation_frozen: bool = False           # the owner's freeze of regulation (lane N10): no policy change at all
     version: int = VERSION
 
     def __post_init__(self):
@@ -158,6 +162,7 @@ class NervousConfig:
         if not isinstance(self.promotion, str) or self.promotion not in vocab.PROMOTION_POLICIES:
             raise ValidationError("bad_promotion")
         _bool(self.reflexes, "reflexes")
+        _bool(self.regulation_frozen, "regulation_frozen")
         for name in INTS:
             _int(getattr(self, name), name)
         for name in FLOATS:
