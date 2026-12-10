@@ -34,9 +34,9 @@ How it maps onto what the loop already does:
 
 Call sites proposed for the loop lane (loop.py is that lane's): after `verify.verify` in `Loop.conclude`,
 `note = reflection.reflect(pending.before, after, verdict.verdict, effect.result, verdict.unexpected)` and
-the history entry gains `"changed": note["facts"][:3], "situation": note["situation"]`; beside `experience.examples` in `Loop._run`,
-`self.narratives = reflection.narratives(self.db, self.env.kind, self.verbs(), k=2)` and the step prompt's content
-gains `"narratives": self.narratives`.
+the history entry gains `"changed": note["facts"][:3], "situation": note["situation"]`; beside
+`experience.examples` in `Loop._run`, `self.narratives = reflection.narratives(self.db, self.env.kind,
+self.verbs(), k=2)` and the step prompt's content gains `"narratives": self.narratives`.
 """
 
 from __future__ import annotations

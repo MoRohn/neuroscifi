@@ -120,7 +120,8 @@ def test_narratives_keep_a_success_to_follow_and_a_failure_to_avoid(world):
     found = reflection.narratives(db, "files", verbs, k=4)
     assert [n["episode"] for n in found] == [newer, bad, recovered, good]   # newest success, then the failure
     told = {n["episode"]: n for n in found}
-    assert told[newer]["story"][0] == "1. write path 'three.txt' (pass): the file 'three.txt' appeared; files added: three.txt"
+    assert told[newer]["story"][0] == ("1. write path 'three.txt' (pass): the file 'three.txt' appeared; "
+                                       "files added: three.txt")
     assert told[bad]["outcome"] == "failed"
     assert told[bad]["lesson"] == {"step": None, "how": None, "role": None, "name": None, "failed": ["goal"]}
     assert told[recovered]["outcome"] == "verified" and told[recovered]["lesson"] == {
