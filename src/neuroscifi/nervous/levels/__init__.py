@@ -36,7 +36,8 @@ from ..vocab import (ENVIRONMENT_KINDS, HOW, KEY_MODIFIERS, KEYS, LEVELS, OPERAT
 
 EFFECT_ERRORS = ("timeout", "not_found", "detached", "exit_nonzero", "refused_by_server", "crashed")
 MAX_CHORD = 3
-PROVIDER_MODULES: tuple[str, ...] = ("levels.structure_web", "levels.input_web")
+PROVIDER_MODULES: tuple[str, ...] = ("levels.structure_web", "levels.input_web", "levels.structure_atspi",
+                                     "levels.structure_ax", "levels.input_wlr", "levels.input_mac")
 _HEX12 = re.compile(r"[0-9a-f]{12}")
 _NAME = re.compile(r"[A-Za-z0-9_.\-]{1,64}")
 MAX_TEXT_VALUE = 2000
@@ -163,6 +164,14 @@ def providers() -> list:
     modules.append(_structure_web)
     from . import input_web as _input_web
     modules.append(_input_web)
+    from . import structure_atspi as _structure_atspi
+    modules.append(_structure_atspi)
+    from . import structure_ax as _structure_ax
+    modules.append(_structure_ax)
+    from . import input_wlr as _input_wlr
+    modules.append(_input_wlr)
+    from . import input_mac as _input_mac
+    modules.append(_input_mac)
     found = []
     for module in modules:
         found.extend(module.PROVIDERS)

@@ -1,0 +1,289 @@
+{
+ "desktop": [
+  {
+   "actions": [],
+   "children": [
+    {
+     "actions": [],
+     "children": [
+      {
+       "actions": [],
+       "children": [
+        {
+         "actions": [],
+         "children": [
+          {
+           "actions": [],
+           "children": [],
+           "editable": false,
+           "name": null,
+           "role": "separator",
+           "states": [
+            "enabled",
+            "sensitive",
+            "vertical"
+           ],
+           "text": null,
+           "value": null
+          },
+          {
+           "actions": [
+            "click"
+           ],
+           "children": [],
+           "editable": false,
+           "name": "Minimize",
+           "role": "button",
+           "states": [
+            "enabled",
+            "sensitive",
+            "showing",
+            "visible"
+           ],
+           "text": null,
+           "value": null
+          },
+          {
+           "actions": [
+            "click"
+           ],
+           "children": [],
+           "editable": false,
+           "name": "Maximize",
+           "role": "button",
+           "states": [
+            "enabled",
+            "sensitive",
+            "showing",
+            "visible"
+           ],
+           "text": null,
+           "value": null
+          },
+          {
+           "actions": [
+            "click"
+           ],
+           "children": [],
+           "editable": false,
+           "name": "Close",
+           "role": "button",
+           "states": [
+            "enabled",
+            "sensitive",
+            "showing",
+            "visible"
+           ],
+           "text": null,
+           "value": null
+          }
+         ],
+         "editable": false,
+         "name": null,
+         "role": "filler",
+         "states": [
+          "enabled",
+          "horizontal",
+          "sensitive",
+          "showing",
+          "visible"
+         ],
+         "text": null,
+         "value": null
+        },
+        {
+         "actions": [],
+         "children": [
+          {
+           "actions": [],
+           "children": [],
+           "editable": false,
+           "name": "NSF probe window",
+           "role": "label",
+           "states": [
+            "enabled",
+            "multi_line",
+            "sensitive",
+            "showing",
+            "visible"
+           ],
+           "text": null,
+           "value": null
+          },
+          {
+           "actions": [],
+           "children": [],
+           "editable": false,
+           "name": null,
+           "role": "label",
+           "states": [
+            "enabled",
+            "multi_line",
+            "sensitive"
+           ],
+           "text": null,
+           "value": null
+          }
+         ],
+         "editable": false,
+         "name": null,
+         "role": "filler",
+         "states": [
+          "enabled",
+          "sensitive",
+          "showing",
+          "vertical",
+          "visible"
+         ],
+         "text": null,
+         "value": null
+        }
+       ],
+       "editable": false,
+       "name": null,
+       "role": "panel",
+       "states": [
+        "enabled",
+        "sensitive",
+        "showing",
+        "visible"
+       ],
+       "text": null,
+       "value": null
+      },
+      {
+       "actions": [],
+       "children": [
+        {
+         "actions": [
+          "activate"
+         ],
+         "children": [],
+         "editable": true,
+         "name": "Title",
+         "role": "text",
+         "states": [
+          "editable",
+          "enabled",
+          "focusable",
+          "sensitive",
+          "showing",
+          "single_line",
+          "visible"
+         ],
+         "text": "Shopping",
+         "value": null
+        },
+        {
+         "actions": [
+          "activate"
+         ],
+         "children": [],
+         "editable": true,
+         "name": "Passphrase",
+         "role": "password text",
+         "states": [
+          "editable",
+          "enabled",
+          "focusable",
+          "sensitive",
+          "showing",
+          "single_line",
+          "visible"
+         ],
+         "text": null,
+         "value": null
+        },
+        {
+         "actions": [
+          "click"
+         ],
+         "children": [],
+         "editable": false,
+         "name": "Wrap lines",
+         "role": "check box",
+         "states": [
+          "checked",
+          "enabled",
+          "focusable",
+          "sensitive",
+          "showing",
+          "visible"
+         ],
+         "text": null,
+         "value": null
+        },
+        {
+         "actions": [
+          "click"
+         ],
+         "children": [],
+         "editable": false,
+         "name": "Save",
+         "role": "button",
+         "states": [
+          "enabled",
+          "focusable",
+          "sensitive",
+          "showing",
+          "visible"
+         ],
+         "text": null,
+         "value": null
+        },
+        {
+         "actions": [],
+         "children": [],
+         "editable": false,
+         "name": "Saved",
+         "role": "label",
+         "states": [
+          "enabled",
+          "multi_line",
+          "sensitive",
+          "showing",
+          "visible"
+         ],
+         "text": null,
+         "value": null
+        }
+       ],
+       "editable": false,
+       "name": null,
+       "role": "filler",
+       "states": [
+        "enabled",
+        "sensitive",
+        "showing",
+        "vertical",
+        "visible"
+       ],
+       "text": null,
+       "value": null
+      }
+     ],
+     "editable": false,
+     "name": "NSF probe window",
+     "role": "frame",
+     "states": [
+      "enabled",
+      "resizable",
+      "sensitive",
+      "showing",
+      "visible"
+     ],
+     "text": null,
+     "value": null
+    }
+   ],
+   "editable": false,
+   "name": "nsf-atspi-probe",
+   "role": "application",
+   "states": [],
+   "text": null,
+   "value": null
+  }
+ ],
+ "origin": "recorded by tests/nervous/host/atspi_probe.py from its own throwaway GTK 3 application on a private accessibility bus",
+ "schema": "nsf.nervous.atspi-tree/1"
+}
