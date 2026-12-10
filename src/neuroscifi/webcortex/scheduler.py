@@ -1059,6 +1059,13 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                 planned = autonomy.idle(db, float(clock()))
                 if planned.get("action") == "queued":
                     continue
+                # NERVOUS SPEC 14.2: with sleep off, the nervous background pass (hourly at most; nothing without a
+                # live action grant), stopped between its parts by the owner's activity
+                from ..nervous import consolidate
+                from ..sleep import config as sleep_config, foreground
+                if not sleep_config.load(db).config.enabled:
+                    consolidate.background_pass(db, float(clock()), db_path=db_path,
+                                                stop=lambda: foreground.active(db, float(clock())) is not None)
             if claimed is None:
                 if once:
                     break
