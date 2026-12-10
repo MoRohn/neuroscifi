@@ -119,3 +119,17 @@ REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_w
                     "retention_half_life_days", "night_operations")
 GUARD_METRICS = ("verified_step_rate", "skill_live_failure_rate", "routing_regret", "reinduction_rate",
                  "tokens_per_verified_task")
+
+# --- N2 ---
+# Section 9.3: the bare executable names of each command family (argv[0] must be one of its family's). `rm` is in no
+# family: removal is the `remove_path` operation. authority.py matches a `command_family` grant's scope with it, and
+# the `cli` level runs only these.
+COMMAND_FAMILY_MEMBERS = {
+    "inspect": ("ls", "cat", "head", "tail", "wc", "stat", "file", "find", "grep", "du", "df", "date", "uname", "pwd",
+                "tree"),
+    "text": ("sort", "uniq", "cut", "tr", "sed", "awk", "diff", "cmp", "sha256sum", "jq", "column"),
+    "files": ("cp", "mv", "mkdir", "touch", "rmdir", "tar", "gzip", "gunzip", "zip", "unzip"),
+    "python": ("python3",),
+    "git": ("git",),
+    "build": ("make",),
+}
