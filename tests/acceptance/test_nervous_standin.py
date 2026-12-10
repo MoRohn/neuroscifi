@@ -61,7 +61,7 @@ def test_every_understood_development_objective_gives_a_plan_the_product_accepts
                     continue
                 understood += 1
                 assert intent.check_plan(standin._plan(name, fields, objective), objective) is None, objective
-    assert understood >= 170                                # of 273: the rest are shapes it does not know
+    assert understood >= 170                                # 178 of 258: the rest are shapes it does not know
 
 
 def test_the_same_seed_gives_the_same_answers_and_errors_are_counted():
