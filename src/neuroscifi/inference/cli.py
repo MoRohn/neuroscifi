@@ -1,6 +1,7 @@
 """`nsf llm …`: the inference gateway from the command line (docs/architecture/COGNITIVE_INFERENCE.md §5).
 
   nsf llm config [--url URL] [--model NAME] [--key-file PATH] [--reasoning|--no-reasoning] ...   show / change
+                 [--provider chat|embed|rerank|vision]   whose settings (default chat, the answer model)
   nsf llm status [--probe]       health state (ready / degraded / unavailable / unauthorised / not_configured)
                                  and token accounting; --probe also generates a one-word reply
   nsf llm models                 what the endpoint serves (GET /v1/models)
@@ -48,8 +49,9 @@ def _config(db, a, now):
             changes[key.strip()] = json.loads(raw)
         except json.JSONDecodeError:
             raise ValidationError(f"--set {key}: value is not JSON") from None
-    cfg = config.set_config(db, changes, now) if changes else config.get_config(db)
-    out = config.public(cfg)
+    provider = getattr(a, "provider", None) or "chat"
+    cfg = config.set_config(db, changes, now, provider=provider) if changes else config.get_config(db, provider)
+    out = config.public(cfg, provider) | ({"provider": provider} if provider != "chat" else {})
     if cfg.configured:
         where, _ = config.locality(cfg.base_url)
         out["locality"] = where
@@ -175,6 +177,10 @@ def register(sub):
     _switch(p, "remote-private-memory", "remote_private_memory",
             "also authorise sending private memory to a remote endpoint", "never (default)")
     p.add_argument("--set", action="append", metavar="KEY=JSON", help="set one field, e.g. --set read_timeout=60")
+    from .config import PROVIDERS
+    p.add_argument("--provider", choices=PROVIDERS, default="chat",
+                   help="which endpoint's settings: chat (the answer model, default), embed, rerank, or vision (the "
+                        "vision model; loopback only, it needs its own --key-file)")
     p = cmd("status", _status, "health state and token accounting")
     p.add_argument("--probe", action="store_true", help="also generate a one-word reply")
     cmd("models", _models, "models the endpoint serves")

@@ -207,7 +207,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     assert {key for key in held if key in carried or (_setting_of(key) or ("",))[0] == "carried"} == \
         set(checkpoints._carried_rows(db))
     assert carried == {*checkpoints.CARRIED_ROWS, *checkpoints.CARRIED_ROW_PREFIXES, "inference:"} - \
-        {"inference:embed", "inference:rerank"}
+        {"inference:embed", "inference:rerank", "inference:vision"}
     assert forget_rules.SETTINGS["config"][0] == "carried in part"
 
 

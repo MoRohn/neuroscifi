@@ -186,7 +186,7 @@ Every row of `meta` in the individual's file and what a checkpoint restore or re
 | `voice` | carried | The voice settings: audio retention and its lifetime, mode, speech engines, device consent. |
 | `voice_pref:` | carried | A Pocket principal's own voice preferences (mode, voice, speed, transcript). |
 | `inference` | carried | The answer model's endpoint and settings. |
-| `inference:` | carried | The memory models' endpoints and settings (embed, rerank). |
+| `inference:` | carried | The memory models' and the vision model's endpoints and settings (embed, rerank, vision). |
 | `semantic` | carried | The memory settings (memory by meaning, candidates, contradictions). |
 | `semantic_setup` | carried | What `nsf setup` wrote to the memory settings, by which it tells the owner's own edits: carried with them. |
 | `birth` | kept | The individual's identity (instance id, birth time, software): the archive's own. |

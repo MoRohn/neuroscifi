@@ -293,7 +293,8 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #   webcortex.feeds      the owner's RSS/Atom feeds
 #   voice, voice_pref:*  the voice settings (audio retention and its lifetime, speech engines, device consent) and
 #                        each Pocket principal's own preferences (voice/config.py)
-#   inference, inference:embed, inference:rerank   the answer model and the memory models (inference/config.py)
+#   inference, inference:embed, inference:rerank, inference:vision   the answer model, the memory models and the
+#                        vision model (inference/config.py)
 #   semantic             the memory settings (webcortex/semantic.py)
 #   semantic_setup       what `nsf setup` wrote to the memory settings, by which setup tells the owner's edits
 #   sleep                the sleep schedule and switches (sleep/config.py): no content of the owner's; a row that is
@@ -311,7 +312,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
 # like the autonomy ledger), and the counters, schema version and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
-                "inference:rerank", "semantic", "semantic_setup", "sleep", "learning", "nervous")
+                "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -349,7 +350,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "webcortex.autonomy": "research budgets and thresholds", "webcortex.feeds": "news feeds",
               "voice": "voice settings", "inference": "answer model settings",
               "inference:embed": "memory model settings (embeddings)",
-              "inference:rerank": "memory model settings (reranking)", "semantic": "memory settings",
+              "inference:rerank": "memory model settings (reranking)",
+              "inference:vision": "vision model settings", "semantic": "memory settings",
               "semantic_setup": "record of what setup wrote to the memory settings",
               "sleep": "sleep settings (schedule and switches)",
               "learning": "learning settings (mode, budget and limits)",
