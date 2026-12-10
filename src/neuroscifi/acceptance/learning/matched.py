@@ -89,10 +89,11 @@ def nights_of(path: Path) -> list[dict]:
                     "observation"), "defer_everything": (json.loads(training) if training else {}).get("arm")
                     == "defer_everything"})
             adopted = [{"defer_everything": (json.loads(t) if t else {}).get("arm") == "defer_everything"}
-                       for (t,) in db.execute(
-                           "SELECT training FROM learning_candidates WHERE decided_by='harness_owner' AND "
-                           "decided_at>=? AND decided_at<? AND state IN ('active','superseded','rolled_back')",
-                           (lo, hi))]
+                       | _kept_figures(json.loads(f) if f else {}) | {"id": i}
+                       for (i, t, f) in db.execute(
+                           "SELECT id, training, test FROM learning_candidates WHERE decided_by='harness_owner' AND "
+                           "decided_at>=? AND decided_at<? AND state IN ('active','superseded','rolled_back') "
+                           "ORDER BY decided_at, id", (lo, hi))]
             out.append({"gaps": gaps,
                         "cannot_match": [{k2: r[k2] for k2 in ("n", "missing") if k2 in r}
                                          for r in unmatched if "fidelity" not in r],
@@ -105,6 +106,14 @@ def nights_of(path: Path) -> list[dict]:
         return out
     finally:
         db.close()
+
+
+def _kept_figures(test: dict) -> dict:
+    """The keep rule's figures the product stored with a candidate (learning_candidates.test): its gain, the gain's
+    lower bound and, on a matched night, the share by weight of its differing decisions inside the gap's cell."""
+    local = test.get("local")
+    share = None if not local or not local[3] else local[2] / local[3]
+    return {"gain": test.get("gain"), "gain_low": test.get("gain_low"), "local_share_weight": share}
 
 
 def words(night: dict) -> list[str]:
@@ -303,12 +312,14 @@ def summarize(run: list[dict], lives: list[int]) -> dict:
                                            for a, v in cpu.items()}}
 
 
-def run(*, lives: int, workers: int, root: Path, log=None) -> dict:
-    """The check set's run (module docstring)."""
+def run(*, lives: int, workers: int, root: Path, log=None, trace_days: int | None = None) -> dict:
+    """The check set's run (module docstring). `trace_days`: the learned arm's individuals' caps.trace_days, set
+    through the product's own settings writer (driver.learning_settings); the run is then exploratory (the default
+    retention's run is the check). The comparators keep no learning row, so the setting does not reach them."""
     from ...learning import config
     began = time.monotonic()
     chosen = worlds.lives("development", lives)
-    jobs = learned.jobs(chosen, ARMS, E=E, T=T, K_a=K_A, K_b=K_B, vector=VECTOR)
+    jobs = learned.jobs(chosen, ARMS, E=E, T=T, K_a=K_A, K_b=K_B, vector=VECTOR, trace_days=trace_days)
     scratch = root / "m3"
     scratch.mkdir(parents=True, exist_ok=True)
     for job in jobs:
@@ -322,17 +333,23 @@ def run(*, lives: int, workers: int, root: Path, log=None) -> dict:
             "K_source": "learning_thresholds.json leaves test_epochs_K_a and test_epochs_K_b unset; the R3-B smoke's "
                         "2 and 1 are used",
             "practice": "own (the learned arm; spec 20 applies)", "match_min": config.MATCH_MIN,
-            "match_min_source": "the setting's default (no individual's setting is changed)", "workers": workers,
+            "match_min_source": "the setting's default", "workers": workers,
+            "trace_days": config.CAPS["trace_days"][0] if trace_days is None else trace_days,
+            "trace_days_source": "the setting's default" if trace_days is None else
+            "set for the learned arm's individuals through learning/config's writer (the CLI has no flag for caps)",
+            "exploratory": trace_days is not None,
             "wall_seconds": round(time.monotonic() - began, 1)} | summary
 
 
-def superseding(old: dict | None, new: dict, reason: str | None) -> dict:
-    """The record with `new` as its last run: without a reason `new` alone; with one, the earlier runs kept in order
-    (a record of one run becomes the first block) and the last of them marked superseded for that reason."""
-    if reason is None or old is None:
+def superseding(old: dict | None, new: dict, reason: str | None, keep: bool = False) -> dict:
+    """The record with `new` as its last run: without a reason (and without `keep`) `new` alone; else the earlier
+    runs kept in order (a record of one run becomes the first block), the last of them marked superseded for the
+    reason when one is given."""
+    if old is None or (reason is None and not keep):
         return {"set": new["set"], "runs": [new]}
     runs = [dict(r) for r in old.get("runs", [old])]
-    runs[-1]["superseded"] = reason
+    if reason is not None:
+        runs[-1]["superseded"] = reason
     return {"set": new["set"], "runs": runs + [new]}
 
 
@@ -344,15 +361,21 @@ def main(argv=None) -> int:
     p.add_argument("--scratch", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--supersede", metavar="REASON", help="keep the record's earlier runs, the last marked superseded")
+    p.add_argument("--keep", action="store_true", help="keep the record's earlier runs as they are")
+    p.add_argument("--trace-days", type=int, metavar="N",
+                   help="the learned arm's caps.trace_days (an exploratory run; default: the setting's default)")
     args = p.parse_args(argv)
     if not 1 <= args.lives <= CHECK_LIVES:
         raise SystemExit("the check set is development lives 0 to 23; 24 to 39 are the confirmation")
     root = Path(args.scratch)
     driver.scratch_root(root)
     out = {"source": driver.source_block()} | run(lives=args.lives, workers=max(1, min(args.workers, 4)), root=root,
-                                                  log=lambda m: print(m, file=sys.stderr, flush=True))
-    old = json.loads(Path(args.out).read_text()) if args.supersede and Path(args.out).exists() else None
-    Path(args.out).write_text(json.dumps(superseding(old, out, args.supersede), indent=1, sort_keys=True) + "\n")
+                                                  log=lambda m: print(m, file=sys.stderr, flush=True),
+                                                  trace_days=args.trace_days)
+    old = json.loads(Path(args.out).read_text()) if (args.supersede or args.keep) and Path(args.out).exists() \
+        else None
+    Path(args.out).write_text(json.dumps(superseding(old, out, args.supersede, args.keep), indent=1, sort_keys=True)
+                              + "\n")
     print(json.dumps({k: out[k] for k in ("M1", "M2", "M3", "M4", "killed", "utility_per_decision",
                                           "night_words", "wall_seconds")}, indent=1, sort_keys=True))
     return 0

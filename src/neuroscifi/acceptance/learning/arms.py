@@ -172,6 +172,7 @@ LATER: dict = {}               # arms a later package registers (none now: R3-B 
 CONFIG_KEYS = ("executive_rule",)
 LEARNING_KEYS = ("mode", "settle_sources", "final_after_days", "cost_vector", "gap_k", "wrong_min_readings",
                  "mechanism_corroboration")
+LEARNING_CAPS = "caps"          # optional with LEARNING_KEYS: learning/config's storage caps, all of its fields
 ARM_KEYS = ("name", "rule", "wrap", "param", "cheat")
 QUESTION_KEYS = ("id", "kind", "scope", "since", "created_at", "change")
 REGIONS = ("a", "b", "c", "d", "d_prime", "rule2", "rule4b", "observe", "defer")
@@ -1452,6 +1453,6 @@ def main(args: dict, guard_module) -> None:
             return
 
 
-__all__ = ["ARMS", "ARM_KEYS", "CONFIG_KEYS", "GRIDS", "LATER", "LEARNING_KEYS", "NEVER", "NIGHTS", "NotRegistered",
-           "QUESTION_KEYS", "REGIONS", "RULES", "Relay", "SLEEP_BY", "SLEEP_PASSES", "SLEEP_STEP", "WRAPPERS", "cheat",
+__all__ = ["ARMS", "ARM_KEYS", "CONFIG_KEYS", "GRIDS", "LATER", "LEARNING_CAPS", "LEARNING_KEYS", "NEVER", "NIGHTS",
+           "NotRegistered", "QUESTION_KEYS", "REGIONS", "RULES", "Relay", "SLEEP_BY", "SLEEP_PASSES", "SLEEP_STEP", "WRAPPERS", "cheat",
            "fence", "install", "label", "main", "separate", "spec", "DEVICES", "SYSTEM_FILES", "environment_roots"]
