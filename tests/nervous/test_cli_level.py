@@ -79,9 +79,14 @@ def test_argv_rules(ws):
                ["python3", "-c", "print(1)"], ["python3", "-m", "http.server"], ["python3", "missing.py"],
                ["python3", "-W", "x", "run.py"], ["git", "push"], ["git", "-C", "sub", "fetch"],
                ["git", "-c", "core.pager=sh", "log"], ["git", "config", "--global", "user.name", "x"],
-               ["git", "--exec-path=/tmp", "log"], ["git", "clone", "x"], ["git", "remote", "add", "o", "u"])
+               ["git", "--exec-path=/tmp", "log"], ["git", "clone", "x"], ["git", "remote", "add", "o", "u"],
+               ["git", "config", "core.fsmonitor", "sh -c x"], ["git", "init", "sub"], ["git", "worktree", "add", "w"],
+               ["cp", "evil", ".git/config"], ["mv", "x", "sub/.GIT/hooks/pre-commit"],
+               ["git", "--git-dir=.git", "log"])
     for argv in refused:
         assert cli.check_argv(argv, root) is not None, argv
+    assert cli.check_argv(["git", "config", "--get", "user.name"], root) is None
+    assert cli.check_argv(["git", "config", "--list"], root) is None
     (ws / "out").symlink_to("/etc")
     assert cli.check_argv(["cat", "out/hostname"], root) is not None              # a link out of the root
     assert cli.writing_flag(["sed", "-i", "s/a/b/", "f"]) and cli.writing_flag(["sed", "-ni", "p", "f"])
@@ -101,7 +106,7 @@ def test_bwrap_command_line_shape(ws, monkeypatch):
     root = os.path.realpath(ws)
     line = sandbox.command(["ls", "-l"], cwd=root, writable=root, network=False, read_only=True,
                            hide=["/srv/instance"], bwrap="/usr/bin/bwrap", python="/usr/bin/python3",
-                           data=[(5, "/etc/passwd")])
+                           data=[(5, "/etc/passwd")], spec_fd=7)
     assert line[0] == "/usr/bin/bwrap"
     for flag in ("--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup",
                  "--unshare-net", "--disable-userns", "--die-with-parent", "--new-session", "--clearenv"):
@@ -123,28 +128,39 @@ def test_bwrap_command_line_shape(ws, monkeypatch):
     env = {line[i + 1]: line[i + 2] for i, x in enumerate(line) if x == "--setenv"}
     assert env == sandbox.FIXED_ENV
     tail = line[line.index("--") + 1:]
-    assert tail[:4] == ["/usr/bin/python3", "-I", "-S", "-c"] and tail[4] == sandbox.BOOT and tail[-2:] == ["ls", "-l"]
-    spec = json.loads(tail[5])
+    assert tail[:4] == ["/usr/bin/python3", "-I", "-S", "-c"] and tail[4] == sandbox.BOOT
+    assert tail[5:] == ["7", "ls", "-l"]                              # the spec's pipe, then the command
+    spec = json.loads(sandbox.child_spec(None, {"API_TOKEN": "s3cr3t"}))
     assert dict(spec["rlimits"]) == {"RLIMIT_AS": 1 << 30, "RLIMIT_CPU": 60, "RLIMIT_FSIZE": 64 << 20,
                                      "RLIMIT_NOFILE": 256, "RLIMIT_NPROC": 128, "RLIMIT_CORE": 0}
-    assert spec["env"] == sandbox.FIXED_ENV and spec["path"] == "/usr/bin:/bin"
+    assert spec["env"] == {**sandbox.FIXED_ENV, "API_TOKEN": "s3cr3t"} and spec["path"] == "/usr/bin:/bin"
+    (ws / ".git").mkdir()
     net = sandbox.command(["ls"], cwd=root, writable=root, network=True, bwrap="/usr/bin/bwrap",
-                          python="/usr/bin/python3")
+                          python="/usr/bin/python3", spec_fd=7)
     assert "--unshare-net" not in net and net[net.index(root) - 1] == "--bind"
     assert "/etc/resolv.conf" in net and "/etc/ssl" in net and "/etc/ssl" not in line
+    git = f"{root}/.git"
+    assert net[net.index(git) - 1:net.index(git) + 2] == ["--ro-bind", git, git]          # git's own folder
+    assert net.index(git) > net.index(root) and git not in sandbox.command(
+        ["ls"], cwd=root, writable=root, read_only=True, spec_fd=7)
+    (ws / ".git").rmdir()
+    (ws / ".git").symlink_to(ws / "sub")
+    with pytest.raises(ValueError, match="link"):
+        sandbox.command(["ls"], cwd=root, writable=root, spec_fd=7)
+    (ws / ".git").unlink()
     for bad in (dict(cwd="/tmp", writable=root), dict(cwd=root, writable="/")):
         with pytest.raises(ValueError):
-            sandbox.command(["ls"], **bad)
-    for env_bad in ({"PATH": "/x"}, {"DBUS_SESSION_BUS_ADDRESS": "x"}, {"1A": "x"}, {"A B": "x"}):
+            sandbox.command(["ls"], **bad, spec_fd=7)
+    for env_bad in ({"PATH": "/x"}, {"DBUS_SESSION_BUS_ADDRESS": "x"}, {"1A": "x"}, {"A B": "x"}, {"A": "x" * 70000}):
         with pytest.raises(ValueError):
-            sandbox.command(["ls"], cwd=root, writable=root, env=env_bad)
+            sandbox.child_spec(None, env_bad)
     with pytest.raises(ValueError):
-        sandbox.command("ls -l", cwd=root, writable=root)                              # never a shell string
+        sandbox.command("ls -l", cwd=root, writable=root, spec_fd=7)                 # never a shell string
     with pytest.raises(ValueError, match="hides"):                    # a workspace holding a hidden folder
-        sandbox.command(["ls"], cwd=root, writable=root, hide=[f"{root}/instance"])
+        sandbox.command(["ls"], cwd=root, writable=root, hide=[f"{root}/instance"], spec_fd=7)
     home = sandbox.homes()[0]
     with pytest.raises(ValueError, match="hides"):
-        sandbox.command(["ls"], cwd=os.path.dirname(home), writable=os.path.dirname(home))
+        sandbox.command(["ls"], cwd=os.path.dirname(home), writable=os.path.dirname(home), spec_fd=7)
 
 
 def test_spawn_refuses_without_bwrap(ws, monkeypatch):
@@ -275,6 +291,22 @@ def test_paths_leaving_the_root_are_refused(ws, tmp_path, path):
     assert os.listdir(tmp_path / "outside") == [] and not (tmp_path / "escape.txt").exists()
 
 
+def test_a_git_folder_is_never_changed_by_a_file_operation(ws):
+    (ws / ".git" / "hooks").mkdir(parents=True)
+    (ws / ".git" / "config").write_text("[core]\n")
+    provider = cli.CliProvider()
+    for operation in (op("write_file", ".git/config", value="[core]\nfsmonitor = sh -c x\n"),
+                      op("write_file", ".git/hooks/post-checkout", value="#!/bin/sh\n"),
+                      op("write_file", "sub/.Git/config", value="x"),
+                      op("make_dir", "deeper/.git", how="make_dir", verb="create"),
+                      op("move_path", "notes.txt", to=".git/hooks/pre-commit", how="move", verb="organize"),
+                      op("remove_path", ".git", how="remove", verb="organize")):
+        effect = provider.perform(operation, files_env(ws), stop=never)
+        assert effect.result == "not_performed" and "git" in effect.facts["refused"], operation
+    assert (ws / ".git" / "config").read_text() == "[core]\n" and os.listdir(ws / ".git" / "hooks") == []
+    assert not (ws / "sub" / ".Git").exists() and not (ws / "deeper").exists()
+
+
 def test_a_folder_swapped_for_a_link_between_check_and_write_is_refused(ws, tmp_path, monkeypatch):
     """The realpath check passes on a real folder; then the folder is replaced by a link out of the root before
     the write. The write walks by file descriptors with O_NOFOLLOW, so it is refused and nothing lands outside."""
@@ -399,6 +431,23 @@ def test_writes_outside_workspace_fail(ws, tmp_path):
     _run(provider, terminal_env(ws), ["python3", "w.py"])
     assert not (tmp_path / "outside.txt").exists()
     assert "refused /etc/x" in provider._last["terminal:ng_2"]["stdout"]
+
+
+@live
+def test_a_writing_run_cannot_change_the_git_folder(ws):
+    (ws / ".git" / "hooks").mkdir(parents=True)
+    (ws / ".git" / "config").write_text("[core]\n")
+    (ws / "plant.py").write_text(
+        "import os\nfor p, text in (('.git/config', '[core]\\nfsmonitor = x\\n'), ('.git/hooks/post-checkout', 'x'),"
+        " ('made.txt', 'ok')):\n    try:\n        open(p, 'w').write(text)\n        print('wrote', p)\n"
+        "    except OSError as e:\n        print('refused', p, e.strerror)\n"
+        "try:\n    os.rename('.git', 'old')\n    print('renamed')\nexcept OSError as e:\n    print('refused rename')\n")
+    provider = cli.CliProvider()
+    assert _run(provider, terminal_env(ws), ["python3", "plant.py"]).result == "performed"
+    out = provider._last["terminal:ng_2"]["stdout"].splitlines()
+    assert out == ["refused .git/config Read-only file system",
+                   "refused .git/hooks/post-checkout Read-only file system", "wrote made.txt", "refused rename"]
+    assert (ws / ".git" / "config").read_text() == "[core]\n" and os.listdir(ws / ".git" / "hooks") == []
 
 
 @live

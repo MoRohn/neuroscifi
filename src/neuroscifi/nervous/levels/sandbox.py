@@ -8,7 +8,7 @@ bubblewrap sandbox. The mount namespace is the control: command families and arg
   a probe sandbox built exactly as `command` builds one runs `true` and exits 0. The probe runs once per process and
   is cached (`reset()` forgets it). Otherwise it returns the reason as a plain sentence. There is no fallback: without
   a working sandbox `spawn` and `run` raise `Unavailable` and nothing is started.
-- `command(argv, cwd=, writable=, network=, limits=, env=, read_only=, hide=)` is the command line, built in this
+- `command(argv, cwd=, writable=, network=, read_only=, hide=, spec_fd=)` is the command line, built in this
   order:
   - namespaces: `--unshare-user --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup`, `--unshare-net` unless
     `network` (the chosen grant's network bit, AMENDMENTS A8), `--disable-userns` where this bwrap knows it,
@@ -22,16 +22,23 @@ bubblewrap sandbox. The mount namespace is the control: command families and arg
   - an empty tmpfs over `/tmp`, `/var/tmp`, `/run`, `/dev/shm`, the user's home directory (HOME and the password
     database's entry) and every path of `hide` (the caller names the instance directory and `<stem>.nervous/`);
   - THEN the workspace `writable`, bound read-write, or read-only when `read_only` (an operation of risk `observe`).
-    The workspace is bound after the tmpfs over its parents, so nothing beside it is visible;
+    The workspace is bound after the tmpfs over its parents, so nothing beside it is visible. A read-write
+    workspace's `.git` (folder or file) is bound again read-only: git obeys its config and hooks later on your
+    machine, outside the sandbox, so the child must not change them (git commands that change the repository fail
+    in the sandbox; a `.git` that is a link refuses the run). A `.git` the child creates where there was none, or in
+    a subfolder, is not covered (`tar`, `unzip` or a script can make one);
   - then the sandbox's own root and every emptied folder but the scratch ones (`/tmp`, `/var/tmp`, `/dev/shm`) are
     remounted read-only, each mount alone (`--remount-ro` does not reach the mounts below it), so the child writes
     nowhere but the workspace and its private scratch;
   - `--chdir cwd` (inside the workspace), `--clearenv` and the fixed environment FIXED_ENV (PATH, HOME, TMPDIR,
-    LANG, TERM), plus `env` (MCP secrets by name, never one of the fixed names). DBUS_SESSION_BUS_ADDRESS,
-    XDG_RUNTIME_DIR, SSH_AUTH_SOCK, WAYLAND_DISPLAY and DISPLAY are never set; bwrap itself starts with an empty
-    environment;
-  - `-- <system python3> -I -S -c BOOT <json spec> <argv...>`.
-- BOOT is a constant program. In the child it closes every file descriptor above 2, sets `umask(0o077)` and the
+    LANG, TERM) for BOOT. DBUS_SESSION_BUS_ADDRESS, XDG_RUNTIME_DIR, SSH_AUTH_SOCK, WAYLAND_DISPLAY and DISPLAY are
+    never set; bwrap itself starts with an empty environment;
+  - `-- <system python3> -I -S -c BOOT <spec fd> <argv...>`.
+- The spec (`child_spec(limits, env)`: the rlimits and the command's environment, FIXED_ENV plus `env`, the MCP
+  secrets by name, never one of the fixed names) is JSON written into a pipe that bwrap's child inherits, never put
+  on a command line: another user of your machine can read every process's command line in /proc.
+- BOOT is a constant program. In the child it reads the spec from its pipe, closes every file descriptor above 2,
+  sets `umask(0o077)` and the
   rlimits of `Limits` (address space, CPU seconds, file size, open files, processes, core size 0), finds `argv[0]` on
   `/usr/bin:/bin` (a bare name) and replaces itself with it by `execve`, passing exactly the fixed environment (so the
   interpreter's own additions, PWD and LC_CTYPE, never reach the command). There is no shell anywhere and no
@@ -78,6 +85,7 @@ SCRATCH = ("/tmp", "/var/tmp", "/dev/shm")             # the emptied folders tha
 NAMESPACES = ("--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup")
 CLOSING = ("--cap-drop", "ALL", "--die-with-parent", "--new-session", "--hostname", "sandbox")
 KILL_GRACE = 5.0
+SPEC_MAX = 60_000                                      # bytes; below a pipe's buffer, so writing it never blocks
 _ENV_NAME = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789"
 _STATE: dict = {}
 
@@ -85,7 +93,13 @@ _STATE: dict = {}
 # standard library of the system interpreter.
 BOOT = r"""
 import json, os, resource, shutil, sys
-spec = json.loads(sys.argv[1])
+chunks = []
+while True:
+    chunk = os.read(int(sys.argv[1]), 65536)
+    if not chunk:
+        break
+    chunks.append(chunk)
+spec = json.loads(b"".join(chunks))
 argv = sys.argv[2:]
 os.closerange(3, 1 << 16)
 os.umask(0o077)
@@ -182,18 +196,34 @@ def _real_dir(path) -> str:
     return real
 
 
-def command(argv, *, cwd, writable, network=False, limits=None, env=None, read_only=False, hide=(),
-            bwrap=None, python=None, data=()) -> list[str]:
+def child_spec(limits=None, env=None) -> bytes:
+    """What BOOT reads from its pipe: the rlimits, the search path and the command's whole environment."""
+    limits = limits or Limits()
+    spec = json.dumps({"rlimits": limits.rlimits(), "path": CHILD_PATH, "env": {**FIXED_ENV, **_check_env(env)}},
+                      sort_keys=True).encode()
+    if len(spec) > SPEC_MAX:
+        raise ValueError("the extra environment is too large")
+    return spec
+
+
+def _git_guard(workspace: str) -> list[str]:
+    """Binds the workspace's `.git` again, read-only (module docstring)."""
+    git = os.path.join(workspace, ".git")
+    if os.path.islink(git):
+        raise ValueError("the workspace's .git is a link; nothing runs in it")
+    return ["--ro-bind", git, git] if os.path.exists(git) else []
+
+
+def command(argv, *, cwd, writable, spec_fd: int, network=False, read_only=False, hide=(), bwrap=None, python=None,
+            data=()) -> list[str]:
     """The bwrap command line (module docstring). `data` holds (fd, destination) pairs for `--ro-bind-data` (the
-    passwd and group stubs `spawn` writes into pipes)."""
+    passwd and group stubs `spawn` writes into pipes); `spec_fd` is the inherited pipe holding `child_spec`."""
     if not isinstance(argv, (list, tuple)) or not argv or any(not isinstance(a, str) or "\0" in a for a in argv):
         raise ValueError("argv is a non-empty list of strings (there is no shell)")
-    limits = limits or Limits()
     workspace = _real_dir(writable)
     place = os.path.realpath(cwd)
     if place != workspace and not place.startswith(workspace + os.sep):
         raise ValueError("the working directory lies inside the workspace")
-    extra = _check_env(env)
     bwrap = bwrap or _which("bwrap") or "bwrap"
     python = python or _python() or "/usr/bin/python3"
     out = [bwrap, *NAMESPACES]
@@ -224,14 +254,14 @@ def command(argv, *, cwd, writable, network=False, limits=None, env=None, read_o
         out += ["--tmpfs", path]
     out += ["--dir", CHILD_HOME]
     out += ["--ro-bind" if read_only else "--bind", workspace, workspace]
+    if not read_only:
+        out += _git_guard(workspace)
     for path in ["/", *(h for h in hidden if h not in SCRATCH)]:
         out += ["--remount-ro", path]                # one mount each: the workspace below keeps its own mode
     out += ["--chdir", place, "--clearenv"]
-    child_env = {**FIXED_ENV, **extra}
-    for name in sorted(child_env):
-        out += ["--setenv", name, child_env[name]]
-    spec = {"rlimits": limits.rlimits(), "path": CHILD_PATH, "env": child_env}
-    out += ["--", python, "-I", "-S", "-c", BOOT, json.dumps(spec, sort_keys=True), *argv]
+    for name in sorted(FIXED_ENV):
+        out += ["--setenv", name, FIXED_ENV[name]]
+    out += ["--", python, "-I", "-S", "-c", BOOT, str(int(spec_fd)), *argv]
     return out
 
 
@@ -311,19 +341,24 @@ class Child:
 def _start(argv, *, cwd, writable, network, limits, env, read_only, hide, stdin) -> Child:
     pipes = []
     data = []
-    try:
-        for dest, content in _stubs():
-            r, w = os.pipe()
-            pipes += [r, w]
-            os.write(w, content)
+
+    def pipe_with(content: bytes) -> int:
+        r, w = os.pipe()
+        pipes.append(r)
+        try:
+            os.write(w, content)                   # at most SPEC_MAX bytes: within the pipe's buffer
+        finally:
             os.close(w)
-            pipes.remove(w)
-            data.append((r, dest))
-        line = command(argv, cwd=cwd, writable=writable, network=network, limits=limits, env=env,
-                       read_only=read_only, hide=hide, data=data)
+        return r
+    try:
+        spec_fd = pipe_with(child_spec(limits, env))
+        for dest, content in _stubs():
+            data.append((pipe_with(content), dest))
+        line = command(argv, cwd=cwd, writable=writable, network=network, read_only=read_only, hide=hide, data=data,
+                       spec_fd=spec_fd)
         popen = subprocess.Popen(line, stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={}, close_fds=True,
-                                 pass_fds=[fd for fd, _ in data], start_new_session=True)
+                                 pass_fds=[spec_fd, *(fd for fd, _ in data)], start_new_session=True)
         return Child(popen, time.monotonic())
     finally:
         for fd in pipes:
@@ -402,4 +437,4 @@ def run(argv, *, cwd, writable, network=False, limits=None, env=None, read_only=
 
 
 __all__ = ["BOOT", "CHILD_HOME", "CHILD_PATH", "Child", "FIXED_ENV", "Limits", "NEVER_SET", "Result", "SEARCH",
-           "Unavailable", "available", "collect", "command", "homes", "reset", "run", "spawn"]
+           "Unavailable", "available", "child_spec", "collect", "command", "homes", "reset", "run", "spawn"]

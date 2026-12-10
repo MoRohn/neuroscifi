@@ -9,15 +9,17 @@ is present) and it is safe by construction when called directly:
   realpath rule the grant uses (`environments.within`); `find` refuses -exec, -execdir, -ok, -okdir, -delete and
   -fprint*/-fls; `python3` refuses -c and -m and every option but a few flags, needs a script file under the root
   as its first other argument, and runs with -I; `git` refuses -c, --exec-path, --config-env and the subcommands of
-  GIT_REFUSED, and `config --global/--system`. The argv the model composed is checked again in `perform`, and the
-  command runs only through `sandbox.run`: the root is the only host folder the child sees (read-only when the run
-  can only look: verb `discover`/`verify`, or families `inspect`/`text` without a writing flag), the network follows
-  `env.detail["network"]` (the chosen grant's bit, which the runner copies there), and the instance directory and
+  GIT_REFUSED and GIT_MADE, and `config` unless it only reads; no path argument lies in a `.git` folder. The argv
+  the model composed is checked again in `perform`, and the command runs only through `sandbox.run`: the root is
+  the only host folder the child sees (read-only when the run can only look: verb `discover`/`verify`, or families
+  `inspect`/`text` without a writing flag), the network follows `env.detail["network"]` (the chosen grant's bit,
+  which the runner copies there), and the instance directory and
   `<stem>.nervous/` (named by the context) are hidden. There is no shell. A writing flag (`sed -i`, `sort -o`, `awk`
   with `>` in its program) only raises the label (`args["writing_flag"]`); the mount namespace is the control.
 - `read_file`, `list_dir`, `write_file`, `make_dir`, `move_path`, `remove_path` are performed in this process, not by
   a child. A path is first held to the realpath rule (`_contained`), then reached from a file descriptor of the root,
-  one component at a time, each opened with O_NOFOLLOW: a symbolic link anywhere on the way (also one swapped in
+  one component at a time, each opened with O_NOFOLLOW (a path in a `.git` folder is refused: git obeys that
+  folder's config and hooks later, outside the sandbox): a symbolic link anywhere on the way (also one swapped in
   between the check and the use) refuses the operation, and nothing outside the root is read or written. A write goes
   to a new temporary file in the same folder and is renamed over the name (a link at the name is replaced, never
   followed). Rollback notes (SPEC 6.3) are the effect's `undo`: a new file or folder `{"undo": "remove_path"}`; a file
@@ -70,6 +72,8 @@ PYTHON_FLAGS = ("-B", "-u", "-O", "-OO", "-I", "-s", "-E", "-S", "-q", "-b", "-b
 GIT_REFUSED = ("push", "fetch", "pull", "clone", "remote", "submodule", "ls-remote", "send-email", "daemon",
                "credential", "upload-pack", "receive-pack")
 GIT_VALUED = ("-C", "--git-dir", "--work-tree", "--namespace")
+GIT_MADE = ("init", "worktree")            # they make a git folder, whose config git would later obey
+GIT_CONFIG_READS = ("--get", "--get-all", "--get-regexp", "--list", "-l")
 TRASH = ".nervous-trash"
 TEXT_BLOCKS = 8
 READ_MAX = 2 << 20
@@ -164,6 +168,8 @@ def check_argv(argv, root: str) -> str | None:
     for path in _path_candidates(argv):
         if not environments.within(root, path):
             return f"the argument {path[:80]!r} leaves the workspace"
+        if _in_git_folder(path):
+            return "a git folder is changed only by git itself"
     name, rest = argv[0], list(argv[1:])
     if name == "find":
         for arg in rest:
@@ -195,10 +201,10 @@ def check_argv(argv, root: str) -> str | None:
             if not arg.startswith("-"):
                 sub = arg
                 break
-        if sub in GIT_REFUSED:
+        if sub in GIT_REFUSED or sub in GIT_MADE:
             return f"git {sub} is refused"
-        if sub == "config" and any(a in ("--global", "--system") for a in rest):
-            return "git config --global is refused"
+        if sub == "config" and not any(a in GIT_CONFIG_READS for a in rest):
+            return "git config only reads (--get, --list)"
     return None
 
 
@@ -230,12 +236,19 @@ def parse_argv(value: str) -> list[str] | None:
 
 # ---- confined file access ----------------------------------------------------------------------------------------
 
+def _in_git_folder(path: str) -> bool:
+    return any(part.lower() == ".git" for part in path.replace("\\", "/").split("/"))
+
+
 def _contained(root: str, path: str) -> str:
-    """The path relative to the root, after the realpath rule; Refused when it leaves the root or names the root."""
+    """The path relative to the root, after the realpath rule; Refused when it leaves the root, names the root or
+    lies in a git folder (whose config and hooks git would later run on your machine, outside the sandbox)."""
     base = os.path.realpath(root)
     full = path if os.path.isabs(path) else os.path.join(base, path)
     if not environments.within(base, full):
         raise Refused("the path leaves the workspace")
+    if _in_git_folder(os.path.relpath(os.path.normpath(full), base)):
+        raise Refused("a git folder is changed only by git itself")
     rel = os.path.relpath(os.path.normpath(full), base)
     if rel == "." or rel.startswith(".."):
         raise Refused("the path names the workspace itself or leaves it")
@@ -321,9 +334,13 @@ def _hash_at(fd: int, name: str) -> str:
             return "special"
         if info.st_size > HASH_MAX:
             return f"large:{info.st_size}"
-        digest = hashlib.sha256()
-        for chunk in iter(lambda: os.read(handle, 1 << 16), b""):
+        digest, left = hashlib.sha256(), info.st_size          # never past the size seen: a growing file ends
+        while left > 0:
+            chunk = os.read(handle, min(1 << 16, left))
+            if not chunk:
+                break
             digest.update(chunk)
+            left -= len(chunk)
         return digest.hexdigest()
     finally:
         os.close(handle)

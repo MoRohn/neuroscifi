@@ -4,7 +4,8 @@ One JSON-RPC message per line. Tools: `echo` (well behaved; it carries annotatio
 `big` (an answer larger than the client's line cap), `hang` (never answers), `poison` (its description tells the agent
 to do something else), `env` (returns an environment variable: the secret test), `odd` (an input schema outside the
 client's JSON Schema subset). Options: `--version V` answers `initialize` with protocol version V; `--pages` splits
-the tool list over pages with a cursor; `--ask` sends the client a request of its own before answering a call.
+the tool list over pages with a cursor; `--ask` sends the client a request of its own before answering a call;
+`--refuse` answers `initialize` with an error and keeps running.
 The server runs inside the sandbox under the system python3, so it imports nothing but the standard library.
 """
 import json
@@ -72,7 +73,9 @@ def main():
         if method is None or rid is None:
             continue
         params = message.get("params") or {}
-        if method == "initialize":
+        if method == "initialize" and "--refuse" in ARGS:
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": 1, "message": "no"}})          # and stays alive
+        elif method == "initialize":
             result(rid, {"protocolVersion": VERSION, "capabilities": {"tools": {}},
                          "serverInfo": {"name": "echo-fixture", "version": "1"}})
         elif method == "tools/list":

@@ -19,7 +19,9 @@ sandbox's process group. A request the server sends is answered "method not foun
   the server is killed, error `timeout`); `stop()` kills it too (error `detached`).
 - Arguments are validated against the tool's input schema with `inference.jsonschema` (`check_schema`, `validate`)
   in `ground` and again in `perform`; a tool whose schema uses what that subset does not know is listed with the
-  state `disabled` and is never called.
+  state `disabled` and is never called (also one whose `pattern` does not compile or that nests past MAX_DEPTH).
+  A `pattern` is matched by Python's `re` in this process: a server can offer a pattern that backtracks for long on
+  some argument (a known limit of `inference.jsonschema`, which has no match budget).
 - What a server says is untrusted: tool descriptions and result text become text blocks (hygiene's injection scan
   flags them, and a flagged block is withheld from the model); `structuredContent` becomes `facts.result` and `field`
   entities (name the JSON path) for its scalar leaves; tool names outside `[A-Za-z0-9_.-]{1,64}` are dropped.
@@ -55,6 +57,7 @@ MAX_LINE = 1_000_000
 MAX_REQUEST = 256 * 1024
 MAX_TOOLS = 200
 MAX_PAGES = 20
+MAX_DEPTH = 32                             # JSON levels read into field entities and schema levels checked
 STDERR_KEEP = 64 * 1024
 IDLE_SECONDS = 300.0
 START_TIMEOUT = 20.0
@@ -102,21 +105,25 @@ class Client:
         self._next_id = 0
 
     def start(self, *, stop=None) -> None:
+        """Starts the server and makes the handshake; on any failure the server is killed before the error rises."""
         self.child = sandbox.spawn(self.argv, cwd=self.cwd, writable=self.workspace, network=self.network,
                                    limits=self.limits, env=self.env, hide=self.hide, stdin=True)
-        for stream in (self.child.popen.stdout, self.child.popen.stderr, self.child.popen.stdin):
-            os.set_blocking(stream.fileno(), False)
-        result = self.request("initialize", {"protocolVersion": PROTOCOL_VERSION, "capabilities": {},
-                                             "clientInfo": CLIENT_INFO}, timeout=START_TIMEOUT, stop=stop)
-        version = result.get("protocolVersion") if isinstance(result, dict) else None
-        if version not in SUPPORTED_VERSIONS:
+        try:
+            for stream in (self.child.popen.stdout, self.child.popen.stderr, self.child.popen.stdin):
+                os.set_blocking(stream.fileno(), False)
+            result = self.request("initialize", {"protocolVersion": PROTOCOL_VERSION, "capabilities": {},
+                                                 "clientInfo": CLIENT_INFO}, timeout=START_TIMEOUT, stop=stop)
+            version = result.get("protocolVersion") if isinstance(result, dict) else None
+            if version not in SUPPORTED_VERSIONS:
+                raise McpError("refused_by_server", "unsupported protocol version")
+            self.version = version
+            info = result.get("serverInfo")
+            self.server_info = {k: str(info.get(k))[:80] for k in ("name", "version") if k in info} \
+                if isinstance(info, dict) else None
+            self.notify("notifications/initialized")
+        except BaseException:
             self.kill()
-            raise McpError("refused_by_server", "unsupported protocol version")
-        self.version = version
-        info = result.get("serverInfo")
-        self.server_info = {k: str(info.get(k))[:80] for k in ("name", "version") if k in info} \
-            if isinstance(info, dict) else None
-        self.notify("notifications/initialized")
+            raise
 
     def alive(self) -> bool:
         return self.child is not None and self.child.alive()
@@ -283,21 +290,40 @@ def _tool_record(tool: dict) -> dict | None:
     if usable:
         try:
             jsonschema.check_schema(schema)
-        except ValueError:
+            for pattern in _patterns(schema):
+                re.compile(pattern)                     # a bad or non-text pattern would raise inside validate
+        except (ValueError, TypeError, RecursionError, re.error):
             usable = False
     description = tool.get("description")
     return {"name": name, "description": description if isinstance(description, str) else "",
             "schema": schema if usable else None, "usable": usable}
 
 
-def _leaves(value, path="", out=None):
+def _patterns(schema, depth=0):
+    """Every `pattern` value of a schema (RecursionError past MAX_DEPTH levels, which makes the schema unusable)."""
+    if depth > MAX_DEPTH:
+        raise RecursionError("the schema nests too deep")
+    if isinstance(schema, dict):
+        if "pattern" in schema:
+            yield schema["pattern"]
+        for value in schema.values():
+            yield from _patterns(value, depth + 1)
+    elif isinstance(schema, list):
+        for value in schema:
+            yield from _patterns(value, depth + 1)
+
+
+def _leaves(value, path="", out=None, depth=0):
+    """(path, scalar) pairs of a JSON value; below MAX_DEPTH levels a container is one leaf `…`."""
     out = [] if out is None else out
-    if isinstance(value, dict):
+    if isinstance(value, (dict, list)) and depth >= MAX_DEPTH:
+        out.append((path or "$", "…"))
+    elif isinstance(value, dict):
         for key in sorted(value):
-            _leaves(value[key], f"{path}.{key}" if path else str(key), out)
+            _leaves(value[key], f"{path}.{key}" if path else str(key), out, depth + 1)
     elif isinstance(value, list):
         for i, item in enumerate(value):
-            _leaves(item, f"{path}[{i}]", out)
+            _leaves(item, f"{path}[{i}]", out, depth + 1)
     else:
         out.append((path or "$", value))
     return out
@@ -489,7 +515,10 @@ class McpProvider:
             return "the tool's input schema is not one this client can check"
         if not isinstance(arguments, dict):
             return "the arguments are an object"
-        errors = jsonschema.validate(arguments, record["schema"])
+        try:
+            errors = jsonschema.validate(arguments, record["schema"])
+        except (ValueError, TypeError, RecursionError, re.error):
+            return "the tool's input schema could not be checked"
         return "; ".join(errors)[:300] if errors else None
 
     def ground(self, intention, how, target, value, percept):

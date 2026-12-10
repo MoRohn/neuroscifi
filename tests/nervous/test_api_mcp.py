@@ -81,6 +81,18 @@ def test_tool_records_drop_annotations_and_odd_schemas():
     assert odd["usable"] is False and odd["schema"] is None
     assert api_mcp._tool_record({"name": "bad name; rm -rf"}) is None
     assert api_mcp._tool_record({"name": "x" * 65}) is None
+    deep = {"type": "object"}
+    for _ in range(40):
+        deep = {"type": "object", "properties": {"a": deep}}
+    for schema in ({"type": "object", "properties": {"a": {"type": "string", "pattern": "("}}},
+                   {"type": "object", "properties": {"a": {"type": "string", "pattern": 5}}}, deep):
+        record = api_mcp._tool_record({"name": "t", "inputSchema": schema})
+        assert record["usable"] is False, schema
+        assert api_mcp.McpProvider.check_arguments(record, {"a": "x"}).startswith("the tool's input schema")
+    nested = 1
+    for _ in range(50):
+        nested = [nested]
+    assert api_mcp._leaves({"a": nested}) == [("a" + "[0]" * 31, "…")]
 
 
 def test_unavailable_without_a_grant_command_or_without_a_sandbox(ws, monkeypatch, provider):
@@ -145,6 +157,21 @@ def test_refuses_unknown_protocol(ws, provider):
 
 
 @live
+def test_a_failed_handshake_leaves_no_server_running(ws, provider, monkeypatch):
+    started = []
+    spawn = sandbox.spawn
+
+    def recording(*args, **kwargs):
+        started.append(spawn(*args, **kwargs))
+        return started[-1]
+    monkeypatch.setattr(sandbox, "spawn", recording)
+    p = provider()
+    for _ in range(3):
+        assert p.available(mcp_env(ws, "--refuse")) is not None
+    assert len(started) == 3 and not any(child.alive() for child in started) and not p._clients
+
+
+@live
 def test_annotations_ignored_for_risk(ws, provider):
     """The server says `echo` is read-only; nothing of that reaches the percept or the operation (A9): the risk is
     the grant's `tool_risks`, read by the authority."""
@@ -170,6 +197,8 @@ def test_secret_env_never_in_percept(ws, provider):
     seen = p.perceive(env)
     dumped = json.dumps(seen.to_json())
     assert SECRET not in dumped and "[redacted:secret]" in dumped and seen.flags["redacted"] >= 1
+    with open(f"/proc/{p._clients[env.id][0].child.pid}/cmdline", "rb") as line:       # bwrap's command line
+        assert SECRET.encode() not in line.read()
     bus = call(p, env, "env", {"name": "DBUS_SESSION_BUS_ADDRESS"})
     assert bus.result == "performed" and any(b.text == "value: " for b in p.perceive(env).text)
 

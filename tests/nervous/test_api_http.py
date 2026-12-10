@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import socket
 import threading
+import time
 
 import pytest
 
@@ -72,6 +73,25 @@ class Handler(BaseHTTPRequestHandler):
             self._redirect("http://inner.example/json")
         elif self.path == "/redirect-loop":
             self._redirect("/redirect-loop")
+        elif self.path == "/drip":                         # one byte at a time, each well inside a socket timeout
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            try:
+                for _ in range(1000):
+                    self.wfile.write(b"d")
+                    self.wfile.flush()
+                    time.sleep(0.2)
+            except OSError:
+                pass
+        elif self.path == "/deep":
+            body = b"[" * 100_000
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/missing":
             self._json(404, {"error": "not here"})
         else:
@@ -221,6 +241,29 @@ def test_oversized_body_cut(server):
     effect = get(p, env, f"http://127.0.0.1:{server}/big")
     assert effect.result == "performed" and effect.facts["truncated"] and effect.facts["bytes"] == api_http.MAX_IN
     assert p.perceive(env).flags["truncated"]
+
+
+def test_a_dripping_server_meets_the_whole_exchange_deadline_and_stop(server, monkeypatch):
+    monkeypatch.setattr(api_http, "TIMEOUT", 1.5)
+    p = api_http.HttpProvider()
+    env = loop_env(server)
+    started = time.monotonic()
+    effect = get(p, env, f"http://127.0.0.1:{server}/drip")
+    assert effect.result == "error" and effect.error == "timeout" and time.monotonic() - started < 4
+    monkeypatch.setattr(api_http, "TIMEOUT", 60.0)
+    started = time.monotonic()
+    operation = Operation("http_get", "api", "discover", "read", 0, (), {"method": "GET",
+                          "url": f"http://127.0.0.1:{server}/drip"})
+    stopped = p.perform(operation, env, stop=lambda: time.monotonic() - started > 0.5)
+    assert stopped.result == "error" and stopped.error == "detached" and time.monotonic() - started < 4
+
+
+def test_deeply_nested_json_is_kept_as_text(server):
+    p = api_http.HttpProvider()
+    env = loop_env(server)
+    assert get(p, env, f"http://127.0.0.1:{server}/deep").result == "performed"
+    seen = p.perceive(env)
+    assert "result" not in seen.facts and seen.text
 
 
 def test_a_cookie_the_server_sets_is_never_kept_or_sent(server):

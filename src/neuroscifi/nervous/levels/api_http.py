@@ -34,6 +34,7 @@ Environment of a service grant with scope `http_host`: `id = "service:<host>"`, 
 from __future__ import annotations
 
 import http.client
+import io
 import ipaddress
 import json
 import socket
@@ -54,6 +55,7 @@ MAX_OUT = 1 << 20
 MAX_IN = 2 << 20
 TIMEOUT = 20.0
 TEXT_BLOCKS = 20
+MAX_DEPTH = 32                              # JSON levels read into field entities
 POLICY = net.NetPolicy()
 
 
@@ -86,6 +88,77 @@ def _connect(ip, port, timeout):
         sock.close()
         raise
     return sock
+
+
+class Stopped(Exception):
+    """The task's stop() asked for the exchange to end."""
+
+
+class _Guarded:
+    """The connection's socket as http.client uses it (sendall, makefile, close): before every send and every receive
+    the timeout is set to what is left of the exchange's deadline and stop() is asked, so a server dripping bytes
+    cannot hold the exchange past TIMEOUT."""
+
+    def __init__(self, sock, deadline: float, stop):
+        self.sock, self.deadline, self.stop = sock, deadline, stop
+        self.readers, self.closed = 0, False
+
+    def _arm(self) -> None:
+        if self.stop is not None and self.stop():
+            raise Stopped()
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("the exchange took too long")
+        self.sock.settimeout(min(left, 0.5) if self.stop is not None else left)
+
+    def sendall(self, data) -> None:
+        view = memoryview(data)
+        while view:
+            self._arm()
+            try:
+                sent = self.sock.send(view)
+            except (TimeoutError, socket.timeout):
+                continue                             # the deadline and stop() are asked again
+            view = view[sent:]
+
+    def recv_into(self, buffer) -> int:
+        while True:
+            self._arm()
+            try:
+                return self.sock.recv_into(buffer)
+            except (TimeoutError, socket.timeout):
+                continue
+
+    def makefile(self, mode="rb", *args, **kwargs):
+        self.readers += 1
+        return io.BufferedReader(_Reader(self))
+
+    def close(self) -> None:
+        """As a socket's own close: the descriptor stays open while a reader made by `makefile` is still open."""
+        self.closed = True
+        if self.readers == 0:
+            self.sock.close()
+
+    def _reader_closed(self) -> None:
+        self.readers -= 1
+        if self.closed and self.readers == 0:
+            self.sock.close()
+
+
+class _Reader(io.RawIOBase):
+    def __init__(self, guarded: _Guarded):
+        self.guarded = guarded
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        return self.guarded.recv_into(buffer)
+
+    def close(self) -> None:
+        if not self.closed:
+            self.guarded._reader_closed()
+        super().close()
 
 
 def redact(url: str) -> str:
@@ -207,7 +280,7 @@ class HttpProvider:
                 raise Refused(f"the host resolves to a refused address ({reason})")
         return answers[0]
 
-    def _open(self, scope, scheme, host, port, deadline):
+    def _open(self, scope, scheme, host, port, deadline, stop=None):
         ip = self._address(scope, host, port)
         left = max(0.1, deadline - time.monotonic())
         raw = (_ctx(self.context, "connector") or _connect)(ip, port, left)
@@ -221,10 +294,12 @@ class HttpProvider:
         else:
             conn = http.client.HTTPConnection(host, port, timeout=left)
             conn.sock = raw
+        conn.sock = _Guarded(conn.sock, deadline, stop)
         return conn
 
-    def exchange(self, env, method: str, url: str, body: bytes | None) -> dict:
-        """One request with its redirects (module docstring); Refused for a URL or address not allowed."""
+    def exchange(self, env, method: str, url: str, body: bytes | None, stop=None) -> dict:
+        """One request with its redirects (module docstring); Refused for a URL or address not allowed, TimeoutError
+        past TIMEOUT, Stopped when `stop()` turns true (asked at least every half second)."""
         scope = self._scope(env)
         deadline = time.monotonic() + TIMEOUT
         redirects = []
@@ -232,7 +307,7 @@ class HttpProvider:
             scheme, host, port, path = check(url, scope)
             if redirects and redirects[-1][0] == "https" and scheme == "http":
                 raise Refused("a redirect from https to http")
-            conn = self._open(scope, scheme, host, port, deadline)
+            conn = self._open(scope, scheme, host, port, deadline, stop)
             try:
                 headers = {"Accept": "application/json, text/plain;q=0.5", "Accept-Encoding": "identity",
                            "User-Agent": POLICY.user_agent}
@@ -250,9 +325,7 @@ class HttpProvider:
                     continue
                 chunks, size, truncated = [], 0, False
                 while True:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError("the exchange took too long")
-                    chunk = response.read(min(65536, MAX_IN + 1 - size))
+                    chunk = response.read1(min(65536, MAX_IN + 1 - size))
                     if not chunk:
                         break
                     chunks.append(chunk)
@@ -358,9 +431,11 @@ class HttpProvider:
             if body is None:
                 return Effect("not_performed", None, 0, {"refused": "a write sends a JSON body of at most 1 MiB"})
         try:
-            got = self.exchange(env, METHODS[op.kind], op.args.get("url"), body)
+            got = self.exchange(env, METHODS[op.kind], op.args.get("url"), body, stop=stop)
         except Refused as refusal:
             return Effect("not_performed", None, self._ms(started), {"refused": str(refusal)})
+        except Stopped:
+            return Effect("error", "detached", self._ms(started))
         except (TimeoutError, socket.timeout):
             return Effect("error", "timeout", self._ms(started))
         except (OSError, http.client.HTTPException) as error:
@@ -369,7 +444,7 @@ class HttpProvider:
         if "json" in got["type"] and not got["truncated"]:
             try:
                 parsed = json.loads(got["body"].decode("utf-8"))
-            except (UnicodeDecodeError, ValueError):
+            except (ValueError, RecursionError):                # UnicodeDecodeError is a ValueError
                 parsed = None
         self._last[env.id] = {"method": METHODS[op.kind], "url": got["url"], "status": got["status"],
                               "json": parsed, "truncated": got["truncated"],
@@ -401,14 +476,17 @@ def _json_body(text) -> bytes | None:
     return data
 
 
-def _leaves(value, path="", out=None):
+def _leaves(value, path="", out=None, depth=0):
+    """(path, scalar) pairs of a JSON value; below MAX_DEPTH levels a container is one leaf `…`."""
     out = [] if out is None else out
-    if isinstance(value, dict):
+    if isinstance(value, (dict, list)) and depth >= MAX_DEPTH:
+        out.append((path or "$", "…"))
+    elif isinstance(value, dict):
         for key in sorted(value):
-            _leaves(value[key], f"{path}.{key}" if path else str(key), out)
+            _leaves(value[key], f"{path}.{key}" if path else str(key), out, depth + 1)
     elif isinstance(value, list):
         for i, item in enumerate(value):
-            _leaves(item, f"{path}[{i}]", out)
+            _leaves(item, f"{path}[{i}]", out, depth + 1)
     else:
         out.append((path or "$", value))
     return out
