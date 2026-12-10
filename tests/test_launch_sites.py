@@ -248,6 +248,19 @@ SITES = {
         (1, "owner", "stops that run's own container by its name, past its time limit or when interrupted"),
     ("neuroscifi.learning.candidate:test", "process"):
         (1, "request", "the candidate's fresh-process practice test, inside the night's learning step"),
+    ("neuroscifi.nervous.levels.sandbox:_start", "process"):
+        (1, "request", "one bwrap sandbox for one operation of an action task (a command, or the task's MCP server, "
+                       "closed at task end), or the once-per-process probe; killed with its whole process group at "
+                       "its wall clock, output cap or the task's stop"),
+    ("neuroscifi.nervous.levels.sandbox:_knows_disable_userns", "process"):
+        (1, "request", "`bwrap --help`, once per process, to learn whether this bwrap knows --disable-userns"),
+    ("neuroscifi.nervous.levels.sandbox:collect", "loop"):
+        (1, "request", "reads one sandboxed command's output with select, bounded by its wall clock and output cap"),
+    ("neuroscifi.nervous.levels.api_mcp:Client._send", "loop"):
+        (1, "request", "writes one request to a sandboxed MCP server with select, bounded by the request's deadline"),
+    ("neuroscifi.nervous.levels.api_mcp:Client._read", "loop"):
+        (1, "request", "reads one answer of a sandboxed MCP server with select, bounded by the request's deadline and "
+                       "the line cap"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.sleep.cli:_commands", "process"):
