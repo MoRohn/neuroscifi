@@ -1,8 +1,8 @@
 """The kill switch, `nsf nervous stop` (NERVOUS SPEC 6.6), as far as schema 29 goes. Step 1 (settings `halted`) is
 complete. Step 2 acts on `web_tasks` rows with `mode = 'act'`, which exist from migration 30 (lane N6), and step 3
-on `nervous_requests`, which exists from migration 32 (lane N13): each is tested here on a file without its table
-(nothing to act on, said as such) and on a file where a stand-in of the table exists: `web_tasks` with migration 30's
-words added to its CHECKs, and a minimal `nervous_requests(id, state)`. The loop's own stop between operations
+on `nervous_requests`, which exists from migration 32 (lane N13): step 2 is tested here on a file without its words
+(nothing to act on) and on a stand-in `web_tasks` with migration 30's words added to its CHECKs, step 3 on the real
+table of migration 32. The loop's own stop between operations
 (`test_loop_stops_before_next_operation`) belongs to the runner of wave W2 and is not here."""
 from contextlib import closing
 import sqlite3
@@ -56,8 +56,8 @@ def test_stop_sets_halted_and_nothing_is_allowed_until_resume(db, tmp_path):
     op = Op(targets=(path(work / "a"),), value_source="text", value_ref="x")
     assert decide(db, op, Env()).allowed
     out = nervous_cli.stop(db, T0 + 1)
-    assert out == {"halted": True, "tasks_cancelled": 0, "tasks_asked": 0, "requests_revoked": None,
-                   "grants_revoked": 0}                                    # (schema 30 holds action tasks: none here)
+    assert out == {"halted": True, "tasks_cancelled": 0, "tasks_asked": 0, "requests_revoked": 0,
+                   "grants_revoked": 0}                     # (schema 30 holds action tasks, 32 requests: none here)
     loaded = config.load(db)
     assert loaded.config.halted and loaded.set_by == "owner_cli" and loaded.inert
     assert decide(db, op, Env()).reason == "halted"
@@ -95,13 +95,20 @@ def test_stop_cancels_queued_and_running_and_revokes_leases(tmp_path):
 
 
 def test_stop_revokes_open_delegations_when_the_table_exists(db):
+    from test_nervous_schema_32 import enrolled, request_row
+    enrolled(db)
+    ids = {state: "nq_" + c * 32 for state, c in zip(("sent", "accepted", "done", "failed"), "1234")}
     with store.write(db):
-        db.execute("CREATE TABLE nervous_requests(id TEXT PRIMARY KEY, state TEXT NOT NULL)")
-        db.executemany("INSERT INTO nervous_requests VALUES(?, ?)",
-                       [("r1", "sent"), ("r2", "accepted"), ("r3", "done"), ("r4", "failed")])
-    assert nervous_cli.stop(db, T0)["requests_revoked"] == 2
-    assert dict(db.execute("SELECT id, state FROM nervous_requests")) == {"r1": "revoked", "r2": "revoked",
-                                                                          "r3": "done", "r4": "failed"}
+        for state, rid in ids.items():
+            db.execute(*request_row(rid, task_id=None, episode_id=None, n=None))
+            if state != "sent":
+                db.execute("UPDATE nervous_requests SET state='accepted', lease_holder='d', lease_expires_at=? "
+                           "WHERE id=?", (T0 + 60, rid))
+            if state in ("done", "failed"):
+                db.execute("UPDATE nervous_requests SET state=?, result='{}' WHERE id=?", (state, rid))
+    assert nervous_cli.stop(db, T0 + 3)["requests_revoked"] == 2
+    assert dict(db.execute("SELECT id, state FROM nervous_requests")) == {
+        ids["sent"]: "revoked", ids["accepted"]: "revoked", ids["done"]: "done", ids["failed"]: "failed"}
 
 
 def test_stop_revoke_revokes_every_grant_as_the_kill_switch(db, tmp_path):
@@ -118,8 +125,8 @@ def test_the_stop_command_says_what_it_did(tmp_path, capsys):
     _, where = individual(tmp_path, "s.sqlite")
     assert cli.main(["nervous", "stop", "--db", str(where)]) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[0] == ("Stopped: 0 queued or running actions cancelled, no delegation can exist in this "
-                       "version yet, 0 grants revoked.")                    # (schema 30 holds action tasks)
+    assert said[0] == ("Stopped: 0 queued or running actions cancelled, 0 delegations revoked, 0 grants "
+                       "revoked.")                       # (schema 30 holds action tasks, 32 delegations)
     assert said[1] == ("Stopped: nothing acts until `nsf nervous resume`; your Neuro agent does nothing in your "
                        "environments meanwhile.")
     assert cli.main(["nervous", "resume", "--db", str(where)]) == 0

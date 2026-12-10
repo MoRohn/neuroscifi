@@ -8,6 +8,15 @@ can never be replayed as another:
                        timestamp (integer s) / nonce
   Spark response       NSF-RES-1 / status / path / the request's nonce / SHA-256 hex of the body bytes
 
+The device mesh (NERVOUS SPEC 15.1) adds six forms with their own tags; the three above are unchanged:
+
+  device enrolment     NSF-INST-ENROL-1 / challenge / home key fingerprint / device key fingerprint / expires (int)
+  device request       NSF-ACT-REQ-1 / device digest / method / path / SHA-256 hex of the body / timestamp / nonce
+  home response        NSF-ACT-RES-1 / status / path / the request's nonce / SHA-256 hex of the body
+  grant copy           NSF-GRANT-1 / grant id / device digest / SHA-256 hex of the canonical grant JSON
+  skill copy           NSF-SKILL-1 / lineage / version / state / body digest
+  halt                 NSF-HALT-1 / device digest / timestamp (int)
+
 A request signature names the pairing family and the node it was made for (nodes.family_tag, nodes.node_id, as in the
 challenge), so it verifies for that device row only: the same key enrolled on another row (a re-paired browser)
 cannot replay it there. NSF-REQ-1 lacked both and is no longer accepted; a node's key is unchanged, so Pocket simply
@@ -91,6 +100,31 @@ def canonical_request(family: str, node: str, method: str, path: str, body: byte
 
 def canonical_response(status: int, path: str, nonce: str, body: bytes) -> bytes:
     return _join("NSF-RES-1", int(status), path, nonce or "", sha256_hex(body))
+
+
+def canonical_install_challenge(challenge: str, home_fingerprint: str, device_fingerprint: str,
+                                expires: int) -> bytes:
+    return _join("NSF-INST-ENROL-1", challenge, home_fingerprint, device_fingerprint, int(expires))
+
+
+def canonical_act_request(device: str, method: str, path: str, body: bytes, timestamp: int, nonce: str) -> bytes:
+    return _join("NSF-ACT-REQ-1", device, method.upper(), path, sha256_hex(body), int(timestamp), nonce)
+
+
+def canonical_act_response(status: int, path: str, nonce: str, body: bytes) -> bytes:
+    return _join("NSF-ACT-RES-1", int(status), path, nonce or "", sha256_hex(body))
+
+
+def canonical_grant_copy(grant_id: str, device: str, grant_json: bytes) -> bytes:
+    return _join("NSF-GRANT-1", grant_id, device, sha256_hex(grant_json))
+
+
+def canonical_skill_copy(lineage: str, version: int, state: str, body_digest: str) -> bytes:
+    return _join("NSF-SKILL-1", lineage, int(version), state, body_digest)
+
+
+def canonical_halt(device: str, timestamp: int) -> bytes:
+    return _join("NSF-HALT-1", device, int(timestamp))
 
 
 def fingerprint(alg: str, public_key: bytes) -> str:

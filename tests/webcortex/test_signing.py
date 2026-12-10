@@ -42,6 +42,47 @@ def test_canonical_forms_are_exact_bytes():
                 signing.canonical_response(200, "p", "n", b"")[:9]}) == 3
 
 
+def _every_form(field="x", n=1, body=b"{}"):
+    """One message of each of the nine canonical forms, built from the same field values."""
+    return {
+        "challenge": signing.canonical_challenge(field, field, field, n),
+        "request": signing.canonical_request(field, field, "POST", field, body, n, field),
+        "response": signing.canonical_response(200, field, field, body),
+        "install_challenge": signing.canonical_install_challenge(field, field, field, n),
+        "act_request": signing.canonical_act_request(field, "POST", field, body, n, field),
+        "act_response": signing.canonical_act_response(200, field, field, body),
+        "grant_copy": signing.canonical_grant_copy(field, field, body),
+        "skill_copy": signing.canonical_skill_copy(field, n, field, field),
+        "halt": signing.canonical_halt(field, n),
+    }
+
+
+def test_new_labels_are_distinct_from_existing():
+    """NERVOUS SPEC 15.1: the mesh's six forms are exact bytes with their own tags; no canonical message of one form
+    is a message of another (the first line, the tag, differs; NSF-KEY-1 is the fingerprint's), and the three forms
+    Pocket signs are unchanged (test_canonical_forms_are_exact_bytes)."""
+    body = b'{"n":1}'
+    digest = signing.sha256_hex(body).encode()
+    assert signing.canonical_install_challenge("c" * 22, "AAAA", "BBBB", 1700000600.7) == (
+        b"NSF-INST-ENROL-1\n" + b"c" * 22 + b"\nAAAA\nBBBB\n1700000600")
+    assert signing.canonical_act_request("0123456789abcdef", "post", "/mesh/next", body, 1700000000, "n" * 16) == (
+        b"NSF-ACT-REQ-1\n0123456789abcdef\nPOST\n/mesh/next\n" + digest + b"\n1700000000\n" + b"n" * 16)
+    assert signing.canonical_act_response(401, "/mesh/next", "n" * 16, body) == (
+        b"NSF-ACT-RES-1\n401\n/mesh/next\n" + b"n" * 16 + b"\n" + digest)
+    assert signing.canonical_grant_copy("ng_x", "0123456789abcdef", body) == (
+        b"NSF-GRANT-1\nng_x\n0123456789abcdef\n" + digest)
+    assert signing.canonical_skill_copy("0123456789abcdef", 3, "active", "d" * 64) == (
+        b"NSF-SKILL-1\n0123456789abcdef\n3\nactive\n" + b"d" * 64)
+    assert signing.canonical_halt("0123456789abcdef", 1700000000.9) == b"NSF-HALT-1\n0123456789abcdef\n1700000000"
+    for values in [{}, {"field": "NSF-ACT-REQ-1"}, {"field": "NSF-REQ-2", "n": 0}, {"body": b""}]:
+        forms = _every_form(**values)
+        tags = {name: message.split(b"\n", 1)[0] for name, message in forms.items()}
+        assert len(set(tags.values())) == len(forms) == 9 and b"NSF-KEY-1" not in tags.values()
+        assert len(set(forms.values())) == 9
+    with pytest.raises(ValueError):
+        signing.canonical_act_request("d", "POST", "/mesh/next\n200", body, 1, "n" * 16)
+
+
 def test_base64url_is_strict_and_canonical():
     assert signing.unb64(signing.b64(b"\x00\xff" * 5)) == b"\x00\xff" * 5
     for bad in ("", "a+b/", "abc=", "AB", 5, "x" * 200):

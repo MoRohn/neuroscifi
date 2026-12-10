@@ -40,9 +40,9 @@ def test_two_applications_with_the_same_controls_share_a_class():
 def test_environment_fields():
     env = en.Environment("files", "files:ng_1", "home", "ng_1", "/work", {"trash": 1})
     assert hash(env) == hash(en.Environment("files", "files:ng_1", "home", "ng_1", "/work", {"other": 2}))
-    en.Environment("web", "web:ng_1", "a" * 64, "ng_1")
+    en.Environment("web", "web:ng_1", "a" * 16, "ng_1")                  # a device digest (16 hex, N13)
     for args in (("moon", "x", "home", "g"), ("web", "", "home", "g"), ("web", "x", "phone", "g"),
-                 ("files", "x", "home", "g"), ("terminal", "x", "home", "g", "relative/dir")):
+                 ("web", "x", "a" * 64, "g"), ("files", "x", "home", "g"), ("terminal", "x", "home", "g", "relative/dir")):
         with pytest.raises(ValueError):
             en.Environment(*args)
 

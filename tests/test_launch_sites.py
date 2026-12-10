@@ -274,6 +274,17 @@ SITES = {
     ("neuroscifi.nervous.levels.api_mcp:Client._read", "loop"):
         (1, "request", "reads one answer of a sandboxed MCP server with select, bounded by the request's deadline and "
                        "the line cap"),
+    # NERVOUS N13, the device mesh: nothing of it starts without an owner's command (D-N9: never by `nsf start`)
+    ("neuroscifi.nervous.mesh.home:serve", "server"):
+        (1, "owner", "`nsf nervous mesh serve`: the optional home listener on 127.0.0.1, in the foreground"),
+    ("neuroscifi.nervous.mesh.home:Home._next", "loop"):
+        (1, "request", "one device's long poll for a delegated request, bounded by its wait (at most 25 s)"),
+    ("neuroscifi.nervous.mesh.embody:Embodiment.run", "loop"):
+        (2, "owner", "`nsf nervous mesh embody` on a device: pulls until Ctrl+C, and its bounded pause when the "
+                     "home is out of reach"),
+    ("neuroscifi.nervous.mesh.delegate:RemoteProvider._wait", "loop"):
+        (1, "request", "one delegated operation of an action task waits for the device's result, bounded by PATIENCE "
+                       "and the request's lease"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.sleep.cli:_commands", "process"):

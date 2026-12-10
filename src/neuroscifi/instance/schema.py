@@ -2472,6 +2472,153 @@ _MIGRATION_NERVOUS_W3 = """
     """ + _lonce("nervous_policies", ("measured_after", "settled_at"), "a policy's settlement") + """;
     """ + _sleep_never_replaced("nervous_policies", ("id",), "a policy")
 
+# NERVOUS wave W5 (SPEC 4.5 with AMENDMENTS B1-B4, F2): the devices that may embody the agent (one Neuro, several
+# points of embodiment), the operations the home delegates to them, and the nonces of their signed messages.
+# nervous/record.py writes the three (its N13 tail); the words are nervous/vocab.py's and webcortex/signing.py's,
+# written out here (tests/nervous/test_nervous_schema_32.py::test_sql_mirrors_python). Empty until a device asks to
+# be enrolled and the owner approves it at home (`nsf nervous approve FINGERPRINT`).
+NERVOUS_W5_TABLES = ("nervous_devices", "nervous_requests", "nervous_nonces")
+NERVOUS_TABLES = NERVOUS_TABLES + NERVOUS_W5_TABLES
+NERVOUS_DEVICE_ROLES = ("home", "embodiment")                                              # vocab.DEVICE_ROLES
+NERVOUS_DEVICE_STATES = ("pending", "enrolled", "revoked")                                  # vocab.DEVICE_STATES
+NERVOUS_DEVICE_TRANSITIONS = (("pending", "enrolled"), ("pending", "revoked"),
+                              ("enrolled", "revoked"))                                      # vocab.DEVICE_TRANSITIONS
+NERVOUS_REQUEST_KINDS = ("perceive", "perform", "verify_read", "reflex", "halt")           # vocab.REQUEST_KINDS
+NERVOUS_REQUEST_STATES = ("sent", "accepted", "done", "failed", "expired", "revoked")      # vocab.REQUEST_STATES
+NERVOUS_REQUEST_TRANSITIONS = (("sent", "accepted"), ("sent", "expired"), ("sent", "revoked"),
+                               ("accepted", "done"), ("accepted", "failed"), ("accepted", "expired"),
+                               ("accepted", "revoked"))                                     # vocab.REQUEST_TRANSITIONS
+NERVOUS_KEY_ALGORITHMS = ("Ed25519", "ECDSA-P256")                                         # signing.ALGORITHMS
+_NERVOUS_ADVERT_MAX = 8192          # bytes of a device's capability advert (SPEC 4.5)
+_NERVOUS_VECTOR_MAX = 8192          # bytes of a device's skill vector (lineage -> version)
+_NERVOUS_REQUEST_MAX = 16384        # bytes of a delegated request's body (SPEC 4.5, 15.3)
+_NERVOUS_RESULT_MAX = 65536         # bytes of a delegated request's result (SPEC 4.5, 15.3)
+_NFINGERPRINT = "-".join(["[0-9A-F][0-9A-F][0-9A-F][0-9A-F]"] * 8)      # signing.fingerprint: eight groups of four
+_NDEVICE_FIXED = ("id", "label", "role", "alg", "public_key", "key_fingerprint", "created_at")
+_NREQUEST_FIXED = ("id", "task_id", "episode_id", "n", "device", "kind", "idem", "risk", "body_digest", "body",
+                   "created_at")
+# The requests that still wait on a device (a revocation or the stop switch moves them to `revoked`).
+_NOPEN_REQUESTS = "('sent','accepted')"
+
+_MIGRATION_NERVOUS_W5 = """
+    -- The devices (SPEC 4.5, 15.2): one row per device key that asked to embody the agent. A device asks (`pending`);
+    -- only the owner, at home, approves it (`enrolled`) or revokes it (`revoked`, final: a revoked key never enrols
+    -- again, its row stays). `id` is nodes.device_digest of the key's fingerprint (16 hex, as nervous_grants.device).
+    -- `counter`: the highest message counter accepted from the device (replay protection); it never goes down.
+    CREATE TABLE IF NOT EXISTS nervous_devices(
+      id TEXT PRIMARY KEY CHECK(""" + _digest4("id") + """),
+      label TEXT NOT NULL CHECK(""" + _txt("label") + """ AND length(label) BETWEEN 1 AND 40),
+      role TEXT NOT NULL CHECK(""" + _lcheck_words("role", NERVOUS_DEVICE_ROLES) + """ AND role = 'embodiment'),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", NERVOUS_DEVICE_STATES) + """),
+      alg TEXT NOT NULL CHECK(""" + _lcheck_words("alg", NERVOUS_KEY_ALGORITHMS) + """),
+      public_key BLOB NOT NULL CHECK(typeof(public_key) = 'blob'
+        AND length(public_key) = CASE alg WHEN 'Ed25519' THEN 32 ELSE 65 END),
+      key_fingerprint TEXT NOT NULL CHECK(""" + _txt("key_fingerprint") + """ AND length(key_fingerprint) = 39
+        AND key_fingerprint GLOB '""" + _NFINGERPRINT + """'),
+      advert TEXT CHECK(advert IS NULL OR (""" + _njson("advert", _NERVOUS_ADVERT_MAX, "object") + """)),
+      advert_at REAL CHECK(advert_at IS NULL OR (""" + _instant("advert_at") + """)),
+      skill_vector TEXT NOT NULL DEFAULT '{}' CHECK(""" + _njson("skill_vector", _NERVOUS_VECTOR_MAX, "object") + """),
+      counter INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("counter") + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      enrolled_at REAL CHECK(enrolled_at IS NULL OR (""" + _instant("enrolled_at") + """
+        AND enrolled_at >= created_at)),
+      last_seen REAL CHECK(last_seen IS NULL OR (""" + _instant("last_seen") + """)),
+      revoked_at REAL CHECK(revoked_at IS NULL OR (""" + _instant("revoked_at") + """ AND revoked_at >= created_at)),
+      CHECK((advert IS NULL) = (advert_at IS NULL)),
+      CHECK(state <> 'pending' OR enrolled_at IS NULL),
+      CHECK(state <> 'enrolled' OR enrolled_at IS NOT NULL),
+      CHECK((state = 'revoked') = (revoked_at IS NOT NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS nervous_devices_key ON nervous_devices(key_fingerprint);
+    CREATE UNIQUE INDEX IF NOT EXISTS nervous_devices_label ON nervous_devices(label) WHERE state <> 'revoked';
+    """ + _ltransition("nervous_devices", "state", NERVOUS_DEVICE_TRANSITIONS, "a device") + """;
+    """ + _lfixed("nervous_devices", _NDEVICE_FIXED, "a device's key and label") + """;
+    """ + _lonce("nervous_devices", ("enrolled_at", "revoked_at"), "a device's enrolment and revocation") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_devices_counter_rises BEFORE UPDATE OF counter ON nervous_devices
+      WHEN NEW.counter < OLD.counter
+      """ + _lrefuse("a device's message counter never goes down") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_devices_revoked_stays BEFORE UPDATE ON nervous_devices
+      WHEN OLD.state = 'revoked' AND (NEW.advert IS NOT OLD.advert OR NEW.skill_vector IS NOT OLD.skill_vector
+        OR NEW.counter IS NOT OLD.counter)
+      """ + _lrefuse("a revoked device changes no more") + """;
+    """ + _sleep_never_replaced("nervous_devices", ("id",), "a device") + """
+    -- The operations the home delegated (SPEC 15.5): one row per attempt (`idem` = "<id>:<attempt>"), its body (the
+    -- operation, redacted, secrets by name only), the lease of the device that claimed it, and its result (digests
+    -- and the redacted percept summary). A request moves only along vocab.REQUEST_TRANSITIONS and names an enrolled
+    -- device when it is written. At most once (AMENDMENTS D3 across devices): a step's perform or reflex is sent
+    -- again only when it looks (risk `observe`); anything that changes is never re-sent.
+    CREATE TABLE IF NOT EXISTS nervous_requests(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["request"]) + """),
+      task_id TEXT CHECK(task_id IS NULL OR (""" + _txt("task_id") + """ AND length(task_id) = 36
+        AND task_id GLOB '""" + _NERVOUS_UUID + """')),
+      episode_id TEXT CHECK(episode_id IS NULL OR (""" + _id4("episode_id", NERVOUS_ID_PREFIXES["episode"]) + """)),
+      n INTEGER CHECK(n IS NULL OR (typeof(n) = 'integer' AND n >= 1)),
+      device TEXT NOT NULL CHECK(""" + _digest4("device") + """),
+      kind TEXT NOT NULL CHECK(""" + _lcheck_words("kind", NERVOUS_REQUEST_KINDS) + """),
+      idem TEXT NOT NULL UNIQUE CHECK(""" + _txt("idem") + """ AND length(idem) BETWEEN 37 AND 41
+        AND idem GLOB id || ':[1-9]*' AND substr(idem, 37) NOT GLOB '*[^0-9]*'),
+      risk TEXT NOT NULL CHECK(""" + _lcheck_words("risk", NERVOUS_RISK_CLASSES) + """),
+      body_digest TEXT NOT NULL CHECK(""" + _digest64("body_digest") + """),
+      body TEXT NOT NULL CHECK(""" + _njson("body", _NERVOUS_REQUEST_MAX, "object") + """),
+      lease_holder TEXT CHECK(lease_holder IS NULL OR (""" + _txt("lease_holder") + """
+        AND length(lease_holder) BETWEEN 1 AND 64)),
+      lease_expires_at REAL CHECK(lease_expires_at IS NULL OR (""" + _instant("lease_expires_at") + """)),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", NERVOUS_REQUEST_STATES) + """),
+      result TEXT CHECK(result IS NULL OR (""" + _njson("result", _NERVOUS_RESULT_MAX, "object") + """)),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at),
+      CHECK((episode_id IS NULL) = (n IS NULL)),
+      CHECK((result IS NOT NULL) = (state IN ('done','failed'))),
+      CHECK(state <> 'accepted' OR (lease_holder IS NOT NULL AND lease_expires_at IS NOT NULL)));
+    CREATE INDEX IF NOT EXISTS nervous_requests_device ON nervous_requests(device, state);
+    CREATE INDEX IF NOT EXISTS nervous_requests_task ON nervous_requests(task_id) WHERE task_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS nervous_requests_step ON nervous_requests(episode_id, n) WHERE episode_id IS NOT NULL;
+    CREATE TRIGGER IF NOT EXISTS nervous_requests_name_an_enrolled_device BEFORE INSERT ON nervous_requests
+      WHEN NOT EXISTS (SELECT 1 FROM nervous_devices WHERE id = NEW.device AND state = 'enrolled')
+      """ + _lrefuse("a request is sent to an enrolled device only") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_requests_at_most_once BEFORE INSERT ON nervous_requests
+      WHEN NEW.episode_id IS NOT NULL AND NEW.risk <> 'observe' AND EXISTS (SELECT 1 FROM nervous_requests
+        WHERE episode_id = NEW.episode_id AND n = NEW.n AND kind = NEW.kind)
+      """ + _lrefuse("an operation that changes something is never sent twice") + """;
+    """ + _ltransition("nervous_requests", "state", NERVOUS_REQUEST_TRANSITIONS, "a request") + """;
+    """ + _lfixed("nervous_requests", _NREQUEST_FIXED, "a request") + """;
+    """ + _lonce("nervous_requests", ("result",), "a request's result") + """;
+    """ + _sleep_never_replaced("nervous_requests", ("id",), "a request") + """
+    -- A request and its references go together; a forgotten action task takes its requests (governance deletes the
+    -- task row, live and in a replayed copy).
+    CREATE TRIGGER IF NOT EXISTS nervous_requests_cascade AFTER DELETE ON nervous_requests BEGIN
+      DELETE FROM nervous_refs WHERE owner_kind = 'request' AND owner_id = OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS nervous_requests_follow_task AFTER DELETE ON web_tasks WHEN OLD.mode = 'act' BEGIN
+      DELETE FROM nervous_requests WHERE task_id = OLD.id; END;
+    -- A revoked device: its grants are revoked (by the owner, who alone revokes a device) and its open requests too,
+    -- in the same statement, so nothing it was allowed outlives it (SPEC 15.8).
+    CREATE TRIGGER IF NOT EXISTS nervous_devices_revoke_grants AFTER UPDATE OF state ON nervous_devices
+      WHEN NEW.state = 'revoked' AND OLD.state <> 'revoked' BEGIN
+      UPDATE nervous_grants SET revoked_at = max(NEW.revoked_at, created_at), revoked_by = 'owner_cli'
+        WHERE device = NEW.id AND revoked_at IS NULL;
+      UPDATE nervous_requests SET state = 'revoked', lease_holder = NULL, lease_expires_at = NULL,
+        updated_at = max(updated_at, NEW.revoked_at) WHERE device = NEW.id AND state IN """ + _NOPEN_REQUESTS + """;
+      END;
+    -- The nonces seen in signed messages (SPEC 15.3), kept while a message could still be fresh: device `home` holds
+    -- the owner's one-time enrolment challenges (`nsf nervous mesh invite`), a device digest the nonces it used.
+    CREATE TABLE IF NOT EXISTS nervous_nonces(
+      device TEXT NOT NULL CHECK(""" + _ndevice("device") + """),
+      nonce TEXT NOT NULL CHECK(""" + _txt("nonce") + """ AND length(nonce) BETWEEN 16 AND 64
+        AND nonce NOT GLOB '*[^A-Za-z0-9_-]*'),
+      seen_at REAL NOT NULL CHECK(""" + _instant("seen_at") + """),
+      PRIMARY KEY(device, nonce));
+    CREATE INDEX IF NOT EXISTS nervous_nonces_seen ON nervous_nonces(seen_at);
+    """ + _lfixed("nervous_nonces", ("device", "nonce", "seen_at"), "a nonce") + """;
+    """ + _sleep_never_replaced("nervous_nonces", ("device", "nonce"), "a nonce") + """
+    -- AMENDMENTS F2: an episode a device performed is never a skill's source (induction at home leaves it out), and a
+    -- skill whose origin is a device is made active by the owner only, whatever the promotion policy says.
+    CREATE TRIGGER IF NOT EXISTS nervous_refs_no_device_source BEFORE INSERT ON nervous_refs
+      WHEN NEW.owner_kind = 'skill' AND NEW.kind = 'episode' AND EXISTS (SELECT 1 FROM nervous_episodes
+        WHERE id = NEW.ref AND device <> 'home')
+      """ + _lrefuse("an episode performed on a device is not a source of a skill") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_device_origin_by_owner BEFORE UPDATE OF state ON nervous_skills
+      WHEN NEW.state = 'active' AND OLD.state = 'eligible' AND NEW.reason <> 'owner' AND OLD.origin_device <> 'home'
+      """ + _lrefuse("a skill from a device is made active by the owner only") + ";"
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3536,6 +3683,8 @@ MIGRATIONS = [
     _MIGRATION_NERVOUS_W2,
     # ---- version 31 (NERVOUS W3, SPEC 4.4: skills, trials, policies) ----------------------------------------------
     _MIGRATION_NERVOUS_W3,
+    # ---- version 32 (NERVOUS W5, SPEC 4.5: devices, delegated requests, nonces) ----------------------------------
+    _MIGRATION_NERVOUS_W5,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

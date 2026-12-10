@@ -217,6 +217,12 @@ def registry(factories=None) -> dict:
 
 def availability(env: Environment, *, context=None, factories=None) -> list:
     """[(provider, reason or None)] for every provider registered for `env.kind`, in LEVELS order."""
+    # --- N13 (SPEC 15.5): a place on an enrolled device is served at home by the mesh's remote provider, which
+    # delegates each operation to the device; the device runs its own providers (it passes `factories`).
+    if factories is None and env.device != "home":
+        from ..mesh import delegate as _delegate
+        return _delegate.availability(env, context=context)
+    # --- end N13
     table = registry(factories)
     out = []
     for level in LEVELS:

@@ -1246,6 +1246,8 @@ def _replay(copy, forgets, now):
     learning_removed = _learning_record().replay(copy, forgets.get("learning") if forgets else None, now)
     # And the nervous grants and usage (schema 29): the live file's rows verbatim (AMENDMENTS B4).
     nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
+    # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
+    nervous_carried.update(_nervous_record().empty_mesh(copy))
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")

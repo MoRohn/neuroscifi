@@ -81,7 +81,8 @@ def test_migration_31_is_a_named_constant_after_30():
     for table in schema.NERVOUS_W3_TABLES:
         assert f"CREATE TABLE IF NOT EXISTS {table}(" in schema._MIGRATION_NERVOUS_W3
         assert all(f"{table}(" not in m for m in schema.MIGRATIONS[:at])
-    assert schema.NERVOUS_TABLES == schema.NERVOUS_W1_TABLES + schema.NERVOUS_W2_TABLES + schema.NERVOUS_W3_TABLES
+    assert schema.NERVOUS_TABLES[:10] == (schema.NERVOUS_W1_TABLES + schema.NERVOUS_W2_TABLES
+                                          + schema.NERVOUS_W3_TABLES)                      # (then 32's)
 
 
 def test_sql_mirrors_python():
@@ -135,14 +136,14 @@ def test_a_populated_30_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 31
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert taken == [30] and len(checkpoints.listing(db)) == 1             # B3: one safety copy, at 30
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.NERVOUS_W3_TABLES)
+    assert set(after) - set(before) == set(schema.NERVOUS_W3_TABLES + schema.NERVOUS_W5_TABLES)   # (and 32's)
     assert all(after[t] == [] for t in schema.NERVOUS_W3_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["nervous_episodes"]
@@ -153,7 +154,8 @@ def test_a_populated_30_file_migrates_with_one_safety_copy_and_keeps_every_row(t
 def test_the_trigger_names_are_the_helpers(db):
     names = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name IN "
                                       "('nervous_skills','nervous_trials','nervous_policies') "
-                                      "OR name = 'nervous_skills_lose_source')")}
+                                      "OR name = 'nervous_skills_lose_source') AND name <> "
+                                      "'nervous_skills_device_origin_by_owner'")}   # (32's: test_nervous_schema_32)
     assert names == {
         "nervous_skills_bounded_json", "nervous_skills_evidence_figures", "nervous_skills_moves",
         "nervous_skills_fixed", "nervous_skills_body_only_cleared", "nervous_skills_counts_never_decrease",
