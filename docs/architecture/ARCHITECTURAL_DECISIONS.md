@@ -10072,3 +10072,396 @@ comparisons can show.
 ## Rollback
 
 Not applicable: measurement only. A changed design is a new version of the registration, not an edit.
+
+# ADR-125 The nervous system acts only through one authority function, and is inert without an owner's grant. H (the authority's contract)
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. NERVOUS directive of 2026-12-10,
+SPEC sections 5 and 6, AMENDMENTS A6. Recorded by lane N16 from the code.
+
+## Context
+
+The directive asks for a Neuro agent that acts on web pages, files, terminals, services, desktops and phones. Every
+one of those can change or send things the owner cares about. A model's proposal, a page's text or a file's content
+must never be able to widen what is allowed, and an owner who never asks for actions must see no change at all.
+
+## Decision
+
+1. Every operation, the first look of a task included, is decided by `nervous.authority.decide(db, ctx, op, env,
+   now)`, and by nothing else. It returns the first refusal of `vocab.REFUSALS` (22, fixed order, from `halted` to
+   `secret_not_granted`) or allows the operation under ONE grant: the least privileged that survives every check
+   (lowest risk, then no network, then no live session, then the lowest id). That grant alone is charged and used;
+   two grants never combine. `Loop.recheck` decides again on the current grants immediately before `perform`.
+2. Grants are written only by `nervous.grants.grant`, whose callers are the owner's `nsf nervous grant` and `nsf
+   setup` (`vocab.GRANT_WRITERS`); never by the model, the console, Pocket, voice or MCP. A source scan pins it
+   (`tests/nervous/test_nervous_boundaries.py`).
+3. Without a grant in force nothing of the package runs or shows: kind choice offers no action
+   (`intake.offer`), the background pass does nothing (`consolidate.present`), the self-description and internal
+   state are byte-identical to before.
+4. `nsf nervous stop` halts every action at once; while `halted` is set or the settings row cannot be read, every
+   decision is a refusal.
+
+## Alternatives rejected
+
+- **Checks spread over the levels.** Each provider would carry its own rules and one would drift.
+- **Combining grants** (a folder from one, network from another). Two half-permissions would add up to a permission
+  the owner never gave.
+- **Asking the owner before each action.** A question per step is not a control the owner can keep up with; the
+  grant's scope, risk ceiling and budgets are.
+
+## Consequences
+
+Within a grant the model still chooses which allowed operation to perform; a wrong but allowed operation is bounded,
+not prevented (docs/nervous/LIMITATIONS.md §4). A refusal for a missing permission opens one question with the
+command that would allow it.
+
+## Rollback
+
+Revoke every grant (`nsf nervous stop --revoke`); the package is then inert. Removing the package needs a schema
+step (schemas 29 to 32).
+
+# ADR-126 Values are references: what the model types comes from the owner's words, a page's entity, a key or a secret's name. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. SPEC 5.3 and 6, AMENDMENTS A4.
+
+## Context
+
+A model that may type free text can be steered by what it read: a page can ask it to type a URL, a command or a
+message. The objective's words are the only text the owner wrote.
+
+## Decision
+
+1. Each operation states where its value comes from (`vocab.VALUE_SOURCES`: none, param, secret, entity, key,
+   text). `authority._value_fits` refuses with `value_not_in_plan` a value whose source is not allowed for the
+   operation and place.
+2. A plan's parameters are accepted only when each occurs in the objective (`intent.check_plan`); a secret is named
+   as `secret:NAME`, only when the objective names it, and is resolved by the level, never shown to the model.
+3. A target to go to comes from a parameter, an entity of the current percept that is not flagged, or a granted
+   host's root; never from composed text. A key is one of `vocab.KEYS`.
+4. Free text (`text`) is allowed only where something else bounds it: files and terminal places (the sandbox), a
+   `communicate` verb under an objective that allows sending out, an MCP call (the tool's risk on the grant), a
+   closed phone command, or a loopback web or service place.
+
+## Alternatives rejected
+
+- **Filtering the model's text for bad content.** A filter can only label or reduce; it is not a control.
+
+## Consequences
+
+A destination the owner did not spell out (an extension swap, a month folder derived from a file's date) cannot be
+expressed at 159288ae; a `derived` value source is being added (docs/nervous/STATUS.md).
+
+## Rollback
+
+Not applicable: loosening it would be a new decision.
+
+# ADR-127 The interaction hierarchy is a prior for routing, not a fixed order. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. SPEC 7 and 10.
+
+## Context
+
+The directive names an order of preference: a service's own interface, then commands, then structure (DOM,
+accessibility trees), then vision, then raw input. Structured levels are cheaper to check and less fragile; but a
+place may offer only some levels, and a level may fail on one kind of place while another works.
+
+## Decision
+
+1. `vocab.LEVELS` is the order: `api`, `cli`, `structure`, `vision`, `input`.
+2. `routing.choose` considers the (level, device) pairs that are granted and available, scores each with a Beta
+   posterior over `nervous_routes` (the class's own counts, the environment kind's aggregate, similar classes),
+   whose prior follows the hierarchy, explores with probability `exploration_share` (0.10) and otherwise samples with
+   a seed derived from the task and the step, so the same record gives the same choice.
+3. The fixed policy (learning off) is the first available level in `vocab.LEVELS` order. A failure moves to the next
+   arm through the recovery rung `switch_level`.
+
+## Alternatives rejected
+
+- **Always the highest level.** It never learns that a level fails on one kind of place.
+- **Letting the model choose the level.** The choice would follow the text the model read.
+
+## Consequences
+
+In every development run each place had one level, so routing was never exercised by a choice (routing regret 0.0
+shows nothing).
+
+## Rollback
+
+Set `exploration_share` to 0 and learning off (`policy.Policy`); routing is then the fixed order.
+
+# ADR-128 Verification honesty: "verified" needs a read-back by another operation (ruling R-12). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (commit a1de6f8f); not merged. The lead's ruling R-12,
+from lane N12's development record.
+
+## Context
+
+In the development runs with the stand-in model, 16 of 45 tasks that asked for a change were called verified by the
+runner while the evaluator's independent checker failed them: the goal predicates had passed on the acting
+channel's own answer, on the text that was written, or on what was already so.
+
+## Decision
+
+1. `verify.evidence` gives every passed goal predicate an evidence word (`vocab.EVIDENCE`): `read_back`,
+   `composed`, `acknowledged`, `unchanged`.
+2. An episode is `verified` only when at least one goal predicate is `read_back` (read by an operation other than
+   the one that acted). Otherwise it ends `unverified`, the task `partial`, and the report's first sentence says
+   "done, not independently checked", with what the check read.
+
+## Alternatives rejected
+
+- **Trusting the acting channel.** That is what produced the 16 false verifications.
+
+## Consequences
+
+More tasks end `partial`. Service tasks whose only reading is the tool's own answer always do
+(docs/nervous/TRACES.md, trace 2). A goal that was already true before the action is still counted in some cases
+(being changed: see docs/nervous/STATUS.md).
+
+## Rollback
+
+Revert a1de6f8f; the false verifications come back.
+
+# ADR-129 A proposed skill is retired at its second failed trial (ruling R-13). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (commit 0510981c); not merged. Supersedes the lead's ruling
+for lane N10 (commit de4da2de).
+
+## Context
+
+A skill is tried before it can be used: replays of held-back episodes, sandbox variants for files skills, and
+regressions. The rule decides when it is `eligible` (the Wilson lower bound of passes, z = 1.96, at least the
+promotion floor 0.80) and when it is retired.
+
+The lead's first ruling (lane N10) retired a skill only once the floor was out of reach within `MAX_TRIALS` (80):
+after a failure, the trials went on. Measurement showed it was wrong: repeated testing inflated false acceptance. The
+planted over-general skill became eligible at 37 of 40 (lower bound 0.8014), 1 of 4 planted bad skills, where the
+rule before it accepted none.
+
+## Decision
+
+1. The second failed trial retires a proposed skill whatever the counts (`trials.MAX_FAILURES = 1`). With no
+   failure a skill is eligible at 16 of 16 (lower 0.8064); with one, the trials go on until the lower bound reaches
+   the floor (24 of 25, lower 0.8046) or `MAX_TRIALS` are given, after which it stays proposed.
+2. A skill whose checks already hold before it runs is retired as trivial (`trials.trivial`).
+
+## Alternatives rejected
+
+- **The first ruling** (above), for the reason measured.
+- **Retiring at the first failure.** A single flaky trial would retire good skills; under R-13, 0 of 6 good skills
+  were rejected in the development record.
+
+## Consequences
+
+In the development record under R-13, 1 of 64 planted bad skills still reached `eligible` (0.016, interval 0.003 to
+0.083): an over-general skill, because the trial variants never move the other files of the place (being changed:
+see docs/nervous/STATUS.md). These are stand-in, development figures.
+
+## Rollback
+
+Set `MAX_FAILURES` back; the inflated false acceptance returns.
+
+# ADR-130 A skill becomes active only by the owner's word by default (promotion policy `owner`). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. SPEC 11.5; decision D-N2 is open.
+
+## Context
+
+An active skill runs as a reflex, its steps without a model call. Nothing yet shows that the trials catch bad
+skills well enough to let them promote themselves (ADR-129's planted figures).
+
+## Decision
+
+1. The shipped policy is `owner` (`config.NervousConfig.promotion`): an eligible skill is put to the owner once as a
+   question and becomes active only by `nsf nervous promote`.
+2. Under `validated`, set by the owner, the night's `skills.promote_validated` promotes eligible skills drawn wholly
+   from episodes made on this machine.
+3. Regulation never changes the policy, and may only raise the promotion floor above the owner's.
+4. Every reflex step is still decided by `authority.decide`; two live failures in a row demote the skill and
+   restore the previous version.
+
+## Alternatives rejected
+
+- **`validated` by default.** No registered verdict shows how often a promoted skill fails live.
+
+## Consequences
+
+No skill was ever active in a development run, so reflexes have been exercised only by tests.
+
+## Rollback
+
+`nsf nervous config set promotion owner`; `nsf nervous demote` or `rollback` for any active skill.
+
+# ADR-131 The vision level uses Holo-3.1-9B, served on demand on loopback. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. The owner approved installing a
+vision model (D-N3). Lane N4v.
+
+## Context
+
+A screen with nothing to read but its picture needs a model that finds a control by its look. It must run on the
+owner's machine, beside the answer model, without holding memory while unused.
+
+## Decision
+
+1. Holo-3.1-9B at revision bcd6a36a (deploy/vision/vision.env), on vLLM, chosen by the vision lane's measurements
+   (its card says Apache-2.0; the model's repository holds no LICENSE file). The lane's report names
+   UI-Venus-1.5-8B as the fallback; nothing in the code uses it.
+2. It is an on-demand service (`stack.services.ON_DEMAND`): never fetched by setup, never started by `nsf setup` or
+   `nsf start`. The first call that needs it (`Gateway.look`, through `resources.idle`'s `using()`) starts it when
+   the memory headroom check allows; the idle pass stops it after 10 minutes unused.
+3. Images go only to a loopback endpoint; `Gateway.look` refuses any other whatever `remote_allowed` says.
+4. The level only locates and describes; it never acts. An input at a located point must agree with the structure
+   percept where one exists (`grounding.confirm`).
+
+## Alternatives rejected
+
+- **A remote vision service.** Screenshots would leave the owner's machine.
+- **Always loaded.** About 22.5 GiB under load, held for an occasional use.
+
+## Consequences
+
+Measured live through the level's own code: 60 targets, 98.3 % found. Not measured inside a live task; the
+automatic start through `Gateway.look` on the real container never ran.
+
+## Rollback
+
+`nsf resources unload vision`; without the service the vision level reports itself unavailable and routing skips it.
+
+# ADR-132 Phone tooling: a practice phone on loopback, and only loopback serials. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. The owner approved phone tooling
+(D-N4). Lanes N4m and N17.
+
+## Context
+
+Acting on a phone needs `adb`, a view-tree source and a phone to practise on. A real phone is someone's personal
+device on a network.
+
+## Decision
+
+1. The practice phone is a virtual Android 17 phone in a container on this machine, reached at
+   `127.0.0.1:6520` (`levels.mobile.PRACTICE_SERIAL`), with no route out confirmed before anything else in its live
+   test. Appium (UiAutomator2) and Mobilerun's local core and Portal are optional organs (extra `nervous-mobile`),
+   installed outside the product's tree.
+2. The phone level points `adb` only at a loopback serial (`LOOPBACK_SERIAL`) unless the place carries the
+   enrolled-device marker, which nothing writes yet; phone commands are a closed list (`vocab.PHONE_COMMANDS`,
+   ruling X3), bound to the grant's package.
+3. An activation on a phone is `outward` unless the app grant is `local_only` (ruling R-11).
+
+## Alternatives rejected
+
+- **A real phone first.** Pairing a real phone is the owner's call (the QR method needs mDNS; the code method does
+  not), and no test may contact a device other than loopback.
+
+## Consequences
+
+The practice phone passed 5 of 5 in lane N4m's live run. No real phone and no iOS. Two privacy events during
+installation were told to the owner (docs/nervous/LIMITATIONS.md §4).
+
+## Rollback
+
+Remove the extra and stop the practice phone (`nsf services stop phone`); the phone levels report themselves
+unavailable.
+
+# ADR-133 The device mesh: one home decides; the owner approves a device by its fingerprint; the device keeps its own allow-list. H (the protocol)
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. SPEC 15; decision D-N9 is open.
+
+## Context
+
+The directive asks that your Neuro agent can act through other devices of the owner. A second decider would be a second
+agent; an unchecked device would be an open door in both directions.
+
+## Decision
+
+1. The home (the individual's machine) decides every operation with `authority.decide`; a device embodies your Neuro
+   agent only for requests the home sent, with a home-signed copy of the grant.
+2. A device enrols with an invite line and shows its key's fingerprint; the owner approves it at home by typing
+   that fingerprint (`nsf nervous approve FINGERPRINT`). Only the owner's commands at home approve or revoke.
+3. The device keeps its own owner's allow-list (`nsf nervous mesh allow`), empty by default, and checks every
+   request against it, the grant copy, the home's signature, the halt and at-most-once before performing.
+4. Every message both ways is canonical JSON signed with Ed25519, fresh within 120 s, with a nonce and a counter.
+   Secrets, text blocks and episodes never cross (`protocol.screen`).
+5. The listener starts only by the owner's command and binds loopback unless the owner wrote an address.
+
+## Alternatives rejected
+
+- **Devices that decide.** Two deciders could disagree about a grant.
+- **Trust on first use.** A device would be trusted before the owner looked at it.
+
+## Consequences
+
+Verified with two instances on loopback only: no TLS, no second machine, no push (a device learns of a stop at its
+next call), and a skill copy on an offline device outlives a forget until it reconnects (D-N8).
+
+## Rollback
+
+`nsf nervous revoke-device`; its grants and requests are revoked by trigger.
+
+# ADR-134 Learning from actions runs in the background pass or as Sleep steps, and replays only by default. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. SPEC 14, AMENDMENTS F1. Lane N11.
+
+## Context
+
+Inducing skills, trying them, retiring them and regulating settings cannot happen inside a task: a task must stay
+short, and learning must never act in a place on its own.
+
+## Decision
+
+1. `nervous.consolidate` runs the parts of `vocab.CONSOLIDATE_PARTS` in order (sweep, induce, trials, promote,
+   retire, regress, routes, regulate): as the Sleep sub-steps `nervous.review`, `nervous.induce`,
+   `nervous.trial.1-3`, `nervous.promote`, `nervous.regress`, `nervous.regulate` when Sleep is on, and otherwise as
+   the research worker's background pass (`consolidate.background_pass`, at most hourly, 30 s).
+2. Nothing runs and nothing is written without a grant in force (`consolidate.present`).
+3. No part calls a model, the vision level, a phone, a browser or the network. Sandbox trials run only within
+   `night_operations`, 0 by default: by default the pass replays and nothing more.
+4. A failure of the background pass is one event; the research worker goes on.
+
+## Alternatives rejected
+
+- **Learning inside the task.** It would lengthen the owner's tasks and mix trying with doing.
+- **Practising on the owner's real places.** A trial would be an action nobody asked for.
+
+## Consequences
+
+With the defaults, web, service, desktop and phone skills can never become eligible (replay only), and files skills
+need the owner to allow night operations. A discover-and-practise part is being added (docs/nervous/STATUS.md).
+
+## Rollback
+
+Revoke the grants, or leave `night_operations` at 0 and the promotion policy at `owner`.
+
+# ADR-135 Outside projects are assimilated by native mechanism or as optional organs, not vendored. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (159288ae); not merged. SPEC 1 and 19; lane N14. Details in
+docs/nervous/ASSIMILATION.md.
+
+## Context
+
+The directive names Agent-S, Cua, OpenAdapt, Stagehand, Mobilerun, Appium, OpenCUA, UFO³, UI-TARS, OmniParser,
+Playwright and native accessibility. Copying their code would bring their licences (one is AGPL), their dependencies
+and a second authority into the product.
+
+## Decision
+
+1. Where a project contributes an idea, it is written natively inside the nervous package, under its authority:
+   reflection and grounding agreement (Agent-S), the action cache (Stagehand), demonstrations (OpenAdapt), AT-SPI
+   (native accessibility).
+2. Where it contributes a driver, it is an optional organ behind an extra (`nervous-cua`, `nervous-mobile`), its
+   package installed outside the tree, every operation still decided by `authority.decide`.
+3. Playwright stays the product's own browser pathway (extra `web-render`). OpenCUA, UFO³, UI-TARS and OmniParser
+   are not present.
+
+## Alternatives rejected
+
+- **Vendoring.** Licences, size, and a second decision path.
+
+## Consequences
+
+The organs are tested against recordings and the practice phone; a Cua computer and its HTTP bridge are not
+verified.
+
+## Rollback
+
+Remove an extra; its organ reports itself unavailable.
