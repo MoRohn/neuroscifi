@@ -27,6 +27,7 @@ TRANSITIONS = ("SKILL_TRANSITIONS", "DEVICE_TRANSITIONS", "REQUEST_TRANSITIONS")
 TUPLES += ("CEILING_REASONS",)                                           # N6: ruling R-8
 TUPLES += ("POLICY_STATES", "POLICY_BY", "SKILL_PARAM_TYPES")             # N9: SPEC 4.4, 11.2
 TRANSITIONS += ("POLICY_TRANSITIONS",)                                     # N9: SPEC 4.4
+TUPLES += ("MESH_REFUSALS", "EMBODY_REFUSALS")                             # N13: SPEC 15.3
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
@@ -75,6 +76,7 @@ def test_the_words_are_the_specs():
     assert "mcp" not in vocab.GRANT_ORIGINS and "autonomous" not in vocab.GRANT_ORIGINS
     assert vocab.REGULATED_FIELDS == ("exploration_share", "skill_k", "promotion_floor", "replay_weights",
                                       "retention_half_life_days", "night_operations")
+    assert not set(vocab.MESH_REFUSALS) & set(vocab.EMBODY_REFUSALS)       # N13: a word names one side's refusal
     assert vocab.GUARD_METRICS == ("verified_step_rate", "skill_live_failure_rate", "routing_regret",
                                    "reinduction_rate", "tokens_per_verified_task")
 

@@ -181,3 +181,21 @@ POLICY_BY = ("regulation", "owner")
 POLICY_TRANSITIONS = (("in_force", "kept"), ("in_force", "reverted"), ("in_force", "superseded"))
 # SPEC 11.2: the types of a skill's parameters
 SKILL_PARAM_TYPES = ("text", "number", "path", "url")
+# --- N13 ---
+# SPEC 15.3: why the home refused a device's message before any work (counted, nervous/mesh/home.py): a body that is
+# not one canonical JSON object or headers that do not parse, a body past its cap, a path it does not serve, too many
+# messages, a key it does not know, a signature that does not verify, a timestamp outside the skew bound, a nonce or
+# counter used before, a device not (yet / any more) enrolled, an invite that is unknown or spent, a key it cannot
+# accept, a result for a request not addressed to the signer, a lease that is gone, and a body holding what never
+# crosses devices
+MESH_REFUSALS = ("malformed", "oversized", "unknown_path", "rate_limited", "unknown_device", "bad_signature",
+                 "stale", "replayed", "counter_reused", "pending", "revoked", "invite_unknown", "bad_key",
+                 "not_addressed", "lease_lost", "crossing")
+# Why a device refused what its home sent (counted, nervous/mesh/embody.py): a response not signed by the pinned home
+# key, a grant copy for another device or not signed by the home, one past its expiry, an operation outside the
+# copy's scope or above its risk, one its own owner's allow-list does not cover, no local provider for it, an operation
+# whose value is a secret (secrets never cross), a request kind it does not perform in this version, the stop switch,
+# a cancelled task, and a request it already started (at most once)
+EMBODY_REFUSALS = ("bad_home_signature", "not_this_device", "grant_copy", "grant_expired", "out_of_scope",
+                   "risk_above_grant", "not_allowed_here", "level_unavailable", "secret_stays_home", "kind_not_built",
+                   "halted", "cancelled", "redelivered")

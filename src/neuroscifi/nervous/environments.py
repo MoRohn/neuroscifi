@@ -23,7 +23,7 @@ import re
 from . import percept
 from .vocab import ENVIRONMENT_KINDS
 
-_DIGEST = re.compile(r"[0-9a-f]{64}")
+_DIGEST = re.compile(r"[0-9a-f]{16}")       # a device digest: nodes.device_digest, as nervous_grants.device
 ROOTED = ("files", "terminal")
 
 

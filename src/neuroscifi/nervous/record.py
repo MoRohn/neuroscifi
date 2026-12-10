@@ -554,3 +554,253 @@ __all__ = ["PREFIXES", "GRANT_COLUMNS", "USAGE_COLUMNS", "transaction", "new_id"
            "put_percept", "percept_summary", "signatures", "add_ref", "open_episode", "update_episode",
            "finish_episode", "episode", "episodes", "add_step", "resolve_step", "steps", "route", "routes",
            "put_route"]
+
+
+# --- N13 ---
+# The writers of schema 32's tables (SPEC 4.5, 15): devices, delegated requests and the nonces of signed messages.
+# A device row is written pending by the home's enrolment handler and moved only by the owner's commands
+# (`approve_device`, `revoke_device`, called from nervous/mesh/cli.py); revoking it revokes its grants and open
+# requests by trigger. Requests are written by the home's delegate and moved by the home's handler of the device's
+# messages, each move a compare-and-set along vocab.REQUEST_TRANSITIONS. Nothing here reads a clock or opens a socket.
+
+DEVICE_COLUMNS = ("id", "label", "role", "state", "alg", "public_key", "key_fingerprint", "advert", "advert_at",
+                  "skill_vector", "counter", "created_at", "enrolled_at", "last_seen", "revoked_at")
+REQUEST_COLUMNS = ("id", "task_id", "episode_id", "n", "device", "kind", "idem", "risk", "body_digest", "body",
+                   "lease_holder", "lease_expires_at", "state", "result", "created_at", "updated_at")
+INVITE_SECONDS = 600            # SPEC 15.2: an owner's enrolment challenge lives this long
+NONCE_SECONDS = 240             # SPEC 4.9: 2 * signing.FRESH_SECONDS; a nonce older than this can no longer be fresh
+REQUEST_DAYS = 30               # SPEC 4.9: finished requests older than this go
+SENT_SECONDS = 120              # a request no device claimed within this long expires (it was never performed)
+_SQL_DEVICE = ("INSERT INTO nervous_devices(id, label, role, state, alg, public_key, key_fingerprint, created_at) "
+               "VALUES(?, ?, 'embodiment', 'pending', ?, ?, ?, ?)")
+_SQL_REQUEST = ("INSERT INTO nervous_requests(id, task_id, episode_id, n, device, kind, idem, risk, body_digest, "
+                "body, state, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)")
+_SQL_NONCE = "INSERT INTO nervous_nonces(device, nonce, seen_at) VALUES(?, ?, ?)"
+_SQL_DEVICES = "SELECT " + ", ".join(DEVICE_COLUMNS) + " FROM nervous_devices"
+_SQL_REQUESTS = "SELECT " + ", ".join(REQUEST_COLUMNS) + " FROM nervous_requests"
+
+
+def _device_row(row) -> dict | None:
+    if row is None:
+        return None
+    out = dict(zip(DEVICE_COLUMNS, row))
+    out["advert"] = None if out["advert"] is None else json.loads(out["advert"])
+    out["skill_vector"] = json.loads(out["skill_vector"])
+    return out
+
+
+def device(db, device_id: str) -> dict | None:
+    """The device row of `device_id` (advert and skill vector parsed), None when absent or before schema 32."""
+    if not present(db, "nervous_devices"):
+        return None
+    return _device_row(db.execute(_SQL_DEVICES + " WHERE id=?", (device_id,)).fetchone())
+
+
+def devices(db) -> list:
+    """Every device row, oldest first ([] before schema 32)."""
+    if not present(db, "nervous_devices"):
+        return []
+    return [_device_row(r) for r in db.execute(_SQL_DEVICES + " ORDER BY created_at, id")]
+
+
+def add_invite(db, challenge: str, now: float) -> int:
+    """Keep the owner's one-time enrolment challenge (a nonce of device `home`); returns when it expires."""
+    day_of(now)
+    with transaction(db):
+        db.execute(_SQL_NONCE, ("home", challenge, now))
+    return int(now + INVITE_SECONDS)
+
+
+def take_invite(db, challenge: str, now: float) -> int | None:
+    """Spend an enrolment challenge: its expiry when it was kept and is still fresh, else None. Spent either way."""
+    with transaction(db):
+        row = db.execute("SELECT seen_at FROM nervous_nonces WHERE device='home' AND nonce=?", (challenge,)).fetchone()
+        if row is None:
+            return None
+        db.execute("DELETE FROM nervous_nonces WHERE device='home' AND nonce=?", (challenge,))
+    expires = int(row[0] + INVITE_SECONDS)
+    return expires if now <= expires else None
+
+
+def add_device(db, device_id: str, label: str, alg: str, public_key: bytes, key_fingerprint: str,
+               now: float) -> None:
+    """A device's request to embody the agent, `pending` until the owner approves it. Conflict when its key asked
+    before (a revoked key never enrols again) or the label is another live device's."""
+    if not isinstance(label, str) or not 1 <= len(label) <= 40 or not label.isprintable():
+        raise ValidationError("a device's label is 1 to 40 printable characters")
+    with transaction(db):
+        if db.execute("SELECT 1 FROM nervous_devices WHERE id=? OR key_fingerprint=?",
+                      (device_id, key_fingerprint)).fetchone() is not None:
+            raise Conflict("that device key asked before")
+        if db.execute("SELECT 1 FROM nervous_devices WHERE label=? AND state <> 'revoked'",
+                      (label,)).fetchone() is not None:
+            raise Conflict(f"a device is called {label} already")
+        db.execute(_SQL_DEVICE, (device_id, label, alg, public_key, key_fingerprint, now))
+
+
+def approve_device(db, key_fingerprint: str, now: float) -> dict:
+    """The owner's approval (`nsf nervous approve FINGERPRINT`): the pending device with that key fingerprint moves
+    to `enrolled`. NotFound when no device asked with it; Conflict when it is enrolled or revoked already."""
+    with transaction(db):
+        row = db.execute("SELECT id FROM nervous_devices WHERE key_fingerprint=?", (key_fingerprint,)).fetchone()
+        if row is None:
+            raise NotFound("no device asked with that key fingerprint")
+        move(db, "nervous_devices", row[0], "state", "pending", "enrolled", vocab.DEVICE_TRANSITIONS,
+             what="device", extra=(", enrolled_at=?", (now,)))
+        return device(db, row[0])
+
+
+def revoke_device(db, device_id: str, now: float) -> dict:
+    """The owner's revocation (`nsf nervous revoke-device LABEL`): the device moves to `revoked`, and by trigger its
+    grants (revoked_by `owner_cli`) and open requests with it. Conflict when it is revoked already."""
+    with transaction(db):
+        row = device(db, device_id)
+        if row is None:
+            raise NotFound("no such device")
+        if row["state"] == "revoked":
+            raise Conflict(f"the device {row['label']} is revoked already")
+        move(db, "nervous_devices", device_id, "state", row["state"], "revoked", vocab.DEVICE_TRANSITIONS,
+             what="device", extra=(", revoked_at=?", (max(now, row["created_at"]),)))
+        return device(db, device_id)
+
+
+def see_message(db, device_id: str, nonce: str, counter, now: float) -> str | None:
+    """Record a signed message of an enrolled device: its nonce (once) and its counter (rising), and when it was seen.
+    Returns None, or the refusal: `replayed` (the nonce was used) or `counter_reused` (the counter did not rise)."""
+    if isinstance(counter, bool) or not isinstance(counter, int) or not 0 < counter < 2 ** 62:
+        return "counter_reused"
+    with transaction(db):
+        if db.execute("SELECT 1 FROM nervous_nonces WHERE device=? AND nonce=?", (device_id, nonce)).fetchone():
+            return "replayed"
+        last = db.execute("SELECT counter FROM nervous_devices WHERE id=?", (device_id,)).fetchone()
+        if last is None or counter <= last[0]:
+            return "counter_reused"
+        db.execute(_SQL_NONCE, (device_id, nonce, now))
+        db.execute("UPDATE nervous_devices SET counter=?, last_seen=max(coalesce(last_seen, 0), ?) WHERE id=?",
+                   (counter, now, device_id))
+    return None
+
+
+def put_advert(db, device_id: str, advert: dict, now: float) -> None:
+    with transaction(db):
+        db.execute("UPDATE nervous_devices SET advert=?, advert_at=? WHERE id=? AND state='enrolled'",
+                   (_json(advert), now, device_id))
+
+
+def put_vector(db, device_id: str, vector: dict) -> None:
+    with transaction(db):
+        db.execute("UPDATE nervous_devices SET skill_vector=? WHERE id=? AND state='enrolled'",
+                   (_json(vector), device_id))
+
+
+def _request_row(row) -> dict | None:
+    if row is None:
+        return None
+    out = dict(zip(REQUEST_COLUMNS, row))
+    out["body"] = json.loads(out["body"])
+    out["result"] = None if out["result"] is None else json.loads(out["result"])
+    return out
+
+
+def request(db, request_id: str) -> dict | None:
+    if not present(db, "nervous_requests"):
+        return None
+    return _request_row(db.execute(_SQL_REQUESTS + " WHERE id=?", (request_id,)).fetchone())
+
+
+def send_request(db, device_id: str, kind: str, risk: str, body: dict, now: float, *, task_id=None,
+                 episode_id=None, n=None) -> dict:
+    """Write one delegated operation (`sent`) for an enrolled device; returns its row. The schema refuses a request
+    to a device that is not enrolled, and a second request for a step's operation that changes something."""
+    import hashlib
+    if kind not in vocab.REQUEST_KINDS or risk not in vocab.RISK_CLASSES:
+        raise ValidationError("a request's kind and risk are vocab words")
+    request_id = new_id("request")
+    text = _json(body)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    with transaction(db):
+        db.execute(_SQL_REQUEST, (request_id, task_id, episode_id, n, device_id, kind, f"{request_id}:1", risk,
+                                  digest, text, now, now))
+    return request(db, request_id)
+
+
+def claim_request(db, device_id: str, holder: str, now: float, lease: float) -> dict | None:
+    """The oldest `sent` request of a device, claimed with one conditional UPDATE (a single winner); None when none
+    waits or another claim won it."""
+    with transaction(db):
+        row = db.execute("SELECT id FROM nervous_requests WHERE device=? AND state='sent' ORDER BY created_at, id "
+                         "LIMIT 1", (device_id,)).fetchone()
+        if row is None:
+            return None
+        won = db.execute("UPDATE nervous_requests SET state='accepted', lease_holder=?, lease_expires_at=?, "
+                         "updated_at=max(updated_at, ?) WHERE id=? AND state='sent' AND device=?",
+                         (holder, now + lease, now, row[0], device_id)).rowcount
+    return request(db, row[0]) if won == 1 else None
+
+
+def renew_lease(db, request_id: str, device_id: str, now: float, lease: float) -> bool:
+    """A heartbeat of the device holding the request: its lease runs `lease` seconds more. False when it holds no
+    live lease on it any more (expired, revoked or finished)."""
+    with transaction(db):
+        return db.execute("UPDATE nervous_requests SET lease_expires_at=?, updated_at=max(updated_at, ?) WHERE id=? "
+                          "AND device=? AND state='accepted' AND lease_expires_at >= ?",
+                          (now + lease, now, request_id, device_id, now)).rowcount == 1
+
+
+def finish_request(db, request_id: str, device_id: str, state: str, result: dict, now: float) -> str | None:
+    """The result of a request the device holds a live lease on: `done` or `failed`. Returns None, or why it was not
+    taken: `not_addressed` (no such request for this device) or `lease_lost` (not accepted, or its lease ran out)."""
+    if state not in ("done", "failed"):
+        raise ValidationError("a request finishes done or failed")
+    with transaction(db):
+        row = db.execute("SELECT state, lease_expires_at FROM nervous_requests WHERE id=? AND device=?",
+                         (request_id, device_id)).fetchone()
+        if row is None:
+            return "not_addressed"
+        if row[0] != "accepted" or row[1] < now:
+            return "lease_lost"
+        move(db, "nervous_requests", request_id, "state", "accepted", state, vocab.REQUEST_TRANSITIONS,
+             what="request", extra=(", result=?, updated_at=max(updated_at, ?)", (_json(result), now)))
+    return None
+
+
+def expire_requests(db, now: float) -> int:
+    """Requests whose lease ran out (`accepted`) or that no device claimed within SENT_SECONDS (`sent`) move to
+    `expired`; returns how many. An expired request that was accepted may have been performed: it is never sent
+    again, and its step ends `interrupted_action` (AMENDMENTS D3)."""
+    if not present(db, "nervous_requests"):
+        return 0
+    with transaction(db):
+        return db.execute("UPDATE nervous_requests SET state='expired', updated_at=max(updated_at, ?) WHERE "
+                          "(state='accepted' AND lease_expires_at < ?) OR (state='sent' AND created_at < ?)",
+                          (now, now, now - SENT_SECONDS)).rowcount
+
+
+def prune_mesh(db, now: float) -> dict:
+    """SPEC 4.9 for schema 32's tables: finished requests older than REQUEST_DAYS days, device nonces older than
+    NONCE_SECONDS, enrolment challenges past INVITE_SECONDS. (`prune` above is the nightly entry point; the lead
+    joins this to it at merge.)"""
+    if not present(db, "nervous_requests"):
+        return {}
+    with transaction(db):
+        return {"requests": db.execute("DELETE FROM nervous_requests WHERE state NOT IN ('sent','accepted') AND "
+                                       "updated_at < ?", (now - REQUEST_DAYS * DAY,)).rowcount,
+                "nonces": db.execute("DELETE FROM nervous_nonces WHERE (device <> 'home' AND seen_at < ?) OR "
+                                     "(device = 'home' AND seen_at < ?)",
+                                     (now - NONCE_SECONDS, now - INVITE_SECONDS)).rowcount}
+
+
+def empty_mesh(copy) -> dict:
+    """SPEC 4.8: a restored copy holds no delegated request and no nonce (a request of the past is never claimed
+    again; the devices are carried from the live file by `carry`). Inside the restore's transaction."""
+    if not present(copy, "nervous_requests"):
+        return {}
+    with transaction(copy):
+        out = {"nervous_requests_emptied": copy.execute("DELETE FROM nervous_requests").rowcount,
+               "nervous_nonces_emptied": copy.execute("DELETE FROM nervous_nonces").rowcount}
+    return {k: v for k, v in out.items() if v}
+
+
+__all__ += ["DEVICE_COLUMNS", "REQUEST_COLUMNS", "device", "devices", "add_invite", "take_invite", "add_device",
+            "approve_device", "revoke_device", "see_message", "put_advert", "put_vector", "request", "send_request",
+            "claim_request", "renew_lease", "finish_request", "expire_requests", "prune_mesh", "empty_mesh"]
