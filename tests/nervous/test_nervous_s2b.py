@@ -3,9 +3,11 @@ the step prompt's narratives of the same grant (finding 3), no look by vision on
 replay-only evidence never validates a skill (finding 9), skill bodies hold no recorded content and cross to a device
 without episode ids (finding 10), authority refuses the protected folders per target, an older device's summary is a
 refusal, a refused task's report says why, and the notes N1/N2."""
+import json
+
 import pytest
 
-from nervous_loopkit import T0, act_task, grant, individual
+from nervous_loopkit import T0, Scripted, World, act, act_task, call, fake_web, grant, handle, individual, run
 from neuroscifi.nervous import intent, loop, record
 
 KEY = bytes(range(1, 33))
@@ -115,7 +117,7 @@ def test_a_home_place_and_a_device_place_both_named_ask_which_place(db, tmp_path
 
 
 def test_the_runner_asks_the_one_question_and_acts_nowhere(db, tmp_path):
-    from nervous_loopkit import Scripted, run
+
     from neuroscifi.nervous import words
     path = tmp_path / "i.sqlite"
     _files(db, _folder(tmp_path, "docs"))
@@ -129,3 +131,35 @@ def test_the_runner_asks_the_one_question_and_acts_nowhere(db, tmp_path):
     (question,) = [q for (q,) in db.execute("SELECT question FROM pending WHERE scope=?", ("web:action:" + task_id,))]
     assert "Which place did you mean?" in question and "docs on your machine; docs on laptop" in question
     assert words.reason_words("place_unclear") in out["result"]["answer"][0]["text"]
+
+
+# ---- item 2: the step prompt's narratives come from the same grant, with no value (finding 3, ruling R-16) -------------
+
+def _named(value):
+    return {"intentions": [{"verb": "edit", "object": "your name", "expect": [], "parameters": {"name": value}}],
+            "goal": [{"p": "value_equals", "target": {"role": "textbox"}, "value": value}]}
+
+
+def _fill_task(db, path, world, grant_id, value):
+    """One task under `grant_id` that types `value`; the narratives its first step prompt carried."""
+    world.value = ""
+    task_id = act_task(db, f"Fill in your name with {value}", grant=grant_id)
+    gateway = Scripted(_named(value), [lambda m: [act(0, "enter_text", handle(m, "Your name"), {"param": "name"})],
+                                       [call("finish", summary="ok")]])
+    run(db, path, task_id, gateway, factories=fake_web(world))
+    step = next(r for r in gateway.requests if r["purpose"] == loop.STEP_PURPOSE)
+    return json.loads(step["messages"][1]["content"])["data"]["narratives"]
+
+
+def test_a_narrative_of_the_same_grant_reaches_the_step_prompt_without_a_value_and_another_grants_never(tmp_path):
+    db, path = individual(tmp_path)
+    try:
+        mine, other = World(8080), World(8081)
+        a = grant(db, environment="web", scope_value=mine.domain, loopback=True, risk_max="persistent")
+        b = grant(db, environment="web", scope_value=other.domain, loopback=True, risk_max="persistent")
+        assert _fill_task(db, path, mine, a, "Zebulon") == []
+        told = _fill_task(db, path, mine, a, "Ada")
+        assert len(told) == 1 and "Your name" in str(told) and "Zebulon" not in str(told)
+        assert _fill_task(db, path, other, b, "Ada") == []          # grant b has its own place: a's tasks stay a's
+    finally:
+        db.close()

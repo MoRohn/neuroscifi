@@ -1408,7 +1408,8 @@ class Loop:
             return self.ended("no_plan")
         self.examples = experience.examples(self.db, None, self.percept.env_class, environment=self.env.kind,
                                             verbs=self.verbs())
-        self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2))
+        self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2,
+                                                                   grant_id=self.env.grant_id))     # ruling R-16
         self.skill_id =checkpoint.get("skill") if resume else None
         if self.skill_id is None:                     # a resumed task never runs a reflex again
             word = reflex.attempt(self)
