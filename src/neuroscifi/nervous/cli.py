@@ -329,33 +329,11 @@ def _cmd_explain(db, args, now):
         raise Refused(str(unknown)) from None
 
 
-def environment(grant):
-    """The environment a grant opens (levels.Environment): its kind, id, device, grant, root (the folder, or the
-    commands' cwd) and detail (the grant's detail, never a secret value, with the scope under the key each provider
-    reads: `domain`, `host`, `server`, `application`, `package`, `family`; `network` and `live_session` as the grant's
-    integers)."""
-    from .levels import Environment
-    detail = dict(grant.detail or {})
-    env_id, root = f"{grant.environment}:{grant.id}", None
-    key = {"domain": "domain", "http_host": "host", "mcp_server": "server", "application": "application",
-           "android_package": "package", "command_family": "family"}.get(grant.scope_kind)
-    if key is not None:
-        detail[key] = grant.scope_value
-    if grant.scope_kind == "path_prefix":
-        root = grant.scope_value
-    elif grant.scope_kind == "command_family":
-        root = detail.get("cwd")
-    elif grant.scope_kind == "mcp_server":
-        env_id = f"service:{grant.scope_value}"
-    detail["network"], detail["live_session"] = int(grant.network), int(grant.live_session)
-    return Environment(grant.environment, env_id, grant.device, grant.id, root, detail)
-
-
 def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     """What each level can do on your machine right now (SPEC 16.3): for each grant in force, every provider
     registered for its environment kind (of `level` only, when given) with its own `available` answer; then the kinds
     no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again."""
-    from . import environments, levels
+    from . import environments, levels, places
     from .levels import sandbox
     path = store.database_path(db)
     context = environments.provider_context(path) if path else None     # the keys the levels read (S1, L6)
@@ -365,7 +343,7 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     for grant in live:
         place = status.place_words({"scope_kind": grant.scope_kind, "scope_value": grant.scope_value,
                                     "risk_max": grant.risk_max, "detail": dict(grant.detail or {})})
-        env = environment(grant)
+        env = places.environment(grant, path)       # the one Environment builder (the runner's too)
         if not any((lv, env.kind) in table for lv in vocab.LEVELS):
             lines.append(PROBE_NO_PROVIDER.replace("PLACE", place).replace("KIND", env.kind))
             out.append({"grant": grant.id, "environment": env.kind, "level": None, "provider": None,
@@ -518,4 +496,4 @@ def register(sub):
         module.register(nsub, command)
 
 
-__all__ = ["CLI_MODULES", "Refused", "environment", "line", "probe", "register", "stop"]
+__all__ = ["CLI_MODULES", "Refused", "line", "probe", "register", "stop"]

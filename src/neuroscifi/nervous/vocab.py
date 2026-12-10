@@ -184,3 +184,9 @@ CLAUSE_WORDS = ("and", "then", "also", "next")
 LEAD_INS = ("to", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to",
             "i'd like you to", "go ahead and", "let's", "now", "just", "then")
 LEAD_ADVERBS = ("also", "just", "quickly", "now", "then", "first")
+# --- N5b ---
+# Words an action task can end with or show that no episode row stores (the schema pins the episode's `reason` to
+# GIVE_UP_REASONS and REFUSALS): `place_busy` (the runner, before any episode: another action task holds the place),
+# and two provider words (`secret_not_typed`: the desktop keyboard level never types a secret; `not started`: an MCP
+# server is not started before a decision). nervous/words.py gives each a sentence.
+OTHER_REASONS = ("place_busy", "secret_not_typed", "not started")

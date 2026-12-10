@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import observe, vocab
+from . import observe, vocab, words
 from .status import LEVEL_WORDS, number, plural, when
 
 TRACE_KEYS = ("at", "phase", "step", "level", "device", "op", "risk", "predicates", "verdict", "channel", "failed",
@@ -40,33 +40,8 @@ OBJECT = 120
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _ID = re.compile(r"(ne|nk)_[0-9a-f]{32}")
 
-# One plain phrase per give-up reason and refusal (vocab.GIVE_UP_REASONS, vocab.REFUSALS).
-REASON_WORDS = {
-    "budget_steps": "the task's step budget was spent", "budget_seconds": "the task's time budget was spent",
-    "budget_tokens": "the task's model budget was spent", "budget_rounds": "the task's rounds were spent",
-    "refused_repeatedly": "three operations in a row were refused",
-    "same_failure_twice": "the same operation failed its check twice",
-    "ladder_exhausted": "every way to recover was tried", "no_plan": "no plan could be made from what was asked",
-    "no_level": "no level could act there", "settings_unreadable": "the nervous settings could not be read",
-    "halted": "you stopped every action", "grant_revoked": "the grant was revoked",
-    "environment_lost": "the place to act in was lost", "model_unavailable": "the model could not be reached",
-    "interrupted_action": "an operation was interrupted and is never run again by itself",
-    "cancelled": "the task was cancelled", "no_grant": "no grant allows acting there",
-    "grant_expired": "the grant has expired", "device_not_granted": "no grant names that device",
-    "origin_not_granted": "no grant allows a task from where this one came",
-    "out_of_scope": "the target is outside every grant", "verb_not_in_plan": "the plan has no such step",
-    "how_not_in_verb": "that kind of action does not belong to the step",
-    "value_not_in_plan": "the value did not come from what was asked",
-    "risk_above_verb": "the step's kind allows less than that",
-    "risk_above_objective": "what was asked allows less than that",
-    "risk_above_grant": "the grant allows less than that",
-    "network_not_granted": "the grant does not allow the network",
-    "live_session_not_granted": "the grant does not allow your live session",
-    "budget_task": "the task's budget was spent", "budget_day": "the day's budget of the grant was spent",
-    "level_unavailable": "the level could not act on your machine",
-    "sandbox_unavailable": "the sandbox could not run on your machine",
-    "secret_unknown": "the secret named is not stored", "secret_not_granted": "the grant does not list that secret",
-}
+# One plain phrase per reason word: the one table (nervous/words.py), also read by report.py
+REASON_WORDS = words.REASON_WORDS
 OUTCOME_WORDS = {"verified": "done and checked", "unverified": "done but not checked", "failed": "not done",
                  "refused": "refused, nothing was done", "cancelled": "stopped as you asked",
                  "exhausted": "stopped before finishing"}
@@ -271,8 +246,8 @@ def trace(db, task_id: str) -> list[dict]:
         for key in ("predicates", "failed", "unexpected"):
             value = d.get(key)
             item[key] = value if isinstance(value, int) and not isinstance(value, bool) else None
-        for key, words in (("verdict", vocab.VERDICTS), ("channel", vocab.CHANNELS), ("rung", vocab.RECOVERY_RUNGS)):
-            item[key] = d.get(key) if d.get(key) in words else None
+        for key, allowed in (("verdict", vocab.VERDICTS), ("channel", vocab.CHANNELS), ("rung", vocab.RECOVERY_RUNGS)):
+            item[key] = d.get(key) if d.get(key) in allowed else None
         error = d.get("error")
         item["error"] = error if isinstance(error, (str, int)) and not isinstance(error, bool) else None
         out.append({k: item[k] for k in TRACE_KEYS})

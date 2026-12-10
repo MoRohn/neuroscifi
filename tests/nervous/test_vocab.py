@@ -29,6 +29,8 @@ TUPLES += ("CEILING_REASONS",)                                           # N6: r
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
 N1_LISTS += ("CLAUSE_BREAKS", "CLAUSE_WORDS", "LEAD_INS", "LEAD_ADVERBS")   # S1: ruling R-10 (test_vocab_n1.py)
+# lane N5b's lists (below `# --- N5b ---`; checked in tests/nervous/test_n5b_seams.py): reason words no episode stores
+N5B_LISTS = ("OTHER_REASONS",)
 
 
 def _public():
@@ -36,7 +38,7 @@ def _public():
 
 
 def test_every_public_name_is_a_declared_tuple_dict_or_transition_table():
-    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_LISTS)
+    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_LISTS) | set(N5B_LISTS)
 
 
 def test_every_vocabulary_is_a_tuple_of_lowercase_words_with_no_duplicates():

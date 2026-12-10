@@ -222,11 +222,13 @@ def choose_grant(db, task: dict, now: float):
 
 
 def provider_context(db_path, task_id: str, secrets: dict, clock, stop) -> dict:
-    """The context every provider of a task reads (the keys of SPEC 9's providers)."""
-    root = environments.nervous_dir(db_path) if db_path is not None else None
-    return {"sidecar_root": root, "root": root, "task_id": task_id, "task": task_id, "db_path": db_path,
-            "secrets": dict(secrets), "secret_values": tuple(secrets.values()), "secret": secrets.get,
-            "clock": clock, "stop": stop, "hide": ()}
+    """The context every provider of a task reads (the keys of SPEC 9's providers): where the individual lives from
+    the one builder of those keys (`environments.provider_context`: db_path, sidecar_root, root, hide), then the
+    task's own keys."""
+    shared = environments.provider_context(db_path) if db_path is not None else \
+        {"db_path": None, "sidecar_root": None, "root": None, "hide": ()}
+    return shared | {"task_id": task_id, "task": task_id, "secrets": dict(secrets),
+                     "secret_values": tuple(secrets.values()), "secret": secrets.get, "clock": clock, "stop": stop}
 
 
 def providers_for(env, context, factories=None) -> dict:
@@ -454,7 +456,8 @@ class Loop:
 
     def context(self, intentions=None, params=None, *, performing: bool = False) -> authority.TaskContext:
         """The TaskContext of the next decision: origin and family from the task row, the ceiling stored at intake,
-        the entity flags of the CURRENT percept, and the budget and usage read from the task row now (the larger of
+        each intention's parameters as a name -> bound value mapping (so `authority.secrets_named` sees a bound
+        `secret:` value), the entity flags of the CURRENT percept, and the budget and usage read from the task row now (the larger of
         the row's and this run's count; `performing`: the step already counted is left out)."""
         p = self.percept
         flagged = set(p.flags["injection"]) if p is not None else set()
@@ -469,7 +472,7 @@ class Loop:
         return authority.TaskContext(
             self.task_id, task.get("origin") or "", task.get("family"), self.objective_digest, self.s.ceiling,
             intentions if intentions is not None else {i: it.verb for i, it in self.intentions.items()},
-            params if params is not None else {i: tuple(it.parameters) for i, it in self.intentions.items()},
+            params if params is not None else {i: dict(it.parameters) for i, it in self.intentions.items()},
             {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, budget, usage)
 
     def level_reason(self, op, env) -> str | None:
@@ -502,21 +505,29 @@ class Loop:
                 self.write()
             if not decision.allowed:
                 self.event("decision", {"phase": "perceive", "refused": decision.reason})
+                if self.episode_id is None:         # B8d: explain shows the refusal; nothing was looked at
+                    b = pc.Builder(self.env.kind, self.env.id, self.env.device)
+                    self.open_episode(b.build(env_class=environments.class_of(b), at=self.now()))
                 return decision.reason
         p = self.perceive()
         self.event("stage", {"phase": "perceive", "digest": p.digest, "entities": len(p.entities),
                              "ms": p.cost["ms"]})
         if self.episode_id is None:
-            self.episode_id = record.new_id("episode")
-            with record.transaction(self.db):
-                experience.open_episode(
-                    self.db, episode_id=self.episode_id, task_id=self.task_id, origin="task", device=self.env.device,
-                    p=p, signature=self.signature(p), objective_digest=self.objective_digest, ceiling=self.s.ceiling,
-                    ceiling_reason=self.s.ceiling_reason, verbs=["discover"],
-                    intent_class=intent.intent_class(self.env.kind, ["discover"], []),
-                    policy_json=self.s.policy.to_json(), now=self.now())
-                self.write(checkpoint=self.checkpoint("perceive"))
+            self.open_episode(p)
         return None
+
+    def open_episode(self, p: pc.Percept) -> None:
+        """The episode, written at the first percept (an empty one of this environment when the first look was
+        refused), with the checkpoint that names it."""
+        self.episode_id = record.new_id("episode")
+        with record.transaction(self.db):
+            experience.open_episode(
+                self.db, episode_id=self.episode_id, task_id=self.task_id, origin="task", device=self.env.device,
+                p=p, signature=self.signature(p), objective_digest=self.objective_digest, ceiling=self.s.ceiling,
+                ceiling_reason=self.s.ceiling_reason, verbs=["discover"],
+                intent_class=intent.intent_class(self.env.kind, ["discover"], []),
+                policy_json=self.s.policy.to_json(), now=self.now())
+            self.write(checkpoint=self.checkpoint("perceive"))
 
     # -- understand --
     def plan_prompt(self, status=None) -> list:
