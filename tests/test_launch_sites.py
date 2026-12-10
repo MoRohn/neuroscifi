@@ -273,6 +273,12 @@ SITES = {
     ("neuroscifi.voice.selftest:HostAudio.play", "process"): (1, "owner", "`nsf voice selftest`: plays a sample"),
     ("neuroscifi.voice.selftest:HostAudio.play", "thread"): (1, "owner", "`nsf voice selftest`: feeds the player"),
     ("neuroscifi.acceptance.doctor:_lsblk_chain", "process"): (1, "owner", "`nsf doctor`: lsblk once, read only"),
+    ("neuroscifi.acceptance.nervous.worlds.common:LoopbackServer.start", "thread"):
+        (1, "owner", "NERVOUS evaluator: one world's loopback server, joined at stop"),
+    ("neuroscifi.acceptance.nervous.worlds.service:McpSession.__init__", "process"):
+        (1, "owner", "NERVOUS evaluator: a family C world's MCP server child, waited at close"),
+    ("neuroscifi.acceptance.nervous.worlds.files:TreeDriver._run_to", "process"):
+        (1, "owner", "NERVOUS evaluator: a reference solution runs a world's script, bounded"),
     ("neuroscifi.acceptance.scenarios:_host", "process"): (1, "owner", "`nsf acceptance`: host facts, once"),
     ("neuroscifi.acceptance.scenarios:_subprocess_json", "process"):
         (1, "owner", "`nsf acceptance`: one scenario in a child process"),
