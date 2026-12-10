@@ -5,7 +5,8 @@ import json
 
 import pytest
 
-from nervous_loopkit import Scripted, World, act, act_task, call, events, fake_web, grant, handle, individual, run
+from nervous_loopkit import (T0, Scripted, World, act, act_task, call, events, fake_web, grant, handle, individual,
+                             run)
 from neuroscifi.nervous import explain, loop, record, report, skills, verify, vocab, words
 from neuroscifi.nervous import percept as pc
 from neuroscifi.webcortex import state
@@ -408,3 +409,152 @@ def test_b2_a_vision_point_the_structure_disagrees_with_is_refused(world, monkey
     assert said and said[0]["agreement"] == "disagreed" and "refused" in said[0]
     assert not [op for op in decided if op.kind == "pointer_click"]
     assert [s["op"] for s in record.steps(db, out["result"]["action"]["episode"])] == ["navigate"]
+
+
+# ---- D: the smaller seams ------------------------------------------------------------------------------------------
+def _free_port():
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_d1_a_path_that_leaves_the_folder_is_refused_with_the_reason_and_the_one_question(world):
+    db, path, tmp = world
+    ws = tmp / "ws"
+    ws.mkdir()
+    grant(db, environment="files", scope_value=str(ws), risk_max="persistent")
+    task_id = act_task(db, "Write hi to ../x.txt")
+    plan = {"intentions": [{"verb": "create", "object": "x.txt", "expect": [],
+                            "parameters": {"path": "../x.txt", "text": "hi"}}],
+            "goal": [{"p": "file_exists", "path": "x.txt"}]}
+    gateway = Scripted(plan, [[act(0, "write", None, {"param": "text"})], [call("finish", summary="could not")]])
+    out = run(db, path, task_id, gateway)
+    assert not (tmp / "x.txt").exists() and out["status"] == "failed"
+    (said,) = [d for k, d in events(db, task_id) if k == "decision" and d.get("refused") == "out_of_scope"]
+    assert said["why"] == "the path leaves the workspace"
+    answers = [json.loads(m["content"]) for r in _step_requests(gateway) for m in r["messages"] if m["role"] == "tool"]
+    refused = [a for a in answers if a["status"] == "refused"]
+    assert refused and {a["reason"] for a in refused} == {said["why"]}, answers
+    (question,) = db.execute("SELECT question FROM pending WHERE scope=? AND resolved_at IS NULL",
+                             (f"web:action:{task_id}",)).fetchall()
+    assert "../x.txt" in question[0] and words.reason_words("out_of_scope") in question[0], question[0]
+
+
+def test_d2_the_runner_gives_the_phone_level_the_practice_phone_while_it_runs(world, monkeypatch):
+    from neuroscifi.nervous.levels import mobile
+    from neuroscifi.stack import services
+    db, path, tmp = world
+    assert mobile.PRACTICE_SERIAL == services.PHONE_SERIAL                  # one serial, two packages
+    monkeypatch.setenv("NSF_MOBILE_DATA", str(tmp / "mobile"))
+    seen = []
+    real = loop.providers_for
+
+    def spy(env, context, factories=None, skipped=None):
+        seen.append(dict(context))
+        return real(env, context, factories, skipped)
+    monkeypatch.setattr(loop, "providers_for", spy)
+    grant(db, environment="mobile", scope_value="org.example.notes", risk_max="persistent")
+    for running in (True, False):
+        monkeypatch.setattr(mobile, "listening", lambda port, timeout=0.5, running=running: running)
+        run(db, path, act_task(db, "Open the notes app"), Scripted(NAME, [[call("finish", summary="no")]]))
+    on, off = seen
+    assert on["mobile_serial"] == "127.0.0.1:6520" and mobile.loopback_serial(on["mobile_serial"])
+    assert on["adb"] == str(tmp / "mobile" / "cf" / "host" / "bin" / "adb")
+    assert on["adb_home"] == str(tmp / "mobile" / "adb-home") and on["adb_port"] == mobile.DEFAULT_PORT
+    assert not {"mobile_serial", "adb"} & set(off)
+    monkeypatch.setattr(mobile, "listening", lambda port, timeout=0.5: True)
+    monkeypatch.setattr(mobile, "PRACTICE_SERIAL", "10.0.0.5:6520")         # never a serial off loopback
+    assert mobile.practice_phone() == ({}, mobile.NOT_LOOPBACK.format(serial="10.0.0.5:6520"))
+
+
+def test_d2_d3_the_probe_says_the_phones_state_and_runs_no_adb_without_a_server(world, monkeypatch):
+    from neuroscifi.nervous import cli as nervous_cli
+    from neuroscifi.nervous.levels import mobile, sandbox
+    db, _path, tmp = world
+    ran = []
+    monkeypatch.setattr(sandbox, "available", lambda: None)
+    monkeypatch.setattr(mobile, "_run", lambda *a, **k: ran.append(a))
+    adb = tmp / "mobile" / "cf" / "host" / "bin" / "adb"
+    adb.parent.mkdir(parents=True)
+    adb.write_text("#!/bin/sh\nexit 1\n")
+    adb.chmod(0o700)
+    grant(db, environment="mobile", scope_value="org.example.notes", risk_max="persistent")
+    monkeypatch.setattr(mobile, "listening", lambda port, timeout=0.5: False)
+    value, lines = nervous_cli.probe(db, T0 + 5, level="input")
+    assert any(line.endswith(f"the grant names no phone and {mobile.PRACTICE_NOT_RUNNING}, so the phone levels "
+                             "below have none.") for line in lines), lines
+    (row,) = [v for v in value if v["environment"] == "mobile"]
+    assert row["reason"] == mobile.NO_SERIAL
+    # the practice phone runs but no adb server listens on the port given: the level says so and runs no adb
+    monkeypatch.setattr(mobile, "practice_phone", lambda context=None: (
+        {"mobile_serial": mobile.PRACTICE_SERIAL, "adb": str(adb), "adb_port": _free_port()}, None))
+    value, lines = nervous_cli.probe(db, T0 + 5, level="input")
+    (row,) = [v for v in value if v["environment"] == "mobile"]
+    assert row["reason"].startswith("no adb server listens on 127.0.0.1:") and ran == []
+    assert any("the practice phone runs on your machine (127.0.0.1:6520)" in line for line in lines)
+
+
+def test_d3_the_probes_vision_check_leaves_no_wake_request(world, monkeypatch):
+    from neuroscifi.inference import config as iconfig
+    from neuroscifi.inference.gateway import Gateway
+    from neuroscifi.nervous import cli as nervous_cli
+    from neuroscifi.nervous.levels import sandbox
+    from neuroscifi.resources import idle
+    db, path, tmp = world
+    asked = []
+    monkeypatch.setattr(sandbox, "available", lambda: None)
+    monkeypatch.setattr(idle, "asked_on_refusal", lambda port, **k: asked.append(port))
+    monkeypatch.setenv("NSF_VISION_MODEL_DIR", str(tmp / "no-weights"))
+    port = _free_port()
+    iconfig.set_config(db, {"base_url": f"http://127.0.0.1:{port}/v1", "model": "m"}, T0, provider="vision")
+    grant(db, environment="web", scope_value="127.0.0.1:9", loopback=True, risk_max="persistent")
+    nervous_cli.probe(db, T0 + 5, level="vision")
+    assert asked == []
+    try:                                                                    # a task's own gateway still asks
+        Gateway.from_db(db, path, provider="vision").health()
+    except Exception:
+        pass
+    assert asked == [port]
+
+
+def test_d4_status_says_the_last_change_to_a_regulated_setting(world):
+    from neuroscifi.nervous import status
+    db, _path, _tmp = world
+    _, lines = status.build(db, T0 + 10, web_on=True)
+    assert not any(line.startswith("Last change to a setting") for line in lines)
+    record.add_policy(db, field="skill_k", before=3, after=4, signal={"failures": 2}, guard="verified_step_rate",
+                      measured_before=0.5, window_days=7, by="regulation", now=T0)
+    value, lines = status.build(db, T0 + 10, web_on=True)
+    line = ("Last change to a setting: skill k from 3 to 4, by your Neuro agent's own regulation on "
+            f"{status.when(T0)}; in force while verified step rate is measured for 7 days.")
+    assert line in lines and value["policy"]["field"] == "skill_k"
+    assert lines.index(line) == lines.index(status.SKILLS_NONE) + 1
+    (held,) = record.policies(db)
+    record.settle_policy(db, held["id"], "reverted", T0 + 5, measured_after=0.4)
+    assert status.build(db, T0 + 10, web_on=True, name="Ada")[1][lines.index(line)].endswith(
+        "by Ada's own regulation on " + status.when(T0) + "; undone.")
+
+
+def test_d5_an_action_naming_an_address_the_owner_typed_asks_before_it_is_queued(world):
+    from types import SimpleNamespace
+    from neuroscifi.console import server
+    from neuroscifi.instance.errors import ValidationError
+    from neuroscifi.webcortex import orchestrator
+    db, _path, tmp = world
+    ws = tmp / "ws"
+    ws.mkdir()
+    state.set_config(db, {"enabled": True, "kind_choice": False}, T0)
+    grant(db, environment="files", scope_value=str(ws), risk_max="persistent", origins=["console"])
+    objective = "Write ada@example.org into contacts.txt"
+    with pytest.raises(ValidationError, match=r"private data \(email\)"):
+        orchestrator.submit(db, objective, T0 + 1, mode="act", origin="console")
+    console = SimpleNamespace(db=db, now=T0 + 1)
+    said = server._web_submit(console, None, None, {"objective": objective, "mode": "act"})
+    assert said["kind"] == "refused" and said["refused"] == "private_data" and said["kinds"] == ["email"]
+    assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0  # nothing queued, nothing sent
+    task = server._web_submit(console, None, None, {"objective": objective, "mode": "act",
+                                                    "authorization": orchestrator.AUTHORIZED_DISCLOSURE})
+    (detail,) = db.execute("SELECT detail FROM web_events WHERE task_id=? AND kind='submitted'", (task["id"],)
+                           ).fetchone()
+    assert task["mode"] == "act" and json.loads(detail)["disclosure_authorized"] is True

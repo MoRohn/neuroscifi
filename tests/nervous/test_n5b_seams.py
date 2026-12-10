@@ -320,6 +320,7 @@ def test_b5_the_probe_asks_the_phone_and_vision_levels_and_starts_nothing(world,
     started = []
     monkeypatch.setattr(sandbox, "available", lambda: None)
     monkeypatch.setattr(mobile, "_run", lambda *a, **k: started.append("adb"))
+    monkeypatch.setattr(mobile, "listening", lambda port, timeout=0.5: False)    # N17 D2: no practice phone here
     monkeypatch.setattr(structure_web.Session, "start", lambda self: started.append("browser"))
     monkeypatch.setenv("NSF_VISION_MODEL_DIR", str(tmp / "no-weights"))
     fake = VisionFake().start()
@@ -334,7 +335,8 @@ def test_b5_the_probe_asks_the_phone_and_vision_levels_and_starts_nothing(world,
     finally:
         fake.stop()
     answers = {(v["environment"], v["provider"]): v["reason"] for v in value if v["environment"]}
-    # the phone levels say what they lack (no phone serial is wired into the product's context: report, not built)
+    # the phone levels say what they lack: the grant names no phone and the practice phone is not running (N17 D2
+    # wires its serial in while it runs: tests/nervous/test_n17_wiring.py)
     assert answers[("mobile", "MobileInput")] == answers[("mobile", "MobileCli")] == mobile.NO_SERIAL
     # vision reads the individual's own endpoint (db) and, on the phone, the phone's capture: the model is ready
     assert answers[("mobile", "VisionLevel")] is None

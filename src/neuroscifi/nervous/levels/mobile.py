@@ -14,7 +14,9 @@ Structure from the Mobilerun Portal is `organs/mobilerun.py`; element-level acti
   never looked up on PATH), `adb_home` (adb's HOME, where its key lives; default DEFAULT_ADB_HOME, the deploy's
   NSF_MOBILE_DATA/adb-home) and `adb_port` (the adb server's port on 127.0.0.1, default 5037).
 - The phone is `env.detail["serial"]` (copied from the grant by whoever builds the Environment, as `live_session` is
-  for the desktop), else the context key `mobile_serial`. A real runner refuses a serial that is not loopback
+  for the desktop), else the context key `mobile_serial` (the runner sets it, with `adb`, `adb_home` and `adb_port`,
+  from `practice_phone()` while the practice phone runs: N17 D2). `available` asks whether an adb server listens
+  with a plain connection first (`AdbRunner.server_reason`), so a check never starts one (N17 D3). A real runner refuses a serial that is not loopback
   (`127.0.0.1:<port>` or `localhost:<port>`) unless the environment carries the enrolled-device marker
   (`detail["enrolled_device"] == 1`); nothing writes that marker yet, because enrolling a real phone is not built,
   and the refusal (NOT_LOOPBACK) says so.
@@ -55,6 +57,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import socket
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -68,6 +71,11 @@ LEVELS_OF = ("input", "cli")
 TIMEOUT = 30.0
 DEFAULT_PORT = 5037
 DEFAULT_ADB_HOME = "~/.local/share/neuroscifi/mobile/adb-home"
+# The practice phone (deploy/mobile): its adb port and the device serial it publishes on loopback, as
+# stack/services.py PHONE_SERIAL names it (pinned equal by a test; nervous does not import stack).
+PRACTICE_SERIAL = "127.0.0.1:6520"
+PRACTICE_DATA = "~/.local/share/neuroscifi/mobile"        # NSF_MOBILE_DATA's default (deploy/mobile/mobile.env)
+PRACTICE_NOT_RUNNING = "the practice phone is not running on your machine"
 ADB_ENV = (("ADB_MDNS", "0"), ("ADB_USB", "0"), ("ADB_MDNS_AUTO_CONNECT", "0"))
 LOOPBACK_SERIAL = re.compile(r"(?:127\.0\.0\.1|localhost):([0-9]{1,5})")
 SAFE_PATH = re.compile(r"/[A-Za-z0-9/._+-]{1,4095}")
@@ -84,6 +92,8 @@ NOT_LOOPBACK = ("the phone {serial} is not on this machine's loopback; only a pr
                 "because enrolling a real phone is not built yet")
 NOT_CONNECTED = "the phone {serial} is not connected to adb"
 NO_ANSWER = "adb did not answer ({word})"
+NO_SERVER = ("no adb server listens on 127.0.0.1:{port} (the practice phone's runs while the phone service does); "
+             "nothing was started to check")
 UNTYPEABLE = "adb types printable ASCII only, and never the sequence %s"
 
 ROLE_OF = {
@@ -186,6 +196,14 @@ class AdbRunner:
         self.adb, self.serial, self.port = adb, serial, port
         self.home = os.path.expanduser(home or DEFAULT_ADB_HOME)
         self._run = run or _run
+
+    def server_reason(self, timeout: float = 0.5) -> str | None:
+        """Whether an adb server listens on 127.0.0.1:`port`, asked with a plain connection and nothing else: any adb
+        command would start a server when none runs, and an availability check starts nothing. None for a runner
+        whose `run` was given (it answers for itself)."""
+        if self._run is not _run or listening(self.port, timeout):
+            return None
+        return NO_SERVER.format(port=self.port)
 
     def argv(self, *args: str, device: bool = True) -> list[str]:
         """The exact argv: never `-a`; the server named by loopback address and port."""
@@ -660,7 +678,36 @@ def device_for(context, env) -> tuple[MobileDevice | None, str | None]:
         return None, str(error)
 
 
+def listening(port: int, timeout: float = 0.5) -> bool:
+    """Whether something accepts a connection on 127.0.0.1:`port` (connected and closed at once; nothing is sent)."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def practice_phone(context=None) -> tuple[dict, str | None]:
+    """D2: the provider context keys of the practice phone while it runs, else ({}, why). It runs when both of its
+    loopback ports answer: the phone's own adb port (PRACTICE_SERIAL, published by its container) and the adb server
+    of its organs (DEFAULT_PORT); nothing is sent and nothing starts. The keys: `mobile_serial` (always loopback),
+    `adb` (the adb of its host tools, NSF_MOBILE_DATA/cf/host/bin/adb), `adb_home` and `adb_port`. NSF_MOBILE_DATA is
+    the context key `mobile_data`, else the environment variable, else PRACTICE_DATA."""
+    if not loopback_serial(PRACTICE_SERIAL):
+        return {}, NOT_LOOPBACK.format(serial=PRACTICE_SERIAL)
+    port = int(LOOPBACK_SERIAL.fullmatch(PRACTICE_SERIAL).group(1))
+    if not (listening(port) and listening(DEFAULT_PORT)):
+        return {}, PRACTICE_NOT_RUNNING
+    data = os.path.expanduser(_opt(context, "mobile_data") or os.environ.get("NSF_MOBILE_DATA") or PRACTICE_DATA)
+    return {"mobile_serial": PRACTICE_SERIAL, "adb": os.path.join(data, "cf", "host", "bin", "adb"),
+            "adb_home": os.path.join(data, "adb-home"), "adb_port": DEFAULT_PORT}, None
+
+
 def connected_reason(device: MobileDevice) -> str | None:
+    server = getattr(device.runner, "server_reason", None)
+    reason = server() if callable(server) else None
+    if reason is not None:
+        return reason
     try:
         serials = device.runner.devices()
     except AdbError as error:
@@ -1150,8 +1197,8 @@ class FixtureAdb:
 PROVIDERS = [MobileInput, MobileCli]
 
 __all__ = ["ADB_ENV", "AdbError", "AdbRunner", "COMMANDS", "DEFAULT_ADB_HOME", "DEFAULT_PORT", "FixtureAdb",
-           "INTENT_ACTIONS", "KEYCODES", "MobileCli", "MobileDevice", "MobileInput", "NO_ADB", "NOT_CONNECTED",
-           "NOT_LOOPBACK", "PROVIDERS", "ROLE_OF", "UNTYPEABLE", "build", "command", "connected_reason", "describe",
-           "device_for", "hierarchy_text", "hows_of", "loopback_serial", "nodes_from_portal", "nodes_from_xml",
-           "parse_focus", "parse_rows", "pick", "read_facts", "role_of", "safe_xml", "serial_reason", "typeable",
-           "value_source"]
+           "INTENT_ACTIONS", "KEYCODES", "MobileCli", "MobileDevice", "MobileInput", "NOT_CONNECTED", "NOT_LOOPBACK",
+           "NO_ADB", "NO_SERVER", "PRACTICE_NOT_RUNNING", "PRACTICE_SERIAL", "PROVIDERS", "ROLE_OF", "UNTYPEABLE",
+           "build", "command", "connected_reason", "describe", "device_for", "hierarchy_text", "hows_of", "listening",
+           "loopback_serial", "nodes_from_portal", "nodes_from_xml", "parse_focus", "parse_rows", "pick",
+           "practice_phone", "read_facts", "role_of", "safe_xml", "serial_reason", "typeable", "value_source"]

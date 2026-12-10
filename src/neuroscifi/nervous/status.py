@@ -5,8 +5,9 @@ build(db, now, *, web_on, name=None) -> (the figures as one object, the sentence
 problem (when the row cannot be read), where actions are allowed and how far (the grants in force, by place, with
 the risk in words), the stop switch, the web switch (actions need web access on; assumption A2, D-N7), the action
 tasks queued or acting, today's action tasks, operations and checked steps (the UTC day, assumption A9), the results
-by level from the routing statistics (decayed counts: recent results weigh more), skills, devices, and where to see
-what each level can do right now (`nsf nervous probe`).
+by level from the routing statistics (decayed counts: recent results weigh more), skills, the last change regulation
+or the owner made to a regulated setting (record.policies; N17 D4: only when there is one), devices, and where to
+see what each level can do right now (`nsf nervous probe`).
 
 Every sentence is a fixed template (the constants below, pinned by tests/nervous/test_status_words.py): agent tokens
 in plain literals rendered by `agent_words.words`, the values filled in afterwards with `str.replace`. No sentence
@@ -15,10 +16,11 @@ claims that anything improved: the figures are counts. Machines are "your machin
 
 from __future__ import annotations
 
+import json
 import time
 
 from ..agent_words import words
-from . import observe, vocab
+from . import observe, record, vocab
 
 # Places by scope kind (also the grant lines of `nsf nervous grants`, nervous/cli.py).
 SCOPE_WORDS = {"path_prefix": "the folder", "domain": "the site", "command_family": "the commands",
@@ -46,11 +48,15 @@ RESULT = "KIND through LEVEL: OPS, PASSED passed, FAILED failed"
 RESULTS_NONE = "Results by level: nothing has acted yet."
 SKILLS = "Skills: ACTIVE in use, ELIGIBLE waiting for you (nsf nervous skills), PROPOSED being tried."
 SKILLS_NONE = "Skills: none yet."
-DEVICES = "Devices: COUNT enrolled besides your machine."
+POLICY = "Last change to a setting: FIELD from BEFORE to AFTER, by WHO on WHEN; STATE."
+POLICY_BY = {"regulation": "{agent}'s own regulation", "owner": "you"}
+POLICY_STATE = {"in_force": "in force while GUARD is measured for DAYS", "kept": "kept", "reverted": "undone",
+                "superseded": "replaced by a later change"}
+DEVICES ="Devices: COUNT enrolled besides your machine."
 DEVICES_NONE = "Devices: none enrolled besides your machine."
 PROBE = "What each level can do on your machine right now: nsf nervous probe."
 TEMPLATES = (CAN_ACT, NO_GRANT, UNREADABLE, STOPPED, WEB_OFF, NOW_ACTING, TODAY, TODAY_UNCHECKED, TODAY_PERFORMING,
-             TODAY_NOTHING, RESULTS, RESULT, RESULTS_NONE, SKILLS, SKILLS_NONE, DEVICES, DEVICES_NONE, PROBE)
+             TODAY_NOTHING, RESULTS, RESULT, RESULTS_NONE, SKILLS, SKILLS_NONE, POLICY, DEVICES, DEVICES_NONE, PROBE)
 
 
 def plural(n: int, one: str, many: str | None = None) -> str:
@@ -76,6 +82,26 @@ def listed(items: list) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def last_policy(db) -> dict | None:
+    """The newest row of regulation's policy changes (record.policies), None when there is none or no table."""
+    if not record.present(db, "nervous_policies"):
+        return None
+    rows = record.policies(db, limit=1)
+    return rows[0] if rows else None
+
+
+def policy_line(row: dict, name: str | None = None) -> str:
+    """'Last change to a setting: skill k from 3 to 4, by you on 2027-01-15 08:00 UTC; kept.'"""
+    def value(x) -> str:
+        text = json.dumps(x, separators=(",", ":"), sort_keys=True)
+        return text if len(text) <= 40 else text[:39] + "…"
+    state = (POLICY_STATE[row["state"]].replace("GUARD", row["guard"].replace("_", " "))
+             .replace("DAYS", plural(row["window_days"], "day")))
+    return (POLICY.replace("FIELD", row["field"].replace("_", " ")).replace("BEFORE", value(row["before"]))
+            .replace("AFTER", value(row["after"])).replace("WHO", words(POLICY_BY[row["by"]], name))
+            .replace("WHEN", when(row["created_at"])).replace("STATE", state))
+
+
 def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tuple[dict, list]:
     """The figures (for `--json`) and the sentences of `nsf nervous status`. `web_on`: whether web access is on (the
     command line reads it; None: not read, nothing is said of it)."""
@@ -87,13 +113,16 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
     routes = observe.reliability(db)
     held = observe.skills(db)
     enrolled = observe.devices(db)
+    policy = last_policy(db)
     out = {"problem": loaded.problem, "halted": loaded.config.halted, "web_on": web_on,
            "grants": [{"id": g["id"], "environment": g["environment"], "scope_kind": g["scope_kind"],
                        "place": observe.place(g), "risk_max": g["risk_max"], "budget": g["budget"],
                        "used_today": used.get(g["id"], {"tasks": 0, "operations": 0, "outward": 0}),
                        "expires_at": g["expires_at"]} for g in grants],
            "active": [{"id": t["id"], "status": t["status"]} for t in active], "today": day,
-           "reliability": routes, "skills": held, "devices": enrolled}
+           "reliability": routes, "skills": held, "devices": enrolled,
+           "policy": None if policy is None else {k: policy[k] for k in ("id", "field", "before", "after", "state",
+                                                                         "by", "created_at")}}
     lines = []
     if loaded.problem:
         lines.append(words(UNREADABLE, name).replace("WORD", loaded.problem))
@@ -133,6 +162,8 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
                      .replace("PROPOSED", str(held["proposed"])))
     else:
         lines.append(SKILLS_NONE)
+    if policy is not None:
+        lines.append(policy_line(policy, name))
     lines.append(DEVICES.replace("COUNT", str(enrolled)) if enrolled else DEVICES_NONE)
     lines.append(PROBE)
     return out, lines

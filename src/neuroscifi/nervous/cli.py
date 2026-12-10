@@ -75,6 +75,8 @@ PROBE_NOT = "PLACE, level LEVEL (PROVIDER): not available here: REASON."
 PROBE_NO_PROVIDER = "PLACE: no level is built for KIND environments yet."
 PROBE_NO_GRANT = "KIND (levels LEVELS): no grant, so nothing acts there."
 PROBE_NO_GRANT_NO_LEVEL = "KIND (no level is built for it yet): no grant, so nothing acts there."
+PROBE_PHONE = "PLACE: the practice phone runs on your machine (SERIAL); the phone levels below use it."
+PROBE_NO_PHONE = "PLACE: the grant names no phone and REASON, so the phone levels below have none."
 PROBE_SANDBOX = "The sandbox for commands and services: ready."
 PROBE_NO_SANDBOX = "The sandbox for commands and services: not available here: REASON."
 # SPEC 19: the subcommand modules of later waves, in the order `_later_modules` imports them (literal statements).
@@ -379,13 +381,16 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again. The context
     is the runner's without `decided` (no MCP server starts) and with the vision level's keys (B5: the individual's
     db for its vision endpoint, and on a phone the phone's capture, never called): an answer is the provider's own
-    check, which starts no server, browser, phone or model."""
+    check, which starts no server, browser, phone or model. N17 D2, D3: a phone grant that names no serial gets the
+    practice phone's keys while it runs, as the runner does, and a line saying which; the phone level asks whether
+    an adb server listens before any adb command (none starts); the vision gateway leaves no wake request (`wake`)."""
     from . import environments, levels, places
     from .levels import sandbox
     path = store.database_path(db)
     context = environments.provider_context(path) if path else None     # the keys the levels read (S1, L6)
     if context is not None:
         context["db"] = db          # B5: the vision level reads the individual's own vision endpoint settings
+        context["wake"] = False     # D3: asking leaves no wake request for the on-demand vision server
 
     def phone_capture(env):         # B5: the phone level's capture is wired, as the runner wires it; never used here
         raise LookupError("the probe captures no screen")
@@ -402,6 +407,12 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
                         "reason": "no level is built for this kind"})
             continue
         here = dict(context, screencap=phone_capture) if context is not None and env.kind == "mobile" else context
+        if env.kind == "mobile" and not (env.detail or {}).get("serial"):    # D2: what the runner would be given
+            from .levels import mobile
+            keys, why = mobile.practice_phone(here)
+            here = dict(here or {}, **keys)
+            lines.append((PROBE_PHONE.replace("SERIAL", keys["mobile_serial"]) if why is None else
+                          PROBE_NO_PHONE.replace("REASON", why)).replace("PLACE", place))
         for provider, reason in levels.availability(env, context=here, factories=factories):
             try:
                 if level not in (None, provider.level):

@@ -14,7 +14,8 @@ dispatch calls for a `mode = 'act'` task (lane N6). It returns the task's row (`
    the limit of open action questions allows one).
 2. The loop (`loop.Loop`), with the environment of the chosen grant (`places.environment`), its available providers,
    the objective's ceiling as intake stored it (the checkpoint's `ceiling` and `ceiling_reason`; absent: `observe`
-   and `cue`, so nothing beyond looking is allowed) and the default policy. Every write of the loop
+   and `cue`, so nothing beyond looking is allowed) and the default policy. A phone grant that names no serial gets
+   the practice phone's loopback serial and adb while it runs (levels/mobile.py practice_phone; N17 D2). Every write of the loop
    renews the lease through `state.update_task(..., holder=...)` in the same transaction (E2); a lost lease stops it
    with nothing more written.
 3. Settle: the episode is finished by the loop; the report (`report.build`) is written to `result`, the status from
@@ -211,6 +212,11 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     if env.kind == "mobile":
         context["screencap"] = lambda e: next(p for p in providers.values() if hasattr(p, "capture")
                                               and p.level != "vision").capture(e)
+        # D2: a grant naming no phone uses the practice phone while it runs (its loopback serial and adb); given
+        # factories stand in for the real levels, which then never read a phone of this machine
+        if not (env.detail or {}).get("serial") and factories is None:
+            from .levels import mobile
+            context.update(mobile.practice_phone(context)[0])
     skipped: dict = {}
     providers = loop.providers_for(env, context, factories, skipped)
     try:

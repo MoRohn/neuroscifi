@@ -76,6 +76,7 @@ class RemoteProvider:
         self._db = None
         self._env = None
         self.last = None              # the last result a device returned (for the runner's verification)
+        self.last_refusal = None      # (the path, why) when the last ground refused the place (levels/cli.py)
 
     # -- plumbing --
     def _conn(self):
@@ -194,7 +195,9 @@ class RemoteProvider:
         grounder = CliProvider(context=None)
         # the cli grounder reads the place's folder and kind from its last perceive; here the place is the device's
         grounder._roots[percept.env_id], grounder._kinds[percept.env_id] = self._env.root, self._env.kind
-        return grounder.ground(intention, how, target, value, percept)
+        op = grounder.ground(intention, how, target, value, percept)
+        self.last_refusal = grounder.last_refusal       # a path outside the device's folder: why, for the owner
+        return op
 
     def perform(self, op, env, *, stop) -> Effect:
         if stop():

@@ -841,7 +841,7 @@ class Loop:
         """Route, ground, decide, predict and commit one operation (the `before` of an `act`). Returns the
         prediction, or `{"refused": word}`; sets `self.pending` when the operation may run."""
         tried = set(exclude)
-        op = choice = hit = None
+        op = choice = hit = outside = None
         with self.track("planning", "choose how to act"):
             while op is None:
                 choice = self.route(it, tried)
@@ -849,6 +849,8 @@ class Loop:
                     if "vision" in self.s.skipped:        # B2: the fallback that was not there, and why
                         self.event("decision", {"phase": "decide", "level": "vision",
                                                 "skipped": self.s.skipped["vision"]})
+                    if outside is not None:
+                        return self.refused_place(it, how, *outside)
                     return {"refused": "no single control matches at any available level"}
                 level, device = choice[0], choice[1]
                 tried.add((level, device))
@@ -872,6 +874,8 @@ class Loop:
                     self.cache.confirm(hit.key, "fail")
                     hit = None
                     op = self.s.providers[level].ground(it, how, target, grounded_value, p)
+                if op is None:              # D1: a level that refused the place itself says why
+                    outside = getattr(self.s.providers[level], "last_refusal", None) or outside
                 if op is not None and op.kind == "locate":
                     op = self.located(op, it, value)
                 if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
@@ -968,6 +972,18 @@ class Loop:
         self.event("decision", {"phase": "decide", "level": "input", "agreement": word}
                    | ({"refused": reason} if reason else {}))
         return None if reason else found
+
+    def refused_place(self, it, how: str, place: str, why: str) -> dict:
+        """D1: no level would act because a level refused the place the intention names (a path that leaves the
+        granted folder, or a git folder): the plain reason in the event and the model's answer, a refusal as any
+        other, and the task's one question (reason `out_of_scope`); nothing was performed."""
+        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "out_of_scope", "why": why})
+        self.history.append({"i": it.i, "how": how, "target": None, "verdict": "refused", "failed": []})
+        self.refusals += 1
+        if self.refusals >= REFUSALS_IN_A_ROW:
+            self.word = "refused_repeatedly"
+        self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
+        return {"refused": why}
 
     def refused(self, n: int, it, op, reason: str) -> dict:
         self.event("decision", {"phase": "decide", "step": n, "refused": reason})
