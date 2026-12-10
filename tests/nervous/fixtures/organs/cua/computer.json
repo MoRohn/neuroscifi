@@ -1,0 +1,447 @@
+{
+ "_source": "Recorded from tech-research.md section 2 (Cua Driver MCP tool names; the effect ladder confirmed / unverifiable / refused with escalation and verified; element_token) and MCP 2025-06-18 framing. The argument and tree shapes are this adapter's reading (cua.TREE_SCHEMA): verified against these fixtures only, never against a live Cua computer. No cua package was installed or downloaded.",
+ "effects": {
+  "click": {
+   "effect": "confirmed",
+   "escalation": null,
+   "verified": true
+  },
+  "click:t-icon": {
+   "effect": "refused",
+   "escalation": "foreground",
+   "verified": false
+  },
+  "click@": {
+   "effect": "unverifiable",
+   "escalation": "verify by reading the tree",
+   "verified": false
+  },
+  "hotkey": {
+   "effect": "unverifiable",
+   "escalation": null,
+   "verified": false
+  },
+  "move_cursor": {
+   "effect": "confirmed",
+   "escalation": null,
+   "verified": true
+  },
+  "press_key": {
+   "effect": "unverifiable",
+   "escalation": null,
+   "verified": false
+  },
+  "scroll": {
+   "effect": "unverifiable",
+   "escalation": null,
+   "verified": false
+  },
+  "type_text": {
+   "effect": "confirmed",
+   "escalation": null,
+   "verified": true
+  }
+ },
+ "initialize": {
+  "capabilities": {
+   "tools": {}
+  },
+  "protocolVersion": "2025-06-18",
+  "serverInfo": {
+   "name": "cua-driver",
+   "version": "0.73.1"
+  }
+ },
+ "screenshot": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAT0lEQVR4nO3PMQ0AMAzAsPJHNlgFscOqFCNI5h03OuBXA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oD2gL3MCGliNTTOwAAAABJRU5ErkJggg==",
+ "start": "light",
+ "states": {
+  "dark": {
+   "app": "Settings",
+   "screen": {
+    "height": 800,
+    "width": 1280
+   },
+   "tree": {
+    "actions": [],
+    "bounds": [
+     0,
+     0,
+     1280,
+     800
+    ],
+    "children": [
+     {
+      "actions": [
+       "toggle"
+      ],
+      "bounds": [
+       40,
+       80,
+       160,
+       24
+      ],
+      "children": [],
+      "editable": false,
+      "element_token": "t-dark",
+      "name": "Dark mode",
+      "role": "check box",
+      "states": [
+       "enabled",
+       "visible",
+       "showing",
+       "checked"
+      ],
+      "value": null
+     },
+     {
+      "actions": [],
+      "bounds": [
+       40,
+       120,
+       300,
+       28
+      ],
+      "children": [],
+      "editable": true,
+      "element_token": "t-name",
+      "name": "Display name",
+      "role": "text",
+      "states": [
+       "enabled",
+       "visible",
+       "showing",
+       "editable"
+      ],
+      "value": "Ada"
+     },
+     {
+      "actions": [],
+      "bounds": [
+       40,
+       160,
+       300,
+       28
+      ],
+      "children": [],
+      "editable": true,
+      "element_token": "t-pass",
+      "name": "Password",
+      "role": "password text",
+      "states": [
+       "enabled",
+       "visible",
+       "showing",
+       "editable"
+      ],
+      "value": null
+     },
+     {
+      "actions": [
+       "click"
+      ],
+      "bounds": [
+       40,
+       210,
+       90,
+       32
+      ],
+      "children": [],
+      "editable": false,
+      "element_token": "t-save",
+      "name": "Save",
+      "role": "push button",
+      "states": [
+       "enabled",
+       "visible",
+       "showing"
+      ],
+      "value": null
+     },
+     {
+      "actions": [
+       "click"
+      ],
+      "bounds": [
+       140,
+       210,
+       32,
+       32
+      ],
+      "children": [],
+      "editable": false,
+      "element_token": "t-icon",
+      "name": null,
+      "role": "push button",
+      "states": [
+       "enabled",
+       "visible",
+       "showing"
+      ],
+      "value": null
+     }
+    ],
+    "editable": false,
+    "element_token": "t-frame",
+    "name": "Settings",
+    "role": "frame",
+    "states": [
+     "enabled",
+     "visible",
+     "showing"
+    ],
+    "value": null
+   },
+   "window": "Settings"
+  },
+  "light": {
+   "app": "Settings",
+   "screen": {
+    "height": 800,
+    "width": 1280
+   },
+   "tree": {
+    "actions": [],
+    "bounds": [
+     0,
+     0,
+     1280,
+     800
+    ],
+    "children": [
+     {
+      "actions": [
+       "toggle"
+      ],
+      "bounds": [
+       40,
+       80,
+       160,
+       24
+      ],
+      "children": [],
+      "editable": false,
+      "element_token": "t-dark",
+      "name": "Dark mode",
+      "role": "check box",
+      "states": [
+       "enabled",
+       "visible",
+       "showing"
+      ],
+      "value": null
+     },
+     {
+      "actions": [],
+      "bounds": [
+       40,
+       120,
+       300,
+       28
+      ],
+      "children": [],
+      "editable": true,
+      "element_token": "t-name",
+      "name": "Display name",
+      "role": "text",
+      "states": [
+       "enabled",
+       "visible",
+       "showing",
+       "editable"
+      ],
+      "value": "Ada"
+     },
+     {
+      "actions": [],
+      "bounds": [
+       40,
+       160,
+       300,
+       28
+      ],
+      "children": [],
+      "editable": true,
+      "element_token": "t-pass",
+      "name": "Password",
+      "role": "password text",
+      "states": [
+       "enabled",
+       "visible",
+       "showing",
+       "editable"
+      ],
+      "value": null
+     },
+     {
+      "actions": [
+       "click"
+      ],
+      "bounds": [
+       40,
+       210,
+       90,
+       32
+      ],
+      "children": [],
+      "editable": false,
+      "element_token": "t-save",
+      "name": "Save",
+      "role": "push button",
+      "states": [
+       "enabled",
+       "visible",
+       "showing"
+      ],
+      "value": null
+     },
+     {
+      "actions": [
+       "click"
+      ],
+      "bounds": [
+       140,
+       210,
+       32,
+       32
+      ],
+      "children": [],
+      "editable": false,
+      "element_token": "t-icon",
+      "name": null,
+      "role": "push button",
+      "states": [
+       "enabled",
+       "visible",
+       "showing"
+      ],
+      "value": null
+     }
+    ],
+    "editable": false,
+    "element_token": "t-frame",
+    "name": "Settings",
+    "role": "frame",
+    "states": [
+     "enabled",
+     "visible",
+     "showing"
+    ],
+    "value": null
+   },
+   "window": "Settings"
+  }
+ },
+ "tools": [
+  {
+   "description": "Accessibility tree and screenshot of an app's window",
+   "inputSchema": {
+    "properties": {
+     "app": {}
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   },
+   "name": "get_window_state"
+  },
+  {
+   "description": "Apps and windows",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "get_desktop_state"
+  },
+  {
+   "description": "Click an element or a point",
+   "inputSchema": {
+    "properties": {
+     "element_token": {},
+     "x": {},
+     "y": {}
+    },
+    "type": "object"
+   },
+   "name": "click"
+  },
+  {
+   "description": "Type text, into an element when given",
+   "inputSchema": {
+    "properties": {
+     "element_token": {},
+     "text": {}
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "type_text"
+  },
+  {
+   "description": "Press one key",
+   "inputSchema": {
+    "properties": {
+     "key": {}
+    },
+    "required": [
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "press_key"
+  },
+  {
+   "description": "Press a chord",
+   "inputSchema": {
+    "properties": {
+     "keys": {}
+    },
+    "required": [
+     "keys"
+    ],
+    "type": "object"
+   },
+   "name": "hotkey"
+  },
+  {
+   "description": "Scroll at a point",
+   "inputSchema": {
+    "properties": {
+     "dx": {},
+     "dy": {},
+     "x": {},
+     "y": {}
+    },
+    "required": [
+     "x",
+     "y",
+     "dx",
+     "dy"
+    ],
+    "type": "object"
+   },
+   "name": "scroll"
+  },
+  {
+   "description": "Move the pointer",
+   "inputSchema": {
+    "properties": {
+     "x": {},
+     "y": {}
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   },
+   "name": "move_cursor"
+  }
+ ],
+ "transitions": {
+  "click:@120,92": "dark",
+  "click:t-dark": "dark"
+ }
+}
