@@ -53,18 +53,10 @@ import shutil
 import stat
 import time
 
-from .. import environments, percept as pc, sidecar
+from .. import environments, percept as pc, sidecar, vocab
 from . import Effect, Operation, Target, sandbox
 
-FAMILIES = {
-    "inspect": ("ls", "cat", "head", "tail", "wc", "stat", "file", "find", "grep", "du", "df", "date", "uname", "pwd",
-                "tree"),
-    "text": ("sort", "uniq", "cut", "tr", "sed", "awk", "diff", "cmp", "sha256sum", "jq", "column"),
-    "files": ("cp", "mv", "mkdir", "touch", "rmdir", "tar", "gzip", "gunzip", "zip", "unzip"),
-    "python": ("python3",),
-    "git": ("git",),
-    "build": ("make",),
-}
+FAMILIES = vocab.COMMAND_FAMILY_MEMBERS      # one table: authority matches a command-family grant with the same one
 FAMILY_OF = {name: family for family, names in FAMILIES.items() for name in names}
 LOOKING = ("inspect", "text")
 FIND_REFUSED = ("-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls")
