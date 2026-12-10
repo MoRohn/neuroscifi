@@ -1891,7 +1891,8 @@ _NERVOUS_UUID = "-".join("[0-9a-f]" * n for n in (8, 4, 4, 4, 12))
 
 
 def _digest64(column):
-    """SQL: `column` is a 64-hex digest (sha256). `_digest4` (16 hex) is used only for a device digest (AMENDMENTS B1)."""
+    """SQL: `column` is a 64-hex digest (sha256). `_digest4` (16 hex) is used only for a device digest
+    (AMENDMENTS B1)."""
     return f"{_txt(column)} AND length({column}) = 64 AND {column} NOT GLOB '*[^0-9a-f]*'"
 
 

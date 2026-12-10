@@ -32,7 +32,7 @@ def work(tmp_path):
     return folder
 
 
-# ---- the scenario every reason breaks ---------------------------------------------------------------------------------
+# ---- the scenario every reason breaks --------------------------------------------------------------------------------
 
 class Scenario:
     """An allowed `run` in a granted terminal (or, with `desktop`, an allowed pointer click in a granted application
@@ -407,7 +407,7 @@ def test_any_grant(db, work):
     assert [x.id for x in authority.load(db, revoked=True)] == [g] and authority.load(db) == []
 
 
-# ---- classification (section 6.3, A4, A9) -----------------------------------------------------------------------------
+# ---- classification (section 6.3, A4, A9) ----------------------------------------------------------------------------
 
 def _grant_row(**kw):
     values = {"id": "ng_" + "0" * 32, "device": "home", "environment": "web", "scope_kind": "domain",
@@ -542,7 +542,7 @@ def test_entity_value_into_a_remote_form_is_outward(db):
                                              usage={"operations": 1})).reason == "budget_day"
 
 
-# ---- adversarial scopes -----------------------------------------------------------------------------------------------
+# ---- adversarial scopes ----------------------------------------------------------------------------------------------
 
 def test_path_scope_adversarial(tmp_path):
     work = tmp_path / "a" / "work"
@@ -728,7 +728,7 @@ def test_a_decision_is_json_safe(db, work):
     assert json.loads(json.dumps(decision.__dict__))["allowed"] is True
 
 
-# ---- the owner-only writer (section 6.4, A7, D2) ----------------------------------------------------------------------
+# ---- the owner-only writer (section 6.4, A7, D2) ---------------------------------------------------------------------
 
 def test_every_grant_form_carries_its_secrets(db, work):
     forms = [{"environment": "files", "scope_value": str(work)},

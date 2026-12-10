@@ -187,7 +187,7 @@ class Decision:
     risk: str                   # the classified risk (with the chosen grant's detail when allowed)
 
 
-# ---- reading grants ---------------------------------------------------------------------------------------------------
+# ---- reading grants --------------------------------------------------------------------------------------------------
 
 def _grant(row) -> Grant:
     values = dict(zip(record.GRANT_COLUMNS, row))
@@ -225,7 +225,7 @@ def any_grant(db, now: float | None = None) -> bool:
                       "expires_at > ?) LIMIT 1", (now,)).fetchone() is not None
 
 
-# ---- scope: normalising (the writer) and matching (decide) ------------------------------------------------------------
+# ---- scope: normalising (the writer) and matching (decide) -----------------------------------------------------------
 
 def _real(path: str) -> str:
     return os.path.realpath(path)
@@ -484,7 +484,7 @@ def command_matches(argv, family: str, cwd: str) -> bool:
 
 
 
-# ---- typed targets and matching ---------------------------------------------------------------------------------------
+# ---- typed targets and matching --------------------------------------------------------------------------------------
 
 def targets_of(op) -> list | None:
     """The operation's targets as (kind, value) pairs, or None when one cannot be read (A8: typed targets, each a
@@ -557,7 +557,7 @@ def matches(grant: Grant, op, env) -> bool:
     return all(v == value for _, v in pairs)          # mcp_server, application, android_package
 
 
-# ---- risk -------------------------------------------------------------------------------------------------------------
+# ---- risk ------------------------------------------------------------------------------------------------------------
 
 # The operation kinds each `how` becomes (section 8.3's grounding, and the cli and api levels' kinds): an operation
 # whose kind is not one of its `how`'s is refused with `how_not_in_verb`, so `remove` stays under `organize` (A1).
@@ -716,7 +716,7 @@ def classify(op, env, grant: Grant | None = None) -> str:
     return _higher(risk, floor)
 
 
-# ---- the decision -----------------------------------------------------------------------------------------------------
+# ---- the decision ----------------------------------------------------------------------------------------------------
 
 def _secret_refs(value, depth=0) -> set:
     if depth > 8:

@@ -199,7 +199,7 @@ def prune(db, now: float, cfg=None) -> dict:
     return out
 
 
-# ---- restore ----------------------------------------------------------------------------------------------------------
+# ---- restore ---------------------------------------------------------------------------------------------------------
 
 def held(db):
     """What the live file holds of the nervous record that a restore carries (checkpoints._read_forgets, beside
@@ -218,11 +218,11 @@ def held(db):
 
 
 def carry(live, copy) -> dict:
-    """AMENDMENTS B4: inside a restore's transaction on `copy` (checkpoints._replay; or one of its own), delete every row
-    of each CARRIED table the copy has and insert the live file's rows verbatim (`live`, from held()), so a restore never
-    brings back a revoked grant, a grant the live file does not hold, or a refunded budget. `live` None (no live file
-    read, or one without nervous tables): the copy keeps no grant and no usage; nothing is granted until the owner
-    grants again. Then the copy's orphan references go. Returns the counts."""
+    """AMENDMENTS B4: inside a restore's transaction on `copy` (checkpoints._replay; or one of its own), delete every
+    row of each CARRIED table the copy has and insert the live file's rows verbatim (`live`, from held()), so a
+    restore never brings back a revoked grant, a grant the live file does not hold, or a refunded budget. `live` None
+    (no live file read, or one without nervous tables): the copy keeps no grant and no usage; nothing is granted until
+    the owner grants again. Then the copy's orphan references go. Returns the counts."""
     if not present(copy, "nervous_grants"):
         return {}
     out = {}
@@ -247,7 +247,7 @@ def carry(live, copy) -> dict:
     return out
 
 
-# ---- the owner's secrets (names only) ---------------------------------------------------------------------------------
+# ---- the owner's secrets (names only) --------------------------------------------------------------------------------
 
 def secrets_path(db) -> Path | None:
     """`<stem>.nervous/secrets.json` beside the individual's file; None for an in-memory individual."""

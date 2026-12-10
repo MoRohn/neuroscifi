@@ -47,7 +47,7 @@ def _refused(db, sql, params=()):
             db.execute(sql, params)
 
 
-# ---- the migration ----------------------------------------------------------------------------------------------------
+# ---- the migration ---------------------------------------------------------------------------------------------------
 
 def test_migrations_are_named_constants():
     at = schema.MIGRATIONS.index(schema._MIGRATION_NERVOUS_W1)
@@ -147,7 +147,7 @@ def _columns(table):
         return [r[1] for r in raw.execute(f"PRAGMA table_info({table})")]
 
 
-# ---- what the database refuses ----------------------------------------------------------------------------------------
+# ---- what the database refuses ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("change", [
     {"id": "ng_short"}, {"id": "nk_" + "a" * 32}, {"device": "phone"}, {"device": "0123456789ABCDEF"},
@@ -156,7 +156,8 @@ def _columns(table):
     {"origins": json.dumps(["mcp"])}, {"origins": json.dumps(["cli", "cli"])}, {"origins": "cli"},
     {"origins": json.dumps(["cli"] * 7)}, {"network": 1}, {"network": 2}, {"live_session": 1},
     {"budget": json.dumps({"tasks_per_day": 1})}, {"budget": json.dumps({**BUDGET, "x": 1})},
-    {"budget": json.dumps({**BUDGET, "tasks_per_day": 1001})}, {"budget": json.dumps({**BUDGET, "outward_per_day": -1})},
+    {"budget": json.dumps({**BUDGET, "tasks_per_day": 1001})},
+    {"budget": json.dumps({**BUDGET, "outward_per_day": -1})},
     {"budget": json.dumps({**BUDGET, "operations_per_day": 1.5})}, {"budget": "{not json"},
     {"detail": "[]"}, {"detail": json.dumps({"x": "y" * 4100})}, {"detail": "{bad"}, {"created_by": "model"},
     {"created_at": "T0"}, {"expires_at": T0 - 1}, {"revoked_at": T0 + 1}, {"revoked_by": "owner_cli"},
@@ -180,7 +181,8 @@ def test_a_grant_is_fixed_and_revoked_once(db):
     _insert(db)
     for column, value in [("scope_value", "/"), ("risk_max", "irreversible"), ("origins", json.dumps(["owner"])),
                           ("budget", json.dumps({**BUDGET, "operations_per_day": 99})), ("detail", "{}"),
-                          ("created_by", "owner_setup"), ("expires_at", T0 + 99), ("note", "x"), ("id", "ng_" + "d" * 32)]:
+                          ("created_by", "owner_setup"), ("expires_at", T0 + 99), ("note", "x"),
+                          ("id", "ng_" + "d" * 32)]:
         _refused(db, f"UPDATE nervous_grants SET {column}=? WHERE id=?", (value, GRANT))
     with store.write(db):
         db.execute("UPDATE nervous_grants SET revoked_at=?, revoked_by='owner_cli' WHERE id=?", (T0 + 1, GRANT))
