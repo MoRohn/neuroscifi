@@ -16,7 +16,9 @@ How it maps onto what the loop already does:
   package or activity changed, the command ended with status N, files were added, removed or changed. Salience is the
   percept's own rule (SALIENT_ROLES; added, removed, value or state changed). A name or value the injection scan
   flags is withheld (hygiene.WITHHELD), a secret field's value is never there to say, and every quoted string is cut
-  to QUOTE characters.
+  to QUOTE characters. With `values=False` (the narratives, ruling R-16) it names what changed and never quotes what
+  a value or a fact's text now reads ("the textbox 'Your name' changed", "the page address changed"); file names
+  and an exit status are still said.
 - `reflect(before, after, verdict, effect_result="performed", unexpected=0)` -> {"situation", "facts", "advice"}:
   SITUATIONS names what happened: as_expected (passed, nothing uncovered changed), unexpected_effects (passed, but
   changes no predicate covered), no_effect (not passed and nothing changed: the action may not have landed),
@@ -24,19 +26,23 @@ How it maps onto what the loop already does:
   predicate decided). `advice` is the recovery rung the situation points to (a RECOVERY_RUNGS word or None); it
   informs the step prompt, and the loop's own ladder still decides.
 - `narrative(db, episode_id)`: one finished episode told as numbered lines from its stored step rows and percept
-  summaries (how, target role and redacted name, verdict, what changed), its outcome, and for a failed episode the
+  summaries (how, target role and redacted name, verdict, what changed: no value), its outcome, and for a failed
+  episode the
   lesson: the first failing step's number, how, target and failed predicate names, or, when every step passed but the
   episode did not end verified, `failed: ["goal"]`. A verified episode keeps a failing step's lesson too (it
   recovered).
-- `narratives(db, environment, verbs, k=2)`: the narrative memory: the newest finished episodes of this environment
-  kind with the same plan verbs, a verified one and a failed one first (a success to follow, a failure to avoid),
-  then the newest others; at most k. Untrusted data for the step prompt, as the worked examples are.
+- `narratives(db, environment, verbs, k=2, *, grant_id)`: the narrative memory: the newest finished episodes of this
+  environment kind with the same plan verbs that acted under the grant `grant_id` alone (ruling R-16: never another
+  place's tasks), a verified one and a failed one first (a success to follow, a failure to avoid), then the newest
+  others; at most k. Without a grant id it returns nothing. Untrusted data for the step prompt, as the worked
+  examples are.
 
 Call sites proposed for the loop lane (loop.py is that lane's): after `verify.verify` in `Loop.conclude`,
 `note = reflection.reflect(pending.before, after, verdict.verdict, effect.result, verdict.unexpected)` and
-the history entry gains `"changed": note["facts"][:3], "situation": note["situation"]`; beside
-`experience.examples` in `Loop._run`, `self.narratives = reflection.narratives(self.db, self.env.kind,
-self.verbs(), k=2)` and the step prompt's content gains `"narratives": self.narratives`.
+the history entry gains `"changed": note["facts"][:3], "situation": note["situation"]` (the current task's own
+percepts: values may be said, bounded by MAX_FACTS and QUOTE); beside `experience.examples` in `Loop._run`,
+`self.narratives = reflection.narratives(self.db, self.env.kind, self.verbs(), k=2, grant_id=self.env.grant_id)` and
+the step prompt's content gains `"narratives": self.narratives`.
 """
 
 from __future__ import annotations
@@ -100,8 +106,10 @@ def _file_facts(before: dict, after: dict) -> list[str]:
     return out
 
 
-def narrate(before, after, limit: int = MAX_FACTS) -> list[str]:
-    """The salient changes from `before` to `after` as short sentences (see the module docstring)."""
+def narrate(before, after, limit: int = MAX_FACTS, *, values: bool = True) -> list[str]:
+    """The salient changes from `before` to `after` as short sentences (see the module docstring). `values=False`
+    (the narratives of earlier tasks, ruling R-16): what changed is named (role and name), never what a value or a
+    fact's text now reads."""
     if before is None or after is None:
         return []
     b, a = _view(before), _view(after)
@@ -116,7 +124,9 @@ def narrate(before, after, limit: int = MAX_FACTS) -> list[str]:
             continue
         if not salient and o["role"] not in percept.SALIENT_ROLES:
             continue
-        if o["value"] != e["value"] and "secret" not in e["states"]:
+        if o["value"] != e["value"] and "secret" not in e["states"] and not values:
+            out.append(f"{_what(e, h, flagged)} changed")
+        elif o["value"] != e["value"] and "secret" not in e["states"]:
             value = hygiene.WITHHELD if h in flagged else _quote(e["value"])
             out.append(f"{_what(e, h, flagged)} now reads '{value}'" if value else f"{_what(e, h, flagged)} is empty")
         for state in NAMED_STATES:
@@ -136,7 +146,7 @@ def narrate(before, after, limit: int = MAX_FACTS) -> list[str]:
         elif key == "exit_status" and isinstance(new, int):
             out.append(f"the command ended with status {new}")
         elif key in FACT_WORDS and isinstance(new, str):
-            out.append(f"{FACT_WORDS[key]} changed to '{_quote(new)}'")
+            out.append(f"{FACT_WORDS[key]} changed to '{_quote(new)}'" if values else f"{FACT_WORDS[key]} changed")
         elif key == "result":
             out.append("the service's answer changed")
     return out[:limit]
@@ -171,7 +181,7 @@ def _step_line(step: dict, db) -> tuple[str, list[str]]:
         return f"{how}{target}: refused ({step.get('refusal') or 'by authority'})", []
     before = record.percept_summary(db, step["before_digest"]) if step.get("before_digest") else None
     after = record.percept_summary(db, step["after_digest"]) if step.get("after_digest") else None
-    changed = narrate(before, after, limit=3)
+    changed = narrate(before, after, limit=3, values=False)             # R-16: no value of an earlier task
     verdict = step.get("verdict") or "unknown"
     return f"{how}{target} ({verdict})" + (": " + "; ".join(changed) if changed else ""), changed
 
@@ -199,10 +209,20 @@ def narrative(db, episode_id: str) -> dict | None:
             "outcome": ep["outcome"], "story": lines[:12], "lesson": lesson}
 
 
-def narratives(db, environment: str, verbs, k: int = 2) -> list[dict]:
-    """The narrative memory for a task of `environment` with these plan verbs (see the module docstring)."""
+def _under(db, episode_id: str, grant_id: str) -> bool:
+    """Whether the episode acted under `grant_id` alone: at least one of its steps was allowed under it, and none
+    under another grant."""
+    return {s["grant_id"] for s in record.steps(db, episode_id) if s.get("grant_id")} == {grant_id}
+
+
+def narratives(db, environment: str, verbs, k: int = 2, *, grant_id: str | None = None) -> list[dict]:
+    """The narrative memory for a task of `environment` with these plan verbs under the grant `grant_id` (see the
+    module docstring): only episodes that acted under that grant alone (ruling R-16). Without a grant id, nothing."""
+    if not isinstance(grant_id, str) or not grant_id:
+        return []
     found = [e for e in record.episodes(db, environment=environment, limit=200)
-             if e.get("outcome") is not None and list(e["verbs"] or []) == list(verbs or ())]
+             if e.get("outcome") is not None and list(e["verbs"] or []) == list(verbs or ())
+             and _under(db, e["id"], grant_id)]
     first = [next((e for e in found if e["outcome"] == "verified"), None),
              next((e for e in found if e["outcome"] in ("failed", "exhausted", "unverified")), None)]
     chosen = [e for e in first if e is not None]

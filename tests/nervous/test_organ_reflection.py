@@ -8,7 +8,7 @@ import json
 import pytest
 
 from nervous_loopkit import Clock, Scripted, act, act_task, call, grant, individual, run
-from neuroscifi.nervous import hygiene, percept, record
+from neuroscifi.nervous import authority, hygiene, percept, record
 from neuroscifi.nervous.organs import reflection
 from neuroscifi.webcortex import state
 
@@ -117,7 +117,9 @@ def test_narratives_keep_a_success_to_follow_and_a_failure_to_avoid(world):
     newer = create(db, path, "three.txt", "delta", clock=clock)
     assert record.episode(db, good)["outcome"] == "verified" and record.episode(db, bad)["outcome"] != "verified"
     verbs = record.episode(db, good)["verbs"]
-    found = reflection.narratives(db, "files", verbs, k=4)
+    (granted,) = authority.load(db)
+    assert reflection.narratives(db, "files", verbs, k=4) == []                  # S2 (R-16): no grant id, nothing
+    found = reflection.narratives(db, "files", verbs, k=4, grant_id=granted.id)
     assert [n["episode"] for n in found] == [newer, bad, recovered, good]   # newest success, then the failure
     told = {n["episode"]: n for n in found}
     assert told[newer]["story"][0] == ("1. write path 'three.txt' (pass): the file 'three.txt' appeared; "
@@ -130,6 +132,7 @@ def test_narratives_keep_a_success_to_follow_and_a_failure_to_avoid(world):
     assert told[good]["lesson"] is None and told[good]["outcome"] == "verified"
     text = json.dumps(found)
     assert not [v for v in ("alpha", "beta", "delta", "eps", "gamma") if f"'{v}'" in text or f'"{v}"' in text]
-    assert reflection.narratives(db, "files", verbs, k=1)[0]["episode"] == newer
-    assert reflection.narratives(db, "web", verbs) == [] and reflection.narratives(db, "files", ["discover"]) == []
+    assert reflection.narratives(db, "files", verbs, k=1, grant_id=granted.id)[0]["episode"] == newer
+    assert reflection.narratives(db, "web", verbs, grant_id=granted.id) == []
+    assert reflection.narratives(db, "files", ["discover"], grant_id=granted.id) == []
     assert reflection.narrative(db, "ne_" + "0" * 32) is None
