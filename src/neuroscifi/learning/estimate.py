@@ -105,6 +105,7 @@ NOISE_ROOT_MIN = 20             # readings of a root's stretches behind its own 
 NOISES_MOST = 16                # per-root noise figures a signature holds, at most
 CHANGE_DAYS = 15                # world(): a decision this many days after a confirmed change is a change situation
                                 # (practice.MAX_HORIZON: the longest episode in which a change can follow its onset)
+REFERENCE_ROOTS_MIN = 2         # world(): reference roots judged, at least, behind reference_flip (module doc of world)
 RATE_DAYS = 7.0                 # world(): rates are per day of at least this span (a shorter record is read as this long)
 WARMUP_QUANTILES = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)   # world()'s days-since-a-change figures
 _DAY = 86_400.0
@@ -518,9 +519,17 @@ def world(db, last=MIX_LAST) -> dict:
                       learning readings per day of the record (its first to its last decision, at least RATE_DAYS
                       days: a rate is never above what a week of record shows); no root named
       noises          those roots' noise figures (_noise's "roots", stretches cut at detected changes too)
-      reference_flip  of the reference roots with at least two readings, the share whose majority reading disagrees
-                      with the majority of the roots' majorities (the share of reference roots reading inverted)
+      reference_flip  the share of reference roots reading inverted, over the whole record: within each stretch
+                      between the owner's confirmed changes of the mechanism (per epoch), a root's majority reading
+                      (of at least two) against the majority of the stretch's roots' majorities; a root (per epoch)
+                      is inverted when it disagrees in more of its stretches than it agrees; None below
+                      REFERENCE_ROOTS_MIN (2) judged roots. Not 5: over the whole record each root is judged on
+                      all its readings, so the share is this world's own (a world of two roots has only 0, 1/2 or 1
+                      to show), not a sample of a wider one; practice draws two reference roots itself, so a floor
+                      of 5 would refuse every individual living in a world like practice's
       reference_rate  reference readings per day of the record
+                      Both read the journal and the consolidated readings, as _noise does (RECURSIVE R4-B reference
+                      figures: the journal alone holds a week, so the figures existed only after a reference burst)
       warmup_days     the WARMUP_QUANTILES of the days, at each of the last `last` traced decisions, since the last
                       change the individual saw (a decision of its own with a change building, gain_share above 0.5,
                       or a change the owner confirmed; else since its first decision)
@@ -535,15 +544,13 @@ def world(db, last=MIX_LAST) -> dict:
     if noise["roots"]:
         out["noises"] = noise["roots"]
         out["rates"] = [round(count / days, 6) for count in noise["counts"]]
-    refs = {}
-    for root, value in db.execute(f"SELECT root, bit != action FROM evidence WHERE channel='reference' AND "
-                                  f"{beliefs.learning_sql(db)}"):
-        refs.setdefault(root, [0, 0])[int(value)] += 1
-    out["reference_rate"] = round(sum(sum(v) for v in refs.values()) / days, 6)
-    majorities = [int(v[1] > v[0]) for v in refs.values() if sum(v) >= 2 and v[0] != v[1]]
-    if majorities:
-        ones = sum(majorities)
-        out["reference_flip"] = min(ones, len(majorities) - ones) / len(majorities)
+    readings = db.execute(f"SELECT epoch, root, seq, bit != action FROM evidence WHERE channel='reference' AND "
+                          f"{beliefs.learning_sql(db)}").fetchall()
+    if beliefs._has_table(db, "evidence_consolidated"):
+        readings += db.execute(f"SELECT c.epoch, c.root, c.seq, c.value FROM evidence_consolidated c WHERE "
+                               f"c.channel='reference' AND {beliefs._EARLIEST}").fetchall()
+    out["reference_rate"] = round(len(readings) / days, 6)
+    out["reference_flip"] = _reference_flip(db, readings)
     confirmed = sorted(at for (at,) in db.execute("SELECT created_at FROM changepoints WHERE confirmed=1")) \
         if beliefs._has_changepoints(db) else []
     rows = db.execute("SELECT issued_at, features FROM learning_traces ORDER BY issued_at DESC, id DESC LIMIT ?",
@@ -563,6 +570,32 @@ def world(db, last=MIX_LAST) -> dict:
     return out
 
 
+def _reference_flip(db, readings):
+    """world()'s reference_flip from the reference `readings` (epoch, root, seq, corrected reading), or None."""
+    mechanism = {}
+    if beliefs._has_changepoints(db):
+        for epoch, since in db.execute("SELECT epoch, since_seq FROM changepoints WHERE confirmed=1 AND "
+                                       "scope='mechanism'"):
+            mechanism.setdefault(epoch, []).append(since)
+    for seqs in mechanism.values():
+        seqs.sort()
+    stretches = {}
+    for epoch, root, seq, value in readings:
+        key = (epoch, beliefs._segment(mechanism.get(epoch, []), seq))
+        stretches.setdefault(key, {}).setdefault(root, [0, 0])[int(value)] += 1
+    votes = {}
+    for (epoch, _), roots in stretches.items():
+        majority = {root: int(v[1] > v[0]) for root, v in roots.items() if sum(v) >= 2 and v[0] != v[1]}
+        ones = sum(majority.values())
+        if len(majority) < 2 or 2 * ones == len(majority):
+            continue                                # one root, or a tie: nothing to read a root against
+        consensus = int(2 * ones > len(majority))
+        for root, m in majority.items():
+            votes.setdefault((epoch, root), [0, 0])[int(m != consensus)] += 1
+    judged = [int(v[1] > v[0]) for v in votes.values() if v[0] != v[1]]
+    return sum(judged) / len(judged) if len(judged) >= REFERENCE_ROOTS_MIN else None
+
+
 def _before(times, at):
     """The last of the sorted `times` strictly before `at`, or None."""
     i = bisect.bisect_left(times, at)
@@ -577,6 +610,6 @@ def trace_features(db, trace_id) -> tuple:
     return dict(zip(features.NAMES, values)), json.loads(row[1]), row[2], row[3]
 
 
-__all__ = ["CELLS", "CELLS_N", "CELL_CONFIDENT", "EVIDENCE_FIGURES", "MIX_FEATURES", "MIX_LAST", "cell", "mix", "world", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
+__all__ = ["CELLS", "CELLS_N", "CELL_CONFIDENT", "EVIDENCE_FIGURES", "MIX_FEATURES", "MIX_LAST", "REFERENCE_ROOTS_MIN", "cell", "mix", "world", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
            "SPARSE", "Labelled", "Outcome", "estimate", "evidence_triggered", "gap_rule", "holds", "labelled",
            "newcombe_low", "outcomes", "runs", "signature", "trace_features", "triggered"]

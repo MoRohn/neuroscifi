@@ -90,6 +90,45 @@ def test_a_forget_strips_each_camera_s_rate_noise_and_weights_from_designs_live_
         _stripped(copy, eid)
 
 
+def _references(db, epoch, inverted, at):
+    from neuroscifi.instance import evidence
+
+    for i, root in enumerate(("ref-1", "ref-2", "ref-3", "ref-4", "ref-5")):
+        for k in range(3):
+            evidence.observe(db, {"id": f"{epoch}-{root}-{k}", "epoch": epoch, "channel": "reference", "action": 0,
+                                  "bit": int(root in inverted), "root": root}, at + 10 * i + k)
+
+
+def test_a_forgotten_epoch_s_consolidated_reference_readings_no_longer_feed_the_figures_live_and_restored(tmp_path):
+    """RECURSIVE R4-B reference figures: estimate.world reads consolidated readings too; an epoch's forget deletes
+    its consolidated readings (governance.drop_epoch_rows, tombstoned `epoch_forgotten`), so they no longer feed
+    reference_flip or reference_rate, live and in a restored copy (the restore replays the forget). A partner's or a
+    camera's forget takes its own channel's readings (word, camera) and leaves the reference readings."""
+    from neuroscifi.learning import estimate
+
+    db, path = individual(tmp_path)
+    teach(db)
+    teach(db, "kitchen", start=T0 + 10)
+    _references(db, EPOCH, ("ref-2",), T0 + 20)
+    _references(db, "kitchen", (), T0 + 100)
+    decide(db)
+    decide(db, "kitchen", T0 + 101)
+    assert governance.sweep(db, T0 + 20 * DAY)["consolidated"] > 0
+    assert db.execute("SELECT count(*) FROM evidence WHERE channel='reference'").fetchone()[0] == 0
+    both = estimate.world(db)
+    assert both["reference_flip"] == pytest.approx(1 / 10)
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 20 * DAY + 1)
+    governance.forget_partner(db, PARTNER, T0 + 20 * DAY + 2)
+    assert estimate.world(db)["reference_flip"] == pytest.approx(1 / 10)
+    governance.forget_epoch(db, EPOCH, T0 + 20 * DAY + 3)
+    assert db.execute("SELECT count(*) FROM evidence_consolidated WHERE epoch=?", (EPOCH,)).fetchone()[0] == 0
+    left = estimate.world(db)
+    assert left["reference_flip"] == 0.0 and left["reference_rate"] < both["reference_rate"]
+    with restored(db, path, tmp_path, archive, T0 + 21 * DAY) as copy:
+        again = estimate.world(copy)
+        assert (again["reference_flip"], again["reference_rate"]) == (0.0, left["reference_rate"])
+
+
 def _after_epoch(db, lost, stays, on_trace, on_decision, elsewhere, cid):
     traces = {r[0] for r in db.execute("SELECT id FROM learning_traces")}
     assert traces == {stays}

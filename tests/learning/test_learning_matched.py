@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from learning_gapkit import CAMERA, DAY, EPOCH, OTHER, T0, Kit
-from neuroscifi.instance import store
+from neuroscifi.instance import governance, store
 from neuroscifi.learning import candidate, config, estimate, features, policy, practice, record
 from neuroscifi.learning import cycle as learning
 from neuroscifi.sleep import cycle
@@ -225,7 +225,54 @@ def test_learning_matched_world_figures_come_from_the_record(tmp_path):
         kit.read("reference", root, value)
     world = estimate.world(kit.db)
     assert world["reference_flip"] == pytest.approx(1 / 3) and world["reference_rate"] == pytest.approx(6 / 10)
+    for root in ("ref-4", "ref-5"):
+        kit.readings(2, "reference", root, 1)
+    world = estimate.world(kit.db)
+    assert world["reference_flip"] == pytest.approx(1 / 5) and world["reference_rate"] == pytest.approx(10 / 10)
     kit.db.close()
+
+
+def _referenced(kit, *, inverted=("ref-2",), at=None, value=1):
+    for root in ("ref-1", "ref-2", "ref-3", "ref-4", "ref-5"):
+        kit.readings(3, "reference", root, value ^ int(root in inverted), at=at)
+
+
+def test_learning_matched_reference_figures_read_the_consolidated_readings_too(tmp_path):
+    """RECURSIVE R4-B reference figures: the journal keeps a week; reference readings that expired into consolidated
+    readings (the product's sweep, consolidation on) still give reference_flip and reference_rate, as for _noise."""
+    kit = Kit(tmp_path)
+    _referenced(kit, at=T0 + 50)
+    for day in range(11):
+        kit.act(T0 + day * DAY, probability=0.999)
+    before = estimate.world(kit.db)
+    assert before["reference_flip"] == pytest.approx(1 / 5) and before["reference_rate"] == pytest.approx(15 / 10)
+    assert governance.sweep(kit.db, T0 + 20 * DAY)["consolidated"] > 0
+    assert kit.db.execute("SELECT count(*) FROM evidence WHERE channel='reference'").fetchone()[0] == 0
+    after = estimate.world(kit.db)
+    assert (after["reference_flip"], after["reference_rate"]) == (before["reference_flip"], before["reference_rate"])
+    kit.db.close()
+
+
+def test_learning_matched_reference_flip_reads_roots_within_the_mechanism_s_stretches(tmp_path):
+    """Over the whole record the mechanism may have changed: a root is read against the other roots within each
+    stretch between the owner's confirmed changes of the mechanism, so every root turning with it is not inverted,
+    and a root that disagrees in most of its stretches is (in as many as it agrees: not judged)."""
+    kit = Kit(tmp_path)
+    _referenced(kit)
+    since = kit.horizon() + 1
+    kit.change("mechanism", since, T0 + 100)
+    _referenced(kit, value=0)                                       # the mechanism turned: every root reads 0 now
+    kit.act(T0 + DAY, probability=0.999)
+    assert estimate.world(kit.db)["reference_flip"] == pytest.approx(1 / 5)
+    kit.change("mechanism", kit.horizon() + 1, T0 + 200)
+    _referenced(kit, inverted=("ref-2", "ref-3"))                  # ref-3 disagrees in one stretch of three
+    assert estimate.world(kit.db)["reference_flip"] == pytest.approx(1 / 5)
+    kit.change("mechanism", kit.horizon() + 1, T0 + 300)
+    _referenced(kit, inverted=("ref-2", "ref-3"), value=0)          # and in two of four: a tie, not judged
+    assert estimate.world(kit.db)["reference_flip"] == pytest.approx(1 / 4)
+    kit.db.close()
+
+
 
 
 # ---- the weights and the weighted reward -----------------------------------------------------------------------------
@@ -442,12 +489,12 @@ def test_learning_matched_child_scores_by_the_table():
 def _individual(tmp_path, *, traces, name="individual.sqlite", word=None, references=True, labelled=True):
     """A planted individual with a poor_decision gap and `traces` traced acts (all confident, mechanism identified, no
     change building: a mix practice from day 1 cannot match), each act's camera scope labelled unsuspected by later
-    readings unless not `labelled`, reference readings on two roots unless not `references`, sleep on."""
+    readings unless not `labelled`, reference readings on five roots unless not `references`, sleep on."""
     kit = Kit(tmp_path, name=name)
     for name_, count in zip((CAMERA, OTHER, "cam-c"), (39, 6, 6)):
         for i in range(count):
             kit.read("camera", name_, 0 if i % 3 == 2 else 1)
-    for root in ("ref-1", "ref-2") if references else ():
+    for root in ("ref-1", "ref-2", "ref-3", "ref-4", "ref-5") if references else ():
         for _ in range(3):
             kit.read("reference", root, 1)
     for i, name_ in enumerate((CAMERA, OTHER, "cam-c")):
@@ -726,8 +773,8 @@ def test_learning_matched_every_start_carries_a_learned_parent_s_frozen_values(t
 
 def _lived(tmp_path, days, seed=5, *, noise=(0.03, 0.2), changes=True, parent=None):
     """A scratch individual living `days` generated days through the product's writers (evidence via practice's own
-    observe, executive's decision each day), learning `observe`, four cameras at their own rates and errors, a
-    reference it asks for arriving most days, a camera's relation turning at the generator's own rate and the owner
+    observe, executive's decision each day), learning `observe`, four cameras at their own rates and errors, two
+    reference roots read on the first day and a reference it asks for arriving most days, a camera's relation turning at the generator's own rate and the owner
     answering the open change questions on most days through executive.resolve (confirming a change that happened);
     `parent` (numbers) adopted by the owner after the first day and deciding from then on; then learning at propose
     with a poor_decision gap on d.camera investigated, sleep on."""
