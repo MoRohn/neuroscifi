@@ -214,6 +214,18 @@ def _exact(body, keys, what: str) -> None:
         raise TruthWall(f"{what} has exactly the fields {', '.join(keys)}, not {sorted(body) if isinstance(body, dict) else body!r}")
 
 
+def _learning(body) -> None:
+    """The learning settings of `start`: exactly arms.LEARNING_KEYS, or those and arms.LEARNING_CAPS, learning/config's
+    storage caps, each of its fields a whole number within the product's own bounds (config.CAPS), nothing else."""
+    from ...learning import config as learning_config
+    caps = isinstance(body, dict) and arms.LEARNING_CAPS in body
+    _exact(body, arms.LEARNING_KEYS + ((arms.LEARNING_CAPS,) if caps else ()), "the learning settings")
+    if caps:
+        _exact(body[arms.LEARNING_CAPS], tuple(learning_config.CAPS), "the learning caps")
+        if not all(type(v) is int and 1 <= v <= learning_config.CAPS[k][1] for k, v in body[arms.LEARNING_CAPS].items()):
+            raise TruthWall("the learning caps are whole numbers within the product's bounds")
+
+
 def _reading(r, lo: float, hi: float, what: str, reference: bool) -> None:
     _exact(r, OBSERVATION, what)
     if not lo <= float(r["at"]) < hi:
@@ -236,7 +248,7 @@ def wall(command: dict) -> dict:
                 any(v not in arms.RULES for v in command["config"].values()):
             raise TruthWall(f"the settings are {', '.join(arms.CONFIG_KEYS)} only, a released rule")
         if command["learning"] is not None:
-            _exact(command["learning"], arms.LEARNING_KEYS, "the learning settings")
+            _learning(command["learning"])
     elif op == "epoch":
         _exact(command["surface"], SURFACE, "the surface")
         for s in command["surface"]["scopes"]:
@@ -779,27 +791,32 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
 # ---- one individual -------------------------------------------------------------------------------------------------
 
 def learning_settings(mode: str, T: int, settle_sources: str = "owner", vector: str = "V1",
-                      rule: dict | None = None) -> dict:
+                      rule: dict | None = None, trace_days: int | None = None) -> dict:
     """The learning row a phase writes: final_after_days is T + 4 (the epoch plus the longest owner delay of the
     registered range, 3 days, and the day its answer arrives), so outcomes become final inside a life. `rule`: the
     gap rule's k and spec 18's two conditions (gap_k, wrong_min_readings, mechanism_corroboration), learning/config's
-    defaults where absent."""
+    defaults where absent. `trace_days`: the storage caps (arms.LEARNING_CAPS) with caps.trace_days set to it and
+    every other cap at its default, as an owner sets it; None: no caps in the row (the defaults)."""
     from ...learning import config as learning_config
     rule = {"gap_k": learning_config.GAP_K, "wrong_min_readings": learning_config.WRONG_MIN_READINGS,
             "mechanism_corroboration": learning_config.MECHANISM_CORROBORATION} | dict(rule or {})
+    caps = {} if trace_days is None else {arms.LEARNING_CAPS: {k: default for k, (default, _) in
+                                                               learning_config.CAPS.items()} | {"trace_days": trace_days}}
     return {"mode": mode, "settle_sources": settle_sources, "final_after_days": float(T + 4), "cost_vector": vector,
-            **rule}
+            **rule, **caps}
 
 
 def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path,
                learning: str | None = None, settle_sources: str = "owner", vector: str = "V1",
                cpu_cap: int = 900, guards: bool = True, test: bool = True, keep: bool = False,
                planted: bool = False, transcript: list | None = None, evaluator: Path | None = None,
-               rule: dict | None = None, detect: bool = False, sleep=None, after=None) -> dict:
+               rule: dict | None = None, detect: bool = False, sleep=None, after=None,
+               trace_days: int | None = None) -> dict:
     """One individual-arm by the protocol (module docstring). `sleep`: the experience phase's night after each epoch
     (phase's `sleep`; the learned arms', learned.py). `after`: called in this process with the individual's file and
     the record so far once the experience phase has ended and before the test phase starts (the file closed by its
-    child); what it returns is the record's `after_experience` (matched.py reads the nights' own records there). `learning`: the experience phase's learning mode
+    child); what it returns is the record's `after_experience` (matched.py reads the nights' own records there).
+    `trace_days`: with `learning`, the learning row's caps.trace_days (learning_settings). `learning`: the experience phase's learning mode
     (None writes no learning row, as main). `planted`: also derive the planted_gain control from this run (only for
     the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs.
 
@@ -812,7 +829,7 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
     if (folder / "individual.db").exists():
         raise FileExistsError(f"{folder} already holds an individual: an individual-arm starts from a new file")
     config = {"executive_rule": spec["rule"]} if spec["rule"] != "rules-v1" else {}
-    settings = None if learning is None else learning_settings(learning, T, settle_sources, vector, rule)
+    settings = None if learning is None else learning_settings(learning, T, settle_sources, vector, rule, trace_days)
     held: list = []
     plan = experience_plan(lf, E)
     out = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param, "E": E, "T": T,

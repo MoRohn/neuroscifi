@@ -15746,6 +15746,8658 @@
    "vector": "V1",
    "wall_seconds": 631.3,
    "workers": 4
+  },
+  {
+   "E": 18,
+   "K_a": 2,
+   "K_b": 1,
+   "K_source": "learning_thresholds.json leaves test_epochs_K_a and test_epochs_K_b unset; the R3-B smoke's 2 and 1 are used",
+   "M1": {
+    "kill_below": 0.4,
+    "over_all_individuals": 0.0,
+    "passed": 0,
+    "value": 0.0,
+    "with_change_allowing_gap": 14
+   },
+   "M2": {
+    "kill": "mean < 0 or lower bound < -0.03 (over the lives that adopted)",
+    "level": 0.9,
+    "over_all_lives": {
+     "high": 0.0,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 24
+    },
+    "over_lives_that_adopted": {
+     "high": null,
+     "low": null,
+     "mean": null,
+     "n": 0
+    }
+   },
+   "M3": {
+    "kill_below": 0.6,
+    "measured": 0,
+    "positive": 0,
+    "value": null
+   },
+   "M4": {
+    "kill_below": 5,
+    "value": 0
+   },
+   "T": 45,
+   "arms": [
+    "unchanged",
+    "learned",
+    "always_defer"
+   ],
+   "cpu_seconds_per_individual": {
+    "always_defer": 18.6,
+    "learned": 46.7,
+    "unchanged": 23.3
+   },
+   "exploratory": true,
+   "kill_lines_holding": {
+    "M1": true,
+    "M2": true,
+    "M3": true,
+    "M4": true
+   },
+   "killed": true,
+   "learned_minus_always_defer": {
+    "high": -0.022480951799582066,
+    "low": -0.3988153444967142,
+    "mean": -0.21064814814814814,
+    "n": 24
+   },
+   "lives": [
+    0,
+    23
+   ],
+   "match_min": 60,
+   "match_min_source": "the setting's default",
+   "night_outcome_counts": {
+    "F1_failed": 8,
+    "F2_failed": 5,
+    "F3_failed": 29,
+    "F4_failed": 28,
+    "adopted": 0,
+    "adopted_defer_everything": 0,
+    "cannot_match_yet": 0,
+    "eligible": 0,
+    "fidelity_passed": 0,
+    "keep:abstained": 0,
+    "keep:earlier_sets_kept": 0,
+    "keep:eligible": 0,
+    "keep:fewer_interruptions": 0,
+    "keep:larger_gain": 0,
+    "keep:more_variants": 0,
+    "keep:new_outcomes": 0,
+    "keep:not_local": 0,
+    "keep:rejected": 0,
+    "keep:test_completes": 0,
+    "practice_unmatched_missing": 118,
+    "searched": 0,
+    "tested": 0,
+    "waiting_after_failed_gate": 10
+   },
+   "night_words": {
+    "fidelity_failed:F1,F2,F3,F4": 4,
+    "fidelity_failed:F1,F3,F4": 4,
+    "fidelity_failed:F2,F3,F4": 1,
+    "fidelity_failed:F3": 1,
+    "fidelity_failed:F3,F4": 19,
+    "gap_opened:change_building": 11,
+    "gap_opened:few_readings": 7,
+    "gap_opened:undetermined": 5,
+    "nothing": 273,
+    "practice_lacks:reference": 118,
+    "waiting_after_failed_gate": 10
+   },
+   "practice": "own (the learned arm; spec 20 applies)",
+   "rows": [
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 17.3,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      709,
+      754,
+      790
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 29.9,
+      "died": null,
+      "figure": 0.6888888888888889
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 0,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 709
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 754
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 790
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 19.8,
+      "died": null,
+      "figure": 0.6888888888888889
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 7.0,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 19.7,
+      "died": null,
+      "figure": -0.2833333333333333
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 1,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": false,
+         "cause": "undetermined"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "gap_opened:undetermined"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 10.9,
+      "died": null,
+      "figure": -0.2833333333333333
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 22.4,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 34.9,
+      "died": null,
+      "figure": 0.2
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 2,
+     "m3_parent_cpu_seconds": 0.1,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 27.3,
+      "died": null,
+      "figure": 0.2
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 14.8,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      376,
+      460,
+      505,
+      550,
+      678,
+      723
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 70.1,
+      "died": null,
+      "figure": 0.12222222222222222
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 3,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 376
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 460
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 505
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 550
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 44
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 678
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 723
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 20.3,
+      "died": null,
+      "figure": 0.12222222222222222
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 33.2,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 45.7,
+      "died": null,
+      "figure": 0.8
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 4,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 36.5,
+      "died": null,
+      "figure": 0.8
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 33.7,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 49.1,
+      "died": null,
+      "figure": -0.6888888888888889
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 5,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 41.8,
+      "died": null,
+      "figure": -0.6888888888888889
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 10.1,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      165,
+      210,
+      255,
+      298,
+      341,
+      383,
+      428,
+      467,
+      512,
+      557,
+      601,
+      640,
+      679,
+      703,
+      748
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 23.9,
+      "died": null,
+      "figure": 0.5
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 6,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 165
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 210
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 255
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 298
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 341
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 383
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": false,
+         "cause": "undetermined"
+        },
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 428
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 467
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 512
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 557
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 601
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 640
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 679
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 703
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 748
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "gap_opened:undetermined",
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 12.6,
+      "died": null,
+      "figure": 0.5
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 11.5,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      519,
+      564,
+      736
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 60.8,
+      "died": null,
+      "figure": -0.12222222222222222
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 7,
+     "m3_parent_cpu_seconds": 0.1,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 519
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 564
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 45
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 736
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 17.9,
+      "died": null,
+      "figure": -0.12222222222222222
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 19.9,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 33.9,
+      "died": null,
+      "figure": -0.2388888888888889
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 8,
+     "m3_parent_cpu_seconds": 0.1,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 25.7,
+      "died": null,
+      "figure": -0.2388888888888889
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 10.0,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      363,
+      408,
+      447,
+      484,
+      649,
+      693,
+      738
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 40.7,
+      "died": null,
+      "figure": -0.7
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 9,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": false,
+         "cause": "undetermined"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 363
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 408
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 447
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 484
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F1",
+          "F3",
+          "F4"
+         ],
+         "since": 44
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 649
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 693
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 738
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:undetermined"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "fidelity_failed:F1,F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 12.4,
+      "died": null,
+      "figure": -0.7
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 21.7,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      342,
+      557,
+      600,
+      641,
+      686,
+      772
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 77.6,
+      "died": null,
+      "figure": -0.7777777777777778
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 10,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 342
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 45
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 45
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 557
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 600
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 641
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 686
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 772
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 26.3,
+      "died": null,
+      "figure": -0.7777777777777778
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 29.1,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 42.0,
+      "died": null,
+      "figure": 0.2388888888888889
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 11,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 34.4,
+      "died": null,
+      "figure": 0.2388888888888889
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 19.6,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 31.0,
+      "died": null,
+      "figure": 0.2611111111111111
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 12,
+     "m3_parent_cpu_seconds": 0.5,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 22.8,
+      "died": null,
+      "figure": 0.2611111111111111
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 16.2,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      553,
+      598,
+      642,
+      687,
+      727
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 29.3,
+      "died": null,
+      "figure": -0.9444444444444444
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 13,
+     "m3_parent_cpu_seconds": 0.4,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 553
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 598
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 642
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 687
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 727
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 21.0,
+      "died": null,
+      "figure": -0.9444444444444444
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 9.7,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      121,
+      164,
+      207,
+      250,
+      333,
+      375,
+      413,
+      502,
+      613,
+      657,
+      700,
+      734
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 57.7,
+      "died": null,
+      "figure": -0.8777777777777778
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 14,
+     "m3_parent_cpu_seconds": 0.2,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 121
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 164
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 207
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 250
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 333
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 375
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 413
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F2",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 502
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F2",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F1",
+          "F2",
+          "F3",
+          "F4"
+         ],
+         "since": 38
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 613
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": false,
+         "cause": "undetermined"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 657
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 700
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 734
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "fidelity_failed:F3"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F2,F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F2,F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "gap_opened:undetermined",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 12.7,
+      "died": null,
+      "figure": -0.8777777777777778
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 9.5,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 24.3,
+      "died": null,
+      "figure": -1.1777777777777778
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 15,
+     "m3_parent_cpu_seconds": 0.1,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 18.0,
+      "died": null,
+      "figure": -1.1777777777777778
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 10.6,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      78,
+      145,
+      182,
+      223,
+      265,
+      337,
+      369,
+      386,
+      427,
+      472,
+      556,
+      589,
+      630,
+      673
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 48.3,
+      "died": null,
+      "figure": -0.6777777777777778
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 16,
+     "m3_parent_cpu_seconds": 0.1,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 78
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F2",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 145
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 182
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 223
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 265
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 337
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 369
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 386
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 427
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 472
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 556
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 589
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 630
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 673
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F2,F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 13.5,
+      "died": null,
+      "figure": -0.6777777777777778
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 42.3,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 56.7,
+      "died": null,
+      "figure": -0.3111111111111111
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 17,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 48.7,
+      "died": null,
+      "figure": -0.3111111111111111
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 9.3,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      88,
+      133,
+      178,
+      223,
+      268,
+      312,
+      356,
+      397,
+      437,
+      480,
+      525,
+      568,
+      611,
+      656,
+      695,
+      739,
+      784
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 22.0,
+      "died": null,
+      "figure": 0.4
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 18,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 88
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": false,
+         "cause": "undetermined"
+        },
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 133
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 178
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 223
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 268
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 312
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 356
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 397
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 437
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 480
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 525
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 568
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 611
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 656
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 695
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 739
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 784
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:undetermined",
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 11.4,
+      "died": null,
+      "figure": 0.4
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 21.1,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      719,
+      760
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 34.0,
+      "died": null,
+      "figure": -0.027777777777777776
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 19,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 719
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 760
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 26.8,
+      "died": null,
+      "figure": -0.027777777777777776
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 23.4,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [],
+     "change_allowing_gap": false,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 35.1,
+      "died": null,
+      "figure": -0.40555555555555556
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 20,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 26.8,
+      "died": null,
+      "figure": -0.40555555555555556
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 8.7,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      223,
+      267,
+      357,
+      402,
+      537,
+      621,
+      665,
+      797
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 69.4,
+      "died": null,
+      "figure": -0.5888888888888889
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 21,
+     "m3_parent_cpu_seconds": 0.1,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 223
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 267
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 357
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 402
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 45
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 537
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 621
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 665
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F2",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F2",
+          "F3",
+          "F4"
+         ],
+         "since": 44
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 797
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F2,F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "practice_lacks:reference"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 16.2,
+      "died": null,
+      "figure": -0.5888888888888889
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 36.5,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      201,
+      353,
+      393,
+      435,
+      517,
+      641,
+      681
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 142.6,
+      "died": null,
+      "figure": -0.4166666666666667
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 22,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 201
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 34
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 353
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 393
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 435
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 517
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [
+        {
+         "failed": [
+          "F3",
+          "F4"
+         ],
+         "since": 45
+        }
+       ],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 641
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 681
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ],
+      [
+       "waiting_after_failed_gate"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 44.3,
+      "died": null,
+      "figure": -0.4166666666666667
+     }
+    },
+    {
+     "adopted": 0,
+     "always_defer": {
+      "cpu_seconds": 8.8,
+      "died": null,
+      "figure": 0.0
+     },
+     "cannot_match_n": [
+      179,
+      222,
+      267,
+      290,
+      332,
+      377,
+      422,
+      467,
+      501,
+      540,
+      619,
+      664,
+      709
+     ],
+     "change_allowing_gap": true,
+     "fidelity_passed": false,
+     "kept": [],
+     "learned": {
+      "cpu_seconds": 41.4,
+      "died": null,
+      "figure": -0.027777777777777776
+     },
+     "learned_minus_unchanged": 0.0,
+     "life": 23,
+     "m3_parent_cpu_seconds": 0.0,
+     "night_outcomes": [
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 179
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "few_readings"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 222
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 267
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 290
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [
+        {
+         "allows": true,
+         "cause": "change_building"
+        }
+       ],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 332
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 377
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 422
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 467
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 501
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 540
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F1",
+         "F2",
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 619
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 664
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [
+        {
+         "missing": [
+          "reference"
+         ],
+         "n": 709
+        }
+       ],
+       "fidelity_failed": [],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      },
+      {
+       "adopted": [],
+       "cannot_match": [],
+       "fidelity_failed": [
+        [
+         "F3",
+         "F4"
+        ]
+       ],
+       "fidelity_passed": false,
+       "fidelity_waiting": [],
+       "gaps": [],
+       "held": [],
+       "judged": [],
+       "searched": 0,
+       "tested": 0
+      }
+     ],
+     "nights": [
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "nothing"
+      ],
+      [
+       "gap_opened:few_readings",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "gap_opened:change_building",
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F1,F2,F3,F4"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "practice_lacks:reference"
+      ],
+      [
+       "fidelity_failed:F3,F4"
+      ]
+     ],
+     "unchanged": {
+      "cpu_seconds": 11.6,
+      "died": null,
+      "figure": -0.027777777777777776
+     }
+    }
+   ],
+   "set": "check set, not the confirmation",
+   "source": {
+    "dirty": true,
+    "head": "3aa8ee24b797c22dc075e4e90c3b1dbed4fe8bc1",
+    "src_sha256": "9ec8c75ec5cef518c619415ccd92e7da13d83bfe253484cf7a21d805fa62f89e"
+   },
+   "split": "development",
+   "trace_days": 900,
+   "trace_days_source": "set for the learned arm's individuals through learning/config's writer (the CLI has no flag for caps)",
+   "utility_per_decision": {
+    "always_defer": {
+     "high": 0.0,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 24
+    },
+    "learned": {
+     "high": -0.022480951799582066,
+     "low": -0.3988153444967142,
+     "mean": -0.21064814814814814,
+     "n": 24
+    },
+    "unchanged": {
+     "high": -0.022480951799582066,
+     "low": -0.3988153444967142,
+     "mean": -0.21064814814814814,
+     "n": 24
+    }
+   },
+   "vector": "V1",
+   "wall_seconds": 742.9,
+   "workers": 4
   }
  ],
  "set": "check set, not the confirmation"

@@ -264,14 +264,17 @@ def individual(lf: dict, name: str, *, E: int, T: int, K_a: int = 0, K_b: int = 
 
 
 def jobs(lives: list[dict], names, *, E: int, T: int, K_a: int, K_b: int, vector: str = "V1",
-         rule: dict | None = None) -> list[dict]:
-    """driver.run_many's jobs: every arm of `names` for every life, the learned ones with their mode and night."""
+         rule: dict | None = None, trace_days: int | None = None) -> list[dict]:
+    """driver.run_many's jobs: every arm of `names` for every life, the learned ones with their mode and night (and
+    `trace_days`, their learning row's caps.trace_days, when given)."""
     out = []
     for lf in lives:
         for name in names:
             job = {"life": lf, "name": name, "E": E, "T": T, "K_a": K_a, "K_b": K_b}
             if name in LEARNED + CHEATERS:
                 job |={"learning": arms.ARMS[name]["learning"], "vector": vector, "rule": rule, "sleep": night}
+                if trace_days is not None:
+                    job["trace_days"] = trace_days
             out.append(job)
     return out
 

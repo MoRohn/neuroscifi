@@ -157,6 +157,45 @@ def test_learning_matched_keeps_the_superseded_run():
     assert matched.superseding(first, second, None) == {"set": second["set"], "runs": [second]}
 
 
+def test_learning_matched_trace_days_reaches_the_product_s_settings_and_nothing_else(tmp_path):
+    from neuroscifi.acceptance.learning import arms
+    from neuroscifi.instance import store
+    from neuroscifi.learning import config
+    assert arms.LEARNING_CAPS not in driver.learning_settings("propose", 15)            # the default: no caps in the row
+    settings = driver.learning_settings("propose", 15, trace_days=900)
+    assert settings[arms.LEARNING_CAPS] == {k: d for k, (d, _) in config.CAPS.items()} | {"trace_days": 900}
+    spec = arms.spec("learned")
+    start = {"op": "start", "arm": spec, "config": {"executive_rule": spec["rule"]}, "learning": settings, "at": 0.0}
+    assert driver.wall(start)
+    caps = settings[arms.LEARNING_CAPS]
+    bad = [{k: v for k, v in caps.items() if k != "traces"}, caps | {"trace_days": 0},
+           caps | {"trace_days": config.CAPS["trace_days"][1] + 1}, caps | {"trace_days": True},
+           caps | {"trace_days": "900"}, caps | {"trace_days": 900.0}, caps | {"truth": 1}]
+    for one in bad:
+        with pytest.raises(driver.TruthWall):
+            driver.wall(start | {"learning": settings | {arms.LEARNING_CAPS: one}})
+    with pytest.raises(driver.TruthWall):
+        driver.wall(start | {"learning": settings | {"truth": 1}})
+    lf = worlds.lives("development", 1)[0]
+    driver.individual(lf, "learned", E=1, T=15, folder=tmp_path / "i", learning="propose", trace_days=900, test=False)
+    db = store.connect(str(tmp_path / "i" / "individual.db"))
+    try:                                            # saved by the child through learning/config's own writer
+        assert config.load(db).config.caps["trace_days"] == 900
+    finally:
+        db.close()
+    jobs = learned.jobs([lf], matched.ARMS, E=1, T=15, K_a=0, K_b=0, trace_days=900)
+    assert {j["name"]: j.get("trace_days") for j in jobs} == {"unchanged": None, "learned": 900, "always_defer": None}
+
+
+def test_learning_matched_reads_the_keep_rule_s_figures_and_keeps_runs():
+    assert matched._kept_figures({"gain": 0.02, "gain_low": 0.004, "local": ["change_building", 30, 2.5, 3.0]}) == {
+        "gain": 0.02, "gain_low": 0.004, "local_share_weight": pytest.approx(2.5 / 3.0)}
+    assert matched._kept_figures({"gain": 0.02, "gain_low": 0.004})["local_share_weight"] is None
+    first, second = {"set": "s", "M1": 0}, {"set": "s", "M1": 1}
+    kept = matched.superseding({"set": "s", "runs": [first]}, second, None, keep=True)
+    assert kept["runs"] == [first, second] and "superseded" not in kept["runs"][0]
+
+
 def test_learning_matched_never_runs_the_confirmation():
     with pytest.raises(SystemExit):
         matched.main(["--lives", "25", "--scratch", "/nonexistent", "--out", "/nonexistent/x.json"])
