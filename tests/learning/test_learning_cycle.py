@@ -505,6 +505,96 @@ def test_learning_cycle_an_interrupted_test_leaves_its_candidate_unjudged_until_
     assert db.execute("SELECT status, next_word FROM learning_gaps").fetchone() == ("investigating", "search")
 
 
+def test_learning_cycle_a_launcher_is_handed_the_nights_seconds_and_its_interrupted_test_waits(night, monkeypatch):
+    """Through candidate.LAUNCHER (RECURSIVE R3-A4) the test is handed the cycle's own timeout (the night's seconds
+    left, here 50) and, stopped, ends by the launcher's end() with no os.killpg: the candidate `proposed`, the row at
+    `test` with the word `interrupted`, as with the product's own child."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    n = 0
+    while n < 1 or rows(db, cid)[-1][2] != "test":
+        n += 1
+        learning.step(db, cid, n, now=NIGHT + n)
+    handed, ended, killed = [], [], []
+
+    class Elsewhere:
+        returncode = None
+
+        def communicate(self, input=None, timeout=None):
+            time.sleep(timeout or 0)
+            raise subprocess.TimeoutExpired("elsewhere", timeout)
+
+        def end(self):
+            ended.append(1)
+            self.returncode = -9
+
+    def launcher(argv, *, env, cwd, stdin, timeout):
+        handed.append(timeout)
+        return Elsewhere()
+    monkeypatch.setattr(candidate, "LAUNCHER", launcher)
+    monkeypatch.setattr(os, "killpg", lambda *a: killed.append(a))
+    used = learning.spent(db, cid)
+    budget = dict(config.LearningConfig().night) | {"wall_seconds": used["wall_seconds"] + 50}
+    out = learning.step(db, cid, n + 1, budget, now=NIGHT + n + 1, stop=lambda: True)
+    assert handed == [pytest.approx(50)] and ended == [1] and killed == [] and out["n"] >= 0
+    assert db.execute("SELECT state, rule_word FROM learning_candidates").fetchall() == [("proposed", None)]
+    assert db.execute("SELECT state, result FROM learning_experiments WHERE kind='test'").fetchall() == \
+        [("stopped", '{"stopped":"interrupted"}')]
+    assert rows(db, cid)[-1][1:3] == ("test", "test")
+
+
+def test_learning_cycle_practice_generic_searches_with_no_signature_and_own_is_unchanged(night, tmp_path):
+    """The setting practice (RECURSIVE R3-A4) on twins of one individual: at `generic` the night's search is begun in
+    the generator's generic mode (design generic, no signature key, unseeded), the gap, the lineage, the test and
+    the keep rule the same; at `own` (the default, and set explicitly) its design is the one the night wrote before
+    the setting existed: the search begun with the gap's signature."""
+    import dataclasses
+
+    kit, opener = night
+    db, cid = kit.db, opener()
+    run(db, cid, upto=1)
+    gap = db.execute("SELECT id FROM learning_gaps WHERE status='investigating'").fetchone()[0]
+    keys = ("stratum", "noise", "change_rate", "reference_reliability")
+
+    def designs(conn):
+        return [json.loads(d) for (d,) in conn.execute("SELECT design FROM learning_experiments WHERE kind='search' "
+                                                       "AND cycle_id IS NULL ORDER BY created_at, id")]
+
+    def twin(name, practice_word):
+        other = Kit(tmp_path, name=name)
+        history(other)
+        sk.sleep_on(other.db, at=T0 + 5000)
+        if practice_word is not None:
+            cfg = config.load(other.db).config
+            config.save(other.db, dataclasses.replace(cfg, practice=practice_word), T0 + 5001, by="owner:test")
+        other_cid = cycle.start_now(other.db, NIGHT, by="owner:test")["cycle"]
+        return other, other_cid
+
+    used = learning.spent(db, cid)
+    direct = candidate.search(db, gap, dict(config.load(db).config.night)["decisions"] - used["decisions"], 11,
+                              signature=learning.signature(db, gap), now=NIGHT + 2, slice_budget=0)
+    before = designs(db)[0]
+    for name, word in (("own.sqlite", "own"), ("plain.sqlite", None)):
+        other, other_cid = twin(name, word)
+        run(other.db, other_cid, upto=2)
+        assert designs(other.db) == [before]          # as the search begun with the gap's signature
+        other.db.close()
+    assert direct["state"]["generic"] is False and set(keys) & set(before)
+    generic, generic_cid = twin("generic.sqlite", "generic")
+    run(generic.db, generic_cid)
+    (design,) = designs(generic.db)
+    assert design["generic"] is True and design["seeded"] is False and design["states"] == 0
+    assert not set(keys) & set(design)
+    assert {k: v for k, v in design.items() if k not in ("generic", "variants", "seeded", "states") + keys} == \
+        {k: v for k, v in before.items() if k not in ("generic", "variants", "seeded", "states") + keys}
+    tested = generic.db.execute("SELECT design FROM learning_experiments WHERE kind='test'").fetchall()
+    assert [json.loads(d)["generic"] for (d,) in tested] == [True] * len(tested)
+    for (gap_id, parent) in generic.db.execute("SELECT gap_id, parent_id FROM learning_candidates"):
+        assert gap_id is not None and parent is None
+    assert generic.db.execute("SELECT count(*) FROM learning_gaps").fetchone()[0] == 1
+    generic.db.close()
+
+
 def test_learning_cycle_a_slice_whose_parent_changed_under_it_proposes_nothing(night, monkeypatch):
     """The candidate in force changes while a slice computes (the owner adopted or rolled back): the slice's write,
     re-checking under the write lock, stops the search (`stopped` parent_changed) and proposes nothing."""

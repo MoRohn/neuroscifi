@@ -216,16 +216,19 @@ def _cmd_resume(db, args, now):
 
 def _cmd_config(db, args, now):
     changes = {k: v for k, v in (("mode", args.mode), ("cost_vector", args.cost_vector),
-                                 ("settle_sources", args.settle_sources)) if v is not None}
+                                 ("settle_sources", args.settle_sources), ("practice", args.practice))
+               if v is not None}
     loaded = config.load(db)
     if changes:
         loaded = config.save(db, _replace(loaded.config, **changes), now, by=BY)
     cfg = loaded.config
     out = {"mode": cfg.mode, "cost_vector": cfg.cost_vector, "settle_sources": cfg.settle_sources,
-           "adapter": cfg.adapter, "night": dict(cfg.night), "caps": dict(cfg.caps), "problem": loaded.problem,
+           "practice": cfg.practice, "adapter": cfg.adapter, "night": dict(cfg.night), "caps": dict(cfg.caps), "problem": loaded.problem,
            "set_by": loaded.set_by, "set_at": loaded.set_at}
     lines = [("Saved. " if changes else "") + f"Learning: {cfg.mode}; costs {cfg.cost_vector}; act outcomes settled "
              f"by {cfg.settle_sources}."]
+    if cfg.practice != config.PRACTICES[0]:
+        lines.append(f"The night's search practises on {cfg.practice} situations, not the gap's own.")
     if loaded.problem:
         lines.append(f"The saved setting could not be read ({loaded.problem}); the defaults (off) are in force.")
     return out, lines
@@ -281,6 +284,8 @@ def register(sub):
     q.add_argument("--cost-vector", choices=tuple(config.COST_VECTORS), help="the costs in force (V1, V2, V3)")
     q.add_argument("--settle-sources", choices=config.SETTLE_SOURCES,
                    help="what settles an act's outcome: owner (default) or owner+reference")
+    q.add_argument("--practice", choices=config.PRACTICES,
+                   help="what the night's search practises on: own (default, the gap's own situations) or generic")
 
 
 __all__ = ["register", "status"]

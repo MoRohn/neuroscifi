@@ -126,3 +126,16 @@ def test_the_gap_rule_s_settings_are_optional_and_kept_when_set():
     cfg = config.LearningConfig(mode="propose", gap_k=2, gap_tolerance=0.25)
     loaded = config.parse(config.dump(cfg))
     assert (loaded.config.gap_k, loaded.config.gap_tolerance, loaded.problem) == (2, 0.25, None)
+
+
+def test_practice_is_optional_own_by_default_and_kept_when_generic():
+    """practice (RECURSIVE R3-A4): a row written before it existed reads as `own`, the default is never written, and
+    a word not in PRACTICES makes the row read as the defaults."""
+    plain = config.dump(config.LearningConfig(mode="propose"))
+    assert "practice" not in json.loads(plain) and config.parse(plain).config.practice == "own"
+    generic = config.parse(config.dump(config.LearningConfig(mode="propose", practice="generic")))
+    assert (generic.config.practice, generic.config.mode, generic.problem) == ("generic", "propose", None)
+    bad = config.parse(plain[:-1] + ',"practice":"replay"}')
+    assert (bad.problem, bad.config) == ("bad_practice", config.LearningConfig())
+    with pytest.raises(ValidationError, match="bad_practice"):
+        config.LearningConfig(practice="")

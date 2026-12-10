@@ -28,7 +28,10 @@ The stages, the row of each saying what it did (`ran`) and what comes next (`sta
           (next: wait_for_outcomes; `stopped` search_limit): the gap rule reopens it only on outcomes settled later.
   sets    the gap's signature (signature()) and candidate.search begun with the decisions left tonight: its practice
           sets drawn, the nearest-state probes when they fit, the fresh-process test's reserve set aside, no
-          evaluation yet.
+          evaluation yet. At the setting practice `generic` (config.PRACTICES) the search is begun in its generic mode
+          instead: no signature, no recorded state (design generic=1, unseeded); the gap, the lineage, the test and
+          the keep rule are the same. Nothing searches without a gap at either setting: an evaluator that wants a
+          night's practice with no gap of the individual's own opens one itself (record.open_gap).
   slice   candidate.search resumed for at most LEARN_SLICE simulated decisions (and never into the test's reserve).
           When the search ends: its candidate (`proposed`) moves the gap to `candidate` (next: `test`); none beating
           the parent closes the gap (next: wait_for_outcomes, so the gap rule takes it up again only on outcomes
@@ -84,7 +87,6 @@ from datetime import datetime, timedelta
 import json
 import os
 import re
-import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -445,9 +447,12 @@ def _late(db, work):
 def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
     from . import candidate
 
+    generic = config.load(db).config.practice == "generic"
+
     def work(late):
         found = candidate.search(late, gap, budget["decisions"] - used["decisions"], _seed(cycle_id),
-                                 signature=signature(db, gap), now=now, slice_budget=0)
+                                 signature=None if generic else signature(db, gap), now=now, slice_budget=0,
+                                 generic=generic)
         late.begin()                # the write lock, for the checks and the writes only
         if _status(db, gap) != "investigating":
             db.execute("ROLLBACK")
@@ -789,7 +794,7 @@ def sweep(now=None) -> int:
             real = os.path.realpath(path)
             stale = age > GRACE and not any(u == real or u.startswith(real + os.sep) for u in used)
         if stale:
-            shutil.rmtree(path, ignore_errors=True)
+            candidate._remove(path)
             gone += not path.exists()
     return gone
 

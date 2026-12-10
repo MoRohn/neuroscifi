@@ -61,7 +61,6 @@ import contextlib
 import json
 import math
 import os
-import shutil
 import statistics
 import subprocess
 import sys
@@ -103,6 +102,10 @@ SEARCH_MIN_STEP = 0.125
 RANDOM_EVERY = 3
 TEST_TIMEOUT = 900.0            # seconds of the fresh process (spec 15.4: the learning harness's own cap)
 STOP_POLL = 0.5                 # seconds between two asks of the test's stop() while the fresh process runs
+# The launch seam of the fresh-process test (test()'s doc has the contract): None, the product's own launch
+# (subprocess.Popen in its own session); else a launcher an embedding program puts here, e.g. one that hands the
+# start to a process that is allowed to start one.
+LAUNCHER = None
 SEED_SPACE = 100_000            # variant seeds of one search: 2 x (seed x SEED_SPACE + i) train, + 1 test
 _N = features.SIZE
 _BIAS = len(policy.ACTIONS) * _N
@@ -412,9 +415,14 @@ def payload(params, parent, spec) -> dict:
 
 
 def _end(child):
-    """Kill the child's process group (its own session) and reap it."""
+    """End the child: a launcher's handle by its own end() (it may have no pid), else kill the child's process group
+    (its own session) and reap it."""
     import signal
 
+    end = getattr(child, "end", None)
+    if end is not None:
+        end()
+        return
     try:
         os.killpg(child.pid, signal.SIGKILL)
     except OSError:
@@ -428,18 +436,38 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT, stop=None, started=None)
     `stop()` (asked every STOP_POLL seconds) is true, or when this call ends any other way; on Linux the child also
     dies with its parent (_GUARD, its own first act). `started()` is called once the child runs. Returns {"sets":
     [{"candidate": [utility per variant], "parent": [...], "candidate_interruptions", "parent_interruptions",
-    "decisions"}], "failed": None or a fixed word (overlap, start, timeout, stopped, child, digests)}."""
+    "decisions"}], "failed": None or a fixed word (overlap, start, timeout, stopped, child, digests)}.
+
+    The launch seam: with LAUNCHER set, the child is started by LAUNCHER(argv, env=env, cwd=folder, stdin=text,
+    timeout=seconds) instead of subprocess.Popen, handed exactly what the product's own launch uses: the argv
+    ([python, "-I", "-c", _BOOT, package parent, "--test"]), the environment (PATH, LANG, LC_ALL, TZ, HOME, TMPDIR,
+    LEARNING_PARENT: this process's pid), the scratch folder as working directory, the payload's JSON text for stdin
+    and the seconds this test may run. It raises OSError when it cannot start one (read as `start`), else returns a
+    handle with
+      communicate(input=None, timeout=None) -> (stdout, stderr): waits at most `timeout` seconds; raises
+          subprocess.TimeoutExpired while the process runs; once it has exited, its whole stdout as text (stderr may
+          be None) and `returncode` set. `input` is the stdin handed at the start, or None; it may be ignored.
+      returncode: None while the process runs, then its exit code (0: the child's JSON is on stdout).
+      end(): end the process now and wait for it; never raises. No pid is needed: os.killpg is never called.
+    The product keeps the clock and the stop signal either way: it asks communicate every STOP_POLL seconds and calls
+    end() at `timeout`, at stop() and when this call ends any other way, so a launcher's test that is ended reads
+    `timeout` or `stopped` exactly as the product's own does; a launcher may bound its process by `timeout` too, and
+    one that runs it elsewhere ends it there on end(). The scratch folder is removed by path afterwards (_remove)."""
     _sweep()
     if set(spec.get("digests") or ()) & set(spec.get("train") or ()):
         return {"sets": [], "failed": "overlap"}
     body = json.dumps(payload(params, parent, spec), separators=(",", ":"))
-    with tempfile.TemporaryDirectory(prefix="learning-scratch-") as fresh:
+    fresh = tempfile.mkdtemp(prefix="learning-scratch-")
+    try:
         env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
                "TMPDIR": fresh, "LEARNING_PARENT": str(os.getpid())}
+        argv = [sys.executable, "-I", "-c", _BOOT, str(PACKAGE_PARENT), "--test"]
         try:
-            child = subprocess.Popen([sys.executable, "-I", "-c", _BOOT, str(PACKAGE_PARENT), "--test"],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
-                                     cwd=fresh, text=True, start_new_session=True)
+            if LAUNCHER is None:
+                child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         env=env, cwd=fresh, text=True, start_new_session=True)
+            else:
+                child = LAUNCHER(argv, env=env, cwd=fresh, stdin=body, timeout=timeout)
         except OSError:
             return {"sets": [], "failed": "start"}
         deadline, given, stdout = time.monotonic() + timeout, body, None
@@ -459,6 +487,8 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT, stop=None, started=None)
         finally:
             if child.returncode is None:
                 _end(child)
+    finally:
+        _remove(fresh)
     try:
         out = json.loads(stdout) if child.returncode == 0 else None
     except ValueError:
@@ -489,9 +519,28 @@ def _sweep(now=None) -> int:
         if (path.is_symlink() or not path.is_dir() or info.st_uid != os.getuid()
                 or now - info.st_mtime <= TEST_TIMEOUT):
             continue
-        shutil.rmtree(path, ignore_errors=True)
+        _remove(path)
         gone += not path.exists()
     return gone
+
+
+def _remove(path) -> None:
+    """Remove the folder `path` and what is in it, by path (os.listdir, os.unlink, os.rmdir; a link is removed, never
+    followed), leaving what cannot be removed. Not shutil.rmtree: it lists folders through file descriptors, which a
+    fenced process may be refused (and rmtree's ignore_errors would then keep the whole folder without a word)."""
+    try:
+        names = os.listdir(path)
+    except OSError:
+        names = []
+    for name in names:
+        inner = os.path.join(path, name)
+        if os.path.isdir(inner) and not os.path.islink(inner):
+            _remove(inner)
+        else:
+            with contextlib.suppress(OSError):
+                os.unlink(inner)
+    with contextlib.suppress(OSError):
+        os.rmdir(path)
 
 
 def _child(raw: str) -> dict:

@@ -36,6 +36,11 @@ gap rule's second branch (spec 19.4, learning/estimate.py's evidence_triggered):
 least `evidence_k` suspect decisions in it and the lower end of the interval of its suspect share less the rest's above
 `evidence_margin` (0.03: spec 19.11 chose it on the null). `evidence_k` is a whole number from 0 to EVIDENCE_K_MOST, 0
 turning the branch off; `evidence_margin` a number from 0 to EVIDENCE_MARGIN_MOST (RECURSIVE R2-D).
+`practice` (optional the same way, default `own`; PRACTICES) is what the night step's search practises on: `own`, the
+gap's signature and the recorded states of its failing decisions (learning/cycle.py signature()), or `generic`, the
+practice generator's default ranges with no signature and no recorded state (candidate.search's generic mode: the
+design records generic=1, no signature keys, unseeded). The gap, the candidate's lineage, the test and the keep rule
+are the same either way. At `generic` a night with no gap open searches nothing, as at `own` (RECURSIVE R3-A4).
 `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's world
 prices its actions. V3 is read as -2 for a confident wrong act and -1 for any other wrong act (spec 16.1 names
 only the confident one; the evaluator reads it the same way). `night` is the budget of one night's learning step (spec
@@ -60,6 +65,7 @@ META_KEY = "learning"
 VERSION = 1
 MODES = ("off", "observe", "propose")
 SETTLE_SOURCES = ("owner", "owner+reference")
+PRACTICES = ("own", "generic")      # what the night step's search practises on (module doc)
 FINAL_AFTER_DAYS = 14.0     # default days from an unrefuted outcome to its being final (no epoch end in the product)
 FINAL_AFTER_MOST = 3650.0
 GAP_K = 3                   # default wrong outcomes a stratum needs before a gap opens (spec 16.2: planned 3)
@@ -97,7 +103,7 @@ MAX_BY = 64
 MAX_SET_AT = 2.0**40   # seconds: a saved time beyond about the year 36 000 is damage
 FIELDS = ("version", "mode", "adapter", "cost_vector", "night", "caps")
 OPTIONAL = ("settle_sources", "final_after_days", "gap_k", "gap_tolerance", "wrong_min_readings",
-            "mechanism_corroboration", "evidence_k", "evidence_margin")   # absent from a row: read as the default
+            "mechanism_corroboration", "evidence_k", "evidence_margin", "practice")   # absent from a row: read as the default
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's message; Loaded.problem).
 ERRORS = (
@@ -116,6 +122,7 @@ ERRORS = (
     "bad_mechanism_corroboration",  # not a number from 0 to 1
     "bad_evidence_k",   # not a whole number from 0 to EVIDENCE_K_MOST
     "bad_evidence_margin",  # not a number from 0 to EVIDENCE_MARGIN_MOST
+    "bad_practice",     # not one of PRACTICES
     "bad_night",        # not an object of NIGHT's fields, each a whole number from 1 to its largest value
     "bad_caps",         # not an object of CAPS' fields, each a whole number from 1 to its largest value
     "bad_record",       # set_by or set_at missing one of the pair, or not a short text and a time from 0 to MAX_SET_AT
@@ -154,6 +161,7 @@ class LearningConfig:
     mechanism_corroboration: float = MECHANISM_CORROBORATION
     evidence_k: int = EVIDENCE_K
     evidence_margin: float = EVIDENCE_MARGIN
+    practice: str = PRACTICES[0]
     night: MappingProxyType = field(default_factory=lambda: _defaults(NIGHT))
     caps: MappingProxyType = field(default_factory=lambda: _defaults(CAPS))
     version: int = VERSION
@@ -189,6 +197,8 @@ class LearningConfig:
         if not store.sound_number(self.evidence_margin, 0, EVIDENCE_MARGIN_MOST):
             raise ValidationError("bad_evidence_margin")
         object.__setattr__(self, "evidence_margin", float(self.evidence_margin))
+        if not isinstance(self.practice, str) or self.practice not in PRACTICES:
+            raise ValidationError("bad_practice")
         object.__setattr__(self, "night", _bounded(self.night, NIGHT, "bad_night"))
         object.__setattr__(self, "caps", _bounded(self.caps, CAPS, "bad_caps"))
 
@@ -233,6 +243,8 @@ def dump(cfg: LearningConfig, *, by: str | None = None, at: float | None = None)
         row["evidence_k"] = cfg.evidence_k
     if cfg.evidence_margin != EVIDENCE_MARGIN:
         row["evidence_margin"] = cfg.evidence_margin
+    if cfg.practice != PRACTICES[0]:
+        row["practice"] = cfg.practice
     if by is not None or at is not None:
         _check_record(by, at)
         row |= {"set_by": by, "set_at": float(at)}
@@ -291,6 +303,7 @@ def _read(raw: dict) -> Loaded:
                          mechanism_corroboration=raw.get("mechanism_corroboration", MECHANISM_CORROBORATION),
                          evidence_k=raw.get("evidence_k", EVIDENCE_K),
                          evidence_margin=raw.get("evidence_margin", EVIDENCE_MARGIN),
+                         practice=raw.get("practice", PRACTICES[0]),
                          night=raw["night"],
                          caps=raw["caps"], version=version)
     if "set_by" in raw:

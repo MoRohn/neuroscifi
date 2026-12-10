@@ -6,6 +6,7 @@ world changes often, and whose references rarely arrive; under V1 rules-v1 score
 import json
 import os
 import subprocess
+import time
 
 import numpy as np
 import pytest
@@ -385,6 +386,150 @@ def test_learning_candidate_test_sweeps_stale_scratch(tmp_path, monkeypatch):
     spec = _spec([1], {}) | {"digests": ["a" * 64], "train": ["a" * 64]}
     assert candidate.test(candidate.RULES_LIKE, None, spec) == {"sets": [], "failed": "overlap"}
     assert sorted(os.listdir(scratch)) == ["learning-scratch-fresh", "unrelated"]
+
+
+# ---- the launch seam (RECURSIVE R3-A4): candidate.LAUNCHER ---------------------------------------------------------------
+
+class _Delegate:
+    """A launcher's handle that runs the process here (a stand-in for one started elsewhere): no pid, ended by end()."""
+
+    def __init__(self, argv, env, cwd, stdin):
+        self._p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   env=env, cwd=cwd, text=True, start_new_session=True)
+        self._stdin = stdin
+
+    @property
+    def returncode(self):
+        return self._p.returncode
+
+    def communicate(self, input=None, timeout=None):
+        given, self._stdin = self._stdin, None
+        return self._p.communicate(given, timeout)
+
+    def end(self):
+        self._p.kill()
+        self._p.communicate()
+
+
+class _Never:
+    """A launcher's handle with no pid whose process never ends by itself; end() ends it."""
+
+    returncode = None
+
+    def __init__(self, ended):
+        self.ended = ended
+
+    def communicate(self, input=None, timeout=None):
+        time.sleep(timeout or 0)
+        raise subprocess.TimeoutExpired("elsewhere", timeout)
+
+    def end(self):
+        self.ended.append(1)
+        self.returncode = -9
+
+
+def _scratch(tmp_path, monkeypatch):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(candidate.tempfile, "tempdir", str(scratch))
+    return scratch
+
+
+def test_learning_candidate_launcher_is_handed_what_the_product_launches(tmp_path, monkeypatch):
+    """The launcher gets the product's own argv, environment, stdin and timeout (the working directory and HOME and
+    TMPDIR are each test's own fresh folder), and the test reads its handle's output as the product's own."""
+    scratch = _scratch(tmp_path, monkeypatch)
+    db, gap = _owner()
+    spec = candidate.test_set(candidate.search(db, gap, 200, 4, signature=NOISY, now=T0, n_train=3, n_test=3,
+                                               horizon=8)["state"])
+    db.close()
+    own = {}
+
+    class Spy(subprocess.Popen):
+        def __init__(self, args, **kw):
+            own.update(argv=args, **kw)
+            super().__init__(args, **kw)
+
+        def communicate(self, input=None, timeout=None):
+            if input is not None:
+                own["stdin"] = input
+            return super().communicate(input, timeout)
+
+    monkeypatch.setattr(candidate.subprocess, "Popen", Spy)
+    product = candidate.test(candidate.RULES_LIKE, None, spec, timeout=120)
+    monkeypatch.undo()
+    assert os.listdir(scratch) == []
+    monkeypatch.setattr(candidate.tempfile, "tempdir", str(scratch))
+    handed = {}
+
+    def launcher(argv, *, env, cwd, stdin, timeout):
+        handed.update(argv=argv, env=env, cwd=cwd, stdin=stdin, timeout=timeout)
+        return _Delegate(argv, env, cwd, stdin)
+    monkeypatch.setattr(candidate, "LAUNCHER", launcher)
+    killed = []
+    monkeypatch.setattr(os, "killpg", lambda *a: killed.append(a))
+    theirs = candidate.test(candidate.RULES_LIKE, None, spec, timeout=120)
+    assert product["failed"] is None and theirs == product
+    assert handed["argv"] == own["argv"] and handed["stdin"] == own["stdin"] and handed["timeout"] == 120
+    assert sorted(handed["env"]) == sorted(own["env"]) and handed["env"]["HOME"] == handed["cwd"]
+    assert {k: v for k, v in handed["env"].items() if k not in ("HOME", "TMPDIR")} == \
+        {k: v for k, v in own["env"].items() if k not in ("HOME", "TMPDIR")}
+    assert os.path.basename(handed["cwd"]).startswith("learning-scratch-") and not os.path.exists(handed["cwd"])
+    assert killed == [] and os.listdir(scratch) == []
+
+
+def test_learning_candidate_a_launcher_without_a_pid_is_ended_by_its_own_end(tmp_path, monkeypatch):
+    """At the timeout and at stop() the product ends a launcher's process by end(), never os.killpg (a handle has no
+    pid), reads `timeout` or `stopped` as for its own child, and removes the folder."""
+    scratch = _scratch(tmp_path, monkeypatch)
+    ended, killed = [], []
+    monkeypatch.setattr(candidate, "LAUNCHER", lambda argv, **kw: _Never(ended))
+    monkeypatch.setattr(os, "killpg", lambda *a: killed.append(a))
+    spec = _spec([1], {}) | {"digests": ["a" * 64]}
+    began = time.monotonic()
+    assert candidate.test(candidate.RULES_LIKE, None, spec, timeout=0.6) == {"sets": [], "failed": "timeout"}
+    assert time.monotonic() - began < 5
+    assert candidate.test(candidate.RULES_LIKE, None, spec, stop=lambda: True) == {"sets": [], "failed": "stopped"}
+    assert ended == [1, 1] and killed == [] and os.listdir(scratch) == []
+
+    def refused(argv, **kw):
+        raise OSError("no process can be started here")
+    monkeypatch.setattr(candidate, "LAUNCHER", refused)
+    assert candidate.test(candidate.RULES_LIKE, None, spec) == {"sets": [], "failed": "start"}
+    assert os.listdir(scratch) == []
+
+
+@pytest.mark.parametrize("how", ["stop", "timeout"])
+def test_learning_candidate_a_launchers_interrupted_test_is_the_products(tmp_path, monkeypatch, how):
+    """A test interrupted through a launcher (stop(), or a timeout the caller set below TEST_TIMEOUT) is treated as the
+    product's own interrupted child: the candidate left `proposed`, the experiment `stopped` with the word
+    `interrupted`, charged the elapsed share of the reserve at `rate`."""
+    _scratch(tmp_path, monkeypatch)
+    rate = 0.01
+    ways = {"stop": {"stop": lambda: True}, "timeout": {"timeout": 0.6}}
+
+    def interrupted(launcher):
+        db, gap = _owner()
+        found = candidate.search(db, gap, 900, 3, signature=NOISY, now=T0 + 300, n_train=6, n_test=12, horizon=10)
+        monkeypatch.setattr(candidate, "LAUNCHER", launcher)
+        out = candidate.trial(db, found, now=T0 + 400, rate=rate, **ways[how])
+        monkeypatch.setattr(candidate, "LAUNCHER", None)
+        cand = db.execute("SELECT state, rule_word FROM learning_candidates").fetchall()
+        test = db.execute("SELECT state, result, result_word, cost FROM learning_experiments WHERE kind='test'"
+                          ).fetchone()
+        db.close()
+        cost = json.loads(test[3])
+        assert abs(out["decisions"] - min(found["reserve"], int(cost["wall_seconds"] / rate))) <= 1
+        return (out["interrupted"], out["word"], out["observation"], cand, test[:3],
+                out["decisions"] == cost["decisions"])
+
+    ended = []
+    theirs = interrupted(lambda argv, **kw: _Never(ended))
+    assert ended == [1]
+    if how == "stop":           # the product's own child stopped the same way
+        assert interrupted(None) == theirs
+    assert theirs == (True, None, None, [("proposed", None)], ("stopped", '{"stopped":"interrupted"}', "not_run"),
+                      True)
 
 
 def test_learning_candidate_child_runs_only_this_copy(tmp_path):

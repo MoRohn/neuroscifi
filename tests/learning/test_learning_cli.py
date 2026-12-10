@@ -182,6 +182,24 @@ def test_config_shows_and_sets_the_settings(capsys, path):
     assert refused.value.code == 2 and "invalid choice" in capsys.readouterr().err
 
 
+def test_config_sets_the_practice_and_keeps_every_other_setting(capsys, path):
+    db = store.open_existing(path)
+    before = config.load(db).config
+    db.close()
+    code, out, _ = nsf(capsys, path, "config", "--practice", "generic")
+    assert code == 0 and out.strip().splitlines()[-1] == \
+        "The night's search practises on generic situations, not the gap's own."
+    db = store.open_existing(path)
+    after = config.load(db).config
+    db.close()
+    assert after == dataclasses.replace(before, practice="generic")
+    code, out, _ = nsf(capsys, path, "config", json_=True)
+    assert json.loads(out)["practice"] == "generic"
+    nsf(capsys, path, "config", "--practice", "own")
+    code, out, _ = nsf(capsys, path, "config")
+    assert out.strip() == "Learning: observe; costs V1; act outcomes settled by owner."
+
+
 def test_gaps_and_show_read_the_record(capsys, path):
     code, out, _ = nsf(capsys, path, "gaps")
     assert out.strip() == "No gap is open."
