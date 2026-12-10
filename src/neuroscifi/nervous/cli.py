@@ -164,7 +164,11 @@ def line(grant, used=None) -> str:
     extra = [w for w, on in (("network", grant.network), ("live session", grant.live_session),
                              ("loopback", (grant.detail or {}).get("loopback") == 1),
                              ("your word that it sends nothing anywhere", authority.local_only(grant)),
-                             ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0)) if on]
+                             ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0),
+                             (f"the Cua computer at {(grant.detail or {}).get('cua')}"
+                              + (f" (its key: the secret {grant.detail['cua_secret']})"
+                                 if (grant.detail or {}).get("cua_secret") else ""),
+                              bool((grant.detail or {}).get("cua")))) if on]
     names = grant.secrets
     return (f"{grant.id} {SCOPE_WORDS[grant.scope_kind]} {grant.scope_value}"
             + (f" in {grant.detail['cwd']}" if grant.scope_kind == "command_family" else "")
@@ -196,6 +200,9 @@ def _cmd_grant(db, args, now):
             spec[name] = True
     if getattr(args, "cwd", None) is not None:
         spec["cwd"] = args.cwd
+    for name in ("cua", "cua_secret"):
+        if getattr(args, name, None) is not None:
+            spec[name] = getattr(args, name)
     if getattr(args, "delete_for_good", False):
         if args.up_to != "irreversible":
             raise Refused("--delete-for-good needs a grant up to irreversible changes")
@@ -480,6 +487,10 @@ def register(sub):
         if kind == "desktop":
             q.add_argument("--live-session", action="store_true", help="act in your live desktop session")
             q.add_argument("--yes-live-session", action="store_true", help="confirm a live session grant")
+            q.add_argument("--cua", metavar="URL", help="a Cua computer on this machine (a loopback URL) that runs "
+                                                         "the application")
+            q.add_argument("--cua-secret", metavar="NAME", help="the stored secret that is the Cua computer's key "
+                                                                 "(its name; set it with nsf nervous secret)")
         if kind in ("desktop", "mobile"):                  # R-9, R-11
             q.add_argument("--local-only", action="store_true",
                            help="this application sends nothing anywhere (its buttons are lasting changes, not "

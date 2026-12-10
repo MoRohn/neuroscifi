@@ -20,6 +20,8 @@ change of what the individual may do).
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 import json
 import os
 import re
@@ -38,13 +40,15 @@ DETAIL_MAX = 4096                   # bytes, as the schema's CHECK on nervous_gr
 # The detail keys each scope kind may carry (A7: `secrets` on every kind).
 DETAIL_KEYS = {"domain": ("secrets", "loopback"), "http_host": ("secrets", "loopback"),
                "command_family": ("secrets", "cwd"), "path_prefix": ("secrets", "trash"),
-               "mcp_server": ("secrets", "tool_risks", "command"), "application": ("secrets", "local_only"),
+               "mcp_server": ("secrets", "tool_risks", "command"),
+               "application": ("secrets", "local_only", "cua", "cua_secret"),     # a Cua computer (loopback only)
                "android_package": ("secrets", "local_only")}   # R-11
 APPLICATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}")             # SPEC 6.1: exact, 1-80
 TOOL = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 SPEC_KEYS = ("device", "environment", "scope_kind", "scope_value", "risk_max", "origins", "network", "live_session",
              "budget", "secrets", "loopback", "cwd", "tool_risks", "command", "local_only", "trash", "expires_at",
-             "note")
+             "note", "cua", "cua_secret")
+CUA_URL_MAX = 200
 
 
 def protected(db) -> tuple:
@@ -137,12 +141,40 @@ def _scope(db, environment, scope_kind, value, spec, detail):
             raise ValidationError("an application is named by up to 80 letters, digits, spaces and . _ + -")
         if local_only:
             detail["local_only"] = 1
+        _cua(spec, detail)
         return value
     if not isinstance(value, str) or not authority.ANDROID_PACKAGE.fullmatch(value):          # android_package
         raise ValidationError("a package name is up to 120 letters, digits, _ and .")
     if local_only:
         detail["local_only"] = 1
     return value
+
+
+def _cua(spec, detail) -> None:
+    """An application grant may name a Cua computer: `cua`, its address, a loopback URL only (http or https on
+    127.0.0.1, localhost or ::1; nothing else is accepted), and `cua_secret`, the NAME of the stored secret that is
+    its key (never a value)."""
+    url, name = spec.get("cua"), spec.get("cua_secret")
+    if name is not None and url is None:
+        raise ValidationError("a Cua key names the Cua computer it is for (--cua)")
+    if url is None:
+        return
+    if not isinstance(url, str) or not 0 < len(url) <= CUA_URL_MAX or any(c.isspace() or ord(c) < 32 for c in url):
+        raise ValidationError(f"a Cua computer's address is a URL of at most {CUA_URL_MAX} characters")
+    try:
+        parts = urlsplit(url)
+        parts.port                                    # a port out of range raises here
+    except ValueError:
+        raise ValidationError("a Cua computer's address is a URL such as http://127.0.0.1:8000") from None
+    if parts.scheme not in ("http", "https") or parts.username is not None or parts.password is not None \
+            or (parts.hostname or "").lower() not in authority.LOOPBACK_NAMES or parts.query or parts.fragment:
+        raise ValidationError("a Cua computer must be on this machine: an http address on 127.0.0.1, localhost or "
+                              "::1 (no other host is accepted)")
+    detail["cua"] = url
+    if name is not None:
+        if not isinstance(name, str) or not authority.SECRET_NAME.fullmatch(name):
+            raise ValidationError("a Cua key is named by its stored secret: 1 to 64 letters, digits or underscores")
+        detail["cua_secret"] = name
 
 
 def grant(db, spec: dict, now: float, *, by: str) -> str:
@@ -188,7 +220,7 @@ def grant(db, spec: dict, now: float, *, by: str) -> str:
     if note is not None and (not isinstance(note, str) or not 1 <= len(note) <= 200 or "\x00" in note):
         raise ValidationError("a note is 1 to 200 characters")
     detail = {"secrets": _names(spec.get("secrets"))}
-    for key in ("cwd", "tool_risks", "command"):
+    for key in ("cwd", "tool_risks", "command", "cua", "cua_secret"):
         if spec.get(key) is not None and key not in DETAIL_KEYS[scope_kind]:
             raise ValidationError(f"{key} is not part of a {scope_kind} grant")
     value = _scope(db, environment, scope_kind, spec.get("scope_value"), spec, detail)

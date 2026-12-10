@@ -132,7 +132,9 @@ def test_loop_stops_before_next_operation(world):
     task_id = act_task(db, "Fill in your name with Ada")
     cancel_on_first_perform(db, task_id, w)
     gateway = Scripted(NAME, [fill, fill, fill])
-    run(db, path, task_id, gateway, factories=fake_web(w))
+    # fixed routing: with the learned routing's exploration (0.10, seeded by the random task id) the input level
+    # performed one run in about four, and this test asserts which level performed (lane N5b)
+    run(db, path, task_id, gateway, factories=fake_web(w), policy=loop.DEFAULT_POLICY.__class__(routing="fixed"))
     assert w.performs == ["structure"] and outcome(db, task_id)[:2] == ("cancelled", "cancelled")
     assert len([r for r in gateway.requests if r["purpose"] == "nervous_step"]) == 1   # no model call after it
 

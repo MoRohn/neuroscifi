@@ -494,3 +494,50 @@ def test_b2_the_runner_gives_vision_the_db_and_on_a_phone_the_phone_capture(worl
     assert context["db"] is not None and "gateway" not in context and "capture" not in context
     env = Environment("mobile", "mobile:x", "home", "x", None, {"package": "com.android.settings"})
     assert context["screencap"](env) == PNG                     # the phone level's own capture, no desktop
+
+
+# ---- the lead's additions: a Cua computer on an application grant, the macOS reasons -------------------------------
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8000", "https://localhost:8443/api", "http://[::1]:9000"])
+def test_an_application_grant_may_name_a_loopback_cua_computer_and_its_key_by_name(tmp_path, capsys, url):
+    from neuroscifi import cli
+    path = tmp_path / "i.sqlite"
+    store.create(path, T0).close()
+    assert cli.main(["nervous", "grant", "desktop", "Text Editor", "--up-to", "persistent", "--cua", url,
+                     "--cua-secret", "CUA_KEY", "--db", str(path)]) == 0
+    capsys.readouterr()
+    db = store.connect(path)
+    try:
+        (g,) = authority.load(db)
+        assert g.detail["cua"] == url and g.detail["cua_secret"] == "CUA_KEY"
+    finally:
+        db.close()
+    assert cli.main(["nervous", "grants", "--db", str(path)]) == 0
+    assert f"with the Cua computer at {url} (its key: the secret CUA_KEY)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("spec, said", [
+    ({"cua": "http://192.168.1.20:8000"}, "must be on this machine"),
+    ({"cua": "http://example.org"}, "must be on this machine"),
+    ({"cua": "http://user:pw@127.0.0.1:8000"}, "must be on this machine"),
+    ({"cua": "ftp://127.0.0.1"}, "must be on this machine"),
+    ({"cua": "http://127.0.0.1:99999"}, "a URL such as"),
+    ({"cua": "http://127.0.0.1:8000", "cua_secret": "hunter2 is the key"}, "named by its stored secret"),
+    ({"cua_secret": "CUA_KEY"}, "names the Cua computer"),
+])
+def test_a_cua_computer_elsewhere_or_a_key_given_as_a_value_is_refused(world, spec, said):
+    from neuroscifi.instance.errors import ValidationError
+    db, _path, _tmp = world
+    with pytest.raises(ValidationError, match=said):
+        grant(db, environment="desktop", scope_kind="application", scope_value="Text Editor",
+              risk_max="persistent", **spec)
+    with pytest.raises(ValidationError, match="not part of a path_prefix grant"):
+        grant(db, environment="files", scope_value=str(_tmp), risk_max="persistent", cua="http://127.0.0.1:8000")
+
+
+def test_the_macos_levels_name_the_missing_pyobjc_packages_and_no_extra():
+    from neuroscifi.nervous.levels import input_mac, structure_ax
+    for module, package in ((structure_ax, "pyobjc-framework-ApplicationServices"),
+                            (input_mac, "pyobjc-framework-Quartz")):
+        assert package in module.NO_EXTRA and "not verified on a Mac" in module.NO_EXTRA
+        assert "nervous-mac" not in module.NO_EXTRA and "extra" not in module.NO_EXTRA
+        assert "nervous-mac" not in (module.__doc__ or "")
