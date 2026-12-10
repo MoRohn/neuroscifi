@@ -574,6 +574,8 @@ def test_the_package_is_measurement_only():
              "learned.py": ({"os", "select", "signal", "subprocess"}, {"arms", "controls", "driver", "worlds"}, True),
              "planted.py": ({"concurrent", "multiprocessing", "os", "shutil"},
                             {"arms", "controls", "driver", "metrics", "worlds"}, True),
+             "matched.py": ({"functools", "shutil", "sqlite3"}, {"driver", "learned", "metrics", "planted", "worlds"},
+                            True),
              "controls.py": (set(), {"arms", "driver", "metrics"}, True),
              "verdict.py": (set(), {"controls", "driver", "metrics"}, True)}
     subprocess_users = set()

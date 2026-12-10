@@ -795,9 +795,11 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
                learning: str | None = None, settle_sources: str = "owner", vector: str = "V1",
                cpu_cap: int = 900, guards: bool = True, test: bool = True, keep: bool = False,
                planted: bool = False, transcript: list | None = None, evaluator: Path | None = None,
-               rule: dict | None = None, detect: bool = False, sleep=None) -> dict:
+               rule: dict | None = None, detect: bool = False, sleep=None, after=None) -> dict:
     """One individual-arm by the protocol (module docstring). `sleep`: the experience phase's night after each epoch
-    (phase's `sleep`; the learned arms', learned.py). `learning`: the experience phase's learning mode
+    (phase's `sleep`; the learned arms', learned.py). `after`: called in this process with the individual's file and
+    the record so far once the experience phase has ended and before the test phase starts (the file closed by its
+    child); what it returns is the record's `after_experience` (matched.py reads the nights' own records there). `learning`: the experience phase's learning mode
     (None writes no learning row, as main). `planted`: also derive the planted_gain control from this run (only for
     the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs.
 
@@ -828,6 +830,8 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
     if planted:
         out["planted_experience"] = [_planted_epoch(w, p, x) for w, p, x in zip(held, plan, lived)]
     held.clear()
+    if after is not None:
+        out["after_experience"] = after(folder / "individual.db", out)
     if test:
         left = max(int(cpu_cap - (exp["cost"]["cpu_seconds"] or 0)), min(cpu_cap, TEST_CPU_FLOOR))
         tplan = test_plan(lf, E, K_a, K_b)
