@@ -202,7 +202,7 @@ SITES = {
         (1, "request", "the browser session of one action task on one web grant (Playwright's sync API on its own "
                        "thread); closed at task end, killed with its whole process tree by the watchdog"),
     ("neuroscifi.nervous.levels.input_wlr:_run", "process"):
-        (1, "request", "one wtype run for one granted input operation (live_session grant, focus checked first), "
+        (1, "request", "one keyboard-injector run for one granted input operation (live_session grant, focus checked first), "
                        "argv list, no shell, bounded by TIMEOUT; never run by a test"),
     ("neuroscifi.nervous.levels.structure_web:Session.run", "loop"):
         (1, "request", "waiting for one browser call while asking the task's stop; past its timeout plus GRACE, or on "
