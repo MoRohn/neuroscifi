@@ -4,6 +4,8 @@ tests/nervous/mesh/test_mesh_security_s2.py).
 Finding 3 (ruling R-16): narratives carry no values, and only from the same grant.
 Finding 4: the practice phone is used only behind listeners of this user (or root) and with an adb only this user can
 change.
+Finding 5 (ruling R-17): no folder grant, and no device allow-list, holds or lies inside NeuroSciFi's own folders,
+the session's start-up settings or the user's keys.
 """
 import json
 import os
@@ -138,3 +140,56 @@ def test_the_probe_says_why_the_practice_phone_is_not_used(practice, tmp_path, m
     assert any("can be changed by other accounts" in line for line in lines), lines
     assert ran == []
     db.close()
+
+
+# ---- finding 5 (ruling R-17): folders a grant may never hold or lie inside ------------------------------------------
+
+PRIVATE = (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi", ".config/systemd",
+           ".config/autostart", ".ssh", ".gnupg")
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A scratch home folder (HOME) holding every protected folder, and a plain projects folder."""
+    folder = tmp_path / "home"
+    for rel in PRIVATE + ("projects/notes", ".config/systemd/user", ".config/other"):
+        (folder / rel).mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("HOME", str(folder))
+    return folder
+
+
+@pytest.mark.parametrize("rel", [".ssh", ".gnupg", ".config/systemd/user", ".config", ".local/share",
+                                 ".config/neuroscifi", ".cache", ".config/autostart", ".local"])
+def test_a_folder_grant_never_holds_or_lies_inside_a_protected_folder(home, tmp_path, rel):
+    from neuroscifi.instance.errors import ValidationError
+    from neuroscifi.nervous import grants
+    db, _ = individual(tmp_path, "g.sqlite")
+    with pytest.raises(ValidationError) as refused:
+        grant(db, environment="files", scope_value=str(home / rel), risk_max="persistent")
+    assert "never granted" in str(refused.value) or "home folder" in str(refused.value), refused.value
+    (home / "projects" / "keys").symlink_to(home / ".ssh")              # a link is resolved first
+    with pytest.raises(ValidationError, match="never granted"):
+        grant(db, environment="files", scope_value=str(home / "projects" / "keys"), risk_max="persistent")
+    with pytest.raises(ValidationError, match="never granted"):
+        grant(db, environment="terminal", scope_kind="command_family", scope_value="git",
+              cwd=str(home / ".config" / "autostart"), risk_max="persistent")
+    assert grant(db, environment="files", scope_value=str(home / "projects" / "notes"), risk_max="persistent")
+    assert grant(db, environment="files", scope_value=str(home / ".config" / "other"), risk_max="persistent")
+    assert {os.path.realpath(home / r) for r in PRIVATE} <= set(grants.protected(db))
+    db.close()
+
+
+def test_a_devices_allow_list_never_holds_its_own_files_or_a_protected_folder(home, tmp_path):
+    from neuroscifi.nervous.mesh import store as device_store
+    individual_path = tmp_path / "dev" / "d.sqlite"
+    individual_path.parent.mkdir()
+    (tmp_path / "dev" / "work").mkdir()
+    db = device_store.connect(device_store.embodiment_path(individual_path))
+    try:
+        for refused in (tmp_path / "dev", tmp_path, home / ".ssh", home / ".config", home / ".cache" / "neuroscifi"):
+            with pytest.raises(ValueError, match="never"):
+                device_store.allow(db, "files", "path_prefix", str(refused), "persistent", ("cli",), T0)
+        device_store.allow(db, "files", "path_prefix", str(tmp_path / "dev" / "work"), "persistent", ("cli",), T0)
+        assert [a["scope_value"] for a in device_store.allowed(db)] == [str(tmp_path / "dev" / "work")]
+    finally:
+        db.close()

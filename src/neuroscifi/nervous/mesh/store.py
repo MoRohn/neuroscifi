@@ -23,6 +23,7 @@ from contextlib import closing, contextmanager
 import json
 import os
 from pathlib import Path
+import pwd
 import sqlite3
 
 from .. import vocab
@@ -155,8 +156,24 @@ def forget_home_copies(db, now: float) -> None:
 
 # ---- the device owner's allow-list -----------------------------------------------------------------------------------
 
+def protected(db) -> tuple:
+    """What no allowed folder may hold or lie inside (ruling R-17; review N4), each a real path: the device's own files
+    (its individual, the embodiment file `db` is, its key, the individual's checkpoints and `<stem>.nervous` folder)
+    and vocab.PROTECTED_HOME_DIRS under this user's home ($HOME and the account's own home)."""
+    own = []
+    for _, name, file in db.execute("PRAGMA database_list"):
+        if name == "main" and file and file.endswith(".embodiment.sqlite"):
+            individual = Path(file[:-len(".embodiment.sqlite")])
+            own = [individual, Path(file), key_path(individual), individual.with_name(individual.stem + ".checkpoints"),
+                   individual.with_name(individual.stem + ".nervous")]
+    homes = {os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir}
+    return tuple(sorted({os.path.realpath(p) for p in own}
+                        | {os.path.realpath(os.path.join(h, d)) for h in homes for d in vocab.PROTECTED_HOME_DIRS}))
+
+
 def allow(db, environment: str, scope_kind: str, scope_value: str, risk_max: str, levels, now: float) -> None:
-    """Add (or replace) one allow-list row; called only by the device owner's command."""
+    """Add (or replace) one allow-list row; called only by the device owner's command. An allowed folder never holds
+    or lies inside a folder of `protected`."""
     if environment not in vocab.ENVIRONMENT_KINDS or scope_kind not in ALLOW_SCOPES \
             or risk_max not in vocab.RISK_CLASSES:
         raise ValueError("an allowed place names an environment kind, a scope and a risk of the vocabulary")
@@ -169,6 +186,12 @@ def allow(db, environment: str, scope_kind: str, scope_value: str, risk_max: str
         scope_value = os.path.realpath(scope_value)
         if scope_value == "/":
             raise ValueError("the whole disk is never allowed")
+        for root in protected(db):
+            if root == scope_value or root.startswith(scope_value.rstrip("/") + "/") \
+                    or scope_value.startswith(root.rstrip("/") + "/"):
+                raise ValueError(f"{scope_value} holds or lies inside {root}: this device's own embodiment files and "
+                                 "key, NeuroSciFi's settings and data, the session's start-up settings and your keys "
+                                 "are never allowed")
     with write(db):
         db.execute("INSERT OR REPLACE INTO allow(environment, scope_kind, scope_value, risk_max, levels, created_at) "
                    "VALUES(?, ?, ?, ?, ?, ?)", (environment, scope_kind, scope_value, risk_max, json.dumps(levels),
@@ -240,4 +263,4 @@ def counts(path) -> dict:
 
 __all__ = ["ALLOW_SCOPES", "QUEUE_DAYS", "QUEUE_MAX", "TABLES", "allow", "allowed", "connect", "counts", "dequeue",
            "disallow", "embodiment_path", "enqueue", "finish", "forget_home_copies", "home", "key_path",
-           "next_counter", "pin_home", "put_grant", "queued", "set_state", "start", "write"]
+           "next_counter", "pin_home", "protected", "put_grant", "queued", "set_state", "start", "write"]

@@ -283,3 +283,9 @@ LABEL_STOP_WORDS = (
     "save", "send", "server", "some", "that", "the", "their", "them", "then", "there", "these", "this", "those",
     "tidy", "to", "today", "up", "use", "web", "what", "when", "where", "which", "with", "work", "write", "you",
     "your")
+# Ruling R-17: the folders under the user's home that no folder grant may hold or lie inside (nervous/grants.py
+# `protected`) and no device's allow-list may (nervous/mesh/store.py `allow`): NeuroSciFi's own settings, data and
+# cache, the session's start-up settings (systemd user units, autostart entries) and the user's keys. Relative to the
+# home; each is resolved under the real home, symlinks resolved.
+PROTECTED_HOME_DIRS = (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi", ".config/systemd",
+                       ".config/autostart", ".ssh", ".gnupg")

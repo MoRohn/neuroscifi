@@ -39,6 +39,8 @@ N1_LISTS += ("CLAUSE_BREAKS", "CLAUSE_WORDS", "LEAD_INS", "LEAD_ADVERBS")   # S1
 # and the closed phone commands of ruling X3
 N5B_LISTS = ("OTHER_REASONS", "PHONE_COMMANDS", "PHONE_INTENT_ACTIONS", "PHONE_SETTINGS_NAMESPACES",
              "PHONE_MAX_BINDINGS", "PHONE_SLOTS")
+# lane S2a's list of folders (below `# --- S2 ---`; paths, not words: checked in test_the_words_are_the_specs)
+S2_LISTS = ("PROTECTED_HOME_DIRS",)
 
 
 def _public():
@@ -46,7 +48,7 @@ def _public():
 
 
 def test_every_public_name_is_a_declared_tuple_dict_or_transition_table():
-    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_LISTS) | set(N5B_LISTS)
+    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_LISTS) | set(N5B_LISTS) | set(S2_LISTS)
 
 
 def test_every_vocabulary_is_a_tuple_of_lowercase_words_with_no_duplicates():
@@ -89,6 +91,10 @@ def test_the_words_are_the_specs():
     assert {"my", "the", "and", "report", "file", "files", "notes", "home", "phone"} <= set(vocab.LABEL_STOP_WORDS)
     assert not {"laptop", "tablet"} & set(vocab.LABEL_STOP_WORDS)
     assert list(vocab.LABEL_STOP_WORDS) == sorted(vocab.LABEL_STOP_WORDS)
+    # S2 (R-17): the ruling's folders, each relative to the home, written plainly
+    assert vocab.PROTECTED_HOME_DIRS == (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi",
+                                         ".config/systemd", ".config/autostart", ".ssh", ".gnupg")
+    assert all(re.fullmatch(r"\.[a-z]+(/[a-z]+)*", d) for d in vocab.PROTECTED_HOME_DIRS)
     assert vocab.GUARD_METRICS == ("verified_step_rate", "skill_live_failure_rate", "routing_regret",
                                    "reinduction_rate", "tokens_per_verified_task")
 
