@@ -863,9 +863,10 @@ _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
 # The last migration the upgrade's safety copy is taken before (_checkpoint_before_mcs): schema.MCS_LAST_VERSION 26
 # for MCS, then 27 for Sleep (spec section 4), then 28 for the learning cycle's record (RECURSIVE), then 29 for the
 # nervous system's grants (NERVOUS W1; each nervous migration raises it to its own number, AMENDMENTS B3), then 30 for
-# its episodes and the rebuilt web_tasks (NERVOUS W2), then 31 for its skills, trials and policies (NERVOUS W3). A
-# file going from 30 to 31 gets one copy, an older file one in all.
-SAFETY_COPY_LAST = 31
+# its episodes and the rebuilt web_tasks (NERVOUS W2), then 31 for its skills, trials and policies (NERVOUS W3), then
+# 32 for its devices, delegated requests and nonces (NERVOUS W5). A file going from 31 to 32 gets one copy, an older
+# file one in all.
+SAFETY_COPY_LAST = 32
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -925,8 +926,8 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 31 (MCS's to 26, Sleep's 27, the
-    learning record's 28, then the nervous grants' 29, episodes' 30 and skills' 31) runs on
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 32 (MCS's to 26, Sleep's 27, the
+    learning record's 28, then the nervous grants' 29, episodes' 30, skills' 31 and devices' 32) runs on
     an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at
     22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes

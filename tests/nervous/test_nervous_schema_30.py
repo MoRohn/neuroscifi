@@ -147,7 +147,7 @@ def test_web_tasks_rebuild_keeps_every_index_and_trigger(tmp_path):
     with closing(sqlite3.connect(tmp_path / "f.sqlite")) as raw:
         schema.migrate(raw, until=29)
         before = _master(raw, "web_tasks")
-        schema.migrate(raw)
+        schema.migrate(raw, until=30)      # (32 adds nervous_requests_follow_task: test_nervous_schema_32)
         after = _master(raw, "web_tasks")
     assert [r[:3] for r in before] == [r[:3] for r in after if r[1] != "nervous_episodes_follow_task"]
     assert {r[1] for r in after} - {r[1] for r in before} == {"nervous_episodes_follow_task"}
@@ -254,7 +254,7 @@ def test_a_populated_29_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.NERVOUS_W2_TABLES + schema.NERVOUS_W3_TABLES)   # (and 31's)
+    assert set(after) - set(before) == set(schema.NERVOUS_TABLES) - set(schema.NERVOUS_W1_TABLES)   # (and later)
     assert all(after[t] == [] for t in schema.NERVOUS_W2_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: len(after[t]) for t in same} == {t: len(before[t]) for t in same}

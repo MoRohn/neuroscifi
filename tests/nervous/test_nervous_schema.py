@@ -71,7 +71,8 @@ def test_the_trigger_names_are_the_helpers(db):
     schema._sleep_never_replaced, and the migration's own."""
     triggers = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name IN "
                                          "('nervous_grants', 'nervous_usage', 'nervous_refs') AND name NOT LIKE "
-                                         "'%_release_percepts'")}         # (migration 30's: test_nervous_schema_30)
+                                         "'%_release_percepts' AND name <> 'nervous_refs_no_device_source'")}
+    # (migration 30's: test_nervous_schema_30; 32's: test_nervous_schema_32)
     assert triggers == {"nervous_grants_bounded_json", "nervous_grants_fixed", "nervous_grants_revoked_once",
                         "nervous_grants_never_replaced", "nervous_grants_never_renamed",
                         "nervous_usage_names_a_grant", "nervous_usage_never_decreases",

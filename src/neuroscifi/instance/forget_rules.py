@@ -233,6 +233,7 @@ _LEARN_NUMBERS = _LEARN_SCHEMA + "test_a_learning_record_holds_numbers_and_fixed
 _NERVOUS_SCHEMA = "tests/nervous/test_nervous_schema.py::"
 _NERVOUS_FORGET = "tests/nervous/test_forget.py::"
 _NERVOUS_SCHEMA_31 = "tests/nervous/test_nervous_schema_31.py::"
+_NERVOUS_SCHEMA_32 = "tests/nervous/test_nervous_schema_32.py::"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1184,6 +1185,26 @@ INDIVIDUAL = {
         "numbers", "Regulation's policy changes: a regulated field's name, its value before and after (numbers), the "
         "signal and the guard measured (figures), fixed words and times.",
         test=(_NERVOUS_SCHEMA_31 + "test_a_policy_holds_figures_only_and_moves_once",)),
+    # (migration 32; nervous/record.py writes them for the mesh: a device's request, the owner's approval or
+    # revocation, a delegated operation and its result, the nonces of signed messages)
+    "nervous_devices": Rule(
+        "config", "The devices that asked to embody the agent: a salted digest of the device key's fingerprint, the "
+        "key, a label the device gave, its state, its capability advert (environment kinds, levels, providers, "
+        "operating system; no path and no file), the skill versions it holds, its message counter and times. Only "
+        "the owner approves or revokes one (`nsf nervous approve`, `revoke-device`); a restore carries the live "
+        "file's rows verbatim (nervous/record.carry), so a revoked device never comes back."),
+    "nervous_requests": Rule(
+        "cascade", "The operations the home delegated to a device: the operation (redacted, secrets by name only), "
+        "its risk, lease and state, and its result (digests and the redacted percept summary). Forgetting the action "
+        "task deletes its row, and the trigger nervous_requests_follow_task its requests and their references, "
+        "inside the forget's transaction (_WEB_CORE), live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_SCHEMA_32 + "test_forgetting_an_action_task_takes_its_requests",)),
+    "nervous_nonces": Rule(
+        "expires", "The nonces of the devices' signed messages and the owner's one-time enrolment challenges: a "
+        "device digest or `home`, a random word and a time. Kept only while a message using them could still be "
+        "fresh (2 * signing.FRESH_SECONDS; a challenge for its 600 s).",
+        test=(_NERVOUS_SCHEMA_32 + "test_a_nonce_is_a_random_word_written_once",)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
