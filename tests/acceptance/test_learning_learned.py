@@ -3,12 +3,15 @@ experience and test phases are two processes and the test phase learns nothing; 
 epochs in the same order; the harness owner adopts only `eligible` candidates; generic_practice's and simple_replay's
 searches carry no signature while the learned arm's are shaped by its gap. Children are small (two epochs of 15 days);
 the nights that search are run in this process on a planted container gap (the product's own writers) with the test
-relayed to learned.fresh_test, as the child relays it to its parent."""
+relayed through arms.Relay (the product's candidate.LAUNCHER) to learned.TestRelay, as the child relays it to its
+parent. Nothing in acceptance/ sets an attribute of the learning package but that one launcher."""
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 
 import pytest
 
@@ -138,8 +141,8 @@ def test_learning_learned_every_arm_of_a_life_lives_the_same_epochs(lived):
 
 
 def _scaffold(folder: Path, name: str, learning: str | None, relay=None):
-    """An individual of arm `name` with a first decision, learning at `learning`; its night's test relayed to
-    learned.fresh_test in this process."""
+    """An individual of arm `name` with a first decision, learning at `learning`; its night's test relayed through
+    `relay` (an exchange with learned.TestRelay in this process)."""
     from neuroscifi.instance import evidence
     settings = None if learning is None else driver.learning_settings(learning, 15, "owner", "V1", None)
     ind = arms.Individual(str(folder), arms.spec(name), {"executive_rule": "learned-v1"}, settings, AT, relay=relay)
@@ -181,28 +184,34 @@ def test_learning_learned_harness_owner_adopts_only_eligible(tmp_path):
         ind.db.close()
 
 
-def _relay(scratch: Path, seen: list):
-    def relay(body: str) -> tuple:
-        ran = learned.fresh_test(body, str(SRC), scratch)
-        seen.append(ran)
-        return ran["stdout"], ran["code"]
-    return relay
+def _relay(scratch: Path) -> tuple:
+    """learned.TestRelay in this process and the child's exchange with it: every command it answers passes the wall."""
+    scratch.mkdir(exist_ok=True)
+    server = learned.TestRelay(str(SRC), scratch)
+
+    def exchange(message: dict) -> dict:
+        command = server.handle(json.loads(json.dumps(message, allow_nan=False)))
+        assert command is not None, message
+        return driver.wall(command)
+    return server, exchange
 
 
 @pytest.mark.parametrize("name", ["learned", "generic_practice", "simple_replay"])
 def test_learning_learned_the_search_s_design_follows_the_arm(tmp_path, monkeypatch, name):
-    from neuroscifi.learning import cycle
+    from neuroscifi.learning import candidate, cycle
     monkeypatch.setattr(cycle, "_seed", lambda cycle_id: SEARCH_SEED)     # the night's search seed, fixed here
-    seen: list = []
-    (tmp_path / "s").mkdir()
-    ind = _scaffold(tmp_path, name, "propose", relay=_relay(tmp_path / "s", seen))
+    server, exchange = _relay(tmp_path / "s")
+    ind = _scaffold(tmp_path, name, "propose", relay=exchange)
     try:
+        assert config.load(ind.db).config.practice == ("own" if name == "learned" else "generic")   # the product's
         if name != "simple_replay":
             assert ind._container(AT) is True           # the same container gap simple_replay opens itself
         night = ind.sleep(AT + driver.DAY)["night"]
+        assert candidate.LAUNCHER is None                                 # restored after the night
         assert night["cycle"] == "completed" and night["refused"] is None
         assert night["designs"], "the night searched"
-        assert len(seen) >= 1 and all(r["code"] == 0 for r in seen)     # the relayed test ran in a fresh process
+        seen = server.tests
+        assert len(seen) >= 1 and all(t["code"] == 0 and t["how"] == "exited" for t in seen)   # a fresh process ran
         assert sum(night["judged"].values()) == len(seen)                # one judgement per relayed test
         generic = [d["generic"] for d in night["designs"]]
         shaped = [d["shaped"] + d["seeded"] for d in night["designs"]]
@@ -213,29 +222,52 @@ def test_learning_learned_the_search_s_design_follows_the_arm(tmp_path, monkeypa
         ledger = ind.db.execute("SELECT decided_by FROM improvement_ledger").fetchall()
         assert ledger == [("harness_owner",)] * night["adopted"]
         assert night["adopted"] == night["judged"].get("eligible", 0)
-        assert night["searched"] == 1 and night["relay_refused"] == 0
+        assert night["searched"] == 1 and night["relay_refused"] == 0 and server.refused == 0
         assert night["gaps_opened"] == 0                    # the container gap is planted: not the product's own
+        assert not any((tmp_path / "s").iterdir())          # the parent's scratch folders are gone
     finally:
         ind.db.close()
 
 
 def test_learning_learned_the_relay_takes_only_candidate_test_s_start(tmp_path):
     from neuroscifi.learning import candidate
-    asked = []
-    relay = arms.Relay(lambda body: asked.append(body) or ("", 0))
-    argv, env, options = arms.Relay.expected({"HOME": str(tmp_path)})
-    started = relay.Popen(argv, **options)              # exactly what candidate.test passes: relayed
-    assert started.returncode == -9 and started.pid is None                 # never None, never a process to kill
-    assert started.communicate("x") == ("", "") and started.returncode == 0 and asked == ["x"]
-    assert started.communicate(None) == ("", "") and asked == ["x"]          # one exchange only
+    asked: list = []
+    replies = iter([{"op": "started"}, {"op": "running"}, {"op": "tested", "stdout": "", "code": 0}])
+    relay = arms.Relay(lambda m: asked.append(m) or next(replies))
+    argv, env = arms.Relay.expected({"HOME": str(tmp_path)})
+    given = {"env": env, "cwd": str(tmp_path), "stdin": "x", "timeout": 7.0}
+    handle = relay(argv, **given)                       # exactly what candidate.test hands its launcher: relayed
+    assert asked == [{"test": "x", "timeout": 7.0}] and handle.returncode is None and not hasattr(handle, "pid")
+    with pytest.raises(subprocess.TimeoutExpired):
+        handle.communicate("x", timeout=0.5)
+    assert handle.communicate(None, timeout=0.5) == ("", None) and handle.returncode == 0
+    assert asked[1:] == [{"poll": 0.5}, {"poll": 0.5}]
+    handle.end()
+    assert len(asked) == 3                              # it had ended: nothing more is asked
     for change in ({"argv": argv[:-1] + ["--other"]}, {"env": env | {"PYTHONPATH": "/x"}}, {"cwd": "/"},
-                   {"start_new_session": False}, {"stderr": None}):
-        kw = dict(options) | {k: v for k, v in change.items() if k != "argv"}
+                   {"stdin": b"x"}, {"timeout": float("nan")}, {"timeout": True}):
         with pytest.raises(OSError):
-            relay.Popen(change.get("argv", argv), **kw)
-    assert relay.refused == 5 and len(asked) == 1
+            relay(change.get("argv", argv), **(given | {k: v for k, v in change.items() if k != "argv"}))
+    assert relay.refused == 6 and len(asked) == 3       # refused before anything is sent
+    ended: list = []
+    running = arms.Relay(lambda m: ended.append(m) or ({"op": "started"} if "test" in m else {"op": "ended"}))
+    handle = running(argv, **given)
+    handle.end()
+    assert ended[-1] == {"end": True} and handle.returncode == -9   # the parent is asked to end it
+
+    def gone(message):
+        if "test" in message:
+            return {"op": "started"}
+        raise ValueError("the parent is gone")
+    handle = arms.Relay(gone)(argv, **given)
+    handle.end()                                        # never raises
+    assert handle.returncode == -9
+    declined = arms.Relay(lambda m: {"op": "tested", "stdout": "", "code": learned.RELAY_REFUSED})
     with pytest.raises(OSError):
-        arms.Relay(None).Popen(argv, **options)
+        declined(argv, **given)
+    assert declined.declined == 1 and declined.refused == 0 and arms.Relay.RELAY_REFUSED == learned.RELAY_REFUSED
+    with pytest.raises(OSError):
+        arms.Relay(None)(argv, **given)
     # the parent's check of a relayed body: the product's payload passes, anything else is refused
     spec = planted.test_spec(0)
     body = json.dumps(candidate.payload(candidate.RULES_LIKE, None, spec), separators=(",", ":"))
@@ -248,9 +280,153 @@ def test_learning_learned_the_relay_takes_only_candidate_test_s_start(tmp_path):
         assert not learned.payload_ok(bad), bad
 
 
-def test_learning_learned_fresh_test_is_killed_at_its_timeout(tmp_path):
+def test_learning_learned_the_parent_starts_polls_ends_and_bounds_a_test(tmp_path, monkeypatch):
     from neuroscifi.learning import candidate
     body = json.dumps(candidate.payload(candidate.RULES_LIKE, None, planted.test_spec(0)), separators=(",", ":"))
-    ran = learned.fresh_test(body, str(SRC), tmp_path, timeout=0.05)
-    assert ran["stdout"] == "" and ran["code"] != 0
-    assert not any(tmp_path.iterdir())                  # its learning-scratch folder is gone
+    relay = learned.TestRelay(str(SRC), tmp_path)
+    refused = {"op": "tested", "stdout": "", "code": learned.RELAY_REFUSED}
+    assert relay.handle({"test": "x", "timeout": 5}) == refused
+    assert relay.handle({"test": body, "timeout": float("nan")}) == refused
+    assert relay.handle({"test": body, "timeout": True}) == refused and relay.refused == 3
+    assert relay.handle({"poll": 0.1}) is None and relay.handle({"end": True}) is None    # nothing runs
+    assert relay.handle({"test": body, "timeout": 60}) == {"op": "started"}
+    assert relay.handle({"test": body, "timeout": 60}) is None                            # one at a time
+    assert relay.handle({"poll": 0.0}) == {"op": "running"}
+    assert relay.handle({"end": True}) == {"op": "ended"}
+    assert relay.tests[-1]["how"] == "ended" and relay.tests[-1]["code"] != 0
+    monkeypatch.setattr(learned, "RELAY_GRACE", 0.05)   # the parent's own bound: the handed timeout and the grace
+    assert relay.handle({"test": body, "timeout": 0}) == {"op": "started"}
+    assert relay.handle({"poll": None}) == {"op": "tested", "stdout": "", "code": -9}
+    assert relay.tests[-1]["how"] == "killed" and relay.tests[-1]["wall_seconds"] < 5
+    assert relay.handle({"test": body, "timeout": 60}) == {"op": "started"}
+    relay.close()                                       # a child that stopped asking: ended here
+    assert relay.tests[-1]["how"] == "killed" and relay.running is None
+    assert not any(tmp_path.iterdir())                  # every learning-scratch folder is gone
+
+
+NOISY = {"stratum": "d.camera", "noise": 0.32, "change_rate": 10.0, "reference_reliability": 0.1, "cost_vector": "V1"}
+
+
+def _owner():
+    """An individual with a decision and a gap resting on it (as the product's candidate tests build it)."""
+    from neuroscifi.instance import evidence, executive, store
+    from neuroscifi.learning import record
+    db = store.create(":memory:", AT)
+    evidence.start_epoch(db, "desk", AT)
+    for i in range(6):
+        evidence.observe(db, {"id": f"e{i}", "epoch": "desk", "channel": "camera", "action": i % 2, "bit": 1,
+                              "root": "cam"}, AT + 1 + i)
+    executive.decide(db, "desk", AT + 100, record=True)
+    did = db.execute("SELECT max(id) FROM decisions").fetchone()[0]
+    gap = record.open_gap(db, stratum="d.camera", cause="poor_decision", now=AT + 200, refs=[("decision", did)],
+                          boundary={"state_version": 3, "horizon": 8, "settled": 5, "wrong": 3})
+    return db, gap
+
+
+@pytest.mark.parametrize("how", ["stop", "timeout"])
+def test_learning_learned_an_interrupted_relayed_test_reads_as_the_product_s(tmp_path, monkeypatch, how):
+    """A relayed test the product ends (stop(), or a timeout under TEST_TIMEOUT) reads exactly as the product's own
+    launch: the candidate left `proposed`, the experiment `stopped` with the word `interrupted`, the elapsed share of
+    the reserve charged; the parent ended its process at the product's request."""
+    from neuroscifi.learning import candidate
+    (tmp_path / "child").mkdir()
+    monkeypatch.setattr(candidate.tempfile, "tempdir", str(tmp_path / "child"))
+    rate = 0.01
+    ways = {"stop": {"stop": lambda: True}, "timeout": {"timeout": 0.25}}
+
+    def interrupted(launcher):
+        db, gap = _owner()
+        found = candidate.search(db, gap, 900, 3, signature=NOISY, now=AT + 300, n_train=6, n_test=12, horizon=10)
+        monkeypatch.setattr(candidate, "LAUNCHER", launcher)
+        out = candidate.trial(db, found, now=AT + 400, rate=rate, **ways[how])
+        monkeypatch.setattr(candidate, "LAUNCHER", None)
+        cand = db.execute("SELECT state, rule_word FROM learning_candidates").fetchall()
+        test = db.execute("SELECT state, result, result_word, cost FROM learning_experiments WHERE kind='test'"
+                          ).fetchone()
+        db.close()
+        cost = json.loads(test[3])
+        assert abs(out["decisions"] - min(found["reserve"], int(cost["wall_seconds"] / rate))) <= 1   # charged
+        return (out["interrupted"], out["word"], out["observation"], cand, test[:3],
+                out["decisions"] == cost["decisions"])
+
+    product = interrupted(None)
+    server, exchange = _relay(tmp_path / "parent")
+    relayed = interrupted(arms.Relay(exchange))
+    assert relayed == product == (True, None, None, [("proposed", None)],
+                                  ("stopped", '{"stopped":"interrupted"}', "not_run"), True)
+    assert [t["how"] for t in server.tests] == ["ended"] and server.refused == 0
+    assert not any((tmp_path / "parent").iterdir()) and not any((tmp_path / "child").iterdir())
+
+
+def _learning_names(tree: ast.Module, module_parts: tuple) -> set:
+    """The names a module binds to neuroscifi.learning or anything in it (`from ... import`, absolute or relative;
+    `import ... as`)."""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            base = list(module_parts[:-node.level]) if node.level else []
+            source = ".".join(base + ([node.module] if node.module else []))
+            for alias in node.names:
+                full = f"{source}.{alias.name}"
+                if full == "neuroscifi.learning" or full.startswith("neuroscifi.learning."):
+                    names.add(alias.asname or alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname and (alias.name + ".").startswith("neuroscifi.learning."):
+                    names.add(alias.asname)
+    return names
+
+
+def _dotted(node) -> str:
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    return ".".join([node.id, *reversed(parts)]) if isinstance(node, ast.Name) else ""
+
+
+def _flatten(targets: list) -> list:
+    out = []
+    for t in targets:
+        if isinstance(t, (ast.Tuple, ast.List)):
+            out += _flatten(list(t.elts))
+        elif isinstance(t, ast.Starred):
+            out += _flatten([t.value])
+        else:
+            out.append(t)
+    return out
+
+
+def test_learning_learned_acceptance_sets_no_attribute_of_the_learning_package_but_its_launcher():
+    """Static (AST): in src/neuroscifi/acceptance/, no assignment, deletion or setattr reaches an attribute of a
+    neuroscifi.learning module, except the two statements of arms.py that set candidate.LAUNCHER for a night and
+    restore it."""
+    root = SRC / "neuroscifi" / "acceptance"
+    found = []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(), str(path))
+        names = _learning_names(tree, path.relative_to(SRC).with_suffix("").parts)
+        where = str(path.relative_to(root))
+
+        def ours(dotted: str) -> bool:
+            return bool(dotted) and (dotted.split(".")[0] in names or dotted.startswith("neuroscifi.learning"))
+        for node in ast.walk(tree):
+            targets = []
+            if isinstance(node, (ast.Assign, ast.Delete)):
+                targets = node.targets
+            elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+                targets = [node.target]
+            for t in _flatten(list(targets)):
+                if isinstance(t, ast.Subscript):
+                    t = t.value                             # x.__dict__[...] = ...
+                if isinstance(t, ast.Attribute) and ours(_dotted(t.value)):
+                    found.append((where, _dotted(t)))
+            if isinstance(node, ast.Call) and node.args and _dotted(node.func).split(".")[-1] in (
+                    "setattr", "delattr", "setitem"):
+                first = node.args[0]
+                if ours(_dotted(first)) or (isinstance(first, ast.Constant) and isinstance(first.value, str)
+                                            and first.value.startswith("neuroscifi.learning")):
+                    found.append((where, f"{_dotted(node.func)}({_dotted(first) or first.value})"))
+    assert found == [("learning/arms.py", "candidate.LAUNCHER")] * 2, found
+
+

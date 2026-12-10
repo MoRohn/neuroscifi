@@ -30,9 +30,9 @@ reference readings served (per root), the requests that ended that day with no r
 open at the epoch's end is listed on its last day), the questions its owner model received for the first time.
 
 THE TRUTH WALL (wall). Every message to the child is checked before it is written: its fields are exactly those of
-its kind (start, epoch, reveal, answer, day, night, sleep, tested, finish; a night and a sleep are their time only; a
-`tested` is a relayed candidate test's exit code and what it printed: nothing or the product's test sets, numbers and
-hex digests only, _tested); a reading is exactly the observation fields and its time, and lies inside the day
+its kind (start, epoch, reveal, answer, day, night, sleep, started, running, tested, ended, finish; a night and a
+sleep are their time only; started, running and ended are their op only; a `tested` is a relayed candidate test's
+exit code and what it printed: nothing or the product's test sets, numbers and hex digests only, _tested); a reading is exactly the observation fields and its time, and lies inside the day
 it is sent on (no future reading); a revealed reading is a reference reading; an answer is (id, one of the owner's
 fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
 is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
@@ -152,7 +152,8 @@ SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
             "reveal": ("op", "cycle", "day_start", "end", "revealed"), "answer": ("op", "id", "resolution", "confirm"),
             "day": ("op", "cycle", "day_start", "end", "readings"), "night": ("op", "at"), "finish": ("op",),
-            "sleep": ("op", "at"), "tested": ("op", "stdout", "code")}
+            "sleep": ("op", "at"), "tested": ("op", "stdout", "code"), "started": ("op",), "running": ("op",),
+            "ended": ("op",)}
 TESTED_KEYS = ("candidate", "parent", "candidate_interruptions", "parent_interruptions", "decisions", "digests")
 TESTED_MOST = 1 << 22        # characters of a fresh process's output the wall passes back
 REPLY = ("record", "questions", "mechanism")

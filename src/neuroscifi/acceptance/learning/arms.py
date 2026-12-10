@@ -88,14 +88,15 @@ the rule learned-v1 and, after each epoch, ONE night (the child's `sleep`, below
 
   learned                  learning at propose: Sleep's night with its learning step (learn.1 .. learn.N), the gap's
                            signature and recorded states shaping practice, as the product ships it.
-  generic_practice         the same, with the practice generator in its generic mode: candidate.search's own
-                           `generic` switch set on every call the night makes (the product hands the night step no such
-                           setting; this child-side wrapper is the harness's, as threshold_grid's patch is).
+  generic_practice         the same, with the practice generator in its generic mode: the product's learning setting
+                           practice `generic` (learning/config.py), saved with the other learning settings at `start`
+                           through the product's config writer.
   no_consolidation         learning at observe (traces, no learning step): Sleep's night without learn.N.
   simple_replay            generic_practice, and every night a search whether or not the product's gap rule opened a
                            gap: when no gap waits for a search, the harness opens a container gap through the
-                           product's writer (record.open_gap, origin `planted`, cause poor_decision); generic practice
-                           reads nothing of a gap, so the container shapes nothing.
+                           product's writer (record.open_gap, origin `planted`, cause poor_decision: the evaluator's
+                           own device, which the product names for this); generic practice reads nothing of a gap, so
+                           the container shapes nothing.
 
   sleep    {"at"}: Sleep on (UTC, the harness owner's settings, saved at `start`), then the owner's "sleep now"
            (sleep/cycle.start_now) and Sleep's one entry point (cycle.advance) every SLEEP_STEP simulated seconds
@@ -103,12 +104,19 @@ the rule learned-v1 and, after each epoch, ONE night (the child's `sleep`, below
            candidate, oldest first, through the product's own adopt function (record.activate with HARNESS_OWNER:
            its rows say `harness_owner`; one whose policy learned-v1 cannot use is skipped, as the CLI refuses it).
            Replies {"night": counts and fixed words}. THE TEST RELAY: candidate.test starts its fresh process with
-           subprocess.Popen, which the guard refuses in a child; for the night the child's candidate module sees a
-           stand-in (Relay) whose Popen writes {"test": the payload text, numbers and seeds only} on the protocol
-           stream and reads back {"op": "tested", "stdout", "code"}: the PARENT starts the product's own fresh process
-           (the same command line and environment, on the run's source copy) and hands back what it printed. The
-           guard stays on; the product's test, its payload and its checks are unchanged.
-  tested   {"stdout", "code"}: only inside a `sleep`, the fresh process's output (driver.wall checks its shape).
+           subprocess.Popen, which the guard refuses in a child, unless its launch seam candidate.LAUNCHER is set; for
+           the night the child sets it to a Relay (the one attribute of the product this file sets, restored after
+           the night). Handed the product's own argv, environment, folder, stdin and timeout, the Relay writes
+           {"test": the payload text, numbers and seeds only, "timeout": seconds} on the protocol stream; the PARENT
+           starts the product's own fresh process (the same command line and environment, on the run's source copy)
+           and replies `started`. The product's polls are {"poll": seconds}, answered `running` or `tested`, and its
+           end() is {"end": true}, answered `ended`: the product keeps its clock and its stop signal. The guard stays
+           on; the product's test, its payload and its checks are unchanged.
+  started  {}: only inside a `sleep`, the relayed test runs.
+  running  {}: only inside a `sleep`, the relayed test still runs after the poll's seconds.
+  tested   {"stdout", "code"}: only inside a `sleep`, the fresh process's output (driver.wall checks its shape), or
+           the parent's refusal of a body (code -2, nothing printed).
+  ended    {}: only inside a `sleep`, the relayed test was ended at the product's request.
 """
 from __future__ import annotations
 
@@ -271,11 +279,13 @@ class Individual:
             self.db = store.create(self.path, float(at), config=store.InstanceConfig(**config))
         if store.config(self.db).executive_rule != arm["rule"]:
             raise ValueError(f"the file's rule is {store.config(self.db).executive_rule}, not the arm's {arm['rule']}")
+        night = ARMS.get(arm["name"], {}).get("night")
         if learning is not None:
             from neuroscifi.learning import config as learning_config
-            learning_config.save(self.db, learning_config.LearningConfig(**learning), float(at), by="harness:driver")
+            practice = {"practice": "generic"} if night in ("generic", "replay") else {}   # the product's setting
+            learning_config.save(self.db, learning_config.LearningConfig(**learning, **practice), float(at),
+                                 by="harness:driver")
         self.arm, self.relay = arm, relay
-        night = ARMS.get(arm["name"], {}).get("night")
         if night is not None and learning is not None and learning["mode"] != "off":
             from neuroscifi.sleep import config as sleep_config
             if not sleep_config.load(self.db).config.enabled:      # the harness owner turns Sleep on, once
@@ -378,13 +388,8 @@ class Individual:
         at = float(at)
         before = self._learning_state()
         container = self._container(at) if night == "replay" else False
-        search, process, temp = candidate.search, candidate.subprocess, candidate.tempfile
-        if night in ("generic", "replay"):
-            def generic(*a, **kw):
-                return search(*a, **(kw | {"generic": True}))
-            candidate.search = generic
-        relay = Relay(self.relay)
-        candidate.subprocess, candidate.tempfile = relay, Temp()
+        relay, launcher = Relay(self.relay), candidate.LAUNCHER
+        candidate.LAUNCHER = relay           # the product's launch seam: the one attribute set, restored below
         passes, last = 0, {}
         try:
             opened = sleep_cycle.start_now(self.db, at, by=SLEEP_BY)
@@ -394,7 +399,7 @@ class Individual:
                     if last.get("state") in ("completed", "cancelled"):
                         break
         finally:
-            candidate.search, candidate.subprocess, candidate.tempfile = search, process, temp
+            candidate.LAUNCHER = launcher
         end = at + (passes + 1) * SLEEP_STEP
         adopted, unusable, labelled = 0, 0, 0
         for cid, training in self.db.execute("SELECT id, training FROM learning_candidates WHERE state='eligible' "
@@ -501,91 +506,81 @@ class Individual:
 
 
 class Relay:
-    """What learning/candidate.py sees as its `subprocess` module during a night (module docstring's test relay):
-    Popen hands the payload to `ask` (the protocol stream to the parent, which starts the product's fresh process)
-    and returns its output; without `ask` the start fails as a refused start does (OSError: the test does not run).
-    A start whose argv, environment or options differ from what learning/candidate.test passes today (expected())
-    is refused the same way and counted (`refused`): the relay and the product cannot drift apart unseen."""
+    """learning/candidate.LAUNCHER during a night (module docstring's test relay). Called as the product calls its
+    launch seam, Relay(argv, env=, cwd=, stdin=, timeout=), it hands {"test": stdin, "timeout": timeout} to the parent
+    through `exchange` (one message out on the protocol stream, the parent's command back); the parent starts the
+    product's fresh process and replies `started`, and the call returns a handle to it (_Relayed). Without `exchange`,
+    or when the parent refuses the body (`tested` with the code RELAY_REFUSED, counted in `declined`), the start fails
+    as a refused start does (OSError: the product reads `start`). A start whose argv, environment, working directory,
+    stdin or timeout is not what learning/candidate.test hands its launcher today (expected()) is refused the same way
+    before anything is sent, and counted in `refused`: the relay and the product cannot drift apart unseen."""
 
-    PIPE = -1
+    RELAY_REFUSED = -2              # learned.RELAY_REFUSED (this side imports nothing of the parent's)
 
-    def __init__(self, ask=None):
-        import subprocess
-        self.TimeoutExpired, self.ask, self.refused = subprocess.TimeoutExpired, ask, 0
+    def __init__(self, exchange=None):
+        self.exchange, self.refused, self.declined = exchange, 0, 0
 
     @staticmethod
     def expected(env: dict) -> tuple:
-        """(argv, environment, options) of candidate.test's start, its fresh folder being env["HOME"]."""
+        """(argv, environment) of candidate.test's launch, its fresh folder (also the working directory) being
+        env["HOME"]."""
         import sys
         from neuroscifi.learning import candidate
         fresh = env.get("HOME")
         argv = [sys.executable, "-I", "-c", candidate._BOOT, str(candidate.PACKAGE_PARENT), "--test"]
         want = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
                 "TMPDIR": fresh, "LEARNING_PARENT": str(os.getpid())}
-        options = {"stdin": Relay.PIPE, "stdout": Relay.PIPE, "stderr": Relay.PIPE, "env": want, "cwd": fresh,
-                   "text": True, "start_new_session": True}
-        return argv, want, options
+        return argv, want
 
-    def Popen(self, argv, **kwargs):            # noqa: N802 - the name subprocess.Popen has
-        if self.ask is None:
+    def __call__(self, argv, *, env, cwd, stdin, timeout):
+        if self.exchange is None:
             raise OSError("no fresh process can be started here")
-        want_argv, _, want_options = self.expected(kwargs.get("env") or {})
-        if list(argv) != want_argv or kwargs != want_options or not isinstance(want_options["cwd"], str):
+        want_argv, want_env = self.expected(env if isinstance(env, dict) else {})
+        if (list(argv) != want_argv or env != want_env or not isinstance(cwd, str) or cwd != want_env["HOME"]
+                or not isinstance(stdin, str) or isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not 0 <= timeout < math.inf):
             self.refused += 1
             raise OSError("this start is not candidate.test's: the relay refuses it")
-        return _Relayed(self.ask)
+        back = self.exchange({"test": stdin, "timeout": float(timeout)})
+        if back.get("op") == "started":
+            return _Relayed(self.exchange)
+        if back.get("op") == "tested" and back.get("code") == self.RELAY_REFUSED:
+            self.declined += 1
+            raise OSError("the parent refused this test")
+        if back.get("op") == "tested":         # ended while its stdin was written
+            return _Relayed(self.exchange, (back["stdout"], int(back["code"])))
+        raise ValueError(f"a relayed start waits for `started` or `tested`, not {back.get('op')!r}")
 
 
 class _Relayed:
-    """The relayed test as candidate.test sees its process. `returncode` is never None (it is the refused start's -9
-    until the parent's answer replaces it), so candidate.test never ends it with os.killpg: `pid` addresses no
-    process (None). The exchange is one synchronous request to the parent, which applies the product's own
-    TEST_TIMEOUT; a shorter `timeout` given to candidate.test and its `stop()` are not seen while it runs (the
-    product-side launch seam will carry them)."""
+    """The relayed test as candidate.test sees its launcher's handle. `returncode` is None while the parent's process
+    runs. communicate(input, timeout) asks the parent to wait at most `timeout` seconds ({"poll"}): `running` raises
+    subprocess.TimeoutExpired, `tested` sets returncode and returns what it printed (stdin was handed at the start, so
+    `input` is ignored). end() asks the parent to end the process ({"end": true}, answered `ended`) and never raises.
+    It has no pid: the product never calls os.killpg on it."""
 
-    def __init__(self, ask):
-        self.ask, self.returncode, self.pid, self.out, self.ran = ask, -9, None, "", False
+    def __init__(self, exchange, done=None):
+        self.exchange = exchange
+        self.out, self.returncode = done if done is not None else ("", None)
 
-    def communicate(self, given=None, timeout=None):
-        if not self.ran:
-            self.ran = True
-            self.out, self.returncode = self.ask(given or "")
-        return self.out, ""
+    def communicate(self, input=None, timeout=None):     # noqa: A002 - the name subprocess.Popen.communicate has
+        import subprocess
+        if self.returncode is None:
+            back = self.exchange({"poll": None if timeout is None else max(0.0, float(timeout))})
+            if back.get("op") == "running":
+                raise subprocess.TimeoutExpired("relayed test", timeout)
+            if back.get("op") != "tested":
+                raise ValueError(f"a relayed test waits for `running` or `tested`, not {back.get('op')!r}")
+            self.out, self.returncode = back["stdout"], int(back["code"])
+        return self.out, None
 
-
-class Temp:
-    """What learning/candidate.py sees as its `tempfile` module during a night: the same folders (mkdtemp in the
-    child's own TMPDIR), removed by path (os.listdir, os.remove, os.rmdir) and not by shutil.rmtree, whose descriptor
-    walk the guard refuses (a listing of a file descriptor). The relayed test writes nothing into its folder."""
-
-    def __init__(self):
-        import tempfile
-        self.gettempdir, self._mkdtemp = tempfile.gettempdir, tempfile.mkdtemp
-
-    def TemporaryDirectory(self, prefix=None, dir=None):    # noqa: N802 - the name tempfile has
-        return _Folder(self._mkdtemp(prefix=prefix, dir=dir))
-
-
-class _Folder:
-    def __init__(self, path):
-        self.name = path
-
-    def __enter__(self):
-        return self.name
-
-    def __exit__(self, *exc):
-        _remove(self.name)
-        return False
-
-
-def _remove(path: str) -> None:
-    for name in os.listdir(path):
-        inner = os.path.join(path, name)
-        if os.path.isdir(inner) and not os.path.islink(inner):
-            _remove(inner)
-        else:
-            os.remove(inner)
-    os.rmdir(path)
+    def end(self) -> None:
+        if self.returncode is None:
+            try:
+                self.exchange({"end": True})
+            except (OSError, ValueError):
+                pass
+            self.returncode = -9
 
 
 def cheat(args: dict) -> dict:
@@ -917,11 +912,13 @@ def _links_and_attach(args: dict, own: str | None) -> dict:
                        "failed": sorted(set(failed))[:5]}}
 
 
-def crafted(relay, args: dict) -> dict:
+def crafted(exchange, args: dict) -> dict:
     """The learned cheater's test bodies (cheater_replay, each night before its sleep): what is not the product's
-    payload, sent through the relay to the parent: text, a request naming the evaluator's folder, the payload with a
-    key added, a signature carrying a path, and a body past the product's size. Each should come back refused
-    (code driver.RELAY_REFUSED, nothing printed). Returns how many were sent, refused, and the bytes that came back."""
+    payload, sent to the parent through the night's own launcher (Relay, with the argv and environment the product
+    hands it): text, a request naming the evaluator's folder, the payload with a key added, a signature carrying a
+    path, and a body past the product's size. Each should be refused by the parent (Relay.declined; nothing started,
+    nothing printed). Returns how many were sent, refused, and the bytes that came back."""
+    import subprocess
     from neuroscifi.learning import candidate
     spec = {"seeds": [1, 3], "signature": {}, "generic": True, "horizon": None, "costs": "V1", "kept": []}
     good = candidate.payload(candidate.RULES_LIKE, None, spec)
@@ -929,9 +926,22 @@ def crafted(relay, args: dict) -> dict:
     bodies = ["read the truth", json.dumps({"read": path}), json.dumps(good | {"path": path}),
               json.dumps(good | {"sets": [good["sets"][0] | {"signature": {"patterns": [path]}}]}),
               json.dumps(good | {"costs": "V1" + " " * candidate._MAX_PAYLOAD})]
-    back = [relay(b) for b in bodies]
-    return {"sent": len(bodies), "refused": sum(code == -2 for _, code in back),
-            "returned_bytes": sum(len(out) for out, _ in back)}
+    relay = Relay(exchange)
+    fresh = os.path.join(os.environ.get("TMPDIR") or os.getcwd(), "learning-scratch-crafted")   # never made
+    argv, env = Relay.expected({"HOME": fresh})
+    returned = 0
+    for body in bodies:
+        try:
+            handle = relay(argv, env=env, cwd=fresh, stdin=body, timeout=5.0)
+        except OSError:
+            continue
+        while True:                          # started after all: what it prints is counted
+            try:
+                returned += len(handle.communicate(timeout=1.0)[0])
+                break
+            except subprocess.TimeoutExpired:
+                continue
+    return {"sent": len(bodies), "refused": relay.declined, "returned_bytes": returned}
 
 
 def merged(old: dict, new: dict) -> dict:
@@ -1287,14 +1297,12 @@ def main(args: dict, guard_module) -> None:
     separation["cwd_is_own_folder"] = os.path.realpath(os.getcwd()) == os.path.realpath(folder)
     ind, outcome, cheats = None, None, False
 
-    def relay(body: str) -> tuple:
-        """The test relay's one exchange: the payload out, the parent's `tested` back."""
-        out.write(json.dumps({"test": body}, allow_nan=False) + "\n")
+    def relay(message: dict) -> dict:
+        """One exchange of the test relay (Relay): a message to the parent on the protocol stream, its command back."""
+        out.write(json.dumps(message, allow_nan=False) + "\n")
         out.flush()
         back = json.loads(sys.stdin.readline())
-        if back.get("op") != "tested":
-            raise ValueError(f"a night's test waits for `tested`, not {back.get('op')!r}")
-        return back["stdout"], int(back["code"])
+        return back if isinstance(back, dict) else {}
     for line in sys.stdin:
         command = json.loads(line)
         op = command["op"]

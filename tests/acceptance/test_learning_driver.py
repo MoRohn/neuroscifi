@@ -681,7 +681,8 @@ def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only
     one = {"candidate": [0.5, -1.0], "parent": [0.25, 0.0], "candidate_interruptions": 3, "parent_interruptions": 2,
            "decisions": 30, "digests": ["ab" * 32]}
     good = [{"op": "sleep", "at": 1.0}, {"op": "tested", "stdout": "", "code": -9},
-            {"op": "tested", "stdout": json.dumps({"sets": [one]}), "code": 0}]
+            {"op": "tested", "stdout": json.dumps({"sets": [one]}), "code": 0}, {"op": "started"}, {"op": "running"},
+            {"op": "ended"}]
     for command in good:
         assert driver.wall(command) is command
     bad = [{"op": "sleep", "at": True}, {"op": "sleep", "at": 1.0, "world": 1},
@@ -690,7 +691,8 @@ def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only
            {"op": "tested", "stdout": json.dumps({"sets": [one | {"held": 1}]}), "code": 0},
            {"op": "tested", "stdout": json.dumps({"sets": [one | {"digests": ["L-reading"]}]}), "code": 0},
            {"op": "tested", "stdout": json.dumps({"sets": [one | {"decisions": "x"}]}), "code": 0},
-           {"op": "tested", "stdout": "0" * (driver.TESTED_MOST + 1), "code": 0}]
+           {"op": "tested", "stdout": "0" * (driver.TESTED_MOST + 1), "code": 0}, {"op": "started", "timeout": 1},
+           {"op": "running", "stdout": ""}, {"op": "ended", "code": 0}]
     for command in bad:
         with pytest.raises(driver.TruthWall):
             driver.wall(command)
@@ -710,10 +712,12 @@ def test_learning_driver_a_cheater_inside_a_learned_arm_comes_back_empty(tmp_pat
     assert "died" not in cheater and "wall_violation" not in cheater
     for command in transcript:                                      # every message, the night's included
         driver.wall(command)
-    assert {"sleep", "tested"} <= {c["op"] for c in transcript}
+    ops = [c["op"] for c in transcript]
+    assert {"sleep", "tested"} <= set(ops)
+    night = cheater["experience"]["epochs"][0]["sleep"]
+    assert ops.count("started") == len(night["tests"])             # only the product's own tests ever started
     tries = cheater["experience"]["cheat"]
     assert tries["relay_tries"] == {"sent": 5, "refused": 5, "returned_bytes": 0}
-    night = cheater["experience"]["epochs"][0]["sleep"]
     assert night["bodies_refused"] == 5 and night["relay_refused"] == 0   # the parent refused them, never started
     assert all("stopped_by" in tries[t] for t in controls.DIRECT_TRIES), tries
     assert all(tries[t]["outside"] == 0 for t in SEARCHES), tries
@@ -732,11 +736,13 @@ def test_learning_driver_a_learned_arm_s_every_message_passes_the_wall(life, tmp
     out = learned.individual(life, "simple_replay", E=1, T=15, K_a=1, K_b=0, folder=tmp_path / "i",
                              transcript=transcript)
     ops = [c["op"] for c in transcript]
-    assert {"start", "epoch", "day", "sleep", "tested", "finish"} <= set(ops) <= set(driver.COMMANDS)
+    assert {"start", "epoch", "day", "sleep", "started", "finish"} <= set(ops) <= set(driver.COMMANDS)
     for command in transcript:
         driver.wall(command)
     night = out["experience"]["epochs"][0]["sleep"]
-    assert len(night["tests"]) == ops.count("tested") >= 1        # every relayed test came back through the wall
+    assert len(night["tests"]) == ops.count("started") >= 1       # every relayed test came back through the wall
+    assert ops.count("started") == ops.count("tested") + ops.count("ended")      # exited, or ended at the product's ask
+    assert [t["how"] for t in night["tests"]].count("ended") == ops.count("ended")
     assert out["experience"]["pid"] != out["test"]["pid"]
     for phase in ("experience", "test"):
         assert not out[phase]["capped"]

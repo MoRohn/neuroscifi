@@ -19,10 +19,16 @@ answers, the references it requested and, inside a night, only the time and the 
 process (driver.wall checks every message, `sleep` and `tested` included).
 
 THE NIGHT'S TEST. The night step tests a candidate in a fresh process (learning/candidate.test). The child's guard
-refuses starting a process, so the child relays the test's payload (numbers and seeds only, candidate.payload) to this
-process, which starts the product's own command line (candidate._BOOT on the run's source copy, the environment
-candidate.test builds, its own session, killed at candidate.TEST_TIMEOUT) and hands back what it printed
-(fresh_test). Its CPU seconds are measured here (wait4) and charged to the arm.
+refuses starting a process, so the child's candidate.LAUNCHER (arms.Relay, the product's launch seam) relays the
+start to this process: {"test": the payload text, "timeout": the seconds the product hands its launcher}. This process
+starts the product's own command line (candidate._BOOT on the run's source copy, the environment candidate.test
+builds, its own session; FreshTest) and replies `started`; then each of the child's {"poll": seconds} waits at most
+that long and replies `running` or `tested` (exit code and what it printed), and {"end": true} kills the process
+group and replies `ended`. The product keeps the clock and the stop signal, as with its own child: it ends the test
+at its timeout or at stop() through end(), so an interrupted relayed test reads `timeout` or `stopped` exactly as
+the product's own. This process's own bound, RELAY_GRACE seconds past the timeout it was handed (never past
+candidate.TEST_TIMEOUT), only ends a test whose child stopped asking. Its CPU seconds are measured here (wait4) and
+charged to the arm.
 
 WHAT AN ARM READS AS `not_exercised` (Part 1, 1.5): an individual-arm whose nights never ran a search. Three figures
 are kept apart: the product's gap rule opened a gap (origin `observed`; simple_replay's container gaps are `planted`
@@ -56,6 +62,7 @@ COMPARATORS = ("unchanged", "always_defer")
 READ_CHUNK = 1 << 16
 RELAY_REFUSED = -2              # the code a relayed body gets when it is not the product's payload (never started)
 STDIN_SECONDS = 30.0            # the write of a body to the test's stdin, at most
+RELAY_GRACE = 5.0               # seconds past the handed timeout before this process ends a test nobody ends
 
 
 def payload_ok(body: str) -> bool:
@@ -81,80 +88,156 @@ def payload_ok(body: str) -> bool:
     return json.loads(json.dumps(again)) == got
 
 
-def fresh_test(body: str, src: str, scratch: Path, timeout: float | None = None) -> dict:
-    """The product's fresh-process test, started by the parent for a child's night (module docstring): the command
-    line and environment of learning/candidate.test on the run's source copy `src`, in a new `learning-scratch-*`
-    folder under `scratch` (the evaluator's per-phase folder, which every child's fence refuses), handed `body` on
-    stdin. Returns {"stdout", "code", "cpu_seconds", "wall_seconds"}; a test past `timeout` is killed (code None
-    becomes -9) and prints nothing."""
-    from ...learning import candidate
-    timeout = candidate.TEST_TIMEOUT if timeout is None else timeout
-    began = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="learning-scratch-", dir=scratch) as fresh:
+class FreshTest:
+    """One relayed test's fresh process (module docstring): the command line and environment of learning/candidate.test
+    on the run's source copy `src`, in a new `learning-scratch-*` folder under `scratch` (the evaluator's per-phase
+    folder, which every child's fence refuses), handed `body` on stdin (a bounded write), in its own session. poll()
+    waits for it; end() kills its process group and reaps it. Past min(timeout, candidate.TEST_TIMEOUT) + RELAY_GRACE
+    seconds it is killed here (`how` killed); ended at the child's request it is `ended`; else `exited`. Only an
+    exited test hands back what it printed."""
+
+    def __init__(self, body: str, src: str, scratch: Path, timeout: float):
+        from ...learning import candidate
+        self.began = time.monotonic()
+        self.limit = min(float(timeout), candidate.TEST_TIMEOUT) + RELAY_GRACE
+        self.out, self.code, self.how, self.cpu, self.wall = bytearray(), None, None, 0.0, 0.0
+        self.folder = tempfile.TemporaryDirectory(prefix="learning-scratch-", dir=scratch)
+        fresh = self.folder.name
         env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
                "TMPDIR": fresh, "LEARNING_PARENT": str(os.getpid())}
-        proc = subprocess.Popen([sys.executable, "-I", "-c", candidate._BOOT, str(src), "--test"],
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
-                                cwd=fresh, start_new_session=True)
-        out, killed = bytearray(), False
         try:
-            data, wfd = memoryview(body.encode()), proc.stdin.fileno()
-            os.set_blocking(wfd, False)
-            while data:                     # the write, bounded: a test that never reads its stdin is killed
-                left = min(STDIN_SECONDS, timeout) - (time.monotonic() - began)
-                if left <= 0:
-                    killed = True
-                    break
-                if select.select([], [wfd], [], left)[1]:
-                    try:
-                        data = data[os.write(wfd, data[:READ_CHUNK]):]
-                    except BrokenPipeError:
-                        break
-            proc.stdin.close()
-            fd = proc.stdout.fileno()
-            while not killed:
-                left = timeout - (time.monotonic() - began)
-                if left <= 0:
-                    killed = True
-                    break
-                ready, _, _ = select.select([fd], [], [], left)
-                if not ready:
-                    continue
-                chunk = os.read(fd, READ_CHUNK)
-                if not chunk:
-                    break
-                out.extend(chunk)
-        finally:
-            if killed:
+            self.proc = subprocess.Popen([sys.executable, "-I", "-c", candidate._BOOT, str(src), "--test"],
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                         env=env, cwd=fresh, start_new_session=True)
+        except OSError:
+            self.folder.cleanup()
+            raise
+        data, wfd = memoryview(body.encode()), self.proc.stdin.fileno()
+        os.set_blocking(wfd, False)
+        while data:                         # the write, bounded: a test that never reads its stdin is killed
+            left = min(STDIN_SECONDS, self.limit) - (time.monotonic() - self.began)
+            if left <= 0:
+                self.end("killed")
+                return
+            if select.select([], [wfd], [], left)[1]:
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except OSError:
-                    pass
-            proc.stdout.close()
-            _, status, usage = os.wait4(proc.pid, 0)
-            proc.returncode = os.waitstatus_to_exitcode(status)
-    return {"stdout": "" if killed else out.decode(errors="replace"), "code": proc.returncode,
-            "cpu_seconds": usage.ru_utime + usage.ru_stime, "wall_seconds": time.monotonic() - began}
+                    data = data[os.write(wfd, data[:READ_CHUNK]):]
+                except BrokenPipeError:
+                    break
+        self.proc.stdin.close()
+
+    def poll(self, wait: float | None) -> bool:
+        """Wait at most `wait` seconds (None: until it ends) for the process to end; True once it has ended."""
+        bound = self.began + self.limit
+        until = bound if wait is None else min(bound, time.monotonic() + wait)
+        fd = None if self.code is not None else self.proc.stdout.fileno()
+        while self.code is None:
+            left = until - time.monotonic()
+            if left <= 0:
+                if time.monotonic() >= bound:
+                    self.end("killed")
+                break
+            if select.select([fd], [], [], left)[0]:
+                chunk = os.read(fd, READ_CHUNK)
+                if chunk:
+                    self.out.extend(chunk)
+                else:
+                    self._reap("exited")
+        return self.code is not None
+
+    def end(self, how: str = "ended") -> None:
+        """Kill the process group now and reap it (nothing if it has ended)."""
+        if self.code is None:
+            try:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            self._reap(how)
+
+    def _reap(self, how: str) -> None:
+        if not self.proc.stdin.closed:
+            self.proc.stdin.close()
+        self.proc.stdout.close()
+        _, status, usage = os.wait4(self.proc.pid, 0)
+        self.proc.returncode = self.code = os.waitstatus_to_exitcode(status)
+        self.how, self.cpu = how, usage.ru_utime + usage.ru_stime
+        self.wall = time.monotonic() - self.began
+        self.folder.cleanup()
+
+    def reply(self) -> dict:
+        """The `tested` command: the exit code and, for a test that exited by itself, what it printed."""
+        return {"op": "tested", "stdout": self.out.decode(errors="replace") if self.how == "exited" else "",
+                "code": self.code}
+
+    def figures(self) -> dict:
+        return {"code": self.code, "how": self.how, "cpu_seconds": round(self.cpu, 3),
+                "wall_seconds": round(self.wall, 3)}
+
+
+class TestRelay:
+    """This process's side of one child's test relay (module docstring): handle() answers each relay message of the
+    child with the command the wall passes back (`started`, `running`, `tested`, `ended`), or None when the message is
+    not one (the night's figures, or anything out of turn). A body that is not the product's payload (payload_ok) or a
+    timeout that is not a number of seconds is never started (`tested` with RELAY_REFUSED, counted in `refused`)."""
+
+    __test__ = False                # not a pytest class
+
+    def __init__(self, src: str, scratch: Path):
+        self.src, self.scratch, self.running, self.tests, self.refused = src, scratch, None, [], 0
+
+    def handle(self, message) -> dict | None:
+        keys = set(message) if isinstance(message, dict) else set()
+        if keys == {"test", "timeout"} and self.running is None:
+            seconds = message["timeout"]
+            if (isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 0 <= seconds < math.inf
+                    or not payload_ok(message["test"])):
+                self.refused += 1
+                return {"op": "tested", "stdout": "", "code": RELAY_REFUSED}
+            try:
+                self.running = FreshTest(message["test"], self.src, self.scratch, seconds)
+            except OSError:
+                return {"op": "tested", "stdout": "", "code": RELAY_REFUSED}
+            if self.running.code is not None:          # killed while its stdin was written
+                return self._done()
+            return {"op": "started"}
+        if keys == {"poll"} and self.running is not None:
+            wait = message["poll"]
+            if wait is not None and (isinstance(wait, bool) or not isinstance(wait, (int, float)) or not wait >= 0):
+                wait = 0.0
+            return self._done() if self.running.poll(wait) else {"op": "running"}
+        if keys == {"end"} and message["end"] is True and self.running is not None:
+            self.running.end()
+            self._done()
+            return {"op": "ended"}
+        return None
+
+    def _done(self) -> dict:
+        test, self.running = self.running, None
+        self.tests.append(test.figures())
+        return test.reply()
+
+    def close(self) -> None:
+        """End a test still running (a child that stopped asking)."""
+        if self.running is not None:
+            self.running.end("killed")
+            self._done()
 
 
 def night(child, world) -> dict:
     """The learned arms' night after an epoch (driver.phase's `sleep`): the child's `sleep` at the epoch's end, its
-    test relays served by fresh_test; returns the child's night figures with the tests' exit codes and costs."""
+    test relay served by TestRelay; returns the child's night figures with the tests' exit codes, how each ended and
+    their costs, and the bodies refused."""
     at = float(world.surface["start"]) + world.horizon * driver.DAY
-    tests, refused = [], 0
-    reply = child.ask({"op": "sleep", "at": at})
-    while isinstance(reply, dict) and set(reply) == {"test"}:
-        if not payload_ok(reply["test"]):
-            refused += 1
-            reply = child.ask({"op": "tested", "stdout": "", "code": RELAY_REFUSED})
-            continue
-        ran = fresh_test(reply["test"], child.args["src"], child.err_path.parent)
-        tests.append({"code": ran["code"], "cpu_seconds": round(ran["cpu_seconds"], 3),
-                      "wall_seconds": round(ran["wall_seconds"], 3)})
-        reply = child.ask({"op": "tested", "stdout": ran["stdout"], "code": ran["code"]})
+    relay = TestRelay(child.args["src"], child.err_path.parent)
+    try:
+        reply = child.ask({"op": "sleep", "at": at})
+        while (command := relay.handle(reply)) is not None:
+            reply = child.ask(command)
+    finally:
+        relay.close()
     if not isinstance(reply, dict) or set(reply) != {"night"}:
         raise RuntimeError("a night replies its figures")
-    return reply["night"] | {"tests": tests, "bodies_refused": refused}
+    return reply["night"] | {"tests": relay.tests, "bodies_refused": relay.refused}
 
 
 def individual(lf: dict, name: str, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path, vector: str = "V1",
@@ -337,8 +420,8 @@ def main(argv=None) -> int:
     return 0
 
 
-__all__ = ["COMPARATORS", "LEARNED", "arm_table", "cpu", "exercised", "fresh_test", "individual", "jobs", "main",
-           "night", "nights", "smoke"]
+__all__ = ["COMPARATORS", "LEARNED", "FreshTest", "TestRelay", "arm_table", "cpu", "exercised", "individual", "jobs",
+           "main", "night", "nights", "smoke"]
 
 if __name__ == "__main__":
     raise SystemExit(main())
