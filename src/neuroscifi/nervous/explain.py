@@ -7,7 +7,8 @@ explain(db, ident, now, *, name=None) -> (the rows as one object, the sentences)
                objective's words alone, AMENDMENTS A3)
   percept      the first look: the episode's `initial_digest` and its stored summary's entity count
   per step     what was wanted (the intention's verb and object), the prediction (how many expected things), the
-               operation (level, operation kind, risk) or its refusal, the observation (the step's `after_digest`),
+               operation (level, operation kind, risk) or its refusal (a removal not classified irreversible "moved
+               to the trash", lane N18), the observation (the step's `after_digest`),
                the verdict and the channel that checked it, and the recovery rung taken next
   outcome      the episode's outcome, channel, reason and costs
   learned      what the routing record holds now for the (verb, level) pairs the episode performed (decayed counts:
@@ -65,6 +66,7 @@ STEP = "Step NUMBER: wanted to VERB 'OBJECT'; "
 STEP_REFUSED = "refused: REASON; nothing was done."
 STEP_DONE = "acted through LEVEL (OP, RISK); expected EXPECTED; HELD; CHANNEL"
 LOOKED_AGAIN = "; looked again (percept DIGEST)"
+TRASHED = "; moved to the trash (the .nervous-trash folder inside the allowed folder), from where it can be put back"
 UNEXPECTED = "; UNEXPECTED"
 NEXT = "; next: RUNG"
 OUTCOME = "Outcome: OUTCOMEHOWWHY; STEPS, CALLS, TOKENS, RECOVERIES, SECONDS s."
@@ -84,7 +86,7 @@ NO_SKILLS = "This file was made before skills existed: it holds no skill to expl
 SKILL_ELSEWHERE = "A skill is explained by `nsf nervous skill ID`."
 CHECKED = "What the final check read: CLAIMS."
 UNCHECKED = words.NOT_INDEPENDENT
-TEMPLATES = (TASK, EPISODE, REFLEX, FIRST_LOOK, FIRST_LOOK_GONE, STEP, STEP_REFUSED, STEP_DONE, LOOKED_AGAIN,
+TEMPLATES = (TASK, EPISODE, REFLEX, FIRST_LOOK, FIRST_LOOK_GONE, STEP, STEP_REFUSED, STEP_DONE, LOOKED_AGAIN, TRASHED,
              UNEXPECTED, NEXT, OUTCOME, RUNNING, LEARNED, LEARNED_LINE, LEARNED_NONE, LEARNED_EMPTY, SKILL_FROM,
              SKILL_NONE,
              QUESTION_OPEN, QUESTION_DONE, QUESTION_NONE, NO_EPISODE, NO_TASK, NO_SKILLS, SKILL_ELSEWHERE, CHECKED)
@@ -126,6 +128,8 @@ def step_sentence(step) -> str:
                 .replace("RISK", vocab.RISK_WORDS[step["risk"]])
                 .replace("EXPECTED", plural(len(step["predicates"]), "thing"))
                 .replace("HELD", _held(step)).replace("CHANNEL", CHANNEL_WORDS[step["channel"]]))
+        if step["op"] == "remove_path" and step["risk"] != "irreversible":      # N18: to the trash, said so
+            body += TRASHED
     if step["after_digest"]:
         body += LOOKED_AGAIN.replace("DIGEST", short(step["after_digest"]))
     if step["unexpected"]:

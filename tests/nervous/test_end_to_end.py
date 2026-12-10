@@ -9,6 +9,7 @@ aggregator during the run, self_description and internal_state after it. Then a 
 stop` and a revoke mid-task, a crash between the `performing` row and its result reclaimed by the scheduler's lease
 expiry, and forget. Then a terminal (ruling X2's first look), a loopback web form through structure_web, and an MCP
 fixture server through api_mcp with a `create` verb (ruling X1)."""
+from dataclasses import replace
 import json
 import shutil
 import types
@@ -176,6 +177,98 @@ def test_files_a_rename_beyond_what_the_grant_allows_is_refused_with_a_question_
     assert p.db.execute("SELECT count(*) FROM nervous_steps WHERE episode_id=?", (action["episode"],)).fetchone()[0] == 0
     assert not captures.exists()
     assert (p.ws / "notes.txt").exists()                                  # forgetting never touches the place
+
+
+# ---- files: permanence is never substituted (lane N18, defect 3) ------------------------------------------------------
+FOR_GOOD = "Delete notes.txt permanently from my workspace"
+REMOVE_PLAN = {"intentions": [{"verb": "organize", "object": "notes.txt", "expect": [],
+                               "parameters": {"path": "notes.txt"}}],
+               "goal": [{"p": "file_absent", "path": "notes.txt"}]}
+
+
+def _remove(m):
+    return [act(0, "remove", handle(m, "notes.txt"))]
+
+
+def _said(out, lines=()) -> str:
+    return " ".join([a["text"] for a in out["result"]["answer"]] + out["result"]["limitations"] + list(lines))
+
+
+@pytest.mark.parametrize("grant", [["--up-to", "persistent"], ["--up-to", "irreversible", "--yes-irreversible"]])
+def test_files_a_removal_for_good_no_grant_allows_is_refused_before_any_act_never_trashed(product, grant):
+    """Asked for good where no grant allows it (up to lasting changes; or up to irreversible ones, but with removals
+    going to the trash): refused before any act, with the plain reason and the one question; nothing moved to the
+    trash in its place."""
+    p = product
+    assert p.nsf("grant", "files", str(p.ws), *grant) == 0
+    task = p.submit(FOR_GOOD)
+    assert task["mode"] == "act", task
+    model = Scripted(REMOVE_PLAN, [_remove, [call("finish", summary="removed")]])
+    out = p.work(model)
+    assert (p.ws / "notes.txt").read_text() == "hello" and not (p.ws / cli_level.TRASH).exists()
+    action = out["result"]["action"]
+    assert (action["outcome"], action["reason"], action["steps"]) == ("refused", "risk_above_grant", 0)
+    assert record.steps(p.db, action["episode"]) == [] and model.requests == []      # before any plan or act
+    assert record.episode(p.db, action["episode"])["reason"] == "risk_above_grant"
+    said = _said(out)
+    assert "Removing for good was asked" in said and "not done in a weaker way" in said and "trash:" not in said
+    (question,) = p.db.execute("SELECT question FROM pending WHERE scope=? AND resolved_at IS NULL",
+                               (f"web:action:{task['id']}",)).fetchone()
+    assert "remove for good" in question and "nsf nervous grant" in question and "Nothing was done" in question
+    why = [d for k, d in events(p.db, task["id"]) if k == "decision" and d.get("refused") == "risk_above_grant"]
+    assert why and why[0]["why"] == loop.PERMANENCE_REFUSED
+
+
+def test_files_a_removal_for_good_a_grant_allows_is_done_for_good(product):
+    p = product
+    assert p.nsf("grant", "files", str(p.ws), "--up-to", "irreversible", "--yes-irreversible",
+                 "--delete-for-good") == 0
+    task = p.submit(FOR_GOOD)
+    out = p.work(Scripted(REMOVE_PLAN, [_remove, [call("finish", summary="removed")]]))
+    assert out["status"] == "completed", (out["result"], events(p.db, task["id"]))
+    assert not (p.ws / "notes.txt").exists() and not (p.ws / cli_level.TRASH).exists()
+    (step,) = record.steps(p.db, out["result"]["action"]["episode"])
+    assert (step["op"], step["risk"], step["result"]) == ("remove_path", "irreversible", "performed")
+    assert out["result"]["action"]["undo"] == [{"undo": None}] and "trash" not in _said(out)     # no way back
+
+
+def test_files_a_removal_for_good_is_asked_for_good_even_when_the_grant_trashes_by_default(product, monkeypatch):
+    """The operation itself carries `permanent` when the objective asks for good: a grant that admits removals for
+    good is needed for it, so a removal never falls back to the trash at the act either."""
+    p = product
+    assert p.nsf("grant", "files", str(p.ws), "--up-to", "irreversible", "--yes-irreversible",
+                 "--delete-for-good") == 0
+    monkeypatch.setattr(cli_level.CliProvider, "ground", _without_permanent(cli_level.CliProvider.ground))
+    p.submit(FOR_GOOD)
+    out = p.work(Scripted(REMOVE_PLAN, [_remove, [call("finish", summary="removed")]]))
+    (step,) = record.steps(p.db, out["result"]["action"]["episode"])
+    assert step["risk"] == "irreversible" and not (p.ws / cli_level.TRASH).exists()
+
+
+def _without_permanent(ground):
+    def wrapped(self, *a, **k):
+        op = ground(self, *a, **k)
+        if op is not None and "permanent" in op.args:
+            op = replace(op, args={k2: v for k2, v in op.args.items() if k2 != "permanent"})
+        return op
+    return wrapped
+
+
+def test_files_a_removal_not_asked_for_good_goes_to_the_trash_and_is_said_so(product):
+    p = product
+    p.grant_workspace()
+    task = p.submit("Remove notes.txt from my workspace")
+    out = p.work(Scripted(REMOVE_PLAN, [_remove, [call("finish", summary="removed")]]))
+    assert out["status"] == "completed", (out["result"], events(p.db, task["id"]))
+    assert not (p.ws / "notes.txt").exists()
+    (undo,) = out["result"]["action"]["undo"]
+    assert undo["to"] == "notes.txt" and undo["from"].startswith(cli_level.TRASH + "/")
+    assert (p.ws / undo["from"]).read_text() == "hello"                 # where the report says it is
+    value, lines = explain.explain(p.db, task["id"], p.clock())
+    said = _said(out, lines)
+    assert f"Moved to the trash: notes.txt (now {undo['from']})" in said and "put back" in said
+    assert any("moved to the trash" in line for line in lines)
+    assert "delete" not in said.replace(FOR_GOOD, "").lower()
 
 
 # ---- files: stopped mid-task in three ways ---------------------------------------------------------------------------

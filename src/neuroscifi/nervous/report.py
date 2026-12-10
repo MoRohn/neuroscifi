@@ -18,12 +18,17 @@ with no change. SENTENCE is one of TEMPLATES, rendered by `agent_words.words` fr
 COUNT) are put in afterwards with `str.replace`. The sentences say what happened and how it was checked, nothing
 more: a result checked through the same place it was changed in says so, and an unchecked one says it could not be
 checked.
+
+Lane N18: a removal that went to the trash is said as such ("moved to the trash", where, and that it can be put back),
+never as deleted: one limitation lists each path and its place in the trash, from the undo notes of the cli level's
+removals (`{"undo": "move_path", "from": ".nervous-trash/<instant>/<path>", "to": <path>}`, levels/cli.py). A task
+that asked to remove something for good and was refused because no grant allows that says so in a limitation.
 """
 
 from __future__ import annotations
 
 from .. import agent_words
-from . import vocab, words
+from . import intent, vocab, words
 
 OBJECT_MAX = 120
 # SPEC 10.2's templates, reworded so no pronoun follows the agent's token (AMENDMENTS G2)
@@ -48,7 +53,19 @@ LIMITATIONS = {
     "unchecked": "Nothing read the result back by another way: the check rests on the action's own answer, on the "
                  "text that was written, or on what was already so.",
     "checked": "What the final check read: CLAIMS.",
+    "trash": "Moved to the trash: PATHS. The trash is the .nervous-trash folder inside the allowed folder; "
+             "anything there can be put back where it was (action.undo says where each one went).",
+    "permanent": "Removing for good was asked, and no permission allows removing for good there; it was not done in "
+                 "a weaker way, such as moving it to the trash.",
 }
+TRASH = ".nervous-trash"                 # levels/cli.py TRASH (not imported: the report reads no level)
+TRASH_SHOWN = 5
+
+
+def trashed(undo) -> list:
+    """(path, place in the trash) of each removal the undo notes say went to the trash."""
+    return [(u["to"], u["from"]) for u in undo if isinstance(u, dict) and u.get("undo") == "move_path"
+            and isinstance(u.get("from"), str) and u["from"].startswith(TRASH + "/") and isinstance(u.get("to"), str)]
 
 
 reason_words = words.reason_words
@@ -91,6 +108,13 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
     said = [words.check_words(c) for c in checked]
     if said:
         limitations.append(LIMITATIONS["checked"].replace("CLAIMS", "; ".join(said)))
+    moved = trashed(undo)
+    if moved:
+        shown = "; ".join(f"{path} (now {where})" for path, where in moved[:TRASH_SHOWN])
+        more = len(moved) - TRASH_SHOWN
+        limitations.append(LIMITATIONS["trash"].replace("PATHS", shown + (f"; and {more} more" if more > 0 else "")))
+    if outcome == "refused" and reason == "risk_above_grant" and not performed and intent.asks_permanence(objective):
+        limitations.append(LIMITATIONS["permanent"])
     if undo:
         limitations.append(LIMITATIONS["undo"])
     return {"answer": [{"text": sentence(outcome, channel, objective, reason, performed=performed, name=name,
@@ -103,4 +127,5 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
                        "checked": [dict(c) for c in checked], "independent": outcome == "verified"}}
 
 
-__all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "TEMPLATES", "build", "reason_words", "sentence"]
+__all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "TEMPLATES", "TRASH", "build", "reason_words", "sentence",
+           "trashed"]

@@ -673,6 +673,24 @@ def rank(risk: str) -> int:
     return RANK[risk]
 
 
+def permanence_allowed(db, env, now: float) -> bool:
+    """Lane N18: whether a removal for good may be done where `env` acts: a live grant of `env`'s device and kind
+    whose risk_max is `irreversible` and that covers the place (a folder grant: `env.root` inside it, and its detail
+    says `trash: 0`, L7; any other grant: the same scope as the environment's own grant). A task whose objective asks
+    for permanence (intent.asks_permanence) where this is False is refused before any act, never done weaker."""
+    every = load(db, environment=getattr(env, "kind", None), device=getattr(env, "device", None))
+    own = next((g for g in every if g.id == getattr(env, "grant_id", None)), None)
+    for g in every:
+        if not g.live(now) or g.risk_max not in RANK or rank(g.risk_max) < rank("irreversible"):
+            continue
+        if g.scope_kind == "path_prefix":
+            if _detail(g).get("trash") == 0 and path_within(getattr(env, "root", None), g.scope_value):
+                return True
+        elif own is not None and (g.scope_kind, g.scope_value) == (own.scope_kind, own.scope_value):
+            return True
+    return False
+
+
 def _higher(a: str, b: str) -> str:
     return a if RANK[a] >= RANK[b] else b
 
@@ -1095,5 +1113,6 @@ def decide(db, task: TaskContext, op, env, now: float, *,
 __all__ = ["RANK", "FORBIDDEN_ROOTS", "TARGET_KINDS", "SCOPE_OPERATIONS", "SCOPE_TARGETS", "HOW_KINDS",
            "OperationLike", "EnvironmentLike", "Grant", "TaskContext", "Decision", "load", "any_grant",
            "normalize_path", "normalize_domain", "path_within", "domain_matches", "command_matches", "family_of",
-           "targets_of", "argv_of", "matches", "rank", "classify", "secrets_named", "key_chord", "decide",
+           "targets_of", "argv_of", "matches", "permanence_allowed", "rank", "classify", "secrets_named", "key_chord",
+           "decide",
            "phone_command", "local_only"]

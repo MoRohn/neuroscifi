@@ -112,6 +112,8 @@ QUESTION = ("{Agent} was asked to VERB (TARGET), which no grant allows (REASON).
             "run: nsf nervous grant ...")
 INTERRUPTED = ("{Agent} stopped because an action was cut off midway and may or may not have happened: OBJECT. "
                "Please look at the place before asking again.")
+PERMANENCE_REFUSED = ("the request asks to remove something for good, and no grant allows removing for good here; "
+                      "it is not done in a weaker way, such as moving it to the trash")
 BUDGET_WORDS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds")
 FAILED_WORDS = ("grant_revoked", "ladder_exhausted", "same_failure_twice", "no_plan", "no_level", "environment_lost",
                 "model_unavailable", "interrupted_action", "settings_unreadable")
@@ -891,6 +893,9 @@ class Loop:
                     op = self.located(op, it, value)
                 if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
                     op = self.agreed(op)
+                if op is not None and op.kind == "remove_path" and op.args.get("permanent") is not True \
+                        and intent.asks_permanence(self.objective):
+                    op = replace(op, args=dict(op.args, permanent=True))     # N18: for good, as asked, or refused
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
@@ -1327,6 +1332,11 @@ class Loop:
                 op = perceive_operation(self.env, self.level) if self.level else None
                 self.ask(QUESTION, verb="look", target=_target_text(op) if op else "-", reason=refused)
             return self.ended(refused, refused_at_start=True)
+        if intent.asks_permanence(self.objective) and not authority.permanence_allowed(self.db, self.env, self.now()):
+            # N18: a removal for good is never done in a weaker way (to the trash): refused before any act
+            self.event("decision", {"phase": "decide", "refused": "risk_above_grant", "why": PERMANENCE_REFUSED})
+            self.ask(QUESTION, verb="remove for good", target=self.env.root or self.env.id, reason="risk_above_grant")
+            return self.ended("risk_above_grant", refused_at_start=True)
         body = checkpoint.get("plan_body") if resume else None
         if body is not None:
             self.set_plan(body)
@@ -1475,7 +1485,8 @@ def gateway_for(db, db_path, task_id: str):
 
 
 __all__ = ["BUDGET_WORDS", "FAILED_WORDS", "HISTORY", "INTERRUPTED", "LEASE_SECONDS", "Loop", "PLAN_PURPOSE",
-           "PLAN_SCHEMA", "PLAN_SYSTEM", "PLAN_TOKENS", "QUESTION", "QUESTION_REASONS", "Result", "STEP_PURPOSE",
+           "PERMANENCE_REFUSED", "PLAN_SCHEMA", "PLAN_SYSTEM", "PLAN_TOKENS", "QUESTION", "QUESTION_REASONS", "Result",
+           "STEP_PURPOSE",
            "STEP_SYSTEM", "STEP_TOKENS", "Setup", "Stop", "choose_grant", "grant_for", "digest", "gateway_for",
            "perceive_operation", "place_name", "provider_context", "providers_for", "question", "secret_values",
            "close"]
