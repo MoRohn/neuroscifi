@@ -42,6 +42,8 @@ def test_learning_demo_runs_the_cycle_and_reports_each_link(tmp_path):
         mine, defer = u["new_problem"]["candidate"]["utility"], u["new_problem"]["always_defer"]["utility"]
         if mine < defer + u["beat"]:
             assert rec["links"]["2"] is False                 # never a pass below always-defer
+        link2 = next(x for x in text.splitlines() if x.startswith("Link 2 "))   # which always-defer it is, named
+        assert "learned-v1 holding candidate.DEFER_EVERYTHING" in link2 and "not the evaluator's always_defer" in link2
         if u["label"] == "defer_everything" or u["restart_deferred"] == 1.0:
             assert "label defer_everything" in text or "deferred 100%" in text
         link1 = next(x for x in text.splitlines() if x.startswith("Link 1 "))

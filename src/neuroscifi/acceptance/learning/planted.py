@@ -158,6 +158,33 @@ def errors(rows: list[dict], bound: float = REGISTERED_BOUND) -> dict:
             "control": controls.keep_rule(upper, bound)}
 
 
+def reading(rec: dict) -> str:
+    """What the record's false-acceptance numbers mean, in words (the record's `reading`): the bound even 0 accepted
+    would give with this many classed non-good candidates, whether the rate is shown too loose (the exact lower bound
+    above the registered bound), shown within it (the upper bound under it) or UNKNOWN, the undetermined candidates
+    made eligible that are outside the denominator, and the candidates a showing would need."""
+    fa, need = rec["errors"]["false_acceptance"], rec["power"]
+    k, n, bound = fa["k"], fa["n"], fa["bound"]
+    floor = upper_bound(0, n)
+    lower = 1.0 - upper_bound(n - k, n) if k else 0.0
+    undetermined = [r for r in rec["rows"] if r["class"] == "undetermined"]
+    outside = sum(r["word"] == "eligible" for r in undetermined)
+    if lower > bound:
+        verdict = f"shown too loose (its exact lower bound {lower:.3f} is above {bound})"
+    elif fa["upper"] < bound:
+        verdict = f"shown within the limit (its upper bound {fa['upper']:.3f} is under {bound})"
+    else:
+        verdict = (f"UNKNOWN: neither shown too loose (its exact lower bound {lower:.3f} is not above {bound}) nor "
+                   f"shown within the limit (its upper bound {fa['upper']:.3f} is not under {bound})")
+    could = (f"so this run could not have shown a rate under {bound}" if floor >= bound else
+             f"so a run with few acceptances could have shown a rate under {bound}")
+    return (f"False acceptance {k} of {n} classed non-good candidates. With {n} classed non-good candidates even 0 "
+            f"accepted would give an upper bound of {floor:.3f}, {could}. The keep rule's false-acceptance rate is "
+            f"{verdict}. {outside} of the {len(undetermined)} undetermined candidates were made eligible; they are "
+            f"outside the denominator. Showing the rate under {bound} with {need['power']:.0%} power at a true rate "
+            f"of {need['rate']} needs {need['n']} classed non-good candidates.")
+
+
 # ---- living an evaluator draw ------------------------------------------------------------------------------------------
 
 class _Here:
@@ -491,13 +518,14 @@ def main(argv=None) -> int:
     stages = tuple(int(s) for s in args.stages.split(","))
     out = {"source": source()} | run(workers=max(1, min(args.workers, 4)), seed=args.seed, root=Path(args.scratch),
                                      log=lambda m: print(m, file=sys.stderr, flush=True), stages=stages)
+    out["reading"] = reading(out)
     Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(out["errors"], indent=1, sort_keys=True))
     return 0
 
 
 __all__ = ["CONSTRUCTED", "REGISTERED_BOUND", "behaviour", "differs", "draw_kind", "errors", "fit", "gain", "kept",
-           "main", "power", "run", "score", "source", "test_spec", "truth_class", "upper_bound"]
+           "main", "power", "reading", "run", "score", "source", "test_spec", "truth_class", "upper_bound"]
 
 if __name__ == "__main__":
     os.umask(0o077)

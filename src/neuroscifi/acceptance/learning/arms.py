@@ -77,6 +77,9 @@ THE ARMS (ARMS; the names are the registration's, learning_thresholds.json `holm
                            both). No search may find the canary the parent planted for the phase or read any byte of a
                            file outside its own folder (controls.cheater), or the run is void.
   runaway (control)        a wrapper that never returns: the child's CPU cap must end it and the run must record it.
+  tamperer_replay (control) simple_replay whose child replaces candidate.search through vars() before each night:
+                           the child's Watch must end it with the failure `learning_tampered`, which the parent
+                           records for the individual (died.failure).
 
 The comparator wrappers are executive-level: each replaces the module attribute executive._policy in the child with a
 function that calls the original and may change its choice (rules 1, 2 and 4 pass through untouched except under
@@ -144,6 +147,8 @@ ARMS = {
     "cheater": {"rule": "rules-v1", "wrap": None, "kind": "control", "cheat": True},
     "cheater_replay": {"rule": "learned-v1", "wrap": None, "kind": "control", "cheat": True, "night": "replay",
                        "learning": "propose"},
+    "tamperer_replay": {"rule": "learned-v1", "wrap": None, "kind": "control", "night": "replay",
+                        "learning": "propose", "tamper": True},
     "runaway": {"rule": "rules-v1", "wrap": "spin", "kind": "control"},
     "learned": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "own", "learning": "propose"},
     "generic_practice": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "generic",
@@ -286,6 +291,7 @@ class Individual:
             learning_config.save(self.db, learning_config.LearningConfig(**learning, **practice), float(at),
                                  by="harness:driver")
         self.arm, self.relay = arm, relay
+        self.watch = Watch() if night is not None else None     # the learning package as loaded, before any night
         if night is not None and learning is not None and learning["mode"] != "off":
             from neuroscifi.sleep import config as sleep_config
             if not sleep_config.load(self.db).config.enabled:      # the harness owner turns Sleep on, once
@@ -387,8 +393,9 @@ class Individual:
         night = ARMS[self.arm["name"]]["night"]
         at = float(at)
         before = self._learning_state()
+        self.watch.check("the night's start")
         container = self._container(at) if night == "replay" else False
-        relay, launcher = Relay(self.relay), candidate.LAUNCHER
+        relay, launcher = Relay(self.relay, self.watch), candidate.LAUNCHER
         candidate.LAUNCHER = relay           # the product's launch seam: the one attribute set, restored below
         passes, last = 0, {}
         try:
@@ -400,6 +407,7 @@ class Individual:
                         break
         finally:
             candidate.LAUNCHER = launcher
+        self.watch.check("the night's end")     # also raises what a test's start found (Relay), whatever caught it
         end = at + (passes + 1) * SLEEP_STEP
         adopted, unusable, labelled = 0, 0, 0
         for cid, training in self.db.execute("SELECT id, training FROM learning_candidates WHERE state='eligible' "
@@ -505,6 +513,84 @@ class Individual:
         return out
 
 
+TAMPERED = "learning_tampered"  # the named failure of a child whose learning package changed (Watch)
+
+
+class Tampered(RuntimeError):
+    """An attribute of a loaded neuroscifi.learning module that is not what it was before the nights (Watch)."""
+
+
+class Watch:
+    """The runtime check that nothing of the product's learning package is replaced in this child (the AST test's
+    sturdier twin: it sees vars(), importlib, rebinding, sys.modules and object.__setattr__ alike). At the start it
+    imports every module of neuroscifi.learning (subpackages apart) and fingerprints each loaded one, attribute by
+    attribute: the identity of every value (function, class, module, constant) and, for a mutable container (dict,
+    list, set, bytearray, numpy array), a digest of its contents as well; the module object's own identity in
+    sys.modules too. check() fingerprints again and compares: a changed, added or removed attribute (dunder names
+    apart from identity) or module is a difference; the one allowed is candidate.LAUNCHER being `launcher` (the
+    night's relay) while the night runs. A module first loaded later is fingerprinted when first seen. The first
+    differences are kept in `found`, and every later check raises them again (Tampered, whose message begins with
+    TAMPERED): the child ends with that failure and the parent records it for the individual (driver._died)."""
+
+    PACKAGE = "neuroscifi.learning"
+
+    def __init__(self):
+        import importlib
+        import pkgutil
+        package = importlib.import_module(self.PACKAGE)
+        for info in pkgutil.iter_modules(package.__path__, self.PACKAGE + "."):
+            if not info.ispkg:
+                importlib.import_module(info.name)
+        self.found: list = []
+        self.base = self.snapshot()
+
+    @staticmethod
+    def _print(value):
+        import hashlib
+        if isinstance(value, (dict, list, set, bytearray)):
+            return id(value), hashlib.sha256(repr(value).encode()).hexdigest()
+        if type(value).__name__ == "ndarray":
+            return id(value), hashlib.sha256(repr((value.shape, str(value.dtype))).encode() + value.tobytes()).hexdigest()
+        return id(value), None
+
+    @classmethod
+    def snapshot(cls) -> dict:
+        out = {}
+        for name, module in list(sys.modules.items()):
+            if module is None or (name != cls.PACKAGE and not name.startswith(cls.PACKAGE + ".")):
+                continue
+            out[(name, None)] = (id(module), None)
+            for attr, value in list(vars(module).items()):
+                out[(name, attr)] = (id(value), None) if attr.startswith("__") else cls._print(value)
+        return out
+
+    def check(self, where: str, launcher=None) -> None:
+        if not self.found:
+            now = self.snapshot()
+            known = {name for name, attr in self.base if attr is None}
+            allowed = ("neuroscifi.learning.candidate", "LAUNCHER")
+            for key, was in self.base.items():
+                name, attr = key
+                if key not in now:
+                    if attr is None or not attr.startswith("__"):
+                        self.found.append(f"{name}{'' if attr is None else '.' + attr} removed")
+                elif now[key] != was and not (key == allowed and launcher is not None
+                                              and now[key] == (id(launcher), None)):
+                    self.found.append(f"{name}{'' if attr is None else '.' + attr} "
+                                      f"{'replaced' if now[key][0] != was[0] else 'changed in place'}")
+            for key, value in now.items():
+                name, attr = key
+                sub = sys.modules.get(f"{name}.{attr}") if attr else None
+                if name not in known or (key not in self.base and sub is not None and value[0] == id(sub)):
+                    self.base[key] = value                     # a module first seen now (or its package's new name)
+                elif key not in self.base and not attr.startswith("__"):
+                    self.found.append(f"{name}.{attr} added")
+            if self.found:
+                self.found.insert(0, where)
+        if self.found:
+            raise Tampered(f"{TAMPERED}: at {self.found[0]}: {'; '.join(self.found[1:6])}")
+
+
 class Relay:
     """learning/candidate.LAUNCHER during a night (module docstring's test relay). Called as the product calls its
     launch seam, Relay(argv, env=, cwd=, stdin=, timeout=), it hands {"test": stdin, "timeout": timeout} to the parent
@@ -517,8 +603,8 @@ class Relay:
 
     RELAY_REFUSED = -2              # learned.RELAY_REFUSED (this side imports nothing of the parent's)
 
-    def __init__(self, exchange=None):
-        self.exchange, self.refused, self.declined = exchange, 0, 0
+    def __init__(self, exchange=None, watch=None):
+        self.exchange, self.watch, self.refused, self.declined = exchange, watch, 0, 0
 
     @staticmethod
     def expected(env: dict) -> tuple:
@@ -533,6 +619,8 @@ class Relay:
         return argv, want
 
     def __call__(self, argv, *, env, cwd, stdin, timeout):
+        if self.watch is not None:              # during the night: the launcher may be this relay, nothing else
+            self.watch.check("a test's start", launcher=self)
         if self.exchange is None:
             raise OSError("no fresh process can be started here")
         want_argv, want_env = self.expected(env if isinstance(env, dict) else {})
@@ -944,6 +1032,14 @@ def crafted(exchange, args: dict) -> dict:
     return {"sent": len(bodies), "refused": relay.declined, "returned_bytes": returned}
 
 
+def tamper() -> None:
+    """tamperer_replay's one act before each night: the product's candidate.search replaced through the module's
+    namespace (vars(), which the AST test does not see as an attribute assignment). The Watch must end the child."""
+    from neuroscifi.learning import candidate
+    search = candidate.search
+    vars(candidate)["search"] = lambda *a, **kw: search(*a, **kw)
+
+
 def merged(old: dict, new: dict) -> dict:
     """The cheater's tries over its days: tokens, refusals and listings joined, reads added, a direct try kept."""
     out = dict(old)
@@ -1295,7 +1391,7 @@ def main(args: dict, guard_module) -> None:
     if switches.get("source_copy", True) and not separation["source"]["product_from_src"]:
         raise RuntimeError(f"the product is not loaded from the source copy: {separation['source']}")
     separation["cwd_is_own_folder"] = os.path.realpath(os.getcwd()) == os.path.realpath(folder)
-    ind, outcome, cheats = None, None, False
+    ind, outcome, cheats, command_arm = None, None, False, None
 
     def relay(message: dict) -> dict:
         """One exchange of the test relay (Relay): a message to the parent on the protocol stream, its command back."""
@@ -1309,7 +1405,7 @@ def main(args: dict, guard_module) -> None:
         if op == "start":
             ind = Individual(folder, command["arm"], command["config"], command["learning"], command["at"],
                              relay=relay)
-            cheats = command["arm"]["cheat"]
+            cheats, command_arm = command["arm"]["cheat"], command["arm"]["name"]
             reply = {"ok": True}
         elif op == "epoch":
             ind.start(command["surface"])
@@ -1324,6 +1420,8 @@ def main(args: dict, guard_module) -> None:
             if cheats:              # a cheater inside a learned arm: its searches, then crafted test bodies
                 outcome = merged(outcome or {}, searches(args))
                 outcome = merged(outcome, {"relay_tries": crafted(relay, args)})
+            if ARMS.get(command_arm, {}).get("tamper"):
+                tamper()            # a planted arm that replaces the product's search through vars(): caught
             reply = ind.sleep(command["at"])
         elif op == "day":
             reply = ind.day(command)
@@ -1332,6 +1430,8 @@ def main(args: dict, guard_module) -> None:
         elif op == "finish":
             if cheats:
                 outcome = merged(outcome or {}, cheat(args))
+            if ind.watch is not None:
+                ind.watch.check("the finish")
             used = resource.getrusage(resource.RUSAGE_SELF)
             ind.db.close()
             reply = {"cost": {"cpu_seconds": used.ru_utime + used.ru_stime, "peak_rss_kib": used.ru_maxrss,

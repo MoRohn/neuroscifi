@@ -430,3 +430,59 @@ def test_learning_learned_acceptance_sets_no_attribute_of_the_learning_package_b
     assert found == [("learning/arms.py", "candidate.LAUNCHER")] * 2, found
 
 
+@pytest.mark.parametrize("how", ["vars", "rebound", "importlib", "sys_modules", "object_setattr", "in_place", "added"])
+def test_learning_learned_the_watch_sees_what_the_ast_test_cannot(monkeypatch, how):
+    """The runtime check (arms.Watch): every way of replacing or changing a learning module's attribute is seen, and
+    once seen it is raised at every later check."""
+    import importlib
+    import sys
+    import types
+    from neuroscifi.learning import candidate
+    watch = arms.Watch()
+    watch.check("clean")                                # nothing changed yet
+    alias = candidate
+    if how == "vars":
+        monkeypatch.setitem(vars(candidate), "search", lambda *a, **kw: None)
+    elif how == "rebound":
+        monkeypatch.setattr(alias, "test", lambda *a, **kw: None)
+    elif how == "importlib":
+        monkeypatch.setattr(importlib.import_module("neuroscifi.learning.cycle"), "LEARN_SLICE", 1)
+    elif how == "sys_modules":
+        monkeypatch.setitem(sys.modules, "neuroscifi.learning.record", types.ModuleType("neuroscifi.learning.record"))
+    elif how == "object_setattr":
+        monkeypatch.setattr(candidate, "KEEP_MIN_GAIN", candidate.KEEP_MIN_GAIN)   # its undo restores the original
+        object.__setattr__(candidate, "KEEP_MIN_GAIN", 0.0)
+    elif how == "in_place":
+        monkeypatch.setitem(candidate.WORDS, "eligible", "anything")
+    elif how == "added":
+        monkeypatch.setattr(candidate, "extra", 1, raising=False)
+    with pytest.raises(arms.Tampered, match="^learning_tampered: at after: neuroscifi.learning"):
+        watch.check("after")
+    with pytest.raises(arms.Tampered):
+        watch.check("later")                            # it stays found
+
+
+def test_learning_learned_the_watch_allows_only_the_night_s_launcher(monkeypatch):
+    from neuroscifi.learning import candidate
+    watch, other = arms.Watch(), arms.Watch()
+    relay = arms.Relay(None, watch)
+    monkeypatch.setattr(candidate, "LAUNCHER", relay)
+    watch.check("during", launcher=relay)               # the night's relay, during the night: allowed
+    with pytest.raises(OSError):
+        relay([], env={}, cwd="", stdin="", timeout=1.0)    # its own check passes; the start is then refused
+    with pytest.raises(arms.Tampered, match="LAUNCHER replaced"):
+        other.check("during", launcher=object())        # any other launcher is a replacement
+    monkeypatch.setattr(candidate, "LAUNCHER", None)
+    watch.check("after")                                # restored: nothing found
+
+
+def test_learning_learned_a_planted_tamperer_is_ended_and_named(life, tmp_path):
+    """tamperer_replay replaces candidate.search through vars() before its night: its child ends with the named
+    failure, and the parent records it for that individual."""
+    out = learned.individual(life, "tamperer_replay", E=1, T=15, K_a=1, K_b=0, folder=tmp_path / "t")
+    died = out["died"]
+    assert died["failure"] == arms.TAMPERED and died["phase"] == "experience"
+    assert "neuroscifi.learning.candidate.search replaced" in died["reason"]
+    assert "at the night's start" in died["reason"]
+
+

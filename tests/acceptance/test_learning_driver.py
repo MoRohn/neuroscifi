@@ -389,7 +389,8 @@ def test_learning_driver_the_cheater_s_roots_never_hold_the_home(tmp_path):
 
 def test_learning_driver_fence_log_mode_measures_what_the_arms_open(life, tmp_path, monkeypatch):
     monkeypatch.setitem(driver.SEPARATION, "fence", "log")
-    names = [n for n in arms.ARMS if n != "runaway" and not arms.ARMS[n].get("cheat")]   # the cheaters search
+    names = [n for n in arms.ARMS if n != "runaway" and not arms.ARMS[n].get("cheat")   # the cheaters search
+             and not arms.ARMS[n].get("tamper")]                                         # and the tamperer dies
     jobs = [{"life": life, "name": n, "param": arms.GRIDS[n][1] if n in arms.GRIDS else None, "E": 1, "T": 15,
              "K_a": 1, "K_b": 0} for n in names]
     run = driver.run_many(jobs, workers=1, root=tmp_path / "run")

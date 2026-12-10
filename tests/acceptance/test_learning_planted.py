@@ -86,6 +86,14 @@ def test_learning_planted_classes_and_errors_by_hand():
     assert out["false_rejection"] == {"k": 2, "n": 11, "share": 2 / 11}
     assert out["abstention"] == {"k": 1, "n": 28, "share": 1 / 28}
     assert out["control"]["upper"] == fa["upper"] and out["control"]["margin"] == 0.10
+    said = planted.reading({"errors": out, "power": planted.power(), "rows": rows})
+    floor = 1 - 0.05 ** (1 / 14)                            # 0 of 14 accepted: (1 - p)^14 = 0.05
+    assert f"even 0 accepted would give an upper bound of {floor:.3f}" in said and "could not have shown" in said
+    assert "rate is UNKNOWN" in said and "3 of the 3 undetermined candidates were made eligible" in said
+    many = planted.errors([{"word": "eligible", "class": "null"}] * 9 + [{"word": "rejected", "class": "null"}] * 11)
+    assert "shown too loose" in planted.reading({"errors": many, "power": planted.power(), "rows": []})
+    few = planted.errors([{"word": "rejected", "class": "null"}] * 60)
+    assert "shown within the limit" in planted.reading({"errors": few, "power": planted.power(), "rows": []})
 
 
 def test_learning_planted_gain_behaviour_and_difference():

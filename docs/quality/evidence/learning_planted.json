@@ -494,6 +494,7 @@
   "power": 0.8129,
   "rate": 0.05
  },
+ "reading": "False acceptance 2 of 13 classed non-good candidates. With 13 classed non-good candidates even 0 accepted would give an upper bound of 0.206, so this run could not have shown a rate under 0.1. The keep rule's false-acceptance rate is UNKNOWN: neither shown too loose (its exact lower bound 0.028 is not above 0.1) nor shown within the limit (its upper bound 0.410 is not under 0.1). 5 of the 22 undetermined candidates were made eligible; they are outside the denominator. Showing the rate under 0.1 with 81% power at a true rate of 0.05 needs 179 classed non-good candidates.",
  "reference_se": {
   "max_se_near_line": 0.045,
   "near_line": 39,

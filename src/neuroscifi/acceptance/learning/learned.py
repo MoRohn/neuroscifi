@@ -57,7 +57,9 @@ import time
 from . import arms, controls, driver, worlds
 
 LEARNED = ("learned", "generic_practice", "no_consolidation", "simple_replay")
-CHEATERS = ("cheater_replay",)  # simple_replay with a cheater inside (arms.crafted): a control, never measured
+# simple_replay with a cheater inside (arms.crafted), and one that replaces the product's search (arms.tamper, which
+# arms.Watch must catch): controls, never measured
+CHEATERS = ("cheater_replay", "tamperer_replay")
 COMPARATORS = ("unchanged", "always_defer")
 READ_CHUNK = 1 << 16
 RELAY_REFUSED = -2              # the code a relayed body gets when it is not the product's payload (never started)

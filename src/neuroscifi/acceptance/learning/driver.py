@@ -840,8 +840,9 @@ TEST_CPU_FLOOR = 120        # CPU s a test phase gets at least (one takes about 
 
 def _died(died: ChildDied, where: str) -> dict:
     died.phase.pop("lived", None)
-    return {"died": {"phase": where, "epoch": died.epoch, "signal": died.signal_name, "reason": died.reason[-600:]},
-            where: died.phase}
+    failure = arms.TAMPERED if f"{arms.TAMPERED}: " in died.reason else None    # the child's Watch ended it
+    return {"died": {"phase": where, "epoch": died.epoch, "signal": died.signal_name, "reason": died.reason[-600:],
+                     "failure": failure}, where: died.phase}
 
 
 def _planted_epoch(world, plan: dict, lived: dict) -> dict:
@@ -1010,7 +1011,7 @@ def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=No
         except Exception as exc:            # anything else of this individual-arm: recorded, the run goes on
             result = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
                       "died": {"phase": None, "epoch": None, "signal": None,
-                               "reason": f"{type(exc).__name__}: {exc}"[-600:]}}
+                               "reason": f"{type(exc).__name__}: {exc}"[-600:], "failure": None}}
         finally:
             shutil.rmtree(private, ignore_errors=True)
         out[i] = result | {"alive": [start, time.monotonic() - began]}

@@ -212,7 +212,12 @@ def compare(envs, params) -> dict:
 def _line(c: dict, label) -> str:
     return (f"candidate {c['candidate']['utility']:.3f} (label {label or 'none'}, deferred "
             f"{c['candidate']['deferred']:.0%} of its decisions), rules-v1 {c['rules_v1']['utility']:.3f}, "
-            f"always-defer {c['always_defer']['utility']:.3f}")
+            f"always-defer (learned-v1 holding DEFER_EVERYTHING) {c['always_defer']['utility']:.3f}")
+
+
+ALWAYS_DEFER_NOTE = ("always-defer here is learned-v1 holding candidate.DEFER_EVERYTHING on the same variants: it "
+                     "scores below 0 because the references already requested in a variant are charged; it is not "
+                     "the evaluator's always_defer arm, which scores 0")
 
 
 def after(db_path: Path, problem: Path) -> int:
@@ -364,7 +369,7 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
             if used else "no learning_uses row on the new problem; ") +
             f"in the restarted process {deferred_here:.0%} of its {len(later['decisions'])} decisions deferred; "
             f"utility per decision on {len(new)} variants by their truth (V1): {_line(new_c, label)}; it must beat "
-            f"rules-v1 and always-defer by {BEAT}")
+            f"rules-v1 and always-defer by {BEAT} ({ALWAYS_DEFER_NOTE})")
         kept = variants(None, KEPT_BASE, n_variants)
         old_c = compare(kept, params)
         k_mine, k_parent, k_defer = (old_c[k]["utility"] for k in ("candidate", "rules_v1", "always_defer"))
