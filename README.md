@@ -216,11 +216,14 @@ uv venv .venv -p 3.12 && uv pip install -e '.[web,crypto]'   # add dev for the t
 nsf setup
 ```
 
-Run it on your machine while it is on the network your phone will use. It asks at most three things:
+Run it on your machine while it is on the network your phone will use. It asks at most four things:
 
 1. **Where to keep your individual**, the one file that holds everything your Neuro agent learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
 2. **Whether to go ahead.** First a screen says what setup will do for each part, how much it will download, how much memory they hold and how much setup needs now, and about how long it takes. Enter means yes. Nothing is downloaded without this yes.
 3. **A Brave Search API key**, only when none is stored. Paste it (it is not shown), or press Enter to skip.
+4. **A folder your Neuro agent may act in**, optional, and only while no place is allowed. Type one folder, and your Neuro agent may change files inside it when you ask, up to lasting changes ([Acting in places you allow](#acting-in-places-you-allow-the-nervous-system)). Press Enter to skip: nothing is allowed. Your home folder and system folders are refused, with the reason.
+
+The run below was recorded on 2026-11-29, before the fourth question existed.
 
 Then it does each step and says how it went. This is a real run on the DGX Spark, with the weights already on disk, so nothing was downloaded (measured on the DGX Spark, 2026-11-29). Its sentences are shown as `nsf setup` words them today. The host name and the network address are examples; the paths, numbers and results are the run's own. On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB on a DGX Spark, and asks first.
 
@@ -287,7 +290,7 @@ Each step says `done`, `already done`, `skipped` or `needs attention`, and the c
 <details>
 <summary><b>What setup does, its options, and where files go</b></summary>
 
-In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; turns on handing files over from the console page and remembering which results you keep; with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off, as you chose"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
+In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; turns on handing files over from the console page and remembering which results you keep; allows the one folder you typed at the fourth question, if you typed one (step `actions`, in a terminal only); with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off, as you chose"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
 
 **Bringing a service up.** One that runs and answers is left alone ("already done"); a stopped one is started; one whose weights or image are missing gets them (after your yes), then starts; one left unloaded by idle unloading stays so until it is used. One that cannot run here (no Docker, Docker not usable by your account, no NVIDIA GPU, not enough free memory or disk) or does not answer needs attention, with the reason. One service failing never stops the others or the rest of setup. A service whose deploy settings cannot be read for certain (a line in a deploy `.env` override that uses a shell substitution, for example) shows as "not installed (missing a setting it can read)", names the line, and nothing is fetched or started for it until the line is written plainly, as `NAME=value`. The exception is memory by meaning when its containers already run: it shows "ready" with the same note, and is not started, stopped or fetched until the line is fixed.
 
@@ -871,6 +874,31 @@ The third unseen set was looked at once, on 2026-11-28, after two reference runs
 
 Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.md) · [benchmark and rules](docs/quality/OMNIMIND_BENCHMARK.md) · [final report](docs/omnimind/FINAL_REPORT.md).
 
+## Acting in places you allow (the nervous system)
+
+Your Neuro agent can also do things for you: rename and sort files in a folder, run a few kinds of commands in a terminal folder, call a service's tools, fill in a page, and, on a practice phone, change an app. This is the nervous system: it looks at the place, says what it wants to do and what it expects to see, acts through the most structured way the place offers, looks again, and checks the result.
+
+- **It is off until you allow a place.** You allow one place at a time (a folder, a website, a terminal folder, a service, a desktop application, a phone app), up to one level of risk: look only, changes that can be undone, lasting changes, sending things out of your machine, or changes that cannot be undone. Without a grant your individual behaves exactly as before. `nsf setup` asks, only in a terminal, whether to allow one folder you type; Enter skips.
+- **One check decides every action.** The model proposes; code decides, against your grant, the risk your own words allow and daily budgets. Nothing a page or a file says can widen that. A refusal says why, and when a permission is missing you get one question with the command that would allow it.
+- **It says how it checked.** "Done and checked" only when another reading confirmed the result; otherwise "done, not independently checked".
+- **It may propose procedures from what it did.** A procedure (a skill) is tried in a copy first and becomes active only when you adopt it (`nsf nervous skills`, `nsf nervous promote`). Learning runs in Sleep or in the worker's idle time, replays only by default, and never acts in a place on its own.
+- **Actions start from the console's ask box or `nsf web ask`**, with web access on. Pocket and voice cannot start one yet.
+
+```sh
+nsf nervous grant files ~/Documents/inbox --up-to persistent    # allow one folder, up to lasting changes
+nsf nervous grants                                              # what is allowed, and what was used today
+nsf nervous status                                              # places, today's actions, results by level, skills
+nsf nervous explain                                             # the newest action task, step by step (--trace: its events)
+nsf nervous probe                                               # what each level can do on your machine right now
+nsf nervous stop                                                # stop every action now (--revoke: revoke every grant too)
+nsf nervous resume                                              # allow actions again
+nsf nervous revoke ID                                           # revoke one grant (--all: every one)
+```
+
+Removals go to a trash folder inside the allowed folder unless you made the grant with `--delete-for-good`. Within a grant the model still chooses which allowed change to make: a wrong but allowed change is bounded by the grant and the trash, not prevented.
+
+**What is shown and what is not.** The machinery is built and tested with a scripted model; the vision model found 98.3 % of 60 targets in a live test of the product's own code, and a virtual practice phone on your machine passed 5 of 5. No task has run with the live answer model, no public benchmark has run, and **nothing shows that your Neuro agent became better at anything through it**: the only figures are development figures with a stand-in for the model. No screen of the console or Pocket changed, so there is no new picture. Where it stands, part by part: [docs/nervous/STATUS.md](docs/nervous/STATUS.md).
+
 ## Privacy, security and trust
 
 | Principle | How it holds |
@@ -986,6 +1014,7 @@ neuroscifi/
 │   ├── resources/       memory and GPU monitoring, scheduling policy, idle unloading
 │   ├── sleep/           sleep: windows, budgets, the resumable cycle and its phases, agenda, report
 │   ├── mcs/             Metaplastic Cognitive System: prediction ledger, competence, the first mechanism (off)
+│   ├── nervous/         acting in places you allow: authority, grants, levels, the loop, skills, the device mesh
 │   ├── stack/           the four included services: pinned weights catalog, fetch, start, status, contract probe
 │   ├── console/         loopback owner console
 │   ├── pocket/          phone bridge, private CA, push and web client
@@ -1021,6 +1050,7 @@ neuroscifi/
 | **Project OMNIMIND** | [Overview](docs/omnimind/README.md) · [Capability audit](docs/omnimind/CAPABILITY_AUDIT.md) · [Architecture](docs/omnimind/ARTIFACT_ARCHITECTURE.md) · [Benchmarks](docs/omnimind/BENCHMARKS.md) · [Runbook](docs/omnimind/RUNBOOK.md) · [Final report](docs/omnimind/FINAL_REPORT.md) |
 | **Metaplastic Cognitive System** (the prediction ledger and the first mechanism built; the mechanism off, no look run) | [Overview](docs/mcs/README.md) · [Architecture audit](docs/mcs/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/mcs/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/mcs/CAPABILITY_MATRIX.md) · [Architecture](docs/mcs/ARCHITECTURE.md) · [Evaluation plan](docs/mcs/EVALUATION_PLAN.md) · [Preregistration](docs/mcs/PREREGISTRATION.md) · [Baseline](docs/mcs/BASELINE.md) · [Forget rules](docs/mcs/FORGET_RULES.md) · [Known limitations](docs/mcs/KNOWN_LIMITATIONS.md) |
 | **Sleep** (off by default; not shown to make your Neuro agent better) | [Overview](docs/sleep/README.md) · [Operations](docs/sleep/OPERATIONS.md) · [Known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [Architecture](docs/sleep/ARCHITECTURE.md) · [Research assessment](docs/sleep/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/sleep/CAPABILITY_MATRIX.md) · [Preregistration](docs/sleep/PREREGISTRATION.md) · [Baseline](docs/sleep/BASELINE.md) · [Results](docs/sleep/RESULTS.md) |
+| **Nervous system** (off until you allow a place; not shown to make your Neuro agent better) | [Status](docs/nervous/STATUS.md) · [Architecture](docs/nervous/ARCHITECTURE.md) · [Capabilities](docs/nervous/CAPABILITIES.md) · [Traces](docs/nervous/TRACES.md) · [Known limitations](docs/nervous/LIMITATIONS.md) · [Compatibility](docs/nervous/COMPATIBILITY.md) · [Assimilation](docs/nervous/ASSIMILATION.md) · [Registration (draft)](docs/nervous/REGISTRATION.md) |
 | **QA and research** | [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md) · [Release decisions](docs/qa/RELEASE_DECISIONS.md) · [Known limitations](docs/qa/KNOWN_LIMITATIONS.md) · [Acceptance criteria](docs/quality/ACCEPTANCE_CRITERIA.md) · [Research workflow](research/README.md) |
 
 ## License
