@@ -17,11 +17,14 @@ fetcher's; the exchange itself is `http.client` on a pinned socket, because the 
   policy, https -> http is refused, 303 (and 301/302 after a write) become GET without a body.
 - Limits: a JSON request body of at most MAX_OUT bytes (writes send JSON only), at most MAX_IN bytes of response
   read (the rest is cut and marked `truncated`), TIMEOUT seconds for the whole exchange. No cookie is ever sent or
-  kept (`Set-Cookie` is ignored), and no credential header is sent.
+  kept (`Set-Cookie` is ignored), and no credential header is sent. What leaves the provider is redacted with the
+  context's `secrets`: the percept (the Builder) and a refusal's text, which may quote a URL (review M1).
 - Methods map to operation kinds (METHODS); `ground` maps how words: read -> http_get, call -> http_post, write ->
   http_put (http_patch when the intention's parameter `method` is PATCH), remove -> http_delete. The URL is the
   intention's `url` parameter, or its `path` parameter under the granted origin, or the value of the target entity
-  (a `link` or `field` holding an http(s) URL); never free text from the model (AMENDMENTS A4).
+  (a `link` or `field` holding an http(s) URL); never free text from the model (AMENDMENTS A4). A GET of an entity's
+  URL says so (`value_source="entity"`, the handle as its reference), and authority reads it as `reversible`, not
+  `observe`.
 - The response becomes a `service` percept: `facts.server` (the granted host), `facts.tool` (method and path),
   `facts.result` (the parsed JSON, redacted, when it fits 16 KiB), a `status` entity, `field` entities for the JSON's
   scalar leaves, and the body text as untrusted text blocks when it is not JSON.
@@ -43,7 +46,7 @@ import time
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from ...webcortex import net
-from .. import environments, percept as pc
+from .. import environments, hygiene, percept as pc
 from . import Effect, Operation, Target
 
 METHODS = {"http_get": "GET", "http_post": "POST", "http_put": "PUT", "http_patch": "PATCH", "http_delete": "DELETE"}
@@ -414,8 +417,11 @@ class HttpProvider:
         elif value is not None:
             return None
         args = {"method": METHODS[kind], "url": url}
+        source, ref = ("text", value) if value is not None else ("none", None)
+        if target is not None and kind == "http_get":
+            source, ref = "entity", target              # the URL an entity chose is said so (L2): reversible
         return Operation(kind, "api", intention.verb, how, intention.i, (Target("url", url),), args,
-                         "text" if value is not None else "none", value, needs_network=not scope.loopback,
+                         source, ref, needs_network=not scope.loopback,
                          target=target, idempotent=kind == "http_get")
 
     def perform(self, op, env, *, stop) -> Effect:
@@ -432,8 +438,9 @@ class HttpProvider:
                 return Effect("not_performed", None, 0, {"refused": "a write sends a JSON body of at most 1 MiB"})
         try:
             got = self.exchange(env, METHODS[op.kind], op.args.get("url"), body, stop=stop)
-        except Refused as refusal:
-            return Effect("not_performed", None, self._ms(started), {"refused": str(refusal)})
+        except Refused as refusal:                  # its text may quote a URL or a server's words: redacted (M1)
+            return Effect("not_performed", None, self._ms(started),
+                          {"refused": hygiene.redact(str(refusal), secrets=self._secrets())[0]})
         except Stopped:
             return Effect("error", "detached", self._ms(started))
         except (TimeoutError, socket.timeout):

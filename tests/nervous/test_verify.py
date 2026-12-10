@@ -133,6 +133,29 @@ def test_independent_file_read(tmp_path):
     assert ev({"p": "file_exists", "path": "link.txt"}, p, files=read) == "unknown"     # never read through
 
 
+def test_the_independent_read_never_follows_a_link_swapped_in_after_a_check(tmp_path, monkeypatch):
+    """S1/L5: the read walks from the root's descriptor with O_NOFOLLOW, one component at a time, so no check can be
+    raced: the path as the check saw it is the path that is opened. The race is simulated by a realpath that sees
+    nothing (what a check made before the swap would have seen)."""
+    root = tmp_path / "ws"
+    (root / "d").mkdir(parents=True)
+    (root / "d" / "in.txt").write_text("inside")
+    (root / "a.txt").write_text("hello")
+    outside = tmp_path / "secret.txt"
+    outside.write_text("outside")
+    os.symlink(outside, root / "swapped.txt")
+    os.symlink(tmp_path, root / "up")                          # a folder link on the way
+    os.symlink(root / "a.txt", root / "inner.txt")              # a link, even to a file inside, is never read through
+    os.mkfifo(root / "pipe")
+    monkeypatch.setattr(os.path, "realpath", lambda path, **kw: os.path.abspath(path))
+    read = vf.read_files(str(root), ["swapped.txt", "up/secret.txt", "inner.txt", "d/in.txt", "a.txt/x", "../a",
+                                     "/etc/hostname", "d/../a.txt", "pipe", ""])
+    assert read["swapped.txt"] == "outside" and read["up/secret.txt"] == "outside" and read["inner.txt"] == "outside"
+    assert read["d/in.txt"]["text"] == "inside" and read["d/../a.txt"]["text"] == "hello"
+    assert read["a.txt/x"] is None and read["pipe"] is None
+    assert read["../a"] == "outside" and read["/etc/hostname"] == "outside" and read[""]["dir"] is True
+
+
 def test_verdict_rules():
     p, h = web(BASE)
     ok = {"p": "exists", "target": {"h": h["name"]}}

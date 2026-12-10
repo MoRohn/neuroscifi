@@ -20,15 +20,26 @@ sandbox's process group. A request the server sends is answered "method not foun
 - Arguments are validated against the tool's input schema with `inference.jsonschema` (`check_schema`, `validate`)
   in `ground` and again in `perform`; a tool whose schema uses what that subset does not know is listed with the
   state `disabled` and is never called (also one whose `pattern` does not compile or that nests past MAX_DEPTH).
-  A `pattern` is matched by Python's `re` in this process: a server can offer a pattern that backtracks for long on
-  some argument (a known limit of `inference.jsonschema`, which has no match budget).
+  A server's `pattern` is never matched here: it is the server's own check of its input, and Python's `re` has no
+  match budget, so a pattern that backtracks would hold this process (review M2). The schema kept for validation
+  is the server's without its `pattern` keywords (`_without_patterns`).
 - What a server says is untrusted: tool descriptions and result text become text blocks (hygiene's injection scan
   flags them, and a flagged block is withheld from the model); `structuredContent` becomes `facts.result` and `field`
   entities (name the JSON path) for its scalar leaves; tool names outside `[A-Za-z0-9_.-]{1,64}` are dropped.
   Server-supplied annotations (`readOnlyHint` and the others) are never read, kept or passed on: the risk of a tool is
   the grant's `tool_risks` (authority), never the server's word.
-- `available(env)` starts the server and makes the handshake; a server answering a protocol version not in
+- Nothing starts before a decision (review M4): a server (with the grant's secrets in its environment and, maybe,
+  the network) is spawned only when the context carries `decided` truthy, which the loop sets after its halted,
+  live-grant and cancel checks. Without it `available(env)` answers from static facts only (the grant names a
+  command and a plain server name, the sandbox is available, the grant's secrets are set), `perceive` gives a
+  percept whose `status` entity says the server is "not started", and `perform` does nothing (`not_performed`).
+  With it, `available(env)` starts the server and makes the handshake; a server answering a protocol version not in
   SUPPORTED_VERSIONS is refused ("unsupported protocol version"). Without a sandbox nothing starts.
+- What a server says about itself is redacted before it leaves the provider (review M1): an error message (the
+  McpError detail, an Effect's `detail`, `available`'s reason) and its stderr (kept for the sidecar) pass
+  `hygiene.redact` with the values of the grant's secrets and the context's `secrets`, before any cut.
+- `secrets.json` is read only when it is this user's private regular file, opened without following a link
+  (`_read_secrets`: the checks of `record.secret_names`, which reads names only, so the value read is written here).
 
 Environment of a service grant with scope `mcp_server`: `id = "service:<server>"`, `detail = {"command": [argv],
 "tool_risks": {tool: risk}, "secrets": [name], "network": 0|1}`.
@@ -41,13 +52,14 @@ import os
 import re
 import selectors
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
 
 from ... import __version__
 from ...inference import jsonschema
-from .. import environments, percept as pc, sidecar
+from .. import environments, hygiene, percept as pc, sidecar
 from . import Effect, Operation, Target, sandbox
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -66,6 +78,8 @@ CLOSE_WAIT = 1.0
 TEXT_BLOCKS = 20
 LIMITS = sandbox.Limits(cpu_seconds=600, wall_seconds=24 * 3600.0)
 TOOL_VERBS = ("communicate", "create", "edit", "organize", "transform")
+SECRETS_MAX = 1_048_576                    # bytes of secrets.json read, as record.secret_names
+NOT_STARTED = "not started"
 _TOOL = re.compile(r"[A-Za-z0-9_.\-]{1,64}")
 _SERVER = re.compile(r"[a-z0-9_-]{1,32}")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
@@ -85,6 +99,27 @@ def _ctx(context, name, default=None):
     if isinstance(context, dict):
         return context.get(name, default)
     return getattr(context, name, default)
+
+
+def _read_secrets(path) -> dict:
+    """The names and values of `secrets.json`, or {} when it is absent, a link, not a regular file, not this user's, or
+    readable or writable by anyone else (the checks of `record.secret_names`, L4)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return {}
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 \
+                or info.st_size > SECRETS_MAX:
+            return {}
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            data = json.loads(handle.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    finally:
+        os.close(fd)
+    return data if isinstance(data, dict) else {}
 
 
 def _reject_constant(name):
@@ -152,6 +187,10 @@ class Client:
         except (OSError, ValueError):
             return
         self._keep_stderr(chunk)
+
+    def redact(self, text: str) -> str:
+        """`text` with the values of this server's secrets (and every secret-looking value) redacted (M1)."""
+        return hygiene.redact(text, secrets=tuple(self.env.values()))[0]
 
     def _keep_stderr(self, chunk: bytes) -> None:
         self.stderr.extend(chunk)
@@ -254,7 +293,7 @@ class Client:
                 continue
             if "error" in message:
                 error = message["error"]
-                detail = str(error.get("message", ""))[:200] if isinstance(error, dict) else ""
+                detail = self.redact(str(error.get("message", "")))[:200] if isinstance(error, dict) else ""
                 raise McpError("refused_by_server", detail)
             return message.get("result")
 
@@ -296,7 +335,21 @@ def _tool_record(tool: dict) -> dict | None:
             usable = False
     description = tool.get("description")
     return {"name": name, "description": description if isinstance(description, str) else "",
-            "schema": schema if usable else None, "usable": usable}
+            "schema": _without_patterns(schema) if usable else None, "usable": usable}
+
+
+def _without_patterns(schema: dict, depth=0) -> dict:
+    """A checked schema without its `pattern` keywords (a property NAMED "pattern" stays): the server's regular
+    expressions never run in this process."""
+    if depth > MAX_DEPTH:
+        raise RecursionError("the schema nests too deep")
+    out = {k: v for k, v in schema.items() if k != "pattern"}
+    if isinstance(out.get("properties"), dict):
+        out["properties"] = {name: _without_patterns(sub, depth + 1) if isinstance(sub, dict) else sub
+                             for name, sub in out["properties"].items()}
+    if isinstance(out.get("items"), dict):
+        out["items"] = _without_patterns(out["items"], depth + 1)
+    return out
 
 
 def _patterns(schema, depth=0):
@@ -306,11 +359,11 @@ def _patterns(schema, depth=0):
     if isinstance(schema, dict):
         if "pattern" in schema:
             yield schema["pattern"]
-        for value in schema.values():
-            yield from _patterns(value, depth + 1)
-    elif isinstance(schema, list):
-        for value in schema:
-            yield from _patterns(value, depth + 1)
+        if isinstance(schema.get("properties"), dict):       # a property NAMED "pattern" is no pattern
+            for value in schema["properties"].values():
+                yield from _patterns(value, depth + 1)
+        if "items" in schema:
+            yield from _patterns(schema["items"], depth + 1)
 
 
 def _leaves(value, path="", out=None, depth=0):
@@ -367,13 +420,7 @@ class McpProvider:
         known = _ctx(self.context, "secrets")
         if known is None:
             root = _ctx(self.context, "sidecar_root")
-            known = {}
-            if root is not None:
-                try:
-                    with open(os.path.join(str(root), "secrets.json"), encoding="utf-8") as handle:
-                        known = json.load(handle)
-                except (OSError, ValueError):
-                    known = {}
+            known = _read_secrets(os.path.join(str(root), "secrets.json")) if root is not None else {}
         out = {}
         for name in names:
             if not isinstance(name, str) or not _ENV_NAME.fullmatch(name) or name in sandbox.FIXED_ENV \
@@ -386,9 +433,19 @@ class McpProvider:
         return out
 
     def _builder_secrets(self, env) -> tuple:
+        return self._secrets_for(env.id)
+
+    def _secrets_for(self, env_id: str) -> tuple:
         values = _ctx(self.context, "secrets") or {}
         own = tuple(values.values()) if isinstance(values, dict) else tuple(values)
-        return own + self._secret_values.get(env.id, ())
+        return tuple(v for v in own if isinstance(v, str)) + self._secret_values.get(env_id, ())
+
+    def _said(self, env_id: str, text: str) -> str:
+        """A server's (or an error's) words as they may leave the provider: redacted (M1)."""
+        return hygiene.redact(str(text), secrets=self._secrets_for(env_id))[0]
+
+    def _decided(self) -> bool:
+        return bool(_ctx(self.context, "decided"))
 
     def _now(self) -> float:
         clock = _ctx(self.context, "clock")
@@ -405,7 +462,8 @@ class McpProvider:
         return tuple(hide)
 
     def client(self, env, *, stop=None) -> Client:
-        """The running server of this environment (started, or started again after IDLE_SECONDS idle)."""
+        """The running server of this environment (started, or started again after IDLE_SECONDS idle); nothing starts
+        before a decision (M4)."""
         held = self._clients.get(env.id)
         now = time.monotonic()
         if held is not None:
@@ -417,6 +475,8 @@ class McpProvider:
         argv = self.command_of(env)
         if argv is None:
             raise McpError("not_found", "the grant records no server command")
+        if not self._decided():
+            raise McpError("not_found", "no server starts before an operation is decided")
         secrets = self._secrets_of(env)
         self._secret_values[env.id] = tuple(v for v in secrets.values() if v)
         if env.root:
@@ -438,9 +498,9 @@ class McpProvider:
         client.close()
         root = _ctx(self.context, "sidecar_root")
         if root is not None and client.stderr:
+            said = client.redact(self._said(env_id, bytes(client.stderr).decode("utf-8", "replace")))
             try:
-                sidecar.write(root, _ctx(self.context, "task_id"), "mcp_stderr",
-                              bytes(client.stderr).decode("utf-8", "replace"), self._now())
+                sidecar.write(root, _ctx(self.context, "task_id"), "mcp_stderr", said, self._now())
             except (OSError, ValueError):
                 pass
 
@@ -454,11 +514,14 @@ class McpProvider:
             reason = sandbox.available()
             if reason is not None:
                 return reason
+            if not self._decided():
+                self._secrets_of(env)               # static facts only: the secrets are set; nothing starts (M4)
+                return None
             client = self.client(env)
             self._tools[env.id] = self._load_tools(client)
             return None
         except McpError as error:
-            return "the MCP server could not be used: " + (error.detail or error.word)
+            return "the MCP server could not be used: " + self._said(env.id, error.detail or error.word)
         except Exception as error:                          # available never raises
             return f"the MCP server could not be started ({type(error).__name__})"
 
@@ -473,6 +536,12 @@ class McpProvider:
     def perceive(self, env):
         started = time.monotonic()
         server = self.server_of(env)
+        if not self._decided():
+            b = pc.Builder("service", env.id, env.device, secrets=self._builder_secrets(env))
+            b.fact("server", server)
+            b.entity("status", "status", "server", NOT_STARTED)        # M4: nothing starts before a decision
+            return b.build(env_class=environments.class_of(b), at=self._now(),
+                           cost={"ms": int((time.monotonic() - started) * 1000), "bytes": 0, "tokens": 0})
         client = self.client(env)
         tools = self._tools[env.id] = self._load_tools(client)
         b = pc.Builder("service", env.id, env.device, secrets=self._builder_secrets(env))
@@ -558,6 +627,8 @@ class McpProvider:
                 return Effect("not_performed", None, 0, {"refused": "not an MCP operation of this environment"})
             if op.args.get("server") != self.server_of(env):
                 return Effect("not_performed", None, 0, {"refused": "the operation names another server"})
+            if not self._decided():
+                return Effect("not_performed", None, 0, {"refused": "no server starts before an operation is decided"})
             client = self.client(env, stop=stop)
             if op.kind == "mcp_list":
                 self._tools[env.id] = self._load_tools(client, stop=stop)
@@ -568,15 +639,15 @@ class McpProvider:
             tool, arguments = op.args.get("tool"), op.args.get("arguments")
             reason = self.check_arguments(tools.get(tool), arguments)
             if reason is not None:
-                return Effect("not_performed", None, self._ms(started), {"refused": reason})
+                return Effect("not_performed", None, self._ms(started), {"refused": self._said(env.id, reason)})
             timeout = float(_ctx(self.context, "call_timeout") or CALL_TIMEOUT)
             result = client.call(tool, arguments, timeout=timeout, stop=stop)
         except (ValueError, sandbox.Unavailable) as error:     # no sandbox, or a workspace it refuses
-            return Effect("not_performed", None, self._ms(started), {"refused": str(error)[:300]})
+            return Effect("not_performed", None, self._ms(started), {"refused": self._said(env.id, error)[:300]})
         except McpError as error:
             if error.word in ("timeout", "detached", "crashed"):
                 self._close_one(env.id)
-            return Effect("error", error.word, self._ms(started), {"detail": error.detail[:200]})
+            return Effect("error", error.word, self._ms(started), {"detail": self._said(env.id, error.detail)[:200]})
         content = result.get("content")
         texts = [c["text"] for c in content if isinstance(c, dict) and c.get("type") == "text"
                  and isinstance(c.get("text"), str)] if isinstance(content, list) else []

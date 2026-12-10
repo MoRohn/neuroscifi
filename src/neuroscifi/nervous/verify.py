@@ -23,10 +23,12 @@ function here takes one.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import hashlib
 import math
 import os
 import re
+import stat
 
 from . import percept as pc
 from . import predicates as pr
@@ -139,9 +141,25 @@ def _at_path(value, path: str):
 
 
 def glob_match(pattern: str, text: str) -> bool:
-    """`*` any run, `?` one character, everything else literal; the whole text must match."""
-    rx = "".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern)
-    return re.fullmatch(rx, text, re.DOTALL) is not None
+    """`*` any run, `?` one character, everything else literal; the whole text must match. Iterative, no `re`: two
+    pointers and the last `*` seen (a run of `*` is one), so a model's or a page's pattern costs at most
+    len(pattern) * len(text) steps and never backtracks further (review M2)."""
+    p, t, star, mark = 0, 0, -1, 0
+    while t < len(text):
+        if p < len(pattern) and pattern[p] == "*":
+            while p < len(pattern) and pattern[p] == "*":
+                p += 1
+            star, mark = p, t
+        elif p < len(pattern) and (pattern[p] == "?" or pattern[p] == text[t]):
+            p, t = p + 1, t + 1
+        elif star >= 0:
+            mark += 1
+            p, t = star, mark
+        else:
+            return False
+    while p < len(pattern) and pattern[p] == "*":
+        p += 1
+    return p == len(pattern)
 
 
 def _contains(haystack: str, needle: str, case: bool) -> bool:
@@ -338,36 +356,94 @@ def channel_for(op, predicates, env, available) -> Reader:
 def read_files(root: str, paths) -> dict:
     """The in-process read of `paths` (relative to `root`) that verifies `file_*` predicates without running the
     command again: path -> None (absent), "outside" (resolves outside the root, so never read), or {"sha256", "text",
-    "dir"} (the digest of a regular file, its UTF-8 text up to READ_TEXT_MAX, `dir` for a directory)."""
-    base = os.path.realpath(root)
+    "dir"} (the digest of a regular file, its UTF-8 text up to READ_TEXT_MAX, `dir` for a directory).
+    The walk starts at the root's descriptor and opens one component at a time with O_NOFOLLOW (as the cli level's
+    `_walk_to`), so a link anywhere on the way, even one to a file inside, is "outside" and never read through, and
+    nothing swapped in after a check can be followed (review L5); anything not a folder or a regular file is None."""
     out = {}
-    for rel in paths:
-        real = os.path.realpath(os.path.join(base, rel))
-        if real != base and not real.startswith(base + os.sep):
-            out[rel] = "outside"
-            continue
-        if os.path.isdir(real):
-            out[rel] = {"sha256": None, "text": None, "dir": True}
-            continue
-        if not os.path.isfile(real):
-            out[rel] = None
-            continue
+    try:
+        top = os.open(root, _DIR_FLAGS)
+    except (FileNotFoundError, NotADirectoryError):
+        return {rel: None for rel in paths}
+    try:
+        for rel in paths:
+            out[rel] = _read_one(top, rel)
+    finally:
+        os.close(top)
+    return out
+
+
+_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
+_NOFOLLOW_DIR = _DIR_FLAGS | os.O_NOFOLLOW
+_NOFOLLOW_FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
+
+
+def _kind(fd: int, name: str) -> str:
+    """What `name` in the folder `fd` is, links not followed: link, dir, file, other or absent."""
+    try:
+        mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return "absent"
+    return ("link" if stat.S_ISLNK(mode) else "dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode)
+            else "other")
+
+
+def _read_one(top: int, rel):
+    norm = os.path.normpath(rel) if isinstance(rel, str) and rel else os.curdir
+    if not isinstance(rel, str) or os.path.isabs(norm) or norm == os.pardir or norm.startswith(os.pardir + os.sep):
+        return "outside"
+    parts = [] if norm == os.curdir else norm.split(os.sep)
+    current = os.dup(top)
+    try:
+        for part in parts[:-1]:
+            try:
+                nxt = os.open(part, _NOFOLLOW_DIR, dir_fd=current)
+            except OSError:
+                kind = _kind(current, part)
+                if kind == "dir":                        # a folder that cannot be opened: not ours to judge
+                    raise
+                return "outside" if kind == "link" else None     # a link, or a file or nothing on the way
+            os.close(current)
+            current = nxt
+        if not parts:
+            fd = os.dup(current)
+        else:
+            kind = _kind(current, parts[-1])
+            if kind != "file" and kind != "dir":
+                return "outside" if kind == "link" else None
+            try:
+                fd = os.open(parts[-1], _NOFOLLOW_FILE, dir_fd=current)
+            except OSError as error:
+                if error.errno == errno.ELOOP:           # swapped for a link since the look
+                    return "outside"
+                if error.errno in (errno.ENOENT, errno.ENOTDIR):
+                    return None
+                raise
+    finally:
+        os.close(current)
+    try:
+        info = os.fstat(fd)
+        if stat.S_ISDIR(info.st_mode):
+            return {"sha256": None, "text": None, "dir": True}
+        if not stat.S_ISREG(info.st_mode):
+            return None
         digest, size = hashlib.sha256(), 0
         head = bytearray()
-        with open(real, "rb") as handle:
+        with os.fdopen(os.dup(fd), "rb") as handle:
             for chunk in iter(lambda: handle.read(1 << 16), b""):
                 digest.update(chunk)
                 size += len(chunk)
                 if size <= READ_TEXT_MAX:
                     head.extend(chunk)
-        text = None
-        if size <= READ_TEXT_MAX:
-            try:
-                text = bytes(head).decode("utf-8")
-            except UnicodeDecodeError:
-                text = None
-        out[rel] = {"sha256": digest.hexdigest(), "text": text, "dir": False}
-    return out
+    finally:
+        os.close(fd)
+    text = None
+    if size <= READ_TEXT_MAX:
+        try:
+            text = bytes(head).decode("utf-8")
+        except UnicodeDecodeError:
+            text = None
+    return {"sha256": digest.hexdigest(), "text": text, "dir": False}
 
 
 __all__ = ["Reader", "TOLERANCE", "Verdict", "channel_for", "evaluate", "glob_match", "read_files", "select",

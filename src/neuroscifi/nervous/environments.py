@@ -101,5 +101,15 @@ def workspace(db_path) -> Path:
     return nervous_dir(db_path) / "workspace"
 
 
-__all__ = ["Environment", "ROOTED", "bucket", "class_of", "env_class", "nervous_dir", "signature", "within",
-           "workspace"]
+def provider_context(db_path) -> dict:
+    """The context keys the levels read about where the individual lives (review L6): `db_path`, `sidecar_root`
+    (the cli and MCP levels keep captures there and hide it), `root` (the web level's captures and profiles: the
+    same folder) and `hide` (the database's folder and the sidecar folder, which no sandbox may show). It carries no
+    `decided`: what holds it has decided nothing, so the MCP level starts no server for it."""
+    side = str(nervous_dir(db_path))
+    return {"db_path": str(db_path), "sidecar_root": side, "root": side,
+            "hide": (os.path.dirname(os.path.abspath(str(db_path))), side)}
+
+
+__all__ = ["Environment", "ROOTED", "bucket", "class_of", "env_class", "nervous_dir", "provider_context", "signature",
+           "within", "workspace"]

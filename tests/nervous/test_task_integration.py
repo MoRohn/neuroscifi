@@ -174,9 +174,15 @@ def _remote_grants(db):
                       "risk_max": "outward"}, T0, by="owner_cli")
     grants.grant(db, {"environment": "mobile", "scope_value": "org.example.notes", "risk_max": "outward"}, T0,
                  by="owner_cli")
+    grants.grant(db, {"environment": "desktop", "scope_value": "Thunderbird", "risk_max": "outward"}, T0,
+                 by="owner_cli")                                      # R-9: an application that may send
+    grants.grant(db, {"environment": "desktop", "scope_value": "Calc", "risk_max": "persistent",
+                      "local_only": True}, T0, by="owner_cli")       # the owner's word: it sends nothing
 
 
 @pytest.mark.parametrize("objective, expected", [
+    ("Archive the newsletter in Thunderbird", ("outward", "cue_and_granted_place")),
+    ("Add a row in Calc", ("persistent", "cue")),                        # local_only: not a remote place
     ("Update my profile on example.org", ("outward", "cue_and_granted_place")),
     ("Add a meeting to my calendar on Tuesday", ("outward", "cue_and_granted_place")),
     ("Edit the note in org.example.notes", ("outward", "cue_and_granted_place")),

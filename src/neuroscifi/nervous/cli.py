@@ -162,7 +162,9 @@ def line(grant, used=None) -> str:
     when = "revoked" if grant.revoked_at is not None else "no expiry" if grant.expires_at is None else \
         "expires " + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(grant.expires_at))
     extra = [w for w, on in (("network", grant.network), ("live session", grant.live_session),
-                             ("loopback", (grant.detail or {}).get("loopback") == 1)) if on]
+                             ("loopback", (grant.detail or {}).get("loopback") == 1),
+                             ("your word that it sends nothing anywhere", authority.local_only(grant)),
+                             ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0)) if on]
     names = grant.secrets
     return (f"{grant.id} {SCOPE_WORDS[grant.scope_kind]} {grant.scope_value}"
             + (f" in {grant.detail['cwd']}" if grant.scope_kind == "command_family" else "")
@@ -189,11 +191,15 @@ def _cmd_grant(db, args, now):
         if not 0 < args.days <= 3650:
             raise Refused("--days is from 1 to 3650")
         spec["expires_at"] = now + args.days * DAY
-    for name in ("loopback", "network", "live_session"):
+    for name in ("loopback", "network", "live_session", "local_only"):
         if getattr(args, name, False):
             spec[name] = True
     if getattr(args, "cwd", None) is not None:
         spec["cwd"] = args.cwd
+    if getattr(args, "delete_for_good", False):
+        if args.up_to != "irreversible":
+            raise Refused("--delete-for-good needs a grant up to irreversible changes")
+        spec["trash"] = 0
     if args.grant_kind == "service":
         risks = {}
         for item in args.tool_risk or []:
@@ -352,7 +358,7 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     from . import environments, levels
     from .levels import sandbox
     path = store.database_path(db)
-    context = {"root": str(environments.nervous_dir(path))} if path else None
+    context = environments.provider_context(path) if path else None     # the keys the levels read (S1, L6)
     table = levels.registry(factories)
     out, lines = [], []
     live = [g for g in authority.load(db) if g.live(now)] if record.present(db, "nervous_grants") else []
@@ -474,6 +480,9 @@ def register(sub):
         q.add_argument("--yes-irreversible", action="store_true", help="confirm a grant up to irreversible")
         if kind in ("web", "http"):
             q.add_argument("--loopback", action="store_true", help="a service on this machine (127.0.0.1)")
+        if kind == "files":
+            q.add_argument("--delete-for-good", action="store_true",
+                           help="removals here are for good, not to the trash (needs --up-to irreversible)")
         if kind == "terminal":
             q.add_argument("--cwd", required=True, help="the folder the commands run in")
         if kind in ("terminal", "service"):
@@ -484,6 +493,9 @@ def register(sub):
         if kind == "desktop":
             q.add_argument("--live-session", action="store_true", help="act in your live desktop session")
             q.add_argument("--yes-live-session", action="store_true", help="confirm a live session grant")
+            q.add_argument("--local-only", action="store_true",
+                           help="this application sends nothing anywhere (its buttons are lasting changes, not "
+                                "sending things out)")
 
     command(nsub, "grants", "every grant, those in force first", _cmd_grants)
     q = command(nsub, "revoke", "revoke one grant, or every grant in force", _cmd_revoke)

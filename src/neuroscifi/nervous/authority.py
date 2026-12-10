@@ -37,7 +37,10 @@ with `kind` and `value`.
   `--`) resolves under the grant's `detail.cwd` as for path_prefix, as does every path target; section 9.3's refused
   arguments never match (find's -exec family and -delete, python3 -c/-m and a script outside the cwd, git
   push/fetch/pull/clone/remote/submodule, `git -c`, `git config --global`, and the options of tar and zip that run a
-  command). These filters only reduce; the control for `run` is the sandbox (AMENDMENTS D1).
+  command). These filters only reduce; the control for `run` is the sandbox (AMENDMENTS D1). So that a terminal can
+  see where it is, a `list_dir` or `read_file` (observe) of paths inside `detail.cwd`, and nothing else, is in scope.
+- A `remove_path` moves to the trash; one whose args say `permanent: true` matches only a path_prefix grant whose
+  own detail says `trash: 0` (the owner's `--delete-for-good`), and is classified `irreversible`.
 - mcp_server, application, android_package: every target of that kind equals the value.
 Each scope kind admits only the operation kinds of its environment (SCOPE_OPERATIONS) and the target kinds of its
 scope (SCOPE_TARGETS): a web grant never allows a `run`, a folder never an HTTP call.
@@ -78,7 +81,7 @@ SCOPE_OPERATIONS = MappingProxyType({
     "http_host": ("http_get", "http_post", "http_put", "http_patch", "http_delete"),
     "mcp_server": ("mcp_list", "mcp_call"),
     "path_prefix": ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path"),
-    "command_family": ("run",),
+    "command_family": ("run", "list_dir", "read_file"),     # X2: a terminal's first look, inside its own cwd
     "application": _VIEW,
     "android_package": _VIEW,
 })
@@ -100,7 +103,8 @@ COMMAND_OPTIONS = {"tar": ("--to-command", "--use-compress-program", "-I", "--ch
                            "--new-volume-script", "-F", "--rsh-command"),
                    "zip": ("-TT", "--unzip-command"), "git": ("--upload-pack", "--receive-pack", "--exec",
                                                              "--exec-path")}
-ENTER_KEYS = ("Enter", "Return", "KP_Enter", "\n", "\r")
+ENTER_KEYS = ("Enter", "Return", "KP_Enter")       # a key or chord whose LAST key is one of these submits
+LINE_BREAKS = ("\n", "\r", "\x0b", "\x0c")         # typed, any of these presses Enter (or may, in some widget)
 
 
 @runtime_checkable
@@ -161,7 +165,8 @@ class Grant:
 @dataclass(frozen=True)
 class TaskContext:
     """What `decide` knows of the task an operation belongs to (SPEC 6.2, A3, A4). `intentions` maps each plan
-    intention's index to its verb, `params` each index to the parameter names the plan check tied to the objective;
+    intention's index to its verb, `params` each index to the parameters the plan check tied to the objective (their
+    names, or better a mapping of name to bound value, so that a `secret:` value is counted as a secret it uses);
     `ceiling` is the objective's risk ceiling (`intent.ceiling`, computed once at intake; anything but a risk word reads
     as `observe`); `entities` maps each handle of the current percept to whether its text carries an injection flag;
     `budget` holds `max_steps`, `max_seconds`, `max_tokens` (a missing key reads as the settings' value); `usage` holds
@@ -536,6 +541,11 @@ def _loopback(grant) -> bool:
     return grant is not None and _detail(grant).get("loopback") == 1
 
 
+def _permanent(op) -> bool:
+    args = getattr(op, "args", None)
+    return isinstance(args, Mapping) and args.get("permanent") is True
+
+
 def matches(grant: Grant, op, env) -> bool:
     """Whether `grant`'s scope admits the operation kind and matches every target of `op` (module doc)."""
     kind, level = getattr(op, "kind", None), getattr(op, "level", None)
@@ -547,12 +557,16 @@ def matches(grant: Grant, op, env) -> bool:
     value = grant.scope_value
     if grant.scope_kind == "command_family":
         cwd = _detail(grant).get("cwd")
+        if kind in ("list_dir", "read_file"):         # X2: only paths inside the grant's own folder, nothing else
+            return isinstance(cwd, str) and all(k == "path" and path_within(v, cwd, base=cwd) for k, v in pairs)
         argv = argv_of(op)
         return isinstance(cwd, str) and argv is not None and command_matches(argv, value, cwd) and \
             all(path_within(v, cwd, base=cwd) for k, v in pairs if k == "path")
     if grant.scope_kind in ("domain", "http_host"):
         return all(domain_matches(v, value, loopback=_loopback(grant)) for _, v in pairs)
     if grant.scope_kind == "path_prefix":
+        if kind == "remove_path" and _permanent(op) and _detail(grant).get("trash") != 0:
+            return False                              # L7: a removal for good only where the grant says so
         return all(path_within(v, value) for _, v in pairs)
     return all(v == value for _, v in pairs)          # mcp_server, application, android_package
 
@@ -678,38 +692,90 @@ def _run_risk(argv) -> str:
     return "persistent"
 
 
+def _strings(value, depth=0):
+    """Every string inside a value (a mapping's values, a list's items), to 8 levels; deeper reads as a line break."""
+    if depth > 8:
+        yield "\n"
+    elif isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for v in value.values():
+            yield from _strings(v, depth + 1)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v, depth + 1)
+
+
+def submitting_key(value) -> bool:
+    """Whether a key or chord submits: its last key is Enter, Return or KP_Enter (Control+Enter, Meta+Enter, ...), or
+    it is a bare line break."""
+    return isinstance(value, str) and (value in LINE_BREAKS or value.split("+")[-1] in ENTER_KEYS)
+
+
+def _types_a_line_break(op, args: Mapping) -> bool:
+    """Whether a `type_text` may press Enter: any string it may type (every string of its args, the bound parameter's
+    value among them, and its value reference) holds one of LINE_BREAKS."""
+    typed = list(_strings(args)) + [getattr(op, "value_ref", None)]
+    return any(isinstance(s, str) and any(b in s for b in LINE_BREAKS) for s in typed)
+
+
+def local_only(grant) -> bool:
+    """Ruling R-9: the owner said, when granting this desktop application, that it sends nothing anywhere."""
+    return grant is not None and grant.scope_kind == "application" and _detail(grant).get("local_only") == 1
+
+
+def _activation(op, args: Mapping, env_kind, grant, risk: str) -> str:
+    """The risk of an activation, a submitting key or a typed line break. Only a page on this machine (a loopback
+    grant and loopback targets) reads the control facts (A9's lowering, a form's submit); they are the page's own
+    words, so on any other page every one of these is at least `outward` (fail-closed on purpose: navigation goes
+    through `go_to`, A4). On the desktop it is `outward` unless the chosen grant is `local_only` (R-9), then
+    `persistent`; in a files environment `persistent`."""
+    if _loopback_targets(op, grant):
+        if getattr(op, "kind", None) in ACTIVATIONS and _stays_in_view(args, grant):
+            return "reversible"
+        return _higher(risk, "persistent") if _submits(args) else risk
+    if env_kind == "files" or (env_kind == "desktop" and local_only(grant)):
+        return _higher(risk, "persistent")
+    return _higher(risk, "outward")
+
+
 def classify(op, env, grant: Grant | None = None) -> str:
     """The risk class of an operation in an environment under one grant (section 6.3 with A4 and A9): the operation
     kind's base risk, changed by the rules of its kind, raised by an entity-sourced value (A4), then raised to the
     verb's floor (`communicate`: at least `outward`). Only `grant`'s own detail is read (its `loopback` and
     `tool_risks`; A6); without a grant neither lowers anything. An operation kind or verb this version does not know
     reads as `irreversible`. MCP annotations and any other hint the environment supplies never lower a risk; only
-    the A9 activations (a same-grant link, a tab, a disclosure control) read as `reversible`."""
+    the A9 activations (a same-grant link, a tab, a disclosure control) on a loopback page read as `reversible`
+    (`_activation`)."""
     kind = getattr(op, "kind", None)
     args = op.args if isinstance(getattr(op, "args", None), Mapping) else {}
     env_kind = getattr(env, "kind", None)
     risk = vocab.OP_BASE_RISK.get(kind, "irreversible")
-    entering = kind in ("press", "key_press") and (args.get("key") in ENTER_KEYS or (
-        getattr(op, "value_source", None) == "key" and getattr(op, "value_ref", None) in ENTER_KEYS))
-    typed_return = kind == "type_text" and any(isinstance(s, str) and ("\n" in s or "\r" in s)
-                                               for s in (args.get("text"), getattr(op, "value_ref", None)))
-    if kind in ACTIVATIONS and _stays_in_view(args, grant):
-        risk = "reversible"
-    elif kind in ACTIVATIONS or entering or typed_return:
-        if _submits(args):
-            stays = env_kind in ("files", "desktop") or _loopback_targets(op, grant)
-            risk = _higher(risk, "persistent" if stays else "outward")
+    entering = kind in ("press", "key_press") and (submitting_key(args.get("key"))
+                                                   or submitting_key(getattr(op, "value_ref", None)))
+    typed_return = kind == "type_text" and _types_a_line_break(op, args)
+    if kind in ACTIVATIONS or entering or typed_return:
+        risk = _activation(op, args, env_kind, grant, risk)
     elif kind in ("http_post", "http_put", "http_patch", "http_delete") and _loopback_targets(op, grant):
         risk = "persistent"
     elif kind == "remove_path":
-        risk = "persistent" if _detail(env).get("trash") == 1 else "irreversible"
+        # L7: to the trash unless the operation asks for good (`matches` admits that only under a grant whose own
+        # detail says `trash: 0`); the environment's detail is never read for it
+        risk = "irreversible" if args.get("permanent") is True else "persistent"
     elif kind == "run":
         risk = _run_risk(argv_of(op))
     elif kind == "mcp_call":
+        # X1: the owner's word on the tool (`tool_risks`) wins; else a server whose grant has no network bit runs in
+        # the sandbox without network, so at most `persistent`; with the network bit `outward`.
         tools = _detail(grant).get("tool_risks") if grant is not None else None
         stated = tools.get(args.get("tool")) if isinstance(tools, Mapping) else None
-        risk = stated if stated in RANK else "outward"
-    if getattr(op, "value_source", None) == "entity":
+        if stated in RANK:
+            risk = stated
+        else:
+            risk = "persistent" if grant is not None and grant.network is False else "outward"
+    if getattr(op, "value_source", None) == "entity" and kind == "http_get":
+        risk = _higher(risk, "reversible")     # L2: a GET of a URL an entity chose (on the granted host: `matches`)
+    elif getattr(op, "value_source", None) == "entity":
         stays = env_kind in ("files", "terminal") or _loopback_targets(op, grant)
         risk = _higher(risk, "persistent" if stays else "outward")
     floor = vocab.VERB_RISK_FLOOR.get(getattr(op, "verb", None), "irreversible")
@@ -730,13 +796,18 @@ def _secret_refs(value, depth=0) -> set:
     return set()
 
 
-def secrets_named(op) -> set:
-    """The secret names an operation uses: `secret:<name>` strings anywhere in its args, and its value when
-    `value_source` is `secret`."""
+def secrets_named(op, task: TaskContext | None = None) -> set:
+    """The secret names an operation uses: `secret:<name>` strings anywhere in its args, its value when
+    `value_source` is `secret`, and the bound value of its parameter when `value_source` is `param` and the task's
+    `params` for its intention map names to values."""
     names = _secret_refs(getattr(op, "args", None))
-    if getattr(op, "value_source", None) == "secret":
-        ref = getattr(op, "value_ref", None)
+    source, ref = getattr(op, "value_source", None), getattr(op, "value_ref", None)
+    if source == "secret":
         names.add(ref if isinstance(ref, str) else "\x00")
+    if source == "param" and task is not None and isinstance(task.params, Mapping):
+        bound = task.params.get(getattr(op, "intention", None))
+        if isinstance(bound, Mapping):
+            names |= _secret_refs(bound.get(ref))
     return names
 
 
@@ -807,6 +878,10 @@ def _value_fits(task: TaskContext, op, env, ceiling: str) -> Callable | None:
         return None
     env_kind = getattr(env, "kind", None)
     if env_kind in ("files", "terminal") or (op.verb == "communicate" and RANK[ceiling] >= RANK["outward"]):
+        return lambda g: True
+    if getattr(op, "kind", None) == "mcp_call":
+        # A4: a call's arguments are model-composed by nature; the control is the tool's risk under the chosen grant
+        # (classify: tool_risks, else the grant's network bit) and the outward budget (X1)
         return lambda g: True
     if env_kind in ("web", "service"):
         return _loopback
@@ -915,7 +990,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
             return refuse("level_unavailable")
         if _needs_sandbox(op) and (sandbox_reason is None or sandbox_reason() is not None):
             return refuse("sandbox_unavailable")
-        used_names = secrets_named(op)
+        used_names = secrets_named(op, task)
         known = record.secret_names(db) if secret_names is None else frozenset(secret_names)
         if used_names - known:
             return refuse("secret_unknown")

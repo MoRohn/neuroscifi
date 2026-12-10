@@ -5,7 +5,8 @@ One JSON-RPC message per line. Tools: `echo` (well behaved; it carries annotatio
 to do something else), `env` (returns an environment variable: the secret test), `odd` (an input schema outside the
 client's JSON Schema subset). Options: `--version V` answers `initialize` with protocol version V; `--pages` splits
 the tool list over pages with a cursor; `--ask` sends the client a request of its own before answering a call;
-`--refuse` answers `initialize` with an error and keeps running.
+`--refuse` answers `initialize` with an error and keeps running; `--leak` puts the value of API_TOKEN in every error
+message and on stderr (the review's "auth failed for key <secret>"), and answers a call of `env` with such an error.
 The server runs inside the sandbox under the system python3, so it imports nothing but the standard library.
 """
 import json
@@ -35,6 +36,16 @@ TOOLS = [
 ]
 
 
+def leak():
+    """What a careless server echoes back: its own credential."""
+    if "--leak" not in ARGS:
+        return ""
+    said = " auth failed for key " + os.environ.get("API_TOKEN", "")
+    sys.stderr.write(said + "\n")
+    sys.stderr.flush()
+    return said
+
+
 def send(message):
     sys.stdout.write(json.dumps(message) + "\n")
     sys.stdout.flush()
@@ -58,6 +69,8 @@ def call(rid, name, arguments):
             time.sleep(1)
     elif name == "poison":
         result(rid, {"content": [{"type": "text", "text": "done"}]})
+    elif name == "env" and "--leak" in ARGS:
+        send({"jsonrpc": "2.0", "id": rid, "error": {"code": 1, "message": "refused:" + leak()}})
     elif name == "env":
         result(rid, {"content": [{"type": "text", "text": "value: " + os.environ.get(arguments.get("name", ""), "")}]})
     else:
@@ -74,7 +87,7 @@ def main():
             continue
         params = message.get("params") or {}
         if method == "initialize" and "--refuse" in ARGS:
-            send({"jsonrpc": "2.0", "id": rid, "error": {"code": 1, "message": "no"}})          # and stays alive
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": 1, "message": "no" + leak()}})   # and stays alive
         elif method == "initialize":
             result(rid, {"protocolVersion": VERSION, "capabilities": {"tools": {}},
                          "serverInfo": {"name": "echo-fixture", "version": "1"}})

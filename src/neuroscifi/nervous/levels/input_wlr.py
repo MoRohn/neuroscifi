@@ -8,6 +8,13 @@
   `not_performed` with `facts["refused"] = "out_of_scope"` when it is not the granted application (or cannot be read);
 - builds an argv list (never a shell): `["wtype", "--", text]` for `type_text`; for `key_press` each modifier is
   pressed with `-M`, the key sent with `-k <keysym>`, and the modifiers released with `-m` in reverse order;
+- types text in chunks of at most CHUNK characters and reads the focus again (and the cancel) before each chunk:
+  focus can move between a check and the keys, so at most one chunk can land elsewhere; when focus has moved the
+  typing stops with an `error` Effect (`detached`) whose facts say how many characters went out (`typed`), and a
+  cancel between chunks stops it the same way (`crashed`, `stopped`), as the web level reports one (review L1);
+- never types a secret (`value_source` "secret"): `ground` gives no Operation for one and `perform` refuses it with
+  `facts["refused"] = SECRET_REFUSED` without asking the secret store, because a moved focus would send it to
+  another window (review L1);
 - does no pointer operation: wtype sends keys only. A pointer operation returns `not_performed` with
   `facts["reason"] = POINTER_REASON`, and `ground` gives no Operation for a pointer how (`activate`, `choose`,
   `toggle`).
@@ -32,6 +39,8 @@ from . import Effect, Operation, Target, valid_key
 TIMEOUT = 10.0
 MAX_TYPE = 2000
 POINTER_REASON = "no pointer injector is installed (wtype sends keys only)"
+SECRET_REFUSED = "secret_not_typed"
+CHUNK = 64
 POINTER_KINDS = ("pointer_click", "pointer_move", "scroll", "touch_tap", "touch_swipe")
 MODIFIERS = {"Control": "ctrl", "Alt": "alt", "Shift": "shift", "Meta": "logo"}
 KEYSYMS = {"Enter": "Return", "Tab": "Tab", "Escape": "Escape", "Backspace": "BackSpace", "Delete": "Delete",
@@ -88,6 +97,11 @@ def focused_application(source=None) -> str | None:
                     "active" in structure_atspi.state_names(frame):
                 return structure_atspi._name(app)
     return None
+
+
+def _typed(text, typed: int) -> dict:
+    """The `typed` fact of a type_text Effect (how many characters went out), nothing for a key press."""
+    return {} if text is None else {"typed": typed}
 
 
 def _opt(context, name, default=None):
@@ -173,7 +187,7 @@ class WlrInput:
                 if e is None or e.value is None or "secret" in e.states or ref in (p.flags.get("injection") or ()):
                     return None
                 args["value"] = e.value
-            elif source not in ("secret", "text") or (source == "text" and not ref):
+            elif source != "text" or not ref:   # never a secret (L1)
                 return None
             kind = "type_text"
         try:
@@ -195,6 +209,8 @@ class WlrInput:
             return Effect("not_performed", None, 0, {"reason": POINTER_REASON})
         if op.kind not in ("key_press", "type_text"):
             return Effect("not_performed", None, 0)
+        if op.kind == "type_text" and op.value_source == "secret":
+            return Effect("not_performed", None, 0, {"refused": SECRET_REFUSED})
         reason = self.available(env)
         if reason is not None:
             return Effect("not_performed", None, ms(), {"reason": reason})
@@ -203,40 +219,45 @@ class WlrInput:
             return Effect("not_performed", None, ms(), {"refused": "out_of_scope"})
         try:
             if op.kind == "key_press":
-                argv = key_argv(op.value_ref)
+                chunks, text = [key_argv(op.value_ref)], None
             else:
-                if op.value_source == "secret":
-                    resolve = _opt(self._context, "secret")
-                    text = resolve(op.value_ref) if callable(resolve) else None
-                elif op.value_source == "text":
-                    text = op.value_ref
-                else:
-                    text = op.args.get("value")
+                text = op.value_ref if op.value_source == "text" else op.args.get("value")
                 if not isinstance(text, str):
                     return Effect("error", "not_found", ms(), {"value": "unavailable"})
-                argv = text_argv(text)
+                text_argv(text)                  # the whole text's bounds
+                chunks = [text_argv(text[i:i + CHUNK]) for i in range(0, len(text), CHUNK)]
         except ValueError:
             return Effect("error", "not_found", ms())
         focused = _opt(self._context, "focused")
-        try:
-            now = focused() if callable(focused) else focused_application(_opt(self._context, "atspi"))
-        except Exception:
-            now = None
-        if now != application:                   # wtype types into whatever has focus: only the granted app
-            return Effect("not_performed", None, ms(), {"refused": "out_of_scope", "focused": now})
-        if stop():
-            return Effect("not_performed", None, ms())
         runner = _opt(self._context, "runner", _run)
-        try:
-            status = runner(argv, TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return Effect("error", "timeout", ms(), {"application": application})
-        except OSError:
-            return Effect("error", "crashed", ms(), {"application": application})
-        facts = {"application": application, "exit_status": status}
-        if status != 0:
-            return Effect("error", "exit_nonzero", ms(), facts)
-        return Effect("performed", None, ms(), facts)
+        typed = 0
+        for argv in chunks:
+            if stop():
+                if typed:
+                    return Effect("error", "crashed", ms(), {"application": application, "stopped": True,
+                                                             "typed": typed})
+                return Effect("not_performed", None, ms())
+            try:
+                now = focused() if callable(focused) else focused_application(_opt(self._context, "atspi"))
+            except Exception:
+                now = None
+            if now != application:               # wtype types into whatever has focus: only the granted app
+                if typed:
+                    return Effect("error", "detached", ms(), {"application": application, "refused": "out_of_scope",
+                                                              "focused": now, "typed": typed})
+                return Effect("not_performed", None, ms(), {"refused": "out_of_scope", "focused": now})
+            try:
+                status = runner(argv, TIMEOUT)
+            except subprocess.TimeoutExpired:
+                return Effect("error", "timeout", ms(), {"application": application, **_typed(text, typed)})
+            except OSError:
+                return Effect("error", "crashed", ms(), {"application": application, **_typed(text, typed)})
+            if status != 0:
+                return Effect("error", "exit_nonzero", ms(), {"application": application, "exit_status": status,
+                                                              **_typed(text, typed)})
+            typed += len(argv[-1]) if text is not None else 0
+        return Effect("performed", None, ms(), {"application": application, "exit_status": 0,
+                                                **_typed(text, typed)})
 
     def close(self) -> None:
         pass
@@ -244,5 +265,6 @@ class WlrInput:
 
 PROVIDERS = [WlrInput]
 
-__all__ = ["KEYSYMS", "MODIFIERS", "POINTER_KINDS", "POINTER_REASON", "PROVIDERS", "TIMEOUT", "WlrInput",
+__all__ = ["CHUNK", "KEYSYMS", "MODIFIERS", "POINTER_KINDS", "POINTER_REASON", "PROVIDERS", "SECRET_REFUSED",
+           "TIMEOUT", "WlrInput",
            "focused_application", "key_argv", "text_argv"]

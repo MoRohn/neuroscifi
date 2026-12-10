@@ -14,7 +14,7 @@ import time
 import pytest
 
 from nervous_contractkit import check_factory, check_provider
-from neuroscifi.nervous import percept
+from neuroscifi.nervous import percept, sidecar
 from neuroscifi.nervous.environments import Environment
 from neuroscifi.nervous.intent import Intention
 from neuroscifi.nervous.levels import Operation, Target, api_mcp, sandbox
@@ -49,8 +49,9 @@ def ws(tmp_path):
 def provider():
     made = []
 
-    def make(context=None):
-        p = api_mcp.McpProvider(context)
+    def make(context=None, decided=True):
+        # S1/M4: a server starts only once the loop has decided (its context's `decided`); these tests act as it
+        p = api_mcp.McpProvider({"decided": True, **(context or {})} if decided else context)
         made.append(p)
         return p
     yield make
@@ -315,6 +316,59 @@ def test_idle_server_is_started_again(ws, provider, monkeypatch):
     monkeypatch.setattr(api_mcp, "IDLE_SECONDS", 0.0)
     assert call(p, env, "echo", {"text": "x"}).result == "performed"
     assert p._clients[env.id][0] is not first and first.child.popen.poll() is not None
+
+
+# ---- S1: the review's attacks (M1 a server echoing its secret, M4 a server started before any decision, L4) -------
+
+def test_nothing_starts_before_a_decision(ws, provider, monkeypatch):
+    started = []
+    monkeypatch.setattr(sandbox, "spawn", lambda *a, **k: started.append(a) or (_ for _ in ()).throw(AssertionError))
+    env = mcp_env(ws, secrets=["API_TOKEN"])
+    p = provider({"secrets": {"API_TOKEN": SECRET}}, decided=False)
+    assert p.available(env) in (None, REASON)                     # static facts only: the entry and the sandbox
+    seen = p.perceive(env)
+    status = next(e for e in seen.entities if e.role == "status")
+    assert (status.name, status.value) == ("server", "not started") and seen.facts == {"server": "echo"}
+    assert call(p, env, "echo", {"text": "x"}).result == "not_performed"
+    assert started == [] and not p._clients
+    assert "API_TOKEN is not set" in provider({"secrets": {}}, decided=False).available(env) or REASON is not None
+
+
+@live
+def test_a_server_echoing_its_secret_leaks_nothing(ws, provider, tmp_path):
+    sidecar_root = tmp_path / "side"
+    sidecar_root.mkdir()
+    context = {"secrets": {"API_TOKEN": SECRET}, "sidecar_root": str(sidecar_root),
+               "task_id": "11111111-2222-3333-4444-555555555555"}
+    refused = provider(context).available(mcp_env(ws, "--refuse", "--leak", secrets=["API_TOKEN"]))
+    assert refused is not None and "auth failed" in refused and SECRET not in refused
+    env = mcp_env(ws, "--leak", secrets=["API_TOKEN"])
+    p = provider(context)
+    assert p.available(env) is None
+    effect = call(p, env, "env", {"name": "API_TOKEN"})
+    assert effect.result == "error" and "auth failed" in effect.facts["detail"]
+    assert SECRET not in json.dumps(effect.facts) and "[redacted:secret]" in effect.facts["detail"]
+    p.close()
+    kept = [sidecar.read(sidecar_root, f.name.split(".")[0])["body"] for f in sidecar_root.rglob("nc_*")
+            if f.is_file()]
+    assert kept and any("auth failed" in text for text in kept) and not any(SECRET in text for text in kept)
+
+
+def test_the_secrets_file_is_read_only_when_private(ws, tmp_path, provider):
+    root = tmp_path / "side"
+    root.mkdir()
+    secrets = root / "secrets.json"
+    secrets.write_text(json.dumps({"API_TOKEN": SECRET}))
+    env = mcp_env(ws, secrets=["API_TOKEN"])
+    os.chmod(secrets, 0o644)
+    with pytest.raises(api_mcp.McpError, match="API_TOKEN is not set"):
+        provider({"sidecar_root": str(root)})._secrets_of(env)
+    os.chmod(secrets, 0o600)
+    assert provider({"sidecar_root": str(root)})._secrets_of(env) == {"API_TOKEN": SECRET}
+    secrets.rename(root / "real.json")
+    secrets.symlink_to(root / "real.json")
+    with pytest.raises(api_mcp.McpError, match="API_TOKEN is not set"):
+        provider({"sidecar_root": str(root)})._secrets_of(env)
 
 
 def test_no_mcp_configuration_file_is_read():

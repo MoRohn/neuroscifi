@@ -565,13 +565,20 @@ def _cut_facts(facts: dict, limit: int) -> tuple[dict, bool]:
 
 
 def _withhold_flagged(value):
-    """A facts value for a model: every string the injection scan flags is replaced by the withheld marker."""
+    """A facts value for a model: every string the injection scan flags is replaced by the withheld marker; a flagged
+    key of an object becomes `withheld#<its position>` and its value the marker (a key is text too: review L3)."""
     if isinstance(value, str):
         return {"withheld": hygiene.WITHHELD} if hygiene.flagged(value) else value
     if isinstance(value, list):
         return [_withhold_flagged(v) for v in value]
     if isinstance(value, dict):
-        return {k: _withhold_flagged(v) for k, v in value.items()}
+        out = {}
+        for i, (k, v) in enumerate(value.items()):
+            if isinstance(k, str) and hygiene.flagged(k):
+                out[f"withheld#{i}"] = {"withheld": hygiene.WITHHELD}
+            else:
+                out[k] = _withhold_flagged(v)
+        return out
     return value
 
 
