@@ -116,7 +116,8 @@ def test_the_needs_have_no_cycle_and_each_needed_row_runs_first_on_the_same_endp
 def test_the_entries_are_the_catalogs_keys_and_the_served_names_of_the_deploy_files():
     from neuroscifi.stack import weights
     entries = contract.load_rows()["entries"]
-    assert set(entries.values()) == set(weights.catalog())
+    # every catalog model but the optional on-demand vision model, which has no contract rows (NERVOUS N4v)
+    assert set(entries.values()) == set(weights.catalog()) - {"holo-3.1-9b"}
     assert entries["model"] == _env("deploy/vllm/vllm.env", "NSF_VLLM_SERVED_NAME")
     assert entries["embed"] == _env("deploy/memory/memory.env", "NSF_MEMORY_EMBED_SERVED_NAME")
     assert entries["rerank"] == _env("deploy/memory/memory.env", "NSF_MEMORY_RERANK_SERVED_NAME")

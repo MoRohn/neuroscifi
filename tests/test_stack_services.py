@@ -51,10 +51,12 @@ def test_the_guard_refuses_the_real_runner_and_the_real_network():
 
 def test_the_four_names_cover_resources_idle_services_and_no_command_is_copied():
     assert services.NAMES == ("search", "model", "memory", "voice")
-    parts = [part for name in services.NAMES for part in services.STACK[name].parts]
+    assert services.ON_DEMAND == ("vision",) and tuple(services.STACK) == services.NAMES + services.ON_DEMAND
+    parts = [part for name in services.STACK for part in services.STACK[name].parts]
     assert sorted(parts) == sorted(idle._build_services())          # every idle service is in exactly one
+    assert [n for n, svc in idle._build_services().items() if svc.on_demand] == ["vision"]
     # the commands are idle's table: the very Service objects, and no start, stop or wait command of its own
-    assert all(services._parts(name)[i] is idle._services()[part] for name in services.NAMES
+    assert all(services._parts(name)[i] is idle._services()[part] for name in services.STACK
                for i, part in enumerate(services.STACK[name].parts))
     import inspect
     source = inspect.getsource(services)

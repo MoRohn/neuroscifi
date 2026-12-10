@@ -140,7 +140,7 @@ REAL_PORTS = {8811: "the answer model (vLLM)", 8812: "the TensorRT-LLM compariso
               8813: "the TensorRT-LLM comparison window", 8814: "the TensorRT-LLM comparison window",
               18441: "the embedding model", 18442: "the reranker", 18431: "speech recognition",
               18432: "speech synthesis", 8765: "Pocket", 8766: "the console", 3210: "the open-webSearch daemon",
-              8888: "SearXNG"}
+              8888: "SearXNG", 8826: "the vision model"}
 # Refused as if nothing listened, without failing the test: the open-webSearch daemon's address is the product's own
 # default (WebConfig.openwebsearch_url), and `nsf web status` / `provider status` / the forget and sweep commands probe
 # it in 64 tests that expect it absent (128 attempts in tests/webcortex, 2026-12-05). The refusal is that answer on

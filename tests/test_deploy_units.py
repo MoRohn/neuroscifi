@@ -228,7 +228,8 @@ def test_memory_wait_fails_at_once_on_a_container_that_stopped_or_keeps_restarti
 
 @pytest.mark.parametrize("script,ready", [(("deploy/memory/run.sh", "wait", "embed", "60"), "embed ready after"),
                                           (("deploy/voice/run.sh", "wait", "asr", "60"), "asr ready after"),
-                                          (("deploy/vllm/run.sh", "wait", "60"), "healthy after")])
+                                          (("deploy/vllm/run.sh", "wait", "60"), "healthy after"),
+                                          (("deploy/vision/run.sh", "wait", "60"), "healthy after")])
 def test_wait_treats_a_container_that_does_not_exist_yet_as_not_ready_then_as_gone(tmp_path, script, ready):
     """Review F2: `systemctl start` of a Type=simple unit returns before the wrapper has created the container, and
     the wait that the idle policy runs next died at once with "container is gone", so every reload of a stopped

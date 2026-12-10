@@ -359,7 +359,8 @@ def test_idle_sets_the_suggested_timeouts_once(capsys, home, computer, configure
     assert code == 0 and step(report, "idle")["status"] == "done", step(report, "idle")
     assert "the local model after 30 minutes" in step(report, "idle")["detail"]
     timeouts = idle.Idle(home / "ind.sqlite").timeouts()
-    assert timeouts == {"vllm": 1800.0, "asr": 900.0, "tts": 900.0, "searxng": None, "embed": 900.0, "rerank": 900.0}
+    assert timeouts == {"vllm": 1800.0, "asr": 900.0, "tts": 900.0, "searxng": None, "embed": 900.0, "rerank": 900.0,
+                        "vision": None}           # on demand: its own default only while it is loaded, setup sets none
     assert step(setup(capsys, home, "--idle")[1], "idle")["status"] == "already done"
     code, text, _ = setup(capsys, home, "--idle", json_out=False)
     assert "nsf setup --idle" not in text
