@@ -15,7 +15,8 @@ environment shows. Names are matched to the plan's objects only after the plan i
   word (lowercase, at least 3 characters, not in STOP_WORDS, not a role word) of each intention's object occurs in
   the objective, and the object has a content word or a role word; (c) no parameter value holds a control character
   (C0 or DEL, tab and line breaks included: a typed line break presses Enter), and every parameter value occurs in
-  the objective after whitespace collapsing and case folding, or is a `secret:<name>` reference; (d) the verb
+  the objective after whitespace collapsing and case folding, or is a `secret:<name>` reference whose exact name
+  the objective says as a whole word; (d) the verb
   `communicate` appears only when the objective holds a cue of COMMUNICATE_CUES; (e) every predicate parses (at most 8 per
   intention, 16 in the goal). A shape the plan schema forbids fails the letter of its field: the intentions list
   (1-12) is (a), an object (at most 200 characters) is (b), the parameters (at most 8 strings of at most 200) are (c),
@@ -143,6 +144,12 @@ def intentions(plan: dict) -> tuple[Intention, ...]:
                  for i, it in enumerate(plan["intentions"]))
 
 
+def _names_secret(name: str, objective: str) -> bool:
+    """Whether the objective says the secret's exact name as a whole word (no letter, digit, `_`, `.` or `-` beside
+    it)."""
+    return re.search(rf"(?<![\w.\-]){re.escape(name)}(?![\w.\-])", objective) is not None
+
+
 def check_plan(plan, objective: str) -> str | None:
     """None when the plan is accepted, otherwise the first failing letter of LETTERS (see the module docstring)."""
     if not isinstance(plan, dict):
@@ -170,7 +177,10 @@ def check_plan(plan, objective: str) -> str | None:
         for value in params.values():
             if not isinstance(value, str) or len(value) > MAX_PARAMETER or _CONTROL.search(value):
                 return "c"
-            if not (SECRET_REFERENCE.fullmatch(value) or _collapse(value) in collapsed):
+            if SECRET_REFERENCE.fullmatch(value):
+                if not _names_secret(value[len("secret:"):], objective):
+                    return "c"
+            elif _collapse(value) not in collapsed:
                 return "c"
     if any(it["verb"] == "communicate" for it in items) and not cues_in(objective, COMMUNICATE_CUES):
         return "d"

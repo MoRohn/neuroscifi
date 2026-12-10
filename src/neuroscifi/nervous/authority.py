@@ -162,7 +162,8 @@ class Grant:
 @dataclass(frozen=True)
 class TaskContext:
     """What `decide` knows of the task an operation belongs to (SPEC 6.2, A3, A4). `intentions` maps each plan
-    intention's index to its verb, `params` each index to the parameter names the plan check tied to the objective;
+    intention's index to its verb, `params` each index to the parameters the plan check tied to the objective (their
+    names, or better a mapping of name to bound value, so that a `secret:` value is counted as a secret it uses);
     `ceiling` is the objective's risk ceiling (`intent.ceiling`, computed once at intake; anything but a risk word reads
     as `observe`); `entities` maps each handle of the current percept to whether its text carries an injection flag;
     `budget` holds `max_steps`, `max_seconds`, `max_tokens` (a missing key reads as the settings' value); `usage` holds
@@ -774,13 +775,18 @@ def _secret_refs(value, depth=0) -> set:
     return set()
 
 
-def secrets_named(op) -> set:
-    """The secret names an operation uses: `secret:<name>` strings anywhere in its args, and its value when
-    `value_source` is `secret`."""
+def secrets_named(op, task: TaskContext | None = None) -> set:
+    """The secret names an operation uses: `secret:<name>` strings anywhere in its args, its value when
+    `value_source` is `secret`, and the bound value of its parameter when `value_source` is `param` and the task's
+    `params` for its intention map names to values."""
     names = _secret_refs(getattr(op, "args", None))
-    if getattr(op, "value_source", None) == "secret":
-        ref = getattr(op, "value_ref", None)
+    source, ref = getattr(op, "value_source", None), getattr(op, "value_ref", None)
+    if source == "secret":
         names.add(ref if isinstance(ref, str) else "\x00")
+    if source == "param" and task is not None and isinstance(task.params, Mapping):
+        bound = task.params.get(getattr(op, "intention", None))
+        if isinstance(bound, Mapping):
+            names |= _secret_refs(bound.get(ref))
     return names
 
 
@@ -959,7 +965,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
             return refuse("level_unavailable")
         if _needs_sandbox(op) and (sandbox_reason is None or sandbox_reason() is not None):
             return refuse("sandbox_unavailable")
-        used_names = secrets_named(op)
+        used_names = secrets_named(op, task)
         known = record.secret_names(db) if secret_names is None else frozenset(secret_names)
         if used_names - known:
             return refuse("secret_unknown")

@@ -88,7 +88,10 @@ def test_check_plan_rules():
     # (c) parameter values come from the objective (or a secret reference)
     assert intent.check_plan(plan(dict(FILL, parameters={"value": "Grace"})), OBJ) == "c"
     assert intent.check_plan(plan(dict(FILL, parameters={"value": "  ada "})), OBJ) is None
-    assert intent.check_plan(plan(dict(FILL, parameters={"value": "secret:site_password"})), OBJ) is None
+    # S1/M6: a secret reference only when the objective names that secret
+    assert intent.check_plan(plan(dict(FILL, parameters={"value": "secret:site_password"})), OBJ) == "c"
+    assert intent.check_plan(plan(dict(FILL, parameters={"value": "secret:site_password"})),
+                             OBJ + " using site_password") is None
     # (d) communicate only with a communicate cue in the objective
     send = {"verb": "communicate", "object": "Save"}
     assert intent.check_plan(plan(send), OBJ) == "d"

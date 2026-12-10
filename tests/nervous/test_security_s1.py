@@ -244,3 +244,30 @@ def test_a_loopback_page_keeps_the_a9_rule():
         op = Op(kind="click", level="structure", verb="navigate", how="activate", args={"control": control},
                 targets=at)
         assert authority.classify(op, WEB, loop) == risk, control
+
+
+# ---- M6: a secret smuggled in as a plan parameter ------------------------------------------------------------------
+
+def test_a_secret_parameter_needs_the_objective_to_name_it():
+    def plan(value):
+        return {"intentions": [{"verb": "edit", "object": "Name field", "parameters": {"value": value}}]}
+    objective = "Fill the Name field on example.org"
+    assert intent.check_plan(plan("secret:BANK_PIN"), objective) == "c"
+    assert intent.check_plan(plan("secret:BANK_PIN"), objective + " with my BANK_PIN") is None
+    assert intent.check_plan(plan("secret:BANK_PIN"), objective + " with my BANK_PIN2") == "c"     # whole word
+    assert intent.check_plan(plan("secret:BANK_PIN"), objective + " with my bank_pin") == "c"      # its exact name
+
+
+def test_decide_counts_a_secret_among_the_bound_parameters(db, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    grant(db, environment="files", scope_value=str(work), risk_max="persistent", secrets=["PW"])
+    op = Op(kind="write_file", verb="edit", how="write", targets=({"kind": "path", "value": str(work / "a")},),
+            value_source="param", value_ref="body")
+    files = Env(kind="files")
+    for bound, reason in (({"body": "secret:NONE_SUCH"}, "secret_unknown"), ({"body": "secret:OTHER"},
+                                                                             "secret_not_granted")):
+        the_task = task(params={0: bound})
+        assert decide(db, op, files, the_task=the_task, secret_names=("PW", "OTHER")).reason == reason
+    assert decide(db, op, files, the_task=task(params={0: {"body": "secret:PW"}}), secret_names=("PW",)).allowed
+    assert decide(db, op, files, the_task=task(params={0: ("body",)}), secret_names=()).allowed   # names only
