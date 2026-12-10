@@ -234,3 +234,35 @@ def test_a_halt_before_a_located_step_costs_no_capture_and_no_model_call(tmp_pat
         assert (out["status"], out["result"]["action"]["reason"]) == ("cancelled", "halted")
     finally:
         db.close()
+
+
+# ---- item 4: replay-only evidence never validates a skill (finding 9) -------------------------------------------------
+
+def test_a_skill_eligible_on_replay_alone_is_not_promoted_by_the_validated_gate(tmp_path):
+    """6 replays out of 6 give a Wilson lower bound of 0.61: eligible only under an owner-lowered floor (0.60). The
+    validated gate leaves such a skill to the owner (one tried in the sandbox as well is promoted as before:
+    test_skill_lifecycle.py::test_validated_promotes_without_owner)."""
+    import copy
+    from nervous_skillkit import Clock, episodes_then_induce, world
+    from neuroscifi.nervous import config, skills, trials
+    db, path, ws = world(tmp_path)
+    clock = Clock()
+    try:
+        out, _ = episodes_then_induce(db, path, ws, clock)
+        lowered = config.NervousConfig(promotion="validated", promotion_floor=0.60, trial_variants=6)
+
+        def replayed(body):
+            skill_id = skills.propose(db, body, clock())
+            for n in range(6):
+                record.add_trial(db, skill_id, "replay", "ne_" + f"{n:032x}", True, None, {}, clock())
+            return trials.settle(db, skill_id, clock(), lowered, replay_only=True), skill_id
+        body = copy.deepcopy(record.skill(db, out["skill"])["body"])
+        body["post"] = []
+        settled, only_replayed = replayed(body)
+        assert settled["state"] == "eligible" and settled["evidence"]["replay_only"] == 1
+        assert skills.promote_validated(db, clock(), lowered) == []
+        assert record.skill(db, only_replayed)["state"] == "eligible"           # still the owner's to adopt
+        skills.promote(db, only_replayed, clock())                              # which the owner may
+        assert record.skill(db, only_replayed)["state"] == "active"
+    finally:
+        db.close()

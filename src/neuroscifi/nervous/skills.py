@@ -677,13 +677,15 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner") -> dict:
 
 def promote_validated(db, now: float, cfg=None) -> list[str]:
     """The gate (Sleep's `nervous.promote`): every eligible skill drawn wholly from `home` becomes active, only when
-    the settings' promotion policy is `validated`. Returns the ids promoted."""
+    the settings' promotion policy is `validated`, except one whose evidence is replay only (`evidence.replay_only`:
+    no sandbox trial ran; 6 replays of 6 reach an owner-lowered floor of 0.60), which waits for the owner (review 2
+    finding 9). Returns the ids promoted."""
     cfg = config.load(db).config if cfg is None else cfg
     if cfg.promotion != "validated":
         return []
     done = []
     for row in sorted(record.skills(db, state="eligible"), key=lambda r: r["created_at"]):
-        if home_only(db, row):
+        if home_only(db, row) and not (row.get("evidence") or {}).get("replay_only"):
             try:
                 promote(db, row["id"], now, by="validated")
             except Conflict:
