@@ -1,0 +1,738 @@
+"""The `cli` level: command families, terminal and files percepts (NERVOUS SPEC section 9.3, AMENDMENTS A4, D1).
+
+One provider, `CliProvider`, serves the `terminal` and `files` environments. It never decides permission (that is
+`authority.decide`); it exposes what the authority needs (typed targets, the command family, whether a writing flag
+is present) and it is safe by construction when called directly:
+
+- `run` (terminal only): argv[0] is a bare name of one family of FAMILIES (`rm` and `tee` are in none: removal is
+  `remove_path`), and `check_argv` holds: every path-like argument resolves under the environment's root by the
+  realpath rule the grant uses (`environments.within`); `find` refuses -exec, -execdir, -ok, -okdir, -delete and
+  -fprint*/-fls; `python3` refuses -c and -m and every option but a few flags, needs a script file under the root
+  as its first other argument, and runs with -I; `git` refuses -c, --exec-path, --config-env and the subcommands of
+  GIT_REFUSED, and `config --global/--system`. The argv the model composed is checked again in `perform`, and the
+  command runs only through `sandbox.run`: the root is the only host folder the child sees (read-only when the run
+  can only look: verb `discover`/`verify`, or families `inspect`/`text` without a writing flag), the network follows
+  `env.detail["network"]` (the chosen grant's bit, which the runner copies there), and the instance directory and
+  `<stem>.nervous/` (named by the context) are hidden. There is no shell. A writing flag (`sed -i`, `sort -o`, `awk`
+  with `>` in its program) only raises the label (`args["writing_flag"]`); the mount namespace is the control.
+- `read_file`, `list_dir`, `write_file`, `make_dir`, `move_path`, `remove_path` are performed in this process, not by
+  a child. A path is first held to the realpath rule (`_contained`), then reached from a file descriptor of the root,
+  one component at a time, each opened with O_NOFOLLOW: a symbolic link anywhere on the way (also one swapped in
+  between the check and the use) refuses the operation, and nothing outside the root is read or written. A write goes
+  to a new temporary file in the same folder and is renamed over the name (a link at the name is replaced, never
+  followed). Rollback notes (SPEC 6.3) are the effect's `undo`: a new file or folder `{"undo": "remove_path"}`; a file
+  written over `{"undo": "write_file", "undo_capture": <capture id>}` with the previous content kept as a sidecar
+  capture (`sidecar.write`), or `{"undo": null}` when it could not be kept; a move its inverse; a removal moves the
+  path to `<root>/.nervous-trash/<instant>/` with the inverse move as its note, unless the grant says `trash = 0`
+  (then it is removed for good and the note is `{"undo": null}`).
+- The terminal percept: entities `stdout`, `stderr` (the first 2000 characters, redacted) and `status` (the exit
+  code); stdout and stderr also as untrusted text blocks (at most TEXT_BLOCKS of 2000 characters each; the rest goes
+  to the sidecar); facts `exit_status` and `cwd`; and the files of the root as `file`/`folder` entities. The files
+  percept: facts `files` (relative path -> sha256 of the content, `dir` for a folder, `link` for a link, which is
+  never followed) and the same entities; the text of the last `read_file` as untrusted text blocks.
+- `ground` is deterministic and refuses (None) when it cannot name exactly one path or a valid argv. Values: a text
+  value becomes `value_source="text"`; the runner may resolve another source and put the text in `args["content"]`.
+
+The context (the runner's services, a dict or an object) may name `sidecar_root` and `task_id` (captures),
+`hide` (folders the sandbox covers), `secrets` (values redacted from percepts), `clock`, and `limits`
+(`sandbox.Limits`).
+"""
+
+from __future__ import annotations
+
+import base64
+import errno
+import hashlib
+import json
+import os
+import secrets as _secrets
+import shlex
+import shutil
+import stat
+import time
+
+from .. import environments, percept as pc, sidecar
+from . import Effect, Operation, Target, sandbox
+
+FAMILIES = {
+    "inspect": ("ls", "cat", "head", "tail", "wc", "stat", "file", "find", "grep", "du", "df", "date", "uname", "pwd",
+                "tree"),
+    "text": ("sort", "uniq", "cut", "tr", "sed", "awk", "diff", "cmp", "sha256sum", "jq", "column"),
+    "files": ("cp", "mv", "mkdir", "touch", "rmdir", "tar", "gzip", "gunzip", "zip", "unzip"),
+    "python": ("python3",),
+    "git": ("git",),
+    "build": ("make",),
+}
+FAMILY_OF = {name: family for family, names in FAMILIES.items() for name in names}
+LOOKING = ("inspect", "text")
+FIND_REFUSED = ("-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls")
+PYTHON_FLAGS = ("-B", "-u", "-O", "-OO", "-I", "-s", "-E", "-S", "-q", "-b", "-bb")
+GIT_REFUSED = ("push", "fetch", "pull", "clone", "remote", "submodule", "ls-remote", "send-email", "daemon",
+               "credential", "upload-pack", "receive-pack")
+GIT_VALUED = ("-C", "--git-dir", "--work-tree", "--namespace")
+TRASH = ".nervous-trash"
+TEXT_BLOCKS = 8
+READ_MAX = 2 << 20
+HASH_MAX = 64 << 20
+HASH_BUDGET = 256 << 20                   # bytes hashed per listing at most
+FILE_ENTITIES = 397                       # 400 entities with stdout, stderr and status
+FILE_OPS = ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path")
+HOW_KIND = {"read": None, "write": "write_file", "make_dir": "make_dir", "move": "move_path",
+            "remove": "remove_path", "run": "run"}
+_RDONLY = os.O_RDONLY | os.O_CLOEXEC
+_NOFOLLOW_DIR = _RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+_NOFOLLOW_FILE = _RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+
+
+class Refused(ValueError):
+    """The provider refuses an operation it was handed (a path outside the root, a link, a refused argument)."""
+
+
+def _ctx(context, name, default=None):
+    if context is None:
+        return default
+    if isinstance(context, dict):
+        return context.get(name, default)
+    return getattr(context, name, default)
+
+
+# ---- argv rules ------------------------------------------------------------------------------------------------
+
+def family(argv) -> str | None:
+    return FAMILY_OF.get(argv[0]) if argv else None
+
+
+def _path_candidates(argv) -> list[str]:
+    """Every argument that can name a file: non-option arguments, the value after `=` of an option, and the
+    attached value of a short option that looks like a path (`-o/x`, `-o../x`)."""
+    out = []
+    for arg in argv[1:]:
+        if not arg:
+            continue
+        if not arg.startswith("-") or arg == "-":
+            if arg != "-":
+                out.append(arg)
+        elif "=" in arg:
+            out.append(arg.split("=", 1)[1])
+        elif not arg.startswith("--") and len(arg) > 2 and ("/" in arg[2:] or arg[2:].startswith(".")):
+            out.append(arg[2:])
+    return [p for p in out if p]
+
+
+def path_targets(argv, root: str) -> tuple[str, ...]:
+    """The absolute paths of the path-like arguments (relative ones taken from the root), for the scope check."""
+    base = os.path.realpath(root)
+    return tuple(dict.fromkeys(os.path.normpath(p if os.path.isabs(p) else os.path.join(base, p))
+                               for p in _path_candidates(argv)))
+
+
+def writing_flag(argv) -> bool:
+    """A flag of section 6.3's closed list: it only raises the label."""
+    name, rest = argv[0], argv[1:]
+    if name == "sed":
+        return any(a == "--in-place" or a.startswith("--in-place=") or (a.startswith("-") and not a.startswith("--")
+                                                                        and "i" in a[1:]) for a in rest)
+    if name == "sort":
+        return any(a == "--output" or a.startswith("--output=") or a.startswith("-o") for a in rest)
+    if name == "awk":
+        return any(">" in a for a in rest if not a.startswith("-"))
+    return False
+
+
+def looks_only(argv, verb: str) -> bool:
+    """True when the run can only look: the workspace is bound read-only (verb discover/verify, or a looking family
+    without a writing flag)."""
+    return verb in ("discover", "verify") or (family(argv) in LOOKING and not writing_flag(argv))
+
+
+def _python_script(argv) -> int | None:
+    for i, arg in enumerate(argv[1:], 1):
+        if arg.startswith("-"):
+            if arg not in PYTHON_FLAGS:
+                return None
+            continue
+        return i
+    return None
+
+
+def check_argv(argv, root: str) -> str | None:
+    """The reason the argv is refused, or None."""
+    if not isinstance(argv, (list, tuple)) or not argv or any(not isinstance(a, str) or "\0" in a for a in argv):
+        return "the command is a list of words"
+    if "/" in argv[0] or argv[0] not in FAMILY_OF:
+        return f"{argv[0][:40]!r} is in no command family"
+    for path in _path_candidates(argv):
+        if not environments.within(root, path):
+            return f"the argument {path[:80]!r} leaves the workspace"
+    name, rest = argv[0], list(argv[1:])
+    if name == "find":
+        for arg in rest:
+            if arg in FIND_REFUSED or arg.startswith("-fprint"):
+                return f"find {arg} is refused"
+    if name == "python3":
+        index = _python_script(argv)
+        if index is None:
+            if any(a.startswith(("-c", "-m")) for a in rest):
+                return "python3 -c and -m are refused"
+            return "python3 runs a script file of the workspace, with no other option"
+        script = argv[index]
+        full = script if os.path.isabs(script) else os.path.join(os.path.realpath(root), script)
+        if not environments.within(root, full) or not os.path.isfile(full) or os.path.islink(full):
+            return "python3 runs a script file of the workspace"
+    if name == "git":
+        skip = False
+        sub = None
+        for arg in rest:
+            if skip:
+                skip = False
+                continue
+            if arg in ("-c", "--exec-path", "--config-env") or arg.startswith(("--exec-path=", "--config-env=")) \
+                    or (arg.startswith("-c") and not arg.startswith("--")):
+                return f"git {arg.split('=')[0]} is refused"
+            if arg in GIT_VALUED:
+                skip = True
+                continue
+            if not arg.startswith("-"):
+                sub = arg
+                break
+        if sub in GIT_REFUSED:
+            return f"git {sub} is refused"
+        if sub == "config" and any(a in ("--global", "--system") for a in rest):
+            return "git config --global is refused"
+    return None
+
+
+def sandbox_argv(argv) -> list[str]:
+    """The argv that runs: python3 always gets -I."""
+    argv = list(argv)
+    if argv[0] == "python3":
+        argv.insert(1, "-I")
+    return argv
+
+
+def parse_argv(value: str) -> list[str] | None:
+    """A JSON array of strings, or words split as a POSIX shell would split them (no expansion of any kind)."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.startswith("["):
+        try:
+            argv = json.loads(text)
+        except ValueError:
+            return None
+        return argv if isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv) else None
+    try:
+        argv = shlex.split(text)
+    except ValueError:
+        return None
+    return argv or None
+
+
+# ---- confined file access ----------------------------------------------------------------------------------------
+
+def _contained(root: str, path: str) -> str:
+    """The path relative to the root, after the realpath rule; Refused when it leaves the root or names the root."""
+    base = os.path.realpath(root)
+    full = path if os.path.isabs(path) else os.path.join(base, path)
+    if not environments.within(base, full):
+        raise Refused("the path leaves the workspace")
+    rel = os.path.relpath(os.path.normpath(full), base)
+    if rel == "." or rel.startswith(".."):
+        raise Refused("the path names the workspace itself or leaves it")
+    return rel
+
+
+def _parts(rel: str) -> list[str]:
+    parts = rel.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        raise Refused("a path component is empty, '.' or '..'")
+    return parts
+
+
+def _open_root(root: str) -> int:
+    return os.open(os.path.realpath(root), _RDONLY | os.O_DIRECTORY)
+
+
+def _walk_to(fd: int, parts, *, create: bool = False) -> tuple[int, list[str]]:
+    """Descends from `fd` through `parts` (each with O_NOFOLLOW); returns the last folder's fd and the folders it
+    made. The caller's fd is not closed."""
+    made = []
+    current = os.dup(fd)
+    try:
+        for part in parts:
+            try:
+                nxt = os.open(part, _NOFOLLOW_DIR, dir_fd=current)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                os.mkdir(part, 0o755, dir_fd=current)
+                made.append(part)
+                nxt = os.open(part, _NOFOLLOW_DIR, dir_fd=current)
+            os.close(current)
+            current = nxt
+    except OSError as error:
+        os.close(current)
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):  # a link or a file on the way
+            raise Refused("a link or a file lies on the way to the path") from None
+        raise
+    return current, made
+
+
+def _parent(root: str, rel: str, *, create: bool = False) -> tuple[int, str, list[str]]:
+    parts = _parts(rel)
+    top = _open_root(root)
+    try:
+        fd, made = _walk_to(top, parts[:-1], create=create)
+    finally:
+        os.close(top)
+    return fd, parts[-1], made
+
+
+def _lstat(fd: int, name: str):
+    try:
+        return os.stat(name, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+
+
+def _read_at(fd: int, name: str, limit: int) -> tuple[bytes, int]:
+    handle = os.open(name, _NOFOLLOW_FILE, dir_fd=fd)
+    try:
+        info = os.fstat(handle)
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("not a regular file")
+        chunks, size = [], 0
+        while size < limit:
+            chunk = os.read(handle, min(1 << 16, limit - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+        return b"".join(chunks), info.st_size
+    finally:
+        os.close(handle)
+
+
+def _hash_at(fd: int, name: str) -> str:
+    handle = os.open(name, _NOFOLLOW_FILE, dir_fd=fd)
+    try:
+        info = os.fstat(handle)
+        if not stat.S_ISREG(info.st_mode):
+            return "special"
+        if info.st_size > HASH_MAX:
+            return f"large:{info.st_size}"
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: os.read(handle, 1 << 16), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+    finally:
+        os.close(handle)
+
+
+def listing(root: str, limit: int = pc.MAX_FILES, budget: int = HASH_BUDGET) -> tuple[dict, bool]:
+    """relative path -> sha256 (`dir` for a folder, `link` for a link, never followed), at most `limit` entries;
+    the trash folder is left out. Walks by file descriptors (os.fwalk), so a link swapped in is never followed. Files
+    are hashed while `budget` bytes last; past it a file's entry is `unhashed:<size>:<mtime ns>`."""
+    out, cut = {}, False
+    base = os.path.realpath(root)
+    for folder, dirs, files, dfd in os.fwalk(base, follow_symlinks=False):
+        rel_dir = os.path.relpath(folder, base)
+        if rel_dir == ".":
+            dirs[:] = [d for d in dirs if d != TRASH]
+        dirs.sort()
+        for name in sorted(dirs + files):
+            if len(out) >= limit:
+                cut = True
+                dirs[:] = []
+                break
+            rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+            info = _lstat(dfd, name)
+            if info is None:
+                continue
+            if stat.S_ISLNK(info.st_mode):
+                out[rel] = "link"
+            elif stat.S_ISDIR(info.st_mode):
+                out[rel] = "dir"
+            elif info.st_size > budget:
+                out[rel] = f"unhashed:{info.st_size}:{info.st_mtime_ns}"
+            else:
+                budget -= info.st_size
+                try:
+                    out[rel] = _hash_at(dfd, name)
+                except OSError:
+                    out[rel] = "unreadable"
+        if cut:
+            break
+    return out, cut
+
+
+# ---- the provider ------------------------------------------------------------------------------------------------
+
+def _decode(data: bytes) -> str:
+    return data.decode("utf-8", errors="replace")
+
+
+class CliProvider:
+    level = "cli"
+    environments = ("terminal", "files")
+
+    def __init__(self, context=None):
+        self.context = context
+        self._roots: dict[str, str] = {}
+        self._kinds: dict[str, str] = {}
+        self._last: dict[str, dict] = {}          # env id -> {"stdout", "stderr", "status"} or {"read": (rel, text)}
+
+    # -- helpers --
+    def _secrets(self) -> tuple:
+        values = _ctx(self.context, "secrets", ()) or ()
+        return tuple(values.values()) if isinstance(values, dict) else tuple(values)
+
+    def _now(self) -> float:
+        clock = _ctx(self.context, "clock")
+        return float(clock()) if callable(clock) else time.time()
+
+    def _capture(self, kind: str, body: str) -> str | None:
+        root = _ctx(self.context, "sidecar_root")
+        if root is None:
+            return None
+        try:
+            capture_id, truncated = sidecar.write(root, _ctx(self.context, "task_id"), kind, body, self._now())
+        except (OSError, ValueError):
+            return None
+        return None if truncated else capture_id
+
+    def _hide(self, env) -> tuple:
+        hide = list(_ctx(self.context, "hide", ()) or ())
+        root = _ctx(self.context, "sidecar_root")
+        if root is not None:
+            hide.append(str(root))
+        db_path = _ctx(self.context, "db_path")
+        if db_path is not None:
+            hide += [os.path.dirname(os.path.abspath(str(db_path))), str(environments.nervous_dir(db_path))]
+        return tuple(hide)
+
+    # -- contract --
+    def available(self, env) -> str | None:
+        try:
+            if env.kind not in self.environments:
+                return f"the cli level does not serve {env.kind} environments"
+            root = env.root
+            if not root or not os.path.isabs(root) or not os.path.isdir(root) or os.path.realpath(root) == "/":
+                return "the workspace folder of this grant does not exist"
+            if env.kind == "terminal":
+                return sandbox.available()
+            return None
+        except Exception as error:                  # available never raises
+            return f"the cli level could not check this environment ({type(error).__name__})"
+
+    def perceive(self, env):
+        started = time.monotonic()
+        root = os.path.realpath(env.root)
+        self._roots[env.id], self._kinds[env.id] = root, env.kind
+        b = pc.Builder(env.kind, env.id, env.device, secrets=self._secrets())
+        last = self._last.get(env.id, {})
+        files, cut = listing(root)
+        if env.kind == "terminal":
+            for name in ("stdout", "stderr"):
+                text = last.get(name, "")
+                b.entity(name, name, name, text[:pc.MAX_VALUE] if name in last else None)
+                for i in range(min(TEXT_BLOCKS, (len(text) + pc.MAX_VALUE - 1) // pc.MAX_VALUE)):
+                    b.block(f"{name}#{i}", text[i * pc.MAX_VALUE:(i + 1) * pc.MAX_VALUE])
+            status = last.get("status")
+            b.entity("status", "status", "exit status", None if status is None else str(status))
+            if status is not None:
+                b.fact("exit_status", status)
+            b.fact("cwd", root)
+            prefix = "./"
+        else:
+            b.fact("files", files)
+            prefix = ""
+            read = last.get("read")
+            if read is not None:
+                rel, text = read
+                for i in range(min(TEXT_BLOCKS, (len(text) + pc.MAX_VALUE - 1) // pc.MAX_VALUE)):
+                    b.block(f"read:{rel}#{i}", text[i * pc.MAX_VALUE:(i + 1) * pc.MAX_VALUE])
+        for rel in sorted(files)[:FILE_ENTITIES]:
+            kind = files[rel]
+            role = "folder" if kind == "dir" else "link" if kind == "link" else "file"
+            h = b.entity(prefix + rel, role, rel, None)
+            if role == "file":
+                b.affordance(h, ["discover", "edit", "organize", "transform", "verify"], ["cli"])
+            elif role == "folder":
+                b.affordance(h, ["create", "discover", "organize"], ["cli"])
+        ms = int((time.monotonic() - started) * 1000)
+        return b.build(env_class=environments.class_of(b), at=self._now(), cost={"ms": ms, "bytes": 0, "tokens": 0},
+                       truncated=cut or len(files) > FILE_ENTITIES)
+
+    def _path_of(self, intention, target, percept, key="path") -> str | None:
+        """The one relative path an operation names: the target entity's name, else the intention's parameter."""
+        if target is not None and key == "path":
+            entity = percept.entity(target)
+            if entity is None or entity.role not in ("file", "folder") or entity.name is None:
+                return None
+            return entity.name
+        value = intention.parameters.get(key)
+        return value if isinstance(value, str) and value else None
+
+    def ground(self, intention, how, target, value, percept):
+        root = self._roots.get(percept.env_id)
+        kind_of_env = self._kinds.get(percept.env_id)
+        if root is None or how not in HOW_KIND:
+            return None
+        if how == "run":
+            if kind_of_env != "terminal":
+                return None
+            argv = parse_argv(value)
+            if argv is None or len(value) > 2000 or check_argv(argv, root) is not None:
+                return None
+            targets = (Target("argv", tuple(argv)),) + tuple(Target("path", p) for p in path_targets(argv, root))
+            args = {"argv": list(argv), "family": family(argv), "writing_flag": writing_flag(argv),
+                    "looks_only": looks_only(argv, intention.verb)}
+            return Operation("run", "cli", intention.verb, how, intention.i, targets, args, "text", value,
+                             predicates=({"p": "exit_status", "equals": 0},))
+        rel = self._path_of(intention, target, percept)
+        if rel is None:
+            return None
+        try:
+            rel = _contained(root, rel)
+        except Refused:
+            return None
+        full = os.path.join(root, rel)
+        handle = next((e.h for e in percept.entities if e.name == rel and e.role in ("file", "folder")), None)
+        kind = HOW_KIND[how]
+        if kind is None:
+            kind = "list_dir" if os.path.isdir(full) and not os.path.islink(full) else "read_file"
+        if kind_of_env == "terminal" and kind not in ("read_file", "list_dir"):
+            return None
+        targets = (Target("path", full),)
+        args = {"path": rel}
+        source, ref, predicates = "none", None, ({"p": "file_exists", "path": rel},)
+        if kind == "write_file":
+            if value is None:
+                return None
+            data = value.encode("utf-8")
+            args["bytes"] = len(data)
+            source, ref = "text", value
+            predicates = ({"p": "file_digest", "path": rel, "sha256": hashlib.sha256(data).hexdigest()},)
+        elif kind == "remove_path":
+            predicates = ({"p": "file_absent", "path": rel},)
+        elif kind == "move_path":
+            to = intention.parameters.get("to")
+            if not isinstance(to, str) or not to:
+                return None
+            try:
+                to = _contained(root, to)
+            except Refused:
+                return None
+            args["to"] = to
+            targets += (Target("path", os.path.join(root, to)),)
+            predicates = ({"p": "file_absent", "path": rel}, {"p": "file_exists", "path": to})
+        return Operation(kind, "cli", intention.verb, how, intention.i, targets, args, source, ref,
+                         target=handle, predicates=predicates, idempotent=kind in ("read_file", "list_dir"))
+
+    def perform(self, op, env, *, stop) -> Effect:
+        started = time.monotonic()
+        if stop():
+            return Effect("not_performed", None, 0)
+        try:
+            if op.level != "cli" or env.kind not in self.environments:
+                raise Refused("not a cli operation of this environment")
+            if op.kind == "run":
+                return self._run(op, env, stop, started)
+            if env.kind == "terminal" and op.kind not in ("read_file", "list_dir"):
+                raise Refused("a terminal environment only reads files; files are changed in a files environment")
+            return getattr(self, "_" + op.kind)(op, env, started)
+        except Refused as refusal:
+            return Effect("not_performed", None, self._ms(started), {"refused": str(refusal)})
+        except FileNotFoundError:
+            return Effect("error", "not_found", self._ms(started))
+        except OSError as error:
+            if error.errno == errno.ELOOP:              # O_NOFOLLOW met a link at the name itself
+                return Effect("not_performed", None, self._ms(started), {"refused": "the path is a link"})
+            return Effect("error", "crashed", self._ms(started), {"os_error": error.strerror or type(error).__name__})
+
+    @staticmethod
+    def _ms(started) -> int:
+        return int((time.monotonic() - started) * 1000)
+
+    def _run(self, op, env, stop, started) -> Effect:
+        if env.kind != "terminal":
+            raise Refused("commands run in a terminal environment")
+        argv = op.args.get("argv")
+        reason = check_argv(argv, env.root)
+        if reason is not None:
+            raise Refused(reason)
+        reason = sandbox.available()
+        if reason is not None:
+            raise Refused(reason)
+        limits = _ctx(self.context, "limits") or sandbox.Limits()
+        root = os.path.realpath(env.root)
+        try:
+            result = sandbox.run(sandbox_argv(argv), cwd=root, writable=root, network=bool(env.detail.get("network")),
+                                 limits=limits, read_only=looks_only(argv, op.verb), hide=self._hide(env), stop=stop)
+        except (ValueError, sandbox.Unavailable) as error:     # e.g. a workspace holding the instance
+            raise Refused(str(error)) from None
+        stdout, stderr = _decode(result.stdout), _decode(result.stderr)
+        self._last[env.id] = {"stdout": stdout, "stderr": stderr, "status": result.status}
+        facts = {"exit_status": result.status, "stdout_bytes": len(result.stdout), "stderr_bytes": len(result.stderr)}
+        shown = TEXT_BLOCKS * pc.MAX_VALUE
+        if len(stdout) > shown or len(stderr) > shown:
+            facts["capture"] = self._capture("terminal", json.dumps({"stdout": stdout, "stderr": stderr}))
+        if result.capped:
+            facts["output_capped"] = True
+            return Effect("error", "crashed", result.ms, facts)
+        if result.stopped:
+            return Effect("error", "detached", result.ms, facts)
+        if result.timed_out:
+            return Effect("error", "timeout", result.ms, facts)
+        if result.status != 0:
+            return Effect("error", "exit_nonzero", result.ms, facts)
+        return Effect("performed", None, result.ms, facts)
+
+    def _read_file(self, op, env, started) -> Effect:
+        rel = _contained(env.root, op.args["path"])
+        fd, name, _ = _parent(env.root, rel)
+        try:
+            data, size = _read_at(fd, name, READ_MAX)
+        finally:
+            os.close(fd)
+        text = _decode(data)
+        self._last[env.id] = {**self._last.get(env.id, {}), "read": (rel, text)}
+        facts = {"path": rel, "bytes": size, "sha256": hashlib.sha256(data).hexdigest() if size <= READ_MAX else None}
+        return Effect("performed", None, self._ms(started), facts)
+
+    def _list_dir(self, op, env, started) -> Effect:
+        rel = _contained(env.root, op.args["path"])
+        fd, name, _ = _parent(env.root, rel)
+        try:
+            inner = os.open(name, _NOFOLLOW_DIR, dir_fd=fd)
+        except OSError as error:
+            if error.errno in (errno.ELOOP, errno.ENOTDIR):
+                raise Refused("not a folder, or a link") from None
+            raise
+        finally:
+            os.close(fd)
+        try:
+            names = sorted(os.listdir(inner))
+        finally:
+            os.close(inner)
+        return Effect("performed", None, self._ms(started), {"path": rel, "entries": names[:pc.MAX_FILES]})
+
+    def _content(self, op) -> bytes:
+        if op.value_source == "text" and isinstance(op.value_ref, str):
+            return op.value_ref.encode("utf-8")
+        content = op.args.get("content")
+        if isinstance(content, str):
+            return content.encode("utf-8")
+        raise Refused("a write names its content")
+
+    def _write_file(self, op, env, started) -> Effect:
+        rel = _contained(env.root, op.args["path"])
+        data = self._content(op)
+        fd, name, made = _parent(env.root, rel, create=True)
+        try:
+            info = _lstat(fd, name)
+            if info is not None and not stat.S_ISREG(info.st_mode):
+                raise Refused("the path is a folder, a link or a special file")
+            if info is None:
+                undo = {"undo": "remove_path", "path": rel}
+            else:
+                old, size = _read_at(fd, name, sidecar.MAX_BODY)
+                capture = None
+                if size <= sidecar.MAX_BODY:
+                    capture = self._capture("overwritten", json.dumps(
+                        {"path": rel, "base64": base64.b64encode(old).decode("ascii")}))
+                undo = {"undo": "write_file", "path": rel, "undo_capture": capture} if capture else \
+                    {"undo": None, "path": rel}
+            temp = f".nsf-write-{_secrets.token_hex(8)}"
+            handle = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644,
+                             dir_fd=fd)
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(handle, view):]
+                os.fsync(handle)
+            finally:
+                os.close(handle)
+            try:
+                os.rename(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+            except OSError:
+                os.unlink(temp, dir_fd=fd)
+                raise
+        finally:
+            os.close(fd)
+        if made:                                   # the first folder made on the way goes, with what is in it
+            parents = rel.split("/")[:-1]
+            undo = {"undo": "remove_path", "path": "/".join(parents[:len(parents) - len(made) + 1])}
+        return Effect("performed", None, self._ms(started),
+                      {"path": rel, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}, undo)
+
+    def _make_dir(self, op, env, started) -> Effect:
+        rel = _contained(env.root, op.args["path"])
+        parts = _parts(rel)
+        top = _open_root(env.root)
+        try:
+            fd, made = _walk_to(top, parts, create=True)
+            os.close(fd)
+        finally:
+            os.close(top)
+        if not made:
+            return Effect("performed", None, self._ms(started), {"path": rel, "existed": True})
+        first = "/".join(parts[:len(parts) - len(made) + 1])
+        return Effect("performed", None, self._ms(started), {"path": rel}, {"undo": "remove_path", "path": first})
+
+    def _move(self, env, rel_from: str, rel_to: str) -> None:
+        src, src_name, _ = _parent(env.root, rel_from)
+        try:
+            if _lstat(src, src_name) is None:
+                raise FileNotFoundError(rel_from)
+            dst, dst_name, _ = _parent(env.root, rel_to, create=True)
+            try:
+                if _lstat(dst, dst_name) is not None:
+                    raise Refused("something already exists at the destination")
+                os.rename(src_name, dst_name, src_dir_fd=src, dst_dir_fd=dst)
+            finally:
+                os.close(dst)
+        finally:
+            os.close(src)
+
+    def _move_path(self, op, env, started) -> Effect:
+        rel = _contained(env.root, op.args["path"])
+        to = _contained(env.root, op.args["to"])
+        if to == rel or to.startswith(rel + "/"):
+            raise Refused("a path cannot move into itself")
+        self._move(env, rel, to)
+        return Effect("performed", None, self._ms(started), {"path": rel, "to": to},
+                      {"undo": "move_path", "from": to, "to": rel})
+
+    def _remove_path(self, op, env, started) -> Effect:
+        rel = _contained(env.root, op.args["path"])
+        if rel == TRASH or rel.startswith(TRASH + "/"):
+            raise Refused("the trash is not removed through an operation")
+        if env.detail.get("trash", 1) == 0:
+            fd, name, _ = _parent(env.root, rel)
+            try:
+                info = _lstat(fd, name)
+                if info is None:
+                    raise FileNotFoundError(rel)
+                if stat.S_ISDIR(info.st_mode):
+                    shutil.rmtree(name, dir_fd=fd)
+                else:
+                    os.unlink(name, dir_fd=fd)
+            finally:
+                os.close(fd)
+            return Effect("performed", None, self._ms(started), {"path": rel, "trash": False}, {"undo": None})
+        instant = f"{int(self._now() * 1000)}-{_secrets.token_hex(3)}"
+        trash_rel = f"{TRASH}/{instant}/{rel}"
+        self._move(env, rel, trash_rel)
+        return Effect("performed", None, self._ms(started), {"path": rel, "trash": trash_rel},
+                      {"undo": "move_path", "from": trash_rel, "to": rel})
+
+    def close(self) -> None:
+        self._last.clear()
+
+
+PROVIDERS = [CliProvider]
+
+__all__ = ["CliProvider", "FAMILIES", "FAMILY_OF", "PROVIDERS", "Refused", "TRASH", "check_argv", "family",
+           "listing", "looks_only", "parse_argv", "path_targets", "sandbox_argv", "writing_flag"]
