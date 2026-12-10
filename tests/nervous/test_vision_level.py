@@ -255,7 +255,7 @@ def test_describe_returns_the_models_lines(fake, tmp_path):
 
 # ---- the provider ------------------------------------------------------------------------------------------------
 def test_the_provider_is_registered_by_literal():
-    assert levels.PROVIDER_MODULES[-1] == "levels.vision"
+    assert "levels.vision" in levels.PROVIDER_MODULES                        # organs.cua follows it (N14)
     assert vision.VisionLevel in levels.providers()
     check_factory(vision.VisionLevel)
     assert vision.VisionLevel.level == "vision" and vision.VisionLevel.environments == ("web", "mobile", "desktop")

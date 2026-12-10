@@ -49,7 +49,7 @@ def intention(obj="", verb="edit", i=0, **params):
 
 def test_registered_in_the_literal_provider_list():
     assert "levels.input_wlr" in levels.PROVIDER_MODULES
-    assert {f.__name__ for f in levels.registry()[("input", "desktop")]} == {"WlrInput", "MacInput"}
+    assert {f.__name__ for f in levels.registry()[("input", "desktop")]} == {"WlrInput", "MacInput", "CuaInput"}
     check_factory(input_wlr.WlrInput)
 
 
