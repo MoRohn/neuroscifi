@@ -204,13 +204,20 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     context = loop.provider_context(services.db_path, task_id, granted, clock,
                                     lambda: bool(current) and current[0].stop_word(performing=True) is not None)
     context["decided"] = True               # O7: the checks above passed before any provider is made or asked
-    providers = loop.providers_for(env, context, factories)
+    # B2: what the vision level reads: the individual's vision endpoint (built from db), and on a phone the phone
+    # level's own screen capture (the web page's screenshot is the structure_web session's; never a desktop capture)
+    context["db"] = db
+    if env.kind == "mobile":
+        context["screencap"] = lambda e: next(p for p in providers.values() if hasattr(p, "capture")
+                                              and p.level != "vision").capture(e)
+    skipped: dict = {}
+    providers = loop.providers_for(env, context, factories, skipped)
     try:
         ceiling, ceiling_reason = _ceiling(task)
         setup = loop.Setup(db, services.db_path, task, env, providers,
                            gateway if gateway is not None else loop.gateway_for(db, services.db_path, task_id),
                            clock, services.holder, cfg, ceiling, ceiling_reason,
-                           policy if policy is not None else loop.DEFAULT_POLICY, secrets)
+                           policy if policy is not None else loop.DEFAULT_POLICY, secrets, skipped)
         current.append(loop.Loop(setup))
         result = current[0].run(resume=resume)
     finally:

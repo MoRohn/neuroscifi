@@ -308,3 +308,154 @@ def test_b3_a_phone_task_runs_through_the_loop_with_the_fixture_runner(world):
     assert [(s["level"], s["op"], s["risk"], s["verdict"]) for s in steps] == \
         [("input", "type_text", "reversible", "pass")]
     assert ["input", "text", "Ada"] in adb.log
+
+
+# ---- B9: the model's research tool never starts an action ------------------------------------------------------
+def test_b9_the_models_research_tool_queues_research_where_the_console_would_act(world, monkeypatch):
+    db, _path, tmp = world
+    from neuroscifi.inference import tools
+    from neuroscifi.webcortex import orchestrator
+    (tmp / "workspace").mkdir()
+    state.set_config(db, {"enabled": True, "kind_choice": False}, T0)
+    grant(db, environment="files", scope_value=str(tmp / "workspace"), risk_max="persistent",
+          origins=["console"])
+    asked = []
+    real = orchestrator.submit
+    monkeypatch.setattr(orchestrator, "submit", lambda *a, **k: asked.append(k) or real(*a, **k))
+    ask = "Rename notes.txt in my workspace"
+    by_model = tools._web_research({"objective": ask}, tools.Context(db, T0, origin="console"))
+    assert asked == [{"origin": "console", "nervous_offer": False}]
+    assert state.task(db, by_model["id"])["mode"] != "act"
+    assert orchestrator.submit(db, ask, T0 + 1, origin="console")["mode"] == "act"     # the same words, offered
+
+
+# ---- B2: structure -> vision -> input on a poor skin, with a fake vision endpoint ---------------------------------
+def _browser():
+    from neuroscifi.webcortex import browser
+    return browser.BrowserRenderer(None).available()
+
+
+BROWSER, BROWSER_REASON = _browser()
+ADD_NEW = {"intentions": [{"verb": "navigate", "object": "contacts", "expect": [], "parameters": {}},
+                          {"verb": "create", "object": "add a new contact", "expect": [], "parameters": {}}],
+           "goal": [{"p": "url_matches", "pattern": "*/new"}]}
+OPEN = [act(0, "go_to", None, {"origin": "127.0.0.1"})]
+
+
+def _icons_site():
+    """A family A world in the `icons` skin: its add action is an unlabelled icon link, so neither the structure nor
+    the input level can tell it apart by name."""
+    from neuroscifi.acceptance.nervous.worlds import web as family_a
+    site = family_a.generate(7, app="records", skin="icons")
+    site.start()
+    return site
+
+
+def _locating_answer(body, png):
+    """The fake model: `describe` gets two lines; `locate` gets the add icon's centre, read from the task's own
+    page (as a model would see it in the screenshot), normalised to [0, 1000] over the image sent."""
+    from neuroscifi.nervous.levels import structure_web, vision
+    prompt = " ".join(part.get("text", "") for part in body["messages"][0]["content"] if isinstance(part, dict))
+    if "Localize" not in prompt:
+        return "Contacts\nlink: add"
+    (session,) = structure_web.live_sessions()
+    box = session.run(lambda s: s.page.locator("a.btn").bounding_box(), timeout=10)
+    width, height = vision.png_size(png)
+    return json.dumps({"x": round((box["x"] + box["width"] / 2) / width * 1000),
+                       "y": round((box["y"] + box["height"] / 2) / height * 1000)})
+
+
+@pytest.mark.skipif(not BROWSER, reason=f"no browser for the web level here: {BROWSER_REASON}")
+def test_b2_a_poor_skin_step_goes_structure_then_vision_then_input(world, monkeypatch):
+    from vision_fake import VisionFake, vision_gateway
+    from neuroscifi.nervous import levels
+    from neuroscifi.nervous.levels import vision
+    from neuroscifi.nervous.policy import Policy
+    db, path, tmp = world
+    site, fake = _icons_site(), VisionFake(_locating_answer).start()
+    decided = []
+    real = authority.decide
+    monkeypatch.setattr(loop.authority, "decide", lambda *a, **k: decided.append(a[2]) or real(*a, **k))
+
+    def seeing(context=None):     # the product builds it from the individual's settings and the idle policy (db);
+        return vision.VisionLevel(dict(context, gateway=vision_gateway(fake.url, tmp)))   # here: the fake, direct
+    seeing.level, seeing.environments = vision.VisionLevel.level, vision.VisionLevel.environments
+    try:
+        grant(db, environment="web", scope_value=f"127.0.0.1:{site.server.port}", loopback=True,
+              risk_max="persistent")
+        task_id = act_task(db, "Open the contacts and add a new contact")
+        gateway = Scripted(ADD_NEW, [OPEN, [act(1, "activate", None, None, ADD_NEW["goal"])],
+                                     [call("finish", summary="opened")]])
+        factories = [f for f in levels.providers() if f.level != "vision"] + [seeing]
+        out = run(db, path, task_id, gateway, policy=Policy(routing="fixed"),     # structure first, by the prior
+                  factories=factories)
+    finally:
+        fake.stop()
+        site.stop()
+    assert out["status"] == "completed", (out["result"], events(db, task_id))
+    opened, step = record.steps(db, out["result"]["action"]["episode"])
+    assert (opened["level"], opened["op"]) == ("structure", "navigate")
+    assert (step["level"], step["op"], step["decision"], step["verdict"]) == ("input", "pointer_click", "allowed",
+                                                                              "pass")
+    located = [d for k, d in events(db, task_id) if k == "decision" and d.get("level") == "vision"]
+    assert located and "located" in located[0] and located[0]["op"] == "pointer_click"
+    clicked = [op for op in decided if op.kind == "pointer_click"]
+    assert clicked and all(op.level == "input" and op.args["located_by"] == "vision" for op in clicked)
+    assert any("Localize" in json.dumps(r["messages"][0]["content"]) for r in fake.requests)
+
+
+def _broken(body, png):
+    raise RuntimeError("the model process died")
+
+
+@pytest.mark.skipif(not BROWSER, reason=f"no browser for the web level here: {BROWSER_REASON}")
+@pytest.mark.parametrize("service", ["not configured", "fails while reading"])
+def test_b2_without_a_vision_service_the_route_is_skipped_with_its_reason(world, service):
+    from vision_fake import VisionFake, vision_gateway
+    from neuroscifi.nervous import levels
+    from neuroscifi.nervous.levels import vision
+    from neuroscifi.nervous.policy import Policy
+    db, path, tmp = world
+    site, fake = _icons_site(), VisionFake(_broken).start()
+
+    def failing(context=None):
+        return vision.VisionLevel(dict(context, gateway=vision_gateway(fake.url, tmp, max_retries=0)))
+    failing.level, failing.environments = vision.VisionLevel.level, vision.VisionLevel.environments
+    factories = None if service == "not configured" else \
+        [f for f in levels.providers() if f.level != "vision"] + [failing]
+    try:
+        grant(db, environment="web", scope_value=f"127.0.0.1:{site.server.port}", loopback=True,
+              risk_max="persistent")
+        task_id = act_task(db, "Open the contacts and add a new contact")
+        gateway = Scripted(ADD_NEW, [OPEN, [act(1, "activate", None, None)], [call("finish", summary="no")]])
+        out = run(db, path, task_id, gateway, policy=Policy(routing="fixed"), factories=factories)
+    finally:
+        fake.stop()
+        site.stop()
+    skipped = [d for k, d in events(db, task_id) if k == "decision" and d.get("level") == "vision"]
+    reason = vision.NOT_CONFIGURED if service == "not configured" else "the vision model did not read the screen"
+    assert skipped == [{"phase": "decide", "level": "vision", "skipped": reason}]
+    assert out["status"] != "completed" and out["result"]["action"]["reason"] != "environment_lost"
+    assert [s["op"] for s in record.steps(db, out["result"]["action"]["episode"])] == ["navigate"]
+
+
+def test_b2_the_runner_gives_vision_the_db_and_on_a_phone_the_phone_capture(world):
+    db, path, _tmp = world
+    from test_mobile_level import PNG, _adb
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import vision
+    seen = []
+
+    class Spy(vision.VisionLevel):
+        environments = ("mobile",)
+
+        def available(self, env):
+            seen.append(self._context)
+            return "spied"
+    grant(db, environment="mobile", scope_value="com.android.settings", risk_max="persistent")
+    task_id = act_task(db, "Open the apps list")
+    run(db, path, task_id, Scripted(NAME, [[call("finish", summary="no")]]), factories=phone_factories(_adb()) + [Spy])
+    (context,) = seen
+    assert context["db"] is not None and "gateway" not in context and "capture" not in context
+    env = Environment("mobile", "mobile:x", "home", "x", None, {"package": "com.android.settings"})
+    assert context["screencap"](env) == PNG                     # the phone level's own capture, no desktop

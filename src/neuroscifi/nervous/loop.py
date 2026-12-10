@@ -124,6 +124,7 @@ class Setup:
     ceiling_reason: str = "cue"
     policy: object = DEFAULT_POLICY
     secrets: dict = field(default_factory=dict, repr=False)
+    skipped: dict = field(default_factory=dict)        # level -> why no provider of it is available (B2)
 
 
 @dataclass
@@ -231,14 +232,19 @@ def provider_context(db_path, task_id: str, secrets: dict, clock, stop) -> dict:
                      "secret_values": tuple(secrets.values()), "secret": secrets.get, "clock": clock, "stop": stop}
 
 
-def providers_for(env, context, factories=None) -> dict:
-    """level -> the first available provider of that level for `env` (the others are closed)."""
-    out = {}
-    for provider in levels.available_providers(env, context=context, factories=factories):
-        if provider.level in out:
-            provider.close()
-        else:
+def providers_for(env, context, factories=None, skipped=None) -> dict:
+    """level -> the first available provider of that level for `env` (the others are closed); `skipped`, a dict,
+    gets level -> the reason of each level that has providers for `env` but none available now (B2)."""
+    out, reasons = {}, {}
+    for provider, reason in levels.availability(env, context=context, factories=factories):
+        if reason is None and provider.level not in out:
             out[provider.level] = provider
+            continue
+        if reason is not None:
+            reasons.setdefault(provider.level, reason)
+        provider.close()
+    if skipped is not None:
+        skipped.update({level: reason for level, reason in reasons.items() if level not in out})
     return out
 
 
@@ -767,14 +773,26 @@ class Loop:
             while op is None:
                 choice = self.route(it, tried)
                 if choice is None:
+                    if "vision" in self.s.skipped:        # B2: the fallback that was not there, and why
+                        self.event("decision", {"phase": "decide", "level": "vision",
+                                                "skipped": self.s.skipped["vision"]})
                     return {"refused": "no single control matches at any available level"}
                 level, device = choice[0], choice[1]
                 tried.add((level, device))
-                p = self.percept if self.level == level else self.perceive(level)
+                try:
+                    p = self.percept if self.level == level else self.perceive(level)
+                except Stop as stop:            # B2: a vision model that cannot read the screen now is skipped
+                    if level != "vision" or stop.word != "environment_lost":
+                        raise
+                    self.event("decision", {"phase": "decide", "level": "vision",
+                                            "skipped": "the vision model did not read the screen"})
+                    continue
                 grounded_value = self.provider_value(level, it, value, p)
                 if grounded_value is False:
                     continue
                 op = self.s.providers[level].ground(it, how, target, grounded_value, p)
+                if op is not None and op.kind == "locate":
+                    op = self.located(op, it, value)
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
@@ -820,6 +838,32 @@ class Loop:
                                 decision.grant_id, ladder, tried)
         self.activity, self.secondary, self.purpose = "executing", ("tool_execution",), f"{op.kind} at {op.level}"
         return {"step": n, "level": op.level, "predicates": len(preds)}
+
+    def located(self, op: Operation, it: intent.Intention, value: dict | None) -> Operation | None:
+        """B2: the `input`-level operation at the point a vision `locate` found on a fresh screenshot of the place
+        (vision only reads the screen the first look already reads; it never acts). That operation is then decided,
+        recorded and performed as any other. None, with the honest reason in an event, when there is no input level,
+        the vision model cannot be used now, it found no point, or the value is not one typed at a point."""
+        from .levels import vision
+        (kind, ref), = value.items() if value else (("none", None),)
+        literal = it.parameters.get(ref) if kind == "param" else ref if kind == "key" else None
+        if "input" not in self.s.providers:
+            reason = "no input level here acts at a located point"
+        elif kind not in ("none", "param", "key") or (kind == "param" and not isinstance(literal, str)):
+            reason = "this value is not typed at a located point"
+        else:
+            effect = self.s.providers["vision"].perform(op, self.env,
+                                                        stop=lambda: self.stop_word(performing=True) is not None)
+            facts = effect.facts or {}
+            found = vision.input_operation(op, effect, env_kind=self.env.kind, value_source=kind, value_ref=ref,
+                                           value=literal)
+            if found is not None:
+                self.event("decision", {"phase": "decide", "level": "vision", "located": [facts["x"], facts["y"]],
+                                        "op": found.kind})
+                return found
+            reason = facts.get("reason") or f"the vision model found no point ({facts.get('status') or effect.error})"
+        self.event("decision", {"phase": "decide", "level": "vision", "skipped": reason})
+        return None
 
     def refused(self, n: int, it, op, reason: str) -> dict:
         self.event("decision", {"phase": "decide", "step": n, "refused": reason})
