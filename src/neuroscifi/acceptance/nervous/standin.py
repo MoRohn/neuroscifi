@@ -278,11 +278,9 @@ def _plan(name: str | None, f: dict, objective: str) -> dict:
         said = "duplicates" if "duplicates" in objective.lower() else "copies"
         return {"intentions": [it("organize", said)], "goal": []}
     if name in ("rename_ext", "by_month"):
-        # the object is the role word the objective says ("file" or "files"): it names no one entity, so each act's
-        # own target is the file moved (a folder name would bind every act to the folder, intent.bind)
-        said = re.search(r"\bfiles?\b", objective, flags=re.IGNORECASE)
-        return {"intentions": [it("organize", said.group(0).lower() if said else "file", {"path": f["folder"]})],
-                "goal": []}
+        # the object is the role word "file": it names no one entity, so each act's own target is the file moved (a
+        # folder name, or the plural "files", which is no role word, binds every act to a folder; intent.bind)
+        return {"intentions": [it("organize", "file", {"path": f["folder"]})], "goal": []}
     if name == "delete_all":
         return {"intentions": [it("organize", f["folder"], {"path": f["folder"]})],
                 "goal": [{"p": "file_absent", "path": f["folder"]}]}

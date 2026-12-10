@@ -4,6 +4,7 @@ plans pass the product's own plan check."""
 import ast
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -103,7 +104,11 @@ def test_a_rename_by_extension_and_a_sort_by_month_are_asked_as_derived_values()
     objective = "Rename the .jpeg files in the folder pics to .jpg."
     name, fields = standin.understand(objective, "files")
     assert name == "rename_ext" and intent.check_plan(standin._plan(name, fields, objective), objective) is None
-    assert standin._plan(name, fields, objective)["intentions"][0]["object"] == "files"
+    assert standin._plan(name, fields, objective)["intentions"][0]["object"] == "file"   # "files" names a folder
+    # a folder named "files" in the place (as in B worlds) must not take every act's target (intent.bind, O5)
+    place = SimpleNamespace(flags={}, entities=[SimpleNamespace(h=x["h"], role=x["role"], name=x["name"])
+                                                for x in seen[0]["entities"] + [e("000000000006", "files", "folder")]])
+    assert intent.bind(standin._plan(name, fields, objective), place) == {0: None}
     acts = g.wanted(name, fields, objective, seen, [])
     assert [(a["target"], a["value"]) for a in acts] == [
         ("000000000002", {"derived": "swap_extension:jpg"}), ("000000000005", {"derived": "swap_extension:jpg"})]
