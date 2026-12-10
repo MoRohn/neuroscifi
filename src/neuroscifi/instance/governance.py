@@ -2494,9 +2494,10 @@ def _forget_research_core(db, task_id, now, marks=None, transcript=None):
     _scrub_voice_context(db, task_id)
     lines = _forget_task_transcript(db, task_id, transcript)
     _forget_emissions(db, task_id)
-    created = db.execute("SELECT created_at FROM web_tasks WHERE id=?", (task_id,)).fetchone()[0]
-    db.execute("DELETE FROM web_tasks WHERE id=?", (task_id,))
+    created, mode = db.execute("SELECT created_at, mode FROM web_tasks WHERE id=?", (task_id,)).fetchone()
+    db.execute("DELETE FROM web_tasks WHERE id=?", (task_id,))     # an action task's episodes go by trigger (30)
     _web_tombstones(db, "task", [task_id], now)
+    _forget_nervous(db, task_id, mode, now)
     effects = _web_cascade(db, claim_ids, now)
     effects["pending_closed"] = sorted(set(effects["pending_closed"]) | set(_forget_task_questions(db, task_id, now)))
     effects["questions_redacted"] = _forget_quoted(db, quoted)
@@ -2505,6 +2506,23 @@ def _forget_research_core(db, task_id, now, marks=None, transcript=None):
     effects[METRICS_FROM] = created
     urls, shas = _unreferenced(db, {u for r in sources for u in r[:3] if u}, {r[3] for r in sources if r[3]})
     return effects, {"urls": urls, "sha256": shas}
+
+
+def _forget_nervous(db, task_id, mode, now):
+    """NERVOUS AMENDMENTS E2: the nervous record's references naming the task and every orphan reference go (in the
+    forget's transaction, live and in a replayed copy); an action task's captures go from the sidecar folder (a copy
+    without one has none). The episodes, steps and orphan percept summaries went with the task row by trigger."""
+    from ..nervous import record
+    uuid_shaped = re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", task_id)
+    if record.present(db, "nervous_refs"):
+        record.invalidate_for_forget(db, now, tasks=[task_id] if uuid_shaped else [])
+    path = store.database_path(db)
+    if mode == "act" and uuid_shaped and path:
+        from ..nervous import sidecar
+        try:
+            sidecar.forget_task(sidecar.folder(path), task_id)
+        except (OSError, ValueError):       # the row is gone; a capture left behind is pruned by capture_days
+            pass
 
 
 def _forget_emissions(db, task_id):
@@ -3223,7 +3241,8 @@ def _forget_task_questions(db, task_id, now):
     """The task's own questions: its proposal, contested subjects, review aggregate, monitor findings and autonomy
     finding (its text quotes the objective). Their scope named the task, so it becomes 'web:forgotten' (R6 D11;
     deletion_log alone names a forgotten task)."""
-    scopes = [f"web:research:{task_id}", f"web:review:{task_id}", f"web:autonomy:{task_id}"]
+    scopes = [f"web:research:{task_id}", f"web:review:{task_id}", f"web:autonomy:{task_id}",
+              f"web:action:{task_id}"]                                  # an action task's question (NERVOUS E2)
     scopes += [s for (s,) in db.execute("SELECT DISTINCT scope FROM pending WHERE scope LIKE 'web:finding:%' "
                                         "AND substr(scope, -?) = ?", (len(task_id) + 1, ":" + task_id))]
     closed = _forget_pending(db, scopes, [f"web:contested:{task_id}:"], now)
@@ -3272,7 +3291,7 @@ def _knowledge_chain(db, knowledge_id):
     return sorted(chain)
 
 
-_OPEN_TASK = ("queued", "discovering", "reading", "evaluating", "synthesizing")
+_OPEN_TASK = ("queued", "discovering", "reading", "evaluating", "synthesizing", "acting")   # acting: NERVOUS E2
 
 
 def _refresh_tasks(db, chain):

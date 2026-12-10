@@ -1124,11 +1124,12 @@ INDIVIDUAL = {
     "nervous_refs": Rule(
         "cascade", "What a row of the nervous record derives from (a research task, an event, an episode, ...), as a "
         "kind and an id. A forget of research tasks deletes every reference naming them, and every reference whose "
-        "owner row is gone, in the forget's transaction; a restore carries none the live file does not hold. In "
-        "schema 29 nothing writes a reference and no table owns one (every reference is an orphan); the forget path "
-        "calls invalidate_for_forget from wave W2 on (instance/governance.py, NERVOUS lane N6).",
-        by=("nervous.record:invalidate_for_forget", "nervous.record:purge_orphans"),
-        replay=("instance.checkpoints:_replay", "nervous.record:carry"),
+        "owner row is gone, in the forget's transaction; a restore carries none the live file does not hold. "
+        "Episodes own references from schema 30 on (a forgotten action task's episodes take theirs by trigger); "
+        "the forget path calls invalidate_for_forget for every forgotten task, live and in a replayed copy.",
+        by=("nervous.record:invalidate_for_forget", "nervous.record:purge_orphans",
+            "instance.governance:_forget_nervous"),
+        replay=("instance.checkpoints:_replay", "nervous.record:carry", "instance.governance:_forget_nervous"),
         test=(_NERVOUS_FORGET + "test_a_forgotten_task_takes_the_references_naming_it",
               _NERVOUS_FORGET + "test_a_restored_copy_holds_no_orphan_reference")),
     # (migration 30; nervous/record.py writes them while an action task runs)

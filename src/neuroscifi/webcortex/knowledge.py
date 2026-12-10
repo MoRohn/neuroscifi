@@ -356,9 +356,15 @@ def open_question(db, scope, question, now) -> int:
                       (scope, question, now)).lastrowid
 
 
+# An action task's questions (scope web:action:<task id>) have their own limit (NERVOUS AMENDMENTS E3: settings
+# max_open_action_questions, nervous/intake.py) and are not counted with the research questions.
+_NOT_ACTION = "scope NOT LIKE 'web:action:%'"
+
+
 def open_web_questions(db) -> int:
-    """Open Web Cortex questions (scope web:...), across tasks."""
-    return db.execute("SELECT count(*) FROM pending WHERE resolved_at IS NULL AND scope LIKE 'web:%'").fetchone()[0]
+    """Open Web Cortex questions (scope web:...), across tasks; an action task's questions are not counted."""
+    return db.execute("SELECT count(*) FROM pending WHERE resolved_at IS NULL AND scope LIKE 'web:%' AND "
+                      f"{_NOT_ACTION}").fetchone()[0]
 
 
 def _stale_before(now, cfg) -> float | None:
@@ -380,8 +386,8 @@ def web_question_load(db, now=None, cfg=None) -> dict:
     total = open_web_questions(db)
     before = _stale_before(now, cfg)
     stale = 0 if before is None else db.execute(
-        "SELECT count(*) FROM pending WHERE resolved_at IS NULL AND scope LIKE 'web:%' AND created_at<?",
-        (before,)).fetchone()[0]
+        f"SELECT count(*) FROM pending WHERE resolved_at IS NULL AND scope LIKE 'web:%' AND {_NOT_ACTION} AND "
+        "created_at<?", (before,)).fetchone()[0]
     counted = total - stale
     return {"open": total, "stale": stale, "counted": counted, "cap": cfg.max_open_web_questions,
             "stale_after_days": state.finite(getattr(cfg, "web_question_stale_days", 0), 0.0) or 0,

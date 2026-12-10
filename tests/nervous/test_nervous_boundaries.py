@@ -15,7 +15,8 @@ FORBIDDEN = ("mcs", "learning", "acceptance", "console", "pocket", "voice", "sle
 SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex/kind_choice.py": {"intake"},
          "webcortex/scheduler.py": {"consolidate"}, "presence/aggregator.py": {"observe"},
          "self_description.py": {"observe"}, "internal_state.py": {"observe"}, "sleep/phases.py": {"consolidate"},
-         "instance/checkpoints.py": {"record", "config"}, "setup_cli.py": {"grants", "config"}}
+         "instance/checkpoints.py": {"record", "config"}, "setup_cli.py": {"grants", "config"},
+         "instance/governance.py": {"record", "sidecar"}}                     # N6: the forget (AMENDMENTS E2)
 GRANT_WRITER_IMPORTERS = {"nervous/cli.py", "setup_cli.py"}
 SETTINGS_WRITERS = {"write_row": {"nervous/cli.py", "setup_cli.py"}, "write_regulated": {"nervous/regulation.py"}}
 
@@ -233,6 +234,9 @@ def test_mcs_names_nothing_of_nervous():
 def test_inference_tools_names_no_nervous_tool():
     from neuroscifi.inference import tools
     source = (SRC / "inference" / "tools.py").read_text(encoding="utf-8")
+    # SPEC 10.5: the one mention is submit's keyword that keeps a model tool from starting an action (lane N6)
+    assert source.count("nervous_offer=False") == 1
+    source = source.replace("nervous_offer=False", "")
     assert "nervous" not in source and not nervous_reached(source, "inference/tools.py")[0]
     names = {t.name for t in tools.TOOLS}
     assert len(tools.TOOLS) == 3 and not names & {"grant", "revoke", "revoke_all", "act", "observe", "finish"}
