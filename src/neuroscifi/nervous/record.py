@@ -1,10 +1,12 @@
 """The single writer of every `nervous_*` table except `nervous_grants` (NERVOUS SPEC 2.1, 4.2, 4.7-4.9). Owns
 `new_id`, compare-and-set moves, `prune`, `held`, `carry`, `invalidate_for_forget`.
 
-This is the wave W1 part, as far as schema 29's tables go (`nervous_usage`, `nervous_refs`; `nervous_grants` is read
-here and carried through a restore, and written only by nervous/grants.py). Later waves add the episode, step,
-percept, route, skill, trial, policy, device and request writers to this module, and extend `prune`, `held`,
-`carry` and `invalidate_for_forget` to their tables.
+Wave W1 wrote schema 29's tables (`nervous_usage`, `nervous_refs`; `nervous_grants` is read here and carried through
+a restore, and written only by nervous/grants.py). Wave W2 adds the writers of schema 30's episodes, steps, percept
+summaries and routes (`put_percept`, `open_episode`/`update_episode`/`finish_episode`, `add_step`/`resolve_step`,
+`put_route`, `add_ref`): a step that performs an operation is written `performing` before the operation runs and
+resolved once, in one write (AMENDMENTS D3). Later waves add the skill, trial, policy, device and request writers,
+and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
 
 - `new_id(kind)`: an id of vocab.ID_PREFIXES, its prefix and 32 lowercase hex from `secrets.token_hex(16)`.
 - `move(...)`: a compare-and-set of one column along a transition table: a row moves only from the state its writer
@@ -247,6 +249,218 @@ def carry(live, copy) -> dict:
     return out
 
 
+# ---- wave W2: episodes, steps, percept summaries, routes (schema 30) -------------------------------------------------
+
+EPISODE_FIXED = ("id", "task_id", "origin", "device", "environment", "objective_digest", "ceiling", "ceiling_reason",
+                 "initial_digest", "started_at")
+EPISODE_CHANGING = ("env_class", "intent_class", "verbs", "reflex", "skill_id", "steps", "model_calls", "tokens",
+                    "recoveries", "seconds", "reason", "policy")
+EPISODE_COLUMNS = EPISODE_FIXED + EPISODE_CHANGING + ("final_digest", "outcome", "channel", "finished_at")
+STEP_FIXED = ("episode_id", "n", "intention", "level", "op", "target", "args", "risk", "grant_id", "decision",
+              "refusal", "predicates", "before_digest", "device", "at")
+STEP_RESOLVED = ("result", "after_digest", "verdict", "channel", "failed", "unexpected", "prediction_error",
+                 "recovery", "latency_ms", "tokens")
+STEP_COLUMNS = STEP_FIXED + STEP_RESOLVED
+ROUTE_KEY = ("env_class", "environment", "verb", "level", "device")
+ROUTE_VALUES = ("s", "f", "n", "latency_ms", "tokens", "updated_at")
+_JSON_COLUMNS = ("verbs", "intention", "args", "predicates", "failed")
+OBJECT_MAX = 200
+ARGS_MAX = 2048
+SUMMARY_MAX = 65536
+_EPISODE_OPEN = EPISODE_FIXED + ("env_class", "intent_class", "verbs", "policy")
+_SQL_EPISODE = ("INSERT INTO nervous_episodes(" + ", ".join(_EPISODE_OPEN) + ") VALUES("
+                + ", ".join("?" * len(_EPISODE_OPEN)) + ")")
+_SQL_STEP = ("INSERT INTO nervous_steps(" + ", ".join(STEP_COLUMNS) + ") VALUES("
+             + ", ".join("?" * len(STEP_COLUMNS)) + ")")
+_SQL_ROUTE = ("INSERT INTO nervous_routes(" + ", ".join(ROUTE_KEY + ROUTE_VALUES) + ") VALUES("
+              + ", ".join("?" * len(ROUTE_KEY + ROUTE_VALUES)) + ")")
+
+
+def _json(value) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def _decoded(columns, row) -> dict:
+    out = dict(zip(columns, row))
+    for key in _JSON_COLUMNS:
+        if isinstance(out.get(key), str):
+            out[key] = json.loads(out[key])
+    return out
+
+
+def put_percept(db, digest: str, environment: str, env_class: str, summary: dict, entities: int, now: float) -> None:
+    """Keep one percept summary (its digest names it: a summary is written once and only `used_at` moves on). Inside
+    the caller's transaction, which must also write the step, episode or reference that names it: a summary nothing
+    names is removed by the schema's triggers when its last reference goes."""
+    text = _json(summary)
+    if len(text.encode("utf-8")) > SUMMARY_MAX:
+        raise ValidationError(f"a percept summary is at most {SUMMARY_MAX} bytes")
+    with transaction(db):
+        if db.execute("SELECT 1 FROM nervous_percepts WHERE digest=?", (digest,)).fetchone():
+            db.execute("UPDATE nervous_percepts SET used_at=max(used_at, ?) WHERE digest=?", (now, digest))
+            return
+        db.execute("INSERT INTO nervous_percepts(digest, environment, env_class, summary, entities, created_at, "
+                   "used_at) VALUES(?,?,?,?,?,?,?)", (digest, environment, env_class, text, entities, now, now))
+
+
+def percept_summary(db, digest: str) -> dict | None:
+    row = db.execute("SELECT summary FROM nervous_percepts WHERE digest=?", (digest,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def signatures(db, environment: str) -> dict:
+    """{env_class: the affordance signature kept with its newest summary} for one environment kind (routing's
+    transfer rule, SPEC 12.3)."""
+    out = {}
+    for env_class, summary in db.execute("SELECT env_class, summary FROM nervous_percepts WHERE environment=? "
+                                         "ORDER BY used_at", (environment,)):
+        signature = json.loads(summary).get("signature")
+        if isinstance(signature, list):
+            out[env_class] = signature
+    return out
+
+
+def add_ref(db, owner_kind: str, owner_id: str, kind: str, ref: str) -> None:
+    """One reference row (written once; a second write of the same reference changes nothing)."""
+    with transaction(db):
+        if not db.execute("SELECT 1 FROM nervous_refs WHERE owner_kind=? AND owner_id=? AND kind=? AND ref=?",
+                          (owner_kind, owner_id, kind, ref)).fetchone():
+            db.execute("INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES(?,?,?,?)",
+                       (owner_kind, owner_id, kind, ref))
+
+
+def open_episode(db, row: dict) -> str:
+    """Write an episode (EPISODE_FIXED plus `env_class`, `intent_class`, `verbs` and optionally `policy`), not yet
+    finished. Returns its id. Inside the caller's transaction or one of its own."""
+    if set(_EPISODE_OPEN) - {"policy"} - set(row) or set(row) - set(_EPISODE_OPEN):
+        raise ValidationError("an episode names its fixed columns, its classes and its verbs")
+    check_id(row["id"], "episode")
+    with transaction(db):
+        db.execute(_SQL_EPISODE, tuple(_json(row[k]) if k in _JSON_COLUMNS else row.get(k) for k in _EPISODE_OPEN))
+    return row["id"]
+
+
+def update_episode(db, episode_id: str, **changes) -> None:
+    """Change the columns of EPISODE_CHANGING of an unfinished episode."""
+    if not changes or set(changes) - set(EPISODE_CHANGING):
+        raise ValidationError(f"an episode changes only {', '.join(EPISODE_CHANGING)}")
+    values = {k: (_json(v) if k in _JSON_COLUMNS else v) for k, v in changes.items()}
+    with transaction(db):
+        done = db.execute(f"UPDATE nervous_episodes SET {', '.join(f'{k}=?' for k in values)} WHERE id=? "
+                          "AND outcome IS NULL", (*values.values(), episode_id)).rowcount
+        if done != 1:
+            raise Conflict(f"episode {episode_id} is finished or absent")
+
+
+def finish_episode(db, episode_id: str, *, outcome: str, channel: str, final_digest: str | None, finished_at: float,
+                   **changes) -> None:
+    """Write the episode's outcome once (with `final_digest`, `channel` and `finished_at`), and any of
+    EPISODE_CHANGING with it."""
+    if outcome not in vocab.EPISODE_OUTCOMES or channel not in vocab.CHANNELS:
+        raise ValidationError("an outcome and a channel are vocabulary words")
+    with transaction(db):
+        if changes:
+            update_episode(db, episode_id, **changes)
+        done = db.execute("UPDATE nervous_episodes SET outcome=?, channel=?, final_digest=?, finished_at=? "
+                          "WHERE id=? AND outcome IS NULL", (outcome, channel, final_digest, finished_at,
+                                                             episode_id)).rowcount
+        if done != 1:
+            raise Conflict(f"episode {episode_id} is finished or absent")
+
+
+def episode(db, episode_id: str) -> dict | None:
+    row = db.execute(f"SELECT {', '.join(EPISODE_COLUMNS)} FROM nervous_episodes WHERE id=?",
+                     (episode_id,)).fetchone()
+    return _decoded(EPISODE_COLUMNS, row) if row else None
+
+
+def episodes(db, *, intent_class: str | None = None, environment: str | None = None, task_id: str | None = None,
+             outcome: str | None = None, limit: int = 50) -> list[dict]:
+    """Episodes, newest finished first, filtered by the given columns."""
+    where, params = [], []
+    for column, value in (("intent_class", intent_class), ("environment", environment), ("task_id", task_id),
+                          ("outcome", outcome)):
+        if value is not None:
+            where.append(f"{column}=?")
+            params.append(value)
+    sql = f"SELECT {', '.join(EPISODE_COLUMNS)} FROM nervous_episodes"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY coalesce(finished_at, started_at) DESC, rowid DESC LIMIT ?"
+    return [_decoded(EPISODE_COLUMNS, r) for r in db.execute(sql, (*params, int(limit)))]
+
+
+def _intention(value: dict, secrets=()) -> dict:
+    from . import hygiene
+    obj = value.get("object") if isinstance(value, dict) else None
+    if not isinstance(obj, str):
+        raise ValidationError("a step's intention names its object")
+    obj = hygiene.clean(obj, secrets=secrets)[0][:OBJECT_MAX]
+    return {"i": value.get("i"), "verb": value.get("verb"), "object": obj, "params": list(value.get("params") or [])}
+
+
+def add_step(db, row: dict, *, secrets=()) -> None:
+    """Write one step: STEP_FIXED plus `result` (`performing` for an allowed operation about to run, AMENDMENTS D3;
+    `not_performed` for a refusal) and, for a refusal, its resolution (`verdict` `unknown`, `channel` `none`). The
+    intention's object is redacted (`secrets`: the owner's values) and cut; `args` must already be redacted."""
+    if set(row) - set(STEP_COLUMNS) or set(STEP_FIXED) - set(row) - {"target", "grant_id", "refusal",
+                                                                        "before_digest"}:
+        raise ValidationError("a step names its fixed columns")
+    row = dict(row, intention=_intention(row["intention"], secrets))
+    if len(_json(row["args"]).encode("utf-8")) > ARGS_MAX:
+        raise ValidationError(f"a step's arguments are at most {ARGS_MAX} bytes")
+    row = {"verdict": "unknown", "channel": "none", "failed": [], "unexpected": 0, "prediction_error": 0.0,
+           "latency_ms": 0, "tokens": 0} | row
+    with transaction(db):
+        db.execute(_SQL_STEP, tuple(_json(row[k]) if k in _JSON_COLUMNS else row.get(k) for k in STEP_COLUMNS))
+
+
+def resolve_step(db, episode_id: str, n: int, **resolution) -> None:
+    """Resolve a `performing` step once, in one update (the schema refuses any change after): its `result`
+    (performed, error or not_performed) and the rest of STEP_RESOLVED. Conflict when it is not performing."""
+    if resolution.get("result") not in ("performed", "error", "not_performed") or \
+            set(resolution) - set(STEP_RESOLVED):
+        raise ValidationError("a step resolves to performed, error or not_performed with its verdict")
+    values = {k: (_json(v) if k in _JSON_COLUMNS else v) for k, v in resolution.items()}
+    with transaction(db):
+        done = db.execute(f"UPDATE nervous_steps SET {', '.join(f'{k}=?' for k in values)} WHERE episode_id=? AND n=? "
+                          "AND result='performing'", (*values.values(), episode_id, n)).rowcount
+        if done != 1:
+            raise Conflict(f"step {n} of episode {episode_id} is not performing")
+
+
+def steps(db, episode_id: str) -> list[dict]:
+    return [_decoded(STEP_COLUMNS, r) for r in db.execute(
+        f"SELECT {', '.join(STEP_COLUMNS)} FROM nervous_steps WHERE episode_id=? ORDER BY n", (episode_id,))]
+
+
+def route(db, key: tuple) -> dict | None:
+    """The route row of (env_class or '*', environment, verb, level, device), or None."""
+    row = db.execute(f"SELECT {', '.join(ROUTE_VALUES)} FROM nervous_routes WHERE "
+                     + " AND ".join(f"{k}=?" for k in ROUTE_KEY), tuple(key)).fetchone()
+    return dict(zip(ROUTE_VALUES, row)) if row else None
+
+
+def routes(db, environment: str, verb: str) -> list[dict]:
+    """Every route row of an environment kind and verb (each with its key)."""
+    columns = ROUTE_KEY + ROUTE_VALUES
+    return [dict(zip(columns, r)) for r in db.execute(
+        f"SELECT {', '.join(columns)} FROM nervous_routes WHERE environment=? AND verb=?", (environment, verb))]
+
+
+def put_route(db, key: tuple, values: dict) -> None:
+    """Write the route row of `key` with ROUTE_VALUES (insert or update; never replaced)."""
+    if len(key) != len(ROUTE_KEY) or set(values) != set(ROUTE_VALUES):
+        raise ValidationError("a route names its key and its values")
+    with transaction(db):
+        where = " AND ".join(f"{k}=?" for k in ROUTE_KEY)
+        if db.execute(f"SELECT 1 FROM nervous_routes WHERE {where}", tuple(key)).fetchone():
+            db.execute(f"UPDATE nervous_routes SET {', '.join(f'{k}=?' for k in ROUTE_VALUES)} WHERE {where}",
+                       (*(values[k] for k in ROUTE_VALUES), *key))
+        else:
+            db.execute(_SQL_ROUTE, (*key, *(values[k] for k in ROUTE_VALUES)))
+
+
 # ---- the owner's secrets (names only) --------------------------------------------------------------------------------
 
 def secrets_path(db) -> Path | None:
@@ -287,4 +501,7 @@ def secret_names(db) -> frozenset:
 
 __all__ = ["PREFIXES", "GRANT_COLUMNS", "USAGE_COLUMNS", "transaction", "new_id", "check_id", "move", "day_of",
            "present", "charge", "usage", "tasks_on", "purge_orphans", "invalidate_for_forget", "prune", "held",
-           "carry", "secrets_path", "secret_names"]
+           "carry", "secrets_path", "secret_names", "EPISODE_COLUMNS", "STEP_COLUMNS", "ROUTE_KEY", "ROUTE_VALUES",
+           "put_percept", "percept_summary", "signatures", "add_ref", "open_episode", "update_episode",
+           "finish_episode", "episode", "episodes", "add_step", "resolve_step", "steps", "route", "routes",
+           "put_route"]
