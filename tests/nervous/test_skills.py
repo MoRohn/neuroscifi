@@ -92,11 +92,12 @@ def test_only_independently_verified_home_episodes_with_nothing_flagged_or_refus
     ep = record.episode(db, clean["episode"])
     assert skills.material(db, ep) is not None
     assert skills.material(db, dict(ep, device="d" * 64)) is None                          # F2: another device
-    # a refusal in the episode: the model first asks for a removal the plan's verb does not allow
+    # a refusal in the episode: the model first asks to write the file, which the plan's verb (organize) does not
+    # allow (a removal no longer serves: without the grant's delete-for-good it goes to the trash and is allowed)
     lay_out(ws, {"index.txt": "the index\n"}, "memo.txt")
     task_id = act_task(db, "Rename memo.txt to letter.txt")
     gateway = Scripted(plan("memo.txt", "letter.txt"), [
-        lambda m: [act(0, "remove", handle(m, "memo.txt"))],
+        lambda m: [act(0, "write", handle(m, "memo.txt"), value={"text": "x"})],
         lambda m: [act(0, "move", handle(m, "memo.txt"))], [call("finish", summary="done")]])
     run(db, path, task_id, gateway, clock=clock)
     refused = record.episodes(db, task_id=task_id)[0]
