@@ -291,6 +291,34 @@ def test_learning_hypotheses_night_default_path(night):
     assert sum(r.get("n", 0) for r in out) == learning.spent(kit.db, cid)["decisions"]
 
 
+@pytest.mark.parametrize("short", [0, 1])
+def test_learning_hypotheses_night_runs_no_experiment_unless_a_search_still_fits_after_it(night, monkeypatch, short):
+    """RECURSIVE R4-B third: the experiments before the search run only when the night still holds, after their
+    most (cycle.EXPERIMENTS_MOST) and the pool lives, a search of one evaluation and its test (candidate.least);
+    `short` decisions under that, none runs and the search still does."""
+    kit, cid = night
+    left = config.load(kit.db).config.night["decisions"]        # the sets stage is the night's first to spend
+    monkeypatch.setattr(candidate, "least", lambda conn, gap, **k: left - learning.EXPERIMENTS_MOST + short)
+    _run(kit.db, cid)
+    gap = kit.db.execute("SELECT id FROM learning_gaps WHERE cause='poor_decision'").fetchone()[0]
+    kinds = [k for (k,) in kit.db.execute("SELECT kind FROM learning_experiments WHERE gap_id=? AND cycle_id IS NULL",
+                                          (gap,))]
+    assert "search" in kinds
+    assert bool({"replay", "environment", "local_rl"} & set(kinds)) is (short == 0)
+
+
+def test_learning_hypotheses_least_bounds_a_search_s_reserve_and_first_evaluation(night):
+    """candidate.least, before any set is drawn, holds what the search's test reserve and one evaluation take."""
+    kit, cid = night
+    _run(kit.db, cid)
+    gap = kit.db.execute("SELECT id FROM learning_gaps WHERE cause='poor_decision'").fetchone()[0]
+    found = candidate.search(kit.db, gap, 10 ** 6, 5, now=NIGHT + 100, slice_budget=0)       # SMALL, partial
+    st = found["state"]
+    train = [practice.environment(st["signature"], s, generic=st["generic"], horizon=st["horizon"])
+             for s in st["train"]["seeds"]]
+    assert st["reserve"] + candidate._cost(train) <= candidate.least(kit.db, gap, **SMALL)
+
+
 def test_learning_hypotheses_night_held_closes_and_later_outcomes_reopen(night, monkeypatch):
     """When the experiments find no shape better, the night closes the gap waiting for outcomes, "readings too noisy"
     held, named in the row and its odds in the gap's figures (what `show` prints, with the reason in plain words); no

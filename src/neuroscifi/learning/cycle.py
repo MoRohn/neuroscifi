@@ -118,10 +118,12 @@ SCRATCH = "learning-scratch-"
 SETTLE_BATCH = 4                # epochs detect settles in one write transaction
 SEARCH_LIMIT = 3                # nights of search on one gap without a kept candidate; then it waits for new outcomes
 INTERRUPTED_MOST = 3            # tests of one candidate interrupted from outside; then it is judged `abstained`
+# the experiments before the search: at most hypotheses.PLAN_MOST by their estimate, EXPERIMENTS_MOST at the longest
+# variants (RECURSIVE R4-A); they run only when the night still holds a search of one evaluation after them (R4-B third)
+EXPERIMENTS_MOST = 400
 # simulated decisions charged for a try of a stage that failed or crashed before its row (its work was rolled back or
-# lost, but it was computed): a sets try draws about 600 to 690 here, and the experiments before the search at most
-# hypotheses.PLAN_MOST by their estimate, 400 at the longest variants (RECURSIVE R4-A); a slice at most LEARN_SLICE
-LOST = {"detect": 0, "sets": 700 + 400, "slice": LEARN_SLICE}
+# lost, but it was computed): a sets try draws about 600 to 690 here, and the experiments; a slice at most LEARN_SLICE
+LOST = {"detect": 0, "sets": 700 + EXPERIMENTS_MOST, "slice": LEARN_SLICE}
 MATCH_MIN = 200                 # spec 20.2: the traces practice is matched on, at least (and new ones after a failed gate)
 # the fewest observations behind a figure of estimate.signature before it shapes the practice variants
 SIGNATURE_MIN = {"noise": 20, "change_rate": 50, "reference_reliability": 5}
@@ -538,7 +540,11 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
         # RECURSIVE R4-A: the experiment the gap's explanations call for before the search (none: the search as it
         # was); an explanation held ends the night's work on the gap; else the search runs, its starts the
         # explanations' shapes too (_decode)
-        planned = hypotheses.plan(late, gap, left - spent_pool, _seed(cycle_id), now, signature=sig, generic=generic)
+        # RECURSIVE R4-B third: the experiments only when the search still evaluates once after them (else none: the
+        # explanations' starts and a held explanation as before, with nothing to spend)
+        fits = left - spent_pool - EXPERIMENTS_MOST >= candidate.least(late, gap)
+        planned = hypotheses.plan(late, gap, left - spent_pool if fits else 0, _seed(cycle_id), now, signature=sig,
+                                  generic=generic)
         found = None if planned["no_change"] else candidate.search(
             late, gap, left - planned["spent"], _seed(cycle_id), signature=sig, now=now, slice_budget=0,
             generic=generic, pool=pool)
@@ -1005,6 +1011,6 @@ def unmatched_sentence(result) -> str:
             "decisions are recorded.")
 
 
-__all__ = ["BYTES_MOST", "DEFAULT_RATE", "GRACE", "INTERRUPTED_MOST", "LEARN_SLICE", "LOST", "MATCH_MIN", "N",
+__all__ = ["BYTES_MOST", "DEFAULT_RATE", "EXPERIMENTS_MOST", "GRACE", "INTERRUPTED_MOST", "LEARN_SLICE", "LOST", "MATCH_MIN", "N",
            "NOT_KEPT", "SEARCH_LIMIT", "SEARCH_SLICES", "SETTLE_BATCH", "SIGNATURE_MIN", "STAGES", "active", "plan",
            "probe", "prune", "signature", "spent", "step", "summary", "sweep", "unmatched_sentence"]

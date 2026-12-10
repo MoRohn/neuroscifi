@@ -89,8 +89,8 @@ REJECTION_OBSERVATIONS = {
     "more_variants": "its gain's lower bound was not above zero; more test variants",
     "not_local": "it changed decisions mostly outside the situations of its gap; a candidate that changes those only",
 }
-LOCAL_SHARE = 0.8               # spec 20.3: of the test's decisions where candidate and parent differ, the share that
-                                # must lie in the gap's cell
+LOCAL_SHARE = 0.8               # spec 20.3: of the test's decisions where candidate and parent differ, the share BY
+                                # WEIGHT (the reward's table; an untraced day 1) that must lie in the gap's cell
 WORDS = {"eligible": "passed its own practice test", "rejected": "did not pass its own practice test",
          "abstained": "did not pass its own practice test (the test did not complete)"}
 # ---- the night's budget, split between the search and its test (module doc) ---------------------------------------------
@@ -170,16 +170,24 @@ def _inside(record_, local) -> bool:
     return record_["stratum"] == local
 
 
-def _locality(mine, theirs, local) -> tuple:
-    """(differ, inside): the days where the candidate's and the parent's decisions differ, over paired lives of the
-    same variants, and of those the days whose decision by the candidate lies in the cell `local`."""
+def _locality(mine, theirs, local, table) -> tuple:
+    """(differ, inside, differ_weight, inside_weight): the days where the candidate's and the parent's decisions
+    differ, over paired lives of the same variants, and of those the days whose decision by the candidate lies in the
+    cell `local`; then the same two by weight, each day weighing its cell's figure of `table` (the candidate's day, as
+    the reward weighs it; an untraced day 1). Spec 20.3 judges by weight: a day in a cell the individual never visits
+    weighs 0 and cannot cost it anything."""
     differ = inside = 0
+    differ_weight = inside_weight = 0.0
     for a, b in zip(mine, theirs):
         for r, q in zip(a["records"], b["records"]):
             if r["decision"] != q["decision"]:
+                w = 1.0 if r.get("cell") is None else float(table[r["cell"]])
+                here = _inside(r, local)
                 differ += 1
-                inside += _inside(r, local)
-    return differ, inside
+                inside += here
+                differ_weight += w
+                inside_weight += w * here
+    return differ, inside, differ_weight, inside_weight
 
 
 def _merely_defers(runs) -> bool:
@@ -385,6 +393,15 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
             "label": "defer_everything" if state["deferred"] else None}
 
 
+def least(conn, gap, *, n_train=TRAIN_VARIANTS, n_test=TEST_VARIANTS, horizon=None) -> int:
+    """The most a search's test reserve and its first evaluation can take, before its sets are drawn (the bound
+    _begin's room uses: every variant at its longest): what a night must still hold after the pool lives and the
+    explanations' experiments for its search to evaluate once (RECURSIVE R4-B third)."""
+    kept = kept_sets(conn, gap, config.load(conn).config.cost_vector)
+    top = practice.MAX_HORIZON if horizon is None else horizon
+    return _test_cost({"seeds": (), "kept": kept}) + (2 * n_test + n_train) * top
+
+
 def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations, pool=None):
     if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
         raise ValueError("a search's budget is a whole number of simulated decisions from 1")
@@ -497,7 +514,8 @@ def payload(params, parent, spec) -> dict:
     """What the fresh process is handed: numbers, the cost vector's name, and each set's seeds with what shapes its
     variants. Nothing else. With a weights table (spec 20.2: a night at practice `own`) two keys more, and only then:
     "weights", the table's CELLS_N numbers, and "local", the gap's cell (local_of: a cell word of estimate.CELLS or a
-    stratum); the child then scores by the table and returns, per set, "differ" and "local" (_locality)."""
+    stratum); the child then scores by the table and returns, per set, "differ" and "local" (counts) and
+    "differ_weight" and "local_weight" (the same by weight: numbers) (_locality)."""
     sets = [spec] + list(spec.get("kept") or ())
     out = {"candidate": list(policy.check(params)), "parent": None if parent is None else list(policy.check(parent)),
            "costs": spec["costs"],
@@ -666,7 +684,7 @@ def _child(raw: str) -> dict:
                 "parent_interruptions": sum(i for _, i, *_ in theirs),
                 "decisions": sum(d for *_, d, _ in mine), "digests": [e["digest"] for e in envs]}
         if local is not None:
-            item["differ"], item["local"] = _locality(*lives, local)
+            item["differ"], item["local"], item["differ_weight"], item["local_weight"] = _locality(*lives, local, table)
         out.append(item)
     return {"sets": out}
 
@@ -705,8 +723,10 @@ def keep(result) -> dict:
     mine = sum(s["candidate_interruptions"] for s in sets) / decisions
     bound = max(sum(s["parent_interruptions"] for s in sets) / decisions, KEEP_INTERRUPTION_RATE)
     differ = sets[0].get("differ") or 0
-    if differ and sets[0]["local"] < LOCAL_SHARE * differ:      # spec 20.3: its changes lie outside its gap's cell
-        observation = "not_local"
+    by_weight = (sets[0].get("local_weight", 0.0), sets[0].get("differ_weight", 0.0))
+    if differ and (by_weight[1] <= 0 or by_weight[0] < LOCAL_SHARE * by_weight[1]):
+        observation = "not_local"               # spec 20.3: by weight, its changes lie outside its gap's cell, or
+                                                # only where the individual never is (it changes nothing it meets)
     elif mine > bound + 1e-12:
         observation = "fewer_interruptions"
     elif any(loss < -KEEP_RETENTION_TOLERANCE for loss in retention):
@@ -722,7 +742,8 @@ def keep(result) -> dict:
     word = "eligible" if observation is None else "rejected"
     return {"word": word, "words": WORDS[word], "observation": observation, "gain": gain, "gain_low": low, "n": n,
             "retention": retention, "interruptions": mine, "bound": bound,
-            "local": None if "differ" not in sets[0] else [sets[0]["local"], differ]}
+            "local": None if "differ" not in sets[0] else [sets[0]["local"], differ, round(by_weight[0], 6),
+                                                           round(by_weight[1], 6)]}
 
 
 # ---- the trial: test and keep, written ----------------------------------------------------------------------------------
@@ -787,7 +808,8 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None, 
         figures["retention"] = [round(v, 6) for v in kept["retention"]]
     if kept["interruptions"] is not None:
         figures["interruptions"] = round(kept["interruptions"], 6)
-    if kept["local"] is not None:               # spec 20.3: [differing decisions in the gap's cell, all differing]
+    if kept["local"] is not None:               # spec 20.3: [differing decisions in the gap's cell, all differing,
+                                                # the same two by weight]
         figures["local"] = list(kept["local"])
     decisions = 2 * sum(s["decisions"] for s in result["sets"])
     interrupted = result["failed"] == "stopped" or (result["failed"] == "timeout" and timeout < TEST_TIMEOUT)
@@ -849,7 +871,7 @@ def main(argv=None) -> int:
 
 __all__ = ["DEFER_EVERYTHING", "KEEP_CONFIDENCE", "KEEP_INTERRUPTION_RATE", "KEEP_MIN_GAIN", "KEEP_RETENTION_SETS",
            "KEEP_RETENTION_TOLERANCE", "REJECTION_OBSERVATIONS", "RULES_LIKE", "SEARCH_ORDER", "WORDS", "keep",
-           "kept_sets", "payload", "search", "t_quantile", "test", "test_set", "trial"]
+           "kept_sets", "least", "payload", "search", "t_quantile", "test", "test_set", "trial"]
 
 if __name__ == "__main__":
     os.umask(0o077)

@@ -352,12 +352,54 @@ def test_learning_matched_defer_everything_is_refused_as_not_local():
     out = candidate._child(json.dumps(candidate.payload(candidate.DEFER_EVERYTHING, None, spec)))
     first = out["sets"][0]
     assert first["differ"] > 0 and first["local"] < candidate.LOCAL_SHARE * first["differ"]
+    assert first["local_weight"] < candidate.LOCAL_SHARE * first["differ_weight"]       # by weight too
     kept = candidate.keep(out | {"failed": None})
     assert kept["word"] == "rejected" and kept["observation"] == "not_local"
-    assert kept["local"] == [first["local"], first["differ"]]
-    # the same counts with every difference inside the cell are not refused on locality
-    inside = dict(first, local=first["differ"])
+    assert kept["local"] == [first["local"], first["differ"], round(first["local_weight"], 6),
+                             round(first["differ_weight"], 6)]
+    # the same with every difference inside the cell is not refused on locality
+    inside = dict(first, local=first["differ"], local_weight=first["differ_weight"])
     assert candidate.keep({"sets": [inside], "failed": None})["observation"] != "not_local"
+
+
+def _differing(cells_inside, table):
+    """Paired lives (candidate, parent) whose decisions differ on every day: `cells_inside` [(cell or None, inside the
+    gap's stratum d.camera)], one day each."""
+    mine = [{"decision": "act", "cell": c, "x": None if c is None else [0.0] * features.SIZE,
+             "stratum": "d.camera" if here else "b.mechanism"} for c, here in cells_inside]
+    theirs = [dict(r, decision="defer") for r in mine]
+    return candidate._locality([{"records": mine}], [{"records": theirs}], "d.camera", table)
+
+
+def _judged(differ, inside, differ_weight, inside_weight):
+    one = {"candidate": [0.5] * 12, "parent": [0.0] * 12, "candidate_interruptions": 0, "parent_interruptions": 0,
+           "decisions": 120, "digests": [], "differ": differ, "local": inside, "differ_weight": differ_weight,
+           "local_weight": inside_weight}
+    return candidate.keep({"sets": [one], "failed": None})
+
+
+def test_learning_matched_locality_counts_by_weight():
+    """Spec 20.3 by weight (RECURSIVE R4-B third): the share of the differing decisions' weight inside the gap's cell;
+    a day weighs its cell's figure of the reward's table, an untraced day 1; nothing the individual would meet
+    (every differing decision in a cell of weight 0) is refused."""
+    # the candidate refused on 2026-12-10 (individual B, old generator, night 1: gain 0.354, lower bound 0.017): its
+    # 267 differing decisions by cell, 36 inside d.camera, and that night's table (individual's share over
+    # practice's, clipped at 5, practice shares to 3 decimals)
+    table = [0.0, 0.213 / 0.477, 0.0, 5.0, 0.0, 0.006 / 0.102, 0.0, 0.053 / 0.017]
+    days = ([(0, False)] * 182 + [(4, False)] * 30 + [(1, False)] * 9 + [(5, False)] * 5 + [(None, False)] * 5
+            + [(1, True)] * 11 + [(7, True)] * 12 + [(3, True)] * 9 + [(5, True)] * 4)
+    differ, inside, differ_weight, inside_weight = _differing(days, table)
+    assert (differ, inside) == (267, 36) and inside < candidate.LOCAL_SHARE * differ        # refused by count
+    assert inside_weight == pytest.approx(11 * table[1] + 12 * table[7] + 9 * 5.0 + 4 * table[5])
+    assert differ_weight == pytest.approx(inside_weight + 9 * table[1] + 5 * table[5] + 5 * 1.0)
+    assert inside_weight / differ_weight > candidate.LOCAL_SHARE                            # by weight about 0.9
+    kept = _judged(differ, inside, differ_weight, inside_weight)
+    assert kept["observation"] is None and kept["word"] == "eligible"
+    # every differing decision where the individual never is: refused, even all inside the gap's stratum
+    nowhere = _differing([(0, True)] * 20 + [(4, False)] * 10, table)
+    assert nowhere[2] == 0.0 and _judged(*nowhere)["observation"] == "not_local"
+    # an untraced day weighs 1
+    assert _differing([(None, False)], table)[2:] == (1.0, 0.0)
 
 
 def test_learning_matched_child_scores_by_the_table():
