@@ -31,6 +31,11 @@ MECHANISM_CORROBORATION = 0.5) are the two conditions spec 18 puts on an act's `
 horizon, and the probability with which reference readings after the act must say the mechanism differs from what the
 act held (0 turns that condition off; the harness measures with and without it). `wrong_min_readings` is a whole number
 from 1 to WRONG_MIN_READINGS_MOST, `mechanism_corroboration` a number from 0 to 1 (RECURSIVE R2-C).
+`evidence_k` and `evidence_margin` (optional the same way, defaults EVIDENCE_K = 5 and EVIDENCE_MARGIN = 0.03) are the
+gap rule's second branch (spec 19.4, learning/estimate.py's evidence_triggered): a cell of a stratum opens a gap with at
+least `evidence_k` suspect scopes in it and the lower end of the interval of its suspect share less the rest's above
+`evidence_margin` (0.03: spec 19.11 chose it on the null). `evidence_k` is a whole number from 0 to EVIDENCE_K_MOST, 0
+turning the branch off; `evidence_margin` a number from 0 to EVIDENCE_MARGIN_MOST (RECURSIVE R2-D).
 `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's world
 prices its actions. V3 is read as -2 for a confident wrong act and -1 for any other wrong act (spec 16.1 names
 only the confident one; the evaluator reads it the same way). `night` is the budget of one night's learning step (spec
@@ -63,6 +68,10 @@ GAP_TOLERANCE = 0.10        # default (registered): the lower end of the error s
 WRONG_MIN_READINGS = 3      # default (spec 18.1 iii): readings of a scope from a change's start to an act's horizon
 WRONG_MIN_READINGS_MOST = 1_000_000
 MECHANISM_CORROBORATION = 0.5   # default (spec 18.2): P(mechanism differs) from reference readings after the act
+EVIDENCE_K = 5              # default (spec 19.4): suspect scopes a cell needs before an evidence gap opens; 0: off
+EVIDENCE_K_MOST = 1_000_000
+EVIDENCE_MARGIN = 0.03      # default (spec 19.11): the lower end of the difference of suspect shares must lie above it
+EVIDENCE_MARGIN_MOST = 0.5
 # The costs of a decision's outcome (spec 15.2 and 16.1): a right act (every scored scope right) earns `right_act`; a
 # wrong one costs the penalty of its most confident wrong scope, `wrong_confident` when the probability held for the
 # mapping it acted on was at least `confident_at`, `wrong` otherwise; a reference request, a question and a defer
@@ -88,7 +97,7 @@ MAX_BY = 64
 MAX_SET_AT = 2.0**40   # seconds: a saved time beyond about the year 36 000 is damage
 FIELDS = ("version", "mode", "adapter", "cost_vector", "night", "caps")
 OPTIONAL = ("settle_sources", "final_after_days", "gap_k", "gap_tolerance", "wrong_min_readings",
-            "mechanism_corroboration")      # may be absent from a row: absent reads as the default
+            "mechanism_corroboration", "evidence_k", "evidence_margin")   # absent from a row: read as the default
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's message; Loaded.problem).
 ERRORS = (
@@ -105,6 +114,8 @@ ERRORS = (
     "bad_gap_tolerance",    # not a number strictly between 0 and 1
     "bad_wrong_min_readings",       # not a whole number from 1 to WRONG_MIN_READINGS_MOST
     "bad_mechanism_corroboration",  # not a number from 0 to 1
+    "bad_evidence_k",   # not a whole number from 0 to EVIDENCE_K_MOST
+    "bad_evidence_margin",  # not a number from 0 to EVIDENCE_MARGIN_MOST
     "bad_night",        # not an object of NIGHT's fields, each a whole number from 1 to its largest value
     "bad_caps",         # not an object of CAPS' fields, each a whole number from 1 to its largest value
     "bad_record",       # set_by or set_at missing one of the pair, or not a short text and a time from 0 to MAX_SET_AT
@@ -141,6 +152,8 @@ class LearningConfig:
     gap_tolerance: float = GAP_TOLERANCE
     wrong_min_readings: int = WRONG_MIN_READINGS
     mechanism_corroboration: float = MECHANISM_CORROBORATION
+    evidence_k: int = EVIDENCE_K
+    evidence_margin: float = EVIDENCE_MARGIN
     night: MappingProxyType = field(default_factory=lambda: _defaults(NIGHT))
     caps: MappingProxyType = field(default_factory=lambda: _defaults(CAPS))
     version: int = VERSION
@@ -170,6 +183,12 @@ class LearningConfig:
         if not store.sound_number(self.mechanism_corroboration, 0, 1):
             raise ValidationError("bad_mechanism_corroboration")
         object.__setattr__(self, "mechanism_corroboration", float(self.mechanism_corroboration))
+        if isinstance(self.evidence_k, bool) or not isinstance(self.evidence_k, int) \
+                or not 0 <= self.evidence_k <= EVIDENCE_K_MOST:
+            raise ValidationError("bad_evidence_k")
+        if not store.sound_number(self.evidence_margin, 0, EVIDENCE_MARGIN_MOST):
+            raise ValidationError("bad_evidence_margin")
+        object.__setattr__(self, "evidence_margin", float(self.evidence_margin))
         object.__setattr__(self, "night", _bounded(self.night, NIGHT, "bad_night"))
         object.__setattr__(self, "caps", _bounded(self.caps, CAPS, "bad_caps"))
 
@@ -210,6 +229,10 @@ def dump(cfg: LearningConfig, *, by: str | None = None, at: float | None = None)
         row["wrong_min_readings"] = cfg.wrong_min_readings
     if cfg.mechanism_corroboration != MECHANISM_CORROBORATION:
         row["mechanism_corroboration"] = cfg.mechanism_corroboration
+    if cfg.evidence_k != EVIDENCE_K:
+        row["evidence_k"] = cfg.evidence_k
+    if cfg.evidence_margin != EVIDENCE_MARGIN:
+        row["evidence_margin"] = cfg.evidence_margin
     if by is not None or at is not None:
         _check_record(by, at)
         row |= {"set_by": by, "set_at": float(at)}
@@ -266,6 +289,8 @@ def _read(raw: dict) -> Loaded:
                          gap_k=raw.get("gap_k", GAP_K), gap_tolerance=raw.get("gap_tolerance", GAP_TOLERANCE),
                          wrong_min_readings=raw.get("wrong_min_readings", WRONG_MIN_READINGS),
                          mechanism_corroboration=raw.get("mechanism_corroboration", MECHANISM_CORROBORATION),
+                         evidence_k=raw.get("evidence_k", EVIDENCE_K),
+                         evidence_margin=raw.get("evidence_margin", EVIDENCE_MARGIN),
                          night=raw["night"],
                          caps=raw["caps"], version=version)
     if "set_by" in raw:

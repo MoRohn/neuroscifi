@@ -65,10 +65,12 @@ HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_
 VERIFIERS = ("verify-v1",)
 JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired", "not_corroborated",
               "awaiting_references")
+LABELS = ("suspect", "unsuspected")
 EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
 NEXT_WORDS = ("replay", "environment", "search", "local_rl", "teach", "test", "wait_for_outcomes")
 GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
-               "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen")
+               "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen",
+               "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
 _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "seed", "variants", "control", "arm",
               "prediction", "horizon", "worlds", "noise", "change_rate", "reference", "reference_reliability",
               "factor", "onset", "cost_vector", "gain", "gain_low", "gain_high", "utility", "settled", "wrong",
@@ -317,6 +319,22 @@ def judge_scope(db, trace_id, scope_digest, change_id, judgement):
         if db.execute("UPDATE learning_trace_scopes SET judged_change=?, judgement=? WHERE trace_id=? AND "
                       "scope_digest=?", (change_id, judgement, trace_id, scope_digest)).rowcount != 1:
             raise NotFound(f"no scope {scope_digest} of trace {trace_id}")
+
+
+def label_scope(db, trace_id, scope_digest, label, at):
+    """Label a camera's or a partner's act scope from its own later readings (spec 19.2, learning/trace.py): `label`
+    a word of LABELS, `at` when. Written once, never on the mechanism (Conflict otherwise; the schema refuses it too);
+    it never reads or writes the scope's outcome, judgement or finality."""
+    _word(label, LABELS, "a label")
+    with _tx(db):
+        row = db.execute("SELECT scope_kind, label FROM learning_trace_scopes WHERE trace_id=? AND scope_digest=?",
+                         (trace_id, scope_digest)).fetchone()
+        if row is None:
+            raise NotFound(f"no scope {scope_digest} of trace {trace_id}")
+        if row[0] == "mechanism" or row[1] is not None:
+            raise Conflict(f"scope {scope_digest} of trace {trace_id} takes no label now")
+        db.execute("UPDATE learning_trace_scopes SET label=?, labelled_at=? WHERE trace_id=? AND scope_digest=?",
+                   (label, _time(at, "at"), trace_id, scope_digest))
 
 
 # ---- gaps and their references ----------------------------------------------------------------------------------------

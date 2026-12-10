@@ -460,7 +460,8 @@ def test_settlement_and_its_recomputes_leave_the_evidence_and_changes_as_they_we
     assert snapshot(db) == before
     assert out == {"by_reference": [{"trace": tid, "scope_digest": seam.digester(db)(E), "outcome": "wrong",
                                      "references": 6}],
-                   "refused": dict.fromkeys(trace.REFUSALS, 0) | {"held_new_relation": 1}}
+                   "refused": dict.fromkeys(trace.REFUSALS, 0) | {"held_new_relation": 1},
+                   "labelled": {"suspect": 0, "unsuspected": 0}}
     assert scopes(db, tid) == {"mechanism": ("wrong", "reference"), "camera:cam-a": (None, None)}
     assert db.execute("SELECT outcome FROM learning_traces WHERE id=?", (request,)).fetchone()[0] in \
         ("informative", "uninformative")

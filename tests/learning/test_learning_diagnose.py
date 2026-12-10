@@ -440,7 +440,7 @@ def test_a_cause_that_proposes_no_change_sets_the_gap_s_next_step_with_its_figur
     assert (stored, status, next_word) == (cause, "no_change", "wait_for_outcomes")
     values = json.loads(next_values)
     assert values == [float(done["figures"][name]) for name in diagnose.FIGURES]
-    assert values[0] == 3 and values[-1] == diagnose.REOPEN[cause]
+    assert values[0] == 3 and values[diagnose.FIGURES.index("reopen")] == diagnose.REOPEN[cause]
     refs = kit.refs(gid)
     assert ("changepoint", "1") in refs
     if plant == "tool":

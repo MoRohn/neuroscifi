@@ -289,6 +289,15 @@ BAD = [
     ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,
                                            "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
                                            "held": 2}),
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,   # spec 19.2: none
+                                           "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
+                                           "held": 1, "label": "suspect", "labelled_at": T0}),
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16, "scope_kind": "word",
+                                           "root_digest": "d" * 16, "stratum": "d.word", "probability": 0.5,
+                                           "held": 1, "label": "suspect"}),                   # with no time
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16, "scope_kind": "word",
+                                           "root_digest": "d" * 16, "stratum": "d.word", "probability": 0.5,
+                                           "held": 1, "label": "wrong", "labelled_at": T0}),  # not a label
     ("learning_gaps", lambda ids: _gap_row(cause="bad_luck")),
     ("learning_gaps", lambda ids: _gap_row(status="done")),
     ("learning_gaps", lambda ids: _gap_row(origin="harness")),
@@ -478,6 +487,8 @@ def test_the_closed_word_lists_of_the_schema_and_of_record_py_agree():
     assert record.VERIFIERS == schema.LEARNING_VERIFIERS
     assert record.NEXT_WORDS == schema.LEARNING_NEXT_WORDS
     assert record.GAP_FIGURES == schema.LEARNING_GAP_FIGURES
+    assert record.LABELS == schema.LEARNING_LABELS
+    assert {"change_building", "few_readings"} <= set(schema.LEARNING_CAUSES)
     assert record.EXECUTIONS == schema.LEARNING_EXECUTIONS
     assert record.JSON_WORDS == frozenset(schema.LEARNING_JSON_WORDS)
     assert set(schema.LEARNING_STRATA) <= {f"{r}.{k}" for r in schema.LEARNING_REGIONS

@@ -1033,11 +1033,16 @@ LEARNING_SCOPE_OUTCOMES = ("wrong", "unrefuted")
 # scope that met 18.1 and waits for the reference readings of 18.2 (it becomes `wrong` or `not_corroborated`).
 LEARNING_JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired",
                        "not_corroborated", "awaiting_references")
+# A camera's or a partner's act scope, labelled from its own later readings (spec 19.2, learning/trace.py): for
+# discovery only, never an outcome, a source or a reward; written once, never on the mechanism (RECURSIVE R2-D).
+LEARNING_LABELS = ("suspect", "unsuspected")
 LEARNING_SOURCES = {"confirmed": ("owner",), "rejected": ("owner",), "void": ("owner", "window"),
                     "informative": ("reference",), "uninformative": ("reference",), "unanswered": ("window",),
                     "wrong": ("owner", "reference"), "unrefuted": ("window", "reference")}
 LEARNING_CAUSES = ("missing_information", "mistaken_belief", "retrieval_failure", "poor_decision", "tool_failure",
-                   "environment_change", "unreliable_evaluation", "undetermined")
+                   "environment_change", "unreliable_evaluation", "undetermined",
+                   # spec 19.6: the cell of an evidence gap is its cause (learning/diagnose.py's second branch)
+                   "change_building", "few_readings")
 LEARNING_GAP_STATUSES = ("open", "investigating", "candidate", "eligible", "adopted", "no_change", "closed",
                          "invalidated")
 LEARNING_GAP_SETTLED = ("no_change", "closed", "invalidated")     # a gap in one of these protects no trace from pruning
@@ -1061,7 +1066,10 @@ LEARNING_NEXT_WORDS = (*LEARNING_EXPERIMENT_KINDS, "wait_for_outcomes")   # a ga
 # A gap's figures, the closed keys of what decided its cause (learning/diagnose.py): stored as the gap's next values,
 # a list of numbers in this order (the column holds a list of numbers only), so that each position names one key.
 LEARNING_GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
-                        "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen")
+                        "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen",
+                        # spec 19.4: an evidence gap's labelled and suspect scopes in its cell and in the rest of its
+                        # stratum, and the lower end of the difference of the two suspect shares (0 for an owner gap)
+                        "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
 # A hypothesis's label, from the fixed table per cause (spec section 6)
 LEARNING_HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long",
                               "readings_too_noisy", "reference_unreliable", "outcome_source_unreliable",
@@ -1369,6 +1377,13 @@ _TRIGGERS_28 = {
       BEGIN SELECT RAISE(ABORT,'an outcome is settled once; only unrefuted may become wrong, before it is final');
       END""",
     "learning_trace_scopes_final_once": _lonce("learning_trace_scopes", ("final_at",), "when an outcome is final"),
+    # The label from the scope's own later readings (spec 19.2) and its time are written together, once, never on the
+    # mechanism, and never changed or cleared (a forget of the camera or partner takes the row with them).
+    "learning_trace_scopes_labelled_once": """CREATE TRIGGER IF NOT EXISTS learning_trace_scopes_labelled_once BEFORE
+      UPDATE OF label, labelled_at ON learning_trace_scopes WHEN (OLD.label IS NOT NULL AND (NEW.label IS NOT OLD.label
+        OR NEW.labelled_at IS NOT OLD.labelled_at)) OR ((NEW.label IS NULL) != (NEW.labelled_at IS NULL))
+        OR (NEW.label IS NOT NULL AND NEW.scope_kind = 'mechanism')
+      BEGIN SELECT RAISE(ABORT,'a scope''s label is written once, with its time, and never on the mechanism'); END""",
     "learning_trace_scopes_name_what_is_held": _lheld(
         "learning_trace_scopes", "NOT EXISTS (SELECT 1 FROM learning_traces WHERE id = NEW.trace_id) OR "
         "(NEW.judged_change IS NOT NULL AND NOT EXISTS (SELECT 1 FROM changepoints WHERE id = NEW.judged_change))",
@@ -1584,6 +1599,9 @@ _LEARNING_INDEXES = (
     "CREATE INDEX IF NOT EXISTS learning_trace_scopes_root ON learning_trace_scopes(root_digest) "
     "WHERE root_digest IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS learning_trace_scopes_scope ON learning_trace_scopes(scope_digest)",
+    # the scopes the label pass of learning/trace.py settle() still has to look at (spec 19.2)
+    "CREATE INDEX IF NOT EXISTS learning_trace_scopes_unlabelled ON learning_trace_scopes(trace_id) "
+    "WHERE label IS NULL AND scope_kind != 'mechanism'",
     "CREATE UNIQUE INDEX IF NOT EXISTS learning_gaps_one_per_cause ON learning_gaps(capability, stratum, cause) "
     f"WHERE status NOT IN ({_words(LEARNING_GAP_SETTLED)})",
     "CREATE INDEX IF NOT EXISTS learning_gaps_root ON learning_gaps(root_digest) WHERE root_digest IS NOT NULL",
@@ -1669,7 +1687,11 @@ _MIGRATION_28 = """
       final_at REAL CHECK(""" + _instant("final_at", null=True) + """),
       judged_change INTEGER CHECK(judged_change IS NULL OR (typeof(judged_change) = 'integer' AND judged_change >= 1)),
       judgement TEXT CHECK(""" + _lcheck_words("judgement", LEARNING_JUDGEMENTS, null=True) + """),
+      label TEXT CHECK(""" + _lcheck_words("label", LEARNING_LABELS, null=True) + """),
+      labelled_at REAL CHECK(""" + _instant("labelled_at", null=True) + """),
       CHECK(judgement IS NULL OR judged_change IS NOT NULL),
+      CHECK((label IS NULL) = (labelled_at IS NULL)),
+      CHECK(label IS NULL OR scope_kind != 'mechanism'),
       CHECK((scope_kind = 'mechanism') = (root_digest IS NULL)),
       CHECK((outcome IS NULL) = (outcome_source IS NULL) AND (outcome IS NULL) = (settled_at IS NULL)),
       CHECK(final_at IS NULL OR outcome IS NOT NULL),

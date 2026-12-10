@@ -859,6 +859,12 @@ def summary(db, cycle_id) -> dict:
                                              for k in config.NIGHT) + ".",
         f"Next question: {NEXT_WORDS.get(word, NEXT_WORDS[None])}.",
     ]
+    from . import diagnose
+
+    for (cause,) in db.execute("SELECT DISTINCT cause FROM learning_gaps WHERE opened_at>=? AND (? IS NULL OR "
+                               "opened_at<=?) ORDER BY cause", (opened_at, closed_at, closed_at)):
+        if diagnose.evidence_sentence(cause):      # a gap from the scopes' own later readings (spec 19.3)
+            lines.append(diagnose.evidence_sentence(cause))
     return {"kept": True, "gaps_opened": opened, "experiments": experiments, "passed": passed, "not_passed": failed,
             "spent": used, "budget": budget, "next": word, "lines": lines}
 

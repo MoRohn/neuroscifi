@@ -18,7 +18,9 @@
 
 Every line states a record: "adopted by you", "rolled back", "kept", "not kept". Nothing here says that Neuro got
 better at anything; the figures are counts, and an error share from traces is a lower bound (an act nobody refutes
-is counted as unrefuted).
+is counted as unrefuted). A gap opened from the scopes' own later readings (spec 19.3) is shown with
+diagnose.evidence_sentence, which calls nothing wrong and nothing an error; status counts those labels apart, as
+"did not fit; not an error count".
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ import time
 
 from ..instance import store
 from ..instance.errors import InstanceError
-from . import config, record
+from . import config, diagnose, estimate, record
 from . import rule as seam
 
 BY = "owner:cli"
@@ -64,7 +66,9 @@ def status(db) -> dict:
                                      "GROUP BY 1"),
            "gaps": _by(db, "SELECT status, count(*) FROM learning_gaps GROUP BY status"),
            "candidates": _by(db, "SELECT state, count(*) FROM learning_candidates GROUP BY state"),
-           "uses": _count(db, "SELECT count(*) FROM learning_uses")}
+           "uses": _count(db, "SELECT count(*) FROM learning_uses"),
+           "labels": _by(db, "SELECT label, count(*) FROM learning_trace_scopes WHERE label IS NOT NULL "
+                             "GROUP BY label")}
     lines = [f"Learning is {cfg.mode}" + (f" (the saved setting could not be read: {loaded.problem})"
                                           if loaded.problem else "") + "."]
     lines.append(f"Outcomes of acts are settled by: {cfg.settle_sources}. Costs in force: {cfg.cost_vector}.")
@@ -83,6 +87,10 @@ def status(db) -> dict:
     if out["outcomes"]:
         lines.append("Questions and requests: " + ", ".join(f"{n} {word}" for word, n in sorted(out["outcomes"].items()))
                      + ".")
+    labelled = sum(out["labels"].values())
+    if labelled:
+        lines.append(f"Later readings: {labelled} act scope{'s' if labelled != 1 else ''} labelled, "
+                     f"{out['labels'].get('suspect', 0)} {estimate.LATER_READINGS_READ}.")
     lines.append("Gaps: " + (", ".join(f"{n} {word}" for word, n in sorted(out["gaps"].items())) or "none") + ".")
     lines.append("Candidates: " + (", ".join(f"{n} {word}" for word, n in sorted(out["candidates"].items()))
                                    or "none") + f". Decisions a candidate changed: {out['uses']}.")
@@ -98,8 +106,13 @@ def _cmd_gaps(db, args, now):
     rows = db.execute("SELECT id, stratum, cause, status, origin, opened_at FROM learning_gaps "
                       "ORDER BY opened_at DESC, id LIMIT ?", (args.limit,)).fetchall()
     out = [dict(zip(("id", "stratum", "cause", "status", "origin", "opened_at"), r)) for r in rows]
-    lines = [f"{g['id']}  {g['stratum']}  {g['cause']}  {g['status']}" + ("  (planted)" if g["origin"] == "planted"
-                                                                         else "") for g in out] or ["No gap is open."]
+    lines = []
+    for g in out:
+        lines.append(f"{g['id']}  {g['stratum']}  {g['cause']}  {g['status']}"
+                     + ("  (planted)" if g["origin"] == "planted" else ""))
+        if diagnose.evidence_sentence(g["cause"]):
+            lines.append("  " + diagnose.evidence_sentence(g["cause"]))
+    lines = lines or ["No gap is open."]
     return {"gaps": out}, lines
 
 
@@ -126,6 +139,8 @@ def _cmd_show(db, args, now):
                                              "ORDER BY scope_digest", (args.id,))]
         use = db.execute("SELECT rules_action FROM learning_uses WHERE trace_id=?", (args.id,)).fetchone()
         out["rules_action"] = use[0] if use else out["action"]
+    if what == "gap" and diagnose.evidence_sentence(out["cause"]):
+        out["says"] = diagnose.evidence_sentence(out["cause"])
     lines = [f"{what} {args.id}"] + [f"  {k}: {json.dumps(v, sort_keys=True)}" for k, v in out.items() if k != "id"]
     return out, lines
 

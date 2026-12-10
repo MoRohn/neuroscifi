@@ -1044,14 +1044,19 @@ INDIVIDUAL = {
         "with it; a forget of the trace takes its rows. A single reading forgotten while its "
         "root is still held does not reach a scope, as it does not reach a decision. A scope may name the owner's "
         "confirmed change it was judged against (judged_change, an id, with a fixed word: learning/trace.py, spec "
-        "18); a forget of that change clears both, by trigger, live and in a restored copy.",
+        "18); a forget of that change clears both, by trigger, live and in a restored copy. A camera's or partner's "
+        "scope may hold a label from its own later readings (label, a fixed word, and labelled_at, a time: "
+        "learning/trace.py, spec 19.2); it goes with its row when the camera or partner is forgotten, and the gap "
+        "its suspect traces support is invalidated with it.",
         by=("instance.governance:forget_partner", "instance.governance:forget_camera",
             "instance.governance:forget_evidence"), replay=_LEARN_REPLAY,
         test=(_LEARN + "test_a_partner_forget_takes_its_scopes_and_clears_its_gaps_live_and_restored",
               _LEARN + "test_a_camera_forgotten_by_name_takes_its_scopes_live_and_restored",
-              _LEARN + "test_a_forgotten_change_clears_the_judgement_that_names_it_live_and_restored")),
+              _LEARN + "test_a_forgotten_change_clears_the_judgement_that_names_it_live_and_restored",
+              _LEARN + "test_a_camera_forget_takes_its_labels_and_invalidates_its_evidence_gap_live_and_restored")),
     "learning_gaps": Rule(
-        "numbers", "Where Neuro was confidently wrong: a stratum, a cause, counts and a status, never deleted. A gap "
+        "numbers", "Where Neuro was confidently wrong, or where an act's own later readings did not fit what it "
+        "acted on (spec 19.4): a stratum, a cause, counts and a status, never deleted. A gap "
         "whose references name a forgotten decision, owner's question or confirmed change, or a scope of a forgotten "
         "camera or partner, is invalidated (by trigger, live and in a restored copy), and every gap a forget "
         "invalidates loses its scope digest, scope kind and root digest, so no digest made from a forgotten name "

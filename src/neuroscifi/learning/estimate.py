@@ -38,6 +38,18 @@ moment only (a closed gap reopens only on outcomes settled after it was closed).
 With settle_sources `owner` a camera's or a partner's scope is refuted only by the owner's confirmation of a change,
 which is rare: a stratum of those scopes may hold too few wrong outcomes for any k, and estimate says so.
 
+Later readings (spec 19.2 to 19.6; RECURSIVE R2-D). A camera's or a partner's act scope is labelled `suspect` or
+`unsuspected` from its own later readings (learning/trace.py). A label is not an outcome: nothing above reads it (the
+error share, the confident shares, the Brier score and every other reader of an outcome are what they were), and each
+stratum carries it apart as "later_readings": how many of its scopes are labelled, how many suspect and the suspect
+share with its interval, read as LATER_READINGS_READ ("did not fit; not an error count"). The gap rule's second branch,
+evidence_triggered(rows, k, margin), is pure: for each stratum and each cell (CELLS, the decision's own feature vector
+as the trace recorded it, so every scope of one decision lies in the same cell: change_building, gain_share above 0.5;
+few_readings, readings_since at most log1p(6) / log1p(features.READINGS_CAP)), at least k suspect scopes in the cell and
+the lower end of Newcombe's hybrid interval of P(suspect | cell) - P(suspect | the rest of the stratum), from the two
+90 % Wilson intervals of mcs.competence, above the margin. An empty rest opens nothing. k = 0 turns the branch off.
+holds() asks the same of the labels written after a moment only.
+
 signature(db, stratum) is the gap signature of spec 15.3, from this individual's own records only: the observed noise
 of the readings of the stratum's kind, the owner-confirmed change rate of that kind, the reference requests' observed
 reliability, the costs in force and the stratum's counts.
@@ -73,6 +85,20 @@ Outcome = namedtuple("Outcome", "trace scope kind root stratum probability outco
                                 "issued_at horizon epoch_digest decision_id")
 _Forecast = namedtuple("_Forecast", "family distribution outcome")     # what mcs.ledger.score reads of a record
 
+LATER_READINGS_READ = "did not fit; not an error count"
+# The cells of spec 19.6, each a test on a decision's recorded features ({name: value}); the small tolerance keeps a
+# value computed as the same quotient on the boundary inside the cell.
+FEW_READINGS = math.log1p(6) / math.log1p(features.READINGS_CAP)
+_TOLERANCE = 1e-9
+CELLS = {"change_building": lambda x: x.get("gain_share", -1.0) > 0.5,
+         "few_readings": lambda x: x.get("readings_since", 1.0) <= FEW_READINGS + _TOLERANCE}
+EVIDENCE_FIGURES = ("cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
+Labelled = namedtuple("Labelled", "trace scope kind root stratum label labelled_at features issued_at horizon "
+                                  "epoch_digest decision_id")
+_LABELLED = ("SELECT s.trace_id, s.scope_digest, s.scope_kind, s.root_digest, s.stratum, s.label, s.labelled_at, "
+             "t.features, t.issued_at, t.horizon, t.epoch_digest, t.decision_id FROM learning_trace_scopes s JOIN "
+             "learning_traces t ON t.id = s.trace_id WHERE s.label IS NOT NULL")
+
 _OUTCOMES = ("SELECT s.trace_id, s.scope_digest, s.scope_kind, s.root_digest, s.stratum, s.probability, s.outcome, "
              "s.outcome_source, s.settled_at, s.final_at, t.issued_at, t.horizon, t.epoch_digest, t.decision_id "
              "FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id WHERE s.outcome IS NOT NULL")
@@ -89,6 +115,55 @@ def outcomes(db, stratum=None) -> list:
     where, params = (" AND s.stratum=?", (stratum,)) if stratum is not None else ("", ())
     rows = db.execute(_OUTCOMES + where + " ORDER BY t.issued_at, t.id, s.scope_digest", params).fetchall()
     return [Outcome(*r) for r in rows]
+
+
+def labelled(db, stratum=None) -> list:
+    """[Labelled] of every labelled act scope (of one stratum), in the order of the acts; `features` the decision's
+    recorded features as {name: value}."""
+    where, params = (" AND s.stratum=?", (stratum,)) if stratum is not None else ("", ())
+    rows = db.execute(_LABELLED + where + " ORDER BY t.issued_at, t.id, s.scope_digest", params).fetchall()
+    return [Labelled(*r[:7], dict(zip(features.NAMES, json.loads(r[7]))), *r[8:]) for r in rows]
+
+
+def _later_readings(rows) -> dict:
+    """A stratum's labelled scopes: labelled, suspect and the suspect share (not an error count)."""
+    n = len(rows)
+    suspect = sum(1 for o in rows if o.label == "suspect")
+    out = {"labelled": n, "suspect": suspect, "reads_as": LATER_READINGS_READ}
+    return out | {"share": _share(suspect, n) | {"reads_as": LATER_READINGS_READ}} if n else out
+
+
+def newcombe_low(k1, n1, k2, n2) -> float:
+    """The lower end of Newcombe's hybrid interval of p1 - p2 from the two 90 % Wilson intervals (mcs.competence):
+    (p1 - p2) - sqrt((p1 - l1)^2 + (u2 - p2)^2)."""
+    first, second = _share(k1, n1), _share(k2, n2)
+    p1, p2 = first["value"], second["value"]
+    return (p1 - p2) - math.sqrt((p1 - first["interval"][0]) ** 2 + (second["interval"][1] - p2) ** 2)
+
+
+def evidence_triggered(rows, k, margin) -> list:
+    """The gap rule's second branch (spec 19.4), pure: [(stratum, cause, [Labelled] the cell's suspect scopes,
+    figures {EVIDENCE_FIGURES})] for every stratum (record.STRATA's order) and cell (CELLS' order) with at least k
+    suspect scopes in the cell, a rest of the stratum with a labelled scope, and the lower end of Newcombe's interval
+    of the two suspect shares above `margin`. [] when k is 0."""
+    if not k:
+        return []
+    rows = list(rows)
+    out = []
+    for stratum in record.STRATA:
+        own = [o for o in rows if o.stratum == stratum]
+        for cause, inside in CELLS.items():
+            cell = [o for o in own if inside(o.features)]
+            rest = [o for o in own if not inside(o.features)]
+            suspects = [o for o in cell if o.label == "suspect"]
+            if len(suspects) < k or not rest:
+                continue
+            rest_suspect = sum(1 for o in rest if o.label == "suspect")
+            low = newcombe_low(len(suspects), len(cell), rest_suspect, len(rest))
+            if low > margin:
+                out.append((stratum, cause, suspects,
+                            dict(zip(EVIDENCE_FIGURES, (len(cell), len(suspects), len(rest), rest_suspect, low)))))
+    return out
 
 
 def _share(k, n) -> dict:
@@ -169,9 +244,10 @@ def _says(n, wrong, borrowed, k) -> str:
 def estimate(db, now) -> dict:
     """The estimates as they stand at `now` (module doc): {"as_of", "lower_bound" (why the share is one), "gap_rule":
     {"k", "tolerance", "run"}, "strata": [{"stratum", figures, "borrowed" (below SPARSE; None with nothing to borrow),
-    "says", "references": {informative, uninformative, unanswered}, "scopes": [{"scope_digest", "scope_kind",
-    figures}]}]}, every stratum of record.STRATA in that order. Reads only."""
-    rows = outcomes(db)
+    "says", "references": {informative, uninformative, unanswered}, "later_readings": {"labelled", "suspect",
+    "reads_as", "share" (with a labelled scope)}, "scopes": [{"scope_digest", "scope_kind", figures}]}]}, every stratum
+    of record.STRATA in that order. Reads only."""
+    rows, later = outcomes(db), labelled(db)
     k, tolerance = gap_rule(db)
     references = {}
     for stratum, outcome, n in db.execute("SELECT stratum, outcome, count(*) FROM learning_traces WHERE "
@@ -186,6 +262,7 @@ def estimate(db, now) -> dict:
             item["borrowed"] = borrowed
         item["says"] = _says(len(own), item["wrong"], borrowed, k)
         item["references"] = {word: references.get((stratum, word), 0) for word in REFERENCE_OUTCOMES}
+        item["later_readings"] = _later_readings([o for o in later if o.stratum == stratum])
         scopes = {}
         for o in own:
             scopes.setdefault((o.scope, o.kind), []).append(o)
@@ -222,10 +299,14 @@ def _stratum_holds(own, k, tolerance) -> bool:
     return wrong >= max(1, k) and _share(wrong, len(own))["interval"][0] > tolerance
 
 
-def holds(db, stratum, scope, k, tolerance, after) -> bool:
+def holds(db, stratum, scope, k, tolerance, after, cause=None) -> bool:
     """Whether the gap rule holds on the outcomes settled after `after` alone: for `scope` None, the stratum's rule
     on its outcomes settled since; for a scope digest, a run of RUN wrong outcomes on that scope among its outcomes
-    settled since."""
+    settled since. For `cause` a cell of CELLS, the second branch on the labels written since (k and `tolerance` then
+    the evidence settings: evidence_k and evidence_margin)."""
+    if cause in CELLS:
+        found = evidence_triggered([o for o in labelled(db, stratum) if o.labelled_at > after], k, tolerance)
+        return any(c == cause for _, c, _, _ in found)
     rows = [o for o in outcomes(db) if o.settled_at > after]
     if scope is None:
         return _stratum_holds([o for o in rows if o.stratum == stratum], k, tolerance)
@@ -339,5 +420,6 @@ def trace_features(db, trace_id) -> tuple:
     return dict(zip(features.NAMES, values)), json.loads(row[1]), row[2], row[3]
 
 
-__all__ = ["LOWER_BOUND", "PSEUDO_MOST", "RUN", "SPARSE", "Outcome", "estimate", "gap_rule", "holds", "outcomes", "runs",
-           "signature", "trace_features", "triggered"]
+__all__ = ["CELLS", "EVIDENCE_FIGURES", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
+           "SPARSE", "Labelled", "Outcome", "estimate", "evidence_triggered", "gap_rule", "holds", "labelled",
+           "newcombe_low", "outcomes", "runs", "signature", "trace_features", "triggered"]

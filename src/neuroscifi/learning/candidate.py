@@ -72,7 +72,7 @@ from pathlib import Path
 import numpy as np
 
 from ..instance import store
-from . import config, features, policy, practice, record
+from . import config, estimate, features, policy, practice, record
 from . import rule as seam
 
 # ---- the keep rule's constants (read by the harness; set by no learner) -------------------------------------------------
@@ -176,11 +176,14 @@ def _step(state, seed):
 # ---- reading the gap --------------------------------------------------------------------------------------------------
 
 def _failing_states(conn, gap):
-    """The feature vectors of the gap's traces with a `wrong` scope outcome, newest first (at most 64)."""
+    """The feature vectors of the gap's traces with a `wrong` scope outcome, or for an evidence gap (spec 19.6: its
+    cause a cell, estimate.CELLS) a scope labelled `suspect`, newest first (at most 64)."""
+    cells = tuple(estimate.CELLS)
     rows = conn.execute(
-        "SELECT t.features FROM learning_refs r JOIN learning_traces t ON t.id = r.ref WHERE r.gap_id=? "
-        "AND r.kind='trace' AND EXISTS (SELECT 1 FROM learning_trace_scopes s WHERE s.trace_id = t.id "
-        "AND s.outcome='wrong') ORDER BY t.issued_at DESC, t.id LIMIT 64", (gap,)).fetchall()
+        "SELECT t.features FROM learning_refs r JOIN learning_traces t ON t.id = r.ref JOIN learning_gaps g ON "
+        "g.id = r.gap_id WHERE r.gap_id=? AND r.kind='trace' AND EXISTS (SELECT 1 FROM learning_trace_scopes s "
+        "WHERE s.trace_id = t.id AND (s.outcome='wrong' OR (s.label='suspect' AND g.cause IN "
+        f"({','.join('?' * len(cells))})))) ORDER BY t.issued_at DESC, t.id LIMIT 64", (gap, *cells)).fetchall()
     out = []
     for (text,) in rows:
         values = json.loads(text)

@@ -112,6 +112,26 @@ def test_a_camera_forgotten_by_name_takes_its_scopes_live_and_restored(tmp_path)
                                            (tid,))} == {"word"}
 
 
+def test_a_camera_forget_takes_its_labels_and_invalidates_its_evidence_gap_live_and_restored(tmp_path):
+    """Spec 19.2 and 19.4: a camera scope labelled suspect supports an evidence gap; the camera's forget takes the
+    scope row with its label and invalidates the gap; the partner's label stays; a restored copy holds the same."""
+    db, path = individual(tmp_path)
+    teach(db)
+    tid = trace(db, decide(db), scopes=[scope(db, "word", PARTNER), scope(db, "camera", CAMERA)])
+    for kind, root, label in (("camera", CAMERA, "suspect"), ("word", PARTNER, "unsuspected")):
+        record.label_scope(db, tid, scope(db, kind, root)["scope_digest"], label, T0 + 300)
+    gid = gap(db, [("trace", tid)], cause="change_building")
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 400)
+    assert governance.forget_camera(db, CAMERA, T0 + 500)["status"] == "forgotten"
+    assert db.execute("SELECT scope_kind, label FROM learning_trace_scopes WHERE trace_id=?",
+                      (tid,)).fetchall() == [("word", "unsuspected")]
+    assert state(db, "learning_gaps", gid) == "invalidated"
+    with restored(db, path, tmp_path, archive, T0 + 600) as copy:
+        assert copy.execute("SELECT scope_kind, label FROM learning_trace_scopes WHERE trace_id=?",
+                            (tid,)).fetchall() == [("word", "unsuspected")]
+        assert copy.execute("SELECT status FROM learning_gaps WHERE id=?", (gid,)).fetchone() == ("invalidated",)
+
+
 def test_a_forgotten_change_clears_the_judgement_that_names_it_live_and_restored(tmp_path):
     """A scope judged against a confirmed change (spec 18, judged_change and judgement): the change's forget clears
     both, by trigger; a scope cannot name a change this individual does not hold; a camera forget takes the camera's

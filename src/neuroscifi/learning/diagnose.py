@@ -2,7 +2,8 @@
 
 The gap rule (open_or_update). A gap opens on `wrong` act scopes only (learning/estimate.py's triggered: at least k
 in a stratum with the lower end of the error share's interval above the tolerance, or RUN in a row on one scope; k and
-the tolerance are learning settings). The system's own checks settle nothing, so nothing they produce can open one.
+the tolerance are learning settings), or by spec 19.4 (the second branch, below). The system's own checks settle
+nothing, so nothing they produce can open one, or by 19.4.
 One gap per (capability, stratum, cause). A repeat adds to the gap already there the references (learning_refs) to
 the traces, decisions and change points that support it, and refreshes its figures while it is `open` or `no_change`
 (a gap the night step has moved on keeps the next values the night step wrote). A `closed` gap, or one reduced to its
@@ -75,6 +76,17 @@ diagnosis names another cause, which opens a gap of its own; 0 for the others). 
 (NEXT): a cause of `tool_failure`, `unreliable_evaluation` or `undetermined` (NO_CHANGE) sets the gap's next step to
 "no change", the gap moving to `no_change` with `wait_for_outcomes`; any other cause leaves the gap `open` with the
 experiment kind its cause points to, which the night step may replace with its own.
+
+The second branch (spec 19.4 to 19.6; RECURSIVE R2-D), after the owner branch and only at `propose`: a label from a
+scope's own later readings (learning/trace.py) is no outcome, so it never feeds the branch above. Each cell of a stratum
+where estimate.evidence_triggered holds (at least `evidence_k` suspect scopes in the cell, the lower end of Newcombe's
+interval of the cell's suspect share less the rest's above `evidence_margin`; learning/config.py) opens or updates its
+own gap, one per (capability, stratum, cause): the cell IS the cause (EVIDENCE_CAUSES: change_building, few_readings;
+the order above is not run), its next question `search`, its references the cell's suspect traces and their decisions
+(a forget of their camera or partner invalidates it, as for any gap), its figures the cell's and the rest's labelled
+and suspect counts and the lower end (the owner branch's figures at 0). A closed or reduced one is taken up again only
+when the rule holds on labels written after its moment (estimate.holds with the cause). What the owner reads of such a
+gap is evidence_sentence(): it calls a suspect neither wrong nor an error.
 """
 
 from __future__ import annotations
@@ -91,10 +103,15 @@ MOST = 0.5
 UNRELIABLE_RATE = 0.25
 REOPEN = {"tool_failure": MOST, "unreliable_evaluation": UNRELIABLE_RATE, UNDETERMINED: MOST}
 FIGURES = record.GAP_FIGURES
+EVIDENCE_CAUSES = tuple(estimate.CELLS)       # spec 19.6: the cell is the cause; both allow a change
 # the next question a cause points to (spec 6: each cause leads to a different experiment; NO_CHANGE: none)
 NEXT = {"tool_failure": "wait_for_outcomes", "unreliable_evaluation": "wait_for_outcomes",
         UNDETERMINED: "wait_for_outcomes", "environment_change": "environment", "retrieval_failure": "replay",
-        "mistaken_belief": "replay", "missing_information": "environment", "poor_decision": "search"}
+        "mistaken_belief": "replay", "missing_information": "environment", "poor_decision": "search",
+        "change_building": "search", "few_readings": "search"}
+# spec 19.3: what the owner reads of an evidence gap; the cell in plain words
+CELL_WORDS = {"change_building": "a change seemed to be building up",
+              "few_readings": "few readings had come in since the last settled act"}
 REASONS = {
     "tool_failure": ("the reference requested before most of these acts closed with no reading: the tool failed, so "
                      "no change to the policy is proposed"),
@@ -109,6 +126,14 @@ REOPENS = {
 }
 _COST_OF = {"defer": "defer", "test_reference": "reference", "ask": "question"}
 _ACTIVE = ("open", "no_change")      # the statuses whose figures a repeat refreshes
+
+
+def evidence_sentence(cause) -> str | None:
+    """The owner-facing sentence of an evidence gap (spec 19.3), None for any other cause."""
+    if cause not in CELL_WORDS:
+        return None
+    return (f"Your readings after some acts did not fit what Neuro acted on, mostly when {CELL_WORDS[cause]}; Neuro "
+            "will practise these situations.")
 
 
 def _epochs(db) -> dict:
@@ -257,7 +282,8 @@ def diagnose(db, failing, stratum=None) -> dict:
     tests["unreliable_evaluation"] = counts["unreliable_evaluation"] > UNRELIABLE_RATE * n
     tests["mistaken_belief"] = tests["mistaken_belief"] and counts["mistaken_belief"] / n > linked_unrefuted
     cause = next((c for c in CAUSES if tests[c]), UNDETERMINED)
-    figures = {"failing": n, **counts, "linked_unrefuted_share": linked_unrefuted, "reopen": REOPEN.get(cause, 0.0)}
+    figures = {"failing": n, **counts, "linked_unrefuted_share": linked_unrefuted, "reopen": REOPEN.get(cause, 0.0),
+               **dict.fromkeys(estimate.EVIDENCE_FIGURES, 0)}
     refs = list(dict.fromkeys(ref for c in cases for ref in c.refs))
     out = {"cause": cause, "tests": tests, "figures": figures, "next_word": NEXT[cause], "refs": refs}
     if cause in NO_CHANGE:
@@ -265,10 +291,11 @@ def diagnose(db, failing, stratum=None) -> dict:
     return out
 
 
-def _referenced(db, stratum) -> set:
-    """The traces referenced by a gap of `stratum` that is not invalidated."""
+def _referenced(db, stratum, cause=None) -> set:
+    """The traces referenced by a gap of `stratum` (and `cause`, where given) that is not invalidated."""
     return {r[0] for r in db.execute("SELECT r.ref FROM learning_refs r JOIN learning_gaps g ON g.id = r.gap_id "
-                                     "WHERE g.stratum=? AND g.status!='invalidated' AND r.kind='trace'", (stratum,))}
+                                     "WHERE g.stratum=? AND g.status!='invalidated' AND r.kind='trace' AND "
+                                     "(? IS NULL OR g.cause=?)", (stratum, cause, cause))}
 
 
 def _open(db, stratum, scope, support, found, now) -> tuple:
@@ -284,11 +311,50 @@ def _open(db, stratum, scope, support, found, now) -> tuple:
     return gid, "open"
 
 
+def _evidence(cause, support, figures) -> dict:
+    """What an evidence gap is opened or updated with (diagnose's shape): the cell as the cause, its figures, `search`,
+    the suspect traces and their decisions."""
+    refs = list(dict.fromkeys(ref for o in support for ref in (("trace", o.trace), ("decision", o.decision_id))))
+    return {"cause": cause, "figures": dict.fromkeys(FIGURES, 0) | figures, "next_word": NEXT[cause], "refs": refs}
+
+
+def _apply(db, stratum, scope, support, found, now, holds) -> dict | None:
+    """Open, reopen or add to the gap of (stratum, found's cause); None when nothing is done (a closed or reduced gap
+    the rule does not hold for again: holds(after) on what was settled or labelled since)."""
+    cause = found["cause"]
+    row = db.execute("SELECT id, status, reduced, updated_at, next_word FROM learning_gaps WHERE capability=? AND "
+                     "stratum=? AND cause=? AND status!='invalidated' ORDER BY reduced, opened_at DESC, id "
+                     "LIMIT 1", (record.CAPABILITY, stratum, cause)).fetchone()
+    entry = {"stratum": stratum, "cause": cause, "opened": False, "reopened": False, "figures": found["figures"]}
+    fresh = row is not None and (row[2] or row[1] == "closed")
+    if fresh and not holds(row[3]):
+        return None         # nothing settled since it was closed or reduced makes the rule hold again
+    if row is None or row[2]:
+        gid, status = _open(db, stratum, scope, support, found, now)
+        return entry | {"gap": gid, "opened": True, "refs_added": len(found["refs"]), "status": status}
+    gid, status = row[0], row[1]
+    have = set(db.execute("SELECT kind, ref FROM learning_refs WHERE gap_id=?", (gid,)).fetchall())
+    added = [(kind, ref) for kind, ref in found["refs"] if (kind, str(ref)) not in have]
+    for kind, ref in added:
+        record.add_ref(db, gid, kind, ref)
+    if status == "closed":
+        record.move_gap(db, gid, "closed", "open", now, next_word=found["next_word"], figures=found["figures"])
+        status = "open"
+        if cause in NO_CHANGE:
+            record.move_gap(db, gid, "open", "no_change", now, next_word=found["next_word"], figures=found["figures"])
+            status = "no_change"
+        entry["reopened"] = True
+    elif status in _ACTIVE and added and row[4] is not None:
+        record.refresh_gap(db, gid, status, now, figures=found["figures"])
+    return entry | {"gap": gid, "refs_added": len(added), "status": status}
+
+
 def open_or_update(db, now) -> list:
-    """Apply the gap rule now (module doc): returns [{"gap", "stratum", "cause", "opened", "reopened", "refs_added",
-    "status", "figures"}] of every gap it opened, reopened or added to; [] and nothing written unless learning is at
-    `propose`."""
-    if config.load(db).config.mode != "propose":
+    """Apply the gap rule now (module doc): the owner branch, then the evidence branch. Returns [{"gap", "stratum",
+    "cause", "opened", "reopened", "refs_added", "status", "figures"}] of every gap it opened, reopened or added to;
+    [] and nothing written unless learning is at `propose`."""
+    cfg = config.load(db).config
+    if cfg.mode != "propose":
         return []
     done = []
     with record._tx(db):
@@ -296,40 +362,23 @@ def open_or_update(db, now) -> list:
         for stratum, scope, support in estimate.triggered(db, k, tolerance):
             if {o.trace for o in support} <= _referenced(db, stratum):
                 continue
-            found = diagnose(db, support, stratum)
-            cause = found["cause"]
-            row = db.execute("SELECT id, status, reduced, updated_at, next_word FROM learning_gaps WHERE capability=? AND "
-                             "stratum=? AND cause=? AND status!='invalidated' ORDER BY reduced, opened_at DESC, id "
-                             "LIMIT 1", (record.CAPABILITY, stratum, cause)).fetchone()
-            entry = {"stratum": stratum, "cause": cause, "opened": False, "reopened": False,
-                     "figures": found["figures"]}
-            fresh = row is not None and (row[2] or row[1] == "closed")
-            if fresh and not estimate.holds(db, stratum, scope and scope["scope_digest"], k, tolerance, row[3]):
-                continue        # nothing settled since it was closed or reduced makes the rule hold again
-            if row is None or row[2]:
-                gid, status = _open(db, stratum, scope, support, found, now)
-                done.append(entry | {"gap": gid, "opened": True, "refs_added": len(found["refs"]),
-                                     "status": status})
+            digest = scope and scope["scope_digest"]
+            entry = _apply(db, stratum, scope, support, diagnose(db, support, stratum), now,
+                           lambda after: estimate.holds(db, stratum, digest, k, tolerance, after))
+            if entry is not None:
+                done.append(entry)
+        rows = estimate.labelled(db) if cfg.evidence_k else []
+        for stratum, cause, support, figures in estimate.evidence_triggered(rows, cfg.evidence_k,
+                                                                            cfg.evidence_margin):
+            if {o.trace for o in support} <= _referenced(db, stratum, cause):
                 continue
-            gid, status = row[0], row[1]
-            have = set(db.execute("SELECT kind, ref FROM learning_refs WHERE gap_id=?", (gid,)).fetchall())
-            added = [(kind, ref) for kind, ref in found["refs"] if (kind, str(ref)) not in have]
-            for kind, ref in added:
-                record.add_ref(db, gid, kind, ref)
-            if status == "closed":
-                record.move_gap(db, gid, "closed", "open", now, next_word=found["next_word"],
-                                figures=found["figures"])
-                status = "open"
-                if cause in NO_CHANGE:
-                    record.move_gap(db, gid, "open", "no_change", now, next_word=found["next_word"],
-                                    figures=found["figures"])
-                    status = "no_change"
-                entry["reopened"] = True
-            elif status in _ACTIVE and added and row[4] is not None:
-                record.refresh_gap(db, gid, status, now, figures=found["figures"])
-            done.append(entry | {"gap": gid, "refs_added": len(added), "status": status})
+            entry = _apply(db, stratum, None, support, _evidence(cause, support, figures), now,
+                           lambda after: estimate.holds(db, stratum, None, cfg.evidence_k, cfg.evidence_margin,
+                                                        after, cause=cause))
+            if entry is not None:
+                done.append(entry)
     return done
 
 
-__all__ = ["CAUSES", "FIGURES", "MOST", "NEXT", "NO_CHANGE", "UNDETERMINED", "UNRELIABLE_RATE", "diagnose",
-           "known_at", "open_or_update"]
+__all__ = ["CAUSES", "CELL_WORDS", "EVIDENCE_CAUSES", "FIGURES", "MOST", "NEXT", "NO_CHANGE", "UNDETERMINED",
+           "UNRELIABLE_RATE", "diagnose", "evidence_sentence", "known_at", "open_or_update"]
