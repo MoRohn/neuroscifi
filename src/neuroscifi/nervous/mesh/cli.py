@@ -2,8 +2,11 @@
 
 At home (`--db` names your individual):
   devices                 every device that asked to embody the agent: label, state, key fingerprint, last contact
-  approve FINGERPRINT     the owner's approval of a pending device: the fingerprint typed here must be the one the
-                          device showed (eight groups of four); nothing else approves a device
+  approve FINGERPRINT [--label NAME]
+                          the owner's approval of a pending device: the fingerprint typed here must be the one the
+                          device showed (eight groups of four); nothing else approves a device. The label is the
+                          owner's (ruling R-14, labels.py): the device's suggestion is used only when it passes the
+                          rules; in this version --label must equal it (the label is written once, at enrolment)
   revoke-device LABEL     revoke a device: every later message of its key is refused, its grants and open requests are
                           revoked with it; it learns of it when it next calls
   mesh invite --url URL   a one-time enrolment line (600 s) for the address `mesh serve` printed
@@ -31,7 +34,7 @@ from ...agent_words import words
 from ...webcortex import signing
 from .. import record, vocab
 from . import home as mesh_home
-from . import protocol, store
+from . import labels, protocol, store
 
 _FINGERPRINT = re.compile(r"[0-9A-F]{4}(?:-[0-9A-F]{4}){7}")
 NO_DEVICE = "No device embodies {agent}: your machine is the only place where {agent} acts."
@@ -55,7 +58,9 @@ def _when(at) -> str:
 
 
 def _device_line(row) -> str:
-    return (f"{row['label']}: {row['state']}, key {row['key_fingerprint']}, asked {_when(row['created_at'])}, "
+    name = labels.shown(row["label"])
+    name = f"{name} (the label it suggested)" if row["state"] == "pending" else name
+    return (f"{name}: {row['state']}, key {row['key_fingerprint']}, asked {_when(row['created_at'])}, "
             f"last in touch {_when(row['last_seen'])}")
 
 
@@ -77,10 +82,31 @@ def _cmd_devices(db, args, now):
     return {"devices": [_shown(r) for r in rows]}, [_device_line(r) for r in rows] or [words(NO_DEVICE)]
 
 
+def _label_refusal(db, row, chosen) -> str | None:
+    """Why the pending device `row` cannot be approved with the label `chosen` (ruling R-14), or None."""
+    why = labels.label_reason(chosen) or labels.taken_reason(db, chosen, row["id"])
+    if why is not None:
+        return f"{labels.shown(chosen)} cannot name that device: {why}"
+    if chosen != row["label"]:
+        # the label is written once with the device's row (schema 32: nervous_devices_fixed); setting another needs
+        # a schema change that is not in this version
+        return (f"in this version a device keeps the label it asked with ({labels.shown(row['label'])}); approve it "
+                "with that label, or revoke it and ask its owner to enrol it again with the label you want")
+    return None
+
+
 def _cmd_approve(db, args, now):
     fingerprint = args.fingerprint.strip().upper()
     if not _FINGERPRINT.fullmatch(fingerprint):
         raise _refused("type the whole fingerprint the device showed: eight groups of four, like ABCD-EF01-...")
+    row = next((r for r in record.devices(db) if r["key_fingerprint"] == fingerprint), None)
+    if row is not None and row["state"] == "pending":
+        chosen = getattr(args, "label", None)
+        why = _label_refusal(db, row, row["label"] if chosen is None else chosen)
+        if why is not None:
+            if chosen is None:
+                why = f"the device suggested a label that cannot be used. {why[:1].upper()}{why[1:]}"
+            raise _refused(why)
     row = record.approve_device(db, fingerprint, now)
     return {"device": _shown(row)}, [_device_line(row), words(APPROVED), APPROVED_NOTE]
 
@@ -193,12 +219,15 @@ def register(nsub, command) -> None:
     command(nsub, "devices", "the devices that asked to embody the agent, and their state", _cmd_devices)
     q = command(nsub, "approve", "approve a waiting device by the key fingerprint it showed", _cmd_approve)
     q.add_argument("fingerprint")
+    q.add_argument("--label", default=None, help="the device's name: 3 to 40 letters, digits or hyphens, not a "
+                   "common word (default: the label it suggested, when that passes)")
     q = command(nsub, "revoke-device", "revoke a device: nothing more is sent to it or taken from it",
                 _cmd_revoke_device)
     q.add_argument("label")
     q = command(nsub, "enrol", "on a device: ask a home to let this device embody its agent", _cmd_enrol)
     q.add_argument("line", help="the enrolment line of `nsf nervous mesh invite`")
-    q.add_argument("--label", required=True, help="a name for this device, 1 to 40 characters")
+    q.add_argument("--label", required=True, help="a name for this device, as suggested to the home's owner: 3 to 40 "
+                   "letters, digits or hyphens, not a common word")
     m = nsub.add_parser("mesh", help="the device mesh: invites, the listener, a device's allow-list and pull loop")
     msub = m.add_subparsers(dest="mesh_action", required=True, metavar="ACTION")
     q = command(msub, "invite", "a one-time enrolment line for a device (600 seconds)", _cmd_invite)

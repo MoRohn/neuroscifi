@@ -267,3 +267,19 @@ SENTINELS = ("halted", "demotion", "step_rate")
 # when at least one passed goal predicate is `read_back`; otherwise a passed goal ends `unverified` (task `partial`):
 # done, not independently checked.
 EVIDENCE = ("read_back", "composed", "acknowledged", "unchanged")
+# --- S2 ---
+# Ruling R-14: words no device may be called (nervous/mesh/labels.py), compared case-folded. A device's label routes a
+# task when the objective names it as a whole word, so a common word of what the owner asks would send a task there by
+# accident ("Tidy my notes folder and write a report"). Words of 1 or 2 letters are refused by length; they are listed
+# where the review named them. `laptop`, `tablet` and the like stay allowed: they name a device.
+LABEL_STOP_WORDS = (
+    "a", "about", "after", "again", "all", "also", "an", "and", "any", "app", "apps", "are", "as", "at", "back", "be",
+    "before", "but", "by", "can", "check", "clean", "computer", "copy", "create", "data", "delete", "desktop",
+    "device", "devices", "do", "document", "documents", "done", "download", "downloads", "each", "edit", "every",
+    "file", "files", "find", "first", "folder", "folders", "for", "from", "get", "have", "here", "home", "how", "if",
+    "in", "into", "is", "it", "its", "last", "list", "local", "machine", "make", "me", "mine", "mobile", "move", "my",
+    "new", "next", "no", "not", "note", "notes", "now", "of", "off", "old", "on", "one", "only", "open", "or",
+    "other", "our", "out", "page", "phone", "please", "put", "read", "remote", "remove", "report", "reports", "run",
+    "save", "send", "server", "some", "that", "the", "their", "them", "then", "there", "these", "this", "those",
+    "tidy", "to", "today", "up", "use", "web", "what", "when", "where", "which", "with", "work", "write", "you",
+    "your")

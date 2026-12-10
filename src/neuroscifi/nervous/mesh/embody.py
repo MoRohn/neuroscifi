@@ -36,7 +36,7 @@ import time
 
 from ...webcortex import signing
 from .. import authority, levels, places, verify, vocab
-from . import protocol, store, sync
+from . import labels, protocol, store, sync
 from .protocol import Refused
 
 ADVERT_SECONDS = 600
@@ -103,6 +103,8 @@ class Embodiment:
             raise ValueError("that is not an enrolment line of `nsf nervous mesh invite`")
         if store.home(self.db) is not None:
             raise ValueError("this device asked a home already; a new home is a new device (a new individual)")
+        if labels.label_reason(label) is not None:          # R-14: the home refuses it too, never trusting this check
+            raise ValueError(labels.label_reason(label))
         body = protocol.dumps({
             "challenge": invite["challenge"], "alg": signing.ED25519, "public_key": signing.b64(self.key.public),
             "label": label,

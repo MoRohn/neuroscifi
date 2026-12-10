@@ -10,7 +10,9 @@ home key (signing.canonical_act_response), so a device learns of its revocation 
 Paths:
   /mesh/enrol   {challenge, alg, public_key, label, signature}: a device asks to embody the agent with the owner's
                 one-time invite; the home checks the signature over signing.canonical_install_challenge and writes
-                the device `pending`. Only the owner approves it (`nsf nervous approve FINGERPRINT`, at home).
+                the device `pending`. Only the owner approves it (`nsf nervous approve FINGERPRINT`, at home). A
+                label the rules of labels.py refuse (a common word, under 3 characters) is `malformed`; the label is
+                a suggestion the owner sees and approves (ruling R-14).
   /mesh/advert  {n, advert}: what the device can do (environment kinds, levels, provider names, os, arch; no path).
   /mesh/next    {n, wait, holding}: the device's long poll (wait <= 25 s). It claims the oldest `sent` request (one
                 conditional UPDATE: one winner), or with `holding` renews its lease and learns the task's cancel
@@ -39,7 +41,7 @@ from ...instance import store
 from ...instance.errors import Conflict, ValidationError
 from ...webcortex import nodes, signing
 from .. import config, environments, record, vocab
-from . import protocol, sync
+from . import labels, protocol, sync
 from .protocol import Refused
 
 ADDRESS_FILE = "mesh-address"
@@ -171,6 +173,8 @@ class Home:
         if not isinstance(challenge, str) or not signing.NONCE.fullmatch(challenge) or alg != signing.ED25519 \
                 or not isinstance(label, str):
             raise Refused("malformed")
+        if labels.label_reason(label) is not None:              # R-14: never a common word or a short label
+            raise Refused("malformed", labels.label_reason(label))
         try:
             public_key = signing.unb64(payload.get("public_key"))
             signature = signing.unb64(payload.get("signature"))
@@ -186,6 +190,8 @@ class Home:
         if not signing.verify(alg, public_key, signature, message):
             raise Refused("bad_signature")
         device_id = nodes.device_digest(db, fingerprint)
+        if labels.taken_reason(db, label) is not None:
+            raise Refused("bad_key", "that key or label asked before")
         try:
             record.add_device(db, device_id, label, alg, public_key, fingerprint, now)
         except Conflict:

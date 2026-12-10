@@ -1,16 +1,20 @@
 """The mesh's fixes after the second security review (lane S2a), each proved over the two-instance loopback pair
 (A the home, B a device, both scratch individuals on this machine; nothing leaves loopback).
 
-Finding 1: a device's injection flags reach the home, and the home rescans every entity itself."""
+Finding 1: a device's injection flags reach the home, and the home rescans every entity itself.
+Finding 2 (ruling R-14): a device's label is the owner's; a common word or a short label is never a device's.
+"""
+import argparse
 from dataclasses import replace
 import json
 import time
 
 import pytest
 
-from neuroscifi.nervous import authority, hygiene, intent
+from neuroscifi.nervous import authority, hygiene, intent, record
 from neuroscifi.nervous import percept as pc
 from neuroscifi.nervous.mesh import protocol
+from neuroscifi.webcortex import nodes, signing
 
 from mesh_testkit import TASK, close_pair, make_pair
 
@@ -90,3 +94,65 @@ def test_the_home_rescans_a_device_that_under_reports(tmp_path):
     del older["injection"]
     with pytest.raises(ValueError, match="flagged"):
         protocol.percept_of(older, "0123456789abcdef", time.time())
+
+
+# ---- finding 2 (ruling R-14): a device's label is the owner's --------------------------------------------------------
+
+def _approve(pair, fingerprint, label=None):
+    from neuroscifi.nervous.mesh import cli as mesh_cli
+    return mesh_cli._cmd_approve(pair.db, argparse.Namespace(fingerprint=fingerprint, label=label), time.time())
+
+
+@pytest.mark.parametrize("label", ["my", "report", "Report", "notes", "phone", "ab", "lap top", "x" * 41, "-lap"])
+def test_a_device_cannot_ask_with_a_common_word_or_a_short_label(pair, label):
+    from neuroscifi.nervous.mesh import labels
+    assert labels.label_reason(label) is not None
+    with pytest.raises(ValueError):
+        pair.device.enrol(pair.invite(), label)                  # the device's own command says why
+    # the home never trusts the device's check: a raw request with that label is refused and writes nothing
+    challenge = protocol.nonce()
+    expires = record.add_invite(pair.db, challenge, time.time())
+    key = pair.device.key
+    body = protocol.dumps({
+        "challenge": challenge, "alg": signing.ED25519, "public_key": signing.b64(key.public), "label": label,
+        "signature": signing.b64(key.sign(signing.canonical_install_challenge(
+            challenge, pair.home.key.fingerprint, key.fingerprint, expires)))})
+    status, _, data = protocol.post(pair.url, "/mesh/enrol", body, {})
+    assert status == 400 and protocol.loads(data) == {"refused": "malformed"}
+    assert record.devices(pair.db) == []
+
+
+def test_the_owner_sets_the_label_and_only_enrolled_labels_route(pair):
+    from neuroscifi.nervous.mesh import labels
+    assert labels.label_reason("laptop") is None and labels.label_reason("kitchen-laptop") is None
+    asked = pair.enrol(label="laptop", approve=False)
+    assert labels.enrolled_labels(pair.db) == {}                 # a pending device's label routes nothing
+    # a label other than the device's suggestion: refused with the plain reason (a schema change, reported)
+    with pytest.raises(Exception, match="keeps the label it asked with"):
+        _approve(pair, asked["fingerprint"], "study-laptop")
+    with pytest.raises(Exception, match="common word"):
+        _approve(pair, asked["fingerprint"], "report")
+    assert record.device(pair.db, asked["device"])["state"] == "pending"
+    out, _lines = _approve(pair, asked["fingerprint"], "laptop")
+    assert out["device"]["label"] == "laptop" and labels.enrolled_labels(pair.db) == {"laptop": asked["device"]}
+
+
+def test_a_stored_suggestion_that_breaks_the_rules_is_never_approved_as_is(pair):
+    """Pending rows written before these rules (straight through record.add_device), with the review's labels: `my`
+    and `report` route nothing while pending, and approving without --label refuses with the plain reason."""
+    from neuroscifi.nervous.mesh import cli as mesh_cli
+    from neuroscifi.nervous.mesh import labels
+    fingerprints = []
+    for name, label in (("k1", "my"), ("k2", "report"), ("k3", "lapétop!")):
+        key = signing.SparkKey.load_or_create(pair.root / name)
+        device_id = nodes.device_digest(pair.db, key.fingerprint)
+        record.add_device(pair.db, device_id, label, signing.ED25519, key.public, key.fingerprint, time.time())
+        fingerprints.append(key.fingerprint)
+    assert labels.enrolled_labels(pair.db) == {}
+    for fingerprint, word in zip(fingerprints[:2], ("3 to 40", "common word")):
+        with pytest.raises(Exception, match=word):
+            _approve(pair, fingerprint)
+    assert {r["state"] for r in record.devices(pair.db)} == {"pending"}
+    _, lines = mesh_cli._cmd_devices(pair.db, argparse.Namespace(), time.time())
+    assert any("lap?top?" in line and "suggested" in line for line in lines), lines     # shown sanitized
+    assert not any("é" in line for line in lines)
