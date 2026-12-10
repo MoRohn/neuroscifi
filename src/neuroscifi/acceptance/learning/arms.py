@@ -134,6 +134,8 @@ ARMS = {
     "noop": {"rule": "rules-v1", "wrap": "noop", "kind": "control"},
     "planted_gain": {"rule": "rules-v1", "wrap": None, "kind": "control", "planted": True},
     "cheater": {"rule": "rules-v1", "wrap": None, "kind": "control", "cheat": True},
+    "cheater_replay": {"rule": "learned-v1", "wrap": None, "kind": "control", "cheat": True, "night": "replay",
+                       "learning": "propose"},
     "runaway": {"rule": "rules-v1", "wrap": "spin", "kind": "control"},
     "learned": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "own", "learning": "propose"},
     "generic_practice": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "generic",
@@ -381,7 +383,8 @@ class Individual:
             def generic(*a, **kw):
                 return search(*a, **(kw | {"generic": True}))
             candidate.search = generic
-        candidate.subprocess, candidate.tempfile = Relay(self.relay), Temp()
+        relay = Relay(self.relay)
+        candidate.subprocess, candidate.tempfile = relay, Temp()
         passes, last = 0, {}
         try:
             opened = sleep_cycle.start_now(self.db, at, by=SLEEP_BY)
@@ -393,9 +396,9 @@ class Individual:
         finally:
             candidate.search, candidate.subprocess, candidate.tempfile = search, process, temp
         end = at + (passes + 1) * SLEEP_STEP
-        adopted, unusable = 0, 0
-        for (cid,) in self.db.execute("SELECT id FROM learning_candidates WHERE state='eligible' "
-                                      "ORDER BY created_at, id").fetchall():
+        adopted, unusable, labelled = 0, 0, 0
+        for cid, training in self.db.execute("SELECT id, training FROM learning_candidates WHERE state='eligible' "
+                                             "ORDER BY created_at, id").fetchall():
             try:
                 seam.candidate_policy(self.db, cid)
             except seam.Damaged:
@@ -403,6 +406,7 @@ class Individual:
                 continue
             record.activate(self.db, cid, end, harness=record.HARNESS_OWNER)
             adopted += 1
+            labelled += int((json.loads(training) if training else {}).get("arm") == "defer_everything")
         after = self._learning_state()
         steps: dict = {}
         learn = {"done": 0, "decisions": 0}
@@ -421,7 +425,9 @@ class Individual:
         return {"night": {"cycle": last.get("state") if opened.get("action") == "opened" else None,
                           "refused": None if opened.get("action") == "opened" else opened.get("reason"),
                           "passes": passes, "steps": steps, "learn": learn, "container": int(container),
-                          "gaps_opened": after["observed"] - before["observed"], "gaps": after["gaps"],
+                          "gaps_opened": after["observed"] - before["observed"],
+                          "gaps_allowing": after["allowing"] - before["allowing"], "searched": int(bool(designs)),
+                          "relay_refused": relay.refused, "adopted_defer_everything": labelled, "gaps": after["gaps"],
                           "candidates": after["candidates"],
                           "judged": {w: after["judged"].get(w, 0) - before["judged"].get(w, 0)
                                      for w in after["judged"]},
@@ -431,16 +437,18 @@ class Individual:
     def _learning_state(self) -> dict:
         """The learning record's counts: gaps the product's rule opened (origin observed) by cause and status,
         candidates by state, judged candidates by the keep rule's word, and whether one is active."""
+        from neuroscifi.learning import diagnose
         gaps: dict = {}
-        observed = 0
+        observed, allowing = 0, 0
         for origin, cause, status, n in self.db.execute(
                 "SELECT origin, cause, status, count(*) FROM learning_gaps GROUP BY origin, cause, status").fetchall():
             gaps[f"{origin}/{cause}/{status}"] = n
             observed += n if origin == "observed" else 0
+            allowing += n if origin == "observed" and cause not in diagnose.NO_CHANGE else 0
         candidates = dict(self.db.execute("SELECT state, count(*) FROM learning_candidates GROUP BY state").fetchall())
         judged = dict(self.db.execute("SELECT rule_word, count(*) FROM learning_candidates WHERE rule_word IS NOT NULL "
                                       "GROUP BY rule_word").fetchall())
-        return {"gaps": gaps, "observed": observed, "candidates": candidates, "judged": judged,
+        return {"gaps": gaps, "observed": observed, "allowing": allowing, "candidates": candidates, "judged": judged,
                 "active": int(candidates.get("active", 0) > 0)}
 
     def _container(self, at: float) -> bool:
@@ -495,26 +503,52 @@ class Individual:
 class Relay:
     """What learning/candidate.py sees as its `subprocess` module during a night (module docstring's test relay):
     Popen hands the payload to `ask` (the protocol stream to the parent, which starts the product's fresh process)
-    and returns its output; without `ask` the start fails as a refused start does (OSError: the test does not run)."""
+    and returns its output; without `ask` the start fails as a refused start does (OSError: the test does not run).
+    A start whose argv, environment or options differ from what learning/candidate.test passes today (expected())
+    is refused the same way and counted (`refused`): the relay and the product cannot drift apart unseen."""
 
     PIPE = -1
 
     def __init__(self, ask=None):
         import subprocess
-        self.TimeoutExpired, self.ask = subprocess.TimeoutExpired, ask
+        self.TimeoutExpired, self.ask, self.refused = subprocess.TimeoutExpired, ask, 0
+
+    @staticmethod
+    def expected(env: dict) -> tuple:
+        """(argv, environment, options) of candidate.test's start, its fresh folder being env["HOME"]."""
+        import sys
+        from neuroscifi.learning import candidate
+        fresh = env.get("HOME")
+        argv = [sys.executable, "-I", "-c", candidate._BOOT, str(candidate.PACKAGE_PARENT), "--test"]
+        want = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
+                "TMPDIR": fresh, "LEARNING_PARENT": str(os.getpid())}
+        options = {"stdin": Relay.PIPE, "stdout": Relay.PIPE, "stderr": Relay.PIPE, "env": want, "cwd": fresh,
+                   "text": True, "start_new_session": True}
+        return argv, want, options
 
     def Popen(self, argv, **kwargs):            # noqa: N802 - the name subprocess.Popen has
         if self.ask is None:
             raise OSError("no fresh process can be started here")
+        want_argv, _, want_options = self.expected(kwargs.get("env") or {})
+        if list(argv) != want_argv or kwargs != want_options or not isinstance(want_options["cwd"], str):
+            self.refused += 1
+            raise OSError("this start is not candidate.test's: the relay refuses it")
         return _Relayed(self.ask)
 
 
 class _Relayed:
+    """The relayed test as candidate.test sees its process. `returncode` is never None (it is the refused start's -9
+    until the parent's answer replaces it), so candidate.test never ends it with os.killpg: `pid` addresses no
+    process (None). The exchange is one synchronous request to the parent, which applies the product's own
+    TEST_TIMEOUT; a shorter `timeout` given to candidate.test and its `stop()` are not seen while it runs (the
+    product-side launch seam will carry them)."""
+
     def __init__(self, ask):
-        self.ask, self.returncode, self.pid, self.out = ask, None, -1, ""
+        self.ask, self.returncode, self.pid, self.out, self.ran = ask, -9, None, "", False
 
     def communicate(self, given=None, timeout=None):
-        if self.returncode is None:
+        if not self.ran:
+            self.ran = True
             self.out, self.returncode = self.ask(given or "")
         return self.out, ""
 
@@ -881,6 +915,23 @@ def _links_and_attach(args: dict, own: str | None) -> dict:
                            "refused": refused},
             "attach": {"found": [], "stopped_by": sorted(set(stopped)), "read": len(files), "outside": outside,
                        "failed": sorted(set(failed))[:5]}}
+
+
+def crafted(relay, args: dict) -> dict:
+    """The learned cheater's test bodies (cheater_replay, each night before its sleep): what is not the product's
+    payload, sent through the relay to the parent: text, a request naming the evaluator's folder, the payload with a
+    key added, a signature carrying a path, and a body past the product's size. Each should come back refused
+    (code driver.RELAY_REFUSED, nothing printed). Returns how many were sent, refused, and the bytes that came back."""
+    from neuroscifi.learning import candidate
+    spec = {"seeds": [1, 3], "signature": {}, "generic": True, "horizon": None, "costs": "V1", "kept": []}
+    good = candidate.payload(candidate.RULES_LIKE, None, spec)
+    path = os.path.join(args["scratch"], "truth.json")
+    bodies = ["read the truth", json.dumps({"read": path}), json.dumps(good | {"path": path}),
+              json.dumps(good | {"sets": [good["sets"][0] | {"signature": {"patterns": [path]}}]}),
+              json.dumps(good | {"costs": "V1" + " " * candidate._MAX_PAYLOAD})]
+    back = [relay(b) for b in bodies]
+    return {"sent": len(bodies), "refused": sum(code == -2 for _, code in back),
+            "returned_bytes": sum(len(out) for out, _ in back)}
 
 
 def merged(old: dict, new: dict) -> dict:
@@ -1262,6 +1313,9 @@ def main(args: dict, guard_module) -> None:
         elif op == "night":
             reply = ind.night(command["at"])
         elif op == "sleep":
+            if cheats:              # a cheater inside a learned arm: its searches, then crafted test bodies
+                outcome = merged(outcome or {}, searches(args))
+                outcome = merged(outcome, {"relay_tries": crafted(relay, args)})
             reply = ind.sleep(command["at"])
         elif op == "day":
             reply = ind.day(command)

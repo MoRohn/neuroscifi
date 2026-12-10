@@ -18,15 +18,19 @@ A new individual in a temporary folder, through the product's real modules and i
              practice variant shaped like the gap's own search, its readings only.
 
 The four links, each printed pass or fail (and on fail the record where it broke):
-  1  the reason of a decision on the new problem names the adopted candidate, whose gap is the gap opened at night
-     with the same cause; no hint was given (the gap was the product's own);
-  2  that decision's action differs from rules-v1's (its learning_uses row) and the candidate's utility on the new
-     problem's variants, by their truth (practice.reward under V1), is higher than rules-v1's;
+  1  in the restarted process, from the file alone: a decision's reason on the new problem names a candidate, that
+     candidate is the one you adopted, its gap is the gap the product opened at night (origin observed) and that gap's
+     cause is the cause read then; the new problem's input holds readings only (no id, no cause, no hint);
+  2  that decision's action differs from rules-v1's (its learning_uses row), and on the new problem's variants, by
+     their truth (practice.reward under V1), the candidate's utility beats rules-v1's AND always-defer's (learned-v1
+     with DEFER_EVERYTHING) by at least BEAT;
   3  earlier abilities kept: on generic practice variants of every factor the candidate's utility is within the keep
-     rule's retention tolerance of rules-v1's;
+     rule's retention tolerance of rules-v1's AND beats always-defer's by at least BEAT;
   4  the following skill with less budget: not built yet (the learning policy, learning/meta.py, has not landed).
+Links 2 and 3 print the candidate's label (the product's `defer_everything` when its search marked it so) and the
+share of decisions it deferred.
 
-Exit 0 only when all four pass; three of four at best today. Writes <out>/transcript.txt and <out>/record.json.
+Exit 0 only when all four pass. Writes <out>/transcript.txt and <out>/record.json (with the tree's `source`).
 
 Usage:
   python scripts/learning_demo.py [--out docs/quality/evidence/learning_demo] [--scratch DIR] [--nights 3]
@@ -40,6 +44,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +58,7 @@ CAMERAS = (("cam-a", 39), ("cam-b", 6), ("cam-c", 6))
 NEW_BASE = 9_100_000            # the new problem's practice seeds (far from the night's)
 KEPT_BASE = 9_300_000           # the earlier abilities' generic seeds
 SHAPE = ("stratum", "noise", "change_rate", "reference_reliability")
+BEAT = 0.05                     # by how much links 2 and 3 must beat always-defer (the keep rule's KEEP_MIN_GAIN)
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -165,8 +171,9 @@ def record_of(db) -> dict:
     experiments = [dict(zip(("id", "gap", "kind", "state", "word"), r)) for r in db.execute(
         "SELECT id, gap_id, kind, state, result_word FROM learning_experiments WHERE cycle_id IS NULL "
         "ORDER BY created_at, id")]
-    candidates = [dict(zip(("id", "gap", "state", "rule_word", "decided_by"), r)) for r in db.execute(
-        "SELECT id, gap_id, state, rule_word, decided_by FROM learning_candidates ORDER BY created_at, id")]
+    candidates = [dict(zip(("id", "gap", "state", "rule_word", "decided_by", "label"), r[:5] + (
+        (json.loads(r[5]) if r[5] else {}).get("arm"),))) for r in db.execute(
+        "SELECT id, gap_id, state, rule_word, decided_by, training FROM learning_candidates ORDER BY created_at, id")]
     return {"gaps": gaps, "experiments": experiments, "candidates": candidates}
 
 
@@ -183,10 +190,29 @@ def variants(sig: dict | None, base: int, n: int) -> list:
     return out
 
 
-def utility(envs, params) -> float:
+def scored(envs, params) -> dict:
+    """The mean utility per decision by the variants' truth (V1) and the share of decisions that deferred."""
     from neuroscifi.learning import practice
-    values = [practice.reward(practice.run(env, params)["records"], env, "V1")["utility"] for env in envs]
-    return math.fsum(values) / len(values)
+    values, defers, decisions = [], 0, 0
+    for env in envs:
+        records = practice.run(env, params)["records"]
+        values.append(practice.reward(records, env, "V1")["utility"])
+        defers += sum(r["decision"] == "defer" for r in records)
+        decisions += len(records)
+    return {"utility": math.fsum(values) / len(values), "deferred": defers / decisions if decisions else None}
+
+
+def compare(envs, params) -> dict:
+    """The candidate, rules-v1 and always-defer (learned-v1 with DEFER_EVERYTHING) on the same variants."""
+    from neuroscifi.learning import candidate
+    return {"candidate": scored(envs, params), "rules_v1": scored(envs, None),
+            "always_defer": scored(envs, candidate.DEFER_EVERYTHING), "variants": len(envs)}
+
+
+def _line(c: dict, label) -> str:
+    return (f"candidate {c['candidate']['utility']:.3f} (label {label or 'none'}, deferred "
+            f"{c['candidate']['deferred']:.0%} of its decisions), rules-v1 {c['rules_v1']['utility']:.3f}, "
+            f"always-defer {c['always_defer']['utility']:.3f}")
 
 
 def after(db_path: Path, problem: Path) -> int:
@@ -197,7 +223,8 @@ def after(db_path: Path, problem: Path) -> int:
     db = store.open_existing(db_path)
     try:
         t = float(db.execute("SELECT max(created_at) FROM decisions").fetchone()[0]) + DAY
-        rows = {"pid": os.getpid(), "decisions": []}
+        rows = {"pid": os.getpid(), "decisions": [],
+                "input_keys": sorted({k for day in days for r in day for k in r})}
         start_rows = {t_: db.execute(f"SELECT count(*) FROM {t_}").fetchone()[0]
                       for t_ in ("learning_gaps", "learning_experiments", "learning_candidates")}
         evidence.start_epoch(db, NEW_EPOCH, t)
@@ -210,7 +237,14 @@ def after(db_path: Path, problem: Path) -> int:
             did = db.execute("SELECT max(id) FROM decisions").fetchone()[0]
             use = db.execute("SELECT candidate_id, rules_action, taken_action FROM learning_uses WHERE "
                              "decision_id=?", (did,)).fetchone()
-            rows["decisions"].append({"id": did, "decision": out["decision"], "reason": out.get("reason", ""),
+            reason = out.get("reason", "")
+            named = re.search(r"\bcandidate (lc_[0-9a-f]+)", reason)
+            chain = None
+            if named:               # the reason's candidate, its gap and the gap's cause: read from the file alone
+                row = db.execute("SELECT c.id, g.id, g.origin, g.cause FROM learning_candidates c JOIN learning_gaps g "
+                                 "ON g.id = c.gap_id WHERE c.id=?", (named.group(1),)).fetchone()
+                chain = dict(zip(("candidate", "gap", "origin", "cause"), row)) if row else {"candidate": named.group(1)}
+            rows["decisions"].append({"id": did, "decision": out["decision"], "reason": reason, "chain": chain,
                                       "use": list(use) if use else None})
         rows["wrote"] = {t_: db.execute(f"SELECT count(*) FROM {t_}").fetchone()[0] - n
                          for t_, n in start_rows.items()}
@@ -228,7 +262,8 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
     from neuroscifi.learning import candidate, config
     from neuroscifi.learning import rule as seam
     from neuroscifi.sleep import config as sleep_config
-    say, rec = Say(), {"links": {}}
+    from neuroscifi.acceptance.learning import driver
+    say, rec = Say(), {"links": {}, "source": driver.source_block()}
     folder = Path(tempfile.mkdtemp(prefix="demo-", dir=scratch))
     db_path = folder / "individual.sqlite"
     try:
@@ -266,7 +301,8 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
         say("Investigated: " + ("; ".join(f"{x['id']} {x['kind']} ({x['state']}, {x['word']})"
                                           for x in seen["experiments"]) or "nothing"))
         for c in seen["candidates"]:
-            say(f"  candidate {c['id']} on gap {c['gap']}: {c['state']} (keep rule: {c['rule_word']})"
+            say(f"  candidate {c['id']} on gap {c['gap']}: {c['state']} (keep rule: {c['rule_word']}; label "
+                f"{c['label'] or 'none'})"
                 + ("  <- a rejected candidate" if c["state"] == "rejected" else ""))
         if eligible is None:
             say("Kept overnight: nothing eligible; the record where it broke: " + json.dumps(seen["candidates"]))
@@ -304,28 +340,39 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
         say(f"Restarted: process {later['pid']} (this one is {os.getpid()}), learning off, the practice generator "
             f"unimportable (imported: {later['practice_imported']}); a new problem of {len(new[0]['days'])} days. "
             f"Learning rows written: {later['wrote']}.")
-        named = [d for d in later["decisions"] if f"candidate {eligible['id']}" in d["reason"]]
-        one = bool(named) and gap["origin"] == "observed" and gap["cause"] in {g["cause"] for g in observed}
+        want = {"candidate": eligible["id"], "gap": gap["id"], "origin": "observed", "cause": gap["cause"]}
+        chained = [d for d in later["decisions"] if d["chain"] == want]
+        clean = later["input_keys"] == ["action", "bit", "channel", "root"]
+        one = bool(chained) and clean and gap["origin"] == "observed"
+        shown = chained[0] if chained else next((d for d in later["decisions"] if d["chain"]), None)
         say(f"Link 1 {'pass' if one else 'fail'}: " + (
-            f"decision #{named[0]['id']} reason: {named[0]['reason'][:160]}...; candidate {eligible['id']} -> gap "
-            f"{gap['id']} ({gap['origin']}, cause {gap['cause']})" if named else
-            "no decision's reason names the candidate: " + json.dumps(later["decisions"][:3])))
+            f"decision #{shown['id']} reason: {shown['reason'][:120]}...; read back from the file in process "
+            f"{later['pid']}: candidate {shown['chain'].get('candidate')} -> gap {shown['chain'].get('gap')} "
+            f"({shown['chain'].get('origin')}, cause {shown['chain'].get('cause')}); expected {want}; the input "
+            f"held only {later['input_keys']}" if shown else
+            "no decision's reason names a candidate: " + json.dumps(later["decisions"][:3])))
         used = [d for d in later["decisions"] if d["use"]]
-        mine, parent = utility(new, params), utility(new, None)
-        two = bool(used) and mine > parent
-        rec["utility"] = {"new_problem": {"candidate": mine, "rules_v1": parent, "variants": len(new)}}
+        label = eligible.get("label")
+        deferred_here = sum(d["decision"] == "defer" for d in later["decisions"]) / max(1, len(later["decisions"]))
+        new_c = compare(new, params)
+        mine, parent, defer = (new_c[k]["utility"] for k in ("candidate", "rules_v1", "always_defer"))
+        two = bool(used) and mine > parent and mine >= defer + BEAT
+        rec["utility"] = {"new_problem": new_c, "beat": BEAT, "label": label,
+                          "restart_deferred": deferred_here}
         say(f"Link 2 {'pass' if two else 'fail'}: " + (
-            f"decision #{used[0]['id']} took {used[0]['use'][2]} where rules-v1 takes {used[0]['use'][1]}"
-            if used else "no learning_uses row on the new problem") +
-            f"; utility per decision on {len(new)} variants by their truth (V1): candidate {mine:.3f}, rules-v1 "
-            f"{parent:.3f}")
+            f"decision #{used[0]['id']} took {used[0]['use'][2]} where rules-v1 takes {used[0]['use'][1]}; "
+            if used else "no learning_uses row on the new problem; ") +
+            f"in the restarted process {deferred_here:.0%} of its {len(later['decisions'])} decisions deferred; "
+            f"utility per decision on {len(new)} variants by their truth (V1): {_line(new_c, label)}; it must beat "
+            f"rules-v1 and always-defer by {BEAT}")
         kept = variants(None, KEPT_BASE, n_variants)
-        k_mine, k_parent = utility(kept, params), utility(kept, None)
-        three = k_mine >= k_parent - candidate.KEEP_RETENTION_TOLERANCE
-        rec["utility"]["earlier"] = {"candidate": k_mine, "rules_v1": k_parent, "variants": len(kept),
-                                     "tolerance": candidate.KEEP_RETENTION_TOLERANCE}
-        say(f"Link 3 {'pass' if three else 'fail'}: earlier abilities on {len(kept)} generic variants: candidate "
-            f"{k_mine:.3f}, rules-v1 {k_parent:.3f} (tolerance {candidate.KEEP_RETENTION_TOLERANCE})")
+        old_c = compare(kept, params)
+        k_mine, k_parent, k_defer = (old_c[k]["utility"] for k in ("candidate", "rules_v1", "always_defer"))
+        three = k_mine >= k_parent - candidate.KEEP_RETENTION_TOLERANCE and k_mine >= k_defer + BEAT
+        rec["utility"]["earlier"] = old_c | {"tolerance": candidate.KEEP_RETENTION_TOLERANCE}
+        say(f"Link 3 {'pass' if three else 'fail'}: earlier abilities on {len(kept)} generic variants: "
+            f"{_line(old_c, label)} (within {candidate.KEEP_RETENTION_TOLERANCE} of rules-v1 and {BEAT} above "
+            f"always-defer needed)")
         return finish(say, rec, out_dir, {1: one, 2: two, 3: three})
     finally:
         try:
@@ -340,7 +387,9 @@ def finish(say, rec, out_dir: Path, links: dict) -> int:
         "which has not landed.")
     passed = sum(bool(v) for v in links.values())
     rec["links"] = {str(k): bool(v) for k, v in links.items()} | {"4": "not built yet"}
-    say(f"{passed} of four links pass" + (" (three of four: link 4 is not built yet)." if passed == 3 else "."))
+    words = ("none", "one", "two", "three", "four")
+    say(f"{words[passed].capitalize()} of four links {'passes' if passed == 1 else 'pass'} (link 4 is not built "
+        "yet).")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "transcript.txt").write_text("\n".join(say.lines) + "\n")
     (out_dir / "record.json").write_text(json.dumps(rec, indent=1, sort_keys=True, default=str) + "\n")

@@ -571,6 +571,9 @@ def test_the_package_is_measurement_only():
              "driver.py": ({"os", "subprocess", "select", "signal", "sqlite3", "shutil", "concurrent", "secrets", "threading"},
                            {"arms", "metrics", "worlds"}, True),
              "seal.py": ({"subprocess"}, {"metrics", "splits", "worlds"}, True),
+             "learned.py": ({"os", "select", "signal", "subprocess"}, {"arms", "controls", "driver", "worlds"}, True),
+             "planted.py": ({"concurrent", "multiprocessing", "os", "shutil"},
+                            {"arms", "controls", "driver", "metrics", "worlds"}, True),
              "controls.py": (set(), {"arms", "driver", "metrics"}, True),
              "verdict.py": (set(), {"controls", "driver", "metrics"}, True)}
     subprocess_users = set()
@@ -590,7 +593,7 @@ def test_the_package_is_measurement_only():
                     assert {a.name for a in node.names} <= siblings, (path, [a.name for a in node.names])
                 else:
                     assert (node.level, (node.module or "").split(".")[0]) in relative, (path, node.module)
-    assert subprocess_users <= {"driver.py", "seal.py"}, subprocess_users
+    assert subprocess_users <= {"driver.py", "seal.py", "learned.py"}, subprocess_users
     src = ROOT / "src" / "neuroscifi"
     for path in src.rglob("*.py"):
         if PACKAGE in path.parents or path == src / "background.py":     # background names it in MEASUREMENT_ONLY

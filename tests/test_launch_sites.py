@@ -337,16 +337,17 @@ SITES = {
                      "wait4 (its own CPU time, so the cap's SIGKILL is told from the system's), killing it after 30 s, "
                      "measurement only"),
     ("neuroscifi.acceptance.learning.learned:fresh_test", "process"):
-        (1, "owner", "`python -m neuroscifi.acceptance.learning.learned` and the demo: the parent starts the night's "
-                     "candidate test (candidate._BOOT, the product's own environment and fresh session) that a "
-                     "learned arm's guarded child relays to it, one at a time, killed at its timeout, measurement "
-                     "only"),
+        (1, "owner", "`python -m neuroscifi.acceptance.learning.learned` (and the acceptance tests of the learned arms): "
+                     "the parent starts the night's candidate test (candidate._BOOT, the product's own environment and "
+                     "fresh session) that a learned arm's guarded child relays to it, one at a time, its stdin write "
+                     "and its run each bounded, killed at its timeout, measurement only"),
     ("neuroscifi.acceptance.learning.learned:fresh_test", "loop"):
-        (1, "owner", "the same: the parent reads the relayed test's output with select until it ends or its timeout, "
-                     "then reaps it with wait4 (its CPU time), measurement only"),
-    ("neuroscifi.acceptance.learning.planted:run", "executor"):
-        (1, "owner", "`python -m neuroscifi.acceptance.learning.planted`: at most 2 spawned worker processes that fit, "
-                     "score and test planted candidates; the pool ends with the run, measurement only"),
+        (2, "owner", "the same: the parent writes the relayed body to the test's stdin and reads its output, each with "
+                     "select until done or its bound, then reaps it with wait4 (its CPU time), measurement only"),
+    ("neuroscifi.acceptance.learning.planted:run.pool", "executor"):
+        (1, "owner", "`python -m neuroscifi.acceptance.learning.planted`: at most 4 spawned worker processes that build, "
+                     "fit and score planted candidates (2 while each starts candidate.test's own process); each pool "
+                     "ends with its stage, measurement only"),
     ("neuroscifi.acceptance.learning.seal:_git", "process"):
         (1, "owner", "`scripts/bench_learning.py look`: git, read only (status, rev-parse, branch -r --contains), "
                      "measurement only"),

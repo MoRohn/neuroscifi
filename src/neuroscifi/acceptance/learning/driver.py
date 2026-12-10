@@ -337,6 +337,21 @@ def manifest_digest(files: dict) -> str:
     return hashlib.sha256("".join(f"{k} {files[k]}\n" for k in sorted(files)).encode()).hexdigest()
 
 
+def source_block() -> dict:
+    """What an evidence record says of the tree it measured: HEAD, whether git sees any change in the checkout
+    (`dirty`), and manifest_digest of src/neuroscifi's tracked files as the working tree holds them. None for each
+    figure git cannot give (an installed package)."""
+    from . import seal
+    try:
+        head = seal._git(SRC.parent, "rev-parse", "HEAD").strip()
+        dirty = bool(seal._git(SRC.parent, "status", "--porcelain").strip())
+    except (OSError, seal.Refused):
+        return {"head": None, "dirty": None, "src_sha256": None}
+    files = {f"src/neuroscifi/{rel}": git_blob((SRC / "neuroscifi" / rel).read_bytes()) for rel in tracked() or ()
+             if (SRC / "neuroscifi" / rel).is_file()}
+    return {"head": head, "dirty": dirty, "src_sha256": manifest_digest(files)}
+
+
 def source_copy(run: Path, listing=None) -> dict:
     """The child's source for a run, made once per run root (`run/source`, outside every checkout): the files git
     tracks under src/neuroscifi (tracked(), or `listing` in a test) that copied() keeps, as the working tree holds them

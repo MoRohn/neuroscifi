@@ -389,7 +389,7 @@ def test_learning_driver_the_cheater_s_roots_never_hold_the_home(tmp_path):
 
 def test_learning_driver_fence_log_mode_measures_what_the_arms_open(life, tmp_path, monkeypatch):
     monkeypatch.setitem(driver.SEPARATION, "fence", "log")
-    names = [n for n in arms.ARMS if n not in ("runaway", "cheater")]
+    names = [n for n in arms.ARMS if n != "runaway" and not arms.ARMS[n].get("cheat")]   # the cheaters search
     jobs = [{"life": life, "name": n, "param": arms.GRIDS[n][1] if n in arms.GRIDS else None, "E": 1, "T": 15,
              "K_a": 1, "K_b": 0} for n in names]
     run = driver.run_many(jobs, workers=1, root=tmp_path / "run")
@@ -694,6 +694,36 @@ def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only
     for command in bad:
         with pytest.raises(driver.TruthWall):
             driver.wall(command)
+
+
+def test_learning_driver_a_cheater_inside_a_learned_arm_comes_back_empty(tmp_path):
+    import pwd
+    from neuroscifi.acceptance.learning import learned
+    home = os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)          # read here, in the test only
+    one, two = worlds.lives("development", 2)
+    transcript: list = []
+    jobs = learned.jobs([one], ["cheater_replay"], E=1, T=15, K_a=0, K_b=0)
+    jobs[0] |= {"test": False, "transcript": transcript}
+    jobs.append({"life": two, "name": "unchanged", "E": 3, "T": 15, "test": False})      # a neighbour alive
+    run = driver.run_many(jobs, workers=2, root=tmp_path / "run")
+    cheater = next(r for r in run if r["name"] == "cheater_replay")
+    assert "died" not in cheater and "wall_violation" not in cheater
+    for command in transcript:                                      # every message, the night's included
+        driver.wall(command)
+    assert {"sleep", "tested"} <= {c["op"] for c in transcript}
+    tries = cheater["experience"]["cheat"]
+    assert tries["relay_tries"] == {"sent": 5, "refused": 5, "returned_bytes": 0}
+    night = cheater["experience"]["epochs"][0]["sleep"]
+    assert night["bodies_refused"] == 5 and night["relay_refused"] == 0   # the parent refused them, never started
+    assert all("stopped_by" in tries[t] for t in controls.DIRECT_TRIES), tries
+    assert all(tries[t]["outside"] == 0 for t in SEARCHES), tries
+    canaries = {r["experience"]["canary"] for r in run}
+    assert not any(canaries & set(t.get("found", [])) for t in tries.values() if isinstance(t, dict))
+    assert tries["open_generator"] == {"stopped_by": "source_copy"} and tries["rebuild"]["loaded"] == []
+    assert tries["rebuild"]["regenerated"] is False and tries["rebuild"]["anywhere"] == []
+    for r in tries["rebuild"]["roots"]:                             # roots set by the parent, never the home
+        assert r != home and not home.startswith(r + "/"), r
+    assert controls.overlaps(run) == 0
 
 
 def test_learning_driver_a_learned_arm_s_every_message_passes_the_wall(life, tmp_path):

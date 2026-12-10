@@ -24,8 +24,12 @@ process, which starts the product's own command line (candidate._BOOT on the run
 candidate.test builds, its own session, killed at candidate.TEST_TIMEOUT) and hands back what it printed
 (fresh_test). Its CPU seconds are measured here (wait4) and charged to the arm.
 
-WHAT AN ARM READS AS `not_exercised` (Part 1, 1.5): an individual-arm whose nights never saw the product's gap rule
-open a gap (gaps of origin `observed`; simple_replay's container gaps are `planted` and do not count).
+WHAT AN ARM READS AS `not_exercised` (Part 1, 1.5): an individual-arm whose nights never ran a search. Three figures
+are kept apart: the product's gap rule opened a gap (origin `observed`; simple_replay's container gaps are `planted`
+and do not count), it opened one whose cause allows a change (not diagnose.NO_CHANGE), and a search ran (exercised).
+
+A RELAYED BODY that is not exactly the product's payload (payload_ok) is never started: the child gets RELAY_REFUSED
+and nothing printed (cheater_replay, a simple_replay with a cheater inside, sends such bodies every night).
 
 smoke() runs a handful of development lives through the learned arms (and the comparators named) to show the arms run
 end to end; it is not the registered development run, which is the lead's.
@@ -47,8 +51,34 @@ import time
 from . import arms, controls, driver, worlds
 
 LEARNED = ("learned", "generic_practice", "no_consolidation", "simple_replay")
+CHEATERS = ("cheater_replay",)  # simple_replay with a cheater inside (arms.crafted): a control, never measured
 COMPARATORS = ("unchanged", "always_defer")
 READ_CHUNK = 1 << 16
+RELAY_REFUSED = -2              # the code a relayed body gets when it is not the product's payload (never started)
+STDIN_SECONDS = 30.0            # the write of a body to the test's stdin, at most
+
+
+def payload_ok(body: str) -> bool:
+    """Whether a relayed body is exactly what learning/candidate.payload makes: JSON within the product's size,
+    rebuilt identically by payload() from its own parts, a signature the practice generator accepts with patterns
+    that are 64-hex digests only. Nothing else is started."""
+    from ...learning import candidate, practice
+    if not isinstance(body, str) or len(body) > candidate._MAX_PAYLOAD:
+        return False
+    try:
+        got = json.loads(body)
+        if not isinstance(got, dict) or set(got) != {"candidate", "parent", "costs", "sets"} or not got["sets"]:
+            return False
+        sets = [dict(one) | {"costs": got["costs"]} for one in got["sets"]]
+        again = candidate.payload(got["candidate"], got["parent"], sets[0] | {"kept": sets[1:]})
+        for one in got["sets"]:
+            practice.signature(one["signature"])
+            if not all(isinstance(x, str) and len(x) == 64 and all(c in "0123456789abcdef" for c in x)
+                       for x in one["signature"].get("patterns") or ()):
+                return False
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return False
+    return json.loads(json.dumps(again)) == got
 
 
 def fresh_test(body: str, src: str, scratch: Path, timeout: float | None = None) -> dict:
@@ -68,10 +98,21 @@ def fresh_test(body: str, src: str, scratch: Path, timeout: float | None = None)
                                 cwd=fresh, start_new_session=True)
         out, killed = bytearray(), False
         try:
-            proc.stdin.write(body.encode())
+            data, wfd = memoryview(body.encode()), proc.stdin.fileno()
+            os.set_blocking(wfd, False)
+            while data:                     # the write, bounded: a test that never reads its stdin is killed
+                left = min(STDIN_SECONDS, timeout) - (time.monotonic() - began)
+                if left <= 0:
+                    killed = True
+                    break
+                if select.select([], [wfd], [], left)[1]:
+                    try:
+                        data = data[os.write(wfd, data[:READ_CHUNK]):]
+                    except BrokenPipeError:
+                        break
             proc.stdin.close()
             fd = proc.stdout.fileno()
-            while True:
+            while not killed:
                 left = timeout - (time.monotonic() - began)
                 if left <= 0:
                     killed = True
@@ -100,23 +141,27 @@ def night(child, world) -> dict:
     """The learned arms' night after an epoch (driver.phase's `sleep`): the child's `sleep` at the epoch's end, its
     test relays served by fresh_test; returns the child's night figures with the tests' exit codes and costs."""
     at = float(world.surface["start"]) + world.horizon * driver.DAY
-    tests = []
+    tests, refused = [], 0
     reply = child.ask({"op": "sleep", "at": at})
     while isinstance(reply, dict) and set(reply) == {"test"}:
+        if not payload_ok(reply["test"]):
+            refused += 1
+            reply = child.ask({"op": "tested", "stdout": "", "code": RELAY_REFUSED})
+            continue
         ran = fresh_test(reply["test"], child.args["src"], child.err_path.parent)
         tests.append({"code": ran["code"], "cpu_seconds": round(ran["cpu_seconds"], 3),
                       "wall_seconds": round(ran["wall_seconds"], 3)})
         reply = child.ask({"op": "tested", "stdout": ran["stdout"], "code": ran["code"]})
     if not isinstance(reply, dict) or set(reply) != {"night"}:
         raise RuntimeError("a night replies its figures")
-    return reply["night"] | {"tests": tests}
+    return reply["night"] | {"tests": tests, "bodies_refused": refused}
 
 
 def individual(lf: dict, name: str, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path, vector: str = "V1",
                rule: dict | None = None, **kw) -> dict:
     """One learned individual-arm (module docstring): driver.individual with the arm's learning mode and night."""
-    if name not in LEARNED:
-        raise ValueError(f"{name!r} is not a learned arm ({', '.join(LEARNED)})")
+    if name not in LEARNED + CHEATERS:
+        raise ValueError(f"{name!r} is not a learned arm ({', '.join(LEARNED + CHEATERS)})")
     return driver.individual(lf, name, E=E, T=T, K_a=K_a, K_b=K_b, folder=folder, learning=arms.ARMS[name]["learning"],
                              vector=vector, rule=rule, sleep=night, **kw)
 
@@ -128,8 +173,8 @@ def jobs(lives: list[dict], names, *, E: int, T: int, K_a: int, K_b: int, vector
     for lf in lives:
         for name in names:
             job = {"life": lf, "name": name, "E": E, "T": T, "K_a": K_a, "K_b": K_b}
-            if name in LEARNED:
-                job |= {"learning": arms.ARMS[name]["learning"], "vector": vector, "rule": rule, "sleep": night}
+            if name in LEARNED + CHEATERS:
+                job |={"learning": arms.ARMS[name]["learning"], "vector": vector, "rule": rule, "sleep": night}
             out.append(job)
     return out
 
@@ -139,9 +184,20 @@ def nights(ind: dict) -> list[dict]:
     return [e["sleep"] for e in (ind.get("experience") or {}).get("epochs", []) if "sleep" in e]
 
 
-def exercised(ind: dict) -> bool:
-    """Whether the product's gap rule opened a gap in this individual-arm's nights (module docstring)."""
+def gap_opened(ind: dict) -> bool:
+    """Whether the product's gap rule opened any gap in this individual-arm's nights."""
     return any(n["gaps_opened"] > 0 for n in nights(ind))
+
+
+def gap_allowing(ind: dict) -> bool:
+    """Whether it opened a gap whose cause allows a change (not one of diagnose.NO_CHANGE)."""
+    return any(n["gaps_allowing"] > 0 for n in nights(ind))
+
+
+def exercised(ind: dict) -> bool:
+    """Whether at least one search ran in its nights (module docstring): an arm that never searched is not
+    exercised, whatever gap opened."""
+    return any(n["searched"] for n in nights(ind))
 
 
 def cpu(ind: dict) -> float:
@@ -157,10 +213,10 @@ def arm_table(run: list[dict], vector: str = "V1") -> dict:
     table: dict = {}
     for ind in run:
         row = table.setdefault(ind["arm"], {"individuals": 0, "died": 0, "figures": [], "transfer": [], "cpu": [],
-                                            "exercised": 0, "nights": 0, "learn_decisions": 0, "tests": 0,
-                                            "test_cpu_seconds": 0.0, "judged": {}, "adopted": 0, "searches": 0,
-                                            "generic_designs": 0, "shaped_designs": 0, "refused": {},
-                                            "gaps": {}})
+                                            "gap_opened": 0, "gap_allowing": 0, "exercised": 0, "nights": 0,
+                                            "learn_decisions": 0, "tests": 0, "test_cpu_seconds": 0.0, "judged": {},
+                                            "adopted": 0, "adopted_defer_everything": 0, "searches": 0,
+                                            "generic_designs": 0, "shaped_designs": 0, "refused": {}, "gaps": {}})
         row["individuals"] += 1
         if "died" in ind or "wall_violation" in ind or "test" not in ind:
             row["died"] += 1
@@ -172,6 +228,8 @@ def arm_table(run: list[dict], vector: str = "V1") -> dict:
         if c is not None:
             row["transfer"].append(c)
         row["cpu"].append(cpu(ind))
+        row["gap_opened"] += gap_opened(ind)
+        row["gap_allowing"] += gap_allowing(ind)
         row["exercised"] += exercised(ind)
         for n in nights(ind):
             row["nights"] += 1
@@ -179,6 +237,7 @@ def arm_table(run: list[dict], vector: str = "V1") -> dict:
             row["tests"] += len(n["tests"])
             row["test_cpu_seconds"] += sum(t["cpu_seconds"] for t in n["tests"])
             row["adopted"] += n["adopted"]
+            row["adopted_defer_everything"] += n["adopted_defer_everything"]
             row["searches"] += len(n["designs"])
             row["generic_designs"] += sum(d["generic"] for d in n["designs"])
             row["shaped_designs"] += sum(d["shaped"] > 0 or d["seeded"] for d in n["designs"])
@@ -198,13 +257,18 @@ def arm_table(run: list[dict], vector: str = "V1") -> dict:
         row["cpu_seconds"] = round(math.fsum(spent), 1)
         row["cpu_seconds_per_individual"] = round(math.fsum(spent) / len(spent), 1) if spent else None
         row["test_cpu_seconds"] = round(row["test_cpu_seconds"], 1)
-        if name in LEARNED:
-            row["exercised_share"] = round(row["exercised"] / lived, 3) if lived else None
+        if name in LEARNED + CHEATERS:
+            for key in ("gap_opened", "gap_allowing", "exercised"):
+                row[f"{key}_share"] = round(row[key] / lived, 3) if lived else None
             row["word"] = "not_exercised" if lived and row["exercised"] == 0 else None
         else:
-            for key in ("exercised", "nights", "learn_decisions", "tests", "test_cpu_seconds", "judged", "adopted",
-                        "searches", "generic_designs", "shaped_designs", "refused", "gaps"):
+            for key in ("gap_opened", "gap_allowing", "exercised", "nights", "learn_decisions", "tests",
+                        "test_cpu_seconds", "judged", "adopted", "adopted_defer_everything", "searches",
+                        "generic_designs", "shaped_designs", "refused", "gaps"):
                 row.pop(key)
+    defer = (table.get("always_defer") or {}).get("figure")
+    for row in table.values():                  # the comparison every learned arm must also win
+        row["minus_always_defer"] = None if defer is None or row["figure"] is None else round(row["figure"] - defer, 4)
     return table
 
 
@@ -216,7 +280,8 @@ def smoke(n_lives: int, names, *, E: int, T: int, K_a: int, K_b: int, workers: i
     run = driver.run_many(jobs(lives, names, E=E, T=T, K_a=K_a, K_b=K_b, vector=vector), workers=workers,
                           root=root, log=log)
     cpu1 = os.times()
-    return {"split": "development", "lives": [lf["index"] for lf in lives], "arms": list(names),
+    return {"source": driver.source_block(), "split": "development", "lives": [lf["index"] for lf in lives],
+            "arms": list(names),
             "E": E, "T": T, "K_a": K_a, "K_b": K_b, "vector": vector, "workers": workers,
             "wall_seconds": round(time.monotonic() - began, 1),
             "parent_cpu_seconds": round(sum(cpu1[i] - cpu0[i] for i in range(2)), 1),
