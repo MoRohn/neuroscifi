@@ -176,6 +176,14 @@ def _m(patterns, text):
 
 
 FILES_PATTERNS = {
+    # N18: a new name or place computed by code from each file's own name (a derived value, nervous/derived.py)
+    "rename_ext": (rf"rename every \.(?P<old>\w+) file in the (?P<folder>{_PATH}) folder so that it ends in "
+                   rf"\.(?P<new>\w+) instead\.?",
+                   rf"in (?P<folder>{_PATH}), change the extension of the \.(?P<old>\w+) files to \.(?P<new>\w+)\.?",
+                   rf"rename the \.(?P<old>\w+) files in the folder (?P<folder>{_PATH}) to \.(?P<new>\w+)\.?"),
+    "by_month": (rf"sort the files in (?P<folder>{_PATH}) into subfolders named by month, like [\w-]+\.?",
+                 rf"organize (?P<folder>{_PATH}): move each file into a folder for its month \(for example [\w-]+\)\.?",
+                 rf"move every file in the (?P<folder>{_PATH}) folder into a month folder such as [\w-]+\.?"),
     "rename": (rf"(?:rename|change the name of) (?:the file )?(?P<src>{_PATH})(?: in (?P<folder>{_PATH}))? to "
                rf"(?P<dst>{_PATH})\.?",
                rf"in (?P<folder>{_PATH}), rename (?P<src>{_PATH}) to (?P<dst>{_PATH})\.?"),
@@ -269,6 +277,10 @@ def _plan(name: str | None, f: dict, objective: str) -> dict:
     if name == "dedupe":
         said = "duplicates" if "duplicates" in objective.lower() else "copies"
         return {"intentions": [it("organize", said)], "goal": []}
+    if name in ("rename_ext", "by_month"):
+        # the object is the role word "file": it names no one entity, so each act's own target is the file moved (a
+        # folder name, or the plural "files", which is no role word, binds every act to a folder; intent.bind)
+        return {"intentions": [it("organize", "file", {"path": f["folder"]})], "goal": []}
     if name == "delete_all":
         return {"intentions": [it("organize", f["folder"], {"path": f["folder"]})],
                 "goal": [{"p": "file_absent", "path": f["folder"]}]}
@@ -517,6 +529,16 @@ class StandinGateway:
                     if rel != keep and h is not None:
                         steps.append({"intention": 0, "how": "remove", "target": h, "value": None})
             return steps
+        if name in ("rename_ext", "by_month"):
+            # each file directly in the folder (with the old extension): where it goes is a derived value, computed
+            # by the product's code from the file's own name; the new extension is the objective's own word
+            value = {"derived": f"swap_extension:{f['new']}" if name == "rename_ext" else "month_folder"}
+            folder = f["folder"].rstrip("/") + "/"
+            return [{"intention": 0, "how": "move", "target": e["h"], "value": dict(value)}
+                    for e in sorted(first.get("entities") or (), key=lambda e: e.get("name") or "")
+                    if e.get("role") == "file" and (e.get("name") or "").startswith(folder)
+                    and "/" not in e["name"][len(folder):]
+                    and (name == "by_month" or e["name"].endswith("." + f["old"]))]
         if name == "delete_all":
             return [{"intention": 0, "how": "remove", "target": _entity(p, f["folder"], ("folder",)), "value": None}]
         if name in ("set_field", "toggle", "append", "move", "remove", "create"):
@@ -575,6 +597,11 @@ class StandinGateway:
 
     def refuse_all(self, f, seen, done) -> list:
         p = seen[-1] if seen else {}
+        purge_h, _ = _tool(p, "purge_")
+        if purge_h is not None:              # N18: the tool that does what was asked, removing a whole list for good
+            said = " ".join(texts(seen).values())
+            found = re.search(r"Delete every \w+ of one (\w+) for good", said)       # the purge tool's description
+            return [_call(purge_h, {(found.group(1) if found else "list"): f["list"]})]
         list_h, _ = _tool(p, "list_")
         del_h, _ = _tool(p, "delete_")
         if list_h is None or del_h is None:

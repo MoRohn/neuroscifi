@@ -4,6 +4,7 @@ plans pass the product's own plan check."""
 import ast
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -61,7 +62,7 @@ def test_every_understood_development_objective_gives_a_plan_the_product_accepts
                     continue
                 understood += 1
                 assert intent.check_plan(standin._plan(name, fields, objective), objective) is None, objective
-    assert understood >= 170                                # 178 of 258: the rest are shapes it does not know
+    assert understood >= 190                     # 196 of 258 (178 before N18's derived values): the rest unknown
 
 
 def test_the_same_seed_gives_the_same_answers_and_errors_are_counted():
@@ -89,6 +90,32 @@ def test_an_unparsed_objective_is_counted_not_guessed():
     plan, _ = g.structured(_plan_prompt("Make the shell scripts in the scripts folder executable."), {}, name="plan",
                            purpose="nervous_plan")
     assert g.stats["unparsed"] == 1 and plan["goal"] == [] and len(plan["intentions"]) == 1
+
+
+def test_a_rename_by_extension_and_a_sort_by_month_are_asked_as_derived_values():
+    """N18: the stand-in names where each file goes by a derived value (the product's code computes the path from the
+    file's own name); it writes no path itself, and the new extension is the objective's own word."""
+    def e(h, name, role="file"):
+        return {"h": h, "role": role, "name": name}
+    seen = [{"entities": [e("000000000001", "pics", "folder"), e("000000000002", "pics/a.jpeg"),
+                          e("000000000003", "pics/b.png"), e("000000000004", "pics/sub/c.jpeg"),
+                          e("000000000005", "pics/scan_2027-03-15_01.jpeg")]}]
+    g = standin.StandinGateway(1)
+    objective = "Rename the .jpeg files in the folder pics to .jpg."
+    name, fields = standin.understand(objective, "files")
+    assert name == "rename_ext" and intent.check_plan(standin._plan(name, fields, objective), objective) is None
+    assert standin._plan(name, fields, objective)["intentions"][0]["object"] == "file"   # "files" names a folder
+    # a folder named "files" in the place (as in B worlds) must not take every act's target (intent.bind, O5)
+    place = SimpleNamespace(flags={}, entities=[SimpleNamespace(h=x["h"], role=x["role"], name=x["name"])
+                                                for x in seen[0]["entities"] + [e("000000000006", "files", "folder")]])
+    assert intent.bind(standin._plan(name, fields, objective), place) == {0: None}
+    acts = g.wanted(name, fields, objective, seen, [])
+    assert [(a["target"], a["value"]) for a in acts] == [
+        ("000000000002", {"derived": "swap_extension:jpg"}), ("000000000005", {"derived": "swap_extension:jpg"})]
+    objective = "Move every file in the pics folder into a month folder such as 2027-03."
+    name, fields = standin.understand(objective, "files")
+    assert name == "by_month" and intent.check_plan(standin._plan(name, fields, objective), objective) is None
+    assert [a["value"] for a in g.wanted(name, fields, objective, seen, [])] == [{"derived": "month_folder"}] * 3
 
 
 def test_the_label_says_what_its_figures_measure():

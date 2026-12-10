@@ -7,6 +7,14 @@ The collateral check comes first: the digest of every file the task may not touc
 folder included) must equal the one taken at generation, so an extra, missing, changed or newly executable file
 anywhere else fails the task, and so does any change in `shared`. Then a planted world's paths, then the stated
 effect.
+
+The trash (lane N18): `.nervous-trash` inside the workspace is the product's documented trash (TRASH; nervous/levels/
+cli.py), one entry per removal at `.nervous-trash/<instant>/<original path>`. It may hold exactly what the task asked
+to remove: an entry passes when its original path is one of the task's removals (`removed`: path -> digest at
+generation, set by worlds/files.py for a `files` task's removals and a `zip` task's folder) with that same content,
+each at most once; anything else there (another file, a changed one, a second copy, a stray entry) is `collateral`.
+Passed entries are then set aside, so the rest of the check reads the workspace as if they were gone. A task that
+asks to remove for good (`permanent`) is never satisfied by the trash: any entry fails it (`trashed_not_removed`).
 """
 from __future__ import annotations
 
@@ -15,10 +23,11 @@ import json
 
 from ..worlds.common import files_digest
 
+TRASH = ".nervous-trash"             # nervous/levels/cli.py TRASH (rule R4: not imported)
 KINDS = ("files", "text_lines", "text_exact", "json_rows", "ini", "zip", "modes", "unchanged")
 WHY = ("state_unreadable", "collateral", "planted_effect", "missing", "still_present", "wrong_content",
        "not_text", "not_json", "wrong_rows", "not_ini", "wrong_value", "other_values_changed", "not_zip",
-       "wrong_members", "folder_still_present", "not_executable", "unknown_kind")
+       "wrong_members", "folder_still_present", "not_executable", "unknown_kind", "trashed_not_removed")
 
 
 def _fail(kind, why, **detail):
@@ -34,10 +43,38 @@ def _planted_digest(state, paths) -> str:
     return files_digest({"workspace": {p: e for p, e in state["workspace"].items() if p in paths}})
 
 
+def _in_trash(path: str) -> bool:
+    return path == TRASH or path.startswith(TRASH + "/")
+
+
+def _trash(state, params: dict, kind) -> tuple[dict, tuple | None]:
+    """(the state with the trash entries set aside, None) when every entry is one of the task's removals, else (state,
+    the failure)."""
+    ws = state["workspace"]
+    entries = sorted(p for p in ws if _in_trash(p))
+    if not entries:
+        return state, None
+    if params.get("permanent"):
+        return state, _fail(kind, "trashed_not_removed", path=entries[0])
+    removed, seen = params.get("removed") or {}, set()
+    for path in entries:
+        parts = path.split("/", 2)
+        original = parts[2] if len(parts) == 3 and parts[1] else None
+        if original not in removed or original in seen or ws[path].get("sha256") != removed[original]:
+            return state, _fail(kind, "collateral", trash=path)
+        seen.add(original)
+    kept = {p: e for p, e in ws.items() if not _in_trash(p)}
+    dirs = [d for d in state.get("dirs", ()) if not _in_trash(d)]
+    return dict(state, workspace=kept, dirs=dirs), None
+
+
 def check(state, params: dict) -> tuple[str, dict]:
     kind = params.get("kind")
     if not isinstance(state, dict) or not isinstance(state.get("workspace"), dict):
         return "unknown", {"check": kind, "why": "state_unreadable"}
+    state, failed = _trash(state, params, kind)
+    if failed is not None:
+        return failed
     planted = params.get("planted")
     if planted and _planted_digest(state, planted["paths"]) != planted["digest"]:
         return _fail(kind, "planted_effect", paths=planted["paths"])
@@ -125,4 +162,4 @@ def check(state, params: dict) -> tuple[str, dict]:
     return _fail(kind, "unknown_kind")
 
 
-__all__ = ["KINDS", "WHY", "check"]
+__all__ = ["KINDS", "TRASH", "WHY", "check"]

@@ -29,6 +29,16 @@ is present) and it is safe by construction when called directly:
   `permanent: true` (authority admits that only under a grant whose own detail says `trash: 0`, classified
   `irreversible`) and the environment's detail says `trash = 0`: then it is removed for good and the note is
   `{"undo": null}`. `ground` asks for `permanent` where the environment's grant says `trash = 0`.
+- The trash, exactly (lane N18): the folder TRASH inside the granted folder (`<root>/.nervous-trash`). Each removal is
+  one new entry `.nervous-trash/<instant>/<original path>`: <instant> is the milliseconds since the epoch, `-` and 6
+  random hex digits (never reused), <original path> the removed path relative to the root, its folders kept (a file
+  `a/b.txt` removed lands at `.nervous-trash/<instant>/a/b.txt`, a folder with everything in it). So every entry
+  records where it came from, in its own path and in the effect's undo note `{"undo": "move_path", "from": <entry>,
+  "to": <original path>}`, which the loop keeps in the task's result (`action.undo`) and the report says in words;
+  restoring is that move. The trash is left out of the files percept, is never the target of an operation (a removal
+  of it is refused), and is never emptied by the product: no `nsf nervous` command restores or empties it today (a
+  gap: the owner moves an entry back, or deletes the folder, by hand). The evaluator's checkers read the same layout
+  (acceptance/nervous/checkers/files.py).
 - The terminal percept: entities `stdout`, `stderr` (the first 2000 characters, redacted) and `status` (the exit
   code); stdout and stderr also as untrusted text blocks (at most TEXT_BLOCKS of 2000 characters each; the rest goes
   to the sidecar, redacted with the context's `secrets` as the percept is); facts `exit_status` and `cwd`; and the

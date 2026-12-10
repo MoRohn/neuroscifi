@@ -52,7 +52,7 @@ def test_verb_position_lists():
 
 
 def test_value_sources_keys_and_targets():
-    assert vocab.VALUE_SOURCES == ("none", "param", "secret", "entity", "key", "text")
+    assert vocab.VALUE_SOURCES == ("none", "param", "secret", "entity", "key", "text", "derived")   # N18 appends
     assert vocab.TARGET_KINDS == ("url", "path", "argv", "server", "application", "package")
     assert set(vocab.KEY_MODIFIERS) <= set(vocab.KEYS) and len(set(vocab.KEYS)) == len(vocab.KEYS) == 30
     assert [k for k in vocab.KEYS if k.startswith("F") and k[1:].isdigit()] == [f"F{n}" for n in range(1, 13)]

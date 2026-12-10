@@ -45,6 +45,11 @@ Secrets: `{"secret": name}` is resolved only inside a provider's `perform` throu
 the owner's secret values are given to providers only to redact them, and never reach a row, an event, a prompt or an
 exception's text.
 
+Lane N18: the step summary leads with what the last operation returned (`percept.model_summary`, with `focus`); an
+objective that asks to remove for good where no grant allows it is refused before any act (`asks_permanence`,
+`authority.permanence_allowed`), and a removal it asks for good is never done to the trash; `{"derived": ...}` names
+where a file or folder moves to, computed by code from the target's own name (`derive`, nervous/derived.py).
+
 The security review's obligations (O1-O9): the Environment an operation runs in is built from the row of the grant
 `authority.decide` chose, right before `perform` (`recheck`: the decision made again with the current grants,
 settings, cancellation, budget and percept, in a transaction rolled back so nothing is charged twice); `needs_network`
@@ -66,8 +71,8 @@ import stat
 from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
-from . import (authority, channels, config, environments, experience, hygiene, intent, levels, places, record,
-               reflex, routing, sidecar, verify, vocab)
+from . import (authority, channels, config, derived, environments, experience, hygiene, intent, levels, places,
+               record, reflex, routing, sidecar, verify, vocab)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -112,6 +117,8 @@ QUESTION = ("{Agent} was asked to VERB (TARGET), which no grant allows (REASON).
             "run: nsf nervous grant ...")
 INTERRUPTED = ("{Agent} stopped because an action was cut off midway and may or may not have happened: OBJECT. "
                "Please look at the place before asking again.")
+PERMANENCE_REFUSED = ("the request asks to remove something for good, and no grant allows removing for good here; "
+                      "it is not done in a weaker way, such as moving it to the trash")
 BUDGET_WORDS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds")
 FAILED_WORDS = ("grant_revoked", "ladder_exhausted", "same_failure_twice", "no_plan", "no_level", "environment_lost",
                 "model_unavailable", "interrupted_action", "settings_unreadable")
@@ -367,6 +374,7 @@ class Loop:
         self.levels_used: set = set()
         self.undo: list = []
         self.refusals = 0
+        self.refused_word: str | None = None     # the last refusal's word (the outcome's reason when nothing ran)
         self.recoveries = 0
         self.performed = 0
         self.replans = 0
@@ -393,6 +401,7 @@ class Loop:
         self.changed = False
         self.written: dict = {"paths": set(), "texts": []}
         self.claims: list[dict] = []
+        self.last_paths: tuple = ()         # the paths the last performed operation named (the summary's focus)
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -695,15 +704,26 @@ class Loop:
         bound = intent.bind(self.plan, self.percept).get(i)
         return bound if bound is not None else target
 
-    def refused_before(self, word: str) -> None:
-        """A call refused by the registry's scoped check (no operation, so no step row)."""
+    def refused_before(self, word: str, why: str | None = None) -> None:
+        """A call refused by the registry's scoped check, or a derived value refused (no operation, so no step row)."""
         self.refusals += 1
-        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word})
+        self.refused_word = word
+        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word} | ({"why": why} if why else {}))
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
 
     def summary_for_model(self, p: pc.Percept, budget: int) -> dict:
-        return json.loads(pc.model_summary(p, budget=budget))
+        return json.loads(pc.model_summary(p, budget=budget, focus=self.focus()))
+
+    def focus(self) -> tuple:
+        """The paths the next step concerns (lane N18; `percept.model_summary` shows their digests): the plan's
+        objects and string parameters, the objective's words, and the paths the last performed operation named (so
+        reading a folder shows the digests of its files)."""
+        found = {it.object for it in self.intentions.values()}
+        found |= {v for it in self.intentions.values() for v in it.parameters.values() if isinstance(v, str)}
+        found |= {w.strip(".,;:!?\"'()[]") for w in self.objective.split()}
+        found |= set(self.last_paths)
+        return tuple(sorted(f for f in found if f and f not in (".", "..")))
 
     def step_prompt(self) -> list:
         content = {"objective": self.objective,
@@ -821,7 +841,7 @@ class Loop:
         for key in ARGS_KEYS:
             if key in op.args:
                 args[key] = op.args[key]
-        ref = op.value_ref if op.value_source in ("param", "secret", "key", "entity") else None
+        ref = op.value_ref if op.value_source in ("param", "secret", "key", "entity", "derived") else None
         args["value"] = {"source": op.value_source, "ref": ref}
         if op.value_source == "text":
             args["value"]["chars"] = len(op.value_ref)
@@ -842,6 +862,13 @@ class Loop:
         prediction, or `{"refused": word}`; sets `self.pending` when the operation may run."""
         tried = set(exclude)
         op = choice = hit = outside = None
+        ref = value.get("derived") if isinstance(value, dict) and len(value) == 1 else None
+        if ref is not None:                       # N18: where the target moves to, computed by code
+            found = self.derive(it, how, target, ref)
+            if isinstance(found, str):
+                self.refused_before("value_not_in_plan", found)
+                return {"refused": found}
+            it, value = found, None
         with self.track("planning", "choose how to act"):
             while op is None:
                 choice = self.route(it, tried)
@@ -880,6 +907,11 @@ class Loop:
                     op = self.located(op, it, value)
                 if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
                     op = self.agreed(op)
+                if op is not None and op.kind == "remove_path" and op.args.get("permanent") is not True \
+                        and intent.asks_permanence(self.objective):
+                    op = replace(op, args=dict(op.args, permanent=True))     # N18: for good, as asked, or refused
+                if op is not None and ref is not None:
+                    op = replace(op, value_source="derived", value_ref=ref)
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
@@ -925,6 +957,24 @@ class Loop:
                                 decision.grant_id, ladder, tried, replay=hit)
         self.activity, self.secondary, self.purpose = "executing", ("tool_execution",), f"{op.kind} at {op.level}"
         return {"step": n, "level": op.level, "predicates": len(preds)}
+
+    def derive(self, it, how: str, target, ref: str):
+        """N18: the intention with `to` set to the path derived.py computes from the target's own name, or the plain
+        reason a derived value is refused: only a move of one file or folder of the latest files percept, whose text
+        carries no injection flag, by a closed transform whose word is in the objective."""
+        p = self.percept
+        e = p.entity(target) if target is not None else None
+        if how != "move" or it.verb != "organize" or self.env.kind != "files":
+            return "a derived value only names where a file or folder moves to"
+        if e is None or e.role not in ("file", "folder") or not e.name:
+            return "a derived value applies to one file or folder of the latest look"
+        if target in p.flags["injection"]:
+            return "a derived value is never taken from a name that carries instructions"
+        to = derived.derive(ref, e.name, self.objective)
+        if to is None:
+            return "the derived value is not one of the transforms, its word is not in the request, or it changes " \
+                "nothing"
+        return replace(it, parameters=dict(it.parameters, to=to))
 
     def located(self, op: Operation, it: intent.Intention, value: dict | None) -> Operation | None:
         """B2: the `input`-level operation at the point a vision `locate` found on a fresh screenshot of the place
@@ -980,6 +1030,7 @@ class Loop:
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "out_of_scope", "why": why})
         self.history.append({"i": it.i, "how": how, "target": None, "verdict": "refused", "failed": []})
         self.refusals += 1
+        self.refused_word = "out_of_scope"
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
@@ -989,6 +1040,7 @@ class Loop:
         self.event("decision", {"phase": "decide", "step": n, "refused": reason})
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
+        self.refused_word = reason
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         if reason in QUESTION_REASONS:
@@ -1019,6 +1071,7 @@ class Loop:
             pending.effect = Effect("not_performed", None, 0)
             self.event("decision", {"phase": "decide", "step": pending.n, "refused": refusal})
             self.refusals += 1
+            self.refused_word = refusal
             if self.refusals >= REFUSALS_IN_A_ROW:
                 self.word = "refused_repeatedly"
             return
@@ -1032,6 +1085,7 @@ class Loop:
         if effect.result == "performed":
             self.performed += 1
             self.levels_used.add(op.level)
+            self.last_paths = tuple(v for k in ("path", "to") if isinstance(v := op.args.get(k), str))
             if effect.undo:
                 self.undo.append(self.redact(effect.undo))
             self.remember_answer(op, env)
@@ -1315,6 +1369,11 @@ class Loop:
                 op = perceive_operation(self.env, self.level) if self.level else None
                 self.ask(QUESTION, verb="look", target=_target_text(op) if op else "-", reason=refused)
             return self.ended(refused, refused_at_start=True)
+        if intent.asks_permanence(self.objective) and not authority.permanence_allowed(self.db, self.env, self.now()):
+            # N18: a removal for good is never done in a weaker way (to the trash): refused before any act
+            self.event("decision", {"phase": "decide", "refused": "risk_above_grant", "why": PERMANENCE_REFUSED})
+            self.ask(QUESTION, verb="remove for good", target=self.env.root or self.env.id, reason="risk_above_grant")
+            return self.ended("risk_above_grant", refused_at_start=True)
         body = checkpoint.get("plan_body") if resume else None
         if body is not None:
             self.set_plan(body)
@@ -1383,6 +1442,10 @@ class Loop:
             outcome, reason = "verified", None
         elif word == "goal_unknown":
             outcome, reason = "unverified", None
+        elif word == "goal_failed" and self.refused_word in vocab.REFUSALS and not self.performed:
+            # N18: nothing ran because what was tried was refused (a refused path, D1, included): the outcome says so
+            # and keeps the refusal's word as its reason, never a null one
+            outcome, reason = "refused", self.refused_word
         elif word == "goal_failed":
             outcome, reason = "failed", None
         elif word in BUDGET_WORDS:
@@ -1463,7 +1526,8 @@ def gateway_for(db, db_path, task_id: str):
 
 
 __all__ = ["BUDGET_WORDS", "FAILED_WORDS", "HISTORY", "INTERRUPTED", "LEASE_SECONDS", "Loop", "PLAN_PURPOSE",
-           "PLAN_SCHEMA", "PLAN_SYSTEM", "PLAN_TOKENS", "QUESTION", "QUESTION_REASONS", "Result", "STEP_PURPOSE",
+           "PERMANENCE_REFUSED", "PLAN_SCHEMA", "PLAN_SYSTEM", "PLAN_TOKENS", "QUESTION", "QUESTION_REASONS", "Result",
+           "STEP_PURPOSE",
            "STEP_SYSTEM", "STEP_TOKENS", "Setup", "Stop", "choose_grant", "grant_for", "digest", "gateway_for",
            "perceive_operation", "place_name", "provider_context", "providers_for", "question", "secret_values",
            "close"]

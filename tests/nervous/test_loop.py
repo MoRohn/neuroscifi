@@ -291,6 +291,29 @@ def test_model_unavailable_ends_failed(world):
     assert outcome(db, task_id) == ("failed", "failed", "model_unavailable")
 
 
+def test_a_read_in_a_60_file_folder_reaches_the_step_prompt_whole(world):
+    """N18 defect 1: a 60-file folder and a 1.5 KB file read: what the model is shown next holds the whole text."""
+    db, path, ws = world
+    for i in range(60):
+        (ws / f"f{i:02d}.txt").write_text(f"file {i}\n")
+    text = "".join(f"line {i:03d}: the quick brown fox jumps over the lazy dog\n" for i in range(30))[:1500]
+    (ws / "notes.txt").write_text(text)
+    files(db, ws)
+    plan = {"intentions": [{"verb": "discover", "object": "notes.txt", "expect": [],
+                            "parameters": {"path": "notes.txt"}}], "goal": []}
+    seen = {}
+
+    def look(m):
+        body = json.loads([x for x in m if x["role"] == "tool"][-1]["content"])
+        seen["percept"] = body["verification"]["percept"]
+        return [call("finish", summary="read")]
+    task_id = act_task(db, "Read notes.txt")
+    run(db, path, task_id, Scripted(plan, [lambda m: [act(0, "read", handle(m, "notes.txt"))], look]))
+    shown = seen["percept"]
+    assert "".join(t["text"] for t in shown["text"]) == text
+    assert shown["digests_not_shown"] >= 60 and "notes.txt" in shown["facts"]["files"]
+
+
 def test_inert_import():
     """Importing the loop's modules starts no thread or process and opens no socket."""
     code = ("import socket, threading, subprocess\n"

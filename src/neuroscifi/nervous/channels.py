@@ -5,7 +5,8 @@
 
 - `observe`, arguments `{}`: a fresh perceive by the current level; the model summary.
 - `act`, arguments `{"intention": 0..11, "how": HOW, "target": handle or null, "value": exactly one of
-  {"param"}, {"secret"}, {"entity"}, {"key"}, {"text"}, {"origin"} or null, "expect": up to 8 predicates}`: the
+  {"param"}, {"secret"}, {"entity"}, {"key"}, {"text"}, {"origin"}, {"derived"} (lane N18: where the target file or
+  folder moves to, computed by code, derived.py) or null, "expect": up to 8 predicates}`: the
   operation the `before` hook decided (route, ground, authority, predict) runs; the `after` hook observes, verifies
   and adapts, and its answer is the call's `verification`.
 - `finish`, arguments `{"summary": up to 300 characters}`: the goal predicates on a fresh percept, `{"goal": verdict}`.
@@ -17,17 +18,17 @@ predicates decide.
 
 `authority_check(name, arguments, run)` refuses before any hook: `verb_not_in_plan` for an `act` citing an intention
 the plan does not hold, `out_of_scope` for a target handle absent from the latest percept, `value_not_in_plan` for a
-value that is not exactly one of the six forms. Every other refusal is `authority.decide`'s, in `before`, where the
+value that is not exactly one of the seven forms. Every other refusal is `authority.decide`'s, in `before`, where the
 operation is known. Each refusal here is counted toward the three refusals in a row that end a task.
 """
 
 from __future__ import annotations
 
 from ..inference.tools import Scoped, Tool, ToolRegistry
-from .vocab import HOW
+from .vocab import DERIVED_TAKES_WORD, DERIVED_TRANSFORMS, HOW
 
 PERMISSION = "act_in_environment"
-VALUE_KEYS = ("param", "secret", "entity", "key", "text", "origin")
+VALUE_KEYS = ("param", "secret", "entity", "key", "text", "origin", "derived")
 MAX_SKILLS = 8
 MAX_VALUE = 2000
 OBSERVE_SCHEMA = {"type": "object", "additionalProperties": False, "properties": {}}
@@ -41,7 +42,11 @@ ACT_SCHEMA = {
                    "description": "a handle from the latest percept, or null"},
         "value": {"type": ["object", "null"], "additionalProperties": False,
                   "description": "exactly one of param (a parameter name of the intention), secret (a secret's "
-                                 "name), entity (a handle whose value is copied), key (a key name), text, origin",
+                                 "name), entity (a handle whose value is copied), key (a key name), text, origin, "
+                                 "derived (moving the target file or folder: where it goes, computed by code from its "
+                                 "name, one of " + ", ".join(t + (":WORD" if t in DERIVED_TAKES_WORD else "")
+                                                             for t in DERIVED_TRANSFORMS) +
+                                 "; WORD copied from the request)",
                   "properties": {k: {"type": "string", "minLength": 1, "maxLength": MAX_VALUE} for k in VALUE_KEYS}},
         "expect": {"type": "array", "maxItems": 8, "items": {"type": "object"},
                    "description": "predicates that should hold after the action"}}}

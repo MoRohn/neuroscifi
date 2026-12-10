@@ -17,7 +17,8 @@
   `targets`, `args`, `value_source`, `value_ref`, `needs_network`) and, from section 9.1, the acted-on handle
   `target`, the grounder's deterministic `predicates` and whether it is `idempotent`. Its value is a reference
   (A4): `value_source` is a VALUE_SOURCES word and `value_ref` the parameter, secret or key name, the entity handle,
-  or the model's literal text; None exactly when the source is `none`. A key is a KEYS chord (`valid_key`).
+  or the model's literal text, or a derived reference (lane N18, `derived.parse`); None exactly when the source is
+  `none`. A key is a KEYS chord (`valid_key`).
 - `ground` is deterministic and returns None when it cannot pick exactly one target (refuse, don't guess). `perform`
   returns an `Effect` whose error is one of EFFECT_ERRORS.
 """
@@ -28,6 +29,7 @@ from dataclasses import dataclass, field
 import re
 from typing import Protocol, runtime_checkable
 
+from .. import derived
 from ..environments import Environment
 from ..intent import Intention
 from ..percept import Percept
@@ -111,6 +113,8 @@ class Operation:
             raise ValueError("an entity value names a handle")
         if self.value_source == "key" and not valid_key(ref):
             raise ValueError("a key value is a chord of KEYS")
+        if self.value_source == "derived" and derived.parse(ref) is None:
+            raise ValueError("a derived value names one of DERIVED_TRANSFORMS")
         if self.value_source == "text" and not (isinstance(ref, str) and len(ref) <= MAX_TEXT_VALUE):
             raise ValueError(f"a text value is at most {MAX_TEXT_VALUE} characters")
         if not isinstance(self.needs_network, bool) or not isinstance(self.idempotent, bool):

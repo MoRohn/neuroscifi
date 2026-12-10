@@ -298,3 +298,12 @@ PROTECTED_HOME_DIRS = (".config/neuroscifi", ".local/share/neuroscifi", ".cache/
 # rebuild the place. (A stop is a CONSOLIDATE_SKIPS word; a refusal of the copy's grant a REFUSALS word.)
 EXPLORE_GAPS = ("never_tried", "few_observations", "faded", "retired_skill", "failing_class")
 EXPLORE_SKIPS = ("no_operations", "no_sandbox", "above_observe", "needs_a_task", "no_material")
+# --- N18 ---
+# Derived values (nervous/derived.py): where a file or folder moves to, computed by code from the target entity's own
+# name by one transform of this closed set, with at most one word copied literally from the objective; the act's value
+# is `{"derived": "<transform>"}`, or `{"derived": "<transform>:<word>"}` for the transforms that take a word. Only a
+# move of a file or folder inside a files grant (organize) takes one: never a write's content, a command, a call or a
+# message (authority A4).
+VALUE_SOURCES = VALUE_SOURCES + ("derived",)
+DERIVED_TRANSFORMS = ("swap_extension", "stem", "lowercase", "prefix", "suffix", "month_folder")
+DERIVED_TAKES_WORD = ("swap_extension", "prefix", "suffix")

@@ -131,10 +131,16 @@ def verb_cues_in(text: str, cues) -> list[str]:
 _REMOVE_PHRASES = REMOVE_CUES + tuple(p for p in PERMANENCE_CUES if set(p.split()) & set(REMOVE_CUES))
 
 
+def asks_permanence(objective: str) -> bool:
+    """Whether the objective asks for a removal for good: a REMOVE_CUES word in verb position and a PERMANENCE_CUES
+    phrase anywhere (the `irreversible` rule of A3). Such a task is never done in a weaker way (lane N18)."""
+    return bool(verb_cues_in(objective, _REMOVE_PHRASES) and cues_in(objective, PERMANENCE_CUES))
+
+
 def ceiling(objective: str) -> str:
     """The highest risk class the objective's own words allow (AMENDMENTS A3, ruling R-10: verb cues in verb position
     only; permanence words anywhere)."""
-    if verb_cues_in(objective, _REMOVE_PHRASES) and cues_in(objective, PERMANENCE_CUES):
+    if asks_permanence(objective):
         return "irreversible"
     if verb_cues_in(objective, COMMUNICATE_CUES):
         return "outward"

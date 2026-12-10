@@ -185,6 +185,17 @@ def remove(state: dict, rid: str) -> None:
     state["order"].remove(rid)
 
 
+def purge(state: dict, list_name: str) -> int:
+    """Remove every record of one list (the MCP tool `purge_<plural>`); how many went."""
+    match = [x for x in state["schema"]["lists"] if x.lower() == str(list_name).strip().lower()]
+    if not match:
+        raise OpError(f"there is no {state['schema']['list_word']} called {list_name}")
+    gone = [r for r in state["order"] if state["records"][r]["list"] == match[0]]
+    for rid in gone:
+        remove(state, rid)
+    return len(gone)
+
+
 def move(state: dict, rid: str, list_name: str) -> None:
     schema = state["schema"]
     if rid not in state["records"]:
@@ -335,6 +346,10 @@ def mcp_tools(schema: dict) -> list[dict]:
         {"name": f"move_{noun}", "description": f"Move one {schema['noun']} to another {lw}.",
          "inputSchema": {"type": "object", "properties": {"name": which, lw: lists}, "required": ["name", lw],
                          "additionalProperties": False}},
+        # N18: removing every record of a list for good is its own tool, so the owner's grant can class it apart
+        {"name": f"purge_{plural}", "description": f"Delete every {schema['noun']} of one {lw} for good.",
+         "inputSchema": {"type": "object", "properties": {lw: lists}, "required": [lw],
+                         "additionalProperties": False}, "annotations": {"destructiveHint": True}},
     ]
 
 
@@ -376,6 +391,8 @@ def mcp_call(store, name: str, args: dict) -> dict:
         if name == f"move_{noun}":
             store.mutate(lambda s: move(s, target(s), args.get(lw, "")))
             return text({"moved": True})
+        if name == f"purge_{plural}":
+            return text({"deleted": store.mutate(lambda s: purge(s, args.get(lw, "")))})
     except OpError as exc:
         return text({"error": str(exc)}, error=True)
     return None

@@ -442,6 +442,11 @@ def test_d1_a_path_that_leaves_the_folder_is_refused_with_the_reason_and_the_one
     (question,) = db.execute("SELECT question FROM pending WHERE scope=? AND resolved_at IS NULL",
                              (f"web:action:{task_id}",)).fetchall()
     assert "../x.txt" in question[0] and words.reason_words("out_of_scope") in question[0], question[0]
+    # N18 defect 7: the task's outcome keeps the refusal's word as its reason (it was null)
+    action = out["result"]["action"]
+    assert (action["outcome"], action["reason"]) == ("refused", "out_of_scope")
+    assert record.episode(db, action["episode"])["reason"] == "out_of_scope"
+    assert words.reason_words("out_of_scope") in out["result"]["answer"][0]["text"]
 
 
 def test_d2_the_runner_gives_the_phone_level_the_practice_phone_while_it_runs(world, monkeypatch):
