@@ -31,7 +31,7 @@ is present) and it is safe by construction when called directly:
   `{"undo": null}`. `ground` asks for `permanent` where the environment's grant says `trash = 0`.
 - The terminal percept: entities `stdout`, `stderr` (the first 2000 characters, redacted) and `status` (the exit
   code); stdout and stderr also as untrusted text blocks (at most TEXT_BLOCKS of 2000 characters each; the rest goes
-  to the sidecar); facts `exit_status` and `cwd`; and the files of the root as `file`/`folder` entities. The files
+  to the sidecar, redacted with the context's `secrets` as the percept is); facts `exit_status` and `cwd`; and the files of the root as `file`/`folder` entities. The files
   percept: facts `files` (relative path -> sha256 of the content, `dir` for a folder, `link` for a link, which is
   never followed) and the same entities; the text of the last `read_file` as untrusted text blocks.
 - `ground` is deterministic and refuses (None) when it cannot name exactly one path or a valid argv. Values: a text
@@ -55,7 +55,7 @@ import shutil
 import stat
 import time
 
-from .. import environments, percept as pc, sidecar, vocab
+from .. import environments, hygiene, percept as pc, sidecar, vocab
 from . import Effect, Operation, Target, sandbox
 
 FAMILIES = vocab.COMMAND_FAMILY_MEMBERS      # one table: authority matches a command-family grant with the same one
@@ -591,8 +591,10 @@ class CliProvider:
         self._last[env.id] = {"stdout": stdout, "stderr": stderr, "status": result.status}
         facts = {"exit_status": result.status, "stdout_bytes": len(result.stdout), "stderr_bytes": len(result.stderr)}
         shown = TEXT_BLOCKS * pc.MAX_VALUE
-        if len(stdout) > shown or len(stderr) > shown:
-            facts["capture"] = self._capture("terminal", json.dumps({"stdout": stdout, "stderr": stderr}))
+        if len(stdout) > shown or len(stderr) > shown:        # redacted as the percept is, before it is kept (M1)
+            said = {name: hygiene.redact(text, secrets=self._secrets())[0]
+                    for name, text in (("stdout", stdout), ("stderr", stderr))}
+            facts["capture"] = self._capture("terminal", json.dumps(said))
         if result.capped:
             facts["output_capped"] = True
             return Effect("error", "crashed", result.ms, facts)

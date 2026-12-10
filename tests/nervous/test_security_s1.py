@@ -453,3 +453,62 @@ def test_a_servers_pattern_never_runs_here():
     started = _time.perf_counter()
     assert api_mcp.McpProvider.check_arguments(record, {"a": "a" * 40 + "!", "pattern": "x"}) is None
     assert _time.perf_counter() - started < 0.1
+
+
+# ---- M4: availability launches nothing (the web level, as the MCP level: tests/nervous/test_api_mcp.py) ---------
+
+def test_the_web_levels_availability_launches_no_browser(tmp_path, monkeypatch):
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import input_web, structure_web
+
+    def launched(*args, **kwargs):
+        raise AssertionError("available() started a browser")
+    monkeypatch.setattr(structure_web, "session_for", launched)
+    monkeypatch.setattr(structure_web.Session, "__init__", launched)
+    env = Environment("web", "web:ng_1", "home", "ng_1", None, {"domain": "127.0.0.1:8080", "loopback": 1})
+    for provider in (structure_web.StructureWeb({"root": str(tmp_path)}), input_web.WebInput({"root": str(tmp_path)})):
+        reason = provider.available(env)
+        assert reason is None or isinstance(reason, str)
+        assert not structure_web.live_sessions()
+
+
+# ---- M1: what a server or a command says leaves the provider redacted ----------------------------------------------
+
+SECRET = "s3cr3t-token-value-4242"
+TASK = "11111111-2222-3333-4444-555555555555"
+
+
+def test_an_http_refusal_that_echoes_a_secret_is_redacted(monkeypatch):
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import Operation, Target, api_http
+    env = Environment("service", "service:api.example", "home", "ng_6", None, {"host": "api.example"})
+    provider = api_http.HttpProvider({"secrets": {"API_TOKEN": SECRET}})
+
+    def echoing(url, scope):
+        raise api_http.Refused(f"the server said: bad key {SECRET} (Authorization: Bearer {SECRET})")
+    monkeypatch.setattr(api_http, "check", echoing)
+    url = "https://api.example/x"
+    op = Operation("http_get", "api", "discover", "read", 0, (Target("url", url),), {"method": "GET", "url": url})
+    effect = provider.perform(op, env, stop=lambda: False)
+    assert effect.result == "not_performed" and "bad key" in effect.facts["refused"]
+    assert SECRET not in effect.facts["refused"]
+
+
+def test_a_commands_captured_output_is_redacted(tmp_path):
+    from neuroscifi.nervous import sidecar
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import Operation, Target, cli as cli_level, sandbox
+    if sandbox.available() is not None:
+        pytest.skip(f"no working bwrap sandbox on this machine: {sandbox.available()} (decision D-N12)")
+    work, side = tmp_path / "work", tmp_path / "side"
+    work.mkdir()
+    side.mkdir()
+    (work / "big.txt").write_text(("key " + SECRET + "\n") * 3000)          # past the 20 text blocks: a capture
+    provider = cli_level.CliProvider({"secrets": {"API_TOKEN": SECRET}, "sidecar_root": str(side), "task_id": TASK})
+    env = Environment("terminal", "terminal:ng_2", "home", "ng_2", str(work), {})
+    argv = ["cat", "big.txt"]
+    effect = provider.perform(Operation("run", "cli", "discover", "run", 0, (Target("argv", tuple(argv)),),
+                                        {"argv": argv}), env, stop=lambda: False)
+    assert effect.result == "performed" and effect.facts.get("capture")
+    body = sidecar.read(side, effect.facts["capture"])["body"]
+    assert "[redacted:secret]" in body and SECRET not in body
