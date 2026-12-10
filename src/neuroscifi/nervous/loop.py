@@ -128,6 +128,7 @@ class Setup:
     policy: object = DEFAULT_POLICY
     secrets: dict = field(default_factory=dict, repr=False)
     trial_in_use: bool = False          # eligible skills offered as tools (lane N9); no product path sets it
+    skipped: dict = field(default_factory=dict)        # level -> why no provider of it is available (B2)
 
 
 @dataclass
@@ -226,30 +227,38 @@ def choose_grant(db, task: dict, now: float):
 
 
 def provider_context(db_path, task_id: str, secrets: dict, clock, stop) -> dict:
-    """The context every provider of a task reads (the keys of SPEC 9's providers)."""
-    root = environments.nervous_dir(db_path) if db_path is not None else None
-    return {"sidecar_root": root, "root": root, "task_id": task_id, "task": task_id, "db_path": db_path,
-            "secrets": dict(secrets), "secret_values": tuple(secrets.values()), "secret": secrets.get,
-            "clock": clock, "stop": stop, "hide": ()}
+    """The context every provider of a task reads (the keys of SPEC 9's providers): where the individual lives from
+    the one builder of those keys (`environments.provider_context`: db_path, sidecar_root, root, hide), then the
+    task's own keys."""
+    shared = environments.provider_context(db_path) if db_path is not None else \
+        {"db_path": None, "sidecar_root": None, "root": None, "hide": ()}
+    return shared | {"task_id": task_id, "task": task_id, "secrets": dict(secrets),
+                     "secret_values": tuple(secrets.values()), "secret": secrets.get, "clock": clock, "stop": stop}
 
 
-def providers_for(env, context, factories=None) -> dict:
-    """level -> the first available provider of that level for `env` (the others are closed)."""
-    out = {}
-    for provider in levels.available_providers(env, context=context, factories=factories):
-        if provider.level in out:
-            provider.close()
-        else:
+def providers_for(env, context, factories=None, skipped=None) -> dict:
+    """level -> the first available provider of that level for `env` (the others are closed); `skipped`, a dict,
+    gets level -> the reason of each level that has providers for `env` but none available now (B2)."""
+    out, reasons = {}, {}
+    for provider, reason in levels.availability(env, context=context, factories=factories):
+        if reason is None and provider.level not in out:
             out[provider.level] = provider
+            continue
+        if reason is not None:
+            reasons.setdefault(provider.level, reason)
+        provider.close()
+    if skipped is not None:
+        skipped.update({level: reason for level, reason in reasons.items() if level not in out})
     return out
 
 
 def perceive_operation(env, level: str) -> Operation | None:
     """The operation the first look stands for (SPEC 8.3: at `observe` risk, authority applies), or None for an
-    environment whose grants admit no looking operation (a terminal grant admits `run` alone)."""
+    environment whose grants admit no looking operation. A terminal's look is a listing of its own folder (ruling
+    X2: a command-family grant may observe its cwd)."""
     def op(kind, targets, args):
         return Operation(kind, level, "discover", "read", 0, targets, args, idempotent=True)
-    if env.kind == "files" and level == "cli":
+    if env.kind in ("files", "terminal") and level == "cli" and env.root:
         return op("list_dir", (Target("path", env.root),), {"path": "."})
     if env.kind == "web":
         domain = env.detail.get("domain") or ""
@@ -263,8 +272,12 @@ def perceive_operation(env, level: str) -> Operation | None:
         url = f"{scheme}://{env.detail['host'].removeprefix('*.')}/"
         return op("http_get", (Target("url", url),), {"url": url})
     if env.kind in ("desktop", "mobile"):
+        # the look at a screen stands for a structure `read` of the granted application or package, whichever level
+        # looks (a phone without its Portal looks through the adb level); `first_look` asks that level's provider
         kind = "application" if env.kind == "desktop" else "package"
-        return op("read", (Target(kind, env.detail.get("application") or ""),), {})
+        value = env.detail.get(kind)
+        return Operation("read", "structure", "discover", "read", 0, (Target(kind, value),), {}, idempotent=True) \
+            if value else None
     return None
 
 
@@ -461,8 +474,9 @@ class Loop:
 
     def context(self, intentions=None, params=None, *, performing: bool = False) -> authority.TaskContext:
         """The TaskContext of the next decision: origin and family from the task row, the ceiling stored at intake,
-        the entity flags of the CURRENT percept, and the budget and usage read from the task row now (the larger of
-        the row's and this run's count; `performing`: the step already counted is left out)."""
+        each intention's parameters as a name -> bound value mapping (so `authority.secrets_named` sees a bound
+        `secret:` value), the entity flags of the CURRENT percept, and the budget and usage read from the task row
+        now (the larger of the row's and this run's count; `performing`: the step already counted is left out)."""
         p = self.percept
         flagged = set(p.flags["injection"]) if p is not None else set()
         task = self.s.task
@@ -476,12 +490,12 @@ class Loop:
         return authority.TaskContext(
             self.task_id, task.get("origin") or "", task.get("family"), self.objective_digest, self.s.ceiling,
             intentions if intentions is not None else {i: it.verb for i, it in self.intentions.items()},
-            params if params is not None else {i: tuple(it.parameters) for i, it in self.intentions.items()},
+            params if params is not None else {i: dict(it.parameters) for i, it in self.intentions.items()},
             {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, budget, usage)
 
-    def level_reason(self, op, env) -> str | None:
+    def level_reason(self, op, env, *, level=None) -> str | None:
         """The level's provider's own answer, asked now (`available`)."""
-        provider = self.s.providers.get(op.level)
+        provider = self.s.providers.get(level or op.level)
         if provider is None:
             return "no provider of this level is available"
         try:
@@ -489,8 +503,12 @@ class Loop:
         except Exception:                      # an availability check that fails is an unavailable level
             return "the level's check failed"
 
-    def decide(self, op, ctx) -> authority.Decision:
-        decision = authority.decide(self.db, ctx, op, self.env, self.now(), level_reason=self.level_reason,
+    def decide(self, op, ctx, *, looking: bool = False) -> authority.Decision:
+        """`looking`: the first look, whose provider is the looking level's (perceive_operation)."""
+        def look_reason(o, e):
+            return self.level_reason(o, e, level=None if o.level in self.s.providers else self.level)
+        decision = authority.decide(self.db, ctx, op, self.env, self.now(),
+                                    level_reason=look_reason if looking else self.level_reason,
                                     sandbox_reason=sandbox.available)
         if decision.allowed:
             self.usage["operations"] += 1
@@ -505,25 +523,33 @@ class Loop:
         if op is not None:
             op = self.network(op)
             with record.transaction(self.db):
-                decision = self.decide(op, self.context({0: "discover"}, {0: ()}))
+                decision = self.decide(op, self.context({0: "discover"}, {0: ()}), looking=True)
                 self.write()
             if not decision.allowed:
                 self.event("decision", {"phase": "perceive", "refused": decision.reason})
+                if self.episode_id is None:         # B8d: explain shows the refusal; nothing was looked at
+                    b = pc.Builder(self.env.kind, self.env.id, self.env.device)
+                    self.open_episode(b.build(env_class=environments.class_of(b), at=self.now()))
                 return decision.reason
         p = self.perceive()
         self.event("stage", {"phase": "perceive", "digest": p.digest, "entities": len(p.entities),
                              "ms": p.cost["ms"]})
         if self.episode_id is None:
-            self.episode_id = record.new_id("episode")
-            with record.transaction(self.db):
-                experience.open_episode(
-                    self.db, episode_id=self.episode_id, task_id=self.task_id, origin="task", device=self.env.device,
-                    p=p, signature=self.signature(p), objective_digest=self.objective_digest, ceiling=self.s.ceiling,
-                    ceiling_reason=self.s.ceiling_reason, verbs=["discover"],
-                    intent_class=intent.intent_class(self.env.kind, ["discover"], []),
-                    policy_json=self.s.policy.to_json(), now=self.now())
-                self.write(checkpoint=self.checkpoint("perceive"))
+            self.open_episode(p)
         return None
+
+    def open_episode(self, p: pc.Percept) -> None:
+        """The episode, written at the first percept (an empty one of this environment when the first look was
+        refused), with the checkpoint that names it."""
+        self.episode_id = record.new_id("episode")
+        with record.transaction(self.db):
+            experience.open_episode(
+                self.db, episode_id=self.episode_id, task_id=self.task_id, origin="task", device=self.env.device,
+                p=p, signature=self.signature(p), objective_digest=self.objective_digest, ceiling=self.s.ceiling,
+                ceiling_reason=self.s.ceiling_reason, verbs=["discover"],
+                intent_class=intent.intent_class(self.env.kind, ["discover"], []),
+                policy_json=self.s.policy.to_json(), now=self.now())
+            self.write(checkpoint=self.checkpoint("perceive"))
 
     # -- understand --
     def plan_prompt(self, status=None) -> list:
@@ -755,14 +781,26 @@ class Loop:
             while op is None:
                 choice = self.route(it, tried)
                 if choice is None:
+                    if "vision" in self.s.skipped:        # B2: the fallback that was not there, and why
+                        self.event("decision", {"phase": "decide", "level": "vision",
+                                                "skipped": self.s.skipped["vision"]})
                     return {"refused": "no single control matches at any available level"}
                 level, device = choice[0], choice[1]
                 tried.add((level, device))
-                p = self.percept if self.level == level else self.perceive(level)
+                try:
+                    p = self.percept if self.level == level else self.perceive(level)
+                except Stop as stop:            # B2: a vision model that cannot read the screen now is skipped
+                    if level != "vision" or stop.word != "environment_lost":
+                        raise
+                    self.event("decision", {"phase": "decide", "level": "vision",
+                                            "skipped": "the vision model did not read the screen"})
+                    continue
                 grounded_value = self.provider_value(level, it, value, p)
                 if grounded_value is False:
                     continue
                 op = self.s.providers[level].ground(it, how, target, grounded_value, p)
+                if op is not None and op.kind == "locate":
+                    op = self.located(op, it, value)
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
@@ -808,6 +846,32 @@ class Loop:
                                 decision.grant_id, ladder, tried)
         self.activity, self.secondary, self.purpose = "executing", ("tool_execution",), f"{op.kind} at {op.level}"
         return {"step": n, "level": op.level, "predicates": len(preds)}
+
+    def located(self, op: Operation, it: intent.Intention, value: dict | None) -> Operation | None:
+        """B2: the `input`-level operation at the point a vision `locate` found on a fresh screenshot of the place
+        (vision only reads the screen the first look already reads; it never acts). That operation is then decided,
+        recorded and performed as any other. None, with the honest reason in an event, when there is no input level,
+        the vision model cannot be used now, it found no point, or the value is not one typed at a point."""
+        from .levels import vision
+        (kind, ref), = value.items() if value else (("none", None),)
+        literal = it.parameters.get(ref) if kind == "param" else ref if kind == "key" else None
+        if "input" not in self.s.providers:
+            reason = "no input level here acts at a located point"
+        elif kind not in ("none", "param", "key") or (kind == "param" and not isinstance(literal, str)):
+            reason = "this value is not typed at a located point"
+        else:
+            effect = self.s.providers["vision"].perform(op, self.env,
+                                                        stop=lambda: self.stop_word(performing=True) is not None)
+            facts = effect.facts or {}
+            found = vision.input_operation(op, effect, env_kind=self.env.kind, value_source=kind, value_ref=ref,
+                                           value=literal)
+            if found is not None:
+                self.event("decision", {"phase": "decide", "level": "vision", "located": [facts["x"], facts["y"]],
+                                        "op": found.kind})
+                return found
+            reason = facts.get("reason") or f"the vision model found no point ({facts.get('status') or effect.error})"
+        self.event("decision", {"phase": "decide", "level": "vision", "skipped": reason})
+        return None
 
     def refused(self, n: int, it, op, reason: str) -> dict:
         self.event("decision", {"phase": "decide", "step": n, "refused": reason})

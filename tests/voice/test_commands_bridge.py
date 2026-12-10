@@ -215,12 +215,24 @@ def test_compose_answer_speaks_checked_model_text_concisely():
     assert "[1, 2]" in r.text and "Verdict: supported" in r.text and len(r.sources) == 2
 
 
-@pytest.mark.parametrize("status, why", [("failed", "did not finish"), ("cancelled", "was cancelled")])
-def test_act_task_is_not_called_research(status, why):
-    """NERVOUS SPEC 10.2: an action task that failed or was cancelled is "the task", a research task "the research"."""
-    act = vbridge.compose_answer({"id": "t", "status": status, "objective": "rename a.txt", "mode": "act"})
+@pytest.mark.parametrize("status, why, act_why", [("failed", "did not finish", "did not finish"),
+                                                   ("cancelled", "was cancelled", "was stopped")])
+def test_act_task_is_not_called_research(status, why, act_why):
+    """NERVOUS SPEC 10.2 (lane N5b, B6): an action task that failed or was cancelled has its own sentence, never "the
+    research", and never the stored reason code; with a report its answer sentence (nervous/report.py) is said."""
+    act = vbridge.compose_answer({"id": "t", "status": status, "objective": "rename a.txt", "mode": "act",
+                                  "error": "failed: grant_revoked"})
     research = vbridge.compose_answer({"id": "t", "status": status, "objective": "rename a.txt", "mode": "technical"})
-    assert act.text == f"The task on rename a.txt {why}." and research.text == f"The research on rename a.txt {why}."
+    assert act.text == f"The action on rename a.txt {act_why}."
+    assert research.text == f"The research on rename a.txt {why}."
+    assert "grant_revoked" not in act.text and act.speech == [act.text]
+    sentence = ("Your Neuro agent could not finish the task (the permission for that place was taken back): "
+                "rename a.txt.")
+    report = {"answer": [{"text": sentence, "type": "template", "status": "summary", "citations": []}], "sources": [],
+              "action": {"outcome": "failed", "reason": "grant_revoked"}}
+    reported = vbridge.compose_answer({"id": "t", "status": status, "objective": "rename a.txt", "mode": "act",
+                                       "error": "failed: grant_revoked", "result": report})
+    assert reported.text == sentence and reported.intent == "research_result"
 
 
 def test_compose_answer_marks_sentences_independent_sources_do_not_support():

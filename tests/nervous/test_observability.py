@@ -182,7 +182,7 @@ def test_status_and_explain_of_two_tasks(individual, capsys, monkeypatch):
                                "(list_dir, look only); expected 1 thing; 1 of 1 held")
     assert lines[5].startswith("Outcome: done and checked (checked another way); 2 steps, 3 model calls, 900 tokens")
     code, out, _ = run(path, "explain", refused, capsys=capsys)
-    assert "Step 1: wanted to organize 'the photos'; refused: the target is outside every grant; nothing was done." \
+    assert "Step 1: wanted to organize 'the photos'; refused: the action reached outside the allowed place; nothing was done." \
         in out
     assert "Question #1 is open for you" in out and "Nothing was added to the routing record" in out
     code, out, _ = run(path, "explain", kit.EPISODE_V, capsys=capsys)
@@ -285,17 +285,20 @@ def test_probe_gives_providers_the_context_keys_they_read(individual, monkeypatc
     nervous_cli.probe(db, NOW, factories=(Recording,))
     path = store.database_path(db)
     side = str(environments.nervous_dir(path))
-    assert seen and all(c == environments.provider_context(path) for c in seen)
+    # B5 (N5b): plus the individual's db, for the vision level's endpoint settings
+    assert seen and all(c == environments.provider_context(path) | {"db": db} for c in seen)
     assert seen[0]["sidecar_root"] == seen[0]["root"] == side and seen[0]["db_path"] == str(path)
     assert side in seen[0]["hide"] and os.path.dirname(os.path.abspath(path)) in seen[0]["hide"]
     assert "decided" not in seen[0]
 
 
 def test_environment_puts_the_scope_where_each_provider_reads_it(individual):
+    """The probe builds each place with the runner's one Environment builder, places.environment (N5b, B1)."""
     db, _, notes = individual
-    from neuroscifi.nervous import authority
+    from neuroscifi.nervous import authority, places
     gid = grant(db, notes)
     (g,) = [x for x in authority.load(db) if x.id == gid]
-    env = nervous_cli.environment(g)
+    assert not hasattr(nervous_cli, "environment")
+    env = places.environment(g)
     assert (env.kind, env.id, env.root, env.grant_id) == ("files", f"files:{gid}", str(notes), gid)
     assert env.detail["network"] == 0 and env.detail["live_session"] == 0

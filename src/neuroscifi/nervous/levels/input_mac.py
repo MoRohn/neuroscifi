@@ -1,7 +1,8 @@
 """macOS CGEvent keys and pointer, declared and unverified (NERVOUS SPEC section 9.6).
 
 Registered so it can be named, never available yet: on Linux (and anywhere not macOS) `available()` returns
-NOT_MACOS; on macOS NO_EXTRA without the `nervous-mac` extra (pyobjc Quartz), else UNVERIFIED until a host probe on
+NOT_MACOS; on macOS NO_EXTRA without pyobjc's Quartz module (the PyPI package pyobjc-framework-Quartz; no install
+extra of this project carries it), else UNVERIFIED until a host probe on
 the Mac Studio passes (wave W6). No pretend implementation: `perceive` raises with the reason, `ground` gives no
 Operation, `perform` returns `not_performed` with the reason. Nothing macOS-specific is imported at module level.
 """
@@ -13,7 +14,8 @@ import sys
 from . import Effect
 
 NOT_MACOS = "macOS keyboard and pointer input is declared for macOS and has not been verified on this machine"
-NO_EXTRA = "macOS input needs the nervous-mac extra (pyobjc Quartz), which is not installed"
+NO_EXTRA = ("macOS input needs the pyobjc-framework-Quartz package, which is not installed; it is not verified on a "
+            "Mac yet")
 UNVERIFIED = "macOS input is declared, not verified: no host probe has passed on a Mac yet"
 
 

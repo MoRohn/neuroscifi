@@ -113,7 +113,8 @@ def _overlaps(a, b) -> bool:
 
 def _hold_place(db, task, services, env, now: float) -> str | None:
     """Before any provider is made (O7): the word that stops the task (halted, cancelled, the grant no longer live,
-    `place_busy` when another action task holds the same grant or a folder inside or around this one, O6), or None
+    `place_busy` when another action task holds the same grant or a folder inside or around this one, O6, its lease
+    expired or not), or None
     with the place written into the checkpoint (`grant`, `root`) in the same transaction as the check."""
     task_id = task["id"]
     with store.write(db):
@@ -123,9 +124,11 @@ def _hold_place(db, task, services, env, now: float) -> str | None:
             return "cancelled"
         if not any(g.id == env.grant_id and g.live(now) for g in authority.load(db)):
             return "grant_revoked"
+        # an acting task whose lease expired still holds its place until the scheduler has resolved it (its claim
+        # ends it or runs it on): it may have died mid-operation, and its place may be half changed (N5b, B8a)
         for other_id, held in db.execute(
                 "SELECT id, checkpoint FROM web_tasks WHERE mode='act' AND status='acting' AND id<>? "
-                "AND lease_holder IS NOT NULL AND lease_expires_at>?", (task_id, now)):
+                "AND lease_holder IS NOT NULL", (task_id,)):
             other = json.loads(held) if held else {}
             if other.get("grant") == env.grant_id or _overlaps(other.get("root"), env.root):
                 return "place_busy"
@@ -201,13 +204,20 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     context = loop.provider_context(services.db_path, task_id, granted, clock,
                                     lambda: bool(current) and current[0].stop_word(performing=True) is not None)
     context["decided"] = True               # O7: the checks above passed before any provider is made or asked
-    providers = loop.providers_for(env, context, factories)
+    # B2: what the vision level reads: the individual's vision endpoint (built from db), and on a phone the phone
+    # level's own screen capture (the web page's screenshot is the structure_web session's; never a desktop capture)
+    context["db"] = db
+    if env.kind == "mobile":
+        context["screencap"] = lambda e: next(p for p in providers.values() if hasattr(p, "capture")
+                                              and p.level != "vision").capture(e)
+    skipped: dict = {}
+    providers = loop.providers_for(env, context, factories, skipped)
     try:
         ceiling, ceiling_reason = _ceiling(task)
         setup = loop.Setup(db, services.db_path, task, env, providers,
                            gateway if gateway is not None else loop.gateway_for(db, services.db_path, task_id),
                            clock, services.holder, cfg, ceiling, ceiling_reason,
-                           policy if policy is not None else loop.DEFAULT_POLICY, secrets)
+                           policy if policy is not None else loop.DEFAULT_POLICY, secrets, skipped)
         current.append(loop.Loop(setup))
         result = current[0].run(resume=resume)
     finally:

@@ -42,9 +42,10 @@ Structure from the Mobilerun Portal is `organs/mobilerun.py`; element-level acti
 - `MobileCli` (level `cli`): kind `run` over the closed command set COMMANDS (`command(text)`): start or stop an app,
   start an intent of INTENT_ACTIONS at one package, `settings get|put`, `content query|insert` on a content URI,
   `pm list packages`, `dumpsys window displays`. Each has typed targets (argv, plus the package or the content URI)
-  and its risk-relevant facts in args (`surface`, `writes`, `risk`). Authority as built admits only view operations
-  under an `android_package` grant, so it refuses these `out_of_scope` today; they serve skills, verification and the
-  owner's probes.
+  and its risk-relevant facts in args (`surface`, `writes`, `risk`). The commands, their words and risks are one
+  table with authority (vocab.PHONE_COMMANDS, ruling X3): under an `android_package` grant a `run` is in scope only
+  when its argv has one of the table's shapes and its package, or its content URI's authority, is the grant's
+  package (so `settings`, `packages` and `focus`, which name neither, stay out of scope).
 - `MobileDevice` holds the verification reads (`focus`, `settings_get`, `content_rows`, `packages`, `keyboard`) and
   `screencap()` (PNG bytes) for the vision level, `identity()` for the device facts, and `connect()` (loopback only).
 """
@@ -59,7 +60,8 @@ import time
 import xml.etree.ElementTree as ET
 
 from .. import environments, percept, predicates
-from ..vocab import VERB_HOWS
+from ..vocab import (PHONE_COMMANDS, PHONE_INTENT_ACTIONS, PHONE_MAX_BINDINGS, PHONE_SETTINGS_NAMESPACES,
+                     PHONE_SLOTS, VERB_HOWS)
 from . import Effect, Operation, Target, valid_key
 
 LEVELS_OF = ("input", "cli")
@@ -122,17 +124,18 @@ _FOCUS = re.compile(r"m(?:CurrentFocus|FocusedApp)=\S*\{[^}]*?\s(?:u\d+\s)?"
                     r"([A-Za-z0-9_.]+)(?:/([A-Za-z0-9_.$]+))?[\s}]")
 
 # ---- the closed command set of the `cli` level --------------------------------------------------------------------
-INTENT_ACTIONS = ("android.intent.action.MAIN", "android.intent.action.INSERT")
-SETTINGS_NAMESPACES = ("system", "secure", "global")
-PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+")
-SETTING_KEY = re.compile(r"[A-Za-z0-9_.]{1,80}")
-SETTING_VALUE = re.compile(r"[A-Za-z0-9_.:/+-]{0,200}")
-MIME = re.compile(r"[a-z0-9.+-]+/[a-z0-9._+-]+")
-CONTENT_URI = re.compile(r"content://[A-Za-z0-9_.]+(?:/[A-Za-z0-9_.-]+)*")
-PROJECTION = re.compile(r"[A-Za-z0-9_]+(?::[A-Za-z0-9_]+){0,15}")
-BINDING = re.compile(r"([A-Za-z0-9_]{1,64}):([sildfbn]):(.{0,500})", re.S)
-COMMANDS = ("start", "stop", "intent", "settings get", "settings put", "content query", "content insert", "packages",
-            "focus")
+# One table with authority (ruling X3): the commands, their closed words and their slots' patterns come from
+# vocab.PHONE_COMMANDS and PHONE_SLOTS, so what this level builds is what authority recognises under a package grant.
+INTENT_ACTIONS = PHONE_INTENT_ACTIONS
+SETTINGS_NAMESPACES = PHONE_SETTINGS_NAMESPACES
+PACKAGE = re.compile(PHONE_SLOTS["<package>"])
+SETTING_KEY = re.compile(PHONE_SLOTS["<key>"])
+SETTING_VALUE = re.compile(PHONE_SLOTS["<value>"])
+MIME = re.compile(PHONE_SLOTS["<mime>"])
+CONTENT_URI = re.compile(PHONE_SLOTS["<uri>"])
+PROJECTION = re.compile(PHONE_SLOTS["<projection>"])
+BINDING = re.compile(PHONE_SLOTS["<binding>"], re.S)
+COMMANDS = tuple(PHONE_COMMANDS)
 
 
 class AdbError(Exception):
@@ -589,38 +592,39 @@ def command(text) -> dict | None:
     if not words:
         return None
 
-    def out(name, argv, surface, risk, package=None, uri=None):
+    def out(name, argv, surface, package=None, uri=None):
+        risk = PHONE_COMMANDS[name][0]                     # the risk as built, from the one table (X3)
         return {"name": name, "argv": tuple(argv), "surface": surface, "writes": risk not in ("observe",),
                 "risk": risk, "package": package, "uri": uri}
     head, rest = words[0], words[1:]
     if head == "start" and len(rest) == 1 and PACKAGE.fullmatch(rest[0]):
         return out("start", ["am", "start", "-W", "-a", "android.intent.action.MAIN", "-c",
-                             "android.intent.category.LAUNCHER", rest[0]], "am", "reversible", rest[0])
+                             "android.intent.category.LAUNCHER", rest[0]], "am", rest[0])
     if head == "stop" and len(rest) == 1 and PACKAGE.fullmatch(rest[0]):
-        return out("stop", ["am", "force-stop", rest[0]], "am", "reversible", rest[0])
+        return out("stop", ["am", "force-stop", rest[0]], "am", rest[0])
     if head == "intent" and len(rest) == 3 and rest[0] in INTENT_ACTIONS and MIME.fullmatch(rest[1]) \
             and PACKAGE.fullmatch(rest[2]):
-        return out("intent", ["am", "start", "-W", "-a", rest[0], "-t", rest[1], rest[2]], "am", "reversible", rest[2])
+        return out("intent", ["am", "start", "-W", "-a", rest[0], "-t", rest[1], rest[2]], "am", rest[2])
     if head == "settings" and rest[:1] == ["get"] and len(rest) == 3 and rest[1] in SETTINGS_NAMESPACES \
             and SETTING_KEY.fullmatch(rest[2]):
-        return out("settings get", ["settings", "get", rest[1], rest[2]], "settings", "observe")
+        return out("settings get", ["settings", "get", rest[1], rest[2]], "settings")
     if head == "settings" and rest[:1] == ["put"] and len(rest) == 4 and rest[1] in SETTINGS_NAMESPACES \
             and SETTING_KEY.fullmatch(rest[2]) and SETTING_VALUE.fullmatch(rest[3]):
-        return out("settings put", ["settings", "put", rest[1], rest[2], rest[3]], "settings", "persistent")
+        return out("settings put", ["settings", "put", rest[1], rest[2], rest[3]], "settings")
     if head == "content" and rest[:1] == ["query"] and len(rest) in (2, 3) and CONTENT_URI.fullmatch(rest[1]) \
             and (len(rest) == 2 or PROJECTION.fullmatch(rest[2])):
         argv = ["content", "query", "--uri", rest[1]] + (["--projection", rest[2]] if len(rest) == 3 else [])
-        return out("content query", argv, "content", "observe", uri=rest[1])
-    if head == "content" and rest[:1] == ["insert"] and 3 <= len(rest) <= 34 and CONTENT_URI.fullmatch(rest[1]) \
-            and all(BINDING.fullmatch(b) for b in rest[2:]):
+        return out("content query", argv, "content", uri=rest[1])
+    if head == "content" and rest[:1] == ["insert"] and 3 <= len(rest) <= PHONE_MAX_BINDINGS + 2 \
+            and CONTENT_URI.fullmatch(rest[1]) and all(BINDING.fullmatch(b) for b in rest[2:]):
         argv = ["content", "insert", "--uri", rest[1]]
         for binding in rest[2:]:
             argv += ["--bind", binding]
-        return out("content insert", argv, "content", "persistent", uri=rest[1])
+        return out("content insert", argv, "content", uri=rest[1])
     if head == "packages" and not rest:
-        return out("packages", ["pm", "list", "packages"], "pm", "observe")
+        return out("packages", ["pm", "list", "packages"], "pm")
     if head == "focus" and not rest:
-        return out("focus", ["dumpsys", "window", "displays"], "dumpsys", "observe")
+        return out("focus", ["dumpsys", "window", "displays"], "dumpsys")
     return None
 
 

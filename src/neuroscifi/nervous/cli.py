@@ -164,7 +164,11 @@ def line(grant, used=None) -> str:
     extra = [w for w, on in (("network", grant.network), ("live session", grant.live_session),
                              ("loopback", (grant.detail or {}).get("loopback") == 1),
                              ("your word that it sends nothing anywhere", authority.local_only(grant)),
-                             ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0)) if on]
+                             ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0),
+                             (f"the Cua computer at {(grant.detail or {}).get('cua')}"
+                              + (f" (its key: the secret {grant.detail['cua_secret']})"
+                                 if (grant.detail or {}).get("cua_secret") else ""),
+                              bool((grant.detail or {}).get("cua")))) if on]
     names = grant.secrets
     return (f"{grant.id} {SCOPE_WORDS[grant.scope_kind]} {grant.scope_value}"
             + (f" in {grant.detail['cwd']}" if grant.scope_kind == "command_family" else "")
@@ -196,6 +200,9 @@ def _cmd_grant(db, args, now):
             spec[name] = True
     if getattr(args, "cwd", None) is not None:
         spec["cwd"] = args.cwd
+    for name in ("cua", "cua_secret"):
+        if getattr(args, name, None) is not None:
+            spec[name] = getattr(args, name)
     if getattr(args, "delete_for_good", False):
         if args.up_to != "irreversible":
             raise Refused("--delete-for-good needs a grant up to irreversible changes")
@@ -329,49 +336,36 @@ def _cmd_explain(db, args, now):
         raise Refused(str(unknown)) from None
 
 
-def environment(grant):
-    """The environment a grant opens (levels.Environment): its kind, id, device, grant, root (the folder, or the
-    commands' cwd) and detail (the grant's detail, never a secret value, with the scope under the key each provider
-    reads: `domain`, `host`, `server`, `application`, `package`, `family`; `network` and `live_session` as the grant's
-    integers)."""
-    from .levels import Environment
-    detail = dict(grant.detail or {})
-    env_id, root = f"{grant.environment}:{grant.id}", None
-    key = {"domain": "domain", "http_host": "host", "mcp_server": "server", "application": "application",
-           "android_package": "package", "command_family": "family"}.get(grant.scope_kind)
-    if key is not None:
-        detail[key] = grant.scope_value
-    if grant.scope_kind == "path_prefix":
-        root = grant.scope_value
-    elif grant.scope_kind == "command_family":
-        root = detail.get("cwd")
-    elif grant.scope_kind == "mcp_server":
-        env_id = f"service:{grant.scope_value}"
-    detail["network"], detail["live_session"] = int(grant.network), int(grant.live_session)
-    return Environment(grant.environment, env_id, grant.device, grant.id, root, detail)
-
-
 def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     """What each level can do on your machine right now (SPEC 16.3): for each grant in force, every provider
     registered for its environment kind (of `level` only, when given) with its own `available` answer; then the kinds
-    no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again."""
-    from . import environments, levels
+    no grant opens, with their levels; then the sandbox's own check. Every provider made is closed again. The context
+    is the runner's without `decided` (no MCP server starts) and with the vision level's keys (B5: the individual's
+    db for its vision endpoint, and on a phone the phone's capture, never called): an answer is the provider's own
+    check, which starts no server, browser, phone or model."""
+    from . import environments, levels, places
     from .levels import sandbox
     path = store.database_path(db)
     context = environments.provider_context(path) if path else None     # the keys the levels read (S1, L6)
+    if context is not None:
+        context["db"] = db          # B5: the vision level reads the individual's own vision endpoint settings
+
+    def phone_capture(env):         # B5: the phone level's capture is wired, as the runner wires it; never used here
+        raise LookupError("the probe captures no screen")
     table = levels.registry(factories)
     out, lines = [], []
     live = [g for g in authority.load(db) if g.live(now)] if record.present(db, "nervous_grants") else []
     for grant in live:
         place = status.place_words({"scope_kind": grant.scope_kind, "scope_value": grant.scope_value,
                                     "risk_max": grant.risk_max, "detail": dict(grant.detail or {})})
-        env = environment(grant)
+        env = places.environment(grant, path)       # the one Environment builder (the runner's too)
         if not any((lv, env.kind) in table for lv in vocab.LEVELS):
             lines.append(PROBE_NO_PROVIDER.replace("PLACE", place).replace("KIND", env.kind))
             out.append({"grant": grant.id, "environment": env.kind, "level": None, "provider": None,
                         "reason": "no level is built for this kind"})
             continue
-        for provider, reason in levels.availability(env, context=context, factories=factories):
+        here = dict(context, screencap=phone_capture) if context is not None and env.kind == "mobile" else context
+        for provider, reason in levels.availability(env, context=here, factories=factories):
             try:
                 if level not in (None, provider.level):
                     continue
@@ -493,6 +487,11 @@ def register(sub):
         if kind == "desktop":
             q.add_argument("--live-session", action="store_true", help="act in your live desktop session")
             q.add_argument("--yes-live-session", action="store_true", help="confirm a live session grant")
+            q.add_argument("--cua", metavar="URL", help="a Cua computer on this machine (a loopback URL) that runs "
+                                                         "the application")
+            q.add_argument("--cua-secret", metavar="NAME", help="the stored secret that is the Cua computer's key "
+                                                                 "(its name; set it with nsf nervous secret)")
+        if kind in ("desktop", "mobile"):                  # R-9, R-11
             q.add_argument("--local-only", action="store_true",
                            help="this application sends nothing anywhere (its buttons are lasting changes, not "
                                 "sending things out)")
@@ -518,4 +517,4 @@ def register(sub):
         module.register(nsub, command)
 
 
-__all__ = ["CLI_MODULES", "Refused", "environment", "line", "probe", "register", "stop"]
+__all__ = ["CLI_MODULES", "Refused", "line", "probe", "register", "stop"]
