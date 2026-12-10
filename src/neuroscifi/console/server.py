@@ -387,11 +387,11 @@ def _provider_health(db, cfg, now):
 
 
 def _web_status(c, p, q, b):
-    """The Research view's status. `actions`: whether the console may ask for an action task now (nervous.intake.offer
-    for origin console: a live grant, the nervous settings readable and not halted); the ask box then sends a question
-    with web access off too, and the server takes it only when it is an action (owner decision D-N7)."""
-    from ..nervous import intake
-    from ..webcortex import curiosity, services
+    """The Research view's status. `actions`: whether the console may ask for an action task now
+    (orchestrator.actions_open for origin console: a live grant, the action settings readable and not halted); the ask
+    box then sends a question with web access off too, and the server takes it only when it is an action (owner
+    decision D-N7)."""
+    from ..webcortex import curiosity, orchestrator, services
     cfg = wstate.get_config(c.db)
     counts = dict(c.db.execute("SELECT status, count(*) FROM web_tasks GROUP BY status").fetchall())
     cache = None
@@ -410,7 +410,7 @@ def _web_status(c, p, q, b):
             if cfg.enabled else None,
             "worker": _worker_view(c, worker),
             "modes": list(MODES), "memory": wstate.counts(c.db),
-            "actions": intake.offer(c.db, "console", None, c.now) is not None,
+            "actions": orchestrator.actions_open(c.db, c.now, origin="console"),
             "problems": wstate.setting_problems(c.db)}          # review3b N8: damaged saved settings, as the CLI
 
 

@@ -600,6 +600,17 @@ def _acts_without_web(db, objective, now, *, mode, origin, family, nervous_offer
     return mode == ACT or intake.act_cue(" ".join(objective.split()), places)
 
 
+def actions_open(db, now, *, origin=None) -> bool:
+    """Owner decision D-N7: whether an action task may run now (nervous.intake.actions_open: a live grant, the
+    settings readable and not halted), or, given an owner surface's `origin`, whether one may be asked for from it now
+    (intake.offer with no family). Web access is not read. The worker, `nsf web work` and the console's status reach
+    the nervous package through this seam."""
+    from ..nervous import intake
+    if origin is None:
+        return intake.actions_open(db, now)
+    return intake.offer(db, origin, None, now) is not None
+
+
 def insert(db, prepared, now) -> str:
     """Record a prepared submission and its 'submitted' event. Caller owns the transaction (and the state bump).
     Returns the task id."""

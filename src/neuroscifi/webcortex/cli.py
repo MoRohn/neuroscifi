@@ -1091,8 +1091,8 @@ def _work(a):
     path = _db_path(a)
     db = store.open_existing(path)
     try:
-        from ..nervous import intake
-        if not state.get_config(db).enabled and intake.actions_open(db):     # D-N7: actions do not need web access
+        from . import orchestrator
+        if not state.get_config(db).enabled and orchestrator.actions_open(db, time.time()):     # D-N7
             print("nsf web work: web access is disabled; only action tasks run until it is enabled", file=sys.stderr)
         elif a.once:
             state.require_enabled(db)

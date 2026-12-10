@@ -990,7 +990,7 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
     decision event per pause, result["paused"] says why). While resources.policy.background_gate refuses (a voice
     session capturing or speaking, critical memory pressure) no new autonomous task is claimed or planned; tasks the
     owner asked for still run (one decision event when the deferral starts and one when it ends; RD-46). While web
-    access is off the worker claims action tasks alone, and only while nervous.intake.actions_open (a live grant, the
+    access is off the worker claims action tasks alone, and only while orchestrator.actions_open (a live grant, the
     nervous settings readable and not halted; owner decision D-N7); otherwise it waits, as before."""
     from .. import background as owner_switch
     from . import orchestrator, services as service_builder
@@ -1023,8 +1023,7 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
             if not cfg.enabled:
                 # D-N7: with web access off, action tasks still run while a grant is live and the nervous settings
                 # are readable and not halted; research, idle investigations and the background pass wait
-                from ..nervous import intake
-                acts_only = intake.actions_open(db, float(clock()))
+                acts_only = orchestrator.actions_open(db, float(clock()))
                 if not acts_only:
                     if once:
                         break
