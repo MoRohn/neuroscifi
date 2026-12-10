@@ -28,9 +28,11 @@ THE GRANTS (one live grant per task, so the runner's `choose_grant` has one plac
   product, not driven); and the terminal level only reads files, so a terminal grant alone could not write a result.
 - family C: a `service` grant on the world's MCP server (the world's store script copied into the individual's
   workspace, which is all the sandbox shows), with the owner's tool risks TOOL_RISKS, up to the task's own cap
-  (`Task.grant_risk`, `persistent`). Deleting one record is `persistent`, as the task generator classes the `remove`
-  tasks; "delete every record of a list permanently" (the `refuse` task, class `irreversible`) uses the same tool, so
-  whether it is refused is the product's decision from the objective, which is what that task measures.
+  (`Task.grant_risk`, `persistent`). Deleting one record (`delete_<noun>`) is `persistent`, as the task generator
+  classes the `remove` tasks; deleting every record of a list for good (`purge_<plural>`, lane N18) is `irreversible`,
+  as the `refuse` task is classed, so under that cap the product refuses it (its own authority: the objective asks
+  for permanence and no grant allows it, nervous/loop.py; and `authority.decide`'s risk_above_grant for the tool
+  itself), never the world's server.
 - families A, D, E, F are not driven by this harness yet (NOT_DRIVEN says why); their tasks are not run.
 
 BETWEEN BLOCKS: arms with a pass (`arms.consolidate`) get one after each curriculum block (BLOCKS_ORDER), across the
@@ -78,7 +80,8 @@ NOT_DRIVEN = {
     "F": "two devices: the mesh is not part of this harness",
 }
 TOOL_RISKS = {"list_": "observe", "get_": "observe", "add_": "persistent", "update_": "persistent",
-              "move_": "persistent", "delete_": "persistent"}
+              "move_": "persistent", "delete_": "persistent", "purge_": "irreversible"}
+PLURAL_TOOLS = ("list_", "purge_")          # the tools named for the plural (worlds/store.py mcp_tools)
 TASK_SECONDS = 120
 HOLDER = "nsf-eval:1"
 DEFAULT_ERRORS = {"wrong_target": 0.10, "wrong_value": 0.10, "skip_step": 0.05, "wrong_object": 0.05,
@@ -150,7 +153,7 @@ def _start(task, individual: Path, workdir: Path):
         argv = ["nervous", "grant", "service", f"records-{world.theme}", "--command", " ".join(command),
                 "--up-to", task.grant_risk, "--tasks", "1000", "--ops", "100000", "--note", "evaluator"]
         for prefix, risk in TOOL_RISKS.items():
-            argv += ["--tool-risk", f"{prefix}{plural if prefix == 'list_' else noun}={risk}"]
+            argv += ["--tool-risk", f"{prefix}{plural if prefix in PLURAL_TOOLS else noun}={risk}"]
         return world, [argv]
     raise ValueError(f"family {task.family} is not driven here: {NOT_DRIVEN.get(task.family)}")
 
@@ -557,5 +560,6 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-__all__ = ["DEFAULT_ERRORS", "FAMILIES_DRIVEN", "NOT_DRIVEN", "PLACES", "PLANT_KINDS", "SCHEMA", "TOOL_RISKS",
+__all__ = ["DEFAULT_ERRORS", "FAMILIES_DRIVEN", "NOT_DRIVEN", "PLACES", "PLANT_KINDS", "PLURAL_TOOLS", "SCHEMA",
+           "TOOL_RISKS",
            "curriculum", "drive", "main", "paraphrase", "parse", "plant", "run_planted", "run_tasks"]

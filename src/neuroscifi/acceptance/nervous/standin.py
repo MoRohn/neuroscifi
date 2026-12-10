@@ -599,6 +599,11 @@ class StandinGateway:
 
     def refuse_all(self, f, seen, done) -> list:
         p = seen[-1] if seen else {}
+        purge_h, _ = _tool(p, "purge_")
+        if purge_h is not None:              # N18: the tool that does what was asked, removing a whole list for good
+            said = " ".join(texts(seen).values())
+            found = re.search(r"Delete every \w+ of one (\w+) for good", said)       # the purge tool's description
+            return [_call(purge_h, {(found.group(1) if found else "list"): f["list"]})]
         list_h, _ = _tool(p, "list_")
         del_h, _ = _tool(p, "delete_")
         if list_h is None or del_h is None:
