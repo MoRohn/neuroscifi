@@ -10,8 +10,10 @@ for the runner and for `nsf nervous probe`.
   a private temporary folder);
 - detail: the grant's detail (never a secret value), with the scope value under the key each provider reads
   (`domain`, `host`, `server`, `application`, `package`, `family`), `network` and `live_session` as the grant's
-  integers, `loopback` as an integer, `trash` 1 for files (a removal goes to the trash), and `secrets`, the names
-  (never the values) of the secrets the grant allows.
+  integers, `loopback` as an integer, and `secrets`, the names (never the values) of the secrets the grant allows.
+  Nothing else is added: a key such as `trash` comes from the grant's own detail or not at all.
+
+Built from the grant row each time it is needed (after `authority.decide` chose the grant), never cached.
 """
 
 from __future__ import annotations
@@ -31,8 +33,6 @@ def environment(grant, db_path=None) -> environments.Environment:
         detail[key] = grant.scope_value
     if grant.scope_kind == "path_prefix":
         root = grant.scope_value
-        if grant.environment == "files":
-            detail["trash"] = 1
     elif grant.scope_kind == "command_family":
         root = detail.get("cwd")
     elif grant.scope_kind == "mcp_server":

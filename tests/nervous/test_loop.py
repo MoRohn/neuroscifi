@@ -164,7 +164,7 @@ def test_cancellation_points(world):
         with store.write(db):
             if stopper == "halt":
                 config.write_row(db, config.NervousConfig(), Clock()(), by="owner_cli")
-    assert w.performs == ["structure"]
+    assert len(w.performs) == 1                       # the last case: one perform before the revocation took hold
 
 
 # ---- budgets (8.4) ---------------------------------------------------------------------------------------------

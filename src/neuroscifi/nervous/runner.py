@@ -30,12 +30,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 
 from ..instance import store
 from ..instance.errors import Conflict, ValidationError
 from ..webcortex import state
-from . import config, loop, places, report, vocab
+from . import authority, config, loop, places, report, vocab
 
 LEASE_SECONDS = loop.LEASE_SECONDS
 TERMINAL = ("completed", "partial", "failed", "cancelled")
@@ -103,6 +104,39 @@ def _ceiling(task) -> tuple[str, str]:
     return held["ceiling"], reason if reason in vocab.CEILING_REASONS else "cue"
 
 
+def _overlaps(a, b) -> bool:
+    if not a or not b:
+        return False
+    a, b = os.path.realpath(a), os.path.realpath(b)
+    return a == b or a.startswith(b.rstrip("/") + "/") or b.startswith(a.rstrip("/") + "/")
+
+
+def _hold_place(db, task, services, env, now: float) -> str | None:
+    """Before any provider is made (O7): the word that stops the task (halted, cancelled, the grant no longer live,
+    `place_busy` when another action task holds the same grant or a folder inside or around this one, O6), or None
+    with the place written into the checkpoint (`grant`, `root`) in the same transaction as the check."""
+    task_id = task["id"]
+    with store.write(db):
+        if config.load(db).config.halted:
+            return "halted"
+        if db.execute("SELECT cancel_requested FROM web_tasks WHERE id=?", (task_id,)).fetchone()[0]:
+            return "cancelled"
+        if not any(g.id == env.grant_id and g.live(now) for g in authority.load(db)):
+            return "grant_revoked"
+        for other_id, held in db.execute(
+                "SELECT id, checkpoint FROM web_tasks WHERE mode='act' AND status='acting' AND id<>? "
+                "AND lease_holder IS NOT NULL AND lease_expires_at>?", (task_id, now)):
+            other = json.loads(held) if held else {}
+            if other.get("grant") == env.grant_id or _overlaps(other.get("root"), env.root):
+                return "place_busy"
+        checkpoint = dict(task.get("checkpoint") or {}, grant=env.grant_id, root=env.root)
+        try:
+            state.update_task(db, task_id, now, holder=services.holder, checkpoint=checkpoint)
+        except state.LostLease:
+            return "lost_lease"
+    return None
+
+
 def settle(db, task, services, result: loop.Result) -> dict:
     """Write the task's end (see the module docstring); the task's row after."""
     now = float(services.clock())
@@ -154,10 +188,19 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
                                 target=task["objective"], reason="no_grant")
         return settle(db, task, services, loop.Result("refused", reason="no_grant", question=pending))
     env = places.environment(grant, services.db_path)
+    word = _hold_place(db, task, services, env, now)
+    if word == "lost_lease":
+        return state.task(db, task_id)
+    if word is not None:
+        return settle(db, task, services, loop.Result("cancelled" if word in ("halted", "cancelled") else "failed",
+                                                      reason=word))
+    task = state.task(db, task_id)
     secrets = loop.secret_values(db)
+    granted = {name: secrets[name] for name in grant.secrets if name in secrets}     # O4: the grant's alone
     current: list = []
-    context = loop.provider_context(services.db_path, task_id, secrets, clock,
+    context = loop.provider_context(services.db_path, task_id, granted, clock,
                                     lambda: bool(current) and current[0].stop_word(performing=True) is not None)
+    context["decided"] = True               # O7: the checks above passed before any provider is made or asked
     providers = loop.providers_for(env, context, factories)
     try:
         ceiling, ceiling_reason = _ceiling(task)

@@ -177,6 +177,11 @@ class World:
         self.behaviour = behaviour
         self.performs = []
         self.on_perform = None
+        self.extra = ()                 # more textbox names in the percept
+        self.unavailable = None         # what `available` answers (None: available)
+        self.calls = []                 # ("make" | "available" | "perceive" | "perform" | "close", level)
+        self.contexts, self.envs, self.ops = [], [], []
+        self.undo = None                # the undo note a perform returns
 
 
 def fake_web(world):
@@ -190,14 +195,20 @@ def fake_web(world):
 
         def __init__(self, context=None):
             self.context = context
+            world.calls.append(("make", self.level))
+            world.contexts.append(dict(context or {}))
 
         def available(self, env):
-            return None
+            world.calls.append(("available", self.level))
+            return world.unavailable
 
         def perceive(self, env):
+            world.calls.append(("perceive", self.level))
             b = pc.Builder("web", env.id, env.device)
             h = b.entity("name", "textbox", "Your name", world.value)
             b.affordance(h, ["edit"], ["structure", "input"])
+            for i, name in enumerate(world.extra):
+                b.affordance(b.entity(f"extra{i}", "textbox", name, ""), ["edit"], ["structure", "input"])
             b.fact("url", world.url)
             return b.build(env_class=environments.class_of(b), at=T0)
 
@@ -208,14 +219,17 @@ def fake_web(world):
             if source is None or source[0] not in ("param", "text"):
                 return None
             kind_of_value, ref, literal = source
-            h = p.entities[0].h
+            h = target if target is not None else p.entities[0].h
             return Operation(self.kind, self.level, intention.verb, how, intention.i, (Target("url", world.url),),
                              {"handle": h, "value": literal, "page": world.url}, kind_of_value, ref, target=h,
                              predicates=({"p": "value_equals", "target": {"h": h}, "value": literal},),
                              idempotent=True)
 
         def perform(self, op, env, *, stop):
+            world.calls.append(("perform", self.level))
             world.performs.append(self.level)
+            world.envs.append(env)
+            world.ops.append(op)
             if world.on_perform is not None:
                 world.on_perform(self.level)
             mode = world.behaviour.get(self.level, "ok")
@@ -223,10 +237,10 @@ def fake_web(world):
                 return Effect("error", "timeout", 1)
             if mode == "ok":
                 world.value = op.args["value"]
-            return Effect("performed", None, 1)
+            return Effect("performed", None, 1, {}, world.undo)
 
         def close(self):
-            pass
+            world.calls.append(("close", self.level))
 
     class FakeInput(FakeStructure):
         level, kind = "input", "type_text"

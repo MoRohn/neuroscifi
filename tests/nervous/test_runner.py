@@ -320,7 +320,7 @@ def test_one_environment_builder_for_every_scope(world):
     by_id = {g.id: g for g in authority.load(db)}
     files = places.environment(by_id[ids["files"]], path)
     assert (files.kind, files.id, files.root) == ("files", f"files:{ids['files']}", str(ws))
-    assert files.detail["trash"] == 1 and files.detail["network"] == 0 and files.detail["live_session"] == 0
+    assert "trash" not in files.detail and files.detail["network"] == 0 and files.detail["live_session"] == 0
     web = places.environment(by_id[ids["web"]])
     assert web.detail["domain"] == "127.0.0.1:8000" and web.detail["loopback"] == 1 and web.root is None
     mcp = places.environment(by_id[ids["mcp"]], path)

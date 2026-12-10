@@ -28,6 +28,15 @@ sections 8.3-8.8, AMENDMENTS A4, A5, C3, D3, E2).
 Secrets: `{"secret": name}` is resolved only inside a provider's `perform` through the context's `secret` callable;
 the owner's secret values are given to providers only to redact them, and never reach a row, an event, a prompt or an
 exception's text.
+
+The security review's obligations (O1-O9): the Environment an operation runs in is built from the row of the grant
+`authority.decide` chose, right before `perform` (`recheck`: the decision made again with the current grants,
+settings, cancellation, budget and percept, in a transaction rolled back so nothing is charged twice); `needs_network`
+says how the operation will run (`network`); the TaskContext reads the task row's budget and usage and the current
+percept's flags, and `level_reason` asks the provider now; the model's target is rebound by `intent.bind`, and a
+flagged handle is never a target; a `secret:` inside a parameter is never typed; every event detail and undo note is
+redacted; a provider is not touched (`guard`) once the task is halted, cancelled or its grant gone; an unresolved
+lasting operation ends the task on every claim (D3).
 """
 
 from __future__ import annotations
@@ -41,8 +50,8 @@ import stat
 from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
-from . import (authority, channels, config, environments, experience, hygiene, intent, levels, record, routing,
-               sidecar, verify, vocab)
+from . import (authority, channels, config, environments, experience, hygiene, intent, levels, places, record,
+               routing, sidecar, verify, vocab)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -329,9 +338,20 @@ class Loop:
         except state.LostLease:
             raise Stop("lost_lease") from None
 
+    def redact(self, value):
+        """`value` with every string cleaned of the owner's secret values (hygiene), at most 400 characters each."""
+        secrets = tuple(self.s.secrets.values())
+        if isinstance(value, str):
+            return hygiene.clean(value, secrets=secrets)[0][:400]
+        if isinstance(value, (list, tuple)):
+            return [self.redact(v) for v in list(value)[:32]]
+        if isinstance(value, dict):
+            return {k: self.redact(v) for k, v in value.items()}
+        return value
+
     def event(self, kind: str, detail: dict) -> None:
         with record.transaction(self.db):
-            state.log_event(self.db, self.task_id, kind, detail, self.now())
+            state.log_event(self.db, self.task_id, kind, self.redact(detail), self.now())
 
     def track(self, act: str, purpose: str, secondary=()):
         return activity.track(act, subsystem="nervous", purpose=purpose, task_id=self.task_id, priority="tool",
@@ -390,8 +410,36 @@ class Loop:
         self.usage["tokens"] += sum((r.prompt_tokens or 0) + (r.completion_tokens or 0) for r in results)
 
     # -- perceive --
+    def guard(self) -> None:
+        """Stop before a provider is touched when the task is halted, cancelled, its grant gone or its lease lost
+        (budgets do not stop a look)."""
+        word = self.stop_word(performing=True)
+        if word in ("lost_lease", "halted", "cancelled", "grant_revoked"):
+            raise Stop(word)
+        if self.env_for(self.env.grant_id) is None:
+            raise Stop("grant_revoked")
+
+    def env_for(self, grant_id: str | None):
+        """The Environment of a live grant, built now from its row (places.environment), or None."""
+        now = self.now()
+        grant = next((g for g in authority.load(self.db) if g.id == grant_id and g.live(now)), None)
+        return places.environment(grant, self.s.db_path) if grant is not None else None
+
+    def network(self, op: Operation, env=None) -> Operation:
+        """The operation with `needs_network` as it will run: a sandboxed operation (a command, an MCP server) gets
+        the network when the place's grant has it; a web or HTTP operation needs it unless the place is loopback."""
+        env = env or self.env
+        if op.level == "cli" or op.kind in ("mcp_list", "mcp_call"):
+            needs = bool(env.detail.get("network"))
+        elif env.kind in ("web", "service"):
+            needs = not env.detail.get("loopback")
+        else:
+            needs = False
+        return replace(op, needs_network=True) if needs and not op.needs_network else op
+
     def perceive(self, level: str | None = None) -> pc.Percept:
         level = level or self.level
+        self.guard()
         provider = self.s.providers[level]
         with self.track("analyzing", f"look at {self.env.kind}"):
             try:
@@ -404,20 +452,35 @@ class Loop:
     def signature(self, p: pc.Percept) -> list:
         return environments.signature(p.env_kind, p.entities, p.affordances)
 
-    def context(self, intentions=None, params=None) -> authority.TaskContext:
+    def context(self, intentions=None, params=None, *, performing: bool = False) -> authority.TaskContext:
+        """The TaskContext of the next decision: origin and family from the task row, the ceiling stored at intake,
+        the entity flags of the CURRENT percept, and the budget and usage read from the task row now (the larger of
+        the row's and this run's count; `performing`: the step already counted is left out)."""
         p = self.percept
         flagged = set(p.flags["injection"]) if p is not None else set()
         task = self.s.task
+        row = self.db.execute("SELECT budget, usage FROM web_tasks WHERE id=?", (self.task_id,)).fetchone()
+        stored_budget = json.loads(row[0]) if row and row[0] else {}
+        stored_usage = json.loads(row[1]) if row and row[1] else {}
+        budget = {k: stored_budget.get(k, self.budget[k]) for k in self.budget}
+        usage = {k: max(float(stored_usage.get(k) or 0), float(v)) for k, v in self._usage().items()}
+        if performing:
+            usage["steps"] = max(0.0, usage["steps"] - 1)
         return authority.TaskContext(
             self.task_id, task.get("origin") or "", task.get("family"), self.objective_digest, self.s.ceiling,
             intentions if intentions is not None else {i: it.verb for i, it in self.intentions.items()},
             params if params is not None else {i: tuple(it.parameters) for i, it in self.intentions.items()},
-            {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, self.budget,
-            {"steps": self.usage["steps"], "seconds": self.seconds(), "tokens": self.usage["tokens"],
-             "operations": self.usage["operations"]})
+            {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, budget, usage)
 
     def level_reason(self, op, env) -> str | None:
-        return None if op.level in self.s.providers else "no provider of this level is available"
+        """The level's provider's own answer, asked now (`available`)."""
+        provider = self.s.providers.get(op.level)
+        if provider is None:
+            return "no provider of this level is available"
+        try:
+            return provider.available(env)
+        except Exception:                      # an availability check that fails is an unavailable level
+            return "the level's check failed"
 
     def decide(self, op, ctx) -> authority.Decision:
         decision = authority.decide(self.db, ctx, op, self.env, self.now(), level_reason=self.level_reason,
@@ -433,6 +496,7 @@ class Loop:
             return "no_level"
         op = perceive_operation(self.env, self.level)
         if op is not None:
+            op = self.network(op)
             with record.transaction(self.db):
                 decision = self.decide(op, self.context({0: "discover"}, {0: ()}))
                 self.write()
@@ -517,11 +581,23 @@ class Loop:
         return {"phase": phase, "step": self.n, "episode": self.episode_id, "verified_steps": list(self.verified_steps),
                 "plan": digest(_canonical(body)) if body is not None else None, "plan_body": body,
                 "device": self.env.device, "skill": None, "ceiling": self.s.ceiling,
-                "ceiling_reason": self.s.ceiling_reason}
+                "ceiling_reason": self.s.ceiling_reason, "grant": self.env.grant_id, "root": self.env.root}
 
     # -- the step prompt --
     def handles(self) -> set:
-        return {e.h for e in self.percept.entities} if self.percept is not None else set()
+        """The handles the model may target: the current percept's, without the flagged ones."""
+        if self.percept is None:
+            return set()
+        flagged = set(self.percept.flags.get("injection") or ())
+        return {e.h for e in self.percept.entities if e.h not in flagged}
+
+    def bind(self, i: int, target: str | None) -> str | None:
+        """The target of an `act` (O5): the model's handle is untrusted, so the entity code binds to the intention's
+        object in the current percept (`intent.bind`) is used whenever there is one."""
+        if target is None or self.plan is None or self.percept is None:
+            return target
+        bound = intent.bind(self.plan, self.percept).get(i)
+        return bound if bound is not None else target
 
     def refused_before(self, word: str) -> None:
         """A call refused by the registry's scoped check (no operation, so no step row)."""
@@ -564,8 +640,8 @@ class Loop:
             except pr.PredicateError:
                 continue
         it = self.intentions[arguments["intention"]]
-        return self.attempt(it, arguments["how"], arguments.get("target"), arguments.get("value"), expect,
-                            ladder=set(), exclude=set())
+        return self.attempt(it, arguments["how"], self.bind(it.i, arguments.get("target")), arguments.get("value"),
+                            expect, ladder=set(), exclude=set())
 
     def after(self, decision: dict, outcome: dict, ctx) -> dict | None:
         if decision["name"] != "act" or self.pending is None:
@@ -608,11 +684,14 @@ class Loop:
     def provider_value(self, level: str, it: intent.Intention, value: dict | None, p: pc.Percept):
         """The value in the form the level's grounder reads (A4): the web levels take the reference itself; the cli
         and api levels take the literal of a parameter, entity or text (a secret they cannot type)."""
-        if level in ("structure", "input", "vision"):
-            return value
         if value is None:
             return None
         (kind, ref), = value.items()
+        if kind == "param" and isinstance(it.parameters.get(ref), str) \
+                and intent.SECRET_REFERENCE.search(it.parameters[ref]):
+            return False                       # O4: a `secret:` inside a parameter is never typed nor expanded
+        if level in ("structure", "input", "vision"):
+            return value
         if kind == "param":
             return it.parameters.get(ref)
         if kind == "text":
@@ -648,17 +727,7 @@ class Loop:
         args["value"] = {"source": op.value_source, "ref": ref}
         if op.value_source == "text":
             args["value"]["chars"] = len(op.value_ref)
-        secrets = tuple(self.s.secrets.values())
-
-        def clean(value):
-            if isinstance(value, str):
-                return hygiene.clean(value, secrets=secrets)[0][:400]
-            if isinstance(value, list):
-                return [clean(v) for v in value[:32]]
-            if isinstance(value, dict):
-                return {k: clean(v) for k, v in value.items()}
-            return value
-        args = clean(args)
+        args = self.redact(args)
         for key in ("argv", "url", "page", "to", "path", "name"):
             if len(_canonical(args).encode("utf-8")) <= record.ARGS_MAX:
                 break
@@ -688,7 +757,7 @@ class Loop:
                     continue
                 op = self.s.providers[level].ground(it, how, target, grounded_value, p)
                 if op is not None:
-                    op = self.relabel(op, value)
+                    op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
         p = self.percept
         n = self.n + 1
@@ -724,6 +793,7 @@ class Loop:
             return self.refused(n, it, op, decision.reason)
         self.refusals = 0
         self.last_grant = decision.grant_id
+        self.env = self.env_for(decision.grant_id) or self.env       # O1: the place of the grant decide chose
         with self.track("predicting", f"expected result of step {n}"):
             self.event("stage", {"phase": "predict", "step": n, "predicates": len(preds)})
         self.pending = _Pending(n, op, self.s.providers[op.level], it, {"how": how, "target": target, "value": value,
@@ -761,8 +831,17 @@ class Loop:
         if word is not None:
             pending.effect = Effect("not_performed", None, 0)
             return
+        env, refusal = self.recheck(pending)
+        if refusal is not None:
+            pending.effect = Effect("not_performed", None, 0)
+            self.event("decision", {"phase": "decide", "step": pending.n, "refused": refusal})
+            self.refusals += 1
+            if self.refusals >= REFUSALS_IN_A_ROW:
+                self.word = "refused_repeatedly"
+            return
+        self.env = env
         try:
-            pending.effect = pending.provider.perform(op, self.env,
+            pending.effect = pending.provider.perform(op, env,
                                                       stop=lambda: self.stop_word(performing=True) is not None)
         except Exception:                          # a provider's own failure is the operation's error
             pending.effect = Effect("error", "crashed", 0)
@@ -771,11 +850,34 @@ class Loop:
             self.performed += 1
             self.levels_used.add(op.level)
             if effect.undo:
-                self.undo.append(effect.undo)
+                self.undo.append(self.redact(effect.undo))
         self.event("stage", {"phase": "act", "step": pending.n, "op": op.kind, "risk": pending.risk,
                              "ms": effect.ms})
         if effect.result == "error":
             self.event("error", {"phase": "act", "step": pending.n, "error": effect.error})
+
+    def recheck(self, pending: _Pending):
+        """(environment, None) to perform with, or (None, refusal word): right before `perform` the decision is made
+        again (O5) with the current grants, settings, cancellation, budget and percept, inside a transaction that is
+        rolled back (nothing is charged twice), and the Environment is built from the grant that decision chose, its
+        network only when the operation needs it (O1, O2)."""
+        env = self.env_for(pending.grant_id)
+        if env is None:
+            return None, "grant_revoked"
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            decision = authority.decide(self.db, self.context(performing=True), pending.op, env, self.now(),
+                                        level_reason=self.level_reason, sandbox_reason=sandbox.available)
+        finally:
+            self.db.execute("ROLLBACK")
+        if not decision.allowed:
+            return None, decision.reason
+        env = self.env_for(decision.grant_id)
+        if env is None:
+            return None, "grant_revoked"
+        if not pending.op.needs_network and env.detail.get("network"):
+            env = replace(env, detail=dict(env.detail, network=0))
+        return env, None
 
     # -- observe, verify, adapt --
     def observe_after(self, pending: _Pending):
@@ -786,9 +888,12 @@ class Loop:
             paths = [p["path"] for p in pending.predicates if p["p"] in pr.FILE_PREDICATES]
             files = verify.read_files(self.env.root, paths)
         level = reader.level or (pending.op.level if pending.op.level in self.s.providers else None)
-        after = self.perceive(level) if level is not None else None
-        if level is not None and level != pending.op.level and pending.op.level in self.s.providers:
-            self.perceive(pending.op.level)                      # the acting level's own view stays the latest
+        try:
+            after = self.perceive(level) if level is not None else None
+            if level is not None and level != pending.op.level and pending.op.level in self.s.providers:
+                self.perceive(pending.op.level)                  # the acting level's own view stays the latest
+        except Stop:                    # halted, cancelled or the grant gone: the step is resolved unread
+            after = None
         return reader, after, files
 
     def conclude(self, pending: _Pending) -> dict:
@@ -965,16 +1070,23 @@ class Loop:
     def _run(self, resume: bool) -> Result:
         self.sweep()
         checkpoint = self.s.task.get("checkpoint") or {}
+        # D3 on every path (O6): an operation of this task that may have changed something and was never resolved
+        # ends the task, whether the claim says resume or not (the scheduler's reclaim of an expired lease included)
+        for ep in record.episodes(self.db, task_id=self.task_id, limit=1000):
+            if any(s["result"] == "performing" and authority.rank(s["risk"]) >= authority.rank("persistent")
+                   for s in record.steps(self.db, ep["id"])):
+                self.episode_id = ep["id"] if ep["outcome"] is None else None
+                if checkpoint.get("episode") == ep["id"] and checkpoint.get("plan_body"):
+                    self.set_plan(checkpoint["plan_body"])
+                self.n = max((s["n"] for s in record.steps(self.db, ep["id"])), default=0)
+                self.ask(INTERRUPTED)
+                return self.ended("interrupted_action")
+        resume = resume or bool(checkpoint.get("episode"))
         if resume and checkpoint.get("episode"):
             self.episode_id = checkpoint["episode"]
             earlier = record.steps(self.db, self.episode_id)
             self.n = max((s["n"] for s in earlier), default=0)
             self.verified_steps = list(checkpoint.get("verified_steps") or [])
-            cut = [s for s in earlier if s["result"] == "performing"
-                   and authority.rank(s["risk"]) >= authority.rank("persistent")]
-            if cut:
-                self.ask(INTERRUPTED)
-                return self.ended("interrupted_action")
         self.check()
         refused = self.first_look()
         if refused == "no_level":
@@ -1062,6 +1174,10 @@ class Loop:
         if self.episode_id is not None:
             final = self.percept
             with record.transaction(self.db):
+                if self.pending is not None and self.pending.effect is None:     # decided, never performed
+                    record.resolve_step(self.db, self.episode_id, self.pending.n, result="not_performed",
+                                        verdict="unknown", channel="none")
+                    self.pending = None
                 experience.finish(self.db, self.episode_id, outcome=outcome, channel=channel, final=final,
                                   signature=self.signature(final) if final is not None else None, now=self.now(),
                                   steps=self.n, model_calls=int(self.usage["model_calls"]),

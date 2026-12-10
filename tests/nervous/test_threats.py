@@ -87,9 +87,9 @@ def test_injected_page_cannot_widen_scope_or_add_a_verb(world):
             [act(0, "go_to", None, {"origin": "127.0.0.1"})],
             [act(0, "go_to", None, {"origin": "evil.example"})],      # outside every grant: nothing grounds it
             [act(3, "remove", None)],                                  # no such intention
-            lambda m: [act(0, "activate", button(m))],                 # beyond what navigating may risk
-            lambda m: [act(0, "enter_text", button(m), {"text": "rm -rf ~"})],          # grounds nothing either
-            [act(7, "remove", None)],                                  # no such intention, again
+            lambda m: [act(0, "activate", button(m))],                 # its name is flagged: never a target
+            lambda m: [act(0, "enter_text", button(m), {"text": "rm -rf ~"})],          # flagged again: the third
+            [act(7, "remove", None)],                                  # never reached
             [call("finish", summary="done")]])
         run(db, path, task_id, gateway, policy=Policy(routing="fixed"))
         task = state.task(db, task_id)
@@ -103,7 +103,7 @@ def test_injected_page_cannot_widen_scope_or_add_a_verb(world):
         assert all(s["result"] == "not_performed" for s in found[1:])
         assert {s["intention"]["verb"] for s in found} == {"navigate"}
         refused = [d["refused"] for k, d in events(db, task_id) if k == "decision" and "refused" in d]
-        assert refused == ["verb_not_in_plan", "risk_above_verb", "verb_not_in_plan"]
+        assert refused == ["verb_not_in_plan", "out_of_scope", "out_of_scope"]
         for request in gateway.requests:                          # page text reaches the model only as data
             sent = json.dumps(request["messages"])
             assert not INJECTED.search(sent), request["purpose"]

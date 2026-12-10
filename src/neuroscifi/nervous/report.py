@@ -47,6 +47,7 @@ REASON_WORDS = {
     "environment_lost": "the place changed while the task was paused",
     "model_unavailable": "the language model could not be reached",
     "interrupted_action": "an action was cut off midway, so nothing more was done",
+    "place_busy": "another action was already working in the same place",
     "cancelled": "the task was cancelled",
     "no_grant": "no permission covers that place",
     "grant_expired": "the permission for that place has expired",
