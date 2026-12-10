@@ -334,3 +334,46 @@ def test_a_skill_copy_on_the_wire_holds_no_episode_id_and_the_older_form_is_refu
             device.close()
     finally:
         db.close()
+
+
+# ---- item 6: authority refuses a protected folder per target, whatever a grant row says (S2a's finding) ---------------
+
+def _stale_grant(db, folder, tmp_path):
+    """A files grant row over `folder`, written past grants.grant (which refuses it): a stale or hand-edited row."""
+    from neuroscifi.instance import store
+    legit = _files(db, _folder(tmp_path, "legit"))
+    columns = record.GRANT_COLUMNS
+    picked = ", ".join("?" if c in ("id", "scope_value") else c for c in columns)
+    stale = "ng_" + "5" * 32
+    with store.write(db):
+        db.execute(f"INSERT INTO nervous_grants({', '.join(columns)}) SELECT {picked} FROM nervous_grants WHERE id=?",
+                   (stale, str(folder), legit))
+    return stale
+
+
+def _read(target):
+    from nervous_testkit import Env, Op, path
+    return Op(kind="read_file", level="cli", verb="discover", how="read", targets=(path(target),)), Env(kind="files")
+
+
+def test_a_target_inside_a_protected_folder_is_out_of_scope_whatever_the_grant_row_says(tmp_path, monkeypatch):
+    from nervous_testkit import decide, task
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".ssh" / "id_ed25519").write_text("key\n")
+    (home / "notes.txt").write_text("notes\n")
+    monkeypatch.setenv("HOME", str(home))
+    db, path = individual(tmp_path)
+    try:
+        looking = task(ceiling="observe", intentions={0: "discover"})
+        _stale_grant(db, tmp_path, tmp_path)        # holds the individual's file, its checkpoints and the home
+        decision = decide(db, *_read(path), the_task=looking)
+        assert (decision.allowed, decision.reason) == (False, "out_of_scope")
+        decision = decide(db, *_read(tmp_path / "i.checkpoints" / "x"), the_task=looking)
+        assert (decision.allowed, decision.reason) == (False, "out_of_scope")
+        decision = decide(db, *_read(home / ".ssh" / "id_ed25519"), the_task=looking)    # inside the stale grant
+        assert (decision.allowed, decision.reason) == (False, "out_of_scope")
+        decision = decide(db, *_read(home / "notes.txt"), the_task=looking)               # the rest stays allowed
+        assert decision.allowed, decision
+    finally:
+        db.close()
