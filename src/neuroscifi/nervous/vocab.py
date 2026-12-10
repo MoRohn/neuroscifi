@@ -249,7 +249,7 @@ PHONE_SLOTS = {
 # --- N10 ---
 # SPEC 14: the parts of one consolidation pass, in their order, and why a pass or a part did not run
 # (nervous/consolidate.py; the words of its record, a `decision` event)
-CONSOLIDATE_PARTS = ("sweep", "induce", "trials", "promote", "retire", "regress", "routes", "regulate")
+CONSOLIDATE_PARTS = ("sweep", "explore", "induce", "trials", "promote", "retire", "regress", "routes", "regulate")
 CONSOLIDATE_SKIPS = ("no_grant", "settings_unreadable", "halted", "quiet", "not_due", "act_task", "budget_spent",
                      "stopped", "operations_spent", "question_limit")
 # SPEC 13: what one regulation turn did (nervous/regulation.py step's "word"), and why a field was not moved
@@ -267,3 +267,12 @@ SENTINELS = ("halted", "demotion", "step_rate")
 # when at least one passed goal predicate is `read_back`; otherwise a passed goal ends `unverified` (task `partial`):
 # done, not independently checked.
 EVIDENCE = ("read_back", "composed", "acknowledged", "unchanged")
+# --- N19 ---
+# SPEC 14.1 `nervous.explore` (nervous/explore.py): what Discover finds least known in the granted places, in ranking
+# order (a route pair never observed, observed fewer than 5 times, or observed once but decayed below that; an intent
+# class whose skill was retired `decayed` or demoted, or that failed with no skill), and why Explore practised a gap
+# not at all: night_operations is 0, no sandbox copy exists for the place (web, service, desktop, mobile), the verb
+# cannot be practised at `observe`, an intent class is practised only by the owner's task, or the kept record does not
+# rebuild the place. (A stop is a CONSOLIDATE_SKIPS word; a refusal of the copy's grant a REFUSALS word.)
+EXPLORE_GAPS = ("never_tried", "few_observations", "faded", "retired_skill", "failing_class")
+EXPLORE_SKIPS = ("no_operations", "no_sandbox", "above_observe", "needs_a_task", "no_material")
