@@ -483,8 +483,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     try:
         cfg, web_off = state.require_enabled(db), None
     except Conflict as off:
-        if not _acts_without_web(db, objective, now, mode=mode, origin=origin, family=family,
-                                 nervous_offer=nervous_offer):
+        if not _acts_without_web(db, objective, now, origin, family, mode=mode, nervous_offer=nervous_offer):
             raise
         cfg, web_off = state.get_config(db), off
     state.require_writable(db)
@@ -586,7 +585,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             "sleep_reserve": cfg.sleep_reserve}     # R1-C: read with the rest, so submit asks nothing more at 0
 
 
-def _acts_without_web(db, objective, now, *, mode, origin, family, nervous_offer) -> bool:
+def _acts_without_web(db, objective, now, origin, family, *, mode, nervous_offer) -> bool:
     """Whether a submission goes on while web access is off (owner decision D-N7, 2026-12-10: actions do not need web
     research on): nervous.intake.offer gives places for this origin and family (a live grant; the nervous settings
     readable and not halted; never a family, an autonomous origin or MCP), and the mode is an explicit `act` or none
