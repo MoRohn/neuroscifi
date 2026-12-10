@@ -48,7 +48,9 @@ ENTITY_STATES = ("checked", "disabled", "editable", "expanded", "focused", "hidd
 SALIENT_ROLES = ("alert", "alertdialog", "dialog", "status", "textbox", "searchbox", "combobox", "checkbox", "radio",
                  "button", "link", "row", "cell", "listitem", "heading", "file", "stdout", "stderr", "field",
                  "menuitem", "tab", "option")
-FACT_KEYS = {"web": ("url", "title", "status"), "terminal": ("exit_status", "cwd"), "files": ("files",),
+# web `controls`: per interactive entity (handle -> {tag, href, form, submit, expanded, disclosure, type}), what
+# `authority.classify` reads to tell a reversible click from one that submits or leaves (AMENDMENTS A9; lane N4)
+FACT_KEYS = {"web": ("url", "title", "status", "controls"), "terminal": ("exit_status", "cwd"), "files": ("files",),
              "service": ("server", "tool", "result"), "desktop": ("application", "window"),
              "mobile": ("package", "activity")}
 TERMINAL_PATHS = ("stdout", "stderr", "status")
