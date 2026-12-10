@@ -174,3 +174,13 @@ TARGET_KINDS = ("url", "path", "argv", "server", "application", "package")
 # Ruling R-8: why an episode's objective ceiling is what it is: the objective's cues alone, or a change cue raised to
 # `outward` because the objective names the place of a live remote grant (nervous/intake.py, once, at submission)
 CEILING_REASONS = ("cue", "cue_and_granted_place")
+# --- S1 ---
+# Ruling R-10: a cue of the lists above counts only in VERB POSITION: at the start of the objective or of a clause
+# (after a CLAUSE_BREAKS character or a CLAUSE_WORDS word), or directly after a LEAD_INS phrase; in each case
+# optionally after one LEAD_ADVERBS word. ("!", "?" and a line break end a sentence as "." does.) PERMANENCE_CUES
+# are adverbs and count anywhere. Failing safe is a lower ceiling: the task is refused and the owner can rephrase.
+CLAUSE_BREAKS = (".", ";", ":", ",", "!", "?", "\n")
+CLAUSE_WORDS = ("and", "then", "also", "next")
+LEAD_INS = ("to", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to",
+            "i'd like you to", "go ahead and", "let's", "now", "just", "then")
+LEAD_ADVERBS = ("also", "just", "quickly", "now", "then", "first")

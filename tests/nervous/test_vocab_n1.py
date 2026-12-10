@@ -40,6 +40,17 @@ def test_cue_lists():
                                      "hard delete")
 
 
+def test_verb_position_lists():
+    """Ruling R-10's lists (lane S1): what may stand before a verb cue."""
+    assert vocab.CLAUSE_BREAKS == (".", ";", ":", ",", "!", "?", "\n")
+    assert vocab.CLAUSE_WORDS == ("and", "then", "also", "next")
+    assert vocab.LEAD_INS == ("to", "please", "can you", "could you", "would you", "will you", "i want you to",
+                              "i need you to", "i'd like you to", "go ahead and", "let's", "now", "just", "then")
+    assert vocab.LEAD_ADVERBS == ("also", "just", "quickly", "now", "then", "first")
+    for words in (vocab.CLAUSE_WORDS, vocab.LEAD_INS, vocab.LEAD_ADVERBS):
+        assert all(w == w.lower() == " ".join(w.split()) and w for w in words)
+
+
 def test_value_sources_keys_and_targets():
     assert vocab.VALUE_SOURCES == ("none", "param", "secret", "entity", "key", "text")
     assert vocab.TARGET_KINDS == ("url", "path", "argv", "server", "application", "package")

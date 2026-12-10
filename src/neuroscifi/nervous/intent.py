@@ -6,10 +6,15 @@ environment shows. Names are matched to the plan's objects only after the plan i
 
 - `ceiling(objective)` is the highest risk the objective allows, computed once at intake from its text alone. The
   text is lowercased; a cue of vocab's lists matches as a whole word or a whole phrase (no letter, digit or `_` on
-  either side, whitespace between the words of a phrase); no stemming. No cue: `observe`; NAVIGATE_CUES: `reversible`;
-  CHANGE_CUES: `persistent`; COMMUNICATE_CUES: `outward`; `irreversible` only when a REMOVE_CUES word and a
-  PERMANENCE_CUES phrase both occur. The highest wins. A negated cue ("do not delete") still counts: the ceiling is an
-  upper bound, never an instruction. The cues are English; another language gets `observe`.
+  either side, whitespace between the words of a phrase); no stemming. Ruling R-10: a verb cue counts only in VERB
+  POSITION (`verb_cues_in`): at the start of the objective or of a clause (after a CLAUSE_BREAKS character or a
+  CLAUSE_WORDS word), or directly after a LEAD_INS phrase, in each case optionally after one LEAD_ADVERBS word; so
+  "Read the latest post" holds the navigate cue "read" but not the noun "post". PERMANENCE_CUES count anywhere. No
+  cue: `observe`; NAVIGATE_CUES: `reversible`; CHANGE_CUES: `persistent`; COMMUNICATE_CUES: `outward`;
+  `irreversible` only when a REMOVE_CUES word (or "hard delete") in verb position and a PERMANENCE_CUES phrase both
+  occur. The highest wins. A cue that is not in verb position ("do not delete", "never send") does not count: failing
+  safe is a lower ceiling (the task is refused and says so; the owner can rephrase). The cues are English; another
+  language gets `observe`.
 - `check_plan(plan, objective)` accepts a plan (`{"intentions": [...], "goal": [...]}`) only when every condition
   holds, and otherwise returns the first failing letter in this order: (a) every verb is in VERBS; (b) every content
   word (lowercase, at least 3 characters, not in STOP_WORDS, not a role word) of each intention's object occurs in
@@ -17,7 +22,7 @@ environment shows. Names are matched to the plan's objects only after the plan i
   (C0 or DEL, tab and line breaks included: a typed line break presses Enter), and every parameter value occurs in
   the objective after whitespace collapsing and case folding, or is a `secret:<name>` reference whose exact name
   the objective says as a whole word; (d) the verb
-  `communicate` appears only when the objective holds a cue of COMMUNICATE_CUES; (e) every predicate parses (at most 8 per
+  `communicate` appears only when the objective holds a cue of COMMUNICATE_CUES in verb position; (e) every predicate parses (at most 8 per
   intention, 16 in the goal). A shape the plan schema forbids fails the letter of its field: the intentions list
   (1-12) is (a), an object (at most 200 characters) is (b), the parameters (at most 8 strings of at most 200) are (c),
   the expectations and goal are (e).
@@ -41,8 +46,8 @@ import json
 import re
 
 from . import predicates
-from .vocab import (CHANGE_CUES, COMMUNICATE_CUES, ENVIRONMENT_KINDS, NAVIGATE_CUES, PERMANENCE_CUES, REMOVE_CUES,
-                    VERBS)
+from .vocab import (CHANGE_CUES, CLAUSE_BREAKS, CLAUSE_WORDS, COMMUNICATE_CUES, ENVIRONMENT_KINDS, LEAD_ADVERBS,
+                    LEAD_INS, NAVIGATE_CUES, PERMANENCE_CUES, REMOVE_CUES, VERBS)
 
 MAX_INTENTIONS = 12
 MAX_OBJECT = 200
@@ -92,20 +97,51 @@ _CUES = {cue: _cue_pattern(cue) for cue in set(NAVIGATE_CUES + CHANGE_CUES + COM
 
 
 def cues_in(text: str, cues) -> list[str]:
-    """The cues of `cues` that occur in `text` (lowercased) as whole words or phrases."""
+    """The cues of `cues` that occur in `text` (lowercased) as whole words or phrases, anywhere."""
     lowered = (text or "").lower()
     return [c for c in cues if (_CUES.get(c) or _cue_pattern(c)).search(lowered)]
 
 
+def _alternatives(phrases) -> str:
+    return "|".join(r"\s+".join(re.escape(w) for w in p.split()) for p in sorted(phrases, key=len, reverse=True))
+
+
+# Ruling R-10: the place a verb stands: the start, a clause break or clause word, or a lead-in; then one adverb at most
+_POSITION = (r"(?:^|[" + re.escape("".join(CLAUSE_BREAKS)) + r"]|(?<![\w'])(?:"
+             + _alternatives(CLAUSE_WORDS + LEAD_INS) + r")(?![\w']))\s*(?:(?:" + _alternatives(LEAD_ADVERBS)
+             + r")\s+)?")
+
+
+def _verb_pattern(cue: str) -> re.Pattern:
+    return re.compile(_POSITION + r"\s+".join(re.escape(w) for w in cue.split()) + r"(?!\w)")
+
+
+_VERBS = {cue: _verb_pattern(cue) for cue in set(NAVIGATE_CUES + CHANGE_CUES + COMMUNICATE_CUES + REMOVE_CUES
+                                                 + PERMANENCE_CUES)}
+
+
+def verb_cues_in(text: str, cues) -> list[str]:
+    """The cues of `cues` that occur in `text` in verb position (ruling R-10: at the start of the text or of a clause,
+    or directly after a lead-in, optionally after one adverb; module doc), lowercased, curly apostrophes read as
+    straight ones."""
+    lowered = (text or "").lower().replace("\u2019", "'")
+    return [c for c in cues if (_VERBS.get(c) or _verb_pattern(c)).search(lowered)]
+
+
+# a permanence phrase that holds a removal word ("hard delete") is a removal verb where it stands as one
+_REMOVE_PHRASES = REMOVE_CUES + tuple(p for p in PERMANENCE_CUES if set(p.split()) & set(REMOVE_CUES))
+
+
 def ceiling(objective: str) -> str:
-    """The highest risk class the objective's own words allow (AMENDMENTS A3)."""
-    if cues_in(objective, REMOVE_CUES) and cues_in(objective, PERMANENCE_CUES):
+    """The highest risk class the objective's own words allow (AMENDMENTS A3, ruling R-10: verb cues in verb position
+    only; permanence words anywhere)."""
+    if verb_cues_in(objective, _REMOVE_PHRASES) and cues_in(objective, PERMANENCE_CUES):
         return "irreversible"
-    if cues_in(objective, COMMUNICATE_CUES):
+    if verb_cues_in(objective, COMMUNICATE_CUES):
         return "outward"
-    if cues_in(objective, CHANGE_CUES):
+    if verb_cues_in(objective, CHANGE_CUES):
         return "persistent"
-    if cues_in(objective, NAVIGATE_CUES):
+    if verb_cues_in(objective, NAVIGATE_CUES):
         return "reversible"
     return "observe"
 
@@ -182,7 +218,7 @@ def check_plan(plan, objective: str) -> str | None:
                     return "c"
             elif _collapse(value) not in collapsed:
                 return "c"
-    if any(it["verb"] == "communicate" for it in items) and not cues_in(objective, COMMUNICATE_CUES):
+    if any(it["verb"] == "communicate" for it in items) and not verb_cues_in(objective, COMMUNICATE_CUES):
         return "d"
     try:
         for it in items:
@@ -260,4 +296,4 @@ def intent_class(environment: str, verbs, roles) -> str:
 
 __all__ = ["ACT_OPENERS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_INTENTIONS", "NOT_OPENERS", "POLITE_PREFIXES",
            "ROLE_WORDS", "STOP_WORDS", "act_cue", "bind", "ceiling", "check_plan", "content_tokens", "cues_in",
-           "intent_class", "intentions", "tokens"]
+           "intent_class", "intentions", "tokens", "verb_cues_in"]

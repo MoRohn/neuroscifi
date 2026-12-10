@@ -28,6 +28,7 @@ TUPLES += ("CEILING_REASONS",)                                           # N6: r
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
+N1_LISTS += ("CLAUSE_BREAKS", "CLAUSE_WORDS", "LEAD_INS", "LEAD_ADVERBS")   # S1: ruling R-10 (test_vocab_n1.py)
 
 
 def _public():

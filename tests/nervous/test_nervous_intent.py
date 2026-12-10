@@ -23,15 +23,18 @@ from neuroscifi.nervous import environments, intent, percept, vocab
     ("Can you RENAME a.txt, please?", "persistent"),               # punctuation around a cue
     ("fill in the form", "persistent"),
     ("Delete old.txt", "persistent"),                               # remove without permanence
-    ("do not delete anything", "persistent"),                       # negation still raises: an upper bound
-    ("never send this to anyone", "outward"),
+    # S1/R-10: a cue counts in verb position only; a negated verb stands after "not"/"never", which are no lead-in,
+    # so it no longer raises (failing safe: a lower ceiling)
+    ("do not delete anything", "observe"),
+    ("never send this to anyone", "observe"),
     ("Email the report to Ada", "outward"),
     ("e-mail the report", "outward"),
     ("submit the form", "outward"),
     ("delete old.txt permanently", "irreversible"),
     ("PURGE the cache for good!", "irreversible"),
     ("hard delete the drafts", "irreversible"),                     # "hard delete" holds both cues
-    ("permanently archive it", "persistent"),                       # permanence without a remove word
+    ("permanently archive it", "observe"),            # S1/R-10: "permanently" is not a lead-in adverb
+    ("archive it permanently", "persistent"),                       # permanence without a remove word
     ("Wipe the board", "observe"),            # A3 as written: wipe is a REMOVE cue only, in no class list alone
 ])
 def test_ceiling_is_computed_from_the_objective_only(objective, expected):
@@ -53,9 +56,35 @@ def test_ceiling_is_computed_from_the_objective_only(objective, expected):
     ("book.com reviews", "outward"),                    # "book" before "." matches
     ("set-up notes", "persistent"),                     # "set" before "-" matches
     ("text_message", "observe"),                        # "_" counts as joining, so neither cue matches
-    ("my (post) box", "outward"),                       # brackets are boundaries
+    ("my (post) box", "observe"),                       # S1/R-10: a noun in brackets is not in verb position
 ])
 def test_ceiling_matches_whole_words_only(objective, expected):
+    assert intent.ceiling(objective) == expected
+
+
+@pytest.mark.parametrize("objective,expected", [
+    # ruling R-10: nouns are not verbs
+    ("Read the latest post on news.example", "reversible"),
+    ("What is the text of the order?", "observe"),
+    ("Summarise the message thread and the comment section", "observe"),
+    ("Is the book in my reading list?", "observe"),
+    ("Format of the copy and the run time", "persistent"),          # "format" opens it: a verb by position
+    ("The mail, then post it", "outward"),                           # after "then": a verb
+    # verb position: the start, a clause break or word, a lead-in, one adverb
+    ("Open the page; post a comment", "outward"),
+    ("Open the page and post a comment", "outward"),
+    ("Open the page, then also send it", "outward"),
+    ("Please quickly send it", "outward"),
+    ("I want you to send it", "outward"),
+    ("I\u2019d like you to send it", "outward"),                       # a curly apostrophe
+    ("Go ahead and delete old.txt", "persistent"),
+    ("Let's first rename a.txt", "persistent"),
+    ("Is it done? Send it.", "outward"),
+    ("hard delete the drafts", "irreversible"),
+    ("Remove the drafts. Do it permanently", "irreversible"),     # permanence counts anywhere
+    ("The drafts I delete permanently", "observe"),                 # the removal word is not in verb position
+])
+def test_ceiling_reads_verbs_in_verb_position_only(objective, expected):
     assert intent.ceiling(objective) == expected
 
 
