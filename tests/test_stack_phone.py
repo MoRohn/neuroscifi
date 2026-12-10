@@ -67,8 +67,8 @@ ARM = {"machine": "aarch64", "access": lambda path: True}
 
 def test_the_phone_is_never_one_of_the_default_services():
     assert services.NAMES == ("search", "model", "memory", "voice")
-    assert "phone" not in services.STACK and set(services.ON_DEMAND) == {"phone"}
-    assert "your machine" in services.ON_DEMAND["phone"].gives
+    assert "phone" not in services.STACK and set(services.ON_DEMAND_DEVICES) == {"phone"}
+    assert "your machine" in services.ON_DEMAND_DEVICES["phone"].gives
 
 
 def test_preflight_says_plainly_when_this_machine_cannot_host_a_phone(tmp_path, monkeypatch):
@@ -134,7 +134,7 @@ def test_a_failed_start_stops_what_started(tmp_path, monkeypatch):
 
 def test_status_and_stop(tmp_path, monkeypatch):
     _installed(tmp_path, monkeypatch)
-    both = Fake(running=services.ON_DEMAND["phone"].containers, images={DEVICE_IMAGE, ORGANS_IMAGE})
+    both = Fake(running=services.ON_DEMAND_DEVICES["phone"].containers, images={DEVICE_IMAGE, ORGANS_IMAGE})
     assert services.phone_status(_host(tmp_path, both))["state"] == "ready"
     assert services.phone_ensure(_host(tmp_path, both), **ARM)["status"] == "already done"
     half = Fake(running={"neuroscifi-mobile-device"}, images={DEVICE_IMAGE, ORGANS_IMAGE})

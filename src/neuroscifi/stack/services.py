@@ -16,7 +16,7 @@ caller passes consent.
 Everything that runs a command goes through `Host.run` (tests give a Host a fake runner).
 
 On demand, apart from the four (never started by default, nothing downloaded without consent): the practice phone
-(`ON_DEMAND`, `phone_preflight`, `phone_status`, `phone_ensure`, `phone_stop`; deploy/mobile/run.sh).
+(`ON_DEMAND_DEVICES`, `phone_preflight`, `phone_status`, `phone_ensure`, `phone_stop`; deploy/mobile/run.sh).
 """
 from __future__ import annotations
 
@@ -1119,7 +1119,7 @@ class OnDemand:
     containers: tuple
 
 
-ON_DEMAND = {"phone": OnDemand("phone", "the practice phone",
+ON_DEMAND_DEVICES = {"phone": OnDemand("phone", "the practice phone",
                                words("{agent} can practise phone tasks on a virtual phone on your machine"),
                                "deploy/mobile/run.sh", ("neuroscifi-mobile-device", "neuroscifi-mobile-organs"))}
 PHONE_SERIAL = "127.0.0.1:6520"
@@ -1183,7 +1183,7 @@ def phone_preflight(host=None, *, machine=None, access=None) -> dict:
     no_kvm | no_docker | docker_denied | docker_down | low_memory | low_disk. `machine` and `access(path)` replace
     platform.machine() and the read-write check of a device (tests)."""
     host = host or Host()
-    label = ON_DEMAND["phone"].label
+    label = ON_DEMAND_DEVICES["phone"].label
     cannot = "your machine cannot host a practice phone"
     checks = []
 
@@ -1241,7 +1241,7 @@ def phone_status(host=None) -> dict:
     """What the practice phone is now, read only: {"service", "state", "plain", "detail", "containers", "lacking"}.
     state: ready | starting | stopped | not_installed."""
     host = host or Host()
-    phone = ON_DEMAND["phone"]
+    phone = ON_DEMAND_DEVICES["phone"]
     boxes = host.containers(list(phone.containers))
     running = [n for n in phone.containers if (boxes.get(n) or {}).get("status") == "running"]
     lacking = phone_lacking(host)
@@ -1258,7 +1258,7 @@ def phone_status(host=None) -> dict:
 
 
 def _phone_step(host, args, timeout, *, cancel=False):
-    return host.run(["bash", str(host.repo / ON_DEMAND["phone"].script), *args], timeout, cancel=cancel)
+    return host.run(["bash", str(host.repo / ON_DEMAND_DEVICES["phone"].script), *args], timeout, cancel=cancel)
 
 
 def phone_ensure(host=None, *, consent=False, progress=None, machine=None, access=None) -> dict:
@@ -1267,7 +1267,7 @@ def phone_ensure(host=None, *, consent=False, progress=None, machine=None, acces
     the phone boots), organs-start, connect 127.0.0.1:6520, portal. A failed step after fetching stops what started.
     """
     host = host or Host()
-    phone = ON_DEMAND["phone"]
+    phone = ON_DEMAND_DEVICES["phone"]
     now = phone_status(host)
     if now["state"] == "ready":
         return _result("phone", "already done", now["detail"])
@@ -1304,5 +1304,5 @@ def phone_stop(host=None) -> dict:
     failed = [args[0] for args in (("organs-stop",), ("device-stop",))
               if _phone_step(host, args, COMMAND_TIMEOUT).returncode != 0]
     if failed:
-        return _result("phone", "needs attention", f"{ON_DEMAND['phone'].label} did not stop ({', '.join(failed)})")
-    return _result("phone", "done", f"{ON_DEMAND['phone'].label} is stopped")
+        return _result("phone", "needs attention", f"{ON_DEMAND_DEVICES['phone'].label} did not stop ({', '.join(failed)})")
+    return _result("phone", "done", f"{ON_DEMAND_DEVICES['phone'].label} is stopped")
