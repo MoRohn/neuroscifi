@@ -60,6 +60,7 @@ reliability, the costs in force and the stratum's counts.
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 from collections import namedtuple
@@ -102,6 +103,12 @@ MIX_LAST = 2000                 # the most recent traces the mix is taken over
 MIX_FEATURES = ("gain_share", "margin", "mechanism_distance", "readings_since")     # fidelity F4's features
 NOISE_ROOT_MIN = 20             # readings of a root's stretches behind its own noise figure
 NOISES_MOST = 16                # per-root noise figures a signature holds, at most
+CHANGE_DAYS = 15                # world(): a decision this many days after a confirmed change is a change situation
+                                # (practice.MAX_HORIZON: the longest episode in which a change can follow its onset)
+RATE_DAYS = 7.0                 # world(): rates are per day of at least this span (a shorter record is read as this long)
+WARMUP_QUANTILES = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)   # world()'s days-since-a-change figures
+_DAY = 86_400.0
+_GAIN = features.NAMES.index("gain_share")
 EVIDENCE_FIGURES = ("cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
 Labelled = namedtuple("Labelled", "trace scope kind root stratum label labelled_at features issued_at horizon "
                                   "epoch_digest decision_id")
@@ -369,8 +376,10 @@ def _noise(db, kind) -> dict:
     majority is counted as noise; the share of those among the readings of stretches with at least two readings. A
     change the owner never confirmed is counted as noise too, so this is at most the true noise plus the unconfirmed
     changes' share. "roots" (spec 20.2): the same share per root (per epoch's root) with at least NOISE_ROOT_MIN such
-    readings, the NOISES_MOST roots with the most readings, as a sorted list of numbers: no root is named or
-    ordered by its name."""
+    readings, the NOISES_MOST roots with the most readings, most readings first: no root is named or ordered by its
+    name; "counts" their readings, in the same order. For "roots" a root's stretches are cut also where the
+    individual's own traces saw a change building (gain_share above 0.5: the readings' horizon then), so a change
+    the owner never confirmed inflates a root's figure only up to its detection (RECURSIVE R4-B second)."""
     channel = NOISE_CHANNEL[kind]
     readings = db.execute(f"SELECT epoch, root, seq, bit != action FROM evidence WHERE channel=? AND "
                           f"{beliefs.learning_sql(db)}", (channel,)).fetchall()
@@ -383,22 +392,26 @@ def _noise(db, kind) -> dict:
             changes.setdefault((epoch, scope), []).append(since)
     for seqs in changes.values():
         seqs.sort()
-    groups = {}
+    detected = sorted({h for h, text in db.execute("SELECT horizon, features FROM learning_traces")
+                       if json.loads(text)[_GAIN] > 0.5})
+    groups, cut = {}, {}
     for epoch, root, seq, value in readings:
         own = changes.get((epoch, _SCOPE_PREFIX[kind] + root), []) if kind != "mechanism" else []
         key = (epoch, root, beliefs._segment(changes.get((epoch, "mechanism"), []), seq), beliefs._segment(own, seq))
         groups.setdefault(key, [0, 0])[int(value)] += 1
+        cut.setdefault(key + (bisect.bisect_left(detected, seq),), [0, 0])[int(value)] += 1
     counted = {key: g for key, g in groups.items() if sum(g) >= 2}
     n = sum(sum(g) for g in counted.values())
     per_root = {}
-    for (epoch, root, *_), g in counted.items():
-        figures = per_root.setdefault((epoch, root), [0, 0])
-        figures[0] += min(g)
-        figures[1] += sum(g)
+    for (epoch, root, *_), g in cut.items():
+        if sum(g) >= 2:
+            figures = per_root.setdefault((epoch, root), [0, 0])
+            figures[0] += min(g)
+            figures[1] += sum(g)
     roots = sorted(((noise / total, total) for noise, total in per_root.values() if total >= NOISE_ROOT_MIN),
-                   key=lambda r: -r[1])[:NOISES_MOST]
+                   key=lambda r: (-r[1], r[0]))[:NOISES_MOST]
     return {"value": sum(min(g) for g in counted.values()) / n if n else None, "n": n,
-            "roots": sorted(round(share, 6) for share, _ in roots)}
+            "roots": [round(share, 6) for share, _ in roots], "counts": [total for _, total in roots]}
 
 
 def _change_rate(db, kind) -> dict:
@@ -465,13 +478,12 @@ def cell(x, confidence) -> int:
 
 def mix(db, last=MIX_LAST) -> dict:
     """The individual's mix over its `last` most recent learning traces (spec 20.2, 20.4): {"n", "shares": [the share
-    of each cell, CELLS_N of them], "warmup_share": the share with the mechanism identified and confidence at least
-    CELL_CONFIDENT (q), "act", "reference": the shares of acts and of reference requests, "means": {MIX_FEATURES: the
+    of each cell, CELLS_N of them], "act", "reference": the shares of acts and of reference requests, "means": {MIX_FEATURES: the
     mean}, "suspect": [suspect, labelled] act scopes of those traces (camera or partner, spec 19.2)}. Reads only."""
     rows = db.execute("SELECT id, features, confidence, action FROM learning_traces ORDER BY issued_at DESC, id DESC "
                       "LIMIT ?", (int(last),)).fetchall()
     n = len(rows)
-    out = {"n": n, "shares": [0.0] * CELLS_N, "warmup_share": None, "act": None, "reference": None,
+    out = {"n": n, "shares": [0.0] * CELLS_N, "act": None, "reference": None,
            "means": dict.fromkeys(MIX_FEATURES), "suspect": [0, 0]}
     if not n:
         return out
@@ -489,11 +501,70 @@ def mix(db, last=MIX_LAST) -> dict:
                 f"SELECT label, count(*) FROM learning_trace_scopes WHERE label IS NOT NULL AND trace_id IN "
                 f"({','.join('?' * len(part))}) GROUP BY label", part):
             labels[label] += count
-    return out | {"shares": [c / n for c in cells], "warmup_share": (cells[3] + cells[7]) / n,
+    return out | {"shares": [c / n for c in cells],
                   "act": sum(1 for r in rows if r[3] == "act") / n,
                   "reference": sum(1 for r in rows if r[3] == "test_reference") / n,
                   "means": {name: sums[name] / n for name in MIX_FEATURES},
                   "suspect": [labels["suspect"], labels["suspect"] + labels["unsuspected"]]}
+
+
+def world(db, last=MIX_LAST) -> dict:
+    """The figures of the individual's own world that practice is drawn from (spec 20.2, RECURSIVE R4-B second): each
+    a statistic of this individual's record, None when the record lacks it (then the night does not search: practice
+    cannot match yet). Reads only.
+      rates           the camera roots of _noise's "roots", in the same order (most readings first): each root's
+                      learning readings per day of the record (its first to its last decision, at least RATE_DAYS
+                      days: a rate is never above what a week of record shows); no root named
+      noises          those roots' noise figures (_noise's "roots", stretches cut at detected changes too)
+      reference_flip  of the reference roots with at least two readings, the share whose majority reading disagrees
+                      with the majority of the roots' majorities (the share of reference roots reading inverted)
+      reference_rate  reference readings per day of the record
+      warmup_days     the WARMUP_QUANTILES of the days, at each of the last `last` traced decisions, since the last
+                      change the individual saw (a decision of its own with a change building, gain_share above 0.5,
+                      or a change the owner confirmed; else since its first decision)
+      change_share    of the same decisions, the share in a change situation: a change building, or at most
+                      CHANGE_DAYS days after a change the owner confirmed"""
+    first, last_at = db.execute("SELECT min(created_at), max(created_at) FROM decisions").fetchone()
+    out = dict.fromkeys(("rates", "noises", "reference_flip", "reference_rate", "warmup_days", "change_share"))
+    if first is None:
+        return out
+    days = max(RATE_DAYS, (last_at - first) / _DAY)
+    noise = _noise(db, "camera")
+    if noise["roots"]:
+        out["noises"] = noise["roots"]
+        out["rates"] = [round(count / days, 6) for count in noise["counts"]]
+    refs = {}
+    for root, value in db.execute(f"SELECT root, bit != action FROM evidence WHERE channel='reference' AND "
+                                  f"{beliefs.learning_sql(db)}"):
+        refs.setdefault(root, [0, 0])[int(value)] += 1
+    out["reference_rate"] = round(sum(sum(v) for v in refs.values()) / days, 6)
+    majorities = [int(v[1] > v[0]) for v in refs.values() if sum(v) >= 2 and v[0] != v[1]]
+    if majorities:
+        ones = sum(majorities)
+        out["reference_flip"] = min(ones, len(majorities) - ones) / len(majorities)
+    confirmed = sorted(at for (at,) in db.execute("SELECT created_at FROM changepoints WHERE confirmed=1")) \
+        if beliefs._has_changepoints(db) else []
+    rows = db.execute("SELECT issued_at, features FROM learning_traces ORDER BY issued_at DESC, id DESC LIMIT ?",
+                      (int(last),)).fetchall()
+    building = sorted(at for at, text in db.execute("SELECT issued_at, features FROM learning_traces")
+                      if json.loads(text)[_GAIN] > 0.5)
+    if rows:
+        since, changing = [], 0
+        for at, text in rows:
+            seen = [x for x in (_before(building, at), _before(confirmed, at)) if x is not None]
+            since.append((at - max(seen, default=first)) / _DAY)
+            after = _before(confirmed, at)
+            changing += json.loads(text)[_GAIN] > 0.5 or (after is not None and at - after <= CHANGE_DAYS * _DAY)
+        since.sort()
+        out["warmup_days"] = [round(since[min(len(since) - 1, int(q * len(since)))], 3) for q in WARMUP_QUANTILES]
+        out["change_share"] = changing / len(rows)
+    return out
+
+
+def _before(times, at):
+    """The last of the sorted `times` strictly before `at`, or None."""
+    i = bisect.bisect_left(times, at)
+    return times[i - 1] if i else None
 
 
 def trace_features(db, trace_id) -> tuple:
@@ -504,6 +575,6 @@ def trace_features(db, trace_id) -> tuple:
     return dict(zip(features.NAMES, values)), json.loads(row[1]), row[2], row[3]
 
 
-__all__ = ["CELLS", "CELLS_N", "CELL_CONFIDENT", "EVIDENCE_FIGURES", "MIX_FEATURES", "MIX_LAST", "cell", "mix", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
+__all__ = ["CELLS", "CELLS_N", "CELL_CONFIDENT", "EVIDENCE_FIGURES", "MIX_FEATURES", "MIX_LAST", "cell", "mix", "world", "FEW_READINGS", "LATER_READINGS_READ", "LOWER_BOUND", "PSEUDO_MOST", "RUN",
            "SPARSE", "Labelled", "Outcome", "estimate", "evidence_triggered", "gap_rule", "holds", "labelled",
            "newcombe_low", "outcomes", "runs", "signature", "trace_features", "triggered"]

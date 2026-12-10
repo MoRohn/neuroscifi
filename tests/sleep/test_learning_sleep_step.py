@@ -19,7 +19,7 @@ import pytest
 
 import sleep_testkit as sk
 from neuroscifi.instance import store
-from neuroscifi.learning import candidate, config, record
+from neuroscifi.learning import candidate, config, estimate, record
 from neuroscifi.learning import cycle as learning
 from neuroscifi.sleep import cli as sleep_cli, cycle, foreground, refs, report
 
@@ -60,9 +60,13 @@ def planted(tmp_path, monkeypatch, *, small=False, seed=11):
     sk.open_gate(monkeypatch)
     monkeypatch.setattr(learning, "_seed", lambda cycle_id: seed)
     # Sleep's side of the night on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no
-    # MATCH_MIN and no matching step; the matching is tests/learning/test_learning_matched.py's
+    # MATCH_MIN, no matching step and none of the individual's world figures (the generator's own cameras); the
+    # matching is tests/learning/test_learning_matched.py's
     monkeypatch.setattr(learning, "MATCH_MIN", 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
+    monkeypatch.setattr(learning, "_lacking", lambda db: [])
+    monkeypatch.setattr(estimate, "world", lambda db, last=None: dict.fromkeys(
+        ("rates", "noises", "reference_flip", "reference_rate", "warmup_days", "change_share")))
     if small:
         monkeypatch.setattr(candidate, "search", functools.partial(candidate.search, **SMALL))
     return kit

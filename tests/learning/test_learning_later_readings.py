@@ -461,6 +461,7 @@ def test_an_evidence_gap_leads_the_night_to_sets_slices_and_a_test_aimed_at_its_
     # matching step (tests/learning/test_learning_matched.py has it), the probes aiming practice at the suspect states
     monkeypatch.setattr(learning, "MATCH_MIN", 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
+    monkeypatch.setattr(learning, "_lacking", lambda db: [])
     opened = cycle.start_now(kit.db, NIGHT, by="owner:test")
     assert opened["action"] == "opened", opened
     cid = opened["cycle"]

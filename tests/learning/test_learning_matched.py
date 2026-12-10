@@ -37,16 +37,25 @@ def _x(**over):
 
 def test_learning_matched_generator_pin_is_practice_v2_and_capabilities_stay():
     assert practice.GENERATOR == "practice-v2"
-    assert "noises" in practice.SIGNATURE_KEYS and "warmup_share" in practice.SIGNATURE_KEYS
+    assert {"noises", "rates", "warmup_days", "reference_rate", "reference_flip", "change_share"} \
+        <= set(practice.SIGNATURE_KEYS) == set(practice.GENERATOR_KEYS) | {"cost_vector", "weights", "states",
+                                                                             "patterns"}
     assert "noise" in practice.SIGNATURE_KEYS          # a fallback when no per-root figure is known
 
 
 def test_learning_matched_warm_up_feeds_readings_and_writes_no_decision():
-    sig = SIG | {"warmup_share": 1.0}
-    for seed in range(6):
+    """W is one of the individual's days-since-a-change figures, rounded, at most WARMUP_MOST; the warm-up feeds the
+    individual's reference rate besides the setup; it writes no decision."""
+    days = (6.4, 12.0, 45.0)
+    sig = SIG | {"warmup_days": days, "reference_rate": 1.0}
+    drawn = set()
+    for seed in range(8):
         env = practice.environment(sig, seed)
         W, T = env["design"]["warmup"], env["design"]["horizon"]
-        assert practice.WARMUP_DAYS[0] <= W <= practice.WARMUP_DAYS[1] and len(env["warmup"]) == W
+        assert W in (6, 12, practice.WARMUP_MOST) and len(env["warmup"]) == W
+        drawn.add(W)
+        refs = sum(1 for today in env["warmup"] for r in today if r["channel"] == "reference")
+        assert refs > practice.SETUP_REFERENCES * len(practice.REFERENCE_ROOTS)       # the setup and the rate
         assert len(env["days"]) == T == len(env["truth"]["w"])     # the change lies in the scored days only
         fed = sum(len(today) for today in env["warmup"])
         db, _ = practice._born(env, None)
@@ -58,10 +67,39 @@ def test_learning_matched_warm_up_feeds_readings_and_writes_no_decision():
             db.close()
         lived = practice.run(env, None)["records"]
         assert len(lived) == T and lived[0]["seen"] == fed + lived[0]["readings"]
-    for q in (0.0, None):
-        env = practice.environment(SIG | ({} if q is None else {"warmup_share": q}), 3)
+    assert drawn == {6, 12, practice.WARMUP_MOST}
+    for days_ in ((0.0,), None):
+        env = practice.environment(SIG | ({} if days_ is None else {"warmup_days": days_}), 3)
         assert env["design"]["warmup"] == 0 and env["warmup"] == []
-    assert practice.environment(SIG | {"warmup_share": 1.0}, 3, generic=True)["design"]["warmup"] == 0
+    assert practice.environment(sig, 3, generic=True)["design"]["warmup"] == 0
+
+
+def test_learning_matched_own_cameras_rates_reference_inversion_and_change_share():
+    """With the individual's rates, a variant has its cameras at its rates, camera i's error the i-th figure
+    +-NOISE_JITTER; reference roots read inverted at its own share; a change at the probability that gives the scored
+    days after the onset its own change share."""
+    sig = SIG | {"rates": (2.5, 1.2, 0.4, 0.3), "noises": (0.05, 0.2, 0.1, 0.3), "reference_flip": 0.0}
+    for seed in range(20):
+        env = practice.environment(sig, seed)
+        d = env["design"]
+        assert d["cameras"] == 4 and d["rates"] == [2.5, 1.2, 0.4, 0.3]
+        assert all(abs(e - f) <= practice.NOISE_JITTER + 1e-12 for e, f in zip(d["noises"], sig["noises"]))
+        assert env["truth"]["polarity"] == {r: 0 for r in practice.REFERENCE_ROOTS}
+    inverted = [practice.environment(sig | {"reference_flip": 1.0}, s)["truth"]["polarity"] for s in range(5)]
+    assert all(p == {r: 1 for r in practice.REFERENCE_ROOTS} for p in inverted)
+    quiet = [practice.environment(sig | {"change_share": 0.0}, s)["design"]["structure"] for s in range(30)]
+    assert set(quiet) <= set(practice.QUIET_STRUCTURES)
+    moving = [practice.environment(sig | {"change_share": 1.0}, s)["design"]["structure"] for s in range(30)]
+    assert set(moving) <= set(practice.CHANGE_STRUCTURES)
+    after = practice._after_share(practice.MAX_HORIZON)
+    assert after == pytest.approx(sum((T - o + 1) / T for T in range(10, 16) for o in range(3, T - 2))
+                                  / sum(1 for T in range(10, 16) for o in range(3, T - 2)))
+    half = [practice.environment(sig | {"change_share": after / 2}, s)["design"]["structure"] for s in range(400)]
+    assert sum(x in practice.CHANGE_STRUCTURES for x in half) / 400 == pytest.approx(0.5, abs=0.07)
+    with pytest.raises(ValueError):
+        practice.signature({"rates": [1.0, 2.0], "noises": [0.1]})     # root by root
+    with pytest.raises(ValueError):
+        practice.signature({"reference_flip": 1.5})
 
 
 def test_learning_matched_each_camera_error_comes_from_the_individuals_figures_within_the_jitter_and_the_cut():
@@ -89,7 +127,8 @@ def test_learning_matched_each_camera_error_comes_from_the_individuals_figures_w
 
 
 def test_learning_matched_generic_draw_ignores_noises_warm_up_and_weights():
-    extra = {"noises": (0.3, 0.4), "warmup_share": 1.0, "weights": (5.0,) * estimate.CELLS_N}
+    extra = {"noises": (0.3, 0.4), "rates": (3.0, 2.0), "warmup_days": (20.0,), "reference_rate": 2.0,
+             "reference_flip": 1.0, "change_share": 1.0, "weights": (5.0,) * estimate.CELLS_N}
     for seed in range(5):
         a = practice.environment(SIG, seed, generic=True)
         b = practice.environment(SIG | extra, seed, generic=True)
@@ -100,7 +139,7 @@ def test_learning_matched_generic_draw_ignores_noises_warm_up_and_weights():
 
 
 def test_learning_matched_a_days_cell_is_the_in_memory_trace_rows_and_the_tail_labels_its_acts():
-    env = practice.environment(SIG | {"warmup_share": 1.0, "noises": (0.05, 0.1)}, 1)
+    env = practice.environment(SIG | {"warmup_days": (9.0,), "noises": (0.05, 0.1)}, 1)
     plain = practice.run(env, None)["records"]
     tailed = practice.run(env, None, tail=True)["records"]
     assert [r["decision"] for r in plain] == [r["decision"] for r in tailed]
@@ -130,7 +169,7 @@ def test_learning_matched_cell_and_the_individuals_mix(tmp_path):
         kit.act(T0 + 20 + i, probability=0.9, gain_share=0.8, mechanism_distance=0.5)    # cell 4
     mixed = estimate.mix(kit.db)
     assert mixed["n"] == 8 and mixed["shares"][3] == 6 / 8 and mixed["shares"][4] == 2 / 8
-    assert mixed["warmup_share"] == 6 / 8 and mixed["act"] == 1.0 and mixed["reference"] == 0.0
+    assert mixed["act"] == 1.0 and mixed["reference"] == 0.0
     assert mixed["means"]["gain_share"] == pytest.approx((6 * -1.0 + 2 * 0.8) / 8)
     kit.db.close()
 
@@ -141,9 +180,33 @@ def test_learning_matched_per_root_noise_figures_name_no_root(tmp_path):
         for i in range(40):
             kit.read("camera", name, 0 if i < wrong else 1)
     kit.read("camera", "cam-c", 1)                                  # too few readings for a figure
-    roots = estimate._noise(kit.db, "camera")["roots"]
-    assert roots == sorted(roots) and len(roots) == 2 and all(isinstance(v, float) for v in roots)
-    assert roots == pytest.approx([4 / 40, 10 / 40], abs=0.03)
+    kit.read("camera", OTHER, 1)                                    # OTHER: the most readings, first
+    noise = estimate._noise(kit.db, "camera")
+    assert len(noise["roots"]) == 2 and all(isinstance(v, float) for v in noise["roots"])
+    assert noise["roots"] == pytest.approx([10 / 41, 4 / 40], abs=0.03) and noise["counts"] == [41, 40]
+    kit.db.close()
+
+
+def test_learning_matched_world_figures_come_from_the_record(tmp_path):
+    """estimate.world, statistic by statistic, on a planted record: rates per day of the record, the reference roots'
+    inversion share and rate, the days since the last change seen at the decisions, the change share; a record
+    without reference readings lacks reference_flip."""
+    kit = Kit(tmp_path)
+    for i in range(30):
+        kit.read("camera", CAMERA, 1, at=T0 + i * 3600)
+    assert estimate.world(kit.db)["rates"] is None                   # no decision yet: no span of the record
+    for day in range(11):                                           # decisions on days 0..10; a change building on 4
+        kit.act(T0 + day * DAY, probability=0.999, gain_share=0.8 if day == 4 else -1.0)
+    world = estimate.world(kit.db)
+    assert world["rates"] == [pytest.approx(30 / 10)] and world["noises"] == [0.0]
+    assert world["reference_flip"] is None and world["reference_rate"] == 0.0
+    since = sorted([0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6])                # since day 0 until day 4, then since day 4
+    assert world["warmup_days"] == [since[int(q * 11)] for q in estimate.WARMUP_QUANTILES]
+    assert world["change_share"] == pytest.approx(1 / 11)
+    for root, value in (("ref-1", 1), ("ref-1", 1), ("ref-2", 0), ("ref-2", 0), ("ref-3", 1), ("ref-3", 1)):
+        kit.read("reference", root, value)
+    world = estimate.world(kit.db)
+    assert world["reference_flip"] == pytest.approx(1 / 3) and world["reference_rate"] == pytest.approx(6 / 10)
     kit.db.close()
 
 
@@ -197,7 +260,7 @@ def _mix(lives, **over):
     n = len(traced)
     shares = [sum(1 for r in traced if r["cell"] == k) / n for k in range(estimate.CELLS_N)]
     labels = [label for r in traced for label in r["labels"]]
-    out = {"n": n, "shares": shares, "warmup_share": shares[3] + shares[7],
+    out = {"n": n, "shares": shares,
            "act": sum(r["action"] == "act" for r in traced) / n,
            "reference": sum(r["action"] == "test_reference" for r in traced) / n,
            "means": {name: sum(r["x"][features.NAMES.index(name)] for r in traced) / n
@@ -284,7 +347,7 @@ def test_learning_matched_payload_gains_two_keys_only_when_matched_and_the_child
 
 
 def test_learning_matched_defer_everything_is_refused_as_not_local():
-    spec = {"seeds": list(range(1, 25, 2)), "signature": dict(SIG) | {"warmup_share": 0.8}, "generic": False,
+    spec = {"seeds": list(range(1, 25, 2)), "signature": dict(SIG) | {"warmup_days": [8.0]}, "generic": False,
             "horizon": 10, "costs": "V1", "kept": [], "weights": [1.0] * 8, "local": "change_building"}
     out = candidate._child(json.dumps(candidate.payload(candidate.DEFER_EVERYTHING, None, spec)))
     first = out["sets"][0]
@@ -314,13 +377,17 @@ def test_learning_matched_child_scores_by_the_table():
 
 # ---- the night --------------------------------------------------------------------------------------------------------
 
-def _individual(tmp_path, *, traces, name="individual.sqlite", word=None):
+def _individual(tmp_path, *, traces, name="individual.sqlite", word=None, references=True):
     """A planted individual with a poor_decision gap and `traces` traced acts (all confident, mechanism identified, no
-    change building: a mix practice from day 1 cannot match), sleep on."""
+    change building: a mix practice from day 1 cannot match), reference readings on two roots unless not
+    `references`, sleep on."""
     kit = Kit(tmp_path, name=name)
     for name_, count in zip((CAMERA, OTHER, "cam-c"), (39, 6, 6)):
         for i in range(count):
             kit.read("camera", name_, 0 if i % 3 == 2 else 1)
+    for root in ("ref-1", "ref-2") if references else ():
+        for _ in range(3):
+            kit.read("reference", root, 1)
     for i, name_ in enumerate((CAMERA, OTHER, "cam-c")):
         kit.wrong(T0 + 100 + i, scope="camera:" + name_, confident_errors=0.5)
     for i in range(traces):
@@ -364,6 +431,20 @@ def test_learning_matched_below_match_min_no_search_and_the_sentence_says_n(tmp_
     assert f"Practice cannot match yet: {n} of 200 of your decisions." in learning.summary(kit.db, cid)["lines"]
     gap = kit.db.execute("SELECT gap_id FROM learning_experiments WHERE cycle_id=? AND substep=2", (cid,)).fetchone()[0]
     assert learning._nights(kit.db, gap) == set()                   # not counted toward SEARCH_LIMIT
+    kit.db.close()
+
+
+def test_learning_matched_a_record_lacking_a_figure_is_not_searched_and_says_which(tmp_path, gate):
+    """R4-B second: no invented default; a record without reference readings gives no reference_flip, so the night
+    says practice cannot match yet, names what is missing, and spends nothing."""
+    kit = _individual(tmp_path, traces=learning.MATCH_MIN + 10, references=False)
+    cid, _ = _night(kit.db, NIGHT)
+    row = _sets_row(kit.db, cid)
+    assert row["stopped"] == "practice_unmatched" and row["missing"] == ["reference"]
+    assert kit.db.execute("SELECT json_extract(cost, '$.decisions') FROM learning_experiments WHERE cycle_id=? AND "
+                          "substep=2", (cid,)).fetchone()[0] == 0
+    assert ("Practice cannot match yet: your record holds too few reference readings to draw practice from."
+            in learning.summary(kit.db, cid)["lines"])
     kit.db.close()
 
 
@@ -412,7 +493,7 @@ def test_learning_matched_generic_twin_has_no_gate_no_weights_and_the_old_draw(t
     (design,) = [json.loads(d) for (d,) in kit.db.execute(
         "SELECT design FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL")]
     assert design["generic"] is True and "weights" not in design and "noises" not in design
-    assert "warmup_share" not in design
+    assert "warmup_days" not in design and "rates" not in design
     kit.db.close()
 
 

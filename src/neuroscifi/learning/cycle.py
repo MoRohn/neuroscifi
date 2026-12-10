@@ -29,7 +29,9 @@ The stages, the row of each saying what it did (`ran`) and what comes next (`sta
   sets    the gap's signature (signature()) and candidate.search begun with the decisions left tonight: its practice
           sets drawn, the nearest-state probes when they fit, the fresh-process test's reserve set aside, no
           evaluation yet. At practice `own` (spec 20, RECURSIVE R4-B) practice is matched to the individual's own
-          decisions first: below MATCH_MIN traces nothing is searched ("practice cannot match yet"); else the parent
+          decisions first: below MATCH_MIN traces, or when its record lacks a figure practice is drawn from
+          (estimate.world: camera roots' rates and noise, reference roots), nothing is searched ("practice cannot
+          match yet"); else the parent
           lives the search's pool variants (candidate.pool_lives), whose cells give the weights table and whose
           figures the fidelity gate (practice.fidelity); a failed gate proposes nothing ("practice does not match
           your situations"), and the gap waits for MATCH_MIN new traces; either row is `stopped`
@@ -123,7 +125,8 @@ LOST = {"detect": 0, "sets": 700 + 400, "slice": LEARN_SLICE}
 MATCH_MIN = 200                 # spec 20.2: the traces practice is matched on, at least (and new ones after a failed gate)
 # the fewest observations behind a figure of estimate.signature before it shapes the practice variants
 SIGNATURE_MIN = {"noise": 20, "change_rate": 50, "reference_reliability": 5}
-_PART = ("stratum", "noise", "noises", "warmup_share", "change_rate", "reference_reliability")  # practice.GENERATOR_KEYS
+_PART = ("stratum", "noise", "noises", "rates", "warmup_days", "reference_rate", "reference_flip", "change_share",
+         "change_rate", "reference_reliability")       # practice.GENERATOR_KEYS
 _VERIFIER = "verify-v1"
 _TESTED = {"eligible": "as_predicted", "rejected": "not_as_predicted", "abstained": "not_run"}
 _JUDGED_AS = {"as_predicted": "eligible", "not_as_predicted": "rejected", "not_run": "abstained"}
@@ -481,6 +484,17 @@ def _waiting(db, gap):
     return None if since >= MATCH_MIN else (json.loads(row[1])["fidelity"], since)
 
 
+def _lacking(db):
+    """RECURSIVE R4-B second: practice is drawn from the record's own figures (estimate.world) or not at all: the
+    words of what the record lacks, `camera` (camera roots' rates and noise) and `reference` (the reference roots'
+    inverted share), none when it holds them."""
+    from . import estimate
+
+    world = estimate.world(db)
+    return [word for word, keys in (("camera", ("rates", "noises")), ("reference", ("reference_flip",)))
+            if any(world[k] is None for k in keys)]
+
+
 def _match(conn, gap, sig, seed, mixed):
     """Spec 20.2, 20.4: the parent lives the search's pool variants (candidate.pool_lives); their cells and the
     individual's `mixed` give the weights table, put in `sig`, and the fidelity gate is checked on them. Returns
@@ -506,6 +520,9 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
         mixed = estimate.mix(db)
         if mixed["n"] < MATCH_MIN:
             return _unmatched(db, cycle_id, n, gap, now, budget, began, {"n": mixed["n"]})
+        missing = _lacking(db)
+        if missing:
+            return _unmatched(db, cycle_id, n, gap, now, budget, began, {"n": mixed["n"], "missing": missing})
         waiting = _waiting(db, gap)
         if waiting is not None:
             return _unmatched(db, cycle_id, n, gap, now, budget, began, {"fidelity": waiting[0], "n": waiting[1]})
@@ -804,9 +821,11 @@ def signature(db, gap) -> dict:
       noise                  noise.value, the share of readings against their stretch's majority (practice's "share
                              of readings that disagree with the relation held"), cut to 0.5; when noise.n, the
                              readings it rests on, is at least SIGNATURE_MIN["noise"], and no per-root figure
-      noises                 spec 20.2: the cameras' per-root noise figures (estimate._noise's "roots": each root's
-                             share over at least estimate.NOISE_ROOT_MIN readings, at most 16, sorted; no root named)
-      warmup_share           spec 20.2: estimate.mix's warmup_share, q, over the last estimate.MIX_LAST traces
+      noises, rates,         spec 20.2 and RECURSIVE R4-B second: the individual's own world, estimate.world (each
+      warmup_days,           camera root's noise and readings a day, most readings first, no root named; its days
+      reference_rate,        since the last change it saw at its decisions; its reference readings a day; the share
+      reference_flip,        of its reference roots reading inverted; its share of decisions in a change situation),
+      change_share           each left out when the record lacks it (_sets then does not search)
       change_rate            change_rate.value, changes the owner confirmed per 100 learning readings (the same unit
                              as practice's); when change_rate.readings is at least SIGNATURE_MIN["change_rate"]
       reference_reliability  reference_reliability.arrived_share, the share of reference requests a reading served
@@ -830,14 +849,12 @@ def signature(db, gap) -> dict:
     flat = {"stratum": stratum, "cost_vector": nested["cost_vector"], "states": candidate._failing_states(db, gap),
             "patterns": set(practice.recorded_patterns(db))}
     noise = nested["noise"]
-    roots = [min(0.5, v) for v in estimate._noise(db, "camera")["roots"]]
-    if roots:
-        flat["noises"] = roots
+    world = estimate.world(db)
+    flat |= {k: v for k, v in world.items() if v is not None}
+    if world["noises"]:
+        flat["noises"] = [min(0.5, v) for v in world["noises"]]
     elif noise["value"] is not None and noise["n"] >= SIGNATURE_MIN["noise"]:
         flat["noise"] = min(0.5, noise["value"])
-    q = estimate.mix(db)["warmup_share"]
-    if q is not None:
-        flat["warmup_share"] = q
     rate = nested["change_rate"]
     if rate["value"] is not None and rate["readings"] >= SIGNATURE_MIN["change_rate"]:
         flat["change_rate"] = rate["value"]
@@ -978,6 +995,9 @@ def summary(db, cycle_id) -> dict:
 
 def unmatched_sentence(result) -> str:
     """The plain sentence of a sets row `stopped` practice_unmatched (spec 20.2, 20.4)."""
+    if "missing" in result:
+        return ("Practice cannot match yet: your record holds too few "
+                + " or ".join(f"{word} readings" for word in result["missing"]) + " to draw practice from.")
     if "fidelity" not in result:
         return f"Practice cannot match yet: {result['n']} of {MATCH_MIN} of your decisions."
     checks = ", ".join(f"F{k}" for k in result["fidelity"])

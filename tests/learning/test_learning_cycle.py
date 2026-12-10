@@ -39,6 +39,7 @@ def unmatched(monkeypatch):
     their rows are tests/learning/test_learning_matched.py's."""
     monkeypatch.setattr(learning, "MATCH_MIN", 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
+    monkeypatch.setattr(learning, "_lacking", lambda db: [])
 
 
 def history(kit, roots=(CAMERA, OTHER, "cam-c")):
@@ -107,11 +108,13 @@ def test_learning_cycle_signature_is_flat_from_the_records_and_holds_no_owner_te
     flat = learning.signature(kit.db, gap)
     nested = estimate.signature(kit.db, "d.camera")
     # spec 20.2 (RECURSIVE R4-B): the per-root figures stand for the single noise figure; the weights table is the
-    # matching step's, added at the night
-    assert set(flat) == set(practice.SIGNATURE_KEYS) - {"noise", "weights"}
-    assert flat["noises"] == estimate._noise(kit.db, "camera")["roots"] == [pytest.approx(13 / 39, abs=1e-6)]
+    # matching step's, added at the night; R4-B second: the world's figures, the reference roots' lacking here
+    world = estimate.world(kit.db)
+    assert set(flat) == set(practice.SIGNATURE_KEYS) - {"noise", "weights", "reference_flip"}
+    assert world["reference_flip"] is None
+    assert flat["noises"] == world["noises"] == [pytest.approx(13 / 39, abs=1e-6)]
+    assert all(flat[k] == world[k] for k in ("rates", "warmup_days", "reference_rate", "change_share"))
     assert nested["noise"]["n"] >= learning.SIGNATURE_MIN["noise"]
-    assert flat["warmup_share"] == estimate.mix(kit.db)["warmup_share"]
     assert flat["change_rate"] == nested["change_rate"]["value"]
     assert flat["reference_reliability"] == nested["reference_reliability"]["arrived_share"] == 0.1
     assert (flat["stratum"], flat["cost_vector"]) == ("d.camera", "V1") and len(flat["states"]) == 3
@@ -567,7 +570,7 @@ def test_learning_cycle_practice_generic_searches_with_no_signature_and_own_is_u
     db, cid = kit.db, opener()
     run(db, cid, upto=1)
     gap = db.execute("SELECT id FROM learning_gaps WHERE status='investigating'").fetchone()[0]
-    keys = practice.GENERATOR_KEYS          # what shapes a variant (noises and warmup_share since RECURSIVE R4-B)
+    keys = practice.GENERATOR_KEYS          # what shapes a variant (the world figures since RECURSIVE R4-B)
 
     def designs(conn):
         return [json.loads(d) for (d,) in conn.execute("SELECT design FROM learning_experiments WHERE kind='search' "

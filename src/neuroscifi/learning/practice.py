@@ -17,18 +17,29 @@ root's rank by first appearance, the corrected reading), with no ids and no time
 
 The signature (signature()) is a plain dict, which learning/estimate.py will produce:
   stratum                the gap's stratum (learning/record.py STRATA) or None
-  noises                 spec 20.2: the individual's per-root noise figures (estimate._noise's "roots"), at most
-                         NOISES_MOST numbers from 0 to 0.5; each camera's reading error is one of them drawn at random,
-                         +-NOISE_JITTER, cut to NOISES_CUT. Without it, `noise` as below
+  noises                 spec 20.2: the individual's per-root noise figures (estimate.world), at most NOISES_MOST
+                         numbers from 0 to 0.5; with `rates`, camera i's reading error is the i-th of them, else one
+                         of them drawn at random; +-NOISE_JITTER, cut to NOISES_CUT. Without it, `noise` as below
+  rates                  RECURSIVE R4-B second: the individual's camera roots' readings per day (estimate.world, in
+                         the order of `noises`): the variant has that many cameras at those rates. Without it, the
+                         default range of cameras and rates
   noise                  the share of readings that disagree with the relation held, 0 to 0.5
   change_rate            changes the owner confirmed per 100 learning readings, 0 up
   reference_reliability  the share of reference requests a reading served, 0 to 1
   cost_vector            the costs in force (config.COST_VECTORS); read by the search, not by the generator
-  warmup_share           spec 20.2: q, the individual's share of decisions with the mechanism identified and the
-                         probability held at least estimate.CELL_CONFIDENT; a variant has a warm-up of W days of
-                         readings before its first scored day, with no decision (W = 0 with probability 1 - q, else
-                         uniform from WARMUP_DAYS); the change still starts inside the scored days. Without it, no
-                         warm-up
+  warmup_days            RECURSIVE R4-B second (in place of spec 20.2's q): the individual's days since the last
+                         change it saw, at its decisions (estimate.world's quantiles); a variant has a warm-up of W
+                         days of readings before its first scored day, with no decision, W one of these figures drawn
+                         at random, rounded, at most WARMUP_MOST; the change still starts inside the scored days.
+                         Without it, no warm-up
+  reference_rate         R4-B second: the individual's reference readings per day; the warm-up feeds each reference
+                         root that rate over the two roots (besides the setup's readings on its first day). Without it,
+                         the setup's only
+  reference_flip         R4-B second: the share of the individual's reference roots reading inverted; each practice
+                         reference root reads inverted with this probability. Without it, POLARITY_FLIP
+  change_share           R4-B second: the individual's share of decisions in a change situation (estimate.world); a
+                         variant holds a change with the probability that gives its scored days, after the onset,
+                         that share (_after_share), at most 1. Without it, from change_rate as below
   weights                spec 20.2: the weights table, one number per situation cell (estimate.cell, CELLS_N of
                          them, each 0 to WEIGHT_CLIP); it does not shape a variant (environment() carries it beside the
                          world, outside its digest) and reward() scores by it
@@ -144,13 +155,15 @@ RAMP = 3                        # days of a gradual change
 BURST_ERROR = 0.45
 BURST_READINGS = 3
 MIN_AFTER = beliefs.MIN_AFTER_CHANGE    # readings of a changed channel the change test needs after the onset
-SIGNATURE_KEYS = ("stratum", "noise", "noises", "warmup_share", "change_rate", "reference_reliability", "cost_vector",
-                  "weights", "states", "patterns")
+SIGNATURE_KEYS = ("stratum", "noise", "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
+                  "change_share", "change_rate", "reference_reliability", "cost_vector", "weights", "states",
+                  "patterns")
 GENERATOR = "practice-v2"       # spec 20.2: the warm-up and the per-camera noise; it enters every variant's seed
 # spec 20.2: matching practice to the individual's own decisions
 NOISES_MOST = estimate.NOISES_MOST
 NOISES_CUT = (0.01, 0.45)
-WARMUP_DAYS = (5, 20)           # a warm-up's days, both ends included, when there is one
+WARMUP_MOST = 30                # a warm-up's days at most: a bound on the night's cost (readings, not decisions)
+RATES_MOST = 1000.0             # readings per day a signature's rate may say, at most
 WEIGHT_CLIP = 5.0               # w(cell) = min(WEIGHT_CLIP, p_individual / p_practice)
 TAIL_READINGS = 12              # readings of each camera after the last day: trace.SETTLE_WINDOW, so every act is labelled
 # the fidelity gate (spec 20.4)
@@ -181,12 +194,14 @@ def signature(raw) -> dict:
         out[key] = None if value is None else float(value)
     if out["cost_vector"] is not None and out["cost_vector"] not in config.COST_VECTORS:
         raise ValueError("a signature's cost_vector is one of config.COST_VECTORS")
-    q = out["warmup_share"]
-    if q is not None and (isinstance(q, bool) or not isinstance(q, (int, float)) or not math.isfinite(q)
-                          or not 0 <= q <= 1):
-        raise ValueError("a signature's warmup_share is a number from 0 to 1")
-    out["warmup_share"] = None if q is None else float(q)
-    for key, most, high in (("noises", NOISES_MOST, 0.5), ("weights", estimate.CELLS_N, WEIGHT_CLIP)):
+    for key, high in (("reference_rate", RATES_MOST), ("reference_flip", 1.0), ("change_share", 1.0)):
+        value = out[key]
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                                  or not math.isfinite(value) or not 0 <= value <= high):
+            raise ValueError(f"a signature's {key} is a number from 0 to {high:g}")
+        out[key] = None if value is None else float(value)
+    for key, most, high in (("noises", NOISES_MOST, 0.5), ("weights", estimate.CELLS_N, WEIGHT_CLIP),
+                            ("rates", NOISES_MOST, RATES_MOST), ("warmup_days", NOISES_MOST, 1e6)):
         values = out[key]
         if values is None:
             continue
@@ -196,6 +211,8 @@ def signature(raw) -> dict:
                 for v in values):
             raise ValueError(f"a signature's {key} are at most {most} numbers from 0 to {high:g}")
         out[key] = tuple(float(v) for v in values)
+    if out["rates"] is not None and (out["noises"] is None or len(out["rates"]) != len(out["noises"])):
+        raise ValueError("a signature's rates go with as many noises, root by root")
     states = []
     for x in out["states"] or ():
         if len(x) != features.SIZE or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in x):
@@ -206,13 +223,23 @@ def signature(raw) -> dict:
     return out
 
 
-GENERATOR_KEYS = ("stratum", "noise", "noises", "warmup_share", "change_rate", "reference_reliability")
+GENERATOR_KEYS = ("stratum", "noise", "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
+                  "change_share", "change_rate", "reference_reliability")
+_LISTS = ("noises", "rates", "warmup_days")
+
+
+def _after_share(top) -> float:
+    """The mean share of a changing variant's scored days on or after its onset, over the generator's own horizons
+    (MIN_HORIZON..top, as _design draws them) and onsets (3..T-3): the share change_share is divided by."""
+    shares = [(T - o + 1) / T for T in range(max(MIN_HORIZON, top - 5), top + 1) for o in range(3, T - 2)]
+    return sum(shares) / len(shares)
 
 
 def generator_part(sig) -> dict:
     """The signature's part that shapes a variant (what a fresh-process test is handed besides its seeds): stratum,
-    noise, noises (a list), warmup_share, change_rate, reference_reliability, the absent ones left out."""
-    return {k: list(sig[k]) if k == "noises" else sig[k] for k in GENERATOR_KEYS if sig.get(k) is not None}
+    noise, the lists noises, rates and warmup_days, reference_rate, reference_flip, change_share, change_rate,
+    reference_reliability, the absent ones left out."""
+    return {k: list(sig[k]) if k in _LISTS else sig[k] for k in GENERATOR_KEYS if sig.get(k) is not None}
 
 
 # ---- drawing a variant ------------------------------------------------------------------------------------------------
@@ -240,8 +267,11 @@ def _design(rng, sig, generic, horizon):
         noise = float(np.clip(sig["noise"] + rng.uniform(-NOISE_JITTER, NOISE_JITTER), 0.01, 0.35))
     cameras = int(rng.integers(CAMERAS[0], CAMERAS[1] + 1))
     rates = [float(rng.uniform(*RATE_RANGE)) for _ in range(cameras)]
-    q = None if generic else sig["warmup_share"]
-    warmup = int(rng.integers(WARMUP_DAYS[0], WARMUP_DAYS[1] + 1)) if q is not None and rng.uniform() < q else 0
+    own = not generic and sig["rates"] is not None      # the individual's own cameras and rates (R4-B second)
+    if own:
+        cameras = len(sig["rates"])
+    days = None if generic else sig["warmup_days"]
+    warmup = min(WARMUP_MOST, int(round(days[int(rng.integers(0, len(days)))]))) if days else 0
     region, kind = (None, None) if generic or sig["stratum"] is None else sig["stratum"].split(".")
     q = None if generic else sig["reference_reliability"]
     refs = {"available": 1 / 3, "unreliable": 1 / 3, "unavailable": 1 / 3} if q is None else \
@@ -251,7 +281,9 @@ def _design(rng, sig, generic, horizon):
     if sum(refs.values()) <= 0:
         refs = {"unavailable": 1.0}
     reference = _pick(rng, {k: v for k, v in refs.items() if v > 0})
-    if generic or sig["change_rate"] is None:
+    if not generic and sig["change_share"] is not None:     # the individual's own share of change situations
+        share = min(1.0, sig["change_share"] / _after_share(top))
+    elif generic or sig["change_rate"] is None:
         share = DEFAULT_CHANGE_SHARE
     else:
         expected = sum(rates) * T
@@ -273,7 +305,11 @@ def _design(rng, sig, generic, horizon):
         cameras += 1
         rates.append(float(rng.uniform(*RATE_RANGE)))
     onset = int(rng.integers(3, T - 2)) if structure != "no_change" else None
-    if not generic and sig["noises"]:       # each camera its own error, from the individual's per-root figures
+    if own:                                 # camera i: the individual's i-th root's rate and error
+        rates = [sig["rates"][i % len(sig["rates"])] for i in range(cameras)]
+        noises = [float(np.clip(sig["noises"][i % len(sig["noises"])] + rng.uniform(-NOISE_JITTER, NOISE_JITTER),
+                                *NOISES_CUT)) for i in range(cameras)]
+    elif not generic and sig["noises"]:     # each camera its own error, from the individual's per-root figures
         noises = [float(np.clip(sig["noises"][int(rng.integers(0, len(sig["noises"])))]
                                 + rng.uniform(-NOISE_JITTER, NOISE_JITTER), *NOISES_CUT)) for _ in range(cameras)]
     else:
@@ -301,7 +337,8 @@ def environment(signature_=None, seed=0, *, generic=False, horizon=None) -> dict
     T, cams = d["horizon"], [f"c{i + 1}" for i in range(d["cameras"])]
     w0 = int(rng.integers(0, 2))
     s0 = {c: int(rng.integers(0, 2)) for c in cams}
-    polarity = {r: int(rng.uniform() < POLARITY_FLIP) for r in REFERENCE_ROOTS}
+    flip = POLARITY_FLIP if generic or sig["reference_flip"] is None else sig["reference_flip"]
+    polarity = {r: int(rng.uniform() < flip) for r in REFERENCE_ROOTS}
     # which scopes flip at the onset (the truth switches at the onset; a gradual one at its middle day)
     flips, onset = set(), d["onset"]
     if d["factor"] == "camera_root":
@@ -333,8 +370,12 @@ def environment(signature_=None, seed=0, *, generic=False, horizon=None) -> dict
                 for r in REFERENCE_ROOTS for _ in range(SETUP_REFERENCES)]
 
     warm = []                       # the warm-up: readings of the world as it is before day 1, no decision
+    fed = 0.0 if generic or sig["reference_rate"] is None else sig["reference_rate"] / len(REFERENCE_ROOTS)
     for i in range(d["warmup"]):
         today = setup() if i == 0 else []
+        if fed:                     # the individual's own reference readings a day, over its two roots
+            today += [_reading(rng, "reference", r, w0 ^ polarity[r], REFERENCE_ERROR["available"])
+                      for r in REFERENCE_ROOTS for _ in range(int(rng.poisson(fed)))]
         for c, rate, error in zip(cams, d["rates"], d["noises"]):
             today += [_reading(rng, "camera", c, w0 ^ s0[c], error) for _ in range(int(rng.poisson(rate)))]
         warm.append(today)

@@ -257,6 +257,7 @@ def night(tmp_path, monkeypatch):
     # and no matching step; the matching hands the explanations its table (tests/learning/test_learning_matched.py)
     monkeypatch.setattr(learning, "MATCH_MIN", 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
+    monkeypatch.setattr(learning, "_lacking", lambda db: [])
     opened = cycle.start_now(kit.db, NIGHT, by="owner:test")
     assert opened["action"] == "opened"
     yield kit, opened["cycle"]
@@ -351,9 +352,9 @@ def _evaluated(monkeypatch):
     seen = []
     real = candidate._episodes
 
-    def spy(envs, params, costs):
+    def spy(envs, params, costs, *weights):        # the weights table since spec 20 (RECURSIVE R4-B)
         seen.append(None if params is None else tuple(params))
-        return real(envs, params, costs)
+        return real(envs, params, costs, *weights)
     monkeypatch.setattr(candidate, "_episodes", spy)
     return seen
 

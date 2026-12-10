@@ -1131,10 +1131,12 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     # the gap's nights of search reached their limit, a test whose child ran left no result, or a test interrupted from
     # outside, its candidate left unjudged (RECURSIVE R3-A3 review)
     "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
-    # practice matched to the individual's own decisions (spec 20, RECURSIVE R4-B): the per-camera noise figures and
-    # the warm-up share of a design, the fidelity checks that failed and the stop they cause, a test's locality counts
+    # practice matched to the individual's own decisions (spec 20, RECURSIVE R4-B): a design's figures of the
+    # individual's own world (per-camera noise and rates, warm-up days, reference rate and inversion, change share),
+    # what a record lacks for them, the fidelity checks that failed and the stop they cause, a test's locality counts
     # and the rejection it causes
-    "noises", "warmup_share", "fidelity", "practice_unmatched", "local", "not_local",
+    "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
+    "change_share", "missing", "fidelity", "practice_unmatched", "local", "not_local",
     # a gap's explanations as words of a design, a result and a search's start (learning/hypotheses.py, RECURSIVE
     # R4-A): a prediction's and a result's outcome (`control`), a figure per explanation, the start a candidate came
     # from, and the explanation a night stopped on

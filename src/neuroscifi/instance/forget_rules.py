@@ -1086,9 +1086,10 @@ INDIVIDUAL = {
     "learning_experiments": Rule(
         "numbers", "A gap's experiments on generated practice worlds: fixed words, a budget, a cost and a result as "
         "numbers. Nothing of the owner's evidence is copied into one (spec 15.12). A design at practice `own` may hold "
-        "derived figures (spec 20.2): the cameras' noise shares, sorted, with no root named or ordered by root, the "
-        "warm-up share and the weights table; a forget leaves them, as it leaves the single noise figure, and they "
-        "go with their gap's experiments.",
+        "derived figures (spec 20.2): each camera root's noise share and readings a day, most readings first, with no "
+        "root named or ordered by its name, the days since a change at decisions, the reference readings a day and "
+        "inverted share, the share of decisions in a change, and the weights table; a forget leaves them, as it "
+        "leaves the single noise figure, and they go with their gap's experiments.",
         test=(_LEARN_NUMBERS,)),
     "learning_candidates": Rule(
         "numbers", "The changes the cycle built: numbers, fixed words and ids, with the lineage of gap ids they rest "

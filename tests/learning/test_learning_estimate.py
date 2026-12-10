@@ -167,7 +167,7 @@ def test_the_signature_comes_from_the_individual_s_own_records(tmp_path):
     kit.request(T0 + 720, stratum="a.camera", outcome="unanswered")
     kit.request(T0 + 730, stratum="b.mechanism")
     found = estimate.signature(kit.db, "d.camera")
-    assert found["noise"] == {"value": 2 / 16, "n": 16, "roots": []}
+    assert found["noise"] == {"value": 2 / 16, "n": 16, "roots": [], "counts": []}
     assert found["change_rate"] == {"value": pytest.approx(100 / 21), "changes": 1, "readings": 21}
     assert found["reference_reliability"] == {"requested": 3, "arrived": 2, "informative": 1, "open": 1,
                                               "arrived_share": pytest.approx(2 / 3), "informative_share": 0.5}
@@ -175,7 +175,7 @@ def test_the_signature_comes_from_the_individual_s_own_records(tmp_path):
     assert found["counts"] == {"traces": 3, "settled": 3, "wrong": 1, "unrefuted": 2, "confident_wrong": 1}
     assert (found["stratum"], found["kind"]) == ("d.camera", "camera")
     mechanism = estimate.signature(kit.db, "d.mechanism")
-    assert mechanism["noise"] == {"value": None, "n": 0, "roots": []} and mechanism["counts"]["settled"] == 0
+    assert mechanism["noise"] == {"value": None, "n": 0, "roots": [], "counts": []} and mechanism["counts"]["settled"] == 0
     with pytest.raises(ValueError):
         estimate.signature(kit.db, "camera:" + CAMERA)
 
@@ -188,7 +188,7 @@ def test_the_mechanism_s_noise_is_read_from_reference_readings_split_by_its_chan
     for value in (0, 0, 0):
         kit.read("reference", REFERENCE, value)
     kit.change("mechanism", since, T0 + 500)
-    assert estimate.signature(kit.db, "b.mechanism")["noise"] == {"value": 1 / 8, "n": 8, "roots": []}
+    assert estimate.signature(kit.db, "b.mechanism")["noise"] == {"value": 1 / 8, "n": 8, "roots": [], "counts": []}
 
 
 def test_reading_writes_nothing_and_gives_the_same_figures_twice(tmp_path):
