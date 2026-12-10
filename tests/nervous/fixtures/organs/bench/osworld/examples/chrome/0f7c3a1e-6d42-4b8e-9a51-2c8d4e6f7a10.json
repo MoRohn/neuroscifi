@@ -1,0 +1,37 @@
+{
+  "id": "0f7c3a1e-6d42-4b8e-9a51-2c8d4e6f7a10",
+  "snapshot": "chrome",
+  "instruction": "Make the browser open with a blank page every time it starts.",
+  "source": "fixture written for the NERVOUS adapter tests in OSWorld's example format",
+  "config": [
+    {
+      "type": "launch",
+      "parameters": {
+        "command": ["google-chrome", "--remote-debugging-port=1337"]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": ["socat", "tcp-listen:9222,fork", "tcp:localhost:1337"]
+      }
+    }
+  ],
+  "trajectory": "trajectories/",
+  "related_apps": [
+    "chrome"
+  ],
+  "evaluator": {
+    "func": "check_enabled_experiments",
+    "result": {
+      "type": "enabled_experiments"
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "type": "names",
+        "names": []
+      }
+    }
+  }
+}

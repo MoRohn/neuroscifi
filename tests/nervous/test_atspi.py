@@ -42,7 +42,7 @@ def test_registered_in_the_literal_provider_list():
     for module in ("levels.structure_atspi", "levels.structure_ax", "levels.input_mac"):
         assert module in levels.PROVIDER_MODULES
     names = {f.__name__ for f in levels.registry()[("structure", "desktop")]}
-    assert names == {"AtspiStructure", "AxStructure"}
+    assert names == {"AtspiStructure", "AxStructure", "CuaStructure"}         # CuaStructure: organs.cua (N14)
     for factory in (structure_atspi.AtspiStructure, structure_ax.AxStructure, input_mac.MacInput):
         check_factory(factory)
 

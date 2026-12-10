@@ -1,0 +1,42 @@
+{
+  "id": "5b2e9c47-1a3d-4f60-8e7b-9d1c2a3b4c5d",
+  "snapshot": "libreoffice_calc",
+  "instruction": "Copy the totals from the spreadsheet on the desktop into a new document and save it as totals.docx.",
+  "source": "fixture written for the NERVOUS adapter tests in OSWorld's example format",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "http://127.0.0.1:9/totals.xlsx",
+            "path": "/home/user/Desktop/totals.xlsx"
+          }
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/Desktop/totals.xlsx"
+      }
+    }
+  ],
+  "trajectory": "trajectories/",
+  "related_apps": [
+    "libreoffice_calc",
+    "libreoffice_writer"
+  ],
+  "evaluator": {
+    "func": "compare_docx_files",
+    "result": {
+      "type": "vm_file",
+      "path": "/home/user/Desktop/totals.docx",
+      "dest": "totals.docx"
+    },
+    "expected": {
+      "type": "local_file",
+      "path": "totals_gold.docx"
+    }
+  }
+}
