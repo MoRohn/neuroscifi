@@ -319,5 +319,43 @@ def test_service_an_mcp_tool_is_called_with_arguments_by_a_create_verb(product):
     assert out["status"] == "completed", (out["result"], events(p.db, task_id))
     (step,) = record.steps(p.db, out["result"]["action"]["episode"])
     assert (step["op"], step["risk"], step["verdict"]) == ("mcp_call", "persistent", "pass")
-    assert json.loads(step["intention"])["verb"] if isinstance(step["intention"], str) else \
-        step["intention"]["verb"] == "create"
+    intention = json.loads(step["intention"]) if isinstance(step["intention"], str) else step["intention"]
+    assert intention["verb"] == "create"
+
+
+# ---- phone: a family E world through the phone level (ruling X3, R-11), no phone ------------------------------------
+def test_phone_a_family_e_world_is_changed_through_the_phone_level(product, monkeypatch):
+    """The product's registry gives the mobile providers for a package grant; here their runner is the family E
+    world's public `shell(argv)` (tests/nervous/test_mobile_level.WorldAdb), since no phone is wired into the product's
+    context (the deploy's practice phone is reached by `nsf services start phone`, not by the runner)."""
+    from neuroscifi.acceptance.nervous.worlds import phone as family_e
+    from neuroscifi.nervous import levels
+    from neuroscifi.nervous.levels import mobile
+    from test_mobile_level import WorldAdb, _dump_node
+    p = product
+    real = levels.providers
+    with family_e.PhoneWorld(12, app="settings", theme="device", skin="standard") as world:
+        spec = world.grant_spec()[0]
+        adb = WorldAdb(world, spec["serial"])
+
+        def bound(cls):
+            def make(context=None):
+                return cls(dict(context or {}, adb_runner=adb))
+            make.level, make.environments = cls.level, cls.environments
+            return make
+        phones = (mobile.MobileInput, mobile.MobileCli)
+        monkeypatch.setattr(levels, "providers", lambda: [f for f in real() if f not in phones and not (
+            getattr(f, "environments", ()) == ("mobile",))] + [bound(c) for c in phones])
+        assert p.nsf("grant", "mobile", spec["scope"], "--up-to", "persistent", "--local-only") == 0
+        task_id = orchestrator.submit(p.db, "Set the device name to kitchen phone", p.clock(), mode="act",
+                                      origin="console")["id"]
+        plan = {"intentions": [{"verb": "edit", "object": "Device name", "expect": [],
+                                "parameters": {"name": "kitchen phone"}}],
+                "goal": [{"p": "value_equals", "target": {"role": "textbox", "name": "Device name"},
+                          "value": "kitchen phone"}]}
+        out = p.work(Scripted(plan, [lambda m: [act(0, "enter_text", handle(m, "Device name"), {"param": "name"})],
+                                     [call("finish", summary="named")]]))
+        assert _dump_node(world, "hint", "Device name").get("text") == "kitchen phone"   # the world's own state
+    assert out["status"] == "completed", (out["result"], events(p.db, task_id))
+    (step,) = record.steps(p.db, out["result"]["action"]["episode"])
+    assert (step["level"], step["op"], step["verdict"]) == ("input", "type_text", "pass")
