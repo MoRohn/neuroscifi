@@ -45,6 +45,10 @@ The plan (phase, step word, kind):
                                         with non-zero prices a cycle whose money is spent queues nothing
                  harvest (own)          finished linked tasks become agenda outcomes; waits (cycle.Wait) while one
                                         still runs
+                 nervous.explore        only while an action grant is live and the nervous night_operations is above
+                   (probed)             0: what is least known in the granted places, and read-only practice in a
+                                        copy of a files or terminal place (NERVOUS SPEC 14.1); its pass record is
+                                        the probe
   D synthesise   read (pure)            hypotheses and contradictions this cycle's tasks produced (kind, reference
                                         and parent only: no subject digest is stored in a step result)
                  write (own)            follow-up agenda items with their parent (the guard of spec 8), each key
@@ -1200,6 +1204,13 @@ def _nervous_active(db) -> bool:
     return consolidate.present(db)
 
 
+def _nervous_exploring(db) -> bool:
+    """`when` of nervous.explore (NERVOUS SPEC 14.1): _nervous_active, and night_operations above 0."""
+    from ..nervous import consolidate
+
+    return consolidate.exploring(db)
+
+
 def _nervous_validated(db) -> bool:
     """`when` of nervous.promote: _nervous_active, and the nervous promotion policy is `validated`."""
     from ..nervous import consolidate
@@ -1439,6 +1450,8 @@ for _n in range(1, 4):
     register(Step("improve", f"nervous.trial.{_n}", "probed", _nervous, probe=_nervous_probe, local=False,
                   when=_nervous_active))
 register(Step("improve", "nervous.promote", "own", _nervous, when=_nervous_validated))
+register(Step("discover", "nervous.explore", "probed", _nervous, probe=_nervous_probe, local=False,
+              when=_nervous_exploring))
 register(Step("validate", "nervous.regress", "probed", _nervous, probe=_nervous_probe, local=False,
               when=_nervous_active))
 register(Step("validate", "nervous.regulate", "own", _nervous, when=_nervous_active))

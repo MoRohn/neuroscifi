@@ -6,8 +6,9 @@ problem (when the row cannot be read), where actions are allowed and how far (th
 the risk in words), the stop switch, the web switch (actions need web access on; assumption A2, D-N7), the action
 tasks queued or acting, today's action tasks, operations and checked steps (the UTC day, assumption A9), the results
 by level from the routing statistics (decayed counts: recent results weigh more), skills, the last change regulation
-or the owner made to a regulated setting (record.policies; N17 D4: only when there is one), devices, and where to
-see what each level can do right now (`nsf nervous probe`).
+or the owner made to a regulated setting (record.policies; N17 D4: only when there is one), what is not tried enough
+yet in the granted places and what the last practice did (nervous/explore.py; N19: only with a grant), devices, and
+where to see what each level can do right now (`nsf nervous probe`).
 
 Every sentence is a fixed template (the constants below, pinned by tests/nervous/test_status_words.py): agent tokens
 in plain literals rendered by `agent_words.words`, the values filled in afterwards with `str.replace`. No sentence
@@ -20,7 +21,7 @@ import json
 import time
 
 from ..agent_words import words
-from . import observe, record, vocab
+from . import explore, observe, record, vocab
 
 # Places by scope kind (also the grant lines of `nsf nervous grants`, nervous/cli.py).
 SCOPE_WORDS = {"path_prefix": "the folder", "domain": "the site", "command_family": "the commands",
@@ -52,11 +53,17 @@ POLICY = "Last change to a setting: FIELD from BEFORE to AFTER, by WHO on WHEN; 
 POLICY_BY = {"regulation": "{agent}'s own regulation", "owner": "you"}
 POLICY_STATE = {"in_force": "in force while GUARD is measured for DAYS", "kept": "kept", "reverted": "undone",
                 "superseded": "replaced by a later change"}
+EXPLORE = "Not tried enough yet in the places you allowed: FOUND (`nsf nervous status --json` lists them); PRACTICE."
+EXPLORE_OFF = "nothing is practised while night operations is 0"
+EXPLORE_NONE = "nothing practised yet"
+EXPLORE_LAST = ("the last practice, on WHEN, ran PRACTISED read-only in a copy of the place, never in the place "
+                "itself")
 DEVICES ="Devices: COUNT enrolled besides your machine."
 DEVICES_NONE = "Devices: none enrolled besides your machine."
 PROBE = "What each level can do on your machine right now: nsf nervous probe."
 TEMPLATES = (CAN_ACT, NO_GRANT, UNREADABLE, STOPPED, WEB_OFF, NOW_ACTING, TODAY, TODAY_UNCHECKED, TODAY_PERFORMING,
-             TODAY_NOTHING, RESULTS, RESULT, RESULTS_NONE, SKILLS, SKILLS_NONE, POLICY, DEVICES, DEVICES_NONE, PROBE)
+             TODAY_NOTHING, RESULTS, RESULT, RESULTS_NONE, SKILLS, SKILLS_NONE, POLICY, EXPLORE, EXPLORE_OFF,
+             EXPLORE_NONE, EXPLORE_LAST, DEVICES, DEVICES_NONE, PROBE)
 
 
 def plural(n: int, one: str, many: str | None = None) -> str:
@@ -114,6 +121,8 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
     held = observe.skills(db)
     enrolled = observe.devices(db)
     policy = last_policy(db)
+    found = explore.discover(db, now, loaded.config) if grants else {"found": 0, "gaps": []}
+    practice = explore.last_practice(db) if grants and record.present(db, "web_events") else None
     out = {"problem": loaded.problem, "halted": loaded.config.halted, "web_on": web_on,
            "grants": [{"id": g["id"], "environment": g["environment"], "scope_kind": g["scope_kind"],
                        "place": observe.place(g), "risk_max": g["risk_max"], "budget": g["budget"],
@@ -122,7 +131,8 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
            "active": [{"id": t["id"], "status": t["status"]} for t in active], "today": day,
            "reliability": routes, "skills": held, "devices": enrolled,
            "policy": None if policy is None else {k: policy[k] for k in ("id", "field", "before", "after", "state",
-                                                                         "by", "created_at")}}
+                                                                         "by", "created_at")},
+           "explore": {"found": found["found"], "gaps": found["gaps"], "last_practice": practice}}
     lines = []
     if loaded.problem:
         lines.append(words(UNREADABLE, name).replace("WORD", loaded.problem))
@@ -164,6 +174,13 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
         lines.append(SKILLS_NONE)
     if policy is not None:
         lines.append(policy_line(policy, name))
+    if found["found"] or practice is not None:
+        if practice is not None:
+            done = (EXPLORE_LAST.replace("WHEN", when(practice["at"]))
+                    .replace("PRACTISED", plural(practice["practised"], "operation")))
+        else:
+            done = EXPLORE_OFF if loaded.config.night_operations == 0 else EXPLORE_NONE
+        lines.append(EXPLORE.replace("FOUND", plural(found["found"], "thing")).replace("PRACTICE", done))
     lines.append(DEVICES.replace("COUNT", str(enrolled)) if enrolled else DEVICES_NONE)
     lines.append(PROBE)
     return out, lines
