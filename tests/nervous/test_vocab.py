@@ -28,6 +28,7 @@ TUPLES += ("CEILING_REASONS",)                                           # N6: r
 TUPLES += ("POLICY_STATES", "POLICY_BY", "SKILL_PARAM_TYPES")             # N9: SPEC 4.4, 11.2
 TRANSITIONS += ("POLICY_TRANSITIONS",)                                     # N9: SPEC 4.4
 TUPLES += ("MESH_REFUSALS", "EMBODY_REFUSALS")                             # N13: SPEC 15.3
+TUPLES += ("EVIDENCE",)                                                    # N17: ruling R-12
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")

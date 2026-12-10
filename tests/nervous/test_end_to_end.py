@@ -320,7 +320,9 @@ def test_service_an_mcp_tool_is_called_with_arguments_by_a_create_verb(product):
     out = p.work(Scripted(plan, [lambda m: [act(0, "call", handle(m, "echo.echo", "tool"), {"text": '{"text": "hello"}'},
                                                 [{"p": "field_equals", "path": "echo", "value": "hello"}])],
                                  [call("finish", summary="saved")]]))
-    assert out["status"] == "completed", (out["result"], events(p.db, task_id))
+    # R-12: the goal is the echo tool's own answer (no other operation read it back): done, not independently checked
+    assert out["status"] == "partial", (out["result"], events(p.db, task_id))
+    assert [c["evidence"] for c in out["result"]["action"]["checked"]] == ["acknowledged"]
     (step,) = record.steps(p.db, out["result"]["action"]["episode"])
     assert (step["op"], step["risk"], step["verdict"]) == ("mcp_call", "persistent", "pass")
     intention = json.loads(step["intention"]) if isinstance(step["intention"], str) else step["intention"]

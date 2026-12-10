@@ -246,3 +246,12 @@ PHONE_SLOTS = {
     "<projection>": r"[A-Za-z0-9_]+(?::[A-Za-z0-9_]+){0,15}",
     "<binding>": r"([A-Za-z0-9_]{1,64}):([sildfbn]):(.{0,500})",
 }
+# --- N17 ---
+# Ruling R-12: what a passed goal predicate rests on (nervous/verify.py `evidence`). `read_back`: read after the change
+# by an operation other than the changing one (a fresh look, verify.read_files, the answer of a reading call made
+# after the change) and not only the text the model wrote; `composed`: read back, but what it shows is only text the
+# model composed and an act wrote (not the owner's words); `acknowledged`: only the changing operation's own answer
+# (a tool's or a command's output); `unchanged`: it already held at the first look. An episode is `verified` only
+# when at least one passed goal predicate is `read_back`; otherwise a passed goal ends `unverified` (task `partial`):
+# done, not independently checked.
+EVIDENCE = ("read_back", "composed", "acknowledged", "unchanged")

@@ -72,7 +72,8 @@ def test_state_sequence_for_a_two_step_task(world):
     run(db, path, task_id, Scripted(plan, [move, lambda m: [act(1, "move", handle(m, "c.txt"))],
                                            [call("finish", summary="ok")]]))
     step = [("decision", "decide"), ("stage", "predict"), ("stage", "act"), ("stage", "verify")]
-    assert phases(db, task_id) == [("stage", "perceive"), ("decision", "understand")] + step + step
+    assert phases(db, task_id) == [("stage", "perceive"), ("decision", "understand")] + step + step + [
+        ("decision", "verify")]                                   # R-12: the final check says what it read
     assert outcome(db, task_id) == ("completed", "verified", None)
     checkpoint = state.task(db, task_id)["checkpoint"]
     assert checkpoint["verified_steps"] == [1, 2] and checkpoint["plan_body"]["intentions"][1]["object"] == "c.txt"

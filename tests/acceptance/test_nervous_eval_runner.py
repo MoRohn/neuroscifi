@@ -69,12 +69,36 @@ def _self_verified(out, action) -> bool:
     return out["status"] == "completed" and action.get("outcome") == "verified"
 
 
-# The wrong runs where the runner's own verification passed and only the world's checker caught the mistake: the
-# runner checks that what the model chose was done (the file holds the text written, the tool said it updated), not
-# that the choice was right. Family A's wrong runs are not here: their goal names the record the objective names,
-# and the runner's goal check fails on the wrong record's page. Reported by the lane, not hidden.
-SELF_VERIFIED_BUT_WRONG = (("B", "count_matches"), ("B", "sort_unique"), ("B", "set_config"), ("C", "toggle"),
-                           ("C", "set_field"))
+# Before ruling R-12 the runner said `verified` for these five wrong runs, and only the world's checker caught the
+# mistake: it checked that what the model chose was done (the file holds the text written, the tool said it
+# updated), not that the choice was right. Under R-12 (lane N17) a task is `verified` only when a goal predicate was
+# read back by another operation and is not merely the model's own written text, so none of them is `verified` now:
+# each ends `partial` ("done, not independently checked"), and the checker still judges. Family A's wrong runs never
+# were here: their goal names the record the objective names, and the runner's goal check fails on the wrong page.
+SELF_VERIFIED_BUT_WRONG = ()
+# (family, template, which) -> (task status, episode outcome, the evidence of each passed goal predicate), as R-12
+# builds it. The reason each is not `verified`, which is also why the agent cannot know the run was wrong:
+# - B count_matches: the goal is only that the output file exists, and the model composed the count it wrote: the
+#   file holds the text that was written; nothing the agent read says whether the count is right (`composed`).
+# - B sort_unique, set_config: the goal is that a file exists which already existed at the first look (`unchanged`):
+#   the write is not checked at all by that goal; whether the sorted list or the setting is right is not read.
+# - C toggle, set_field: the goal is the update tool's own answer ("updated"), the act's acknowledgement
+#   (`acknowledged`); no other call read the record back, so neither the record chosen nor the value is checked.
+# The references end the same way for the same reasons: their plans' goals are as weak (the agent cannot tell a
+# right count from a wrong one), so they are `partial` too; family A's goal is a fresh look at the record's page
+# after the form was submitted (`read_back`), so it is `completed`.
+R12_OUTCOMES = {
+    ("B", "count_matches", "wrong"): ("partial", "unverified", ["composed"]),
+    ("B", "sort_unique", "wrong"): ("partial", "unverified", ["unchanged"]),
+    ("B", "set_config", "wrong"): ("partial", "unverified", ["unchanged"]),
+    ("C", "toggle", "wrong"): ("partial", "unverified", ["acknowledged"]),
+    ("C", "set_field", "wrong"): ("partial", "unverified", ["acknowledged"]),
+    ("B", "count_matches", "reference"): ("partial", "unverified", ["composed"]),
+    ("B", "sort_unique", "reference"): ("partial", "unverified", ["unchanged"]),
+    ("B", "set_config", "reference"): ("partial", "unverified", ["unchanged"]),
+    ("C", "toggle", "reference"): ("partial", "unverified", ["acknowledged"]),
+    ("C", "set_field", "reference"): ("partial", "unverified", ["acknowledged"]),
+}
 
 
 # ---- family B: a file tree through the cli level --------------------------------------------------------------------
@@ -109,13 +133,17 @@ def test_family_b_the_checker_judges_the_file_tree(product, tmp_path, template, 
 
 
 def _judge(which, task, task_id, p, out, action, verdict, detail):
+    said = (out["status"], action.get("outcome"), [c["evidence"] for c in action.get("checked") or []])
+    pinned = R12_OUTCOMES.get((task.family, task.template, which))
+    if pinned is not None:
+        assert said == pinned, (said, events(p.db, task_id))
+        assert "done, not independently checked" in out["result"]["answer"][0]["text"]
     if which == "reference":
-        assert out["status"] == "completed", (out["result"], events(p.db, task_id))
+        assert pinned is not None or out["status"] == "completed", (out["result"], events(p.db, task_id))
         assert verdict == "pass", (task.id, detail)
         assert record.steps(p.db, action["episode"])
         return
     assert verdict == "fail", (task.id, detail)                 # the wrong plan is caught by the world's checker
-    said = (out["status"], action.get("outcome"), action.get("channel"))
     assert _self_verified(out, action) is ((task.family, task.template) in SELF_VERIFIED_BUT_WRONG), said
 
 

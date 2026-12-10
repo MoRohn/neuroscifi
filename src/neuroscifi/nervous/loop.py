@@ -24,6 +24,12 @@ sections 8.3-8.8, AMENDMENTS A4, A5, C3, D3, E2).
 - reflex (lane N9, `nervous/reflex.py`): between the plan and the tool loop an active skill that applies runs its
   steps through `attempt`, `execute` and `conclude` with no model call and no recovery ladder; a mismatch, refusal
   or failed check hands the task to the tool loop from where it is. Matching skills are also offered as tools.
+- verification honesty (ruling R-12): the final check (`check_goal`) gives each passed goal predicate its evidence
+  (`verify.evidence`: `read_back`, `composed`, `acknowledged`, `unchanged`) from what the loop knows: the first
+  look of a run that performed nothing yet, whose word each level's last answer is (`remember_answer`: a changing
+  operation's, or a reading one's made after a change), and the text the model composed that an act wrote. The
+  task is `verified` only when one of them is `read_back`; a passed goal with none ends `unverified` (task
+  `partial`) as "done, not independently checked", with the claims in the report and a `verify` decision event.
 - Presence: each phase runs inside `activity.track` with subsystem `nervous` and the existing words of SPEC 16.1.
 - Events (8.8): `stage` and `decision` per transition, `error` on a perform error; never `prediction`,
   `prediction_error` or `finding`.
@@ -142,6 +148,8 @@ class Result:
     levels: list = field(default_factory=list)
     undo: list = field(default_factory=list)
     goal_passed: bool = False
+    checked: list = field(default_factory=list)     # R-12: what the final check read (verify.claim per passed goal)
+    unchecked: bool = False             # R-12: the goal passed, but on no read-back: done, not independently checked
     lost: bool = False                  # the lease went to another worker: nothing more is written
     paused: bool = False                # quiet: the task waits, still acting, for a later claim
     question: int | None = None
@@ -333,6 +341,14 @@ class Loop:
         self.reflex: str | None = None      # the skill whose steps run now (no recovery ladder while it does)
         self.skill_id: str | None = None    # the skill this task's episode names
         self.tried: set = set()             # the skills run in this task (never offered again)
+        # ruling R-12: the first look of a run that performed nothing yet (a goal that held there proves nothing),
+        # per level whether its last answer came from a changing or a reading operation, what the model composed
+        # and an act wrote, and the final check's claims
+        self.first: pc.Percept | None = None
+        self.answers: dict[str, str] = {}               # level -> "change" | "read" | "act" (a read with no change)
+        self.changed = False
+        self.written: dict = {"paths": set(), "texts": []}
+        self.claims: list[dict] = []
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -532,6 +548,8 @@ class Loop:
                     self.open_episode(b.build(env_class=environments.class_of(b), at=self.now()))
                 return decision.reason
         p = self.perceive()
+        if self.n == 0:
+            self.first = p
         self.event("stage", {"phase": "perceive", "digest": p.digest, "entities": len(p.entities),
                              "ms": p.cost["ms"]})
         if self.episode_id is None:
@@ -922,10 +940,25 @@ class Loop:
             self.levels_used.add(op.level)
             if effect.undo:
                 self.undo.append(self.redact(effect.undo))
+            self.remember_answer(op, env)
         self.event("stage", {"phase": "act", "step": pending.n, "op": op.kind, "risk": pending.risk,
                              "ms": effect.ms})
         if effect.result == "error":
             self.event("error", {"phase": "act", "step": pending.n, "error": effect.error})
+
+    def remember_answer(self, op: Operation, env) -> None:
+        """R-12: whose word the level's next look carries (a changing operation's, or a reading one's made after it),
+        and the text the model composed that a changing operation wrote."""
+        reading = verify.reads(op, env)
+        if not reading:
+            self.answers[op.level], self.changed = "change", True
+            if op.value_source == "text" and isinstance(op.value_ref, str):
+                self.written["texts"].append(op.value_ref)
+                if op.kind == "write_file" and isinstance(op.args.get("path"), str):
+                    self.written["paths"].add(op.args["path"])
+        elif op.kind in verify.ANSWER_KINDS.get(op.level, ()):
+            # a read's answer is a read-back only of a change made before it; with none, the read is the act itself
+            self.answers[op.level] = "read" if self.changed else "act"
 
     def recheck(self, pending: _Pending):
         """(environment, None) to perform with, or (None, refusal word): right before `perform` the decision is made
@@ -1110,23 +1143,36 @@ class Loop:
             self.goal, self.goal_channel = verify.Verdict("unknown", (), 0, 0.0, "none"), "none"
             return self.goal
         p = self.perceive()
-        names = [g["p"] for g in goal]
-        files = None
-        channel = "same_channel"
-        if self.env.kind in environments.ROOTED and all(n in pr.FILE_PREDICATES for n in names):
-            files = verify.read_files(self.env.root, [g["path"] for g in goal])
-            channel = "independent"
+        files = self.goal_files(goal)
         with self.track("verifying", "check the goal"):
-            self.goal = verify.verify((), goal, None, p, channel=channel, files=files)
-        self.goal_channel = channel
+            verdict = verify.verify((), goal, None, p, channel="same_channel", files=files)
+        # R-12: what each passed goal predicate rests on; the goal is independently checked only through a read-back
+        answer_read = self.answers.get(self.level) == "read"
+        self.claims = [verify.claim(g, verify.evidence(g, p, files=files, first=self.first, answer_read=answer_read,
+                                                       written=self.written, objective=self.objective))
+                       for g in goal if verify.evaluate(g, None, p, files=files) == "pass"]
+        channel = "independent" if self.independent() else "same_channel"
+        self.goal, self.goal_channel = replace(verdict, channel=channel), channel
+        self.event("decision", {"phase": "verify", "goal": verdict.verdict, "channel": channel,
+                                "evidence": [c["evidence"] for c in self.claims], "claims": self.claims})
         return self.goal
+
+    def goal_files(self, goal) -> dict | None:
+        """The in-process read of the goal's file paths (verify.read_files), in a folder of this machine only."""
+        paths = [g["path"] for g in goal if g["p"] in pr.FILE_PREDICATES]
+        if not paths or self.env.kind not in environments.ROOTED or self.env.device != "home" or not self.env.root:
+            return None
+        return verify.read_files(self.env.root, paths)
+
+    def independent(self) -> bool:
+        """R-12: at least one passed goal predicate was read back by another operation, and not only as the text the
+        model composed and wrote."""
+        return any(c["evidence"] == "read_back" for c in self.claims)
 
     def goal_passed(self) -> bool:
         if self.plan is None or not self.plan["goal"] or self.percept is None:
             return False
-        files = None
-        if self.env.kind in environments.ROOTED:
-            files = verify.read_files(self.env.root, [g["path"] for g in self.plan["goal"] if "path" in g])
+        files = self.goal_files(self.plan["goal"])
         return any(verify.evaluate(g, None, self.percept, files=files) == "pass" for g in self.plan["goal"])
 
     # -- the run --
@@ -1225,7 +1271,12 @@ class Loop:
             result.paused = True
             return result
         reason = word
-        if word == "goal_verified":
+        result.checked = [dict(c, subject=self.redact(c["subject"]), value=self.redact(c["value"]))
+                          for c in self.claims]
+        if word == "goal_verified" and not self.independent():
+            # R-12: every passed goal predicate is the act's own answer, its own written text, or held before
+            outcome, reason, result.unchecked = "unverified", None, True
+        elif word == "goal_verified":
             outcome, reason = "verified", None
         elif word == "goal_unknown":
             outcome, reason = "unverified", None
@@ -1244,6 +1295,8 @@ class Loop:
         if outcome == "verified":
             channel = verify.weakest(self.channels + [self.goal_channel]) if self.goal_channel != "none" \
                 else verify.weakest(self.channels)
+        elif result.unchecked:
+            channel = "same_channel"
         elif outcome in ("unverified", "exhausted") and self.channels:
             channel = verify.weakest(self.channels)
         result.outcome, result.reason, result.channel = outcome, reason, channel
