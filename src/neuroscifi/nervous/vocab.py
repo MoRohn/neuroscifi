@@ -54,9 +54,10 @@ LOOP_PHASES = ("perceive", "understand", "predict", "decide", "act", "observe", 
 
 # 3.4 Refusal reasons (closed; the first failing one is returned, in this order)
 REFUSALS = ("halted", "settings_unreadable", "cancelled", "no_grant", "grant_expired", "device_not_granted",
-            "origin_not_granted", "out_of_scope", "verb_not_in_plan", "risk_above_grant", "network_not_granted",
+            "origin_not_granted", "out_of_scope", "verb_not_in_plan", "how_not_in_verb", "value_not_in_plan",
+            "risk_above_verb", "risk_above_objective", "risk_above_grant", "network_not_granted",
             "live_session_not_granted", "budget_task", "budget_day", "level_unavailable", "sandbox_unavailable",
-            "secret_unknown")
+            "secret_unknown", "secret_not_granted")          # AMENDMENTS A8: the final order
 
 # 3.5 Skills
 SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")
@@ -133,3 +134,23 @@ COMMAND_FAMILY_MEMBERS = {
     "git": ("git",),
     "build": ("make",),
 }
+# Lane N1's tables that authority.py reads (AMENDMENTS A1, A2, A4, A8), copied line for line from N1's block (tip
+# 965a257f) so that this branch's authority and tests run before the merge; the lead keeps N1's copy and removes
+# these lines at the merge.
+VERB_HOWS = {"discover": ("read", "run"), "verify": ("read", "run"),
+             "navigate": ("go_to", "activate", "press_key", "read"),
+             "select": ("choose", "toggle", "activate", "read"),
+             "create": ("write", "make_dir", "enter_text", "choose", "toggle", "activate", "press_key", "run", "call"),
+             "edit": ("write", "enter_text", "choose", "toggle", "activate", "press_key", "run", "call"),
+             "organize": ("move", "remove", "make_dir", "choose", "activate", "press_key", "run", "call"),
+             "transform": ("run", "write", "call", "enter_text", "activate"),
+             "communicate": ("enter_text", "choose", "toggle", "activate", "press_key", "call")}
+VERB_RISK_CEILING = {"discover": "observe", "verify": "observe", "navigate": "reversible", "select": "reversible",
+                     "create": "irreversible", "edit": "irreversible", "organize": "irreversible",
+                     "transform": "irreversible", "communicate": "irreversible"}
+VALUE_SOURCES = ("none", "param", "secret", "entity", "key", "text")
+KEY_MODIFIERS = ("Control", "Alt", "Shift", "Meta")
+KEYS = ("Enter", "Tab", "Escape", "Backspace", "Delete", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+        "Home", "End", "PageUp", "PageDown", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+        "Control", "Alt", "Shift", "Meta")
+TARGET_KINDS = ("url", "path", "argv", "server", "application", "package")

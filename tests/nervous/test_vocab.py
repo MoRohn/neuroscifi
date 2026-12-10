@@ -24,6 +24,8 @@ DICTS = ("VERB_RISK_FLOOR", "OPERATIONS", "OP_BASE_RISK", "TASK_STATUS_OF", "SCO
          "RISK_WORDS")
 DICTS += ("COMMAND_FAMILY_MEMBERS",)                                     # N2: section 9.3's families
 TRANSITIONS = ("SKILL_TRANSITIONS", "DEVICE_TRANSITIONS", "REQUEST_TRANSITIONS")
+# N2's copies of lane N1's lists (N1 checks them; at the merge N1's N1_LISTS replaces this line)
+N1_COPIES = ("VERB_HOWS", "VERB_RISK_CEILING", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
 
 
 def _public():
@@ -31,7 +33,7 @@ def _public():
 
 
 def test_every_public_name_is_a_declared_tuple_dict_or_transition_table():
-    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS)
+    assert _public() == set(TUPLES) | set(DICTS) | set(TRANSITIONS) | set(N1_COPIES)
 
 
 def test_every_vocabulary_is_a_tuple_of_lowercase_words_with_no_duplicates():
@@ -64,7 +66,7 @@ def test_the_words_are_the_specs():
     assert vocab.CHANNELS == ("independent", "same_channel", "none")
     assert vocab.VERDICTS == ("pass", "fail", "unknown")
     assert vocab.REFUSALS[:4] == ("halted", "settings_unreadable", "cancelled", "no_grant")
-    assert vocab.REFUSALS[-1] == "secret_unknown" and len(vocab.REFUSALS) == 17
+    assert vocab.REFUSALS[-2:] == ("secret_unknown", "secret_not_granted") and len(vocab.REFUSALS) == 22  # A8
     assert vocab.GRANT_ORIGINS == ("console", "cli", "voice", "pocket", "pocket-voice", "owner")
     assert "mcp" not in vocab.GRANT_ORIGINS and "autonomous" not in vocab.GRANT_ORIGINS
     assert vocab.REGULATED_FIELDS == ("exploration_share", "skill_k", "promotion_floor", "replay_weights",
