@@ -1180,7 +1180,7 @@ def test_sleep_setting(individual, tmp_path, monkeypatch):
     from neuroscifi.sleep import config as sleep_config, cycle as sleep_cycle, window
     db, path = individual
     monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
-    monkeypatch.setattr(sleep_cycle, "plan", lambda: [])             # the lifecycle only: no phase runs here
+    monkeypatch.setattr(sleep_cycle, "plan", lambda db=None: [])           # the lifecycle only: no phase runs here
     daily = window.Schedule.daily(8 * 60, 10 * 60)                     # T0 is 08:00 UTC
 
     def setting(enabled):

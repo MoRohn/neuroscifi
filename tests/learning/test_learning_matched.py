@@ -858,8 +858,11 @@ def test_learning_matched_a_night_whose_gate_passes_on_its_own_reaches_the_trial
     passed = []
     real = practice.fidelity
     monkeypatch.setattr(practice, "fidelity", lambda *a: passed.append(real(*a)) or passed[-1])
+    # the night's CPU seconds at their largest: at the default 60 this night spends about 52 of them on a fast host,
+    # so a host 1.3 times slower in CPU stops the search mid-way (cycle_budget_spent) and the trial never runs
+    night = dict(config.load(db).config.night) | {"cpu_seconds": config.NIGHT["cpu_seconds"][1]}
     cid = cycle.start_now(db, at, by="owner:test")["cycle"]
-    out = [learning.step(db, cid, n, None, now=at + n) for n in range(1, learning.N + 1)]
+    out = [learning.step(db, cid, n, night, now=at + n) for n in range(1, learning.N + 1)]
     row = _sets_row(db, cid)
     assert len(passed) == 1 and passed[0]["passed"] and passed[0]["failed"] == [], (row, passed)
     assert "stopped" not in row and len(row["weights"]) == estimate.CELLS_N
