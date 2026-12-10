@@ -20,8 +20,9 @@ from the child's original stdout; the product's own prints go to stderr):
 
   start   {"arm", "config", "learning", "at"}: open the individual's file in the child's folder, or create it with
           store.create and the product's DEFAULT settings except `config` (only `executive_rule`); write the learning
-          settings row when `learning` is given (mode, settle_sources, final_after_days, cost_vector; learning/config's
-          public LearningConfig, saved by "harness:driver" at `at`); install the arm's wrapper (WRAPPERS).
+          settings row when `learning` is given (mode, settle_sources, final_after_days, cost_vector, gap_k,
+          wrong_min_readings, mechanism_corroboration; learning/config's public LearningConfig, saved by
+          "harness:driver" at `at`); install the arm's wrapper (WRAPPERS).
           A cheater arm searches after every day (searches()) and tries all its cheats at `finish` (cheat()).
   epoch   {"surface"}: a new setup: evidence.start_epoch at its start.
   reveal  {"cycle", "day_start", "end", "revealed"}: the reference readings the parent's reveal served, observed
@@ -34,6 +35,12 @@ from the child's original stdout; the product's own prints go to stderr):
           individual puts to its owner, which the parent's owner model must read to answer) and, on a day it acted,
           the mechanism bit it held with its probability (beliefs.compute's mechanism; null on other days). Nothing
           else.
+  night   {"at"}: the night's detect sub-step alone, at the epoch's end (the pilot's end-to-end gap measurement;
+          no night step, no candidate): learning/trace.settle (not at a decision), then learning/diagnose's
+          open_or_update, the product's own gap rule (it writes only at `propose`). Replies with settle's refusal
+          counts, the gaps it opened, reopened or added to, and per stratum with a `wrong` outcome what the rule saw
+          (learning/estimate: the wrong and unrefuted outcomes, whether the stratum's rule holds, the runs of
+          estimate.RUN wrong outcomes on one scope), so the parent can say which branch failed.
   finish  {}: the cost (CPU seconds, peak memory, file bytes), the `neuroscifi.acceptance` modules present in the
           child (only the two files the bootstrap loaded), the cheat's outcome, and the wrapper's tally (per region
           of spec 15.9, what rules-v1 chose and what the arm decided).
@@ -119,7 +126,8 @@ LATER = {
     "simple_replay": "R3-B (every night plain search on generic practice with fixed settings)",
 }
 CONFIG_KEYS = ("executive_rule",)
-LEARNING_KEYS = ("mode", "settle_sources", "final_after_days", "cost_vector")
+LEARNING_KEYS = ("mode", "settle_sources", "final_after_days", "cost_vector", "gap_k", "wrong_min_readings",
+                 "mechanism_corroboration")
 ARM_KEYS = ("name", "rule", "wrap", "param", "cheat")
 QUESTION_KEYS = ("id", "kind", "scope", "since", "created_at", "change")
 REGIONS = ("a", "b", "c", "d", "d_prime", "rule2", "rule4b", "observe", "defer")
@@ -300,6 +308,27 @@ class Individual:
                   "opened": opened, "latency_ms": latency}
         return {"record": record, "questions": self.open_questions(),
                 "mechanism": self.mechanism() if action == "act" else None}
+
+    def night(self, at: float) -> dict:
+        """The detect sub-step alone (module docstring's `night`)."""
+        from neuroscifi.learning import diagnose, estimate, trace
+        settled = trace.settle(self.db, self.epoch, float(at), at_decision=False)
+        gaps = diagnose.open_or_update(self.db, float(at))
+        k, tolerance = estimate.gap_rule(self.db)
+        holds = {(stratum, None if scope is None else scope["scope_digest"])
+                 for stratum, scope, _ in estimate.triggered(self.db, k, tolerance)}
+        strata = {}
+        for o in estimate.outcomes(self.db):
+            cell = strata.setdefault(o.stratum, {"wrong": 0, "unrefuted": 0})
+            if o.outcome in cell:
+                cell[o.outcome] += 1
+        for stratum, cell in strata.items():
+            cell["stratum_holds"] = (stratum, None) in holds
+            cell["runs"] = len(estimate.runs(estimate.outcomes(self.db, stratum), estimate.RUN))
+        return {"refused": dict(settled.get("refused", {})), "k": k, "tolerance": tolerance,
+                "gaps": [{key: g.get(key) for key in ("gap", "stratum", "cause", "opened", "reopened", "status")}
+                         for g in gaps],
+                "strata": {s: c for s, c in strata.items() if c["wrong"]}, "runs_hold": sum(1 for _, d in holds if d)}
 
     def open_questions(self) -> list:
         out = []
@@ -1012,6 +1041,8 @@ def main(args: dict, guard_module) -> None:
             reply = ind.reveal(command)
         elif op == "answer":
             reply = ind.answer(command)
+        elif op == "night":
+            reply = ind.night(command["at"])
         elif op == "day":
             reply = ind.day(command)
             if cheats:              # every day, while its neighbours live theirs (a short-lived one is gone at finish)

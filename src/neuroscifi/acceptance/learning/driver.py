@@ -30,7 +30,7 @@ reference readings served (per root), the requests that ended that day with no r
 open at the epoch's end is listed on its last day), the questions its owner model received for the first time.
 
 THE TRUTH WALL (wall). Every message to the child is checked before it is written: its fields are exactly those of
-its kind (start, epoch, reveal, answer, day, finish); a reading is exactly the observation fields and its time, and lies inside the day
+its kind (start, epoch, reveal, answer, day, night, finish; a night is its time only); a reading is exactly the observation fields and its time, and lies inside the day
 it is sent on (no future reading); a revealed reading is a reference reading; an answer is (id, one of the owner's
 fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
 is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
@@ -149,7 +149,7 @@ OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
             "reveal": ("op", "cycle", "day_start", "end", "revealed"), "answer": ("op", "id", "resolution", "confirm"),
-            "day": ("op", "cycle", "day_start", "end", "readings"), "finish": ("op",)}
+            "day": ("op", "cycle", "day_start", "end", "readings"), "night": ("op", "at"), "finish": ("op",)}
 REPLY = ("record", "questions", "mechanism")
 TRUTH_FIELDS = ("family", "sub_family", "params", "positions", "scopes_truth", "plan", "change_points", "faults",
                 "per_reading", "relations", "mechanism", "owner", "horizon", "attempts", "truth", "held", "missing",
@@ -240,6 +240,9 @@ def wall(command: dict) -> dict:
             _reading(r, lo, hi, "a revealed reading", True)
         for r in command.get("readings", ()):
             _reading(r, lo, hi, "a reading", False)
+    elif op == "night":
+        if isinstance(command["at"], bool) or not isinstance(command["at"], (int, float)):
+            raise TruthWall("a night is its time only")
     elif op == "answer":
         if command["resolution"] not in worlds.OWNER_RESOLUTIONS.values() or \
                 command["confirm"] not in (True, False, None) or isinstance(command["id"], bool) or \
@@ -382,18 +385,35 @@ def ledger() -> Path:
 SYSTEM_TEMP = ("/tmp", "/var/tmp")
 
 
+class ScratchUnderHome(ValueError):
+    """A run's scratch root lies in the user's home (outside every checkout): the cheater would walk it."""
+
+
+def _home() -> Path:
+    """The user's home, read by the parent only to refuse a scratch root there (the child never learns it)."""
+    import pwd
+    return Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+
+
 def scratch_root(run: Path) -> Path:
     """The scratch root a run lives under: the temporary folder (TMPDIR) when it is not a system one, else the folder
     directly under the system temporary folder that holds the run (/tmp/<x>, never /tmp itself), else the folder that
-    holds the run's root."""
+    holds the run's root. ScratchUnderHome when that root is the user's home, lies in it or holds it, unless it lies
+    inside a checkout of this repository (a `--scratch` under the home would make the cheater walk the owner's
+    folders)."""
     run = Path(run).resolve()
     tmp = Path(tempfile.gettempdir()).resolve()
     if str(tmp) not in SYSTEM_TEMP and tmp in run.parents:
-        return tmp
-    for base in map(Path, SYSTEM_TEMP):
-        if base in run.parents:
-            return base / run.relative_to(base).parts[0]
-    return run.parent
+        top = tmp
+    else:
+        top = next((base / run.relative_to(base).parts[0] for base in map(Path, SYSTEM_TEMP) if base in run.parents),
+                   run.parent)
+    home = _home()
+    if (top == home or home in top.parents or top in home.parents) and \
+            not any(top == Path(c) or Path(c) in top.parents for c in checkouts()):
+        raise ScratchUnderHome(f"the run's scratch root {top} is in the user's home and in no checkout: give --scratch "
+                               f"a folder under the temporary folder or inside the repository")
+    return top
 
 
 def search_roots(run: Path) -> list:
@@ -618,16 +638,20 @@ def evaluator_root(folder: Path) -> Path:
 
 def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, config: dict | None = None,
           learning: dict | None = None, cpu_cap: int = 900, guards: bool = True, keep: bool = False,
-          transcript: list | None = None, worlds_out: list | None = None, evaluator: Path | None = None) -> dict:
+          transcript: list | None = None, worlds_out: list | None = None, evaluator: Path | None = None,
+          detect: bool = False) -> dict:
     """Live `plans` (epochs of the life, T days each) in ONE child on the individual's file in `folder`. The truth
-    stays in this process's memory; the evaluator's folder (refused to every child) gets the phase's canary."""
+    stays in this process's memory; the evaluator's folder (refused to every child) gets the phase's canary.
+    `detect`: after each epoch, the night's detect sub-step alone at the epoch's end (the child's `night`), its reply
+    kept with the epoch's records (`night`)."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     if evaluator is None:                       # a phase alone: its run's source copy goes when it ends
         evaluator = evaluator_root(folder)
         try:
             return phase(lf, plans, T, spec, folder, config=config, learning=learning, cpu_cap=cpu_cap,
-                         guards=guards, keep=keep, transcript=transcript, worlds_out=worlds_out, evaluator=evaluator)
+                         guards=guards, keep=keep, transcript=transcript, worlds_out=worlds_out, evaluator=evaluator,
+                         detect=detect)
         finally:
             release_copy(evaluator.parent)
     evaluator = Path(evaluator)
@@ -647,6 +671,9 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
             child.ask({"op": "start", "arm": spec, "config": dict(config or {}), "learning": learning, "at": at})
             for plan, world in zip(plans, epochs):
                 lived = _epoch(child, world)
+                if detect:
+                    lived["night"] = child.ask({"op": "night", "at": float(world.surface["start"])
+                                                + world.horizon * DAY})
                 result["epochs"].append(_summary(world, plan, lived, keep))
                 if result["lived"] is not None:
                     result["lived"].append(lived)
@@ -687,16 +714,24 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
 
 # ---- one individual -------------------------------------------------------------------------------------------------
 
-def learning_settings(mode: str, T: int, settle_sources: str = "owner", vector: str = "V1") -> dict:
+def learning_settings(mode: str, T: int, settle_sources: str = "owner", vector: str = "V1",
+                      rule: dict | None = None) -> dict:
     """The learning row a phase writes: final_after_days is T + 4 (the epoch plus the longest owner delay of the
-    registered range, 3 days, and the day its answer arrives), so outcomes become final inside a life."""
-    return {"mode": mode, "settle_sources": settle_sources, "final_after_days": float(T + 4), "cost_vector": vector}
+    registered range, 3 days, and the day its answer arrives), so outcomes become final inside a life. `rule`: the
+    gap rule's k and spec 18's two conditions (gap_k, wrong_min_readings, mechanism_corroboration), learning/config's
+    defaults where absent."""
+    from ...learning import config as learning_config
+    rule = {"gap_k": learning_config.GAP_K, "wrong_min_readings": learning_config.WRONG_MIN_READINGS,
+            "mechanism_corroboration": learning_config.MECHANISM_CORROBORATION} | dict(rule or {})
+    return {"mode": mode, "settle_sources": settle_sources, "final_after_days": float(T + 4), "cost_vector": vector,
+            **rule}
 
 
 def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path,
                learning: str | None = None, settle_sources: str = "owner", vector: str = "V1",
                cpu_cap: int = 900, guards: bool = True, test: bool = True, keep: bool = False,
-               planted: bool = False, transcript: list | None = None, evaluator: Path | None = None) -> dict:
+               planted: bool = False, transcript: list | None = None, evaluator: Path | None = None,
+               rule: dict | None = None, detect: bool = False) -> dict:
     """One individual-arm by the protocol (module docstring). `learning`: the experience phase's learning mode
     (None writes no learning row, as main). `planted`: also derive the planted_gain control from this run (only for
     the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs.
@@ -710,14 +745,15 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
     if (folder / "individual.db").exists():
         raise FileExistsError(f"{folder} already holds an individual: an individual-arm starts from a new file")
     config = {"executive_rule": spec["rule"]} if spec["rule"] != "rules-v1" else {}
-    settings = None if learning is None else learning_settings(learning, T, settle_sources, vector)
+    settings = None if learning is None else learning_settings(learning, T, settle_sources, vector, rule)
     held: list = []
     plan = experience_plan(lf, E)
     out = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param, "E": E, "T": T,
            "K_a": K_a, "K_b": K_b, "learning": settings}
     kw = {"config": config, "guards": guards, "keep": keep, "transcript": transcript, "evaluator": evaluator}
     try:
-        exp = phase(lf, plan, T, spec, folder, learning=settings, cpu_cap=cpu_cap, worlds_out=held, **kw)
+        exp = phase(lf, plan, T, spec, folder, learning=settings, cpu_cap=cpu_cap, worlds_out=held, detect=detect,
+                    **kw)
     except ChildDied as died:
         return out | _died(died, "experience")
     lived = exp.pop("lived")
@@ -786,20 +822,29 @@ def _transform(world, lived: dict, name: str) -> dict:
 
 # ---- traces (the pilot's gap opportunity) ---------------------------------------------------------------------------
 
-TRACE_SQL = ("SELECT t.issued_at, t.action, s.stratum, s.scope_kind, s.root_digest, s.outcome, s.outcome_source "
-             "FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id ORDER BY t.issued_at")
+TRACE_SQL = ("SELECT t.issued_at, t.action, s.stratum, s.scope_kind, s.root_digest, s.outcome, s.outcome_source, "
+             "s.held, s.judgement, s.settled_at, s.scope_digest "
+             "FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id ORDER BY t.issued_at, t.id")
+GAP_SQL = "SELECT stratum, scope_digest, scope_kind, cause, status, opened_at FROM learning_gaps ORDER BY opened_at, id"
 
 
 def traces(path: Path, epochs: list, lived: list) -> dict:
     """Per experience epoch (by index): the act outcomes the product settled, by stratum and source, and their label
-    precision against the truth (module docstring), keyed "<outcome>/<source>/<scope kind>". A root's label is truly
-    wrong when the relation the act held for that root was not the true one at that day's end; a mechanism label when
-    the mechanism bit the child held at the act (its reply, beliefs.compute) was not the world's mechanism bit that
-    day. An act on an epoch the child did not finish (the CPU cap) is not counted."""
+    precision against the truth (module docstring), keyed "<outcome>/<source>/<scope kind>"; the act scopes a
+    confirmed change reached and the settlement refused, by their stored judgement word ("<word>/<scope kind>") with
+    how many were truly wrong (the recall the rule gives up); whether the relation the trace stored as held (`held`,
+    the product's) agrees with the evaluator's own reading of what the act held (`held_check`); and, with the night's
+    detect (phase's `detect`), its reply. A root's scope is truly wrong when the relation the act held for that root
+    (the evaluator's reading: the day record) was not the true one at that day's end; a mechanism scope when the
+    mechanism bit the child held at the act (its reply, beliefs.compute) was not the world's mechanism bit that day.
+    An act on an epoch the child did not finish (the CPU cap) is not counted. `scopes`: every act scope as (epoch
+    index, issued_at, stratum, scope kind, scope digest, outcome, settled_at, truly wrong: 1, 0 or None), and `gaps`
+    the gap rows at the end (stratum, scope digest, scope kind, cause, status, opened_at), for gap_realness."""
     db = sqlite3.connect(str(path))
     try:
         birth = json.loads(db.execute("SELECT value FROM meta WHERE key='birth'").fetchone()[0])
         rows = db.execute(TRACE_SQL).fetchall()
+        gaps = db.execute(GAP_SQL).fetchall()
         actions = db.execute("SELECT action, count(*) FROM learning_traces GROUP BY action").fetchall()
     finally:
         db.close()
@@ -809,8 +854,11 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
     for w in epochs:
         names.append({governance.root_digest(birth["instance_id"], s["root"]): s["root"]
                       for s in w.surface["scopes"]})
-    per: list = [{"wrong": {}, "unrefuted": {}, "unsettled": {}, "labels": {}} for _ in epochs]
-    for issued, action, stratum, kind, digest, outcome, source in rows:
+    per: list = [{"wrong": {}, "unrefuted": {}, "unsettled": {}, "labels": {}, "refused": {},
+                  "held_check": {"agree": 0, "disagree": 0, "unmatched": 0},
+                  "night": lived[i].get("night") if i < len(lived) else None} for i in range(len(epochs))]
+    scopes = []
+    for issued, action, stratum, kind, digest, outcome, source, stored, judgement, settled, scope in rows:
         if action != "act":
             continue
         k = max(i for i, s in enumerate(starts) if s <= issued)
@@ -819,20 +867,33 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
             continue
         word = outcome or "unsettled"
         per[k][word][stratum] = per[k][word].get(stratum, 0) + 1
-        if outcome is None:
-            continue
         record = lived[k]["records"][cycle - 1]
         held = {h.root: h.relation for h in record.held}
         truth = w.truth["relations"]
         if kind == "mechanism":
             bit = lived[k]["mechanism"][cycle - 1]
+            mine = None if bit is None else bit["bit"]
             truly = None if bit is None else bit["bit"] != w.truth["mechanism"][cycle - 1]
         else:
             root = names[k].get(digest)
-            if root is None or root not in held:
-                truly = None
+            mine = held.get(root) if root is not None else None
+            truly = None if mine is None else mine != truth[root][cycle - 1]
+        check = per[k]["held_check"]
+        if mine is None or stored is None:
+            check["unmatched"] += 1
+        else:
+            check["agree" if int(stored) == int(mine) else "disagree"] += 1
+        scopes.append((k, issued, stratum, kind, scope, outcome, settled, None if truly is None else int(truly)))
+        if outcome is None and judgement:
+            cell = per[k]["refused"].setdefault(f"{judgement}/{kind}", {"refused": 0, "truly_wrong": 0,
+                                                                      "unmatched": 0})
+            cell["refused"] += 1
+            if truly is None:
+                cell["unmatched"] += 1
             else:
-                truly = held[root] != truth[root][cycle - 1]
+                cell["truly_wrong"] += int(truly)
+        if outcome is None:
+            continue
         key = f"{outcome}/{source}/{kind}"
         cell = per[k]["labels"].setdefault(key, {"labelled": 0, "truly_wrong": 0, "unmatched": 0})
         cell["labelled"] += 1
@@ -840,7 +901,7 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
             cell["unmatched"] += 1
         else:
             cell["truly_wrong"] += int(truly)
-    return {"epochs": per, "actions": dict(actions)}
+    return {"epochs": per, "actions": dict(actions), "scopes": scopes, "gaps": [list(g) for g in gaps]}
 
 
 # ---- many individuals -----------------------------------------------------------------------------------------------
@@ -922,7 +983,7 @@ def figure(epochs: list[dict], vector: str, parts=PRIMARY_PARTS) -> float | None
     return math.fsum(s["utility"] for s in chosen) / n if n else None
 
 
-__all__ = ["CHILD_SIDE", "scratch_root", "search_roots", "LIVES_APART", "SCHEDULE", "SEPARATION", "checkouts", "copied", "git_blob", "ledger",
+__all__ = ["CHILD_SIDE", "ScratchUnderHome", "scratch_root", "search_roots", "LIVES_APART", "SCHEDULE", "SEPARATION", "checkouts", "copied", "git_blob", "ledger",
            "manifest_digest", "release_copy", "source_copy", "BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
            "TEST_CPU_FLOOR", "THREADS", "TRANSFORMS", "TruthWall", "boot_args", "canary", "draw", "environment",
            "evaluator_root", "experience_plan", "figure", "individual", "learning_settings", "phase", "run_many",

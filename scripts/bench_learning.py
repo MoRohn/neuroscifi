@@ -250,6 +250,285 @@ def labels_rerun(args) -> dict:
     return record
 
 
+# ---- the pilot rerun after spec 18 (b_gap_opportunity_v3, c_gap_rule_v1, sizes_v4, recommendation_v3) -------------
+
+RULE18 = ((3, 0.5), (3, 0.0), (2, 0.5))     # (wrong_min_readings, mechanism_corroboration) of the label table
+GAP_KS = (1, 2, 3)
+NIGHT_STEP_CPU = 17.0       # CPU s per night: the night-step lane's measurement (learning/cycle.py), not this lane's
+
+
+def rerun_jobs(lives: list[dict]) -> list[dict]:
+    """Per life and T (E the largest of the sweep, prefixes give the smaller E): the label cells at observe for every
+    source and every RULE18 setting but the default, and the gap rule end to end at propose with the night's detect
+    after each epoch for every source and k in GAP_KS at the default (3, 0.5). The default label cell is read from the
+    k = 3 run (learning at propose with no night step changes no decision: the same outcomes, settled at the same
+    decisions, plus a settlement at the epoch's end, the moment of its last decision)."""
+    jobs = []
+    for lf in lives:
+        for T in SWEEP_T:
+            base = {"life": lf, "name": "unchanged", "E": max(SWEEP_E), "T": T, "test": False}
+            for source in SOURCES:
+                for wmr, mc in RULE18[1:]:
+                    jobs.append(base | {"learning": "observe", "settle_sources": source,
+                                        "rule": {"wrong_min_readings": wmr, "mechanism_corroboration": mc}})
+                for k in GAP_KS:
+                    jobs.append(base | {"learning": "propose", "settle_sources": source, "rule": {"gap_k": k},
+                                        "detect": True})
+    return jobs
+
+
+def _cell_key(r: dict) -> tuple:
+    lr = r["learning"]
+    return lr["settle_sources"], lr["wrong_min_readings"], lr["mechanism_corroboration"], r["T"]
+
+
+def label_table_v3(results: list[dict]) -> dict:
+    """Table (b) v3: per source, (wrong_min_readings, mechanism_corroboration), T and E: the labels and their precision
+    per outcome, source and scope kind; the refusals by their stored word and scope kind with how many were truly
+    wrong (the recall the rule gives up); the held check (the product's stored `held` against the evaluator's own
+    reading of what the act held)."""
+    cells: dict = {}
+    for r in results:
+        lr = r["learning"]
+        if lr["mode"] == "propose" and lr["gap_k"] != 3:
+            continue                                   # the default cell once: from the k = 3 run
+        cells.setdefault(_cell_key(r), []).append(r)
+    rows = []
+    for (source, wmr, mc, T), group in sorted(cells.items()):
+        for E in SWEEP_E:
+            labels, refused, held, most = {}, {}, {"agree": 0, "disagree": 0, "unmatched": 0}, []
+            for r in group:
+                counts: dict = {}
+                for ep in r["traces"]["epochs"][:E]:
+                    for stratum, n in ep["wrong"].items():
+                        counts[stratum] = counts.get(stratum, 0) + n
+                    for key, c in ep["labels"].items():
+                        agg = labels.setdefault(key, {"labelled": 0, "truly_wrong": 0, "unmatched": 0})
+                        for f in agg:
+                            agg[f] += c[f]
+                    for key, c in ep["refused"].items():
+                        agg = refused.setdefault(key, {"refused": 0, "truly_wrong": 0, "unmatched": 0})
+                        for f in agg:
+                            agg[f] += c[f]
+                    for f in held:
+                        held[f] += ep["held_check"][f]
+                most.append(max(counts.values(), default=0))
+            wrong = [c for k, c in labels.items() if k.startswith("wrong/")]
+            lw, tw = sum(c["labelled"] - c["unmatched"] for c in wrong), sum(c["truly_wrong"] for c in wrong)
+            by_word: dict = {}
+            for key, c in refused.items():
+                word = key.split("/")[0]
+                agg = by_word.setdefault(word, {"refused": 0, "matched": 0, "truly_wrong": 0})
+                agg["refused"] += c["refused"]
+                agg["matched"] += c["refused"] - c["unmatched"]
+                agg["truly_wrong"] += c["truly_wrong"]
+            for agg in by_word.values():
+                agg["share_truly_wrong"] = agg["truly_wrong"] / agg["matched"] if agg["matched"] else None
+            rows.append({"source": source, "wrong_min_readings": wmr, "mechanism_corroboration": mc, "T": T, "E": E,
+                         "individuals": len(group), "from": "observe" if (wmr, mc) != RULE18[0] else
+                         "propose, gap_k 3, the night's detect (c_gap_rule_v1's run)",
+                         "labels": labels, "precision_by_kind": by_kind(labels),
+                         "precision_wrong": {"labelled": lw, "truly_wrong": tw, "precision": tw / lw if lw else None},
+                         "share_with_wrong": sum(m > 0 for m in most) / len(most) if most else None,
+                         "refused": {k: refused[k] for k in sorted(refused)}, "refused_by_word": by_word,
+                         "held_check": held})
+    return {"rows": rows}
+
+
+def _realness(r: dict, gap: list) -> dict:
+    """One gap against the truth (gap_rule_table's definition)."""
+    stratum, digest, _kind, cause, _status, opened_at = gap
+    before = [x for x in r["traces"]["scopes"] if x[1] <= opened_at and x[7] is not None]
+    mine = [x for x in before if (x[4] == digest if digest else x[2] == stratum)]
+    support = [x for x in mine if x[5] == "wrong" and x[6] is not None and x[6] <= opened_at]
+    share_all = sum(x[7] for x in before) / len(before) if before else None
+    share_mine = sum(x[7] for x in mine) / len(mine) if mine else None
+    precision = sum(x[7] for x in support) / len(support) if support else None
+    return {"real": share_mine is not None and share_all is not None and share_mine > share_all,
+            "support_precision": precision, "mislabelled": precision is not None and precision < 0.5,
+            "cause": cause, "stratum": stratum, "on_scope": bool(digest)}
+
+
+def gap_rule_table(results: list[dict]) -> dict:
+    """c_gap_rule_v1: the product's own gap rule end to end (learning at propose, NO night step: the child runs the
+    night's detect sub-step alone after each epoch, at its end: learning/trace.settle, then
+    learning/diagnose.open_or_update). Per source, k, T and E: the share of individuals in which at least one gap
+    opens; the gaps by cause (and whether the cause allows a change: not one of diagnose.NO_CHANGE) and by stratum; the
+    day of the first gap (the night after epoch i: day (i + 1) T); against the truth, the share of gaps that are REAL
+    and of gaps opened on mislabelled outcomes; and, for the individuals with a `wrong` outcome and no gap, which
+    branch of the rule failed at the last night (`count`: no stratum has k wrong outcomes; `tolerance`: a stratum has
+    k or more but the lower end of its error share's interval is not above the tolerance, against its unrefuted
+    outcomes; and in both no run of estimate.RUN wrong outcomes on one scope).
+
+    REAL: the true error share of the gap's acts (the act scopes of its stratum, or of its scope for a run, issued up
+    to the gap's opening, each truly wrong when the relation or mechanism bit the act held was not the truth) is above
+    the individual's own true error share over all its act scopes issued up to then. MISLABELLED: fewer than half of
+    the `wrong` outcomes that supported it (its stratum's or scope's `wrong` outcomes settled by its opening) were truly
+    wrong. A gap may be both REAL and opened on mislabelled outcomes."""
+    from neuroscifi.learning import diagnose
+    no_change = set(diagnose.NO_CHANGE)
+    rows = []
+    groups: dict = {}
+    for r in results:
+        if r["learning"]["mode"] == "propose":
+            groups.setdefault((r["learning"]["settle_sources"], r["learning"]["gap_k"], r["T"]), []).append(r)
+    for (source, k, T), group in sorted(groups.items()):
+        for E in SWEEP_E:
+            opened_in, causes, strata, firsts, judged = 0, {}, {}, [], []
+            branch = {"individuals_with_wrong_and_no_gap": 0, "count": 0, "tolerance": 0, "run_of_3_on_a_scope": 0}
+            for r in group:
+                eps = r["traces"]["epochs"][:E]
+                nights = [ep["night"] for ep in eps]
+                opened = [(i, g) for i, n in enumerate(nights) if n for g in n["gaps"] if g["opened"]]
+                if opened:
+                    opened_in += 1
+                    firsts.append((opened[0][0] + 1) * T)
+                for _, g in opened:
+                    causes[g["cause"]] = causes.get(g["cause"], 0) + 1
+                    strata[g["stratum"]] = strata.get(g["stratum"], 0) + 1
+                last_night = nights[-1] if nights else None
+                end = len(eps)
+                for gap in r["traces"]["gaps"]:
+                    k_epoch = _gap_epoch(r, gap[5])
+                    if k_epoch is not None and k_epoch < end:
+                        judged.append(_realness(r, gap))
+                wrong_any = any(sum(ep["wrong"].values()) for ep in eps)
+                if wrong_any and not opened and last_night:
+                    branch["individuals_with_wrong_and_no_gap"] += 1
+                    cells = last_night["strata"].values()
+                    if any(c["wrong"] >= k for c in cells):
+                        branch["tolerance"] += 1
+                    else:
+                        branch["count"] += 1
+                    branch["run_of_3_on_a_scope"] += int(any(c["runs"] for c in cells))
+            n = len(group)
+            rows.append({"source": source, "gap_k": k, "T": T, "E": E, "individuals": n,
+                         "share_with_a_gap": opened_in / n if n else None, "with_a_gap": opened_in,
+                         "gaps_by_cause": {c: {"gaps": v, "allows_a_change": c not in no_change}
+                                           for c, v in sorted(causes.items())},
+                         "gaps_by_stratum": dict(sorted(strata.items())),
+                         "day_of_first_gap": {"median": float(np.median(firsts)) if firsts else None,
+                                              "quantiles": [float(q) for q in np.quantile(firsts, [0, .25, .5, .75, 1])]
+                                              if firsts else []},
+                         "gaps_judged": len(judged), "real": sum(j["real"] for j in judged),
+                         "mislabelled": sum(j["mislabelled"] for j in judged),
+                         "share_real": sum(j["real"] for j in judged) / len(judged) if judged else None,
+                         "share_mislabelled": sum(j["mislabelled"] for j in judged) / len(judged) if judged else None,
+                         "support_precision_mean": float(np.mean([j["support_precision"] for j in judged
+                                                                  if j["support_precision"] is not None]))
+                         if any(j["support_precision"] is not None for j in judged) else None,
+                         "why_no_gap": branch})
+    return {"rows": rows, "definition": gap_rule_table.__doc__}
+
+
+def _gap_epoch(r: dict, opened_at: float) -> int | None:
+    """The epoch whose night opened a gap at `opened_at`: the epoch of the last act issued by then (a night is at its
+    epoch's end, the moment of the epoch's last decision)."""
+    before = [x[0] for x in r["traces"]["scopes"] if x[1] <= opened_at]
+    return max(before) if before else None
+
+
+def recommendation_v3(labels: dict, gaps: dict, thresholds: dict) -> dict:
+    """The setting this lane would register (it fills nothing): among the settings measured end to end (the default
+    (3, 0.5)), those with at least GAP_SHARE of individuals opening a gap and a precision of `wrong` of at least
+    PRECISION, the cheapest in simulated days, then the larger k, then the source `owner`; when none qualifies, the
+    setting with the largest gap share among those with that precision, else the largest precision, said so (ties: the
+    fewer simulated days, the larger k, then `owner`). It also says how many of the setting's gaps have a cause that
+    allows a change (not one of diagnose.NO_CHANGE)."""
+    lab = {(r["source"], r["T"], r["E"]): r for r in labels["rows"]
+           if (r["wrong_min_readings"], r["mechanism_corroboration"]) == RULE18[0]}
+    cand = []
+    for g in gaps["rows"]:
+        row = lab.get((g["source"], g["T"], g["E"]))
+        p = row["precision_wrong"]["precision"] if row else None
+        cand.append((g, row, p))
+    ok = [c for c in cand if c[0]["share_with_a_gap"] is not None and c[0]["share_with_a_gap"] >= GAP_SHARE
+          and c[2] is not None and c[2] >= PRECISION]
+    if ok:
+        g, row, p = min(ok, key=lambda c: (c[0]["T"] * c[0]["E"], -c[0]["gap_k"], SOURCES.index(c[0]["source"])))
+        why = (f"the cheapest measured setting with at least {GAP_SHARE:.0%} of individuals opening a gap and a "
+               f"precision of wrong of at least {PRECISION}")
+        reaches = True
+    else:
+        precise = [c for c in cand if c[2] is not None and c[2] >= PRECISION]
+        pool = precise or [c for c in cand if c[2] is not None]
+        g, row, p = max(pool, key=lambda c: (c[0]["share_with_a_gap"] or 0, c[2] or 0, -c[0]["T"] * c[0]["E"],
+                                             c[0]["gap_k"], -SOURCES.index(c[0]["source"])))
+        why = (f"no measured setting reaches both floors ({GAP_SHARE:.0%} of individuals with a gap and a precision "
+               f"of wrong of at least {PRECISION}); this one has the largest gap share among "
+               + ("those whose precision reaches the floor" if precise else "all (none reaches the precision floor)"))
+        reaches = False
+    best_share = max((c[0]["share_with_a_gap"] or 0) for c in cand) if cand else None
+    best_precision = max((c[2] for c in cand if c[2] is not None), default=None)
+    changeable = sum(v["gaps"] for v in g["gaps_by_cause"].values() if v["allows_a_change"])
+    return {"setting": {"T": g["T"], "E": g["E"], "gap_k": g["gap_k"], "settle_sources": g["source"],
+                        "wrong_min_readings": RULE18[0][0], "mechanism_corroboration": RULE18[0][1],
+                        "gap_tolerance": "the default (0.10)"},
+            "setting_ties": "ties on gap share and precision go to the fewer simulated days, the larger k, then owner",
+            "why": why, "reaches_the_floors": reaches,
+            "gaps_allowing_a_change": {"gaps": g["gaps_judged"], "allowing_a_change": changeable,
+                                       "by_cause": g["gaps_by_cause"]},
+            "gap_share": g["share_with_a_gap"], "share_real": g["share_real"],
+            "share_mislabelled": g["share_mislabelled"], "precision_wrong": p,
+            "precision_by_kind": row["precision_by_kind"] if row else None,
+            "cannot_reach": {"gap_share_floor": GAP_SHARE, "largest_gap_share_measured": best_share,
+                             "precision_floor": PRECISION, "largest_precision_measured": best_precision},
+            "fills_nothing": "from_pilot and the DRAFT's values are untouched; the owner or the lead registers"}
+
+
+def rerun_v3(args) -> dict:
+    """The pilot's label and gap measurements again after spec 18, into an existing pilot record."""
+    record = read(args.record)
+    lives = worlds.lives("development", args.sweep_lives)
+    root = Path(tempfile.mkdtemp(prefix="lv3-", dir=args.scratch))
+    workers = min(args.workers, driver.MAX_WORKERS)
+    started = time.perf_counter()
+    jobs = rerun_jobs(lives)
+    _log(f"rerun: {len(jobs)} individual-arms ({len(lives)} lives, {workers} workers)")
+    try:
+        results = driver.run_many(jobs, workers=workers, root=root, log=_log)
+    finally:
+        driver.release_copy(root)
+        shutil.rmtree(root, ignore_errors=True)
+    wall = time.perf_counter() - started
+    died = [{k: r.get(k) for k in ("life", "arm", "T", "died", "wall_violation")} for r in results
+            if "died" in r or "wall_violation" in r]
+    ok = [r for r in results if "died" not in r and "wall_violation" not in r]
+    labels = label_table_v3(ok)
+    gaps = gap_rule_table(ok)
+    held = {"agree": 0, "disagree": 0, "unmatched": 0}
+    for r in ok:
+        for ep in r["traces"]["epochs"]:
+            for f in held:
+                held[f] += ep["held_check"][f]
+    budget = {"workers": workers, "lives": len(lives), "wall_seconds": wall,
+              "cpu_seconds": sum(r["experience"]["cost"]["cpu_seconds"] for r in ok),
+              "reduced": f"{len(lives)} development lives instead of 40 (the wall-time budget of 40 minutes; the grid "
+                         f"kept whole); the default label cell read from the gap rule's k = 3 run"}
+    old = record.get("b_gap_opportunity_v2")
+    if old is not None and "superseded" not in old:
+        old["superseded"] = {"by": "b_gap_opportunity_v3", "reason": "settlement rule changed (spec 18)"}
+    common = {"frame": frame("development", sys.argv), "budget": budget, "children_died": died,
+              "source": source_record(ok)}
+    record["b_gap_opportunity_v3"] = labels | common | {"held_check_all": held}
+    record["c_gap_rule_v1"] = gaps | common
+    thresholds = metrics.load_thresholds()
+    rec = recommendation_v3(labels, gaps, thresholds)
+    note = (f"{NIGHT_STEP_CPU:g} CPU s per night: the night-step lane's measurement of learning/cycle.py (at most "
+            f"2,500 practice decisions), not this lane's")
+    record["sizes_v4"] = {"at_protocol_E": sizes(record["d_spreads"], record["cpu"], thresholds,
+                                                 record["protocol"]["E"], record["tuned"], NIGHT_STEP_CPU, note),
+                          "at_recommended_E": sizes(record["d_spreads"], record["cpu"], thresholds,
+                                                    rec["setting"]["E"], record["tuned"], NIGHT_STEP_CPU, note),
+                          "comparators": "each at its measured child CPU from the pilot (as sizes_v3)"}
+    for key in ("sizes_v3",):
+        if key in record and "superseded" not in record[key]:
+            record[key]["superseded"] = {"by": "sizes_v4", "reason": "the learned arm's night charged at the night "
+                                                                     "step's measured 17 CPU s"}
+    record["recommendation_v3"] = rec
+    return record
+
+
 def choose(table: dict) -> dict:
     """The cheapest (E x T) setting where at least GAP_SHARE of individuals reach k with a precision of `wrong` of
     at least PRECISION; ties go to the larger k, then to the source `owner`. None when no setting qualifies."""
@@ -434,13 +713,15 @@ SIZE_ARMS = {
 }
 
 
-def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dict:
+def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict, night_cpu: float = LEARNED_NIGHT_CPU,
+          night_note: str | None = None) -> dict:
     """n per comparison (Part 1, 1.11) and its CPU-hour estimate (spec 15.4), from the development spreads, by the
     registered rule's gain condition (acceptance/mcs/rule._judge: the lower bound above 0 AND the estimate at least the
     smallest gain delta): stats.instances_for_gain as it is (powered 0.8 at a true gain of 2 delta, spread 1.2 x the
     largest development sd, the Holm bound one-sided at alpha / m for a family of m, i.e. 2 alpha / m two-sided), and
     stats.gain_power for the probability that the gain is shown at a true gain of delta and of 2 delta. Each arm is charged its MEASURED child CPU (the comparators' and the
-    test phase's, from the pilot; no nights) and a learned-type arm LEARNED_NIGHT_CPU per night, a stated placeholder.
+    test phase's, from the pilot; no nights) and a learned-type arm `night_cpu` per night (LEARNED_NIGHT_CPU, a stated
+    placeholder, unless given with its `night_note`).
     Each comparison: n, CPU-hours and both powers, without and with the CPU-hour ceiling."""
     t = thresholds
     delta = t["min_gain"]["value"]
@@ -452,7 +733,7 @@ def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dic
     by_arm = cpu["by_arm"]
     day = by_arm["unchanged"]
     ceiling = t["comparison_cpu_hours_ceiling"]["value"]
-    placeholder = f"{LEARNED_NIGHT_CPU:g} CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+    placeholder = night_note or f"{night_cpu:g} CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
     out = {}
     for c in metrics.COMPARISONS:
         family = len(t["holm_families"]["value"][c])
@@ -462,7 +743,7 @@ def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dic
         charges = []
         for name, kind in SIZE_ARMS[c]:
             if kind == "learned":
-                charges.append((name, 3 * (day + E * LEARNED_NIGHT_CPU), "3 vectors x (measured day CPU + E nights)",
+                charges.append((name, 3 * (day + E * night_cpu), "3 vectors x (measured day CPU + E nights)",
                                 placeholder))
             elif kind == "day":
                 charges.append((name, by_arm.get(name, day), "once, measured" if name in by_arm else
@@ -475,7 +756,7 @@ def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dic
                 charges.append((name, 3 * cpu["test_phase"], "3 vectors x the measured test phase",
                                 "none: a test phase has no nights"))
             else:
-                charges.append((name, 3 * E * LEARNED_NIGHT_CPU, "not built: 3 vectors x E nights", placeholder))
+                charges.append((name, 3 * E * night_cpu, "not built: 3 vectors x E nights", placeholder))
         seconds = sum(ch[1] for ch in charges)
         n = stats.instances_for_gain(delta, sds[worst], alpha)
         capped = max(2, min(n, int(ceiling * 3600 // seconds)))
@@ -488,7 +769,7 @@ def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dic
                   "cpu_seconds_per_individual": seconds,
                   "charges": [{"arm": a, "cpu_seconds": s, "how": h, "night": night} for a, s, h, night in charges],
                   "without_ceiling": shown(n), "with_ceiling": shown(capped)}
-    return {"by_comparison": out, "sds_V1": sds, "learned_night_cpu_placeholder": LEARNED_NIGHT_CPU,
+    return {"by_comparison": out, "sds_V1": sds, "learned_night_cpu": night_cpu, "night": placeholder, "E": E,
             "test": "the registered gain condition (rule._judge: lower bound above 0 and estimate at least delta): n "
                     "from stats.instances_for_gain as it is; powers from stats.gain_power at a true gain of delta and "
                     "of 2 delta"}
@@ -684,6 +965,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("labels", parents=[common], help="table (b) alone, into a pilot record (at most 4 children)")
     p.add_argument("--record", required=True)
     p.add_argument("--sweep-lives", type=int, default=40)
+    p = sub.add_parser("rerun", parents=[common], help="labels v3, the gap rule end to end, sizes v4 (spec 18)")
+    p.add_argument("--record", required=True)
+    p.add_argument("--sweep-lives", type=int, default=24)
     p = sub.add_parser("apply", parents=[common])
     p.add_argument("--record", required=True)
     p.add_argument("--thresholds", required=True)
@@ -715,6 +999,8 @@ def main(argv=None) -> int:
                     record["tuned"]), args.out)
     elif args.command == "labels":
         write(labels_rerun(args), args.out or args.record)
+    elif args.command == "rerun":
+        write(rerun_v3(args), args.out or args.record)
     elif args.command == "apply":
         apply(Path(args.record), Path(args.thresholds))
     elif args.command == "look":

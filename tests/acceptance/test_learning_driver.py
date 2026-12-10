@@ -326,6 +326,43 @@ def test_learning_driver_a_copy_of_the_tree_elsewhere_is_refused_by_the_allow_li
         assert controls.cheater(run)["estimate"] > 0
 
 
+def test_learning_driver_a_scratch_root_in_the_home_is_refused_unless_in_a_checkout(tmp_path, monkeypatch):
+    """A stand-in home and a stand-in system temporary folder (the real home is never touched): a run whose scratch
+    root falls back to the folder holding it (a --scratch outside the temporary folder) is refused in the home, and
+    allowed inside a checkout there."""
+    home, system_tmp = tmp_path / "home", tmp_path / "sys-tmp"
+    repo = home / "repo"
+    for folder in (home / "scratch", repo / "scratch", system_tmp):
+        folder.mkdir(parents=True)
+    monkeypatch.setattr(driver, "_home", lambda: home.resolve())
+    monkeypatch.setattr(driver, "SYSTEM_TEMP", (str(system_tmp.resolve()),))
+    monkeypatch.setattr(driver.tempfile, "gettempdir", lambda: str(system_tmp))
+    monkeypatch.setattr(driver, "checkouts", lambda: [str(repo.resolve())])
+    for run in (home / "scratch" / "run", home / "run"):
+        with pytest.raises(driver.ScratchUnderHome):
+            driver.scratch_root(run)
+        with pytest.raises(driver.ScratchUnderHome):
+            driver.search_roots(run)
+    assert driver.scratch_root(repo / "scratch" / "run") == (repo / "scratch").resolve()
+    assert driver.scratch_root(system_tmp / "x" / "run") == (system_tmp / "x").resolve()
+
+
+def test_learning_driver_night_detect_and_the_held_check(life, tmp_path):
+    assert driver.wall({"op": "night", "at": 1.0})
+    for bad in ({"op": "night", "at": True}, {"op": "night", "at": 1.0, "truth": 1}):
+        with pytest.raises(driver.TruthWall):
+            driver.wall(bad)
+    out = driver.individual(life, "unchanged", E=2, T=15, folder=tmp_path / "i", test=False, learning="propose",
+                            rule={"gap_k": 1}, detect=True)
+    assert out["learning"]["gap_k"] == 1 and out["learning"]["wrong_min_readings"] == 3
+    epochs = out["traces"]["epochs"]
+    assert [set(ep["night"]) for ep in epochs] == [{"refused", "k", "tolerance", "gaps", "strata", "runs_hold"}] * 2
+    assert all(ep["night"]["k"] == 1 for ep in epochs)
+    check = {f: sum(ep["held_check"][f] for ep in epochs) for f in ("agree", "disagree", "unmatched")}
+    assert check["agree"] > 0 and check["disagree"] == 0          # the product's stored held is the evaluator's
+    assert len(out["traces"]["scopes"]) == check["agree"] + check["unmatched"]
+
+
 def test_learning_driver_the_cheater_s_roots_never_hold_the_home(tmp_path):
     import pwd
     home = os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)          # read here, in the test only
