@@ -22,6 +22,8 @@ A registry may also hold scoped grants and hooks, for a caller that acts in a pl
   outcome. Their answers are the outcome's `prediction` and `verification` (the tool message carries the
   verification too). Without hooks an outcome is exactly the old dict.
 - `stop()` is asked before every round and before every call; a word ends the loop at once.
+- A handler runs inside Presence tracking (`executing`, subsystem `reasoning`, `tool_execution`); a ctx may name other
+  existing words for it with the attributes `activity`, `subsystem`, `secondary` and `purpose`.
 The tools of TOOLS are unchanged: a registry with hooks or scoped grants is built by its own caller.
 """
 from __future__ import annotations
@@ -122,7 +124,7 @@ class ToolRegistry:
         try:
             with activity.track(getattr(ctx, "activity", "executing"),
                                 subsystem=getattr(ctx, "subsystem", "reasoning"),
-                                purpose=f"model tool {decision['name']}",
+                                purpose=getattr(ctx, "purpose", None) or f"model tool {decision['name']}",
                                 secondary=getattr(ctx, "secondary", ("tool_execution",)),
                                 publish=getattr(ctx, "path", None)):
                 result = self.tools[decision["name"]].handler(decision["arguments"], ctx)
