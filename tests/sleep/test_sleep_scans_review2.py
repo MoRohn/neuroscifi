@@ -18,11 +18,13 @@ TABLE_VALUES = frozenset({"SLEEP_REF_TABLES[kind]", "size_table"})
 JSON_BUILDERS = re.compile(r"\bjson_(?:set|insert|replace|patch|object|array)\s*\(", re.I)
 # Who may write the `sleep` setting (spec section 6): the module and the function the reference stands in ("*": any
 # function of it). The evaluation vehicle sets each arm's setting on its scratch individuals (S2-B, a measurement
-# harness under acceptance/, never the owner's individual).
+# harness under acceptance/, never the owner's individual); so does the learning cycle's measurement harness, once
+# per scratch individual of a learning arm (acceptance/learning/arms.py, Individual.__init__, by "harness:driver").
 SETTING_WRITERS = {
     "neuroscifi.sleep.config.write_row": {("sleep/cli.py", "*"), ("sleep/cycle.py", "save_settings"),
                                           ("sleep/config.py", "save")},
-    "neuroscifi.sleep.config.save": {("sleep/cli.py", "*"), ("sleep/cycle.py", "save_settings")},
+    "neuroscifi.sleep.config.save": {("sleep/cli.py", "*"), ("sleep/cycle.py", "save_settings"),
+                                     ("acceptance/learning/arms.py", "__init__")},
     "neuroscifi.sleep.cycle.save_settings": {("sleep/cli.py", "*"), ("console/server.py", "*"),
                                              ("acceptance/cognition/sleep_bench.py", "*")},
 }
