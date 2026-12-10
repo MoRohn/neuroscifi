@@ -393,6 +393,7 @@ class Loop:
         self.changed = False
         self.written: dict = {"paths": set(), "texts": []}
         self.claims: list[dict] = []
+        self.last_paths: tuple = ()         # the paths the last performed operation named (the summary's focus)
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -703,7 +704,17 @@ class Loop:
             self.word = "refused_repeatedly"
 
     def summary_for_model(self, p: pc.Percept, budget: int) -> dict:
-        return json.loads(pc.model_summary(p, budget=budget))
+        return json.loads(pc.model_summary(p, budget=budget, focus=self.focus()))
+
+    def focus(self) -> tuple:
+        """The paths the next step concerns (lane N18; `percept.model_summary` shows their digests): the plan's
+        objects and string parameters, the objective's words, and the paths the last performed operation named (so
+        reading a folder shows the digests of its files)."""
+        found = {it.object for it in self.intentions.values()}
+        found |= {v for it in self.intentions.values() for v in it.parameters.values() if isinstance(v, str)}
+        found |= {w.strip(".,;:!?\"'()[]") for w in self.objective.split()}
+        found |= set(self.last_paths)
+        return tuple(sorted(f for f in found if f and f not in (".", "..")))
 
     def step_prompt(self) -> list:
         content = {"objective": self.objective,
@@ -1032,6 +1043,7 @@ class Loop:
         if effect.result == "performed":
             self.performed += 1
             self.levels_used.add(op.level)
+            self.last_paths = tuple(v for k in ("path", "to") if isinstance(v := op.args.get(k), str))
             if effect.undo:
                 self.undo.append(self.redact(effect.undo))
             self.remember_answer(op, env)

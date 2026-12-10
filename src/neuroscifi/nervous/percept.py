@@ -26,7 +26,8 @@ Rules (each pinned by tests/nervous/test_percept.py):
 - `summary(p)` is what SQLite stores (no text blocks, no boxes, names and values cut to 200, facts to 4 KiB, at most
   64 KiB); `summary(p, for_model=True)` adds at most 20 text blocks of 300 characters, and withholds every entity name,
   value, text block or fact string the injection scan flagged: the flagged text is replaced, never concatenated into
-  anything. `model_summary(p, budget)` is the step prompt's view, as JSON text within a character budget.
+  anything. `model_summary(p, budget, focus=...)` is the step prompt's view, as JSON text within a character budget:
+  what the last operation returned first, in a reserved share; a compact listing; nothing cut without a count.
 """
 
 from __future__ import annotations
@@ -626,16 +627,53 @@ def summary(p: Percept, *, for_model: bool = False) -> dict:
 
 
 MODEL_BUDGET = 5500
+ANSWER_SHARE = 0.7                         # of a model summary's budget, kept for what the last operation returned
+LISTING_ROLES = ("file", "folder", "link")  # a files or terminal place's listing: shown compactly (handle, role, name)
 
 
-def model_summary(p: Percept, budget: int = MODEL_BUDGET) -> str:
-    """The percept as the step prompt sees it (AMENDMENTS C3): JSON text never longer than `budget` characters.
-    Items go in this order while they fit: interactive entities (with an affordance), then the other entities of a
-    salient role, then text blocks (weight 0.3), then the rest; the first that does not fit ends the list, and
-    `"more": n` counts what was left out. Names and values are cut to 200 characters, text to 300, facts to what fits
-    of 4 KiB; whatever the injection scan flagged is withheld, never quoted."""
+def answer_blocks(p: Percept) -> tuple[TextBlock, ...]:
+    """The text blocks that are what the last operation returned (lane N18): in a files or terminal percept every
+    block (the last file read, the command's output); in a service percept every block but the tools' descriptions
+    (the call's result); in a web, desktop or phone percept none (their text is the place itself, a fresh look)."""
+    if p.env_kind in ("files", "terminal"):
+        return p.text
+    if p.env_kind != "service":
+        return ()
+    server = p.facts.get("server") or ""
+    described = {handle("service", f"tool:{e.name[len(server) + 1:]}#description") for e in p.entities
+                 if e.role == "tool" and e.name and e.name.startswith(server + ".") and len(e.name) > len(server) + 1}
+    return tuple(b for b in p.text if b.h not in described)
+
+
+def _in_focus(name: str | None, focus) -> bool:
+    return bool(name) and any(name == f or name.startswith(f.rstrip("/") + "/") for f in focus if f)
+
+
+def model_summary(p: Percept, budget: int = MODEL_BUDGET, *, focus=()) -> str:
+    """The percept as the step prompt sees it (AMENDMENTS C3; lane N18): JSON text never longer than `budget`
+    characters, whatever the injection scan flagged withheld, never quoted.
+
+    1. What the last operation returned (`answer_blocks`: the read text, the command's output, the tool's answer)
+       comes first, whole (up to the 2000 characters of a block), within ANSWER_SHARE of the budget: nothing else can
+       crowd it out. A block cut there says how many characters were left out (`"cut": n`).
+    2. Facts, within what fits of 4 KiB. A files percept's `files` fact (path -> content digest) shows the digests of
+       the paths in `focus` only (the paths the step concerns: the plan's objects and parameters, the objective's
+       words, the last operation's paths; reading a folder puts it in focus: digests on request), and
+       `"digests_not_shown": n` counts the others honestly.
+    3. Entities and the other text blocks while they fit: the focused listing entities, the interactive entities,
+       those of a salient role, the place's listing (files, folders and links in compact form: handle, role, name;
+       the verbs a role's entities all share are said once in `verbs_of_role`), text blocks that are not the answer
+       (cut to 300 characters), then the rest. The first that does not fit ends the list and `"more": n` counts
+       every item left out; nothing is dropped silently."""
     withheld = set(p.flags["injection"])
     verbs = {a.h: a.verbs for a in p.affordances}
+    listing = [e for e in p.entities if p.env_kind in ("files", "terminal") and e.role in LISTING_ROLES]
+    listed = {e.h for e in listing}
+    shared = {}
+    for role in sorted({e.role for e in listing}):
+        found = {verbs.get(e.h, ()) for e in listing if e.role == role}
+        if len(found) == 1 and next(iter(found)):
+            shared[role] = list(next(iter(found)))
 
     def entity_item(e):
         item = {"h": e.h, "role": e.role}
@@ -648,35 +686,70 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET) -> str:
                 item["value"] = _cut(e.value, SUMMARY_FIELD)[0]
         if e.states:
             item["states"] = list(e.states)
-        if verbs.get(e.h):
+        if verbs.get(e.h) and not (e.h in listed and e.role in shared):
             item["verbs"] = list(verbs[e.h])
         return item
 
-    def text_item(b):
+    def text_item(b, limit=SUMMARY_TEXT_CHARS):
         if b.flagged or b.h in withheld:
             return {"h": b.h, "withheld": hygiene.WITHHELD}
-        return {"h": b.h, "text": _cut(b.text, SUMMARY_TEXT_CHARS)[0]}
+        return {"h": b.h, "text": _cut(b.text, limit)[0]}
 
-    interactive = [e for e in p.entities if verbs.get(e.h)]
-    salient_ = [e for e in p.entities if not verbs.get(e.h) and e.role in SALIENT_ROLES]
-    rest = [e for e in p.entities if not verbs.get(e.h) and e.role not in SALIENT_ROLES]
-    queue = ([("entities", entity_item(e)) for e in interactive + salient_]
-             + [("text", text_item(b)) for b in p.text] + [("entities", entity_item(e)) for e in rest])
+    answer = answer_blocks(p)
+    answer_h = {b.h for b in answer}
+    focused = [e for e in listing if e.h not in withheld and _in_focus(e.name, focus)]
+    taken = {e.h for e in focused}
+    interactive = [e for e in p.entities if verbs.get(e.h) and e.h not in listed]
+    salient_ = [e for e in p.entities if not verbs.get(e.h) and e.role in SALIENT_ROLES and e.h not in listed]
+    placed = listed | {e.h for e in interactive + salient_}
+    rest = [e for e in p.entities if e.h not in placed]
+    queue = ([("entities", entity_item(e)) for e in focused + interactive + salient_]
+             + [("entities", entity_item(e)) for e in listing if e.h not in taken]
+             + [("text", text_item(b)) for b in p.text if b.h not in answer_h]
+             + [("entities", entity_item(e)) for e in rest])
     out = {"env": {"kind": p.env_kind, "class": p.env_class}, "digest": p.digest, "facts": {}, "entities": [],
-           "text": [], "more": len(queue)}
+           "text": [], "more": len(queue) + len(answer)}
+    if shared:
+        out["verbs_of_role"] = shared
 
     def render(data):
         return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
     if len(render(out)) > budget:
         raise ValueError(f"a budget of {budget} characters cannot hold the summary's frame")
-    facts, _ = _cut_facts(_withhold_flagged(p.facts), SUMMARY_FACTS_BYTES)
+    room = len(render(out)) + int(budget * ANSWER_SHARE)
+    for b in answer:                      # 1. the last operation's answer, first and whole while its share lasts
+        item = text_item(b, MAX_VALUE)
+        out["text"].append(item)
+        out["more"] -= 1
+        if len(render(out)) <= min(room, budget):
+            continue
+        out["text"].pop()
+        out["more"] += 1
+        if "text" in item:
+            lo, hi = 0, len(item["text"])
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                trial = dict(item, text=item["text"][:mid], cut=len(item["text"]) - mid)
+                lo, hi = (mid, hi) if len(render(out | {"text": out["text"] + [trial]})) <= min(room, budget) \
+                    else (lo, mid - 1)
+            if lo:
+                out["text"].append(dict(item, text=item["text"][:lo], cut=len(item["text"]) - lo))
+                out["more"] -= 1
+        break
+    facts = _withhold_flagged(p.facts)
+    if isinstance(facts.get("files"), dict):      # 2. digests of the focused paths only, the rest counted
+        files = facts["files"]
+        facts = dict(facts, files={k: v for k, v in files.items() if _in_focus(k, focus)})
+        if len(facts["files"]) < len(files):
+            out["digests_not_shown"] = len(files) - len(facts["files"])
+    facts, _ = _cut_facts(facts, SUMMARY_FACTS_BYTES)
     while facts:
         if len(render(out | {"facts": facts})) <= budget:
             out["facts"] = facts
             break
         facts, _ = _cut_facts(facts, len(canonical_bytes(facts)) // 2)
-    for place, item in queue:
+    for place, item in queue:                     # 3. the rest while it fits
         out[place].append(item)
         out["more"] -= 1
         if len(render(out)) > budget:
@@ -686,7 +759,8 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET) -> str:
     return render(out)
 
 
-__all__ = ["Affordance", "Builder", "CHANGE_KINDS", "CHANGE_OPS", "Change", "ENTITY_FIELDS", "ENTITY_STATES",
+__all__ = ["ANSWER_SHARE", "Affordance", "Builder", "CHANGE_KINDS", "CHANGE_OPS", "Change", "ENTITY_FIELDS",
+           "ENTITY_STATES", "LISTING_ROLES", "answer_blocks",
            "Entity", "FACT_KEYS", "MAX_CAPTURE_BYTES", "MAX_ENTITIES", "MAX_FILES", "MAX_PERCEPT_BYTES",
            "MAX_RESULT_BYTES", "MAX_SUMMARY_BYTES", "MAX_TEXT", "MAX_VALUE", "Percept", "SALIENT", "SALIENT_ROLES",
            "SCHEMA", "SUMMARY_SCHEMA", "TERMINAL_PATHS", "TextBlock", "canonical_bytes", "canonical_json", "diff",
