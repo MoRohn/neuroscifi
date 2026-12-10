@@ -31,7 +31,8 @@ same shape; NO test wires it to the owner's session, and without it the desktop 
 structure_web session of (grant, task) and its context keys (`root`, `task`, `timeout`, `stop`, ...): the page's own
 screenshot (`page.screenshot(scale="css")`, so its pixels are the page's CSS pixels that `page.mouse` takes), never
 the owner's desktop; `model_dir` (where the weights are looked for; default NSF_VISION_MODEL_DIR or
-~/.local/share/neuroscifi/models/holo-3.1-9b); `clock`.
+~/.local/share/neuroscifi/models/holo-3.1-9b); `clock`; `wake` (False: the gateway it builds leaves no wake
+request when the server is down, as `nsf nervous probe` asks).
 """
 
 from __future__ import annotations
@@ -395,6 +396,8 @@ class VisionLevel:
                 return None
             from ...inference.gateway import Gateway
             self._built = Gateway.from_db(db, db_path, provider="vision")
+            if _opt(self._context, "wake") is False:      # a probe asks and leaves no wake request behind
+                self._built.wake = False
         return self._built
 
     def _model_dir(self) -> Path:

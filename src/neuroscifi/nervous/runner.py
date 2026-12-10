@@ -14,7 +14,8 @@ dispatch calls for a `mode = 'act'` task (lane N6). It returns the task's row (`
    the limit of open action questions allows one).
 2. The loop (`loop.Loop`), with the environment of the chosen grant (`places.environment`), its available providers,
    the objective's ceiling as intake stored it (the checkpoint's `ceiling` and `ceiling_reason`; absent: `observe`
-   and `cue`, so nothing beyond looking is allowed) and the default policy. Every write of the loop
+   and `cue`, so nothing beyond looking is allowed) and the default policy. A phone grant that names no serial gets
+   the practice phone's loopback serial and adb while it runs (levels/mobile.py practice_phone; N17 D2). Every write of the loop
    renews the lease through `state.update_task(..., holder=...)` in the same transaction (E2); a lost lease stops it
    with nothing more written.
 3. Settle: the episode is finished by the loop; the report (`report.build`) is written to `result`, the status from
@@ -158,7 +159,8 @@ def settle(db, task, services, result: loop.Result) -> dict:
         status = "failed"
     rep = report.build(objective=task["objective"], outcome=result.outcome, channel=result.channel,
                        episode=result.episode, steps=result.steps, levels=result.levels, reason=result.reason,
-                       performed=result.performed, undo=result.undo)
+                       performed=result.performed, undo=result.undo, checked=result.checked,
+                       unchecked=result.unchecked)
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
     with store.write(db):
         try:
@@ -185,11 +187,11 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     clock = services.clock
     cfg = config.load(db).config
     now = float(clock())
-    grant = loop.choose_grant(db, task, now)
+    grant, refusal = loop.grant_for(db, task, now)
     if grant is None:
         pending = loop.question(db, task_id, task["objective"], loop.QUESTION, now, verb="act",
-                                target=task["objective"], reason="no_grant")
-        return settle(db, task, services, loop.Result("refused", reason="no_grant", question=pending))
+                                target=task["objective"], reason=refusal)
+        return settle(db, task, services, loop.Result("refused", reason=refusal, question=pending))
     env = places.environment(grant, services.db_path)
     word = _hold_place(db, task, services, env, now)
     if word == "lost_lease":
@@ -210,6 +212,11 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     if env.kind == "mobile":
         context["screencap"] = lambda e: next(p for p in providers.values() if hasattr(p, "capture")
                                               and p.level != "vision").capture(e)
+        # D2: a grant naming no phone uses the practice phone while it runs (its loopback serial and adb); given
+        # factories stand in for the real levels, which then never read a phone of this machine
+        if not (env.detail or {}).get("serial") and factories is None:
+            from .levels import mobile
+            context.update(mobile.practice_phone(context)[0])
     skipped: dict = {}
     providers = loop.providers_for(env, context, factories, skipped)
     try:
@@ -217,7 +224,7 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
         setup = loop.Setup(db, services.db_path, task, env, providers,
                            gateway if gateway is not None else loop.gateway_for(db, services.db_path, task_id),
                            clock, services.holder, cfg, ceiling, ceiling_reason,
-                           policy if policy is not None else loop.DEFAULT_POLICY, secrets, skipped)
+                           policy if policy is not None else loop.DEFAULT_POLICY, secrets=secrets, skipped=skipped)
         current.append(loop.Loop(setup))
         result = current[0].run(resume=resume)
     finally:

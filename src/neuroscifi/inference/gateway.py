@@ -284,6 +284,7 @@ class Gateway:
         self.db_path = None          # set by from_db: the idle policy (resources.idle) reloads an unloaded vLLM
         self.notices: list[str] = []  # what the user was told while this gateway waited (e.g. a model reload)
         self.listeners = None        # port -> [(address, uid)] of its listening sockets (resources.monitor.listeners)
+        self.wake = True             # a refused connection may leave a wake request (NSF_WAKE_DIR); a probe sets False
         self._locality = None
         self._addresses: list[str] = []
         self._model = cfg.model or None
@@ -401,7 +402,7 @@ class Gateway:
         except OSError as exc:
             conn.close()
             asked = None
-            if isinstance(exc, ConnectionRefusedError):
+            if isinstance(exc, ConnectionRefusedError) and self.wake:
                 # Nothing listens there. Where this process may not start services itself (NSF_WAKE_DIR), a
                 # refused connection to one of the deployment's own model services leaves a wake request: this
                 # needs nothing of the idle policy's state, which another account may own (review S2).

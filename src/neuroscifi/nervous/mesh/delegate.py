@@ -21,6 +21,7 @@ at home as for any place, and each operation is delegated, one at a time, to the
 
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 import time
 
@@ -75,6 +76,7 @@ class RemoteProvider:
         self._db = None
         self._env = None
         self.last = None              # the last result a device returned (for the runner's verification)
+        self.last_refusal = None      # (the path, why) when the last ground refused the place (levels/cli.py)
 
     # -- plumbing --
     def _conn(self):
@@ -193,7 +195,9 @@ class RemoteProvider:
         grounder = CliProvider(context=None)
         # the cli grounder reads the place's folder and kind from its last perceive; here the place is the device's
         grounder._roots[percept.env_id], grounder._kinds[percept.env_id] = self._env.root, self._env.kind
-        return grounder.ground(intention, how, target, value, percept)
+        op = grounder.ground(intention, how, target, value, percept)
+        self.last_refusal = grounder.last_refusal       # a path outside the device's folder: why, for the owner
+        return op
 
     def perform(self, op, env, *, stop) -> Effect:
         if stop():
@@ -203,6 +207,11 @@ class RemoteProvider:
         grant = self._grant(env)
         if grant is None:
             return Effect("not_performed", None, 0, {"refused": "no live grant of this place names the device"})
+        if op.kind == "write_file" and isinstance(op.args.get("content"), str):
+            # the runner keeps a parameter's literal in args["content"] (loop.relabel), a key that never crosses: the
+            # device is sent the text itself, as the cli grounder writes it (the secret check above came first)
+            args = {k: v for k, v in op.args.items() if k != "content"}
+            op = replace(op, value_source="text", value_ref=op.args["content"], args=args)
         risk = authority.classify(op, env, grant)
         attempts = RETRIES if risk == "observe" and op.idempotent else 1
         started = time.monotonic()

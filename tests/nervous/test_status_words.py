@@ -28,6 +28,7 @@ STATUS = {
     "RESULTS": "Results by level so far (recent results weigh more): LINES.",
     "RESULTS_NONE": "Results by level: nothing has acted yet.",
     "SKILLS_NONE": "Skills: none yet.",
+    "POLICY": "Last change to a setting: FIELD from BEFORE to AFTER, by WHO on WHEN; STATE.",     # N17 D4
     "DEVICES_NONE": "Devices: none enrolled besides your machine.",
     "PROBE": "What each level can do on your machine right now: nsf nervous probe.",
 }
@@ -50,9 +51,11 @@ def test_templates_are_pinned(module, pinned):
 def test_every_template_says_your_machine_and_claims_nothing():
     for template in status.TEMPLATES + explain.TEMPLATES + (
             nervous_cli.PROBE_READY, nervous_cli.PROBE_NOT, nervous_cli.PROBE_NO_GRANT,
-            nervous_cli.PROBE_NO_GRANT_NO_LEVEL, nervous_cli.PROBE_SANDBOX, nervous_cli.PROBE_NO_SANDBOX):
+            nervous_cli.PROBE_NO_GRANT_NO_LEVEL, nervous_cli.PROBE_SANDBOX, nervous_cli.PROBE_NO_SANDBOX,
+            nervous_cli.PROBE_PHONE, nervous_cli.PROBE_NO_PHONE):
         assert not CLAIMS.search(template), template
-    words_of = " ".join(list(explain.REASON_WORDS.values()) + list(explain.OUTCOME_WORDS.values())
+    words_of = " ".join(list(status.POLICY_BY.values()) + list(status.POLICY_STATE.values())
+                        + list(explain.REASON_WORDS.values()) + list(explain.OUTCOME_WORDS.values())
                         + list(explain.CHANNEL_WORDS.values()) + list(explain.RUNG_WORDS.values())
                         + list(explain.RESULT_WORDS.values()) + list(status.LEVEL_WORDS.values()))
     assert not CLAIMS.search(words_of)

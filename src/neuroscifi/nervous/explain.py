@@ -12,10 +12,14 @@ explain(db, ident, now, *, name=None) -> (the rows as one object, the sentences)
   outcome      the episode's outcome, channel, reason and costs
   learned      what the routing record holds now for the (verb, level) pairs the episode performed (decayed counts:
                this is the record as it stands, not what this episode added), and the skills that name the episode as
-               a source (none before migration 31)
+               a source
+  checked      what the final check read (ruling R-12: each passed goal predicate and what it rests on: read back
+               after the action, only the text that was written, only the action's own answer, or already so before),
+               from the task's last `verify` decision event; a goal that passed on no read-back is "done, not
+               independently checked"
   question     the pending question the task opened (scope `web:action:<task id>`, SPEC 6.5), if any
-Without an id: the newest action task. An episode id explains its task's chain. A skill id is answered once skills
-exist (migration 31); before that the answer says so.
+Without an id: the newest action task. An episode id explains its task's chain. A skill id is answered by
+`nsf nervous skill ID` (cli_skills.py); a file older than skills (migration 31) says it holds none.
 
 trace(db, task_id) -> one dict per event of the task (16.4), with exactly TRACE_KEYS: fixed words, numbers, digests
 and handles only, never text. An event names its phase in `detail.phase` (SPEC 8.8; the end events `completed`,
@@ -76,11 +80,14 @@ QUESTION_DONE = "Question QUESTION was answered at WHEN."
 QUESTION_NONE = "No question was opened."
 NO_EPISODE = "No episode is recorded for this task."
 NO_TASK = "No action task yet: nothing to explain."
-NO_SKILLS = "Skills are not part of this version yet: no skill can be explained."
+NO_SKILLS = "This file was made before skills existed: it holds no skill to explain."
+SKILL_ELSEWHERE = "A skill is explained by `nsf nervous skill ID`."
+CHECKED = "What the final check read: CLAIMS."
+UNCHECKED = words.NOT_INDEPENDENT
 TEMPLATES = (TASK, EPISODE, REFLEX, FIRST_LOOK, FIRST_LOOK_GONE, STEP, STEP_REFUSED, STEP_DONE, LOOKED_AGAIN,
              UNEXPECTED, NEXT, OUTCOME, RUNNING, LEARNED, LEARNED_LINE, LEARNED_NONE, LEARNED_EMPTY, SKILL_FROM,
              SKILL_NONE,
-             QUESTION_OPEN, QUESTION_DONE, QUESTION_NONE, NO_EPISODE, NO_TASK, NO_SKILLS)
+             QUESTION_OPEN, QUESTION_DONE, QUESTION_NONE, NO_EPISODE, NO_TASK, NO_SKILLS, SKILL_ELSEWHERE, CHECKED)
 
 
 class Unknown(LookupError):
@@ -128,6 +135,17 @@ def step_sentence(step) -> str:
     return head + body + "."
 
 
+def _claims(db, task_id) -> list | None:
+    """The claims of the task's last goal check (its last `verify` decision event that holds them), or None."""
+    if not task_id:
+        return None
+    for event in reversed(observe.events(db, task_id)):
+        d = event["detail"]
+        if event["kind"] == "decision" and d.get("phase") == "verify" and isinstance(d.get("claims"), list):
+            return [c for c in d["claims"] if isinstance(c, dict) and c.get("evidence") in vocab.EVIDENCE]
+    return None
+
+
 def _episode_lines(db, ep) -> tuple[dict, list]:
     lines = []
     if ep["reflex"] and ep["skill_id"]:
@@ -143,15 +161,21 @@ def _episode_lines(db, ep) -> tuple[dict, list]:
     lines += [step_sentence(s) for s in rows]
     if ep["outcome"] is None:
         lines.append(RUNNING)
-    else:
+    claims = _claims(db, ep["task_id"]) if ep["outcome"] in ("verified", "unverified") else None
+    if ep["outcome"] is not None:
         why = "" if not ep["reason"] else ", " + REASON_WORDS.get(ep["reason"], ep["reason"])
         how = "" if ep["channel"] in (None, "none") else " (" + CHANNEL_WORDS[ep["channel"]] + ")"
-        lines.append(OUTCOME.replace("OUTCOME", OUTCOME_WORDS[ep["outcome"]]).replace("HOW", how)
+        said = OUTCOME_WORDS[ep["outcome"]]
+        if ep["outcome"] == "unverified" and claims and not any(c["evidence"] == "read_back" for c in claims):
+            said = UNCHECKED                                  # R-12: the goal passed on no read-back
+        lines.append(OUTCOME.replace("OUTCOME", said).replace("HOW", how)
                      .replace("WHY", why).replace("STEPS", plural(ep["steps"], "step"))
                      .replace("CALLS", plural(ep["model_calls"], "model call"))
                      .replace("TOKENS", plural(ep["tokens"], "token"))
                      .replace("RECOVERIES", plural(ep["recoveries"], "recovery", "recoveries"))
                      .replace("SECONDS", f"{ep['seconds']:.1f}"))
+        if claims:
+            lines.append(CHECKED.replace("CLAIMS", "; ".join(words.check_words(c) for c in claims)))
     pairs = list(dict.fromkeys((s["intention"].get("verb"), s["level"]) for s in rows
                                if s["decision"] == "allowed" and s["result"] in ("performed", "error")))
     routes = observe.routes_for(db, ep["environment"], pairs, ep["device"])
@@ -166,7 +190,7 @@ def _episode_lines(db, ep) -> tuple[dict, list]:
     lines.append(SKILL_FROM.replace("SKILLS", ", ".join(f"{k['id']} ({k['state']})" for k in made)) if made
                  else SKILL_NONE)
     out = {"episode": ep, "steps": rows, "routes": routes, "skills": made,
-           "percept": first}
+           "percept": first, "checked": claims or []}
     return out, lines
 
 
@@ -186,7 +210,7 @@ def resolve(db, ident):
     if match and match.group(1) == "nk":
         if not observe.present(db, "nervous_skills"):
             raise Unknown(NO_SKILLS)
-        raise Unknown("explaining a skill is `nsf nervous skills`")
+        raise Unknown(SKILL_ELSEWHERE.replace("ID", ident))
     if match:
         ep = observe.episode(db, ident)
         if ep is None:

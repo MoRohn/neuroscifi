@@ -5,7 +5,9 @@ every give-up reason, refusal and provider word an action task can end with or s
 the runner and the providers give that no episode row stores: `place_busy`, `secret_not_typed`, `not started`), and
 None (the final check did not pass). `report.py` (the task's answer sentence) and `explain.py` (the causal chain) both
 read it, so one reason is said one way everywhere. `reason_words(word)` is the phrase, or the None phrase for a word
-not in the table. Pure: imports only vocab.
+not in the table. `check_words(claim)` says one claim of the final check (ruling R-12: what was read, and whether
+it was read back, only the text that was written, only the action's own answer, or already so before). Pure:
+imports only vocab.
 """
 
 from __future__ import annotations
@@ -55,6 +57,38 @@ REASON_WORDS = {
 }
 
 
+# Ruling R-12: what the final check read, one plain sentence per passed goal predicate (report.py and explain.py).
+# SUBJECT is the predicate's path, control name or role; VALUE its expected text.
+CHECK_WORDS = {
+    "file_exists": "the file SUBJECT exists",
+    "file_absent": "the file SUBJECT is gone",
+    "file_digest": "the file SUBJECT has the expected content",
+    "file_contains": "the file SUBJECT holds “VALUE”",
+    "url_matches": "the page address matches “VALUE”",
+    "exists": "SUBJECT is there",
+    "absent": "SUBJECT is not there",
+    "state_has": "SUBJECT is in the expected state",
+    "value_equals": "SUBJECT shows “VALUE”",
+    "text_contains": "SUBJECT shows “VALUE”",
+    "field_equals": "the answer's field SUBJECT is “VALUE”",
+    "count_delta": "the number of SUBJECT changed as expected",
+    "exit_status": "the command ended with status VALUE",
+}
+EVIDENCE_WORDS = {
+    "read_back": "when read back after the action",
+    "composed": "and holds the text that was written; whether that text is right was not checked",
+    "acknowledged": "only by the action's own answer",
+    "unchanged": "but that was already so before anything was done",
+}
+NOT_INDEPENDENT = "done, not independently checked"
+
+
+def check_words(claim: dict) -> str:
+    """One claim of the final check (verify.claim) in plain words: what was checked and what it rests on."""
+    text = CHECK_WORDS.get(claim.get("p"), "a check held").replace("SUBJECT", str(claim.get("subject") or "it"))
+    return text.replace("VALUE", str(claim.get("value") or "")) + " " + EVIDENCE_WORDS[claim["evidence"]]
+
+
 def reason_words(reason: str | None) -> str:
     """The phrase of a reason word; the None phrase for any word the table does not hold."""
     return REASON_WORDS.get(reason, REASON_WORDS[None])
@@ -65,4 +99,5 @@ def missing() -> set:
     return (set(vocab.GIVE_UP_REASONS) | set(vocab.REFUSALS) | set(vocab.OTHER_REASONS)) - set(REASON_WORDS)
 
 
-__all__ = ["REASON_WORDS", "missing", "reason_words"]
+__all__ = ["CHECK_WORDS", "EVIDENCE_WORDS", "NOT_INDEPENDENT", "REASON_WORDS", "check_words", "missing",
+           "reason_words"]

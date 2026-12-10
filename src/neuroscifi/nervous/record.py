@@ -20,7 +20,8 @@ writers, and extend `prune`, `held`, `carry` and `invalidate_for_forget` to thei
   tables of W1 that is: the references naming those tasks go, and every reference whose owner row is gone
   (`purge_orphans`). In W1 no table can own a reference yet (episodes, skills, policies and requests come with
   migrations 30-32), so every reference is an orphan and goes.
-- `prune(db, now, cfg=None)`: usage rows older than USAGE_DAYS days, and orphan references (SPEC 4.9).
+- `prune(db, now, cfg=None)`: usage rows older than USAGE_DAYS days, orphan references, and the mesh's finished
+  requests and old nonces (`prune_mesh`) (SPEC 4.9).
 - `held(db)` and `carry(live, copy)`: a restore or rewrite carries the live file's grants and usage (and devices,
   once that table exists) into the copy verbatim (AMENDMENTS B4: the live rows replace the archive's, so a revocation
   is never undone and a spent daily budget is never refunded), and purges the copy's orphan references. From
@@ -204,7 +205,7 @@ def prune(db, now: float, cfg=None) -> dict:
     with transaction(db):
         out = {"usage": db.execute("DELETE FROM nervous_usage WHERE day < ?", (oldest,)).rowcount,
                "refs": purge_orphans(db)}
-    return out
+    return out | prune_mesh(db, now)          # schema 32's requests and nonces ({} before it)
 
 
 # ---- restore ---------------------------------------------------------------------------------------------------------
@@ -995,8 +996,8 @@ def expire_requests(db, now: float) -> int:
 
 def prune_mesh(db, now: float) -> dict:
     """SPEC 4.9 for schema 32's tables: finished requests older than REQUEST_DAYS days, device nonces older than
-    NONCE_SECONDS, enrolment challenges past INVITE_SECONDS. (`prune` above is the nightly entry point; the lead
-    joins this to it at merge.)"""
+    NONCE_SECONDS, enrolment challenges past INVITE_SECONDS. `prune` above, the nightly entry point, calls it
+    (lane N17)."""
     if not present(db, "nervous_requests"):
         return {}
     with transaction(db):

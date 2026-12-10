@@ -161,7 +161,8 @@ def test_web_form_end_to_end(world):
                            [{"p": "text_contains", "target": {"role": "status"}, "text": "Ordered 1"}])],
             [call("finish", summary="ordered")]])
         run(db, path, task_id, gateway, policy=Policy(routing="fixed"))      # the structure level, not sampled
-        _task, _episode, found = assert_verified(db, task_id, steps=3, channel="same_channel")
+        # R-12: each step's fresh look at the page is another operation than its act: a read-back
+        _task, _episode, found = assert_verified(db, task_id, steps=3, channel="independent")
         assert [s["op"] for s in found] == ["navigate", "fill", "click"]
         assert {s["level"] for s in found} == {"structure"}
         from neuroscifi.nervous.levels import structure_web
@@ -190,7 +191,15 @@ def test_mcp_call_end_to_end(world):
                                              [{"p": "field_equals", "path": "echo", "value": "hello"}])],
                               [call("finish", summary="sent")]])
     run(db, path, task_id, gateway)
-    _task, _episode, found = assert_verified(db, task_id, steps=1, channel="same_channel")
+    # R-12: the goal rests on the echo tool's own answer to the one call that was the act: done, not independently
+    # checked (the task ends `partial`, its episode `unverified`)
+    task = state.task(db, task_id)
+    action = task["result"]["action"]
+    assert (task["status"], action["outcome"], action["channel"]) == ("partial", "unverified", "same_channel")
+    assert [c["evidence"] for c in action["checked"]] == ["acknowledged"]
+    assert "done, not independently checked" in task["result"]["answer"][0]["text"]
+    found = record.steps(db, action["episode"])
+    assert len(found) == 1 and found[0]["verdict"] == "pass"
     assert found[0]["op"] == "mcp_call" and found[0]["args"]["tool"] == "echo"
     assert found[0]["args"]["value"] == {"source": "text", "ref": None, "chars": 17}
     assert authority.rank(found[0]["risk"]) <= authority.rank("persistent")

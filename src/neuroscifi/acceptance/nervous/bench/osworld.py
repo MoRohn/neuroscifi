@@ -15,15 +15,15 @@ Mapping onto the product:
   verified on OSWorld's image; `options["applications"]` overrides it), highest risk `irreversible` (the machine is
   the benchmark's own snapshot, reverted by `reset`);
 - the machine is reached as a Cua computer (organs/cua.py: the Cua Driver inside the VM, its MCP endpoint published to
-  this machine's loopback, `options["cua"]`);
+  this machine's loopback, `options["cua"]`, and the stored secret that is its key, `options["cua_secret"]`): both go
+  into the grant's specification (`cua`, `cua_secret`, nervous/grants.py), which accepts a loopback URL only;
 - success: OSWorld's own `desktop_env.desktop_env.DesktopEnv.evaluate()` after `reset(task_config=...)` ran the
   task's `config` steps.
 
 Blockers (`blockers`), said, never worked around:
-- GRANT_GAP, on every task: a grant cannot name a Cua computer yet (`nsf nervous grant desktop` has no option for
-  it, and nervous/grants.py DETAIL_KEYS["application"] has no `cua` key: a request to the grants lane, in
-  docs/nervous/ASSIMILATION.md), and authority asks a desktop input operation for `live_session`, which names the
-  owner's own session. When grants can name the computer, `grants()` gains it and this blocker goes;
+- no Cua computer given (`options["cua"]` absent): the task has no machine to act on. Authority still asks a desktop
+  input operation for `live_session` (it cannot tell a Cua computer from the owner's session), so the grant sets it:
+  on a Cua grant the session is the benchmark machine's;
 - a task of several applications, or of the whole desktop (domain `os`, or no related app): one place per task;
 - an `infeasible` task: its success is the agent saying so (OSWorld's FAIL action), which the product's report does
   not produce.
@@ -48,8 +48,6 @@ UNSUPPORTED_HERE = ("OSWorld cannot run on this machine: its virtual machines ar
                     "Mac Studio (VMware Fusion with OSWorld's ARM image) or an x86 machine")
 NOT_INSTALLED = ("OSWorld is not installed in this Python: clone xlang-ai/OSWorld, `pip install -r requirements.txt`, "
                  "and give the virtual machine's path or provider")
-GRANT_GAP = ("a grant cannot name a Cua computer yet (grants have no `cua` detail), and desktop input asks for the "
-             "owner's live session")
 INFEASIBLE = "an infeasible task succeeds when the agent declares it impossible, which the product's report does not"
 
 
@@ -109,7 +107,7 @@ class OSWorld:
         return tasks
 
     def blockers(self, task: common.Task, options) -> list[str]:
-        out = [GRANT_GAP]
+        out = []
         apps = task.raw.get("related_apps") or []
         if len(set(apps)) != 1 or apps[0] == "os":
             out.append("it is not one application (related_apps: " + (", ".join(apps) or "none")
@@ -130,8 +128,13 @@ class OSWorld:
         name = (options.get("applications") or {}).get(apps[0]) or APPLICATIONS.get(apps[0])
         if not name:
             return []
-        return [{"environment": "desktop", "scope_value": name, "risk_max": "irreversible", "origins": ["cli"],
-                 "live_session": True, "note": f"OSWorld task {task.id[:40]}"}]
+        spec = {"environment": "desktop", "scope_value": name, "risk_max": "irreversible", "origins": ["cli"],
+                "live_session": True, "note": f"OSWorld task {task.id[:40]}"}
+        if options.get("cua"):
+            spec["cua"] = options["cua"]
+            if options.get("cua_secret"):
+                spec["cua_secret"] = options["cua_secret"]
+        return [spec]
 
     def objective(self, task: common.Task, options) -> str:
         return task.objective

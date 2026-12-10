@@ -11,6 +11,9 @@ signature routing's transfer rule reads, SPEC 12.3). The episode names its task 
   environment class first, then any class of the same environment kind; each is `{"verbs", "steps": [{"how", "role",
   "name", "verdict"}]}` with the target's name redacted and cut to 80 characters, and no value. Examples go to the
   STEP prompt only, as untrusted data (A5: the plan is made from the objective alone).
+- `demonstrated(record)`: the steps of an owner's demonstration (`organs/demonstration.validate`; ValueError for a
+  record that is not one), for the skills lane to align beside verified episodes (SPEC 11.2.1). Nothing calls it in
+  the product yet; there is no command that records a demonstration.
 """
 
 from __future__ import annotations
@@ -92,4 +95,10 @@ def examples(db, intent_class: str | None, env_class: str, k: int = 2, *, enviro
     return [_example(db, e) for e in (same + rest)[:max(0, k)]]
 
 
-__all__ = ["NAME_MAX", "examples", "finish", "keep", "open_episode", "summary_row"]
+def demonstrated(record_) -> list[dict]:
+    """The steps of the owner's demonstration record, checked (see the module docstring); ValueError otherwise."""
+    from .organs import demonstration          # inside: the recorders pull in the web level
+    return demonstration.validate(record_)
+
+
+__all__ = ["NAME_MAX", "demonstrated", "examples", "finish", "keep", "open_episode", "summary_row"]

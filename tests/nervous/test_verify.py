@@ -236,19 +236,23 @@ DOM = [{"p": "exists", "target": {"role": "button"}}]
 
 @pytest.mark.parametrize("op,environment,preds,available,expected", [
     (Op("input", "pointer_click"), env("web"), DOM, {"structure", "input"}, ("independent", "structure", False)),
-    (Op("input", "pointer_click"), env("web"), DOM, {"input"}, ("same_channel", "input", False)),
+    # R-12 (lane N17): a fresh look by a level that reads the place itself (a DOM, a tree, a screen) is another
+    # operation than the act, so these four rows are `independent` (they were `same_channel`)
+    (Op("input", "pointer_click"), env("web"), DOM, {"input"}, ("independent", "input", False)),
     (Op("structure", "click"), env("web"), DOM, {"structure", "api"}, ("independent", "api", False)),
     (Op("structure", "click"), env("web"), FILE, {"structure", "cli"}, ("independent", "cli", False)),
-    (Op("structure", "click"), env("web"), DOM + FILE, {"structure", "cli", "api"}, ("same_channel", "structure",
+    (Op("structure", "click"), env("web"), DOM + FILE, {"structure", "cli", "api"}, ("independent", "structure",
                                                                                      False)),
-    (Op("structure", "click"), env("web"), DOM, {"structure"}, ("same_channel", "structure", False)),
+    (Op("structure", "click"), env("web"), DOM, {"structure"}, ("independent", "structure", False)),
     (Op("structure", "do_action"), env("desktop"), FILE, {"structure", "cli"}, ("independent", "cli", False)),
-    (Op("input", "key_press"), env("desktop"), DOM, {"input", "cli"}, ("same_channel", "input", False)),
+    (Op("input", "key_press"), env("desktop"), DOM, {"input", "cli"}, ("independent", "input", False)),
     (Op("cli", "write_file"), env("files"), FILE, {"cli"}, ("independent", None, True)),
     (Op("cli", "run"), env("terminal"), [{"p": "exit_status", "equals": 0}], {"cli"}, ("same_channel", "cli",
                                                                                        False)),
+    # R-12: the loop never calls a predicate's `via` tool, so the call's own answer is what is read: `same_channel`
+    # (it was `independent`)
     (Op("api", "mcp_call"), env("service", tool_risks={"notes.list": "observe"}),
-     [{"p": "field_equals", "path": "n", "value": 1, "via": "notes.list"}], {"api"}, ("independent", "api", False)),
+     [{"p": "field_equals", "path": "n", "value": 1, "via": "notes.list"}], {"api"}, ("same_channel", "api", False)),
     (Op("api", "mcp_call"), env("service", tool_risks={"notes.add": "outward"}),
      [{"p": "field_equals", "path": "n", "value": 1, "via": "notes.add"}], {"api"}, ("same_channel", "api", False)),
     (Op("structure", "click"), env("web"), DOM, set(), ("none", None, False)),
@@ -260,7 +264,9 @@ def test_channel_table(op, environment, preds, available, expected):
 
 def test_channel_for_takes_a_real_operation():
     op = Operation("click", "structure", "select", "activate", 0, (), {})
-    assert vf.channel_for(op, DOM, env("web"), {"structure"}).channel == "same_channel"
+    assert vf.channel_for(op, DOM, env("web"), {"structure"}).channel == "independent"          # R-12
+    op = Operation("mcp_call", "api", "edit", "call", 0, (), {"tool": "notes.add"})
+    assert vf.channel_for(op, [], env("service"), {"api"}).channel == "same_channel"
 
 
 def test_weakest_channel():

@@ -17,7 +17,14 @@ function here takes one.
   `percept.diff(before, after)` that no predicate covers (a predicate selects the entity or names the fact; the change
   lies in the subtree of the operation's target through the `parent` chain; `facts.url` after `navigate`); `error =
   (len(failed) + unexpected) / (n_predicates + unexpected)`, 0.0 when both are 0, rounded to 4 places.
-- `channel_for(op, predicates, env, available)` names the reader of the fresh observation, after the table of 7.7.
+- `channel_for(op, predicates, env, available)` names the reader of the fresh observation, after the table of 7.7
+  as ruling R-12 reads it: `independent` only for a read-back by another operation or channel (another level, the
+  in-process file read, or a fresh look of a level that reads the place itself: a DOM, an accessibility tree, a
+  screen); `same_channel` when the fresh observation is the acting cli or api level's, which carries the act's own
+  answer (a command's output and exit status, a tool's answer). A predicate's `via` (a tool to re-read through) is
+  not called by the loop, so it never makes a channel independent.
+- `evidence(...)` (ruling R-12) says what one passed goal predicate rests on, a word of `vocab.EVIDENCE`, and
+  `claim(...)` keeps it with its subject; `reads(op, env)` says whether an operation only reads the place.
 """
 
 from __future__ import annotations
@@ -32,7 +39,7 @@ import stat
 
 from . import percept as pc
 from . import predicates as pr
-from .vocab import CHANNELS, VERDICTS
+from .vocab import CHANNELS, EVIDENCE, VERDICTS
 
 TOLERANCE = 1e-9
 READ_TEXT_MAX = 2 ** 20                     # a file larger than this is digested but not searched for text
@@ -343,14 +350,129 @@ def channel_for(op, predicates, env, available) -> Reader:
         return Reader("independent", "cli")
     if level == "cli" and kind in ("files", "terminal") and file_only:
         return Reader("independent", None, True)
-    if level == "api" and op.kind == "mcp_call" and "api" in available:
-        risks = (env.detail or {}).get("tool_risks") or {}
-        vias = [p.get("via") for p in preds]
-        if preds and all(v is not None and risks.get(v) == "observe" for v in vias):
-            return Reader("independent", "api")
+    if level in LOOKING_LEVELS and kind in LOOKING_KINDS and level in available:
+        return Reader("independent", level)          # a fresh look at the place is another operation than the act
     if level in available:
         return Reader("same_channel", level)
     return Reader("none", None)
+
+
+# ---- ruling R-12: what a passed goal predicate rests on ------------------------------------------------------------
+LOOKING_LEVELS = ("structure", "input", "vision")
+LOOKING_KINDS = ("web", "desktop", "mobile")
+READ_KINDS = ("read", "read_file", "list_dir", "mcp_list", "http_get", "locate", "focus", "pointer_move", "scroll")
+# the operations whose answer a later look of their level shows (the api levels' last call, the cli level's last
+# command and last file read): a predicate that passes only on that answer rests on that operation's word
+ANSWER_KINDS = {"api": ("mcp_call", "http_get", "http_post", "http_put", "http_patch", "http_delete"),
+                "cli": ("run", "read_file")}
+_ANSWER_FACTS = ("result", "tool", "exit_status")
+_ANSWER_ROLES = {"service": ("field", "status"), "terminal": ("stdout", "stderr", "status")}
+_VALUE_PREDICATES = ("value_equals", "text_contains", "field_equals", "file_contains")
+
+
+def reads(op, env) -> bool:
+    """True when `op` only reads the place: an operation kind that reads, or an MCP call of a tool the owner's grant
+    names `observe` (`tool_risks`). A command never counts as a read (what it does is the sandbox's, not a word)."""
+    if op.kind in READ_KINDS:
+        return True
+    if op.kind == "mcp_call":
+        risks = (env.detail or {}).get("tool_risks") or {}
+        return isinstance(risks, dict) and risks.get((op.args or {}).get("tool")) == "observe"
+    return False
+
+
+@dataclass(frozen=True)
+class _View:
+    """A percept's fresh parts only: what `evaluate` reads (entities, text, facts), the last operation's answer left
+    out."""
+    entities: tuple
+    text: tuple
+    facts: dict
+
+
+def without_answer(p: pc.Percept):
+    """`p` without the parts that carry the level's last operation's answer: in a `service` percept the call's result
+    (facts `result`, `tool`; `field` and `status` entities; every text block but the tools' descriptions), in a
+    `terminal` percept the command's output (`stdout`, `stderr`, `status`, `exit_status`, its text blocks), in a
+    `files` percept the last file read's text blocks. A web, desktop or phone percept is all a fresh look."""
+    if p is None or p.env_kind not in ("service", "terminal", "files"):
+        return p
+    roles = _ANSWER_ROLES.get(p.env_kind, ())
+    keep_text = ()
+    if p.env_kind == "service":
+        server = p.facts.get("server") or ""
+        tools = [e.name[len(server) + 1:] for e in p.entities if e.role == "tool" and e.name
+                 and e.name.startswith(server + ".")]
+        described = {pc.handle("service", f"tool:{name}#description") for name in tools}
+        keep_text = tuple(b for b in p.text if b.h in described)
+    return _View(tuple(e for e in p.entities if e.role not in roles), keep_text,
+                 {k: v for k, v in p.facts.items() if k not in _ANSWER_FACTS})
+
+
+def _text_of(value) -> str | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float, str)):
+        return _collapse(str(value)).casefold()
+    return None
+
+
+def composed(pred: dict, written: dict, objective: str) -> bool:
+    """True when what `pred` confirms is only text the model composed and an act wrote (`written`: {"paths": paths
+    written with such text, "texts": the literals}) and not the owner's own words (`objective`)."""
+    pred = pr.parse(pred, literal=True)
+    name = pred["p"]
+    said = _collapse(objective or "").casefold()
+    paths = {os.path.normpath(x) for x in written.get("paths") or ()}
+    if name in ("file_exists", "file_digest") and os.path.normpath(pred["path"]) in paths:
+        return True
+    if name not in _VALUE_PREDICATES:
+        return False
+    value = _text_of(pred.get("text", pred.get("value")))
+    if name == "file_contains" and os.path.normpath(pred["path"]) in paths:
+        return value is None or value not in said
+    if not value or value in said:
+        return False
+    return any(value in _collapse(t).casefold() for t in written.get("texts") or () if isinstance(t, str))
+
+
+def evidence(pred: dict, after: pc.Percept, *, files: dict | None = None, first: pc.Percept | None = None,
+             answer_read: bool = False, written: dict | None = None, objective: str = "") -> str:
+    """What a goal predicate that passed on `after` (with `files`) rests on (`vocab.EVIDENCE`): `acknowledged` when
+    it passes only on the level's last answer and that answer is a changing operation's (`answer_read` False);
+    `unchanged` when it already passed on the first look `first`; `composed` when it confirms only text the model
+    composed and an act wrote; else `read_back`."""
+    if evaluate(pred, None, without_answer(after), files=files) != "pass" and not answer_read:
+        return "acknowledged"
+    if first is not None and evaluate(pred, None, first) == "pass":
+        return "unchanged"
+    if composed(pred, written or {}, objective):
+        return "composed"
+    return "read_back"
+
+
+def subject(pred: dict) -> str:
+    """The thing a predicate is about, in its own words: a path, a selector's name or role, a JSON path, `page`."""
+    pred = pr.parse(pred, literal=True)
+    if "path" in pred:
+        return str(pred["path"])
+    target = pred.get("target")
+    if isinstance(target, dict):
+        return str(target.get("name") or target.get("name_contains") or target.get("role") or "the control")
+    if target == "page":
+        return "the page"
+    return pred["p"]
+
+
+def claim(pred: dict, evidence_word: str) -> dict:
+    """One line of what the final check read: the predicate's name, its subject, its expected value (when it has
+    one) and its evidence word."""
+    if evidence_word not in EVIDENCE:
+        raise ValueError("evidence is a vocab word")
+    parsed = pr.parse(pred, literal=True)
+    value = parsed.get("text", parsed.get("value", parsed.get("pattern")))
+    shown = str(value)[:80] if isinstance(value, (str, int, float)) and not isinstance(value, bool) else None
+    return {"p": parsed["p"], "subject": subject(parsed)[:80], "value": shown, "evidence": evidence_word}
 
 
 def read_files(root: str, paths) -> dict:
@@ -446,5 +568,6 @@ def _read_one(top: int, rel):
     return {"sha256": digest.hexdigest(), "text": text, "dir": False}
 
 
-__all__ = ["Reader", "TOLERANCE", "Verdict", "channel_for", "evaluate", "glob_match", "read_files", "select",
-           "verify", "weakest"]
+__all__ = ["ANSWER_KINDS", "READ_KINDS", "Reader", "TOLERANCE", "Verdict", "channel_for", "claim", "composed",
+           "evaluate", "evidence", "glob_match", "read_files", "reads", "select", "subject", "verify", "weakest",
+           "without_answer"]

@@ -24,6 +24,19 @@ sections 8.3-8.8, AMENDMENTS A4, A5, C3, D3, E2).
 - reflex (lane N9, `nervous/reflex.py`): between the plan and the tool loop an active skill that applies runs its
   steps through `attempt`, `execute` and `conclude` with no model call and no recovery ladder; a mismatch, refusal
   or failed check hands the task to the tool loop from where it is. Matching skills are also offered as tools.
+- verification honesty (ruling R-12): the final check (`check_goal`) gives each passed goal predicate its evidence
+  (`verify.evidence`: `read_back`, `composed`, `acknowledged`, `unchanged`) from what the loop knows: the first
+  look of a run that performed nothing yet, whose word each level's last answer is (`remember_answer`: a changing
+  operation's, or a reading one's made after a change), and the text the model composed that an act wrote. The
+  task is `verified` only when one of them is `read_back`; a passed goal with none ends `unverified` (task
+  `partial`) as "done, not independently checked", with the claims in the report and a `verify` decision event.
+- the organs' call sites (docs/nervous/ASSIMILATION.md): `conclude` reflects on each step
+  (`reflection.reflect`: what changed and the situation, in the history and in the step's tool answer), and the step
+  prompt (never the plan prompt, A5) carries the narratives of earlier tasks (`reflection.narratives`, bounded, as
+  untrusted data beside the worked examples); `attempt` asks the task's action cache (`actioncache.ActionCache`)
+  when the model named no target at the structure level, and the replayed target is grounded on the fresh percept
+  and decided by authority as any other (`conclude` confirms or stores it); an `input` operation at a vision point
+  must agree with the structure percept (`agreed`, `grounding.confirm`).
 - Presence: each phase runs inside `activity.track` with subsystem `nervous` and the existing words of SPEC 16.1.
 - Events (8.8): `stage` and `decision` per transition, `error` on a perform error; never `prediction`,
   `prediction_error` or `finding`.
@@ -58,6 +71,7 @@ from . import (authority, channels, config, environments, experience, hygiene, i
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
+from .organs import actioncache, grounding, reflection
 from .policy import DEFAULT as DEFAULT_POLICY
 
 PLAN_SYSTEM = (
@@ -87,6 +101,8 @@ PLAN_TRIES = 2
 HISTORY = 6
 SUMMARY_BUDGETS = (4200, 3200, 2200, 1400)       # model_summary sizes tried until the tool message fits
 TOOL_MESSAGE_ROOM = 5800                         # below inference.tools.MAX_RESULT_CHARS (6000): never cut
+NARRATIVE_ROOM = 1600                            # characters of earlier tasks' narratives in the step prompt
+NARRATIVE_LINES = 6
 LEASE_SECONDS = 600.0                            # orchestrator.LEASE_SECONDS
 REFUSALS_IN_A_ROW = 3
 ARGS_KEYS = ("path", "to", "tool", "server", "page", "url", "handle", "bytes", "family", "argv")
@@ -142,6 +158,8 @@ class Result:
     levels: list = field(default_factory=list)
     undo: list = field(default_factory=list)
     goal_passed: bool = False
+    checked: list = field(default_factory=list)     # R-12: what the final check read (verify.claim per passed goal)
+    unchecked: bool = False             # R-12: the goal passed, but on no read-back: done, not independently checked
     lost: bool = False                  # the lease went to another worker: nothing more is written
     paused: bool = False                # quiet: the task waits, still acting, for a later claim
     question: int | None = None
@@ -162,6 +180,7 @@ class _Pending:
     ladder: set
     exclude: set
     effect: Effect | None = None
+    replay: actioncache.Replay | None = None        # the action cache's entry this step replays
 
 
 def _canonical(value) -> str:
@@ -170,6 +189,18 @@ def _canonical(value) -> str:
 
 def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def bounded_narratives(found) -> list:
+    """The narratives for the step prompt: each story cut to NARRATIVE_LINES lines, and as many whole narratives as
+    fit in NARRATIVE_ROOM characters."""
+    out = []
+    for item in found:
+        item = dict(item, story=list(item.get("story") or [])[:NARRATIVE_LINES])
+        if len(_canonical(out + [item])) > NARRATIVE_ROOM:
+            break
+        out.append(item)
+    return out
 
 
 def secret_values(db) -> dict:
@@ -212,18 +243,36 @@ def place_name(grant) -> str:
     return value
 
 
-def choose_grant(db, task: dict, now: float):
-    """The live home grant the task acts under: the one intake named (`budget.grant`), else the one whose place the
-    objective names as a whole word, else the only live grant; None when none or several could be meant."""
-    live = [g for g in authority.load(db) if g.device == "home" and g.live(now)]
+def grant_for(db, task: dict, now: float):
+    """(the live grant the task acts under, None) or (None, the refusal word). At home, the default: the one intake
+    named (`budget.grant`), else the one whose place the objective names as a whole word, else the only live home
+    grant (`no_grant` otherwise). On an enrolled device: when the objective names the device's label as a whole
+    word, the one live grant of that device whose place the objective names, else that device's only live grant;
+    `device_not_granted` when the device is not enrolled or no single grant of it is meant."""
+    every = [g for g in authority.load(db) if g.live(now)]
     named = (task.get("budget") or {}).get("grant")
     if named is not None:
-        return next((g for g in live if g.id == named), None)
+        found = next((g for g in every if g.id == named), None)
+        return (found, None) if found is not None else (None, "no_grant")
     objective = task.get("objective") or ""
+    devices = [d for d in record.devices(db) if d["state"] != "revoked" and intent._whole_word(d["label"], objective)]
+    if devices:
+        if len(devices) != 1 or devices[0]["state"] != "enrolled":
+            return None, "device_not_granted"
+        live = [g for g in every if g.device == devices[0]["id"]]
+    else:
+        live = [g for g in every if g.device == "home"]
     said = [g for g in live if intent._whole_word(place_name(g), objective)]
     if len(said) == 1:
-        return said[0]
-    return live[0] if len(live) == 1 else None
+        return said[0], None
+    if not said and len(live) == 1:
+        return live[0], None
+    return None, "device_not_granted" if devices else "no_grant"
+
+
+def choose_grant(db, task: dict, now: float):
+    """The grant of `grant_for`, or None."""
+    return grant_for(db, task, now)[0]
 
 
 def provider_context(db_path, task_id: str, secrets: dict, clock, stop) -> dict:
@@ -330,9 +379,20 @@ class Loop:
         self.question: int | None = None
         self.asked = False                  # a question was asked for (opened, or over the limit)
         self.examples: list = []
-        self.reflex: str | None = None      # the skill whose steps run now (no recovery ladder while it does)
+        self.narratives: list = []          # whole earlier tasks told in lines (reflection.narratives), step prompt only
+        self.seen: dict[str, pc.Percept] = {}           # level -> its latest percept (grounding agreement)
+        self.cache = actioncache.ActionCache()          # this task's verified actions, found again without inference
+        self.reflex: str | None = None     # the skill whose steps run now (no recovery ladder while it does)
         self.skill_id: str | None = None    # the skill this task's episode names
         self.tried: set = set()             # the skills run in this task (never offered again)
+        # ruling R-12: the first look of a run that performed nothing yet (a goal that held there proves nothing),
+        # per level whether its last answer came from a changing or a reading operation, what the model composed
+        # and an act wrote, and the final check's claims
+        self.first: pc.Percept | None = None
+        self.answers: dict[str, str] = {}               # level -> "change" | "read" | "act" (a read with no change)
+        self.changed = False
+        self.written: dict = {"paths": set(), "texts": []}
+        self.claims: list[dict] = []
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -467,6 +527,7 @@ class Loop:
             except Exception:              # a session that died, a server that went away
                 raise Stop("environment_lost") from None
         self.percept, self.level = p, level
+        self.seen[level] = p
         return p
 
     def signature(self, p: pc.Percept) -> list:
@@ -532,6 +593,8 @@ class Loop:
                     self.open_episode(b.build(env_class=environments.class_of(b), at=self.now()))
                 return decision.reason
         p = self.perceive()
+        if self.n == 0:
+            self.first = p
         self.event("stage", {"phase": "perceive", "digest": p.digest, "entities": len(p.entities),
                              "ms": p.cost["ms"]})
         if self.episode_id is None:
@@ -647,8 +710,9 @@ class Loop:
                    "intentions": [{"i": it.i, "verb": it.verb, "object": it.object, "parameters": it.parameters}
                                   for it in self.intentions.values()],
                    "goal": self.plan["goal"], "percept": self.summary_for_model(self.percept, SUMMARY_BUDGETS[0]),
-                   "history": self.history[-HISTORY:], "examples": self.examples}
+                   "history": self.history[-HISTORY:], "examples": self.examples, "narratives": self.narratives}
         content["history"] = [{k: h.get(k) for k in ("i", "how", "target", "verdict", "failed")}
+                              | {k: h[k] for k in ("changed", "situation") if k in h}
                               for h in self.history[-HISTORY:]]
         body = hygiene.untrusted(content)
         return [{"role": "system", "content": STEP_SYSTEM}, {"role": "user", "content": _canonical(body)}]
@@ -705,11 +769,12 @@ class Loop:
     def outstanding(self) -> bool:
         return any(s["status"] == "failed" for s in self.status.values())
 
-    def fit(self, make) -> dict:
-        """The largest model summary whose tool message stays under TOOL_MESSAGE_ROOM characters (C3)."""
+    def fit(self, make, *, reserve: int = 0) -> dict:
+        """The largest model summary whose tool message stays under TOOL_MESSAGE_ROOM characters (C3); `reserve`:
+        the characters of what the message carries beside it (a step's verdict, what changed, its recovery)."""
         for budget in SUMMARY_BUDGETS:
             value = make(budget)
-            if len(json.dumps(value, default=str)) + 600 <= TOOL_MESSAGE_ROOM:
+            if len(json.dumps(value, default=str)) + 600 + reserve <= TOOL_MESSAGE_ROOM:
                 return value
         return make(SUMMARY_BUDGETS[-1])
 
@@ -776,7 +841,7 @@ class Loop:
         """Route, ground, decide, predict and commit one operation (the `before` of an `act`). Returns the
         prediction, or `{"refused": word}`; sets `self.pending` when the operation may run."""
         tried = set(exclude)
-        op = choice = None
+        op = choice = hit = outside = None
         with self.track("planning", "choose how to act"):
             while op is None:
                 choice = self.route(it, tried)
@@ -784,6 +849,8 @@ class Loop:
                     if "vision" in self.s.skipped:        # B2: the fallback that was not there, and why
                         self.event("decision", {"phase": "decide", "level": "vision",
                                                 "skipped": self.s.skipped["vision"]})
+                    if outside is not None:
+                        return self.refused_place(it, how, *outside)
                     return {"refused": "no single control matches at any available level"}
                 level, device = choice[0], choice[1]
                 tried.add((level, device))
@@ -798,16 +865,28 @@ class Loop:
                 grounded_value = self.provider_value(level, it, value, p)
                 if grounded_value is False:
                     continue
-                op = self.s.providers[level].ground(it, how, target, grounded_value, p)
+                # the action cache: an action verified earlier in this task is found again without inference when
+                # the model named no target; the provider grounds it on the fresh percept and authority decides it
+                hit = self.cache.replay(actioncache.origin(p), it, how, p) \
+                    if target is None and level == "structure" else None
+                op = self.s.providers[level].ground(it, how, hit.handle if hit else target, grounded_value, p)
+                if op is None and hit is not None:      # the cached target no longer grounds: forget it, as a miss
+                    self.cache.confirm(hit.key, "fail")
+                    hit = None
+                    op = self.s.providers[level].ground(it, how, target, grounded_value, p)
+                if op is None:              # D1: a level that refused the place itself says why
+                    outside = getattr(self.s.providers[level], "last_refusal", None) or outside
                 if op is not None and op.kind == "locate":
                     op = self.located(op, it, value)
+                if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
+                    op = self.agreed(op)
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
         p = self.percept
         n = self.n + 1
         self.event("decision", {"phase": "decide", "step": n, "level": level, "device": device, "theta": theta,
-                                "explored": explored})
+                                "explored": explored} | ({"cache": hit.word} if hit is not None else {}))
         preds = []
         for item in list(op.predicates) + list(expect) + list(it.expect):
             if pr.dumps(item) not in {pr.dumps(x) for x in preds} and len(preds) < pr.MAX_STEP:
@@ -843,7 +922,7 @@ class Loop:
             self.event("stage", {"phase": "predict", "step": n, "predicates": len(preds)})
         self.pending = _Pending(n, op, self.s.providers[op.level], it, {"how": how, "target": target, "value": value,
                                                                         "expect": expect}, preds, p, decision.risk,
-                                decision.grant_id, ladder, tried)
+                                decision.grant_id, ladder, tried, replay=hit)
         self.activity, self.secondary, self.purpose = "executing", ("tool_execution",), f"{op.kind} at {op.level}"
         return {"step": n, "level": op.level, "predicates": len(preds)}
 
@@ -872,6 +951,39 @@ class Loop:
             reason = facts.get("reason") or f"the vision model found no point ({facts.get('status') or effect.error})"
         self.event("decision", {"phase": "decide", "level": "vision", "skipped": reason})
         return None
+
+    def agreed(self, op: Operation) -> Operation | None:
+        """Grounding by agreement (organs/grounding.py) of an `input` operation at a located point, against the
+        latest structure percept of the place: `agreed` acts on the one element both name; `vision_only` (the point is
+        on a drawing surface, or there is no structure to ask) acts only at risk `observe` or `reversible`, so a
+        lasting change never rests on a point the structure cannot confirm; `disagreed` is a refusal at this level
+        (None: the routing goes on, with the reason in an event)."""
+        structure = self.seen.get("structure")
+        if structure is None:
+            found, word = replace(op, args=dict(op.args, agreement="vision_only")), "vision_only"
+        else:
+            found, word = grounding.confirm(op, structure)
+        reason = None
+        if word == "disagreed":
+            reason = "the point the vision model found is not on the one control the structure level names"
+        elif word == "vision_only" and authority.rank(authority.classify(found, self.env)) > authority.rank(
+                "reversible"):
+            reason = "only the vision model sees this control; a lasting change needs the structure level to agree"
+        self.event("decision", {"phase": "decide", "level": "input", "agreement": word}
+                   | ({"refused": reason} if reason else {}))
+        return None if reason else found
+
+    def refused_place(self, it, how: str, place: str, why: str) -> dict:
+        """D1: no level would act because a level refused the place the intention names (a path that leaves the
+        granted folder, or a git folder): the plain reason in the event and the model's answer, a refusal as any
+        other, and the task's one question (reason `out_of_scope`); nothing was performed."""
+        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "out_of_scope", "why": why})
+        self.history.append({"i": it.i, "how": how, "target": None, "verdict": "refused", "failed": []})
+        self.refusals += 1
+        if self.refusals >= REFUSALS_IN_A_ROW:
+            self.word = "refused_repeatedly"
+        self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
+        return {"refused": why}
 
     def refused(self, n: int, it, op, reason: str) -> dict:
         self.event("decision", {"phase": "decide", "step": n, "refused": reason})
@@ -922,10 +1034,25 @@ class Loop:
             self.levels_used.add(op.level)
             if effect.undo:
                 self.undo.append(self.redact(effect.undo))
+            self.remember_answer(op, env)
         self.event("stage", {"phase": "act", "step": pending.n, "op": op.kind, "risk": pending.risk,
                              "ms": effect.ms})
         if effect.result == "error":
             self.event("error", {"phase": "act", "step": pending.n, "error": effect.error})
+
+    def remember_answer(self, op: Operation, env) -> None:
+        """R-12: whose word the level's next look carries (a changing operation's, or a reading one's made after it),
+        and the text the model composed that a changing operation wrote."""
+        reading = verify.reads(op, env)
+        if not reading:
+            self.answers[op.level], self.changed = "change", True
+            if op.value_source == "text" and isinstance(op.value_ref, str):
+                self.written["texts"].append(op.value_ref)
+                if op.kind == "write_file" and isinstance(op.args.get("path"), str):
+                    self.written["paths"].add(op.args["path"])
+        elif op.kind in verify.ANSWER_KINDS.get(op.level, ()):
+            # a read's answer is a read-back only of a change made before it; with none, the read is the act itself
+            self.answers[op.level] = "read" if self.changed else "act"
 
     def recheck(self, pending: _Pending):
         """(environment, None) to perform with, or (None, refusal word): right before `perform` the decision is made
@@ -955,7 +1082,7 @@ class Loop:
         """(reader, fresh percept, files) of SPEC 7.7's table."""
         reader = verify.channel_for(pending.op, pending.predicates, self.env, list(self.s.providers))
         files = None
-        if reader.local_files:
+        if reader.local_files and self.env.device == "home":     # a device's folder is read there, by a fresh look
             paths = [p["path"] for p in pending.predicates if p["p"] in pr.FILE_PREDICATES]
             files = verify.read_files(self.env.root, paths)
         level = reader.level or (pending.op.level if pending.op.level in self.s.providers else None)
@@ -981,6 +1108,12 @@ class Loop:
                 verdict = verify.Verdict("fail", (), 0, 1.0, reader.channel)
             else:
                 verdict = verify.Verdict("unknown", (), 0, 0.0, "none" if after is None else reader.channel)
+        note = reflection.reflect(pending.before, after, verdict.verdict, effect.result, verdict.unexpected)
+        if pending.replay is not None:          # a cached action is never replayed past a failure
+            self.cache.confirm(pending.replay.key, verdict.verdict)
+        if verdict.verdict == "pass" and op.level == "structure":
+            self.cache.store(actioncache.origin(pending.before), pending.intention, op.how, op.target,
+                             pending.before, pending.predicates)
         failing = verdict.verdict == "fail"
         rung = self.choose_rung(pending, after) if failing and self.reflex is None else None
         names = [pending.predicates[i]["p"] for i in verdict.failed if i < len(pending.predicates)]
@@ -1012,7 +1145,8 @@ class Loop:
         self.history.append({"i": pending.intention.i, "how": op.how, "target": op.target,
                              "verdict": verdict.verdict, "failed": names,
                              "role": (pending.before.entity(op.target).role
-                                      if op.target and pending.before.entity(op.target) else None)})
+                                      if op.target and pending.before.entity(op.target) else None),
+                             "changed": note["facts"][:3], "situation": note["situation"]})
         if verdict.verdict == "pass":
             self.status[pending.intention.i] = {"status": "verified"}
             self.channels.append(verdict.channel)
@@ -1020,11 +1154,12 @@ class Loop:
             self.status[pending.intention.i] = {"status": "failed", "failed": names}
             self.failed_keys.add(self.failure_key(op))
         out = {"step": pending.n, "result": effect.result, "verdict": verdict.verdict, "failed": names,
-               "unexpected": verdict.unexpected}
+               "unexpected": verdict.unexpected, "changed": note["facts"][:3], "situation": note["situation"]}
         if rung is not None:
             out["recovery"] = self.recover(pending, rung)
         if self.percept is not None:
-            out["percept"] = self.fit(lambda b: self.summary_for_model(self.percept, b))
+            rest = len(json.dumps(out, default=str))
+            out["percept"] = self.fit(lambda b: self.summary_for_model(self.percept, b), reserve=rest)
         return out
 
     def failure_key(self, op: Operation) -> tuple:
@@ -1110,23 +1245,36 @@ class Loop:
             self.goal, self.goal_channel = verify.Verdict("unknown", (), 0, 0.0, "none"), "none"
             return self.goal
         p = self.perceive()
-        names = [g["p"] for g in goal]
-        files = None
-        channel = "same_channel"
-        if self.env.kind in environments.ROOTED and all(n in pr.FILE_PREDICATES for n in names):
-            files = verify.read_files(self.env.root, [g["path"] for g in goal])
-            channel = "independent"
+        files = self.goal_files(goal)
         with self.track("verifying", "check the goal"):
-            self.goal = verify.verify((), goal, None, p, channel=channel, files=files)
-        self.goal_channel = channel
+            verdict = verify.verify((), goal, None, p, channel="same_channel", files=files)
+        # R-12: what each passed goal predicate rests on; the goal is independently checked only through a read-back
+        answer_read = self.answers.get(self.level) == "read"
+        self.claims = [verify.claim(g, verify.evidence(g, p, files=files, first=self.first, answer_read=answer_read,
+                                                       written=self.written, objective=self.objective))
+                       for g in goal if verify.evaluate(g, None, p, files=files) == "pass"]
+        channel = "independent" if self.independent() else "same_channel"
+        self.goal, self.goal_channel = replace(verdict, channel=channel), channel
+        self.event("decision", {"phase": "verify", "goal": verdict.verdict, "channel": channel,
+                                "evidence": [c["evidence"] for c in self.claims], "claims": self.claims})
         return self.goal
+
+    def goal_files(self, goal) -> dict | None:
+        """The in-process read of the goal's file paths (verify.read_files), in a folder of this machine only."""
+        paths = [g["path"] for g in goal if g["p"] in pr.FILE_PREDICATES]
+        if not paths or self.env.kind not in environments.ROOTED or self.env.device != "home" or not self.env.root:
+            return None
+        return verify.read_files(self.env.root, paths)
+
+    def independent(self) -> bool:
+        """R-12: at least one passed goal predicate was read back by another operation, and not only as the text the
+        model composed and wrote."""
+        return any(c["evidence"] == "read_back" for c in self.claims)
 
     def goal_passed(self) -> bool:
         if self.plan is None or not self.plan["goal"] or self.percept is None:
             return False
-        files = None
-        if self.env.kind in environments.ROOTED:
-            files = verify.read_files(self.env.root, [g["path"] for g in self.plan["goal"] if "path" in g])
+        files = self.goal_files(self.plan["goal"])
         return any(verify.evaluate(g, None, self.percept, files=files) == "pass" for g in self.plan["goal"])
 
     # -- the run --
@@ -1186,7 +1334,8 @@ class Loop:
             return self.ended("no_plan")
         self.examples = experience.examples(self.db, None, self.percept.env_class, environment=self.env.kind,
                                             verbs=self.verbs())
-        self.skill_id = checkpoint.get("skill") if resume else None
+        self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2))
+        self.skill_id =checkpoint.get("skill") if resume else None
         if self.skill_id is None:                     # a resumed task never runs a reflex again
             word = reflex.attempt(self)
             if word is not None:
@@ -1225,7 +1374,12 @@ class Loop:
             result.paused = True
             return result
         reason = word
-        if word == "goal_verified":
+        result.checked = [dict(c, subject=self.redact(c["subject"]), value=self.redact(c["value"]))
+                          for c in self.claims]
+        if word == "goal_verified" and not self.independent():
+            # R-12: every passed goal predicate is the act's own answer, its own written text, or held before
+            outcome, reason, result.unchecked = "unverified", None, True
+        elif word == "goal_verified":
             outcome, reason = "verified", None
         elif word == "goal_unknown":
             outcome, reason = "unverified", None
@@ -1244,6 +1398,8 @@ class Loop:
         if outcome == "verified":
             channel = verify.weakest(self.channels + [self.goal_channel]) if self.goal_channel != "none" \
                 else verify.weakest(self.channels)
+        elif result.unchecked:
+            channel = "same_channel"
         elif outcome in ("unverified", "exhausted") and self.channels:
             channel = verify.weakest(self.channels)
         result.outcome, result.reason, result.channel = outcome, reason, channel
@@ -1308,6 +1464,6 @@ def gateway_for(db, db_path, task_id: str):
 
 __all__ = ["BUDGET_WORDS", "FAILED_WORDS", "HISTORY", "INTERRUPTED", "LEASE_SECONDS", "Loop", "PLAN_PURPOSE",
            "PLAN_SCHEMA", "PLAN_SYSTEM", "PLAN_TOKENS", "QUESTION", "QUESTION_REASONS", "Result", "STEP_PURPOSE",
-           "STEP_SYSTEM", "STEP_TOKENS", "Setup", "Stop", "choose_grant", "digest", "gateway_for",
+           "STEP_SYSTEM", "STEP_TOKENS", "Setup", "Stop", "choose_grant", "grant_for", "digest", "gateway_for",
            "perceive_operation", "place_name", "provider_context", "providers_for", "question", "secret_values",
            "close"]

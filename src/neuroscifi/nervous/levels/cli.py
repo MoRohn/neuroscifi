@@ -394,6 +394,7 @@ class CliProvider:
         self._kinds: dict[str, str] = {}
         self._trash: dict[str, object] = {}       # env id -> the grant's `trash` (0: removals there are for good)
         self._last: dict[str, dict] = {}          # env id -> {"stdout", "stderr", "status"} or {"read": (rel, text)}
+        self.last_refusal: tuple | None = None    # (the path, why) when the last ground refused the place itself
 
     # -- helpers --
     def _secrets(self) -> tuple:
@@ -489,6 +490,7 @@ class CliProvider:
         return value if isinstance(value, str) and value else None
 
     def ground(self, intention, how, target, value, percept):
+        self.last_refusal = None
         root = self._roots.get(percept.env_id)
         kind_of_env = self._kinds.get(percept.env_id)
         if root is None or how not in HOW_KIND:
@@ -509,7 +511,8 @@ class CliProvider:
             return None
         try:
             rel = _contained(root, rel)
-        except Refused:
+        except Refused as refused:
+            self.last_refusal = (rel, str(refused))
             return None
         full = os.path.join(root, rel)
         handle = next((e.h for e in percept.entities if e.name == rel and e.role in ("file", "folder")), None)
@@ -538,7 +541,8 @@ class CliProvider:
                 return None
             try:
                 to = _contained(root, to)
-            except Refused:
+            except Refused as refused:
+                self.last_refusal = (to, str(refused))
                 return None
             args["to"] = to
             targets += (Target("path", os.path.join(root, to)),)

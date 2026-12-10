@@ -202,7 +202,7 @@ GRANT_KINDS = {"web": "web", "desktop": "desktop", "mobile": "mobile"}     # env
 
 def grant_argv(spec: dict) -> list[str]:
     """The `nsf nervous grant` command (without --db) that writes an adapter's grant spec: environment, scope_value,
-    risk_max, and optionally origins, note, loopback, live_session."""
+    risk_max, and optionally origins, note, loopback, live_session, cua and cua_secret (a Cua computer)."""
     argv = ["nervous", "grant", GRANT_KINDS[spec["environment"]], spec["scope_value"], "--up-to", spec["risk_max"]]
     if spec["risk_max"] == "irreversible":
         argv.append("--yes-irreversible")
@@ -214,6 +214,10 @@ def grant_argv(spec: dict) -> list[str]:
         argv.append("--loopback")
     if spec.get("live_session"):
         argv += ["--live-session", "--yes-live-session"]
+    if spec.get("cua"):
+        argv += ["--cua", spec["cua"]]
+    if spec.get("cua_secret"):
+        argv += ["--cua-secret", spec["cua_secret"]]
     return argv
 
 

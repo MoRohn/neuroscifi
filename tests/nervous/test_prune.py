@@ -21,11 +21,11 @@ def test_prune_removes_old_usage_and_orphan_references(tmp_path):
         db.execute("INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES('episode', ?, 'event', '5')",
                    ("ne_" + "c" * 32,))
     before = store.state_version(db)
-    assert record.prune(db, now) == {"usage": 2, "refs": 1}
+    assert record.prune(db, now) == {"usage": 2, "refs": 1, "requests": 0, "nonces": 0}     # N17: prune_mesh joined
     kept = {d for (d,) in db.execute("SELECT day FROM nervous_usage")}
     assert kept == {record.day_of(now - d * DAY) for d in (31, 30, 0)}
     assert store.state_version(db) == before
-    assert record.prune(db, now, config.NervousConfig()) == {"usage": 0, "refs": 0}
+    assert record.prune(db, now, config.NervousConfig()) == {"usage": 0, "refs": 0, "requests": 0, "nonces": 0}
     with pytest.raises(ValidationError):
         record.prune(db, now, {"episodes_max": 1})
     with pytest.raises(ValidationError):
