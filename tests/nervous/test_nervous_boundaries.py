@@ -18,7 +18,11 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          "instance/checkpoints.py": {"record", "config"}, "setup_cli.py": {"grants", "config"},
          "instance/governance.py": {"record", "sidecar"},                     # N6: the forget (AMENDMENTS E2)
          # N15: the benchmark driver (evaluator code): runner.run with the evaluator's Policy, the episode read back
-         "acceptance/nervous/bench/common.py": {"runner", "policy", "record"}}
+         "acceptance/nervous/bench/common.py": {"runner", "policy", "record"},
+         # N12: the evaluator's arms (the Policy values, the examples switch, the pass between blocks) and its run
+         # harness (the runner with the arm's Policy, the episode read back, F3's propose and trials)
+         "acceptance/nervous/arms.py": {"policy", "experience", "consolidate", "skills", "trials"},
+         "acceptance/nervous/run.py": {"environments", "record", "runner", "skills", "trials"}}
 GRANT_WRITER_IMPORTERS = {"nervous/cli.py", "setup_cli.py"}
 SETTINGS_WRITERS = {"write_row": {"nervous/cli.py", "setup_cli.py"}, "write_regulated": {"nervous/regulation.py"}}
 

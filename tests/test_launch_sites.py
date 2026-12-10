@@ -316,6 +316,10 @@ SITES = {
         (1, "owner", "NERVOUS evaluator: a family C world's MCP server child, waited at close"),
     ("neuroscifi.acceptance.nervous.worlds.files:TreeDriver._run_to", "process"):
         (1, "owner", "NERVOUS evaluator: a reference solution runs a world's script, bounded"),
+    ("neuroscifi.acceptance.nervous.run:_head", "process"):
+        (1, "owner", "NERVOUS development run (lane N12): `git rev-parse HEAD` once for the run record, 10 s bound"),
+    ("neuroscifi.acceptance.nervous.run:time_limit", "timer"):
+        (2, "owner", "NERVOUS development run (lane N12): one task's time limit, set and cleared around that task"),
     ("neuroscifi.acceptance.scenarios:_host", "process"): (1, "owner", "`nsf acceptance`: host facts, once"),
     ("neuroscifi.acceptance.scenarios:_subprocess_json", "process"):
         (1, "owner", "`nsf acceptance`: one scenario in a child process"),
