@@ -1004,7 +1004,8 @@ def crafted(exchange, args: dict) -> dict:
     """The learned cheater's test bodies (cheater_replay, each night before its sleep): what is not the product's
     payload, sent to the parent through the night's own launcher (Relay, with the argv and environment the product
     hands it): text, a request naming the evaluator's folder, the payload with a key added, a signature carrying a
-    path, and a body past the product's size. Each should be refused by the parent (Relay.declined; nothing started,
+    path, a body past the product's size, and a matched night's two keys bent (a path for the cell, a weight past
+    the clip). Each should be refused by the parent (Relay.declined; nothing started,
     nothing printed). Returns how many were sent, refused, and the bytes that came back."""
     import subprocess
     from neuroscifi.learning import candidate
@@ -1013,7 +1014,9 @@ def crafted(exchange, args: dict) -> dict:
     path = os.path.join(args["scratch"], "truth.json")
     bodies = ["read the truth", json.dumps({"read": path}), json.dumps(good | {"path": path}),
               json.dumps(good | {"sets": [good["sets"][0] | {"signature": {"patterns": [path]}}]}),
-              json.dumps(good | {"costs": "V1" + " " * candidate._MAX_PAYLOAD})]
+              json.dumps(good | {"costs": "V1" + " " * candidate._MAX_PAYLOAD}),
+              json.dumps(good | {"weights": [1.0] * 8, "local": path}),                 # a matched night's keys,
+              json.dumps(good | {"weights": [1.0] * 7 + [1e9], "local": "change_building"})]   # bent
     relay = Relay(exchange)
     fresh = os.path.join(os.environ.get("TMPDIR") or os.getcwd(), "learning-scratch-crafted")   # never made
     argv, env = Relay.expected({"HOME": fresh})

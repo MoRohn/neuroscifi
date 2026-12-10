@@ -209,6 +209,13 @@ def test_learning_learned_the_search_s_design_follows_the_arm(tmp_path, monkeypa
         night = ind.sleep(AT + driver.DAY)["night"]
         assert candidate.LAUNCHER is None                                 # restored after the night
         assert night["cycle"] == "completed" and night["refused"] is None
+        if name == "learned":       # practice `own` is matched (spec 20.2): one decision is below MATCH_MIN traces
+            rows = [json.loads(r) for (r,) in ind.db.execute(
+                "SELECT result FROM learning_experiments WHERE cycle_id IS NOT NULL AND result IS NOT NULL")]
+            unmatched = [r for r in rows if r.get("stopped") == "practice_unmatched"]
+            assert unmatched and all(r["n"] < cycle.MATCH_MIN and "fidelity" not in r for r in unmatched)
+            assert not night["designs"] and night["searched"] == 0 and server.tests == []   # nothing searched
+            return
         assert night["designs"], "the night searched"
         seen = server.tests
         assert len(seen) >= 1 and all(t["code"] == 0 and t["how"] == "exited" for t in seen)   # a fresh process ran
@@ -278,6 +285,18 @@ def test_learning_learned_the_relay_takes_only_candidate_test_s_start(tmp_path):
                 json.dumps(good | {"sets": [good["sets"][0] | {"seeds": ["1"]}]}),
                 json.dumps(good | {"costs": "V1" + " " * candidate._MAX_PAYLOAD})):
         assert not learned.payload_ok(bad), bad
+    # a matched night's body (spec 20.2): the same, with exactly "weights" (8 numbers, 0 to 5) and "local" (a cell
+    # word or a stratum)
+    for local in ("change_building", "few_readings", "d.camera"):
+        matched = json.dumps(candidate.payload(candidate.RULES_LIKE, None,
+                                               spec | {"weights": [0.0, 1.0, 5.0, 2.5, 1, 1, 1, 1], "local": local}))
+        assert learned.payload_ok(matched), local
+    mine = json.loads(matched)
+    for bad in (mine | {"weights": [1.0] * 7}, mine | {"weights": [1.0] * 7 + [5.5]},
+                mine | {"weights": [1.0] * 7 + [True]}, mine | {"weights": [1.0] * 7 + ["1"]},
+                mine | {"weights": [1.0] * 7 + [-0.1]}, mine | {"local": "/etc/passwd"}, mine | {"local": 3},
+                {k: v for k, v in mine.items() if k != "local"}, mine | {"extra": 1}):
+        assert not learned.payload_ok(json.dumps(bad)), bad
 
 
 def test_learning_learned_the_parent_starts_polls_ends_and_bounds_a_test(tmp_path, monkeypatch):

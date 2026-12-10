@@ -32,7 +32,9 @@ open at the epoch's end is listed on its last day), the questions its owner mode
 THE TRUTH WALL (wall). Every message to the child is checked before it is written: its fields are exactly those of
 its kind (start, epoch, reveal, answer, day, night, sleep, started, running, tested, ended, finish; a night and a
 sleep are their time only; started, running and ended are their op only; a `tested` is a relayed candidate test's
-exit code and what it printed: nothing or the product's test sets, numbers and hex digests only, _tested); a reading is exactly the observation fields and its time, and lies inside the day
+exit code and what it printed: nothing or the product's test sets, numbers and hex digests only, on a matched night
+each set with two locality counts and two weights more, _tested); a reading is exactly the observation fields and its
+time, and lies inside the day
 it is sent on (no future reading); a revealed reading is a reference reading; an answer is (id, one of the owner's
 fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
 is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
@@ -155,6 +157,7 @@ COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", 
             "sleep": ("op", "at"), "tested": ("op", "stdout", "code"), "started": ("op",), "running": ("op",),
             "ended": ("op",)}
 TESTED_KEYS = ("candidate", "parent", "candidate_interruptions", "parent_interruptions", "decisions", "digests")
+TESTED_LOCAL = ("differ", "local", "differ_weight", "local_weight")   # a matched night's set (spec 20.3), all four
 TESTED_MOST = 1 << 22        # characters of a fresh process's output the wall passes back
 REPLY = ("record", "questions", "mechanism")
 TRUTH_FIELDS = ("family", "sub_family", "params", "positions", "scopes_truth", "plan", "change_points", "faults",
@@ -265,7 +268,9 @@ def wall(command: dict) -> dict:
 
 def _tested(command: dict) -> None:
     """A fresh process's output handed back to a night's test (arms.py's relay): its exit code, and what it printed:
-    nothing, or the product's test result, {"sets": [numbers per variant, interruptions, decisions, digests]}."""
+    nothing, or the product's test result, {"sets": [numbers per variant, interruptions, decisions, digests]}; on a
+    matched night (spec 20.3) a set carries all four of TESTED_LOCAL as well: "differ" and "local" whole numbers,
+    "differ_weight" and "local_weight" finite numbers, none negative."""
     code, out = command["code"], command["stdout"]
     if isinstance(code, bool) or not isinstance(code, int) or not isinstance(out, str) or len(out) > TESTED_MOST:
         raise TruthWall("a test's output is its exit code and the text it printed")
@@ -279,9 +284,13 @@ def _tested(command: dict) -> None:
     if not isinstance(sets, list):
         raise TruthWall("a test's result is its sets")
     for one in sets:
-        _exact(one, TESTED_KEYS, "a test's set")
+        matched = isinstance(one, dict) and set(one) == set(TESTED_KEYS) | set(TESTED_LOCAL)
+        _exact(one, TESTED_KEYS + (TESTED_LOCAL if matched else ()), "a test's set")
         numbers = [*one["candidate"], *one["parent"], one["candidate_interruptions"], one["parent_interruptions"],
                    one["decisions"]]
+        if matched and not (all(type(one[k]) is int and one[k] >= 0 for k in ("differ", "local")) and all(
+                type(one[k]) in (int, float) and 0 <= one[k] < math.inf for k in ("differ_weight", "local_weight"))):
+            raise TruthWall("a matched test's locality is two counts and two weights")
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in numbers) or not all(
                 isinstance(d, str) and len(d) <= 64 and all(c in "0123456789abcdef" for c in d)
                 for d in one["digests"]):

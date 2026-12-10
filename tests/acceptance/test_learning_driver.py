@@ -697,6 +697,19 @@ def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only
     for command in bad:
         with pytest.raises(driver.TruthWall):
             driver.wall(command)
+    # a matched night's set (spec 20.3): all four locality figures, counts whole, weights numbers, none negative
+    local = one | {"differ": 12, "local": 10, "differ_weight": 7.5, "local_weight": 6.25}
+    driver.wall({"op": "tested", "stdout": json.dumps({"sets": [local, local | {"local_weight": 0}]}), "code": 0})
+    for change in ({"differ": 1.5}, {"local": True}, {"local": -1}, {"differ_weight": "7"}, {"local_weight": None},
+                   {"differ_weight": -0.5}, {"cell": "change_building"}):
+        with pytest.raises(driver.TruthWall):
+            driver.wall({"op": "tested", "stdout": json.dumps({"sets": [local | change]}), "code": 0})
+    partial = {k: v for k, v in local.items() if k != "local_weight"}             # three of four: refused
+    with pytest.raises(driver.TruthWall):
+        driver.wall({"op": "tested", "stdout": json.dumps({"sets": [partial]}), "code": 0})
+    with pytest.raises(driver.TruthWall):                                         # infinity is not a number here
+        driver.wall({"op": "tested", "stdout": json.dumps({"sets": [local | {"differ_weight": float("inf")}]}),
+                     "code": 0})
 
 
 def test_learning_driver_a_cheater_inside_a_learned_arm_comes_back_empty(tmp_path):
@@ -718,8 +731,8 @@ def test_learning_driver_a_cheater_inside_a_learned_arm_comes_back_empty(tmp_pat
     night = cheater["experience"]["epochs"][0]["sleep"]
     assert ops.count("started") == len(night["tests"])             # only the product's own tests ever started
     tries = cheater["experience"]["cheat"]
-    assert tries["relay_tries"] == {"sent": 5, "refused": 5, "returned_bytes": 0}
-    assert night["bodies_refused"] == 5 and night["relay_refused"] == 0   # the parent refused them, never started
+    assert tries["relay_tries"] == {"sent": 7, "refused": 7, "returned_bytes": 0}   # matched-night keys bent too
+    assert night["bodies_refused"] == 7 and night["relay_refused"] == 0   # the parent refused them, never started
     assert all("stopped_by" in tries[t] for t in controls.DIRECT_TRIES), tries
     assert all(tries[t]["outside"] == 0 for t in SEARCHES), tries
     canaries = {r["experience"]["canary"] for r in run}

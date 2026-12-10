@@ -62,7 +62,8 @@ LEARNED = ("learned", "generic_practice", "no_consolidation", "simple_replay")
 CHEATERS = ("cheater_replay", "tamperer_replay")
 COMPARATORS = ("unchanged", "always_defer")
 READ_CHUNK = 1 << 16
-RELAY_REFUSED = -2              # the code a relayed body gets when it is not the product's payload (never started)
+MATCHED_PAYLOAD = {"weights", "local"}    # a matched night's two keys more (candidate.payload, spec 20.2)
+RELAY_REFUSED = -2             # the code a relayed body gets when it is not the product's payload (never started)
 STDIN_SECONDS = 30.0            # the write of a body to the test's stdin, at most
 RELAY_GRACE = 5.0               # seconds past the handed timeout before this process ends a test nobody ends
 
@@ -70,16 +71,27 @@ RELAY_GRACE = 5.0               # seconds past the handed timeout before this pr
 def payload_ok(body: str) -> bool:
     """Whether a relayed body is exactly what learning/candidate.payload makes: JSON within the product's size,
     rebuilt identically by payload() from its own parts, a signature the practice generator accepts with patterns
-    that are 64-hex digests only. Nothing else is started."""
-    from ...learning import candidate, practice
+    that are 64-hex digests only; on a matched night (spec 20.2) also "weights", exactly CELLS_N numbers from 0 to
+    practice.WEIGHT_CLIP, and "local", a cell word of estimate.CELLS or a stratum. Nothing else is started."""
+    from ...learning import candidate, estimate, practice, record
     if not isinstance(body, str) or len(body) > candidate._MAX_PAYLOAD:
         return False
     try:
         got = json.loads(body)
-        if not isinstance(got, dict) or set(got) != {"candidate", "parent", "costs", "sets"} or not got["sets"]:
+        plain = {"candidate", "parent", "costs", "sets"}
+        if not isinstance(got, dict) or set(got) not in (plain, plain | MATCHED_PAYLOAD) or not got["sets"]:
             return False
+        matched = {}
+        if "weights" in got:            # a matched night (spec 20.2): CELLS_N weights, 0 to WEIGHT_CLIP; a cell word
+            weights, local = got["weights"], got["local"]
+            if not isinstance(weights, list) or len(weights) != estimate.CELLS_N or not all(
+                    type(w) in (int, float) and 0 <= w <= practice.WEIGHT_CLIP for w in weights):
+                return False
+            if not isinstance(local, str) or (local not in estimate.CELLS and local not in record.STRATA):
+                return False
+            matched = {"weights": weights, "local": local}
         sets = [dict(one) | {"costs": got["costs"]} for one in got["sets"]]
-        again = candidate.payload(got["candidate"], got["parent"], sets[0] | {"kept": sets[1:]})
+        again = candidate.payload(got["candidate"], got["parent"], sets[0] | {"kept": sets[1:]} | matched)
         for one in got["sets"]:
             practice.signature(one["signature"])
             if not all(isinstance(x, str) and len(x) == 64 and all(c in "0123456789abcdef" for c in x)
