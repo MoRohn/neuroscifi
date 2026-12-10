@@ -174,3 +174,10 @@ TARGET_KINDS = ("url", "path", "argv", "server", "application", "package")
 # Ruling R-8: why an episode's objective ceiling is what it is: the objective's cues alone, or a change cue raised to
 # `outward` because the objective names the place of a live remote grant (nervous/intake.py, once, at submission)
 CEILING_REASONS = ("cue", "cue_and_granted_place")
+# --- N9 ---
+# SPEC 4.4: a policy change of regulation (`nervous_policies`): its states, who made it, and its moves
+POLICY_STATES = ("in_force", "kept", "reverted", "superseded")
+POLICY_BY = ("regulation", "owner")
+POLICY_TRANSITIONS = (("in_force", "kept"), ("in_force", "reverted"), ("in_force", "superseded"))
+# SPEC 11.2: the types of a skill's parameters
+SKILL_PARAM_TYPES = ("text", "number", "path", "url")

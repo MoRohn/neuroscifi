@@ -20,7 +20,10 @@ and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
 - `prune(db, now, cfg=None)`: usage rows older than USAGE_DAYS days, and orphan references (SPEC 4.9).
 - `held(db)` and `carry(live, copy)`: a restore or rewrite carries the live file's grants and usage (and devices,
   once that table exists) into the copy verbatim (AMENDMENTS B4: the live rows replace the archive's, so a revocation
-  is never undone and a spent daily budget is never refunded), and purges the copy's orphan references.
+  is never undone and a spent daily budget is never refunded), and purges the copy's orphan references. From
+  schema 31 the skills are carried too: the copy keeps only the skills the live file still holds, each with its
+  live row, trials and references, so a restore never resurrects a forgotten, retired or rolled-back skill, never
+  re-promotes one and never undoes a demotion.
 - `secrets_path(db)` and `secret_names(db)`: where `nsf nervous secret set` keeps the owner's secrets
   (`<stem>.nervous/secrets.json`, mode 0600), and the names it holds. A value is never returned here.
 
@@ -212,10 +215,54 @@ def held(db):
     out = {}
     for table in CARRIED:
         if present(db, table):
-            columns = tuple(r[1] for r in db.execute(f"PRAGMA table_info({table})"))
-            out[table] = {"columns": columns,
-                          "rows": [tuple(r) for r in db.execute(f"SELECT {', '.join(columns)} FROM {table} "
-                                                                "ORDER BY rowid")]}
+            out[table] = _rows_of(db, table)
+    if present(db, "nervous_skills"):
+        # The skills, their trials and their source references (schema 31): carry() gives the copy the live rows of
+        # the skills both files hold.
+        out["skills"] = {"nervous_skills": _rows_of(db, "nervous_skills"),
+                         "nervous_trials": _rows_of(db, "nervous_trials"),
+                         "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'skill'")}
+    return out
+
+
+def _rows_of(db, table, where="1"):
+    columns = tuple(r[1] for r in db.execute(f"PRAGMA table_info({table})"))
+    return {"columns": columns, "rows": [tuple(r) for r in db.execute(
+        f"SELECT {', '.join(columns)} FROM {table} WHERE {where} ORDER BY rowid")]}
+
+
+def _insert_rows(copy, table, held_rows, keep=None, at=0):
+    """Insert the live rows of `table` (from _rows_of) into the copy; with `keep`, only those whose column `at` is in
+    it. Returns how many."""
+    columns, rows = held_rows["columns"], held_rows["rows"]
+    if not set(columns) <= {r[1] for r in copy.execute(f"PRAGMA table_info({table})")}:
+        raise ValidationError(f"the live file's {table} has columns this copy lacks")
+    rows = [r for r in rows if keep is None or r[at] in keep]
+    copy.executemany(f"INSERT INTO {table}({', '.join(columns)}) VALUES({', '.join('?' * len(columns))})", rows)
+    return len(rows)
+
+
+def _carry_skills(live, copy) -> dict:
+    """The skills of a restored copy (SPEC 4.8, AMENDMENTS B4): of the skills the archive holds, the copy keeps only
+    those the live file still holds, and each as the live file holds it, with the live file's trials and source
+    references, so a restore never brings back a retired, rolled-back, superseded or demoted skill, never undoes a
+    forget's cleared body, and never promotes one the live file has not. A skill the live file made after the archive
+    is not brought (its sources may not be in the copy). `live` None (the live file has no skills table): the copy's
+    skills stand."""
+    if live is None:
+        return {}
+    held_ids = {r[live["nervous_skills"]["columns"].index("id")] for r in live["nervous_skills"]["rows"]}
+    mine = {r[0] for r in copy.execute("SELECT id FROM nervous_skills")}
+    keep = mine & held_ids
+    copy.execute("DELETE FROM nervous_skills")          # their trials and references go by trigger
+    carried = _insert_rows(copy, "nervous_skills", live["nervous_skills"], keep,
+                           live["nervous_skills"]["columns"].index("id"))
+    _insert_rows(copy, "nervous_trials", live["nervous_trials"], keep, live["nervous_trials"]["columns"].index(
+        "skill_id"))
+    _insert_rows(copy, "nervous_refs", live["nervous_refs"], keep, live["nervous_refs"]["columns"].index("owner_id"))
+    out = {"nervous_skills_carried": carried} if carried else {}
+    if len(mine) - carried:
+        out["nervous_skills_dropped"] = len(mine) - carried
     return out
 
 
@@ -243,6 +290,8 @@ def carry(live, copy) -> dict:
                              rows)
             if rows:
                 out[f"{table}_carried"] = len(rows)
+        if present(copy, "nervous_skills"):
+            out.update(_carry_skills(live.get("skills") if live else None, copy))
         orphans = purge_orphans(copy)
         if orphans:
             out["nervous_refs"] = orphans

@@ -2008,7 +2008,6 @@ _MIGRATION_NERVOUS_W1 = """
 # `acting`), and the episodes, steps, percept summaries and routing statistics nervous/record.py writes. The words are
 # nervous/vocab.py's, written out here as W1's are (tests/nervous/test_nervous_schema_30.py::test_sql_mirrors_python).
 NERVOUS_W2_TABLES = ("nervous_episodes", "nervous_steps", "nervous_percepts", "nervous_routes")
-NERVOUS_TABLES = NERVOUS_W1_TABLES + NERVOUS_W2_TABLES
 NERVOUS_VERBS = ("discover", "navigate", "select", "create", "edit", "organize", "transform", "communicate",
                  "verify")                                                                      # vocab.VERBS
 NERVOUS_LEVELS = ("api", "cli", "structure", "vision", "input")                                # vocab.LEVELS
@@ -2290,6 +2289,188 @@ _MIGRATION_NERVOUS_W2 = _REBUILD_WEB_TASKS_30 + """
       PRIMARY KEY(env_class, environment, verb, level, device));
     """ + _sleep_never_replaced("nervous_routes", ("env_class", "environment", "verb", "level", "device"),
                                 "a route")
+
+# NERVOUS wave W3 (SPEC 4.4 with AMENDMENTS B1-B3, B6, F2, F3): the skills induced from verified episodes, the trials
+# that decide whether one is eligible, and the policy changes of regulation. nervous/record.py writes the three. The
+# words are nervous/vocab.py's, written out here as W1's are (tests/nervous/test_nervous_schema_31.py).
+NERVOUS_W3_TABLES = ("nervous_skills", "nervous_trials", "nervous_policies")
+NERVOUS_TABLES = NERVOUS_W1_TABLES + NERVOUS_W2_TABLES + NERVOUS_W3_TABLES
+NERVOUS_SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")  # vocab.SKILL_STATES
+NERVOUS_SKILL_REASONS = ("trial_failed", "regression_failed", "owner", "live_failure", "source_forgotten", "decayed",
+                         "superseded_by_version", "restored_by_rollback", "induced", "trials_passed",
+                         "validated")                                                          # vocab.SKILL_REASONS
+# vocab.SKILL_TRANSITIONS: (from, to, reason); a new row is `proposed`, `induced`
+NERVOUS_SKILL_TRANSITIONS = (
+    ("proposed", "eligible", "trials_passed"), ("proposed", "retired", "trial_failed"),
+    ("proposed", "retired", "regression_failed"), ("proposed", "retired", "owner"), ("eligible", "active", "owner"),
+    ("eligible", "active", "validated"), ("eligible", "retired", "owner"), ("eligible", "retired", "regression_failed"),
+    ("active", "rolled_back", "live_failure"), ("active", "rolled_back", "owner"),
+    ("active", "superseded", "superseded_by_version"), ("active", "retired", "decayed"), ("active", "retired", "owner"),
+    ("superseded", "active", "restored_by_rollback"),
+) + tuple((s, "retired", "source_forgotten") for s in NERVOUS_SKILL_STATES if s != "retired")
+NERVOUS_TRIAL_KINDS = ("replay", "sandbox", "regression")                                   # vocab.TRIAL_KINDS
+NERVOUS_REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_weights",
+                            "retention_half_life_days", "night_operations")                 # vocab.REGULATED_FIELDS
+NERVOUS_GUARD_METRICS = ("verified_step_rate", "skill_live_failure_rate", "routing_regret", "reinduction_rate",
+                         "tokens_per_verified_task")                                        # vocab.GUARD_METRICS
+NERVOUS_POLICY_STATES = ("in_force", "kept", "reverted", "superseded")                     # vocab.POLICY_STATES
+NERVOUS_POLICY_BY = ("regulation", "owner")                                                # vocab.POLICY_BY
+NERVOUS_POLICY_TRANSITIONS = (("in_force", "kept"), ("in_force", "reverted"),
+                              ("in_force", "superseded"))                                  # vocab.POLICY_TRANSITIONS
+# Each (state, reason) a skill row may hold: a new row's, and the end of every move (a restore's carry inserts the
+# live file's rows verbatim, in any of these).
+NERVOUS_SKILL_HOLDS = tuple(dict.fromkeys((("proposed", "induced"),
+                                           *((b, r) for _a, b, r in NERVOUS_SKILL_TRANSITIONS))))
+_NERVOUS_BODY_MAX = 32768           # bytes of a skill body (SPEC 4.4)
+_NERVOUS_FIGURES_MAX = 4096         # bytes of a trial's detail, a skill's evidence, a policy's signal
+_NERVOUS_VALUE_MAX = 1024           # bytes of a policy's before and after (a number, or replay_weights' object)
+_NSKILL_FIXED = ("id", "lineage", "version", "environment", "env_class", "intent_class", "verbs", "body_digest",
+                 "support", "origin_device", "created_at")
+_NSKILL_COUNTS = ("trials_passed", "trials_failed", "regressions_failed", "live_passed", "live_failed")
+_NTRIAL_COLUMNS = ("id", "skill_id", "kind", "subject", "passed", "failed_step", "detail", "at")
+_NPOLICY_FIXED = ("id", "field", "before", "after", "signal", "guard", "measured_before", "window_days", "by",
+                  "created_at")
+# The skills that name a deleted episode as a source (nervous_refs, owner `skill`, kind `episode`).
+_NSOURCED = ("(SELECT owner_id FROM nervous_refs WHERE owner_kind = 'skill' AND kind = 'episode' "
+             "AND ref = OLD.id)")
+
+
+def _nfigures_bad(expr, kind="object"):
+    """SQL: the JSON text `expr` is not figures: numbers and the VERDICTS words only, in objects keyed by short
+    lowercase words and lists, three levels deep at most (no text of an objective, a page or a name can be stored;
+    nervous_trials_numbers_only and its kin). `kind`: the JSON type of the whole, or None for any."""
+    shape = f" AND json_type({expr}) = '{kind}'" if kind else ""
+    value = f"(CASE WHEN json_valid({expr}){shape} THEN {expr} END)"
+    return (f"({value} IS NULL OR EXISTS (SELECT 1 FROM json_tree({value}) t WHERE t.type IN ('null','true','false') "
+            f"OR (t.type = 'text' AND t.atom NOT IN ({_words(NERVOUS_VERDICTS)})) "
+            "OR (typeof(t.key) = 'text' AND (length(t.key) NOT BETWEEN 1 AND 32 OR t.key GLOB '*[^a-z0-9_]*')) "
+            "OR length(t.fullkey) - length(replace(replace(t.fullkey, '.', ''), '[', '')) > 3))")
+
+
+_MIGRATION_NERVOUS_W3 = """
+    -- The skills (SPEC 11.2): a parameterised procedure induced by code from verified episodes of one intent class,
+    -- one row per version of a lineage. nervous/record.py writes it; a state moves only along the table of SPEC 3.5
+    -- (vocab.SKILL_TRANSITIONS, as (from, to, reason) triples), one active version per lineage at a time. A skill's body
+    -- holds literals of its source objectives, so the forget of any source episode clears it
+    -- (nervous_skills_lose_source). `evidence`: the figures the last eligibility decision used (AMENDMENTS F3).
+    CREATE TABLE IF NOT EXISTS nervous_skills(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["skill"]) + """),
+      lineage TEXT NOT NULL CHECK(""" + _nclass("lineage") + """),
+      version INTEGER NOT NULL CHECK(typeof(version) = 'integer' AND version >= 1),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", NERVOUS_SKILL_STATES) + """),
+      reason TEXT NOT NULL CHECK(""" + _lcheck_words("reason", NERVOUS_SKILL_REASONS) + """),
+      environment TEXT NOT NULL CHECK(""" + _lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS) + """),
+      env_class TEXT NOT NULL CHECK(""" + _nclass("env_class") + """),
+      intent_class TEXT NOT NULL CHECK(""" + _nclass("intent_class") + """),
+      verbs TEXT NOT NULL CHECK(""" + _njson("verbs", 512, "array") + """),
+      body TEXT CHECK(body IS NULL OR (""" + _njson("body", _NERVOUS_BODY_MAX, "object") + """)),
+      body_digest TEXT NOT NULL CHECK(""" + _digest64("body_digest") + """),
+      support INTEGER NOT NULL CHECK(typeof(support) = 'integer' AND support >= 1),
+      trials_passed INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("trials_passed") + """),
+      trials_failed INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("trials_failed") + """),
+      regressions_failed INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("regressions_failed") + """),
+      live_passed INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("live_passed") + """),
+      live_failed INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("live_failed") + """),
+      live_streak_failed INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("live_streak_failed") + """),
+      lower REAL CHECK(""" + _lprobability("lower", null=True) + """),
+      evidence TEXT CHECK(evidence IS NULL OR (""" + _njson("evidence", _NERVOUS_FIGURES_MAX, "object") + """)),
+      ledger_id INTEGER CHECK(ledger_id IS NULL OR (typeof(ledger_id) = 'integer' AND ledger_id >= 1)),
+      origin_device TEXT NOT NULL CHECK(""" + _ndevice("origin_device") + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      state_at REAL NOT NULL CHECK(""" + _instant("state_at") + """ AND state_at >= created_at),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at),
+      UNIQUE(lineage, version),
+      CHECK(""" + " OR ".join(f"(state = '{s}' AND reason = '{r}')" for s, r in NERVOUS_SKILL_HOLDS) + """),
+      CHECK((body IS NULL) = (reason = 'source_forgotten')));
+    CREATE UNIQUE INDEX IF NOT EXISTS nervous_skills_one_active ON nervous_skills(lineage) WHERE state = 'active';
+    CREATE INDEX IF NOT EXISTS nervous_skills_class ON nervous_skills(intent_class, env_class, state);
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_bounded_json BEFORE INSERT ON nervous_skills WHEN
+      """ + _NVERBS + """ IS NULL OR json_array_length(""" + _NVERBS + """) NOT BETWEEN 1 AND 20
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NVERBS + """) t WHERE t.type != 'text'
+        OR t.atom NOT IN (""" + _words(NERVOUS_VERBS) + """))
+      OR (NEW.evidence IS NOT NULL AND """ + _nfigures_bad("NEW.evidence") + """)
+      """ + _lrefuse("a skill's verbs are 1 to 20 of the fixed verbs, and its evidence is figures") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_evidence_figures BEFORE UPDATE OF evidence ON nervous_skills
+      WHEN NEW.evidence IS NOT NULL AND """ + _nfigures_bad("NEW.evidence") + """
+      """ + _lrefuse("a skill's evidence is figures") + """;
+    -- (a state and its reason move together, along the table; a skill already retired may still lose its body when a
+    -- source is forgotten)
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_moves BEFORE UPDATE OF state, reason ON nervous_skills
+      WHEN (NEW.state IS NOT OLD.state OR NEW.reason IS NOT OLD.reason) AND NOT (""" + " OR ".join(
+    f"(OLD.state = '{a}' AND NEW.state = '{b}' AND NEW.reason = '{r}')" for a, b, r in NERVOUS_SKILL_TRANSITIONS) + """
+        OR (OLD.state = 'retired' AND NEW.state = 'retired' AND NEW.reason = 'source_forgotten'))
+      """ + _lrefuse("a skill does not move that way") + """;
+    """ + _lfixed("nervous_skills", _NSKILL_FIXED, "a skill's lineage, version, class and body digest") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_body_only_cleared BEFORE UPDATE OF body ON nervous_skills
+      WHEN NEW.body IS NOT OLD.body AND NOT (NEW.body IS NULL AND NEW.reason = 'source_forgotten')
+      """ + _lrefuse("a skill's body is only ever cleared, when a source is forgotten") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_counts_never_decrease BEFORE UPDATE ON nervous_skills
+      WHEN """ + " OR ".join(f"NEW.{c} < OLD.{c}" for c in _NSKILL_COUNTS) + """
+      """ + _lrefuse("a skill's trial and use counts never go down") + """;
+    """ + _sleep_never_replaced("nervous_skills", ("id",), "a skill") + """
+    -- The trials of a skill (SPEC 11.3), append-only: a replay against a held-back episode's recorded percepts, a
+    -- sandbox run in a copied environment, or a regression replay of another active skill. Figures only.
+    CREATE TABLE IF NOT EXISTS nervous_trials(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["trial"]) + """),
+      skill_id TEXT NOT NULL CHECK(""" + _id4("skill_id", NERVOUS_ID_PREFIXES["skill"]) + """),
+      kind TEXT NOT NULL CHECK(""" + _lcheck_words("kind", NERVOUS_TRIAL_KINDS) + """),
+      subject TEXT NOT NULL CHECK(subject = 'sandbox' OR (""" + _id4("subject", NERVOUS_ID_PREFIXES["episode"]) + """)),
+      passed INTEGER NOT NULL CHECK(""" + _nbit("passed") + """),
+      failed_step INTEGER CHECK(failed_step IS NULL OR (typeof(failed_step) = 'integer' AND failed_step >= 1)),
+      detail TEXT NOT NULL CHECK(""" + _njson("detail", _NERVOUS_FIGURES_MAX, "object") + """),
+      at REAL NOT NULL CHECK(""" + _instant("at") + """),
+      CHECK((kind = 'sandbox') = (subject = 'sandbox')),
+      CHECK(passed = 0 OR failed_step IS NULL));
+    CREATE INDEX IF NOT EXISTS nervous_trials_skill ON nervous_trials(skill_id, at);
+    CREATE TRIGGER IF NOT EXISTS nervous_trials_numbers_only BEFORE INSERT ON nervous_trials
+      WHEN """ + _nfigures_bad("NEW.detail") + """
+      """ + _lrefuse("a trial's detail is figures and verdict words only") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_trials_name_a_skill BEFORE INSERT ON nervous_trials
+      WHEN NOT EXISTS (SELECT 1 FROM nervous_skills WHERE id = NEW.skill_id)
+      """ + _lrefuse("a trial names a skill this individual holds") + """;
+    """ + _lfixed("nervous_trials", _NTRIAL_COLUMNS, "a trial") + """;
+    """ + _sleep_never_replaced("nervous_trials", ("id",), "a trial") + """
+    -- A skill and what rests on it go together: its trials and its references.
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_cascade AFTER DELETE ON nervous_skills BEGIN
+      DELETE FROM nervous_trials WHERE skill_id = OLD.id;
+      DELETE FROM nervous_refs WHERE owner_kind = 'skill' AND owner_id = OLD.id; END;
+    -- The forget of a source episode (its task's forget deletes it, live and in a replayed copy) clears the body of
+    -- every skill drawn from it, whatever its state, retires it, and takes its trials and the references to the
+    -- episode (SPEC 4.4; AMENDMENTS B6).
+    CREATE TRIGGER IF NOT EXISTS nervous_skills_lose_source AFTER DELETE ON nervous_episodes BEGIN
+      UPDATE nervous_skills SET body = NULL, state = 'retired', reason = 'source_forgotten',
+        state_at = max(state_at, """ + _CLOCK + """), updated_at = max(updated_at, """ + _CLOCK + """)
+        WHERE id IN """ + _NSOURCED + """;
+      DELETE FROM nervous_trials WHERE skill_id IN """ + _NSOURCED + """;
+      DELETE FROM nervous_refs WHERE owner_kind = 'skill' AND kind = 'episode' AND ref = OLD.id; END;
+    -- Regulation's policy changes (SPEC 13): one field moved, why (the signal, figures), the guard metric measured
+    -- before and, when the window closes, after. One in force per field at a time.
+    CREATE TABLE IF NOT EXISTS nervous_policies(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["policy"]) + """),
+      field TEXT NOT NULL CHECK(""" + _lcheck_words("field", NERVOUS_REGULATED_FIELDS) + """),
+      before TEXT NOT NULL CHECK(""" + _njson("before", _NERVOUS_VALUE_MAX) + """),
+      after TEXT NOT NULL CHECK(""" + _njson("after", _NERVOUS_VALUE_MAX) + """),
+      signal TEXT NOT NULL CHECK(""" + _njson("signal", _NERVOUS_FIGURES_MAX, "object") + """),
+      guard TEXT NOT NULL CHECK(""" + _lcheck_words("guard", NERVOUS_GUARD_METRICS) + """),
+      measured_before REAL NOT NULL CHECK(typeof(measured_before) IN ('real','integer')),
+      measured_after REAL CHECK(measured_after IS NULL OR typeof(measured_after) IN ('real','integer')),
+      window_days INTEGER NOT NULL CHECK(typeof(window_days) = 'integer' AND window_days BETWEEN 1 AND 30),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", NERVOUS_POLICY_STATES) + """),
+      by TEXT NOT NULL CHECK(""" + _lcheck_words("by", NERVOUS_POLICY_BY) + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      settled_at REAL CHECK(settled_at IS NULL OR (""" + _instant("settled_at") + """ AND settled_at >= created_at)),
+      CHECK((settled_at IS NULL) = (state = 'in_force')),
+      CHECK(state <> 'in_force' OR measured_after IS NULL));
+    CREATE UNIQUE INDEX IF NOT EXISTS nervous_policies_one_in_force ON nervous_policies(field) WHERE state = 'in_force';
+    CREATE INDEX IF NOT EXISTS nervous_policies_created ON nervous_policies(created_at);
+    CREATE TRIGGER IF NOT EXISTS nervous_policies_numbers_only BEFORE INSERT ON nervous_policies
+      WHEN """ + _nfigures_bad("NEW.signal") + " OR " + _nfigures_bad("NEW.before", None) + " OR " + _nfigures_bad(
+    "NEW.after", None) + """
+      """ + _lrefuse("a policy holds figures only") + """;
+    """ + _ltransition("nervous_policies", "state", NERVOUS_POLICY_TRANSITIONS, "a policy") + """;
+    """ + _lfixed("nervous_policies", _NPOLICY_FIXED, "a policy") + """;
+    """ + _lonce("nervous_policies", ("measured_after", "settled_at"), "a policy's settlement") + """;
+    """ + _sleep_never_replaced("nervous_policies", ("id",), "a policy")
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -3353,6 +3534,8 @@ MIGRATIONS = [
     _MIGRATION_NERVOUS_W1,
     # ---- version 30 (NERVOUS W2, SPEC 4.3: the action task, episodes, steps, percept summaries, routes) ----------
     _MIGRATION_NERVOUS_W2,
+    # ---- version 31 (NERVOUS W3, SPEC 4.4: skills, trials, policies) ----------------------------------------------
+    _MIGRATION_NERVOUS_W3,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

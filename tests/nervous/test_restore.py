@@ -106,3 +106,53 @@ def test_the_settings_row_is_carried_as_the_live_file_holds_it(live, damaged):
         assert not any("action settings" in w for w in counts.get("settings_warnings", []))
     finally:
         copy.close()
+
+
+# ---- skills (migration 31, lane N9): the copy holds the live file's rows of the skills both files hold -------------
+
+def _skill(db, skill, lineage, version, state, reason):
+    import json
+    with store.write(db):
+        db.execute("INSERT INTO nervous_skills(id, lineage, version, state, reason, environment, env_class, "
+                   "intent_class, verbs, body, body_digest, support, origin_device, created_at, state_at, updated_at) "
+                   "VALUES(?,?,?,?,?,'files',?,?,?,?,?,3,'home',?,?,?)",
+                   (skill, lineage, version, state, reason, "0" * 16, "0" * 16, json.dumps(["organize"]),
+                    json.dumps({"steps": []}), "e" * 64, T0, T0, T0))
+
+
+def _move(db, skill, state, reason):
+    with store.write(db):
+        db.execute("UPDATE nervous_skills SET state=?, reason=?, state_at=? WHERE id=?", (state, reason, T0 + 2, skill))
+
+
+def _states(db):
+    return {i: (s, r) for i, s, r in db.execute("SELECT id, state, reason FROM nervous_skills")}
+
+
+def test_restore_does_not_reactivate_a_rolled_back_skill(live):
+    """The archive holds v1 superseded and v2 active, an eligible skill and an active one; live, v2 was rolled back
+    (v1 restored), the eligible one adopted, the active one retired, and a skill made after the archive exists. The
+    copy holds the live rows of the four skills both hold, never the archive's states, and not the newer skill."""
+    db, where, _work = live
+    v1, v2, waiting, gone = ("nk_" + c * 32 for c in "1234")
+    _skill(db, v1, "a" * 16, 1, "active", "owner")
+    _move(db, v1, "superseded", "superseded_by_version")
+    _skill(db, v2, "a" * 16, 2, "active", "owner")
+    _skill(db, waiting, "b" * 16, 1, "eligible", "trials_passed")
+    _skill(db, gone, "c" * 16, 1, "active", "owner")
+    row = checkpoints.create(db, where, checkpoints.default_dir(where), T0 + 1)
+    with store.write(db):
+        db.execute("UPDATE nervous_skills SET state='rolled_back', reason='live_failure', live_failed=2 WHERE id=?",
+                   (v2,))
+        db.execute("UPDATE nervous_skills SET state='active', reason='restored_by_rollback' WHERE id=?", (v1,))
+    _move(db, waiting, "active", "owner")
+    _move(db, gone, "retired", "owner")
+    _skill(db, "nk_" + "5" * 32, "d" * 16, 1, "proposed", "induced")
+    copy, counts = _restore(db, where, row)
+    try:
+        assert _states(copy) == {v1: ("active", "restored_by_rollback"), v2: ("rolled_back", "live_failure"),
+                                 waiting: ("active", "owner"), gone: ("retired", "owner")}
+        assert copy.execute("SELECT live_failed FROM nervous_skills WHERE id=?", (v2,)).fetchone() == (2,)
+        assert counts["nervous_carried"]["nervous_skills_carried"] == 4
+    finally:
+        copy.close()
