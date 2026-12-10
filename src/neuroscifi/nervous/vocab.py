@@ -1,0 +1,121 @@
+"""Every closed vocabulary of the nervous system (NERVOUS SPEC section 3), as tuples and dicts. Pure.
+
+This module imports nothing. Wherever a column holds one of these words, the schema mirrors the tuple by a SQL CHECK
+through `schema._lcheck_words`, and the transition tables below by `_ltransition` triggers. `REGULATED_FIELDS` and
+`GUARD_METRICS` are named in SPEC section 5 (the settings row) and live here too, so that the settings row and the
+`nervous_policies` CHECKs read one home.
+"""
+
+# 3.1 Verbs, levels, environments, risk
+VERBS = ("discover", "navigate", "select", "create", "edit", "organize", "transform", "communicate", "verify")
+LEVELS = ("api", "cli", "structure", "vision", "input")                 # order = the hierarchy prior (section 12)
+ENVIRONMENT_KINDS = ("web", "terminal", "files", "service", "desktop", "mobile")
+RISK_CLASSES = ("observe", "reversible", "persistent", "outward", "irreversible")   # ordered; index = rank
+VERB_RISK_FLOOR = {"discover": "observe", "navigate": "observe", "select": "observe", "verify": "observe",
+                   "create": "reversible", "edit": "reversible", "organize": "reversible",
+                   "transform": "reversible", "communicate": "outward"}
+HOW = ("activate", "enter_text", "choose", "toggle", "press_key", "go_to", "read", "run", "call", "write", "move",
+       "remove", "make_dir")                                            # level-free action words the model may use
+
+# 3.2 Operation kinds per level
+OPERATIONS = {
+    "api": ("mcp_list", "mcp_call", "http_get", "http_post", "http_put", "http_patch", "http_delete"),
+    "cli": ("run", "read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path"),
+    "structure": ("read", "navigate", "click", "fill", "select_option", "check", "uncheck", "press", "focus",
+                  "do_action", "set_text"),
+    "vision": ("locate",),
+    "input": ("pointer_click", "pointer_move", "key_press", "type_text", "scroll", "touch_tap", "touch_swipe"),
+}
+OP_KINDS = tuple(sorted({k for ks in OPERATIONS.values() for k in ks}))
+OP_BASE_RISK = {"mcp_list": "observe", "http_get": "observe", "read": "observe", "read_file": "observe",
+                "list_dir": "observe", "locate": "observe", "focus": "observe", "pointer_move": "observe",
+                "scroll": "observe", "navigate": "reversible", "fill": "reversible", "select_option": "reversible",
+                "check": "reversible", "uncheck": "reversible", "set_text": "reversible", "type_text": "reversible",
+                "make_dir": "persistent", "write_file": "persistent", "move_path": "persistent",
+                "remove_path": "persistent", "run": "persistent", "click": "persistent", "do_action": "persistent",
+                "press": "persistent", "key_press": "persistent", "pointer_click": "persistent",
+                "touch_tap": "persistent", "touch_swipe": "reversible", "mcp_call": "outward",
+                "http_post": "outward", "http_put": "outward", "http_patch": "outward", "http_delete": "irreversible"}
+
+# 3.3 Outcomes and verdicts
+EPISODE_OUTCOMES = ("verified", "unverified", "failed", "refused", "cancelled", "exhausted")
+EPISODE_ORIGINS = ("task", "exploration", "delegated")
+STEP_DECISIONS = ("allowed", "refused")
+STEP_RESULTS = ("performed", "error", "not_performed")
+VERDICTS = ("pass", "fail", "unknown")
+CHANNELS = ("independent", "same_channel", "none")
+RECOVERY_RUNGS = ("retry_same", "switch_level", "reperceive", "replan", "give_up")
+GIVE_UP_REASONS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds", "refused_repeatedly",
+                   "same_failure_twice", "ladder_exhausted", "no_plan", "no_level", "settings_unreadable",
+                   "halted", "grant_revoked", "environment_lost", "model_unavailable")
+TASK_STATUS_OF = {"verified": "completed", "unverified": "partial", "failed": "failed", "refused": "failed",
+                  "cancelled": "cancelled", "exhausted": "partial"}    # exhausted with no passed goal -> "failed"
+LOOP_PHASES = ("perceive", "understand", "predict", "decide", "act", "observe", "verify", "adapt")
+
+# 3.4 Refusal reasons (closed; the first failing one is returned, in this order)
+REFUSALS = ("halted", "settings_unreadable", "cancelled", "no_grant", "grant_expired", "device_not_granted",
+            "origin_not_granted", "out_of_scope", "verb_not_in_plan", "risk_above_grant", "network_not_granted",
+            "live_session_not_granted", "budget_task", "budget_day", "level_unavailable", "sandbox_unavailable",
+            "secret_unknown")
+
+# 3.5 Skills
+SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")
+SKILL_TERMINAL = ("retired", "rolled_back")
+SKILL_REASONS = ("trial_failed", "regression_failed", "owner", "live_failure", "source_forgotten", "decayed",
+                 "superseded_by_version", "restored_by_rollback", "induced", "trials_passed", "validated")
+TRIAL_KINDS = ("replay", "sandbox", "regression")
+PROMOTION_POLICIES = ("owner", "validated")
+# (from, to, reason): the moves of the table of section 3.5 (a new row is `proposed` with reason `induced`); the
+# trigger `nervous_skills_moves` refuses every other pair. The forget move (`nervous_skills_lose_source`, section
+# 4.4) reaches a skill "whatever its state", so it leaves every state but `retired` itself, `rolled_back` included.
+SKILL_TRANSITIONS = (
+    ("proposed", "eligible", "trials_passed"),
+    ("proposed", "retired", "trial_failed"),
+    ("proposed", "retired", "regression_failed"),
+    ("proposed", "retired", "owner"),
+    ("eligible", "active", "owner"),
+    ("eligible", "active", "validated"),
+    ("eligible", "retired", "owner"),
+    ("eligible", "retired", "regression_failed"),
+    ("active", "rolled_back", "live_failure"),
+    ("active", "rolled_back", "owner"),
+    ("active", "superseded", "superseded_by_version"),
+    ("active", "retired", "decayed"),
+    ("active", "retired", "owner"),
+    ("superseded", "active", "restored_by_rollback"),
+) + tuple((s, "retired", "source_forgotten") for s in SKILL_STATES if s != "retired")
+
+# 3.6 Grants, devices, references, ids
+SCOPE_KINDS = {"web": ("domain",), "terminal": ("command_family",), "files": ("path_prefix",),
+               "service": ("mcp_server", "http_host"), "desktop": ("application",), "mobile": ("android_package",)}
+COMMAND_FAMILIES = ("inspect", "text", "files", "python", "git", "build")
+GRANT_ORIGINS = ("console", "cli", "voice", "pocket", "pocket-voice", "owner")   # never "mcp", never autonomous
+GRANT_WRITERS = ("owner_cli", "owner_setup")
+GRANT_REVOKERS = ("owner_cli", "kill_switch")
+GRANT_BUDGET_KEYS = ("tasks_per_day", "operations_per_day", "outward_per_day")
+DEVICE_CAPABILITIES = ("installation", "level.api", "level.cli", "level.structure", "level.vision", "level.input",
+                       "env.web", "env.terminal", "env.files", "env.service", "env.desktop", "env.mobile",
+                       "os.linux", "os.macos", "arch.aarch64", "arch.x86_64", "gpu", "bwrap", "playwright",
+                       "atspi", "ax", "adb", "wtype")
+DEVICE_ROLES = ("home", "embodiment")
+DEVICE_STATES = ("pending", "enrolled", "revoked")
+DEVICE_TRANSITIONS = (("pending", "enrolled"), ("pending", "revoked"), ("enrolled", "revoked"))   # section 4.5
+REQUEST_KINDS = ("perceive", "perform", "verify_read", "reflex", "halt")
+REQUEST_STATES = ("sent", "accepted", "done", "failed", "expired", "revoked")
+REQUEST_TRANSITIONS = (("sent", "accepted"), ("sent", "expired"), ("sent", "revoked"), ("accepted", "done"),
+                       ("accepted", "failed"), ("accepted", "expired"), ("accepted", "revoked"))   # section 4.5
+REF_OWNERS = ("episode", "skill", "policy", "request")
+REF_KINDS = ("task", "event", "episode", "skill", "pending", "ledger", "device", "grant", "policy", "percept")
+ID_PREFIXES = {"grant": "ng_", "episode": "ne_", "skill": "nk_", "trial": "nt_", "policy": "np_",
+               "request": "nq_", "capture": "nc_"}
+
+# 3.7 Words shown to the owner (the only rendering of a risk class in owner-facing text)
+RISK_WORDS = {"observe": "look only", "reversible": "changes that can be undone",
+              "persistent": "lasting changes", "outward": "sending things out of your machine",
+              "irreversible": "changes that cannot be undone"}
+
+# Section 5.1: the settings fields regulation may move, and the guard metrics of `nervous_policies.guard`
+REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_weights",
+                    "retention_half_life_days", "night_operations")
+GUARD_METRICS = ("verified_step_rate", "skill_live_failure_rate", "routing_regret", "reinduction_rate",
+                 "tokens_per_verified_task")
