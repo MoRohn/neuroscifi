@@ -7,6 +7,15 @@ cancel of the Sleep cycle):
 
   sweep     the expiring capture folder (`sidecar.sweep`, settings capture_days / capture_bytes) and the record's caps
             (`record.prune`)
+  explore   Discover and Explore (nervous/explore.py, SPEC 14.1 `nervous.explore`; Sleep's sub-step only, never
+            in the background pass or a pass run with the default parts, PASS_PARTS): what is least known in the
+            granted places, from the record (`explore.discover`, counted as `found`; finding is not doing: a
+            background pass that only found writes no record), then, within night_operations operations a UTC day
+            (counted from the pass records) and at most half of what a pass with trials has left, read-only practice
+            (`observe`) in a copy of a files or terminal place, never the place itself, every operation decided by
+            `authority.decide` under the place's grant; stopped before each operation by the pass's budget, an
+            action task queued or acting, the stop switch or a revoked grant. With night_operations 0 (the default)
+            nothing is practised
   induce    the intent classes with at least skill_k verified, independently checked home episodes (`skills.due`)
             that have a new one since the class was last tried (the pass records say when), ordered by the settings'
             replay_weights over three categories (failure: a failed or unverified episode of the class in the last
@@ -42,7 +51,8 @@ Where it runs:
   (SPEC 14.1 with F1), each in the plan only while `present` holds: `nervous.review` (pure, counts only),
   `nervous.induce` (probed: sweep, induce, routes), `nervous.trial.1-3` (probed: one proposed skill each, TRIAL_SECONDS),
   `nervous.promote` (own, only under `validated`), `nervous.regress` (probed: retire, regress), `nervous.regulate`
-  (own). A probed sub-step's probe is its own pass record (`sleep_probe`).
+  (own), and `nervous.explore` (probed, phase `discover`, only while night_operations is above 0: explore). A probed
+  sub-step's probe is its own pass record (`sleep_probe`).
 - Sleep off: `background_pass`, called by the research worker when it idles (webcortex/scheduler.py), at most once per
   BACKGROUND_EVERY seconds (counter BACKGROUND_COUNTER), only with a live grant and readable, unhalted settings, only
   while quiet allows `nervous.consolidate`, never while an action task is queued or acting, bounded by
@@ -62,7 +72,7 @@ from types import MappingProxyType
 from .. import background
 from ..instance import store
 from ..instance.errors import Conflict, NotFound
-from . import config, record, regulation, sidecar, skills, trials, vocab
+from . import config, explore, record, regulation, sidecar, skills, trials, vocab
 
 DAY = 86400.0
 BACKGROUND_ACTIVITY = "nervous.consolidate"
@@ -80,14 +90,16 @@ FAILURE_DAYS = 14                  # the replay category `failure`: a failed or 
 LIST_MOST = 50                     # ids kept per list of a pass record
 ACTING = ("queued", "acting")      # an action task in one of these holds every pass
 PARTS = vocab.CONSOLIDATE_PARTS
+PASS_PARTS = tuple(p for p in PARTS if p != "explore")   # SPEC 14.2's background work; explore is Sleep's
 STEP_PARTS = MappingProxyType({"nervous.induce": ("sweep", "induce", "routes"),
                                "nervous.trial.1": ("trials",), "nervous.trial.2": ("trials",),
                                "nervous.trial.3": ("trials",), "nervous.promote": ("promote",),
-                               "nervous.regress": ("retire", "regress"), "nervous.regulate": ("regulate",)})
+                               "nervous.regress": ("retire", "regress"), "nervous.regulate": ("regulate",),
+                               "nervous.explore": ("explore",)})
 STEP_SECONDS = MappingProxyType({"nervous.induce": SLEEP_SECONDS, "nervous.trial.1": TRIAL_SECONDS,
                                  "nervous.trial.2": TRIAL_SECONDS, "nervous.trial.3": TRIAL_SECONDS,
                                  "nervous.promote": OWN_SECONDS, "nervous.regress": SLEEP_SECONDS,
-                                 "nervous.regulate": OWN_SECONDS})
+                                 "nervous.regulate": OWN_SECONDS, "nervous.explore": SLEEP_SECONDS})
 SKIPS = vocab.CONSOLIDATE_SKIPS
 # The owner's question when a skill became eligible under promotion `owner` (agent_words renders the token; VERBS,
 # PLACE, PASSED, TRIALS and ID are filled after).
@@ -129,6 +141,11 @@ def present(db, now: float | None = None) -> bool:
 
 
 active = present
+
+
+def exploring(db, now: float | None = None) -> bool:
+    """The `when` of `nervous.explore` (SPEC 14.1): `present`, and night_operations above 0."""
+    return present(db, now) and config.load(db).config.night_operations > 0
 
 
 def validated(db, now: float | None = None) -> bool:
@@ -196,6 +213,7 @@ class _Pass:
             held.append(item)
 
     def run(self, parts) -> dict:
+        self.parts = tuple(parts)
         for part in parts:
             if self.budget.over():
                 self.rec["skipped"][part] = self.budget.why
@@ -215,7 +233,8 @@ class _Pass:
         """Whether a background pass did or found anything worth its record: a count above 0, a move, a stop, or a
         skill found stalled that no record of today names stalled yet (a skill only waiting for operations, or
         stalled again on the same day, writes nothing more)."""
-        counts = [v for part in self.rec["parts"].values() for v in part.values() if isinstance(v, int)]
+        counts = [v for name, part in self.rec["parts"].items() for k, v in part.items()
+                  if isinstance(v, int) and (name, k) != ("explore", "found")]
         moved = any(v for k, v in self.lists.items() if k not in ("tried", "stalled"))
         today = record.day_of(self.now)
         known = {i for at, ids in _records(self.db, self.now - DAY, "stalled") if record.day_of(at) == today
@@ -232,6 +251,30 @@ class _Pass:
             out |= {"expired": swept.get("expired", 0), "over_size": swept.get("over_size", 0)}
         out |= {f"pruned_{k}": v for k, v in record.prune(self.db, self.now, self.cfg).items()}
         return out
+
+    # explore (Discover, then Explore within the night's operations)
+    def _explore(self) -> dict:
+        found = explore.discover(self.db, self.now, self.cfg, most=explore.DISCOVER_MOST)
+        allowance = max(0, self.cfg.night_operations - explore.spent_today(self.db, self.now))
+        if self.budget.left is not None:
+            allowance = min(allowance, self.budget.left // 2 if "trials" in self.parts else self.budget.left)
+
+        def stop():                    # asked before each operation; `operations` asks the pass's budget and stop
+            if acting(self.db):
+                return "act_task"
+            why = why_not(self.db, self.now)
+            if why is not None:
+                return why
+            return None if self.budget.operations(1) else (self.budget.why or "operations_spent")
+        out = explore.practise(self.db, self.now, self.cfg, found["gaps"], db_path=self.db_path,
+                               allowance=allowance, stop=stop)
+        if out["stopped"] in ("budget_spent", "stopped"):
+            self.rec["skipped"]["explore"] = out["stopped"]
+        if out["explored"]:
+            self.rec["explored"] = out["explored"]
+        return {"found": found["found"], "practised": out["practised"], "observed": out["observed"],
+                "errors": out["errors"], "refused": out["refused"], "places": out["places"],
+                "skipped": out["skipped"]}
 
     # (b) induce
     def _induce(self) -> dict:
@@ -498,7 +541,7 @@ def last_pass(db) -> dict | None:
 
 # ---- the background pass (Sleep off) -----------------------------------------------------------------------------------
 
-def run_pass(db, now: float, budget: Budget, *, parts=PARTS, where="background", cfg=None, db_path=None,
+def run_pass(db, now: float, budget: Budget, *, parts=PASS_PARTS, where="background", cfg=None, db_path=None,
              cycle=None, step=None, only=None, write=True) -> dict:
     """One bounded pass over `parts` (in PARTS order) and its record (written unless `write` is False). Idempotent:
     a second pass finds the classes tried, the trials recorded and the moves made. Returns the record."""
@@ -565,6 +608,9 @@ def _result(step: str, rec: dict) -> dict:
         regress = parts.get("regress", {})
         return {"n": regress.get("replayed", 0) + regress.get("eligible_checked", 0),
                 "failed": regress.get("failed", 0) + regress.get("regression_failed", 0)}
+    if step == "nervous.explore":
+        tried = parts.get("explore", {})
+        return {"n": tried.get("practised", 0), "failed": tried.get("errors", 0) + tried.get("refused", 0)}
     if step == "nervous.regulate":
         regulate = parts.get("regulate", {})
         return {"made": regulate.get("changed", 0), "reverted": regulate.get("reverted", 0)}
@@ -615,6 +661,6 @@ def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=tim
 
 
 __all__ = ["BACKGROUND_ACTIVITY", "BACKGROUND_COUNTER", "BACKGROUND_EVERY", "BACKGROUND_SECONDS", "Budget",
-           "DECAY_HALF_LIVES", "INDUCE_CLASSES", "INSUFFICIENT_NIGHTS", "PARTS", "QUESTION", "STEP_PARTS",
-           "TRIAL_SECONDS", "active", "acting", "background_pass", "due", "last_pass", "present", "review",
-           "run_pass", "sleep_probe", "sleep_step", "stalled_nights", "validated", "why_not"]
+           "DECAY_HALF_LIVES", "INDUCE_CLASSES", "INSUFFICIENT_NIGHTS", "PARTS", "PASS_PARTS", "QUESTION",
+           "STEP_PARTS", "TRIAL_SECONDS", "active", "acting", "background_pass", "due", "exploring", "last_pass",
+           "present", "review", "run_pass", "sleep_probe", "sleep_step", "stalled_nights", "validated", "why_not"]
