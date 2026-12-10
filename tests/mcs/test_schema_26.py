@@ -58,7 +58,7 @@ def _experimenting(db, basis=None):
 
 def test_the_words_of_migration_26_are_the_contracts_words():
     assert schema.MCS_DUE_VERSION == schema.MCS_LAST_VERSION == 26
-    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 28        # Sleep's: tests/sleep; 28: tests/learning
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) > 28         # Sleep's: tests/sleep; 28: tests/learning
     assert schema._MCS7_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS == ("paused", "due", "due_f")
     assert schema._MCS7_DUE == contracts.DUE_OUTCOMES == (contracts.SUPPORTED, contracts.UNSUPPORTED)
     assert schema._W7_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}

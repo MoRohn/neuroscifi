@@ -62,6 +62,20 @@ def _at_27(monkeypatch, path):
         assert raw.execute("PRAGMA user_version").fetchone()[0] == 27
 
 
+def _later_objects():
+    """The schema objects the migrations after learning's (LEARNING_VERSION 28) add."""
+    with closing(sqlite3.connect(":memory:")) as at_28, closing(sqlite3.connect(":memory:")) as latest:
+        for script in schema.MIGRATIONS[:schema.LEARNING_VERSION]:
+            at_28.executescript(script)
+        schema.migrate(latest)
+        return ({(t, n) for t, n in latest.execute("SELECT type, name FROM sqlite_master")}
+                - {(t, n) for t, n in at_28.execute("SELECT type, name FROM sqlite_master")})
+
+
+def _later_tables():
+    return {n for t, n in _later_objects() if t == "table"}
+
+
 def _added_28():
     with closing(sqlite3.connect(":memory:")) as raw:
         schema.migrate(raw)
@@ -73,9 +87,9 @@ def _added_28():
 
 def test_a_new_individual_is_at_28_with_the_nine_learning_tables_empty(tmp_path):
     db, _ = individual(tmp_path)
-    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == store.SAFETY_COPY_LAST == schema.LEARNING_VERSION == 28
+    assert schema.LEARNING_VERSION == 28 < schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == store.SAFETY_COPY_LAST
     assert schema.MCS_LAST_VERSION == 26
-    assert db.execute("PRAGMA user_version").fetchone()[0] == 28
+    assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
     held = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'learning%'")}
     assert held == set(schema.LEARNING_TABLES) and len(held) == 9
     assert all(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] == 0 for t in held)
@@ -95,20 +109,20 @@ def test_a_file_at_27_with_rows_takes_exactly_one_safety_copy_and_keeps_every_ro
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 28
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert taken == [27] and len(checkpoints.listing(db)) == 1
         assert checkpoints.verify(db, checkpoints.listing(db)[0]["id"], T0 + 20 * 86400)["ok"]
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.LEARNING_TABLES)
+    assert set(after) - set(before) - _later_tables() == set(schema.LEARNING_TABLES)
     assert all(after[t] == [] for t in schema.LEARNING_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same}          # the ledger's rows and ids included
     assert before["improvement_ledger"] and before["decisions"] and before["sleep_cycles"]
     new = _objects(path)
     assert {k for k in objects if new.get(k) != objects[k]} == {("table", "improvement_ledger")}
-    assert set(new) - set(objects) == _added_28()
+    assert set(new) - set(objects) - _later_objects() == _added_28()
     store.open_existing(path).close()                                            # a second open takes none
     assert taken == [27]
 

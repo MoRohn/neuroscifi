@@ -1864,6 +1864,145 @@ _MIGRATION_28 = """
     """ + ";\n".join(_no_imagined_triggers(_NO_IMAGINED_LEARNING).values()) + ";\n" + ";\n".join(
     _no_artifact_triggers(_NO_IMAGINED_LEARNING).values()) + ";\n" + _REBUILD_LEDGER_28
 
+# NERVOUS wave W1 (SPEC 4.2): the owner's grants, the daily usage of each, and the references that let a forget reach
+# what derives from it. The words are nervous/vocab.py's, written out here (the instance imports nothing of the nervous
+# package, SPEC 2.2 R2); tests/nervous/test_nervous_schema.py::test_sql_mirrors_python keeps both equal. The tables are
+# empty until the owner writes a grant (`nsf nervous grant ...`, nervous/grants.py, their only writer besides a
+# restore's carry, nervous/record.carry). A later wave appends its own migration constant; tests name the constants,
+# never the numbers (SPEC 4.1).
+NERVOUS_W1_TABLES = ("nervous_grants", "nervous_usage", "nervous_refs")
+NERVOUS_ENVIRONMENT_KINDS = ("web", "terminal", "files", "service", "desktop", "mobile")       # vocab.ENVIRONMENT_KINDS
+NERVOUS_SCOPE_KINDS = {"web": ("domain",), "terminal": ("command_family",), "files": ("path_prefix",),
+                       "service": ("mcp_server", "http_host"), "desktop": ("application",),
+                       "mobile": ("android_package",)}                                          # vocab.SCOPE_KINDS
+NERVOUS_RISK_CLASSES = ("observe", "reversible", "persistent", "outward", "irreversible")      # vocab.RISK_CLASSES
+NERVOUS_GRANT_ORIGINS = ("console", "cli", "voice", "pocket", "pocket-voice", "owner")         # vocab.GRANT_ORIGINS
+NERVOUS_GRANT_WRITERS = ("owner_cli", "owner_setup")                                          # vocab.GRANT_WRITERS
+NERVOUS_GRANT_REVOKERS = ("owner_cli", "kill_switch")                                         # vocab.GRANT_REVOKERS
+# vocab.GRANT_BUDGET_KEYS, each with its largest value (SPEC 4.2)
+NERVOUS_GRANT_BUDGET = {"tasks_per_day": 1000, "operations_per_day": 100000, "outward_per_day": 1000}
+NERVOUS_REF_OWNERS = ("episode", "skill", "policy", "request")                                # vocab.REF_OWNERS
+NERVOUS_REF_KINDS = ("task", "event", "episode", "skill", "pending", "ledger", "device", "grant", "policy",
+                     "percept")                                                               # vocab.REF_KINDS
+NERVOUS_ID_PREFIXES = {"grant": "ng_", "episode": "ne_", "skill": "nk_", "trial": "nt_", "policy": "np_",
+                       "request": "nq_", "capture": "nc_"}                                    # vocab.ID_PREFIXES
+_NERVOUS_DETAIL_MAX = 4096          # bytes of a grant's detail
+_NERVOUS_UUID = "-".join("[0-9a-f]" * n for n in (8, 4, 4, 4, 12))
+
+
+def _digest64(column):
+    """SQL: `column` is a 64-hex digest (sha256). `_digest4` (16 hex) is used only for a device digest (AMENDMENTS B1)."""
+    return f"{_txt(column)} AND length({column}) = 64 AND {column} NOT GLOB '*[^0-9a-f]*'"
+
+
+def _njson(column, cap_bytes, kind=None):
+    """SQL: `column` is valid JSON text of at most `cap_bytes` bytes (a cap each column states, AMENDMENTS B1), of the
+    JSON type `kind` when given. json_type is read only once json_valid holds (it raises on malformed text)."""
+    shape = f" AND json_type({column}) = '{kind}'" if kind else ""
+    return (f"CASE WHEN {_txt(column)} AND json_valid({column}) THEN length(CAST({column} AS BLOB)) <= {cap_bytes}"
+            f"{shape} ELSE 0 END")
+
+
+def _nbit(column):
+    return f"typeof({column}) = 'integer' AND {column} IN (0, 1)"
+
+
+def _nrowid(expr):
+    """SQL: `expr` is the decimal text of a row id (an event, a pending question, a ledger row): 1 to 19 digits, no
+    leading zero."""
+    return f"(length({expr}) BETWEEN 1 AND 19 AND {expr} GLOB '[1-9]*' AND {expr} NOT GLOB '*[^0-9]*')"
+
+
+# What a reference of each kind looks like (nervous_refs.ref): a task's uuid, a row id, a nervous id or a digest.
+_NREF_SHAPE = " OR ".join((
+    f"(kind = 'task' AND ref GLOB '{_NERVOUS_UUID}' AND length(ref) = 36)",
+    *(f"(kind = '{k}' AND {_nrowid('ref')})" for k in ("event", "pending", "ledger")),
+    *(f"(kind = '{k}' AND {_id4('ref', NERVOUS_ID_PREFIXES[k])})" for k in ("episode", "skill", "grant", "policy")),
+    f"(kind = 'device' AND {_digest4('ref')})",
+    f"(kind = 'percept' AND {_digest64('ref')})"))
+_NREF_OWNER = " OR ".join(f"(owner_kind = '{k}' AND {_id4('owner_id', NERVOUS_ID_PREFIXES[k])})"
+                          for k in NERVOUS_REF_OWNERS)
+_NGRANT_COLUMNS = ("id", "device", "environment", "scope_kind", "scope_value", "risk_max", "origins", "network",
+                   "live_session", "budget", "detail", "created_at", "created_by", "expires_at", "note")
+_NORIGINS = "(CASE WHEN json_valid(NEW.origins) AND json_type(NEW.origins) = 'array' THEN NEW.origins END)"
+_NBUDGET = "(CASE WHEN json_valid(NEW.budget) AND json_type(NEW.budget) = 'object' THEN NEW.budget END)"
+_NBUDGET_MOST = "CASE t.key " + " ".join(f"WHEN '{k}' THEN {n}" for k, n in NERVOUS_GRANT_BUDGET.items()) + " END"
+
+_MIGRATION_NERVOUS_W1 = """
+    -- The owner's grants: what the agent may do, where, up to which risk, from which origins, within which daily
+    -- budgets, until when. Written by nervous/grants.py only; a revocation is written once and nothing else changes.
+    CREATE TABLE IF NOT EXISTS nervous_grants(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["grant"]) + """),
+      device TEXT NOT NULL CHECK(device = 'home' OR (""" + _digest4("device") + """)),
+      environment TEXT NOT NULL CHECK(""" + _lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS) + """),
+      scope_kind TEXT NOT NULL CHECK(""" + " OR ".join(
+    f"(environment = '{e}' AND scope_kind IN ({_words(k)}))" for e, k in NERVOUS_SCOPE_KINDS.items()) + """),
+      scope_value TEXT NOT NULL CHECK(""" + _txt("scope_value") + """ AND length(scope_value) BETWEEN 1 AND 400),
+      risk_max TEXT NOT NULL CHECK(""" + _lcheck_words("risk_max", NERVOUS_RISK_CLASSES) + """),
+      origins TEXT NOT NULL CHECK(""" + _njson("origins", 256, "array") + """),
+      network INTEGER NOT NULL CHECK(""" + _nbit("network") + """),
+      live_session INTEGER NOT NULL CHECK(""" + _nbit("live_session") + """),
+      budget TEXT NOT NULL CHECK(""" + _njson("budget", 512, "object") + """),
+      detail TEXT CHECK(detail IS NULL OR (""" + _njson("detail", _NERVOUS_DETAIL_MAX, "object") + """)),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      created_by TEXT NOT NULL CHECK(""" + _lcheck_words("created_by", NERVOUS_GRANT_WRITERS) + """),
+      expires_at REAL CHECK(expires_at IS NULL OR (""" + _instant("expires_at") + """ AND expires_at > created_at)),
+      revoked_at REAL CHECK(revoked_at IS NULL OR (""" + _instant("revoked_at") + """ AND revoked_at >= created_at)),
+      revoked_by TEXT CHECK(""" + _lcheck_words("revoked_by", NERVOUS_GRANT_REVOKERS, null=True) + """),
+      note TEXT CHECK(note IS NULL OR (""" + _txt("note") + """ AND length(note) <= 200)),
+      CHECK((revoked_at IS NULL) = (revoked_by IS NULL)),
+      CHECK(network = 0 OR environment IN ('terminal','service')),
+      CHECK(live_session = 0 OR environment = 'desktop'));
+    CREATE INDEX IF NOT EXISTS nervous_grants_live ON nervous_grants(device, environment) WHERE revoked_at IS NULL;
+    CREATE TRIGGER IF NOT EXISTS nervous_grants_bounded_json BEFORE INSERT ON nervous_grants WHEN
+      """ + _NORIGINS + """ IS NULL OR json_array_length(""" + _NORIGINS + """) NOT BETWEEN 1 AND 6
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NORIGINS + """) t WHERE t.type != 'text'
+        OR t.atom NOT IN (""" + _words(NERVOUS_GRANT_ORIGINS) + """))
+      OR (SELECT count(DISTINCT t.atom) FROM json_each(""" + _NORIGINS + """) t)
+        != json_array_length(""" + _NORIGINS + """)
+      OR """ + _NBUDGET + """ IS NULL
+      OR (SELECT count(DISTINCT t.key) FROM json_each(""" + _NBUDGET + """) t) != """ + str(
+    len(NERVOUS_GRANT_BUDGET)) + """
+      OR (SELECT count(*) FROM json_each(""" + _NBUDGET + """) t) != """ + str(len(NERVOUS_GRANT_BUDGET)) + """
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NBUDGET + """) t WHERE t.key NOT IN (""" + _words(
+    NERVOUS_GRANT_BUDGET) + """) OR t.type != 'integer' OR t.atom < 0 OR t.atom > """ + _NBUDGET_MOST + """)
+      """ + _lrefuse("a grant's origins, budget and detail are bounded JSON of the fixed words") + """;
+    -- Fixed columns refuse an UPDATE only: a restore's carry (nervous/record.carry, AMENDMENTS B4) deletes the copy's
+    -- grants and inserts the live file's rows verbatim, so DELETE and INSERT stay allowed.
+    """ + _lfixed("nervous_grants", _NGRANT_COLUMNS, "a grant") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_grants_revoked_once BEFORE UPDATE OF revoked_at, revoked_by ON nervous_grants
+      WHEN OLD.revoked_at IS NOT NULL AND (NEW.revoked_at IS NOT OLD.revoked_at OR NEW.revoked_by IS NOT OLD.revoked_by)
+      """ + _lrefuse("a grant is revoked once, and never un-revoked") + """;
+    """ + _sleep_never_replaced("nervous_grants", ("id",), "a grant") + """
+    -- Daily accounting per grant (UTC day), written by nervous/record.charge in the decision's transaction. A count
+    -- never goes down: a budget spent today stays spent.
+    CREATE TABLE IF NOT EXISTS nervous_usage(
+      day TEXT NOT NULL CHECK(""" + _txt("day") + """ AND day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(day) IS day),
+      grant_id TEXT NOT NULL CHECK(""" + _id4("grant_id", NERVOUS_ID_PREFIXES["grant"]) + """),
+      tasks INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("tasks") + """),
+      operations INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("operations") + """),
+      outward INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("outward") + """),
+      PRIMARY KEY(day, grant_id));
+    CREATE TRIGGER IF NOT EXISTS nervous_usage_names_a_grant BEFORE INSERT ON nervous_usage
+      WHEN NOT EXISTS (SELECT 1 FROM nervous_grants WHERE id = NEW.grant_id)
+      """ + _lrefuse("usage is counted for a grant this individual holds") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_usage_never_decreases BEFORE UPDATE ON nervous_usage
+      WHEN NEW.tasks < OLD.tasks OR NEW.operations < OLD.operations OR NEW.outward < OLD.outward
+      """ + _lrefuse("a day's usage never goes down") + """;
+    """ + _sleep_never_replaced("nervous_usage", ("day", "grant_id"), "a day of usage") + """
+    -- What a row of the nervous record derives from (an episode's task, a skill's episodes, ...), so that a forget
+    -- reaches it. Goes with its owner row; a reference whose owner row is gone is removed by record.purge_orphans.
+    CREATE TABLE IF NOT EXISTS nervous_refs(
+      owner_kind TEXT NOT NULL CHECK(""" + _lcheck_words("owner_kind", NERVOUS_REF_OWNERS) + """),
+      owner_id TEXT NOT NULL CHECK(""" + _txt("owner_id") + """ AND length(owner_id) BETWEEN 1 AND 64
+        AND (""" + _NREF_OWNER + """)),
+      kind TEXT NOT NULL CHECK(""" + _lcheck_words("kind", NERVOUS_REF_KINDS) + """),
+      ref TEXT NOT NULL CHECK(""" + _txt("ref") + """ AND length(ref) BETWEEN 1 AND 166 AND (""" + _NREF_SHAPE + """)),
+      PRIMARY KEY(owner_kind, owner_id, kind, ref));
+    CREATE INDEX IF NOT EXISTS nervous_refs_ref ON nervous_refs(kind, ref);
+    """ + _sleep_never_replaced("nervous_refs", ("owner_kind", "owner_id", "kind", "ref"), "a nervous reference")
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -2922,6 +3061,8 @@ MIGRATIONS = [
     """,
     # ---- version 28 (RECURSIVE, R2-A: the learning cycle's record; the ledger's harness owner) ---------------------
     _MIGRATION_28,
+    # ---- version 29 (NERVOUS W1, SPEC 4.2: grants, usage, references) ---------------------------------------------
+    _MIGRATION_NERVOUS_W1,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

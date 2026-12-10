@@ -79,7 +79,7 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 22)
     assert born == born_before and new_meta == old_meta
     with closing(sqlite3.connect(tmp_path / "s1.sqlite")) as made:
-        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 28
+        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
 
 
 # what migration 26 changes and adds in a file (test_schema_26)
