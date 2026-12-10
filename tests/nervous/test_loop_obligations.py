@@ -136,7 +136,8 @@ def test_o2_the_charge_is_counted_once_per_allowed_operation(world):
     task_id = act_task(db, "Fill in your name with Ada")
     run(db, path, task_id, Scripted(NAME, [fill, [call("finish", summary="ok")]]), factories=fake_web(w))
     used = record.usage(db, gid, record.day_of(Clock()()))
-    assert used["operations"] == 2 and used["tasks"] == 1          # the first look and the one step, not the recheck
+    # the first look, the one step and (N20, ruling R-18) the final check's look, decided at `observe`; not the recheck
+    assert used["operations"] == 3 and used["tasks"] == 1
 
 
 # ---- O3 ----------------------------------------------------------------------------------------------------------

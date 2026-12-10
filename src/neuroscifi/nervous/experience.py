@@ -7,7 +7,9 @@ signature routing's transfer rule reads, SPEC 12.3). The episode names its task 
 
 - `open_episode` writes the episode at the first percept (its `initial_digest`); `finish` writes the outcome once.
 - `keep` stores one percept summary; `step` and `resolve` write and resolve a step through `record`.
-- `examples(db, intent_class, env_class, k=2)`: the newest `verified` episodes of the intent class, the same
+- `examples(db, intent_class, env_class, k=2)`: the newest `verified` episodes of the intent class whose channel is
+  `independent` (ruling R-15: every step checked another way, and every passed goal claim read back or held before,
+  one read back; an episode verified on one read-back beside a composed or acknowledged claim is no example), the same
   environment class first, then any class of the same environment kind; each is `{"verbs", "steps": [{"how", "role",
   "name", "verdict"}]}` with the target's name redacted and cut to 80 characters, and no value. Examples go to the
   STEP prompt only, as untrusted data (A5: the plan is made from the objective alone).
@@ -90,6 +92,7 @@ def examples(db, intent_class: str | None, env_class: str, k: int = 2, *, enviro
     else:
         found = [e for e in record.episodes(db, environment=environment, outcome="verified", limit=200)
                  if list(e["verbs"]) == list(verbs or ())][:50]
+    found = [e for e in found if e["channel"] == "independent"]          # ruling R-15
     same = [e for e in found if e["env_class"] == env_class]
     rest = [e for e in found if e["env_class"] != env_class]
     return [_example(db, e) for e in (same + rest)[:max(0, k)]]

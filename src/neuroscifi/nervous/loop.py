@@ -30,6 +30,17 @@ sections 8.3-8.8, AMENDMENTS A4, A5, C3, D3, E2).
   operation's, or a reading one's made after a change), and the text the model composed that an act wrote. The
   task is `verified` only when one of them is `read_back`; a passed goal with none ends `unverified` (task
   `partial`) as "done, not independently checked", with the claims in the report and a `verify` decision event.
+- the loop verifies, not the model (ruling R-18, lane N20): the final check's fresh look, its read of the goal's
+  files (one `read_file` operation of the cli level, then verify.read_files) and its reading calls of a service (a
+  tool the grant declares at `observe`, chosen by its input schema's shape) are each decided by authority under the
+  verb `verify` (at most `observe`) after the halt and cancel guard, charged as operations, inside the task's
+  budgets; a refused one leaves what it would have read not checked. The goal's relations (predicates.RELATIONS)
+  are evaluated by `verify.relate` on that read-back and, for what they compare with the state before the acts, on
+  the first look's listing or on `baseline_read`, made once after the plan is accepted and before any act. A
+  relation is never a step's prediction. Ruling R-15: the episode's goal channel is `independent` (a skill source,
+  a worked example) only when every passed claim is `read_back` or `unchanged` and one is `read_back` (`learnable`);
+  the outcome keeps R-12. The goal is checked once per state: asked again with nothing performed since (the model's
+  `finish`, then its plain answer), the last verdict stands, so its `verify` event is written once.
 - the organs' call sites (docs/nervous/ASSIMILATION.md): `conclude` reflects on each step
   (`reflection.reflect`: what changed and the situation, in the history and in the step's tool answer), and the step
   prompt (never the plan prompt, A5) carries the narratives of earlier tasks (`reflection.narratives`, bounded, as
@@ -167,7 +178,8 @@ class Result:
     goal_passed: bool = False
     checked: list = field(default_factory=list)     # R-12: what the final check read (verify.claim per passed goal)
     unchecked: bool = False             # R-12: the goal passed, but on no read-back: done, not independently checked
-    lost: bool = False                  # the lease went to another worker: nothing more is written
+    not_checked: list = field(default_factory=list)  # R-18: the goal's relations code could not check, and why
+    lost: bool = False                 # the lease went to another worker: nothing more is written
     paused: bool = False                # quiet: the task waits, still acting, for a later claim
     question: int | None = None
 
@@ -401,6 +413,12 @@ class Loop:
         self.changed = False
         self.written: dict = {"paths": set(), "texts": []}
         self.claims: list[dict] = []
+        # ruling R-18: the loop's own reading before the acts (for the relations that compare with it), what the goal
+        # check could not check and why, and the state (steps, performed) the last goal check read
+        self.baseline: verify.Reads | None = None
+        self.not_checked: list[dict] = []
+        self.checked_at: tuple | None = None
+        self.looked_with: str | None = None             # the level of the first look (the final look's operation)
         self.last_paths: tuple = ()         # the paths the last performed operation named (the summary's focus)
 
     # -- time, usage, lease, events --
@@ -589,6 +607,7 @@ class Loop:
         """The first percept (authority at `observe` risk); a refusal word, or None and the episode written."""
         if self.level is None:
             return "no_level"
+        self.looked_with = self.level
         op = perceive_operation(self.env, self.level)
         if op is not None:
             op = self.network(op)
@@ -921,6 +940,8 @@ class Loop:
                                 "explored": explored} | ({"cache": hit.word} if hit is not None else {}))
         preds = []
         for item in list(op.predicates) + list(expect) + list(it.expect):
+            if item["p"] in pr.RELATIONS:        # R-18: a relation is a goal's, checked on the loop's own read-back
+                continue
             if pr.dumps(item) not in {pr.dumps(x) for x in preds} and len(preds) < pr.MAX_STEP:
                 preds.append(item)
         if not self.s.policy.verify:
@@ -1294,24 +1315,208 @@ class Loop:
 
     # -- the goal --
     def check_goal(self) -> verify.Verdict:
+        """The final check (R-12, R-18): a fresh look and a read-back of the goal's files and records, each decided by
+        authority at `observe`; the plain predicates on what they show, the relations by `verify.relate`; one claim
+        per passed predicate with its evidence, one `verify` decision event. Asked again with nothing performed since
+        (the model's `finish`, then its plain answer), the last check's verdict stands: nothing is read or written
+        twice."""
         goal = list(self.plan["goal"]) if self.plan is not None else []
+        if self.goal is not None and self.checked_at == (self.n, self.performed):
+            return self.goal
+        self.checked_at = (self.n, self.performed)
         if not goal or not self.s.policy.verify:
             self.goal, self.goal_channel = verify.Verdict("unknown", (), 0, 0.0, "none"), "none"
             return self.goal
-        p = self.perceive()
-        files = self.goal_files(goal)
         with self.track("verifying", "check the goal"):
-            verdict = verify.verify((), goal, None, p, channel="same_channel", files=files)
-        # R-12: what each passed goal predicate rests on; the goal is independently checked only through a read-back
-        answer_read = self.answers.get(self.level) == "read"
-        self.claims = [verify.claim(g, verify.evidence(g, p, files=files, first=self.first, answer_read=answer_read,
-                                                       written=self.written, objective=self.objective))
-                       for g in goal if verify.evaluate(g, None, p, files=files) == "pass"]
-        channel = "independent" if self.independent() else "same_channel"
-        self.goal, self.goal_channel = replace(verdict, channel=channel), channel
-        self.event("decision", {"phase": "verify", "goal": verdict.verdict, "channel": channel,
-                                "evidence": [c["evidence"] for c in self.claims], "claims": self.claims})
+            p = self.look_again()
+            files, why = self.read_paths(sorted(self.goal_paths(goal)))
+            plain = {i: verify.evaluate(g, None, p, files=files) for i, g in enumerate(goal)
+                     if g["p"] not in pr.RELATIONS}
+            # R-12: what each passed plain predicate rests on (made before any reading call changes the latest look)
+            answer_read = self.answers.get(self.level) == "read"
+            claims = {i: verify.claim(goal[i], verify.evidence(goal[i], p, files=files, first=self.first,
+                                                               answer_read=answer_read, written=self.written,
+                                                               objective=self.objective))
+                      for i, v in plain.items() if v == "pass"}
+            subjects = [g.get("record") for g in goal if g["p"] in pr.RECORD_RELATIONS]
+            records, record_why = self.read_records(subjects) if subjects else ({}, {})
+            now = verify.Reads(files, records, dict(record_why, **({"files": why} if why else {})))
+            verdicts, self.not_checked = dict(plain), []
+            for i, g in enumerate(goal):
+                if g["p"] not in pr.RELATIONS:
+                    continue
+                verdicts[i], why_not, unchanged = verify.relate(g, now, self.baseline, first=self.listing(),
+                                                                objective=self.objective)
+                if verdicts[i] == "pass":
+                    claims[i] = verify.claim(g, "unchanged" if unchanged else "read_back")
+                elif verdicts[i] == "unknown":
+                    self.not_checked.append({"p": g["p"], "subject": verify.subject(g)[:80], "why": why_not})
+        failed = tuple(i for i in range(len(goal)) if verdicts[i] == "fail")
+        word = "fail" if failed else "unknown" if "unknown" in verdicts.values() else "pass"
+        self.claims = [claims[i] for i in sorted(claims)]
+        # R-12: verified on one read-back; R-15: the goal's channel is independent (a learning source) only when every
+        # passed claim was read back or held before and one was read back
+        channel = "independent" if word == "pass" and self.learnable() else "same_channel"
+        self.goal = verify.Verdict(word, failed, 0, round(len(failed) / len(goal), 4), channel)
+        self.goal_channel = channel
+        self.event("decision", {"phase": "verify", "goal": word, "channel": channel,
+                                "evidence": [c["evidence"] for c in self.claims], "claims": self.claims}
+                   | ({"not_checked": self.not_checked} if self.not_checked else {}))
         return self.goal
+
+    # -- ruling R-18: the loop's own read-back ----------------------------------------------------------------------
+    def listing(self) -> dict | None:
+        """The first look's listing of a files place (path -> digest, `dir`, `link`), or None."""
+        files = self.first.facts.get("files") if self.first is not None else None
+        return dict(files) if isinstance(files, dict) else None
+
+    def goal_paths(self, goal, *, before: bool = False) -> set:
+        """The files a read-back of `goal` reads: the plain file predicates' paths and what each relation reads after
+        the acts, or (`before`) what the relations read before them."""
+        out = set()
+        for g in goal:
+            if g["p"] in pr.FILE_PREDICATES and not before:
+                out.add(g["path"])
+            now, base = verify.relation_paths(g, self.listing(), self.objective)
+            out |= base if before else now
+        return out
+
+    def read_decided(self, op, *, looking: bool = False) -> authority.Decision | None:
+        """R-18: one read-back operation, after the halt and cancel guard, decided by authority at `observe` (its
+        verb `verify`) and charged as any operation; None when refused (the refusal in an event). `looking`: the
+        final look, decided as the first look was (`decide`)."""
+        if not self.performed:
+            self.guard()                    # nothing done yet: a revoked grant ends the task, as any look would
+        word = self.stop_word(performing=True)
+        if word in ("lost_lease", "halted", "cancelled"):
+            raise Stop(word)
+        op = self.network(op)
+        try:
+            with record.transaction(self.db):
+                decision = self.decide(op, self.context({0: "verify"}, {0: {}}), looking=looking)
+                self.write()
+        except state.LostLease:
+            raise Stop("lost_lease") from None
+        if not decision.allowed:
+            self.event("decision", {"phase": "verify", "read_back": op.kind, "refused": decision.reason})
+            return None
+        return decision
+
+    def look_again(self) -> pc.Percept | None:
+        """The fresh look of the final check, decided as the first look was (the operation it stands for,
+        `perceive_operation` of the level that looked first); None when refused."""
+        op = perceive_operation(self.env, self.looked_with) if self.looked_with is not None else None
+        if op is not None and self.read_decided(replace(op, verb="verify"), looking=True) is None:
+            return None
+        return self.perceive()
+
+    def read_paths(self, paths) -> tuple[dict | None, str | None]:
+        """(verify.read_files of `paths`, None) in a folder of this machine, made after one `read_file` operation of
+        the cli level is decided; (None, the NOT_CHECKED word) otherwise."""
+        env = self.env
+        if not paths:
+            return None, None
+        if env.kind not in environments.ROOTED or env.device != "home" or not env.root \
+                or "cli" not in self.s.providers:
+            return None, "not_read"
+        targets = tuple(Target("path", os.path.join(env.root, p)) for p in paths)
+        op = Operation("read_file", "cli", "verify", "read", 0, targets, {"paths": list(paths)}, idempotent=True)
+        if self.read_decided(op) is None:
+            return None, "not_read"
+        return verify.read_files(env.root, paths), None
+
+    def read_records(self, subjects) -> tuple[dict, dict]:
+        """(records, why) of verify.Reads for the record relations' subjects: through ONE tool the owner's grant
+        declares at `observe` (`tool_risks`), chosen by the shape of its input schema, never by its name: a tool with
+        no required argument lists every record (preferred: it also shows that one is gone); else a tool whose one
+        required argument is a string reads one record by its title. No such tool, or two of one shape: nothing is
+        read (`no_reader`, `ambiguous`)."""
+        provider, env = self.s.providers.get("api"), self.env
+        if env.kind != "service" or provider is None or not hasattr(provider, "listed"):
+            return {}, {verify.ALL: "no_reader"}
+        risks = env.detail.get("tool_risks") or {}
+        listed = provider.listed(env)
+        every, one = [], []
+        for name, rec in sorted(listed.items()):
+            schema = rec.get("schema") if rec.get("usable") else None
+            if risks.get(name) != "observe" or not isinstance(schema, dict):
+                continue
+            required = schema.get("required") or []
+            props = schema.get("properties") or {}
+            if not required:
+                every.append(name)
+            elif len(required) == 1 and isinstance(props.get(required[0]), dict) \
+                    and props[required[0]].get("type") == "string":
+                one.append((name, required[0]))
+        if len(every) == 1:
+            found, why = self.call_reader(every[0], {})
+            if found is not None or not one:
+                return ({verify.ALL: found}, {}) if found is not None else ({}, {verify.ALL: why})
+        if len(every) > 1 and not one:
+            return {}, {verify.ALL: "ambiguous"}
+        if len(one) != 1:
+            return {}, {verify.ALL: "ambiguous" if one else "no_reader"}
+        (tool, arg), = one
+        records, why = {}, {}
+        for title in dict.fromkeys(s for s in subjects if s is not None):
+            found, word = self.call_reader(tool, {arg: title})
+            key = verify.record_key(title)
+            if found is not None:
+                records[key] = found
+            else:
+                why[key] = word
+        if None in subjects:
+            why[verify.ALL] = "no_reader"                    # a record named by no title needs a listing call
+        return records, why
+
+    def call_reader(self, tool: str, arguments: dict) -> tuple[list | None, str | None]:
+        """One reading call (R-18): decided at `observe` under the grant it names, performed by the api level, its
+        answer read from a fresh look of that level as untrusted data (verify.answer_records). A reading call of one
+        record that the server answers with an error reads as no such record."""
+        provider = self.s.providers["api"]
+        server = provider.server_of(self.env) if hasattr(provider, "server_of") else None
+        if server is None:
+            return None, "no_reader"
+        op = Operation("mcp_call", "api", "verify", "call", 0, (Target("server", server),),
+                       {"server": server, "tool": tool, "arguments": dict(arguments)}, idempotent=True)
+        decision = self.read_decided(op)
+        if decision is None:
+            return None, "not_read"
+        env = self.env_for(decision.grant_id)
+        if env is None:
+            return None, "not_read"
+        if not self.network(op).needs_network and env.detail.get("network"):
+            env = replace(env, detail=dict(env.detail, network=0))
+        try:
+            effect = provider.perform(self.network(op, env), env,
+                                      stop=lambda: self.stop_word(performing=True) is not None)
+        except Exception:                          # a provider's own failure: nothing was read
+            return None, "not_read"
+        if effect.result != "performed":
+            if effect.error == "refused_by_server" and arguments:
+                return [], None
+            return None, "not_read"
+        return verify.answer_records(self.perceive("api"), tool)
+
+    def baseline_read(self) -> None:
+        """R-18: before any act, the reading the goal's relations compare with (the files they read before the acts,
+        the records they name), when they need one; nothing is read for a goal that needs none."""
+        goal = list(self.plan["goal"]) if self.plan is not None else []
+        paths = sorted(self.goal_paths(goal, before=True))
+        subjects = [g.get("record") for g in goal if g["p"] in pr.RECORD_RELATIONS]
+        if self.performed or not (paths or subjects) or not self.s.policy.verify:
+            return
+        files, why = self.read_paths(paths)
+        records, record_why = self.read_records(subjects) if subjects else ({}, {})
+        self.baseline = verify.Reads(files, records, dict(record_why, **({"files": why} if why else {})))
+        self.event("stage", {"phase": "verify", "baseline": len(paths) + len(subjects),
+                             "unread": sorted(self.baseline.why)})
+
+    def learnable(self) -> bool:
+        """Ruling R-15: every passed goal claim was read back or held before, and one was read back (an episode a skill
+        or a worked example may come from)."""
+        words = [c["evidence"] for c in self.claims]
+        return "read_back" in words and all(w in ("read_back", "unchanged") for w in words)
 
     def goal_files(self, goal) -> dict | None:
         """The in-process read of the goal's file paths (verify.read_files), in a folder of this machine only."""
@@ -1322,7 +1527,7 @@ class Loop:
 
     def independent(self) -> bool:
         """R-12: at least one passed goal predicate was read back by another operation, and not only as the text the
-        model composed and wrote."""
+        model composed and wrote (the task's outcome; R-15's stricter rule for learning is `learnable`)."""
         return any(c["evidence"] == "read_back" for c in self.claims)
 
     def goal_passed(self) -> bool:
@@ -1391,6 +1596,8 @@ class Loop:
                     return self.ended("no_plan")
         elif not self.understand():
             return self.ended("no_plan")
+        else:
+            self.baseline_read()                      # R-18: before any act (a resumed task has none: not checked)
         self.examples = experience.examples(self.db, None, self.percept.env_class, environment=self.env.kind,
                                             verbs=self.verbs())
         self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2))
@@ -1435,6 +1642,7 @@ class Loop:
         reason = word
         result.checked = [dict(c, subject=self.redact(c["subject"]), value=self.redact(c["value"]))
                           for c in self.claims]
+        result.not_checked = [dict(c, subject=self.redact(c["subject"])) for c in self.not_checked]
         if word == "goal_verified" and not self.independent():
             # R-12: every passed goal predicate is the act's own answer, its own written text, or held before
             outcome, reason, result.unchecked = "unverified", None, True
