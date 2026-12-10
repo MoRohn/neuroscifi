@@ -230,6 +230,8 @@ _LEARN = "tests/learning/test_learning_forget.py::"
 _LEARN_SCHEMA = "tests/learning/test_learning_schema.py::"
 _LEARN_REPLAY = ("instance.checkpoints:_replay", "learning.record:replay")
 _LEARN_NUMBERS = _LEARN_SCHEMA + "test_a_learning_record_holds_numbers_and_fixed_words_only"
+_NERVOUS_SCHEMA = "tests/nervous/test_nervous_schema.py::"
+_NERVOUS_FORGET = "tests/nervous/test_forget.py::"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1108,6 +1110,27 @@ INDIVIDUAL = {
         "numbers", "The versions of the policy that spends the night's practice: numbers and fixed words; trials are "
         "run on generated worlds and copies of learning rows only.",
         test=(_LEARN_NUMBERS,)),
+    # ---- the nervous system (migration 29; nervous/grants.py writes the grants, nervous/record.py the rest) ----
+    "nervous_grants": Rule(
+        "config", "The owner's grants for action tasks: a device, an environment kind, a scope the owner typed (a "
+        "folder, a domain, a command family, a server, an application or a package), a risk class, origins, budgets, "
+        "times and a note. Only the owner writes or revokes one (`nsf nervous grant`, `revoke`, `stop --revoke`); a "
+        "restore carries the live file's rows verbatim (nervous/record.carry), so a revoked grant never comes back."),
+    "nervous_usage": Rule(
+        "numbers", "How many tasks, operations and outward operations each grant allowed on each UTC day: numbers, a "
+        "day and a grant id. A restore carries the live file's rows, so a spent budget is never refunded; rows older "
+        "than 31 days go (nervous/record.prune).",
+        test=(_NERVOUS_SCHEMA + "test_usage_holds_numbers_and_fixed_words_only",)),
+    "nervous_refs": Rule(
+        "cascade", "What a row of the nervous record derives from (a research task, an event, an episode, ...), as a "
+        "kind and an id. A forget of research tasks deletes every reference naming them, and every reference whose "
+        "owner row is gone, in the forget's transaction; a restore carries none the live file does not hold. In "
+        "schema 29 nothing writes a reference and no table owns one (every reference is an orphan); the forget path "
+        "calls invalidate_for_forget from wave W2 on (instance/governance.py, NERVOUS lane N6).",
+        by=("nervous.record:invalidate_for_forget", "nervous.record:purge_orphans"),
+        replay=("instance.checkpoints:_replay", "nervous.record:carry"),
+        test=(_NERVOUS_FORGET + "test_a_forgotten_task_takes_the_references_naming_it",
+              _NERVOUS_FORGET + "test_a_restored_copy_holds_no_orphan_reference")),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
@@ -1300,6 +1323,9 @@ SETTINGS = {
               "owner's."),
     "learning": ("carried", "The learning settings (learning/config.py): the mode, the night's budget, the costs in "
                  "force and the storage caps; no content of the owner's."),
+    "nervous": ("carried", "The action settings (nervous/config.py): the stop switch, origins, promotion policy, caps "
+                "and regulated fields; no content of the owner's. Carried as it stands even when damaged, so a copy "
+                "of an inert row is inert."),
 }
 
 # Files the product writes that are not SQLite and can hold the owner's text or what was derived from it, by path
@@ -1381,6 +1407,11 @@ FILES = {
         by=("internal_state:append",)),
     "<db>.worker": Rule("unrelated", "The worker's heartbeat: a host digest, pid and time.",
                         by=("webcortex.scheduler:_beat",)),
+    "<stem>.nervous/secrets.json": Rule(
+        "config", "The secrets the owner gave action tasks (`nsf nervous secret set NAME`, from standard input): "
+        "names and values the owner typed, mode 0600 in a 0700 folder; never in a row, a log or an archive. Only "
+        "the owner changes them; a forget does not.",
+        by=("nervous.record:secrets_path",)),
     "the SearXNG container's log": Rule(
         "gap", "Docker keeps the container's output (json-file, at most 3 files of 10 MB) in its own data folder; "
         "its access lines can hold the search URLs, queries included. See the gap searxng_container_log.",

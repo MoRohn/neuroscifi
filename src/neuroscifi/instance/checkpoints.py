@@ -299,6 +299,10 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #   sleep                the sleep schedule and switches (sleep/config.py): no content of the owner's; a row that is
 #                        not a JSON object is left out of the copy (no row reads as sleep off)
 #   learning             the learning cycle's mode, budget, costs and caps (learning/config.py), carried as sleep is
+#   nervous              the nervous system's settings (nervous/config.py): the stop switch, origins, promotion
+#                        policy, caps and regulated fields; carried as it stands even when damaged (_sound_row), so a
+#                        copy of an inert live row is inert too. The grants and their usage are tables, carried by
+#                        nervous/record.carry in _replay (AMENDMENTS B4).
 # Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
 # copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
@@ -307,7 +311,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
 # like the autonomy ledger), and the counters, schema version and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
-                "inference:rerank", "semantic", "semantic_setup", "sleep", "learning")
+                "inference:rerank", "semantic", "semantic_setup", "sleep", "learning", "nervous")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -348,7 +352,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "inference:rerank": "memory model settings (reranking)", "semantic": "memory settings",
               "semantic_setup": "record of what setup wrote to the memory settings",
               "sleep": "sleep settings (schedule and switches)",
-              "learning": "learning settings (mode, budget and limits)"}
+              "learning": "learning settings (mode, budget and limits)",
+              "nervous": "action settings (the stop switch, caps and limits)"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -480,7 +485,11 @@ def _decoded(text):
 def _sound_row(key, text):
     """Whether a carried settings row parses and validates as the setting it holds, by the rules its own module
     applies when the owner sets it (webcortex.config.damaged, voice.config._sound, the inference, memory and budget
-    validators): a sound live row is carried as it stands; a damaged one field by field (_merged_row)."""
+    validators): a sound live row is carried as it stands; a damaged one field by field (_merged_row). The nervous row
+    is always carried as it stands: a damaged one reads as inert (nervous/config.Loaded.inert), and so must the copy's,
+    where leaving it out would read as the defaults."""
+    if key == "nervous":
+        return True
     value = _decoded(text)
     if key == "webcortex.feeds":
         return isinstance(value, list) and all(isinstance(v, str) for v in value)
@@ -896,6 +905,11 @@ def _learning_record():
     return record
 
 
+def _nervous_record():
+    from ..nervous import record                         # lazy, a literal import (NERVOUS AMENDMENTS C2)
+    return record
+
+
 def _read_forgets(db, now, wanted=None):
     from ..webcortex.signing import FRESH_SECONDS
     settings, warnings = _live_settings(db)
@@ -935,6 +949,9 @@ def _read_forgets(db, now, wanted=None):
         # The learning record's rows the live file holds, with each gap's and candidate's state: the copy keeps no
         # other, and what the live file invalidated or rolled back stays so (learning/record.replay; None: no tables).
         "learning": _learning_record().held(db),
+        # The nervous grants, their usage (and devices) the live file holds: the copy holds exactly these, so a restore
+        # never brings back a revoked grant or refunds a spent budget (nervous/record.carry; None: no nervous tables).
+        "nervous": _nervous_record().held(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1225,6 +1242,8 @@ def _replay(copy, forgets, now):
     # And the learning record's rows (schema 28): the replayed forgets' triggers took what they reach; the copy keeps
     # only what the live file holds, in the state the live file holds it.
     learning_removed = _learning_record().replay(copy, forgets.get("learning") if forgets else None, now)
+    # And the nervous grants and usage (schema 29): the live file's rows verbatim (AMENDMENTS B4).
+    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1247,7 +1266,8 @@ def _replay(copy, forgets, now):
             **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {}),
             **({"mcs_removed": mcs_removed} if mcs_removed else {}),
             **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {}),
-            **({"learning_removed": learning_removed} if learning_removed else {})} | (
+            **({"learning_removed": learning_removed} if learning_removed else {}),
+            **({"nervous_carried": nervous_carried} if nervous_carried else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
 

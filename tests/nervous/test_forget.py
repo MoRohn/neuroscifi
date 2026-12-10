@@ -1,0 +1,60 @@
+"""What a forget does to the nervous record of schema 29 (forget rules of `nervous_refs`, `nervous_usage`,
+`nervous_grants`): the references naming a forgotten research task go, every orphan reference goes, live and in a
+restored copy, and nothing else of the record moves. (In schema 29 no table owns a reference yet, so every reference
+is an orphan; the forget path calls `record.invalidate_for_forget` from wave W2 on, lane N6.)"""
+import pytest
+
+from neuroscifi.instance import checkpoints, store
+from neuroscifi.instance.errors import ValidationError
+from neuroscifi.nervous import record
+
+from nervous_testkit import T0, grant, individual
+
+TASK, OTHER = "11111111-2222-3333-4444-555555555555", "99999999-2222-3333-4444-555555555555"
+EPISODE = "ne_" + "a" * 32
+
+
+def _refs(db):
+    return sorted(db.execute("SELECT owner_kind, owner_id, kind, ref FROM nervous_refs"))
+
+
+def _write_refs(db):
+    with store.write(db):
+        db.executemany("INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES(?, ?, ?, ?)",
+                       [("episode", EPISODE, "task", TASK), ("episode", EPISODE, "task", OTHER),
+                        ("skill", "nk_" + "b" * 32, "event", "12")])
+
+
+def test_a_forgotten_task_takes_the_references_naming_it(tmp_path):
+    db, _ = individual(tmp_path)
+    work = tmp_path / "work"
+    work.mkdir()
+    g = grant(db, environment="files", scope_value=str(work), risk_max="observe")
+    record.charge(db, g, record.day_of(T0), operations=3)
+    _write_refs(db)
+    out = record.invalidate_for_forget(db, T0, tasks=[TASK])
+    assert out == {"refs": 3} and _refs(db) == []                          # the named one, and the orphans
+    assert record.usage(db, g, record.day_of(T0))["operations"] == 3           # usage is numbers: it stays
+    assert len(record.held(db)["nervous_grants"]["rows"]) == 1                 # grants are the owner's settings
+    with pytest.raises(ValidationError):
+        record.invalidate_for_forget(db, T0, tasks=["not-a-task"])
+    with store.write(db):                                                      # joins the forget's transaction
+        _ = record.invalidate_for_forget(db, T0, tasks=[OTHER])
+        assert db.in_transaction
+    db.close()
+
+
+def test_a_restored_copy_holds_no_orphan_reference(tmp_path):
+    db, where = individual(tmp_path)
+    _write_refs(db)
+    row = checkpoints.create(db, where, checkpoints.default_dir(where), T0 + 1)
+    record.invalidate_for_forget(db, T0 + 2, tasks=[TASK])
+    copy_path = tmp_path / "copy.sqlite"
+    counts = checkpoints.restore(db, row["id"], copy_path, T0 + 3)
+    assert counts["nervous_carried"] == {"nervous_refs": 3}
+    copy = store.connect(copy_path)
+    try:
+        assert _refs(copy) == []
+    finally:
+        copy.close()
+        db.close()
