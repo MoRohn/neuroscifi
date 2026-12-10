@@ -30,6 +30,19 @@ def test_the_phone_organs_are_an_optional_pinned_extra():
     assert not any(r.split("==")[0] == "mobilerun" for r in every)
 
 
+def test_the_cua_organ_is_an_optional_pinned_extra_and_the_deprecated_packages_are_not():
+    """NERVOUS N14: the Cua Driver pin equals the one the organ checks on the wire; Cua's deprecated packages
+    (tech-research section 2) and its AGPL perception packages are in no group."""
+    from neuroscifi.nervous.organs import cua
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert project["optional-dependencies"][cua.EXTRA] == [f"{cua.PACKAGE}=={cua.PIN}"] == ["cua-driver==0.73.1"]
+    every = [r.lower().split("==")[0].split("[")[0] for group in project["optional-dependencies"].values()
+             for r in group] + [r.lower().split("==")[0] for r in project["dependencies"]]
+    for name in ("cua-agent", "cua-computer", "cua-computer-server", "cua-core", "cuabot", "cua-som", "cua-perception"):
+        assert name not in every
+    assert "nervous-mac" not in project["optional-dependencies"]   # no exact pyobjc pin verified (SPEC 9.8 "<pin>")
+
+
 def test_package_data_covers_every_asset_directory_on_disk():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"]
     for web in sorted(SRC.glob("*/web")):

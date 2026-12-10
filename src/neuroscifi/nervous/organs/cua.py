@@ -6,7 +6,10 @@ What it adds that the native levels lack: a desktop that is not the owner's sess
 levels reach only the owner's live session (AT-SPI, wtype); a Cua computer is a container or virtual machine with the
 Cua Driver inside it, whose MCP surface the owner publishes on this machine's loopback. This organ speaks that surface
 natively (MCP over Streamable HTTP, JSON-RPC 2.0) and never starts, stops or downloads a computer: the owner does,
-with Cua's own tooling.
+with Cua's own tooling. The driver's own transports are stdio MCP (`cua-driver mcp`), a CLI over its daemon and an
+in-process SDK (tech-research 2); reaching it over HTTP needs an MCP stdio-to-Streamable-HTTP bridge run with the
+driver inside the computer, published to loopback only. Whether Cua ships such a bridge is not verified; the
+compatibility page says so.
 
 - Which desktops: an Environment of kind `desktop` whose detail names a Cua computer, `detail["cua"]` = the driver's
   MCP endpoint, an `http://` URL on loopback (127.0.0.1, localhost or ::1) with a port and no user part, plus the
