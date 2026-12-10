@@ -185,3 +185,126 @@ def test_b8d_a_refusal_at_the_first_look_leaves_an_episode_explain_shows(world):
     assert question is not None and ("pending", str(question[0])) in refs and ("task", task_id) in refs
     assert json.loads(db.execute("SELECT checkpoint FROM web_tasks WHERE id=?", (task_id,)).fetchone()[0])[
         "episode"] == action["episode"]
+
+
+# ---- B3: the phone through the loop (ruling X3, R-11) ----------------------------------------------------------
+def phone_factories(adb, *classes):
+    """The mobile providers with a runner in their context (the runner's own context has none: no real phone)."""
+    from neuroscifi.nervous.levels import mobile
+    out = []
+    for cls in classes or (mobile.MobileInput, mobile.MobileCli):
+        def make(context=None, cls=cls):
+            return cls(dict(context or {}, adb_runner=adb))
+        make.level, make.environments = cls.level, cls.environments
+        out.append(make)
+    return out
+
+
+PHONE_TEXTS = ("start org.example.notes", "stop org.example.notes",
+               "intent android.intent.action.INSERT text/plain org.example.notes", "settings get system font_scale",
+               "settings put system font_scale 1.1", "content query content://org.example.notes/notes",
+               "content query content://org.example.notes/notes title:body",
+               "content insert content://org.example.notes/notes title:s:hello 'body:s:a b'", "packages", "focus")
+
+
+@pytest.mark.parametrize("text", PHONE_TEXTS)
+def test_b3_authority_recognises_every_command_the_phone_level_builds(text):
+    from neuroscifi.nervous.levels import mobile
+    built = mobile.command(text)
+    found = authority.phone_command(list(built["argv"]))
+    assert found == {"name": built["name"], "risk": built["risk"], "package": built["package"], "uri": built["uri"]}
+    assert built["risk"] == vocab.PHONE_COMMANDS[built["name"]][0]
+
+
+@pytest.mark.parametrize("argv", [["am", "start", "org.example.notes"], ["sh", "-c", "reboot"],
+                                  ["am", "force-stop", "org.example.notes", "extra"],
+                                  ["settings", "put", "system", "font_scale", "1;reboot"],
+                                  ["content", "insert", "--uri", "content://org.example.notes/notes"],
+                                  ["content", "delete", "--uri", "content://org.example.notes/notes"]])
+def test_b3_an_argv_outside_the_closed_set_is_no_phone_command(argv):
+    assert authority.phone_command(argv) is None
+
+
+def _phone_decide(db, text, *, package="org.example.notes", verb="create", ceiling="persistent"):
+    from neuroscifi.nervous import percept as pc
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.intent import Intention
+    from neuroscifi.nervous.levels import mobile
+    gid = grant(db, environment="mobile", scope_value=package, risk_max="persistent")
+    env = Environment("mobile", f"mobile:{gid}", "home", gid, None, {"package": package})
+    b = pc.Builder("mobile", env.id, "home")
+    op = mobile.MobileCli({}).ground(Intention(0, verb, "notes", {"command": text}), "run", None,
+                                     {"param": "command"}, b.build(env_class=environments.class_of(b), at=T0))
+    ctx = authority.TaskContext("t", "cli", None, "d", ceiling, {0: verb}, {0: {"command": text}})
+    return op, authority.decide(db, ctx, op, env, T0 + 5, level_reason=lambda o, e: None,
+                                sandbox_reason=lambda: "no sandbox: a phone command needs none")
+
+
+@pytest.mark.parametrize("text, allowed, reason, risk", [
+    ("start org.example.notes", True, None, "reversible"),
+    ("content insert content://org.example.notes/notes title:s:hi", True, None, "persistent"),
+    ("content query content://org.example.notes/notes", True, None, "reversible"),   # observe, raised to the floor
+    ("start org.example.mail", False, "out_of_scope", None),                      # another package
+    ("content query content://com.android.contacts/data", False, "out_of_scope", None),   # another authority
+    ("settings put system font_scale 1.1", False, "out_of_scope", None),          # names no package
+    ("packages", False, "out_of_scope", None), ("focus", False, "out_of_scope", None)])
+def test_b3_a_phone_run_is_allowed_only_for_the_grants_package(world, text, allowed, reason, risk):
+    db, _path, _tmp = world
+    op, decision = _phone_decide(db, text)
+    assert op is not None and op.level == "cli" and op.kind == "run"
+    assert (decision.allowed, decision.reason) == (allowed, reason), decision
+    if allowed:
+        assert decision.risk == risk                                       # the risk as built, no sandbox needed
+
+
+@pytest.mark.parametrize("local_only, risk", [(False, "outward"), (True, "persistent")])
+def test_b3_r11_a_tap_on_a_phone_is_outward_unless_the_grant_is_local_only(world, local_only, risk):
+    db, _path, _tmp = world
+    from neuroscifi.nervous import intake
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import Operation, Target
+    gid = grant(db, environment="mobile", scope_value="org.example.notes", risk_max="outward", local_only=local_only)
+    g = next(x for x in authority.load(db) if x.id == gid)
+    env = Environment("mobile", f"mobile:{gid}", "home", gid, None, {"package": "org.example.notes"})
+    tap = Operation("touch_tap", "input", "create", "activate", 0, (Target("package", "org.example.notes"),),
+                    {"x": 1, "y": 1})
+    assert authority.classify(tap, env, g) == risk and authority.local_only(g) is local_only
+    assert intake.remote(g) is not local_only
+
+
+def test_b3_nsf_nervous_grant_mobile_accepts_local_only(tmp_path, capsys):
+    from neuroscifi import cli
+    path = tmp_path / "i.sqlite"
+    store.create(path, T0).close()
+    assert cli.main(["nervous", "grant", "mobile", "org.example.notes", "--up-to", "persistent", "--local-only",
+                     "--db", str(path)]) == 0
+    assert "sends nothing anywhere" in capsys.readouterr().out
+    db = store.connect(path)
+    try:
+        (g,) = authority.load(db)
+        assert g.detail["local_only"] == 1 and authority.local_only(g)
+    finally:
+        db.close()
+    with pytest.raises(SystemExit):
+        cli.main(["nervous", "grant", "files", str(tmp_path), "--up-to", "persistent", "--local-only",
+                  "--db", str(path)])
+
+
+def test_b3_a_phone_task_runs_through_the_loop_with_the_fixture_runner(world):
+    """places and the runner choose the mobile providers for an android_package grant; the first look is a
+    structure read of the package that the adb level carries out; a field is filled through the input level."""
+    db, path, _tmp = world
+    from test_mobile_level import _adb
+    adb = _adb(start="contact_editor")
+    grant(db, environment="mobile", scope_value="com.android.contacts", risk_max="persistent", local_only=True)
+    task_id = act_task(db, "Fill in the first name with Ada")
+    plan = {"intentions": [{"verb": "edit", "object": "first name", "expect": [], "parameters": {"name": "Ada"}}],
+            "goal": [{"p": "value_equals", "target": {"role": "textbox", "name": "First name"}, "value": "Ada"}]}
+    gateway = Scripted(plan, [lambda m: [act(0, "enter_text", handle(m, "First name"), {"param": "name"})],
+                              [call("finish", summary="filled")]])
+    out = run(db, path, task_id, gateway, factories=phone_factories(adb))
+    assert out["status"] == "completed", (out["result"], events(db, task_id))
+    steps = record.steps(db, out["result"]["action"]["episode"])
+    assert [(s["level"], s["op"], s["risk"], s["verdict"]) for s in steps] == \
+        [("input", "type_text", "reversible", "pass")]
+    assert ["input", "text", "Ada"] in adb.log

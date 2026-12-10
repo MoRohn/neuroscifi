@@ -261,8 +261,12 @@ def perceive_operation(env, level: str) -> Operation | None:
         url = f"{scheme}://{env.detail['host'].removeprefix('*.')}/"
         return op("http_get", (Target("url", url),), {"url": url})
     if env.kind in ("desktop", "mobile"):
+        # the look at a screen stands for a structure `read` of the granted application or package, whichever level
+        # looks (a phone without its Portal looks through the adb level); `first_look` asks that level's provider
         kind = "application" if env.kind == "desktop" else "package"
-        return op("read", (Target(kind, env.detail.get("application") or ""),), {})
+        value = env.detail.get(kind)
+        return Operation("read", "structure", "discover", "read", 0, (Target(kind, value),), {}, idempotent=True) \
+            if value else None
     return None
 
 
@@ -457,8 +461,8 @@ class Loop:
     def context(self, intentions=None, params=None, *, performing: bool = False) -> authority.TaskContext:
         """The TaskContext of the next decision: origin and family from the task row, the ceiling stored at intake,
         each intention's parameters as a name -> bound value mapping (so `authority.secrets_named` sees a bound
-        `secret:` value), the entity flags of the CURRENT percept, and the budget and usage read from the task row now (the larger of
-        the row's and this run's count; `performing`: the step already counted is left out)."""
+        `secret:` value), the entity flags of the CURRENT percept, and the budget and usage read from the task row
+        now (the larger of the row's and this run's count; `performing`: the step already counted is left out)."""
         p = self.percept
         flagged = set(p.flags["injection"]) if p is not None else set()
         task = self.s.task
@@ -475,9 +479,9 @@ class Loop:
             params if params is not None else {i: dict(it.parameters) for i, it in self.intentions.items()},
             {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, budget, usage)
 
-    def level_reason(self, op, env) -> str | None:
+    def level_reason(self, op, env, *, level=None) -> str | None:
         """The level's provider's own answer, asked now (`available`)."""
-        provider = self.s.providers.get(op.level)
+        provider = self.s.providers.get(level or op.level)
         if provider is None:
             return "no provider of this level is available"
         try:
@@ -485,8 +489,12 @@ class Loop:
         except Exception:                      # an availability check that fails is an unavailable level
             return "the level's check failed"
 
-    def decide(self, op, ctx) -> authority.Decision:
-        decision = authority.decide(self.db, ctx, op, self.env, self.now(), level_reason=self.level_reason,
+    def decide(self, op, ctx, *, looking: bool = False) -> authority.Decision:
+        """`looking`: the first look, whose provider is the looking level's (perceive_operation)."""
+        def look_reason(o, e):
+            return self.level_reason(o, e, level=None if o.level in self.s.providers else self.level)
+        decision = authority.decide(self.db, ctx, op, self.env, self.now(),
+                                    level_reason=look_reason if looking else self.level_reason,
                                     sandbox_reason=sandbox.available)
         if decision.allowed:
             self.usage["operations"] += 1
@@ -501,7 +509,7 @@ class Loop:
         if op is not None:
             op = self.network(op)
             with record.transaction(self.db):
-                decision = self.decide(op, self.context({0: "discover"}, {0: ()}))
+                decision = self.decide(op, self.context({0: "discover"}, {0: ()}), looking=True)
                 self.write()
             if not decision.allowed:
                 self.event("decision", {"phase": "perceive", "refused": decision.reason})

@@ -8,9 +8,10 @@
 
 so every surface that reads a research report (the console, Pocket, the voice bridge's `compose_answer`) reads it
 with no change. SENTENCE is one of TEMPLATES, rendered by `agent_words.words` from a plain literal; the values
-(OBJECT, the objective cut to 120 characters; REASON, a phrase of REASON_WORDS, the one table of nervous/words.py; COUNT) are put in afterwards with
-`str.replace`. The sentences say what happened and how it was checked, nothing more: a result checked through the
-same place it was changed in says so, and an unchecked one says it could not be checked.
+(OBJECT, the objective cut to 120 characters; REASON, a phrase of REASON_WORDS, the one table of nervous/words.py;
+COUNT) are put in afterwards with `str.replace`. The sentences say what happened and how it was checked, nothing
+more: a result checked through the same place it was changed in says so, and an unchecked one says it could not be
+checked.
 """
 
 from __future__ import annotations

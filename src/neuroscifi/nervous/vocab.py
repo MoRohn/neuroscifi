@@ -190,3 +190,34 @@ LEAD_ADVERBS = ("also", "just", "quickly", "now", "then", "first")
 # and two provider words (`secret_not_typed`: the desktop keyboard level never types a secret; `not started`: an MCP
 # server is not started before a decision). nervous/words.py gives each a sentence.
 OTHER_REASONS = ("place_busy", "secret_not_typed", "not started")
+# Ruling X3: the closed phone commands of the mobile `cli` level, one table that levels/mobile.py builds its commands
+# from and authority.py reads (it never imports levels). Name -> (the risk as built, the argv shapes). A shape's words
+# are literal except the slots of PHONE_SLOTS; "<bindings>" ends a shape and stands for 1 to PHONE_MAX_BINDINGS pairs
+# "--bind" <binding>. Under an android_package grant a `run` is in scope only when its argv has one of these shapes
+# AND it names a package (the "<package>" slot) or a content URI whose authority is the grant's package.
+PHONE_COMMANDS = {
+    "start": ("reversible", (("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c",
+                              "android.intent.category.LAUNCHER", "<package>"),)),
+    "stop": ("reversible", (("am", "force-stop", "<package>"),)),
+    "intent": ("reversible", (("am", "start", "-W", "-a", "<action>", "-t", "<mime>", "<package>"),)),
+    "settings get": ("observe", (("settings", "get", "<namespace>", "<key>"),)),
+    "settings put": ("persistent", (("settings", "put", "<namespace>", "<key>", "<value>"),)),
+    "content query": ("observe", (("content", "query", "--uri", "<uri>"),
+                                  ("content", "query", "--uri", "<uri>", "--projection", "<projection>"))),
+    "content insert": ("persistent", (("content", "insert", "--uri", "<uri>", "<bindings>"),)),
+    "packages": ("observe", (("pm", "list", "packages"),)),
+    "focus": ("observe", (("dumpsys", "window", "displays"),)),
+}
+PHONE_INTENT_ACTIONS = ("android.intent.action.MAIN", "android.intent.action.INSERT")     # the "<action>" slot
+PHONE_SETTINGS_NAMESPACES = ("system", "secure", "global")                                 # the "<namespace>" slot
+PHONE_MAX_BINDINGS = 32
+# The other slots' patterns (regular expression sources, matched whole; "<binding>" with DOTALL).
+PHONE_SLOTS = {
+    "<package>": r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+",
+    "<uri>": r"content://[A-Za-z0-9_.]+(?:/[A-Za-z0-9_.-]+)*",
+    "<mime>": r"[a-z0-9.+-]+/[a-z0-9._+-]+",
+    "<key>": r"[A-Za-z0-9_.]{1,80}",
+    "<value>": r"[A-Za-z0-9_.:/+-]{0,200}",
+    "<projection>": r"[A-Za-z0-9_]+(?::[A-Za-z0-9_]+){0,15}",
+    "<binding>": r"([A-Za-z0-9_]{1,64}):([sildfbn]):(.{0,500})",
+}

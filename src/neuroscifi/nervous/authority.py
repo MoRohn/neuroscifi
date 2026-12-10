@@ -41,7 +41,10 @@ with `kind` and `value`.
   see where it is, a `list_dir` or `read_file` (observe) of paths inside `detail.cwd`, and nothing else, is in scope.
 - A `remove_path` moves to the trash; one whose args say `permanent: true` matches only a path_prefix grant whose
   own detail says `trash: 0` (the owner's `--delete-for-good`), and is classified `irreversible`.
-- mcp_server, application, android_package: every target of that kind equals the value.
+- mcp_server, application, android_package: every target of that kind equals the value. Under android_package a
+  `run` (ruling X3) is in scope only when its argv is a closed phone command (`phone_command`, read from
+  vocab.PHONE_COMMANDS) and its package, or its content URI's authority, is the grant's package; its risk is the
+  command's as built, and it needs no sandbox (it runs on the phone through adb).
 Each scope kind admits only the operation kinds of its environment (SCOPE_OPERATIONS) and the target kinds of its
 scope (SCOPE_TARGETS): a web grant never allows a `run`, a folder never an HTTP call.
 
@@ -83,11 +86,11 @@ SCOPE_OPERATIONS = MappingProxyType({
     "path_prefix": ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path"),
     "command_family": ("run", "list_dir", "read_file"),     # X2: a terminal's first look, inside its own cwd
     "application": _VIEW,
-    "android_package": _VIEW,
+    "android_package": _VIEW + ("run",),                   # X3: `run` only as a closed phone command (phone_command)
 })
 SCOPE_TARGETS = MappingProxyType({"domain": ("url",), "http_host": ("url",), "path_prefix": ("path",),
                                   "command_family": ("argv", "path"), "mcp_server": ("server",),
-                                  "application": ("application",), "android_package": ("package",)})
+                                  "application": ("application",), "android_package": ("package", "argv", "url")})
 MCP_SERVER = re.compile(r"[a-z0-9_-]{1,32}")
 ANDROID_PACKAGE = re.compile(r"[a-zA-Z0-9_.]{1,120}")
 SECRET_NAME = re.compile(r"[A-Za-z0-9_]{1,64}")
@@ -568,7 +571,63 @@ def matches(grant: Grant, op, env) -> bool:
         if kind == "remove_path" and _permanent(op) and _detail(grant).get("trash") != 0:
             return False                              # L7: a removal for good only where the grant says so
         return all(path_within(v, value) for _, v in pairs)
-    return all(v == value for _, v in pairs)          # mcp_server, application, android_package
+    if grant.scope_kind == "android_package":
+        if kind == "run":                             # X3: a closed phone command that names this package
+            found = phone_command(argv_of(op))
+            if found is None:
+                return False
+            want = {("package", found["package"])} if found["package"] else set()
+            want |= {("url", found["uri"])} if found["uri"] else set()
+            return bool(want) and {(k, v) for k, v in pairs if k != "argv"} == want \
+                and found["package"] in (None, value) \
+                and (found["uri"] is None or _uri_authority(found["uri"]) == value)
+        return all(k == "package" and v == value for k, v in pairs)
+    return all(v == value for _, v in pairs)          # mcp_server, application
+
+
+_PHONE_SLOTS = {slot: re.compile(source, re.S) for slot, source in vocab.PHONE_SLOTS.items()}
+
+
+def _phone_slot(slot: str, word: str) -> bool:
+    if slot == "<action>":
+        return word in vocab.PHONE_INTENT_ACTIONS
+    if slot == "<namespace>":
+        return word in vocab.PHONE_SETTINGS_NAMESPACES
+    if slot in _PHONE_SLOTS:
+        return bool(_PHONE_SLOTS[slot].fullmatch(word))
+    return word == slot                               # a literal word of the shape
+
+
+def phone_command(argv) -> dict | None:
+    """X3: {"name", "risk", "package", "uri"} when `argv` has a shape of vocab.PHONE_COMMANDS (the mobile cli level's
+    closed set, read from the one table), else None."""
+    argv = _argv(argv)
+    if not argv:
+        return None
+    for name, (risk, shapes) in vocab.PHONE_COMMANDS.items():
+        for shape in shapes:
+            head = shape[:-1] if shape[-1] == "<bindings>" else shape
+            rest = argv[len(head):]
+            if len(argv) < len(head) or not all(_phone_slot(slot, w) for slot, w in zip(head, argv)):
+                continue
+            if shape[-1] == "<bindings>":
+                pairs = len(rest) // 2
+                if len(rest) % 2 or not 1 <= pairs <= vocab.PHONE_MAX_BINDINGS or any(
+                        rest[2 * i] != "--bind" or not _phone_slot("<binding>", rest[2 * i + 1])
+                        for i in range(pairs)):
+                    continue
+            elif rest:
+                continue
+            slots = dict(zip(head, argv))
+            return {"name": name, "risk": risk, "package": slots.get("<package>"), "uri": slots.get("<uri>")}
+    return None
+
+
+def _uri_authority(uri) -> str | None:
+    """The authority of a content URI (content://AUTHORITY/...), or None."""
+    if not isinstance(uri, str) or not uri.startswith("content://"):
+        return None
+    return uri[len("content://"):].split("/", 1)[0] or None
 
 
 # ---- risk ------------------------------------------------------------------------------------------------------------
@@ -720,21 +779,23 @@ def _types_a_line_break(op, args: Mapping) -> bool:
 
 
 def local_only(grant) -> bool:
-    """Ruling R-9: the owner said, when granting this desktop application, that it sends nothing anywhere."""
-    return grant is not None and grant.scope_kind == "application" and _detail(grant).get("local_only") == 1
+    """Rulings R-9 and R-11: the owner said, when granting this desktop application or phone app (package), that it
+    sends nothing anywhere."""
+    return grant is not None and grant.scope_kind in ("application", "android_package") \
+        and _detail(grant).get("local_only") == 1
 
 
 def _activation(op, args: Mapping, env_kind, grant, risk: str) -> str:
     """The risk of an activation, a submitting key or a typed line break. Only a page on this machine (a loopback
     grant and loopback targets) reads the control facts (A9's lowering, a form's submit); they are the page's own
     words, so on any other page every one of these is at least `outward` (fail-closed on purpose: navigation goes
-    through `go_to`, A4). On the desktop it is `outward` unless the chosen grant is `local_only` (R-9), then
-    `persistent`; in a files environment `persistent`."""
+    through `go_to`, A4). On the desktop and on a phone it is `outward` unless the chosen grant is `local_only` (R-9,
+    R-11), then `persistent`; in a files environment `persistent`."""
     if _loopback_targets(op, grant):
         if getattr(op, "kind", None) in ACTIVATIONS and _stays_in_view(args, grant):
             return "reversible"
         return _higher(risk, "persistent") if _submits(args) else risk
-    if env_kind == "files" or (env_kind == "desktop" and local_only(grant)):
+    if env_kind == "files" or (env_kind in ("desktop", "mobile") and local_only(grant)):
         return _higher(risk, "persistent")
     return _higher(risk, "outward")
 
@@ -762,6 +823,9 @@ def classify(op, env, grant: Grant | None = None) -> str:
         # L7: to the trash unless the operation asks for good (`matches` admits that only under a grant whose own
         # detail says `trash: 0`); the environment's detail is never read for it
         risk = "irreversible" if args.get("permanent") is True else "persistent"
+    elif kind == "run" and env_kind == "mobile":
+        found = phone_command(argv_of(op))           # X3: the phone command's risk as built, else the highest
+        risk = found["risk"] if found is not None else "irreversible"
     elif kind == "run":
         risk = _run_risk(argv_of(op))
     elif kind == "mcp_call":
@@ -818,8 +882,11 @@ def _number(mapping, key, default):
     return value
 
 
-def _needs_sandbox(op) -> bool:
-    return getattr(op, "level", None) == "cli" or getattr(op, "kind", None) in ("mcp_list", "mcp_call")
+def _needs_sandbox(op, env_kind=None) -> bool:
+    """A command or an MCP server runs in the sandbox; a phone command runs on the phone through adb (X3), not here."""
+    if getattr(op, "level", None) == "cli":
+        return env_kind != "mobile"
+    return getattr(op, "kind", None) in ("mcp_list", "mcp_call")
 
 
 def _cancelled(db, task) -> bool:
@@ -878,6 +945,10 @@ def _value_fits(task: TaskContext, op, env, ceiling: str) -> Callable | None:
         return None
     env_kind = getattr(env, "kind", None)
     if env_kind in ("files", "terminal") or (op.verb == "communicate" and RANK[ceiling] >= RANK["outward"]):
+        return lambda g: True
+    if getattr(op, "kind", None) == "run" and env_kind == "mobile":
+        # X3: a phone command's words are a closed command bound to the grant's package (`matches`); that is the
+        # control, as the sandbox is for a terminal's `run`
         return lambda g: True
     if getattr(op, "kind", None) == "mcp_call":
         # A4: a call's arguments are model-composed by nature; the control is the tool's risk under the chosen grant
@@ -959,7 +1030,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         grants = [g for g in grants if RANK[risks[g.id]] <= RANK[g.risk_max]]
         if not grants:
             return refuse("risk_above_grant")
-        if getattr(op, "needs_network", True) is not False and _needs_sandbox(op):
+        if getattr(op, "needs_network", True) is not False and _needs_sandbox(op, kind):
             grants = [g for g in grants if g.network]
             if not grants:
                 return refuse("network_not_granted")
@@ -988,7 +1059,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
             return refuse("budget_day")
         if level_reason is None or level_reason(op, env) is not None:
             return refuse("level_unavailable")
-        if _needs_sandbox(op) and (sandbox_reason is None or sandbox_reason() is not None):
+        if _needs_sandbox(op, kind) and (sandbox_reason is None or sandbox_reason() is not None):
             return refuse("sandbox_unavailable")
         used_names = secrets_named(op, task)
         known = record.secret_names(db) if secret_names is None else frozenset(secret_names)
@@ -1006,4 +1077,5 @@ def decide(db, task: TaskContext, op, env, now: float, *,
 __all__ = ["RANK", "FORBIDDEN_ROOTS", "TARGET_KINDS", "SCOPE_OPERATIONS", "SCOPE_TARGETS", "HOW_KINDS",
            "OperationLike", "EnvironmentLike", "Grant", "TaskContext", "Decision", "load", "any_grant",
            "normalize_path", "normalize_domain", "path_within", "domain_matches", "command_matches", "family_of",
-           "targets_of", "argv_of", "matches", "rank", "classify", "secrets_named", "key_chord", "decide"]
+           "targets_of", "argv_of", "matches", "rank", "classify", "secrets_named", "key_chord", "decide",
+           "phone_command", "local_only"]

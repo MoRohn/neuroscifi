@@ -29,8 +29,10 @@ TUPLES += ("CEILING_REASONS",)                                           # N6: r
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
 N1_LISTS += ("CLAUSE_BREAKS", "CLAUSE_WORDS", "LEAD_INS", "LEAD_ADVERBS")   # S1: ruling R-10 (test_vocab_n1.py)
-# lane N5b's lists (below `# --- N5b ---`; checked in tests/nervous/test_n5b_seams.py): reason words no episode stores
-N5B_LISTS = ("OTHER_REASONS",)
+# lane N5b's lists (below `# --- N5b ---`; checked in tests/nervous/test_n5b_seams.py): reason words no episode stores,
+# and the closed phone commands of ruling X3
+N5B_LISTS = ("OTHER_REASONS", "PHONE_COMMANDS", "PHONE_INTENT_ACTIONS", "PHONE_SETTINGS_NAMESPACES",
+             "PHONE_MAX_BINDINGS", "PHONE_SLOTS")
 
 
 def _public():

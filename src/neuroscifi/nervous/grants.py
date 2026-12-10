@@ -39,7 +39,7 @@ DETAIL_MAX = 4096                   # bytes, as the schema's CHECK on nervous_gr
 DETAIL_KEYS = {"domain": ("secrets", "loopback"), "http_host": ("secrets", "loopback"),
                "command_family": ("secrets", "cwd"), "path_prefix": ("secrets", "trash"),
                "mcp_server": ("secrets", "tool_risks", "command"), "application": ("secrets", "local_only"),
-               "android_package": ("secrets",)}
+               "android_package": ("secrets", "local_only")}   # R-11
 APPLICATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}")             # SPEC 6.1: exact, 1-80
 TOOL = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 SPEC_KEYS = ("device", "environment", "scope_kind", "scope_value", "risk_max", "origins", "network", "live_session",
@@ -93,8 +93,8 @@ def _scope(db, environment, scope_kind, value, spec, detail):
     if loopback and scope_kind not in ("domain", "http_host"):
         raise ValidationError("--loopback is for a web or http grant")
     local_only = _flag(spec.get("local_only"), "local only")
-    if local_only and scope_kind != "application":
-        raise ValidationError("--local-only is for a desktop application grant")
+    if local_only and scope_kind not in ("application", "android_package"):
+        raise ValidationError("--local-only is for a desktop application or a phone app grant")
     trash = spec.get("trash")
     if trash is not None:
         if scope_kind != "path_prefix":
@@ -140,6 +140,8 @@ def _scope(db, environment, scope_kind, value, spec, detail):
         return value
     if not isinstance(value, str) or not authority.ANDROID_PACKAGE.fullmatch(value):          # android_package
         raise ValidationError("a package name is up to 120 letters, digits, _ and .")
+    if local_only:
+        detail["local_only"] = 1
     return value
 
 

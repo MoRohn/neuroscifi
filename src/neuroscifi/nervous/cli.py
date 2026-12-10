@@ -471,6 +471,7 @@ def register(sub):
         if kind == "desktop":
             q.add_argument("--live-session", action="store_true", help="act in your live desktop session")
             q.add_argument("--yes-live-session", action="store_true", help="confirm a live session grant")
+        if kind in ("desktop", "mobile"):                  # R-9, R-11
             q.add_argument("--local-only", action="store_true",
                            help="this application sends nothing anywhere (its buttons are lasting changes, not "
                                 "sending things out)")

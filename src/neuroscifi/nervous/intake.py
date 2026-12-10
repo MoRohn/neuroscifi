@@ -12,9 +12,9 @@ may offer, the budget an action task is given, the objective's risk ceiling and 
 - `ceiling(db, objective, now=None)` -> (risk word, reason word of vocab.CEILING_REASONS), computed once at submission
   from the objective's text and the grants table only (ruling R-8): `intent.ceiling(objective)`, raised from
   `persistent` to `outward` only when the objective names the place of a live remote grant (`cue_and_granted_place`);
-  remote is a domain or http_host grant without loopback, an mcp_server grant, an android_package grant, an
-  application grant without the owner's `local_only` (ruling R-9: its buttons may send), or any grant on a device
-  other than home. Place naming is act_cue's: a whole word or phrase. Nothing else raises a ceiling:
+  remote is a domain or http_host grant without loopback, an mcp_server grant, an application or android_package
+  grant without the owner's `local_only` (rulings R-9, R-11: its buttons may send), or any grant on a device other
+  than home. Place naming is act_cue's: a whole word or phrase. Nothing else raises a ceiling:
   reversible and observe never move, irreversible still needs A3's two cues. The grant's risk_max and the outward
   budget still bound every operation (authority.decide).
 - `open_action_question(db, task_id, question, now)` -> the pending id, or None when settings
@@ -35,7 +35,8 @@ from . import authority, config, intent, record
 
 MAX_PLACES = 12
 ACTION_SCOPE = "web:action:"
-REMOTE_SCOPES = ("mcp_server", "android_package")       # remote whatever their device
+REMOTE_SCOPES = ("mcp_server",)                         # remote whatever their device
+LOCAL_ONLY_SCOPES = ("application", "android_package")   # remote unless the owner's local_only (R-9, R-11)
 WEB_SCOPES = ("domain", "http_host")                     # remote unless loopback
 NEVER_OFFERED = ("mcp",)
 _AUTONOMOUS = re.compile(r"(?:curiosity|refresh:.*|monitor:.*)")
@@ -69,10 +70,10 @@ def place_name(grant: authority.Grant) -> str | None:
 
 
 def remote(grant: authority.Grant) -> bool:
-    """Whether the grant's place is outside this machine or may send out of it (rulings R-8, R-9)."""
+    """Whether the grant's place is outside this machine or may send out of it (rulings R-8, R-9, R-11)."""
     if grant.device != "home" or grant.scope_kind in REMOTE_SCOPES:
         return True
-    if grant.scope_kind == "application":
+    if grant.scope_kind in LOCAL_ONLY_SCOPES:
         return not authority.local_only(grant)
     return grant.scope_kind in WEB_SCOPES and (grant.detail or {}).get("loopback") != 1
 
