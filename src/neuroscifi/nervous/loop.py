@@ -21,6 +21,9 @@ sections 8.3-8.8, AMENDMENTS A4, A5, C3, D3, E2).
 - `stop_word()`, asked before every model call, every perform and every rung: `lost_lease`, `halted`,
   `cancelled`, `grant_revoked`, `quiet`, `budget_steps`, `budget_seconds`, `budget_tokens`, then the loop's own word
   (`goal_verified`, `goal_unknown`, `refused_repeatedly`, a give-up reason).
+- reflex (lane N9, `nervous/reflex.py`): between the plan and the tool loop an active skill that applies runs its
+  steps through `attempt`, `execute` and `conclude` with no model call and no recovery ladder; a mismatch, refusal
+  or failed check hands the task to the tool loop from where it is. Matching skills are also offered as tools.
 - Presence: each phase runs inside `activity.track` with subsystem `nervous` and the existing words of SPEC 16.1.
 - Events (8.8): `stage` and `decision` per transition, `error` on a perform error; never `prediction`,
   `prediction_error` or `finding`.
@@ -51,7 +54,7 @@ from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, environments, experience, hygiene, intent, levels, places, record,
-               routing, sidecar, verify, vocab)
+               reflex, routing, sidecar, verify, vocab)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -124,6 +127,7 @@ class Setup:
     ceiling_reason: str = "cue"
     policy: object = DEFAULT_POLICY
     secrets: dict = field(default_factory=dict, repr=False)
+    trial_in_use: bool = False          # eligible skills offered as tools (lane N9); no product path sets it
 
 
 @dataclass
@@ -313,6 +317,9 @@ class Loop:
         self.question: int | None = None
         self.asked = False                  # a question was asked for (opened, or over the limit)
         self.examples: list = []
+        self.reflex: str | None = None      # the skill whose steps run now (no recovery ladder while it does)
+        self.skill_id: str | None = None    # the skill this task's episode names
+        self.tried: set = set()             # the skills run in this task (never offered again)
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -580,7 +587,7 @@ class Loop:
         body = self.plan if self.plan is not None else None
         return {"phase": phase, "step": self.n, "episode": self.episode_id, "verified_steps": list(self.verified_steps),
                 "plan": digest(_canonical(body)) if body is not None else None, "plan_body": body,
-                "device": self.env.device, "skill": None, "ceiling": self.s.ceiling,
+                "device": self.env.device, "skill": self.skill_id, "ceiling": self.s.ceiling,
                 "ceiling_reason": self.s.ceiling_reason, "grant": self.env.grant_id, "root": self.env.root}
 
     # -- the step prompt --
@@ -911,7 +918,7 @@ class Loop:
             else:
                 verdict = verify.Verdict("unknown", (), 0, 0.0, "none" if after is None else reader.channel)
         failing = verdict.verdict == "fail"
-        rung = self.choose_rung(pending, after) if failing else None
+        rung = self.choose_rung(pending, after) if failing and self.reflex is None else None
         names = [pending.predicates[i]["p"] for i in verdict.failed if i < len(pending.predicates)]
         try:
             with record.transaction(self.db):
@@ -1115,7 +1122,12 @@ class Loop:
             return self.ended("no_plan")
         self.examples = experience.examples(self.db, None, self.percept.env_class, environment=self.env.kind,
                                             verbs=self.verbs())
-        registry = channels.registry(self, hooks=self)
+        self.skill_id = checkpoint.get("skill") if resume else None
+        if self.skill_id is None:                     # a resumed task never runs a reflex again
+            word = reflex.attempt(self)
+            if word is not None:
+                return self.ended(word)
+        registry = channels.registry(self, hooks=self, skills=reflex.tools(self))
         out = itools.run_with_tools(self, self.step_prompt(), registry, self, purpose=STEP_PURPOSE,
                                     max_rounds=int(self.budget["max_rounds"]), stop=self.stop_word,
                                     max_tokens=STEP_TOKENS, temperature=0)
