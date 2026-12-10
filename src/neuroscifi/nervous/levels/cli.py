@@ -25,8 +25,10 @@ is present) and it is safe by construction when called directly:
   followed). Rollback notes (SPEC 6.3) are the effect's `undo`: a new file or folder `{"undo": "remove_path"}`; a file
   written over `{"undo": "write_file", "undo_capture": <capture id>}` with the previous content kept as a sidecar
   capture (`sidecar.write`), or `{"undo": null}` when it could not be kept; a move its inverse; a removal moves the
-  path to `<root>/.nervous-trash/<instant>/` with the inverse move as its note, unless the grant says `trash = 0`
-  (then it is removed for good and the note is `{"undo": null}`).
+  path to `<root>/.nervous-trash/<instant>/` with the inverse move as its note, unless BOTH the operation says
+  `permanent: true` (authority admits that only under a grant whose own detail says `trash: 0`, classified
+  `irreversible`) and the environment's detail says `trash = 0`: then it is removed for good and the note is
+  `{"undo": null}`. `ground` asks for `permanent` where the environment's grant says `trash = 0`.
 - The terminal percept: entities `stdout`, `stderr` (the first 2000 characters, redacted) and `status` (the exit
   code); stdout and stderr also as untrusted text blocks (at most TEXT_BLOCKS of 2000 characters each; the rest goes
   to the sidecar); facts `exit_status` and `cwd`; and the files of the root as `file`/`folder` entities. The files
@@ -389,6 +391,7 @@ class CliProvider:
         self.context = context
         self._roots: dict[str, str] = {}
         self._kinds: dict[str, str] = {}
+        self._trash: dict[str, object] = {}       # env id -> the grant's `trash` (0: removals there are for good)
         self._last: dict[str, dict] = {}          # env id -> {"stdout", "stderr", "status"} or {"read": (rel, text)}
 
     # -- helpers --
@@ -438,6 +441,7 @@ class CliProvider:
         started = time.monotonic()
         root = os.path.realpath(env.root)
         self._roots[env.id], self._kinds[env.id] = root, env.kind
+        self._trash[env.id] = env.detail.get("trash")
         b = pc.Builder(env.kind, env.id, env.device, secrets=self._secrets())
         last = self._last.get(env.id, {})
         files, cut = listing(root)
@@ -525,6 +529,8 @@ class CliProvider:
             predicates = ({"p": "file_digest", "path": rel, "sha256": hashlib.sha256(data).hexdigest()},)
         elif kind == "remove_path":
             predicates = ({"p": "file_absent", "path": rel},)
+            if self._trash.get(percept.env_id) == 0:
+                args["permanent"] = True
         elif kind == "move_path":
             to = intention.parameters.get("to")
             if not isinstance(to, str) or not to:
@@ -718,7 +724,7 @@ class CliProvider:
         rel = _contained(env.root, op.args["path"])
         if rel == TRASH or rel.startswith(TRASH + "/"):
             raise Refused("the trash is not removed through an operation")
-        if env.detail.get("trash", 1) == 0:
+        if op.args.get("permanent") is True and env.detail.get("trash") == 0:      # both, or to the trash (L7)
             fd, name, _ = _parent(env.root, rel)
             try:
                 info = _lstat(fd, name)

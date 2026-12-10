@@ -163,7 +163,8 @@ def line(grant, used=None) -> str:
         "expires " + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(grant.expires_at))
     extra = [w for w, on in (("network", grant.network), ("live session", grant.live_session),
                              ("loopback", (grant.detail or {}).get("loopback") == 1),
-                             ("your word that it sends nothing anywhere", authority.local_only(grant))) if on]
+                             ("your word that it sends nothing anywhere", authority.local_only(grant)),
+                             ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0)) if on]
     names = grant.secrets
     return (f"{grant.id} {SCOPE_WORDS[grant.scope_kind]} {grant.scope_value}"
             + (f" in {grant.detail['cwd']}" if grant.scope_kind == "command_family" else "")
@@ -195,6 +196,10 @@ def _cmd_grant(db, args, now):
             spec[name] = True
     if getattr(args, "cwd", None) is not None:
         spec["cwd"] = args.cwd
+    if getattr(args, "delete_for_good", False):
+        if args.up_to != "irreversible":
+            raise Refused("--delete-for-good needs a grant up to irreversible changes")
+        spec["trash"] = 0
     if args.grant_kind == "service":
         risks = {}
         for item in args.tool_risk or []:
@@ -475,6 +480,9 @@ def register(sub):
         q.add_argument("--yes-irreversible", action="store_true", help="confirm a grant up to irreversible")
         if kind in ("web", "http"):
             q.add_argument("--loopback", action="store_true", help="a service on this machine (127.0.0.1)")
+        if kind == "files":
+            q.add_argument("--delete-for-good", action="store_true",
+                           help="removals here are for good, not to the trash (needs --up-to irreversible)")
         if kind == "terminal":
             q.add_argument("--cwd", required=True, help="the folder the commands run in")
         if kind in ("terminal", "service"):

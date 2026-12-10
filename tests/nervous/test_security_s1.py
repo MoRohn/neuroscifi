@@ -330,3 +330,63 @@ def test_a_command_family_grant_may_look_inside_its_own_folder(db, tmp_path):
     for kind, where in (("list_dir", tmp_path / "outside"), ("list_dir", tmp_path), ("write_file", work / "x")):
         op = Op(kind=kind, level="cli", verb="discover", how="read", targets=({"kind": "path", "value": str(where)},))
         assert decide(db, op, terminal, the_task=the_task).reason == "out_of_scope", (kind, where)
+
+
+# ---- L7: a removal goes to the trash unless the grant itself says otherwise -----------------------------------------
+
+def _remove(where, permanent=None):
+    args = {"path": "a.txt"} if permanent is None else {"path": "a.txt", "permanent": permanent}
+    return Op(kind="remove_path", level="cli", verb="organize", how="remove",
+              targets=({"kind": "path", "value": str(where / "a.txt")},), args=args)
+
+
+def test_the_environment_cannot_ask_for_a_permanent_removal(db, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    spoofed = Env(kind="files", detail={"trash": 0})
+    assert authority.classify(_remove(work), spoofed) == "persistent"            # env.detail is not read
+    grant(db, environment="files", scope_value=str(work), risk_max="irreversible")
+    the_task = task(ceiling="irreversible", intentions={0: "organize"})
+    assert decide(db, _remove(work), spoofed, the_task=the_task).risk == "persistent"
+    refused = decide(db, _remove(work, True), spoofed, the_task=the_task)       # the grant does not say so
+    assert refused.reason == "out_of_scope"
+
+
+def test_a_permanent_removal_needs_the_grant_and_an_irreversible_ceiling(db, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    grant(db, environment="files", scope_value=str(work), risk_max="irreversible", trash=0)
+    files = Env(kind="files")
+    allowed = decide(db, _remove(work, True), files, the_task=task(ceiling="irreversible", intentions={0: "organize"}))
+    assert allowed.allowed and allowed.risk == "irreversible"
+    refused = decide(db, _remove(work, True), files, the_task=task(ceiling="persistent", intentions={0: "organize"}))
+    assert refused.reason == "risk_above_objective"
+    with pytest.raises(ValidationError, match="trash"):
+        grant(db, environment="web", scope_value="example.org", risk_max="outward", trash=0)
+
+
+def test_the_cli_level_removes_for_good_only_when_the_operation_and_the_grant_both_say_so(tmp_path):
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import Operation, cli as cli_level
+    work = tmp_path / "work"
+    work.mkdir()
+    provider = cli_level.CliProvider({"clock": lambda: 1_700_000_000.0})
+
+    def remove(name, detail, permanent):
+        (work / name).write_text("x")
+        env = Environment("files", "files:ng_1", "home", "ng_1", str(work), detail)
+        args = {"path": name, "permanent": permanent} if permanent else {"path": name}
+        effect = provider.perform(Operation("remove_path", "cli", "organize", "remove", 0, (), args), env,
+                                  stop=lambda: False)
+        assert effect.result == "performed" and not (work / name).exists()
+        return effect.facts["trash"]
+    assert remove("a", {"trash": 0}, False)                    # the environment alone: to the trash
+    assert remove("b", {}, True)                               # the operation alone: to the trash
+    assert remove("c", {"trash": 0}, True) is False            # both: for good
+    from neuroscifi.nervous.intent import Intention
+    removal = Intention(0, "organize", "the file d", {"path": "d"})
+    (work / "d").write_text("x")
+    for detail, asked in (({"trash": 0}, True), ({}, None)):
+        env = Environment("files", "files:ng_1", "home", "ng_1", str(work), detail)
+        grounded = provider.ground(removal, "remove", None, None, provider.perceive(env))
+        assert grounded.args.get("permanent") is asked

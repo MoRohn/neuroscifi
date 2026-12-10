@@ -271,8 +271,15 @@ def test_remove_goes_to_trash_with_undo(ws):
     assert ".nervous-trash" not in provider.perceive(env).facts["files"]
     refused = provider.perform(op("remove_path", ".nervous-trash", how="remove", verb="organize"), env, stop=never)
     assert refused.result == "not_performed"
-    hard = provider.perform(op("remove_path", "notes.txt", how="remove", verb="organize"), files_env(ws, trash=0),
+    # S1/L7: for good only when the operation asks for it (authority admits that only under a trash 0 grant) and
+    # the environment's grant says trash 0
+    soft = provider.perform(op("remove_path", "notes.txt", how="remove", verb="organize"), files_env(ws, trash=0),
                             stop=never)
+    assert soft.undo["undo"] == "move_path"
+    provider.perform(op("move_path", soft.undo["from"], to=soft.undo["to"], how="move", verb="organize"), env,
+                     stop=never)
+    asked = Operation("remove_path", "cli", "organize", "remove", 0, (), {"path": "notes.txt", "permanent": True})
+    hard = provider.perform(asked, files_env(ws, trash=0), stop=never)
     assert hard.undo == {"undo": None} and not (ws / "notes.txt").exists()
 
 

@@ -39,6 +39,8 @@ with `kind` and `value`.
   push/fetch/pull/clone/remote/submodule, `git -c`, `git config --global`, and the options of tar and zip that run a
   command). These filters only reduce; the control for `run` is the sandbox (AMENDMENTS D1). So that a terminal can
   see where it is, a `list_dir` or `read_file` (observe) of paths inside `detail.cwd`, and nothing else, is in scope.
+- A `remove_path` moves to the trash; one whose args say `permanent: true` matches only a path_prefix grant whose
+  own detail says `trash: 0` (the owner's `--delete-for-good`), and is classified `irreversible`.
 - mcp_server, application, android_package: every target of that kind equals the value.
 Each scope kind admits only the operation kinds of its environment (SCOPE_OPERATIONS) and the target kinds of its
 scope (SCOPE_TARGETS): a web grant never allows a `run`, a folder never an HTTP call.
@@ -539,6 +541,11 @@ def _loopback(grant) -> bool:
     return grant is not None and _detail(grant).get("loopback") == 1
 
 
+def _permanent(op) -> bool:
+    args = getattr(op, "args", None)
+    return isinstance(args, Mapping) and args.get("permanent") is True
+
+
 def matches(grant: Grant, op, env) -> bool:
     """Whether `grant`'s scope admits the operation kind and matches every target of `op` (module doc)."""
     kind, level = getattr(op, "kind", None), getattr(op, "level", None)
@@ -558,6 +565,8 @@ def matches(grant: Grant, op, env) -> bool:
     if grant.scope_kind in ("domain", "http_host"):
         return all(domain_matches(v, value, loopback=_loopback(grant)) for _, v in pairs)
     if grant.scope_kind == "path_prefix":
+        if kind == "remove_path" and _permanent(op) and _detail(grant).get("trash") != 0:
+            return False                              # L7: a removal for good only where the grant says so
         return all(path_within(v, value) for _, v in pairs)
     return all(v == value for _, v in pairs)          # mcp_server, application, android_package
 
@@ -750,7 +759,9 @@ def classify(op, env, grant: Grant | None = None) -> str:
     elif kind in ("http_post", "http_put", "http_patch", "http_delete") and _loopback_targets(op, grant):
         risk = "persistent"
     elif kind == "remove_path":
-        risk = "persistent" if _detail(env).get("trash") == 1 else "irreversible"
+        # L7: to the trash unless the operation asks for good (`matches` admits that only under a grant whose own
+        # detail says `trash: 0`); the environment's detail is never read for it
+        risk = "irreversible" if args.get("permanent") is True else "persistent"
     elif kind == "run":
         risk = _run_risk(argv_of(op))
     elif kind == "mcp_call":

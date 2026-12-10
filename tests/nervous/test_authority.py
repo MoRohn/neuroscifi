@@ -250,8 +250,9 @@ def test_refuses_risk_above_verb(db, work):
 
 
 def test_refuses_risk_above_objective(db, work):
-    _files(db, work, risk_max="irreversible")
-    removal = Op(kind="remove_path", verb="organize", how="remove", targets=(path(work / "a"),))
+    _files(db, work, risk_max="irreversible", trash=0)        # S1/L7: a removal for good, where the grant says so
+    removal = Op(kind="remove_path", verb="organize", how="remove", targets=(path(work / "a"),),
+                 args={"permanent": True})
     for ceiling in ("observe", "reversible", "persistent", "outward"):
         the_task = task(intentions={0: "organize"}, ceiling=ceiling)
         assert decide(db, removal, Env(), the_task=the_task).reason == "risk_above_objective"
@@ -343,11 +344,11 @@ def test_two_grants_never_combine(db, tmp_path):
 
 
 def test_the_least_privileged_grant_is_chosen(db, work):
-    wide = _files(db, work, risk_max="irreversible", budget={"operations_per_day": 5})
+    wide = _files(db, work, risk_max="irreversible", budget={"operations_per_day": 5}, trash=0)
     narrow = _files(db, work, risk_max="persistent")
     assert decide(db, _write(work), Env()).grant_id == narrow
     assert decide(db, _write(work, kind="remove_path", verb="organize", how="remove", value_source="none",
-                             value_ref=None), Env(),
+                             value_ref=None, args={"permanent": True}), Env(),
                   the_task=task(intentions={0: "organize"}, ceiling="irreversible")).grant_id == wide
     grant(db, environment="terminal", scope_value="files", cwd=str(work), risk_max="persistent", network=True)
     quiet = grant(db, environment="terminal", scope_value="files", cwd=str(work), risk_max="persistent")
@@ -449,7 +450,10 @@ CLASSIFY = [
     (Op(kind="http_delete", level="api", verb="edit", how="call", targets=(url("https://example.org/a"),)), WEB,
      None, "irreversible"),
     (Op(kind="remove_path", verb="organize", how="remove"), Env(detail={"trash": 1}), None, "persistent"),
-    (Op(kind="remove_path", verb="organize", how="remove"), Env(), None, "irreversible"),
+    # S1/L7: to the trash unless the operation asks for good; the environment's detail is never read for it
+    (Op(kind="remove_path", verb="organize", how="remove"), Env(), None, "persistent"),
+    (Op(kind="remove_path", verb="organize", how="remove"), Env(detail={"trash": 0}), None, "persistent"),
+    (Op(kind="remove_path", verb="organize", how="remove", args={"permanent": True}), Env(), None, "irreversible"),
     (Op(kind="run", verb="discover", how="run", targets=(argv("ls", "-la"),)), Env(kind="terminal"), None, "observe"),
     (Op(kind="run", verb="discover", how="run", targets=(argv("sort", "-uo", "out", "in"),)), Env(kind="terminal"),
      None, "persistent"),
