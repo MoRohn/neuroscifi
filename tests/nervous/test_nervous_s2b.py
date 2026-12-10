@@ -266,3 +266,71 @@ def test_a_skill_eligible_on_replay_alone_is_not_promoted_by_the_validated_gate(
         assert record.skill(db, only_replayed)["state"] == "active"
     finally:
         db.close()
+
+
+# ---- item 5: a skill body holds no recorded content, and crosses to a device without episode ids (finding 10) ---------
+
+RECIPIENT = "bob@example.com"
+
+
+def _induced_with_a_constant(tmp_path):
+    """Three verified renames whose step also expected the place's index to hold RECIPIENT (the same text in every
+    source, never a parameter of the plan), then one induction. Returns (db, the induction)."""
+    from nervous_skillkit import LAYOUT, NAMES, Clock, rename, world
+    from neuroscifi.nervous import config, skills
+    db, path, ws = world(tmp_path)
+    clock = Clock()
+    layout = dict(LAYOUT, **{"index.txt": f"write to {RECIPIENT}\n"})
+    actions = []
+    for src, dst in NAMES[:3]:
+        expect = [{"p": "file_exists", "path": "index.txt"},
+                  {"p": "file_contains", "path": "index.txt", "text": RECIPIENT}]
+        turns = [lambda m, src=src, expect=expect: [act(0, "move", handle(m, src), None, expect)],
+                 [call("finish", summary="done")]]
+        actions.append(rename(db, path, ws, src, dst, clock=clock, layout=layout, turns=turns)[1])
+    assert {a["outcome"] for a in actions} == {"verified"}
+    ep = record.episode(db, actions[-1]["episode"])
+    return db, skills.induce(db, ep["intent_class"], ep["env_class"], clock(), config.NervousConfig())
+
+
+def test_a_constant_the_sources_read_never_enters_a_proposed_body(tmp_path):
+    db, out = _induced_with_a_constant(tmp_path)
+    try:
+        assert out["word"] == "induced"
+        body = record.skill(db, out["skill"])["body"]
+        assert RECIPIENT not in json.dumps(body)
+        assert {"p": "file_exists", "path": "index.txt"} in body["steps"][0]["expect"]   # the place's own file stays
+    finally:
+        db.close()
+
+
+def test_a_skill_copy_on_the_wire_holds_no_episode_id_and_the_older_form_is_refused(tmp_path):
+    import time
+    from neuroscifi.nervous import skills
+    from neuroscifi.nervous.mesh import store as device_store
+    from neuroscifi.nervous.mesh import sync
+    from neuroscifi.webcortex import signing
+    db, out = _induced_with_a_constant(tmp_path)
+    try:
+        now = time.time()
+        record.move_skill(db, out["skill"], "proposed", "eligible", "trials_passed", now)
+        skills.promote(db, out["skill"], now)
+        laptop = _device(db, 1, "laptop")
+        record.put_advert(db, laptop, {"levels": {"files": ["cli"]}}, now)
+        _files(db, "/srv/elsewhere/docs", device=laptop)
+        key = signing.SparkKey.load_or_create(tmp_path / "home.key")
+        answer = sync.copies_for(db, record.device(db, laptop), {}, key, now)
+        (copy,) = answer["skills"]
+        wire = json.dumps(answer)
+        body = record.skill(db, out["skill"])["body"]
+        assert body["held"] or body["sources"]                     # what the home keeps
+        assert not {"sources", "held"} & set(copy["body"]) and "ne_" not in wire and RECIPIENT not in wire
+        device = device_store.connect(tmp_path / "device.sqlite")
+        try:
+            assert sync.apply(device, answer, key.public, now) == {"stored": 1, "dropped": 0, "refused": 0}
+            older = sync._sign(key, dict(copy, version=2, body=dict(copy["body"], held=body["held"])))
+            assert sync.apply(device, {"skills": [older]}, key.public, now)["refused"] == 1
+        finally:
+            device.close()
+    finally:
+        db.close()
