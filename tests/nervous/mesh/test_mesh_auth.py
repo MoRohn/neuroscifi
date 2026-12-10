@@ -187,6 +187,24 @@ def test_an_invite_is_spent_once_and_expires(pair):
     assert record.take_invite(pair.db, challenge, time.time()) is None
 
 
+def test_only_the_owners_commands_approve_or_revoke_a_device():
+    """Nothing but the owner's commands (nervous/mesh/cli.py, typed at home) names the writers that enrol or revoke
+    a device: no handler of a device's message, no runtime module, no model tool; and the home's handler serves no
+    path that approves, widens or re-enrols."""
+    import ast
+    from pathlib import Path
+    src = Path(record.__file__).resolve().parents[1]
+    found = set()
+    for path in sorted(src.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | \
+            {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+        if names & {"approve_device", "revoke_device"}:
+            found.add(path.relative_to(src).as_posix())
+    assert found == {"nervous/mesh/cli.py"}
+    assert protocol.PATHS == ("/mesh/enrol", "/mesh/advert", "/mesh/next", "/mesh/result", "/mesh/sync")
+
+
 def test_a_perform_needs_an_intention_from_the_plan(pair):
     """The home decides every delegated operation as any other (authority.decide): an intention the plan does not
     hold is refused before anything is sent."""
