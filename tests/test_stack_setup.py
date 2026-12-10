@@ -421,10 +421,12 @@ def test_the_wizards_yes_allows_the_download_and_enter_skips_brave(capsys, home,
                   weights_of=("memory", "voice"))
     monkeypatch.setattr(weights, "download", lambda folder, root=None, **kw: install(pc.models, "model")
                         or {"fetched_bytes": 1, "folder": folder, "files": []})
-    wizard = Wizard(monkeypatch, "", "")                          # Enter for the usual place, Enter for yes
+    wizard = Wizard(monkeypatch, "", "", "")       # Enter for the usual place, Enter for yes, Enter skips the folder
     assert cli.main(["setup", "--model-url", closed_url()]) == 0
     out = capsys.readouterr().out
     assert wizard.prompts[2].startswith("Paste it and press Enter (it is not shown), or just press Enter to skip")
+    assert wizard.prompts[3] == "Type a folder to allow, or just press Enter to skip: "
+    assert re.search(r"^ +13\. actions +skipped", out, re.M)
     assert (home / "data" / "neuroscifi" / "individual.sqlite").is_file()
     assert re.search(r"^ +6\. model +done", out, re.M) and re.search(r"^ +9\. brave +skipped", out, re.M)
     assert keys.key_state("brave")["key"] == "missing" and pc.fake.commands("vllm/run.sh", "start")
@@ -432,13 +434,13 @@ def test_the_wizards_yes_allows_the_download_and_enter_skips_brave(capsys, home,
 
 def test_a_key_pasted_into_the_wizard_is_stored_and_never_shown(capsys, home, computer, configured, monkeypatch):
     computer()
-    wizard = Wizard(monkeypatch, "y", secret=FAKE_KEY + "\n")
+    wizard = Wizard(monkeypatch, "y", "", secret=FAKE_KEY + "\n")      # Enter skips the folder question
     assert cli.main(["setup", "--db", str(home / "ind.sqlite")]) == 0               # --db: no question (a)
     out = capsys.readouterr().out
-    assert len(wizard.prompts) == 2 and wizard.prompts[0] == "Continue? [Y/n] "
+    assert len(wizard.prompts) == 3 and wizard.prompts[0] == "Continue? [Y/n] "
     assert keys.read_key("brave") == FAKE_KEY and FAKE_KEY not in out
     assert re.search(r"^ +9\. brave +done", out, re.M)
-    Wizard(monkeypatch, "y")                                          # a key is stored: no question
+    Wizard(monkeypatch, "y", "")                                      # a key is stored: no question
     assert cli.main(["setup"]) == 0                                   # the record names the individual
     assert "Paste it" not in capsys.readouterr().out
 
