@@ -44,3 +44,22 @@ def test_a_device_never_reads_its_own_files_whatever_the_rows_say(pair, tmp_path
     assert asked("b.sqlite")["result"] == {"refused": "out_of_scope"}
     assert asked("b.sqlite.embodiment.sqlite")["result"] == {"refused": "out_of_scope"}
     assert asked("work")["result"] != {"refused": "out_of_scope"}             # the rest of the folder is not
+
+
+def test_an_older_devices_summary_is_an_unreachable_device_with_a_plain_reason(pair, monkeypatch):
+    """S2a refuses a summary without `injection` (a device older than finding 1's fix) with a ValueError inside
+    protocol.percept_of; the provider says it as an unreachable device, in words, like any percept it cannot take."""
+    from neuroscifi.nervous.mesh import delegate
+    env = pair.ready()
+    real = protocol.redacted
+
+    def older(*args, **kwargs):
+        out = real(*args, **kwargs)
+        out.pop("injection", None)
+        return out
+    monkeypatch.setattr(protocol, "redacted", older)
+    pair.run_device(wait=0.3)
+    provider = pair.remote(env)[0]
+    with pytest.raises(delegate.Unreachable, match="update the device") as raised:
+        provider.perceive(env)
+    assert not isinstance(raised.value, ValueError)

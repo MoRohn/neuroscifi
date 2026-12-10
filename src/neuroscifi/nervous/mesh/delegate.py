@@ -186,7 +186,10 @@ class RemoteProvider:
         if row["state"] != "done":
             reason = (row["result"] or {}).get("refused") if row["result"] else row["state"]
             raise Unreachable(f"the device gave no percept ({reason})")
-        return protocol.percept_of(row["result"]["after"], env.device, self._now())
+        try:
+            return protocol.percept_of(row["result"]["after"], env.device, self._now())
+        except (KeyError, TypeError, ValueError) as error:     # an older device's summary, or a malformed one
+            raise Unreachable(f"the device's percept was refused: {error}") from None
 
     def ground(self, intention, how, target, value, percept):
         if self.level != "cli" or self._env is None or self._env.id != percept.env_id:
