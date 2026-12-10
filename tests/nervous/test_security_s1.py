@@ -271,3 +271,62 @@ def test_decide_counts_a_secret_among_the_bound_parameters(db, tmp_path):
         assert decide(db, op, files, the_task=the_task, secret_names=("PW", "OTHER")).reason == reason
     assert decide(db, op, files, the_task=task(params={0: {"body": "secret:PW"}}), secret_names=("PW",)).allowed
     assert decide(db, op, files, the_task=task(params={0: ("body",)}), secret_names=()).allowed   # names only
+
+
+# ---- X1: an MCP call with arguments under a grant without network ---------------------------------------------------
+
+SERVICE = Env(kind="service")
+
+
+def _call(verb="edit", tool="add_note"):
+    return Op(kind="mcp_call", level="api", verb=verb, how="call", targets=({"kind": "server", "value": "notes"},),
+              args={"server": "notes", "tool": tool, "arguments": {"text": "hi"}}, value_source="text",
+              value_ref='{"text": "hi"}')
+
+
+def test_an_mcp_call_risk_follows_tool_risks_then_the_network_bit():
+    offline = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes")
+    online = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes", network=True)
+    stated = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes", network=True,
+                        detail={"tool_risks": {"add_note": "observe"}})
+    assert authority.classify(_call(), SERVICE) == "outward"                     # no grant: nothing lowers it
+    assert authority.classify(_call(), SERVICE, offline) == "persistent"
+    assert authority.classify(_call(), SERVICE, online) == "outward"
+    assert authority.classify(_call(verb="communicate"), SERVICE, offline) == "outward"     # the verb's floor
+    assert authority.classify(_call(), SERVICE, stated) == "reversible"          # the owner's word, then edit's floor
+    annotated = _call()
+    annotated.args["annotations"] = {"readOnlyHint": True}
+    assert authority.classify(annotated, SERVICE, online) == "outward"           # the server's word never lowers
+
+
+@pytest.mark.parametrize("verb", ["create", "edit", "organize", "transform"])
+def test_a_change_verb_may_call_a_tool_with_arguments(db, verb):
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="persistent",
+          command=["notes-server"])
+    allowed = decide(db, _call(verb), SERVICE, the_task=task(ceiling="persistent", intentions={0: verb}))
+    assert allowed.allowed and allowed.risk == "persistent"
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="mail", risk_max="outward", network=True,
+          command=["mail-server"])
+    mail = _call(verb)
+    mail.targets = ({"kind": "server", "value": "mail"},)
+    mail.needs_network = True
+    refused = decide(db, mail, SERVICE, the_task=task(ceiling="persistent", intentions={0: verb}))
+    assert (refused.reason, refused.risk) == ("risk_above_objective", "outward")
+
+
+# ---- X2: a terminal's first look ------------------------------------------------------------------------------------
+
+def test_a_command_family_grant_may_look_inside_its_own_folder(db, tmp_path):
+    work = tmp_path / "work"
+    (work / "sub").mkdir(parents=True)
+    (tmp_path / "outside").mkdir()
+    grant(db, environment="terminal", scope_value="inspect", cwd=str(work), risk_max="observe")
+    terminal = Env(kind="terminal")
+    the_task = task(ceiling="observe", intentions={0: "discover"})
+    for kind, where in (("list_dir", work), ("list_dir", work / "sub"), ("read_file", work / "notes.txt")):
+        op = Op(kind=kind, level="cli", verb="discover", how="read", targets=({"kind": "path", "value": str(where)},))
+        decision = decide(db, op, terminal, the_task=the_task)
+        assert decision.allowed and decision.risk == "observe", (kind, where)
+    for kind, where in (("list_dir", tmp_path / "outside"), ("list_dir", tmp_path), ("write_file", work / "x")):
+        op = Op(kind=kind, level="cli", verb="discover", how="read", targets=({"kind": "path", "value": str(where)},))
+        assert decide(db, op, terminal, the_task=the_task).reason == "out_of_scope", (kind, where)

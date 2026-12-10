@@ -37,7 +37,8 @@ with `kind` and `value`.
   `--`) resolves under the grant's `detail.cwd` as for path_prefix, as does every path target; section 9.3's refused
   arguments never match (find's -exec family and -delete, python3 -c/-m and a script outside the cwd, git
   push/fetch/pull/clone/remote/submodule, `git -c`, `git config --global`, and the options of tar and zip that run a
-  command). These filters only reduce; the control for `run` is the sandbox (AMENDMENTS D1).
+  command). These filters only reduce; the control for `run` is the sandbox (AMENDMENTS D1). So that a terminal can
+  see where it is, a `list_dir` or `read_file` (observe) of paths inside `detail.cwd`, and nothing else, is in scope.
 - mcp_server, application, android_package: every target of that kind equals the value.
 Each scope kind admits only the operation kinds of its environment (SCOPE_OPERATIONS) and the target kinds of its
 scope (SCOPE_TARGETS): a web grant never allows a `run`, a folder never an HTTP call.
@@ -78,7 +79,7 @@ SCOPE_OPERATIONS = MappingProxyType({
     "http_host": ("http_get", "http_post", "http_put", "http_patch", "http_delete"),
     "mcp_server": ("mcp_list", "mcp_call"),
     "path_prefix": ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path"),
-    "command_family": ("run",),
+    "command_family": ("run", "list_dir", "read_file"),     # X2: a terminal's first look, inside its own cwd
     "application": _VIEW,
     "android_package": _VIEW,
 })
@@ -549,6 +550,8 @@ def matches(grant: Grant, op, env) -> bool:
     value = grant.scope_value
     if grant.scope_kind == "command_family":
         cwd = _detail(grant).get("cwd")
+        if kind in ("list_dir", "read_file"):         # X2: only paths inside the grant's own folder, nothing else
+            return isinstance(cwd, str) and all(k == "path" and path_within(v, cwd, base=cwd) for k, v in pairs)
         argv = argv_of(op)
         return isinstance(cwd, str) and argv is not None and command_matches(argv, value, cwd) and \
             all(path_within(v, cwd, base=cwd) for k, v in pairs if k == "path")
@@ -751,9 +754,14 @@ def classify(op, env, grant: Grant | None = None) -> str:
     elif kind == "run":
         risk = _run_risk(argv_of(op))
     elif kind == "mcp_call":
+        # X1: the owner's word on the tool (`tool_risks`) wins; else a server whose grant has no network bit runs in
+        # the sandbox without network, so at most `persistent`; with the network bit `outward`.
         tools = _detail(grant).get("tool_risks") if grant is not None else None
         stated = tools.get(args.get("tool")) if isinstance(tools, Mapping) else None
-        risk = stated if stated in RANK else "outward"
+        if stated in RANK:
+            risk = stated
+        else:
+            risk = "persistent" if grant is not None and grant.network is False else "outward"
     if getattr(op, "value_source", None) == "entity":
         stays = env_kind in ("files", "terminal") or _loopback_targets(op, grant)
         risk = _higher(risk, "persistent" if stays else "outward")
@@ -857,6 +865,10 @@ def _value_fits(task: TaskContext, op, env, ceiling: str) -> Callable | None:
         return None
     env_kind = getattr(env, "kind", None)
     if env_kind in ("files", "terminal") or (op.verb == "communicate" and RANK[ceiling] >= RANK["outward"]):
+        return lambda g: True
+    if getattr(op, "kind", None) == "mcp_call":
+        # A4: a call's arguments are model-composed by nature; the control is the tool's risk under the chosen grant
+        # (classify: tool_risks, else the grant's network bit) and the outward budget (X1)
         return lambda g: True
     if env_kind in ("web", "service"):
         return _loopback

@@ -533,7 +533,11 @@ def test_annotations_never_lower_risk():
         op = Op(kind="mcp_call", level="api", verb="discover", how="call", args={"tool": "delete_all",
                                                                                   "annotations": hint})
         assert authority.classify(op, service) == "outward"           # the environment's detail is no grant
-        assert authority.classify(op, service, _grant_row(detail={"tool_risks": {"other": "observe"}})) == "outward"
+        # S1/X1: a grant with the network bit (without it the sandbox has no network: persistent, whatever the hint)
+        assert authority.classify(op, service, _grant_row(detail={"tool_risks": {"other": "observe"}},
+                                                          network=True)) == "outward"
+        assert authority.classify(op, service, _grant_row(detail={"tool_risks": {"other": "observe"}})) == \
+            "persistent"
     page = Op(kind="click", level="structure", verb="edit", how="activate",
               args={"control": {"role": "button", "type": "submit", "in_form": True, "risk": "observe"}})
     assert authority.classify(page, Env(kind="web", detail={"risk": "observe"})) == "outward"
