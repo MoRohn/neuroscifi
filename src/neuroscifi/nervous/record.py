@@ -529,6 +529,9 @@ POLICY_SETTLED = ("kept", "reverted", "superseded")
 LEDGER_CAPABILITY = "nervous.procedural"         # SPEC 11.6
 LEDGER_LEVEL = 3
 _W3_JSON = ("verbs", "body", "evidence", "detail", "before", "after", "signal")
+_SKILL_INSERT = ("id", *SKILL_NEW, "state", "reason", "created_at", "state_at", "updated_at")
+_SQL_SKILL = ("INSERT INTO nervous_skills(" + ", ".join(_SKILL_INSERT) + ") VALUES("
+              + ", ".join("?" * len(_SKILL_INSERT)) + ")")
 _UNSET = object()
 
 
@@ -552,9 +555,8 @@ def add_skill(db, row: dict, sources, now: float) -> str:
         check_id(episode_id, "episode", "a source")
     skill_id = new_id("skill")
     values = {k: (_json(v) if k in _W3_JSON else v) for k, v in row.items()}
-    columns = ("id", *SKILL_NEW, "state", "reason", "created_at", "state_at", "updated_at")
     with transaction(db):
-        db.execute(f"INSERT INTO nervous_skills({', '.join(columns)}) VALUES({', '.join('?' * len(columns))})",
+        db.execute(_SQL_SKILL,
                    (skill_id, *(values[k] for k in SKILL_NEW), "proposed", "induced", now, now, now))
         for episode_id in sources:
             add_ref(db, "skill", skill_id, "episode", episode_id)
@@ -649,12 +651,13 @@ def count_skill(db, skill_id: str, now: float, *, add=None, streak: int | None =
 
 
 def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_step: int | None, detail: dict,
-              now: float) -> str:
+              now: float, *, trial_id: str | None = None) -> str:
     """Append one trial (figures only) and count it on its skill in the same transaction: a replay or sandbox trial
-    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. Returns its id."""
+    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. `trial_id`: the id its
+    sandbox folder was named by (a fresh one when None). Returns its id."""
     if kind not in vocab.TRIAL_KINDS:
         raise ValidationError(f"a trial is one of {', '.join(vocab.TRIAL_KINDS)}")
-    trial_id = new_id("trial")
+    trial_id = new_id("trial") if trial_id is None else check_id(trial_id, "trial")
     if kind == "regression":
         add = {} if passed else {"regressions_failed": 1}
     else:
@@ -687,7 +690,8 @@ def add_policy(db, *, field: str, before, after, signal: dict, guard: str, measu
             if not supersede:
                 raise Conflict(f"policy {held_now[0]} is in force for {field}")
             settle_policy(db, held_now[0], "superseded", now)
-        db.execute("INSERT INTO nervous_policies(id, field, before, after, signal, guard, measured_before, window_days, "
+        db.execute("INSERT INTO nervous_policies(id, field, before, after, signal, guard, measured_before, "
+                   "window_days, "
                    "state, by, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                    (policy_id, field, _json(before), _json(after), _json(signal), guard, float(measured_before),
                     window_days, "in_force", by, now))

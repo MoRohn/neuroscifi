@@ -123,7 +123,7 @@ def test_a_restored_archive_replays_the_same(tmp_path):
         db.close()
 
 
-# ---- migration 31: a skill drawn from a forgotten episode (lane N9, SPEC 4.4, 4.7) ------------------------------------
+# ---- migration 31: a skill drawn from a forgotten episode (lane N9, SPEC 4.4, 4.7) -----------------------------------
 
 def _skill_from(db, skill, episode, lineage, state="active", reason="owner"):
     from test_nervous_schema_31 import skill_row, trial_row

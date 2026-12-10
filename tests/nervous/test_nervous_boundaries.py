@@ -149,7 +149,8 @@ def test_no_sql_writes_grants_outside_the_writer():
                for n in ast.walk(f) if isinstance(n, ast.JoinedStr)
                and any(isinstance(v, ast.Constant) and ("INSERT INTO" in v.value or "DELETE FROM" in v.value)
                        for v in n.values)]
-    assert set(generic) == {"carry", "purge_orphans"}                        # the restore's carry, and refs
+    # the restore's carry (with its row copier for schema 31's skills, trials and refs), and refs
+    assert set(generic) == {"carry", "_insert_rows", "purge_orphans"}
     purge = next(f for f in ast.walk(record) if isinstance(f, ast.FunctionDef) and f.name == "purge_orphans")
     assert "nervous_grants" not in ast.unparse(purge)
 
