@@ -421,6 +421,40 @@ def drive_nervous_consolidate(db, path, site, monkeypatch):
                       ).fetchone()[0] == 0                                    # nothing to do: no record
 
 
+def test_a_failing_nervous_background_pass_is_recorded_once_and_research_goes_on(individual, site, monkeypatch):
+    """The learning pass never stops the research worker: its exception is one decision event (the error's type
+    only, never its message), its hourly counter is set so it is not retried within BACKGROUND_EVERY, and the worker
+    keeps claiming and running research tasks."""
+    from neuroscifi.nervous import consolidate
+    from neuroscifi.resources import policy
+    db, path = individual
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+    calls = []
+
+    def broken(db, now, **kwargs):
+        calls.append(now)
+        raise RuntimeError("a message that is never recorded: /home/someone/private")
+    monkeypatch.setattr(consolidate, "background_pass", broken)
+    stop, naps = threading.Event(), []
+
+    def sleep(_):
+        naps.append(1)
+        if len(naps) == 1:
+            orchestrator.submit(db, QUESTION, T0, mode="quick_lookup")      # queued after the failed pass
+        elif len(naps) == 3:
+            stop.set()
+    out = scheduler.work(path, stop=stop, sleep=sleep, poll=0.0, fixture=site, providers=[corpus()],
+                         clock=lambda: T0 + 60)
+    assert calls == [T0 + 60]                                    # failed once, not retried on the later idle polls
+    assert len(out["processed"]) == 1 and out["processed"][0]["status"] == "completed"
+    assert store.counter(db, consolidate.BACKGROUND_COUNTER) == int(T0 + 60)
+    failed = [json.loads(d) for (d,) in db.execute(
+        "SELECT detail FROM web_events WHERE kind='decision' AND task_id IS NULL AND "
+        "json_extract(detail,'$.worker') LIKE 'the nervous background pass failed%'")]
+    assert failed == [{"worker": "the nervous background pass failed; research goes on",
+                       "reason": "failed: RuntimeError"}]
+
+
 DRIVERS = {"tick.monitors": drive_tick_monitors, "tick.prediction_refresh": drive_tick_prediction_refresh,
            "tick.curiosity": drive_tick_curiosity, "worker.idle_investigation": drive_worker_idle_investigation,
            "worker.claim_background": drive_worker_claim_background,

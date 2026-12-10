@@ -1063,9 +1063,25 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                 # live action grant), stopped between its parts by the owner's activity
                 from ..nervous import consolidate
                 from ..sleep import config as sleep_config, foreground
-                if not sleep_config.load(db).config.enabled:
-                    consolidate.background_pass(db, float(clock()), db_path=db_path,
-                                                stop=lambda: foreground.active(db, float(clock())) is not None)
+                now = float(clock())
+                if not sleep_config.load(db).config.enabled and \
+                        now - store.counter(db, consolidate.BACKGROUND_COUNTER) >= consolidate.BACKGROUND_EVERY:
+                    try:
+                        consolidate.background_pass(db, now, db_path=db_path,
+                                                    stop=lambda: foreground.active(db, float(clock())) is not None)
+                    except Exception as exc:  # noqa: BLE001 - recorded once and logged, never silent
+                        # the learning pass never stops research: one decision event (the error's type only, its
+                        # message may name a path or a value), and its hourly counter set, so it is not retried
+                        # before BACKGROUND_EVERY
+                        log.warning("the nervous background pass failed (%s); research goes on", type(exc).__name__)
+                        if db.in_transaction:
+                            db.rollback()
+                        with store.write(db):
+                            db.execute("INSERT INTO counters(name, value) VALUES(?, ?) ON CONFLICT(name) DO UPDATE "
+                                       "SET value=excluded.value", (consolidate.BACKGROUND_COUNTER, int(now)))
+                            state.log_event(db, None, "decision", {"worker": "the nervous background pass failed; "
+                                                                   "research goes on",
+                                                                   "reason": f"failed: {type(exc).__name__}"}, now)
             if claimed is None:
                 if once:
                     break
