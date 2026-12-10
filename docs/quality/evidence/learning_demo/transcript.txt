@@ -3,16 +3,16 @@ History (PLANTED through the product's writers): camera readings wrong a third o
   the original confident error: decision #1 acted on camera:cam-a with probability 0.9, settled wrong after the change you confirmed (question #1, change 1).
   the original confident error: decision #2 acted on camera:cam-b with probability 0.9, settled wrong after the change you confirmed (question #2, change 2).
   the original confident error: decision #3 acted on camera:cam-c with probability 0.9, settled wrong after the change you confirmed (question #3, change 3).
-Night 1: {'cycle': 'slc_1946f249f7d4864c90d4e3609c1e7ffb', 'state': 'completed', 'reason': 'work_done'}
-A gap opened without being told: lg_8bb0468494205a5e6c8add0acef221c2 cause poor_decision on d.camera, signature {'stratum': 'd.camera', 'noise': 0.3333333333333333, 'change_rate': 15.686274509803921, 'reference_reliability': 0.1}
-Investigated: le_7c99d293548e07f2f30cd5409666f26a search (done, as_predicted); le_d3dbc63d8b2c5d05b6032a3eee0117ea test (done, as_predicted)
-  candidate lc_543798a4ed8fe7fb8ea145e0953fe1a8 on gap lg_8bb0468494205a5e6c8add0acef221c2: eligible (keep rule: eligible; label defer_everything)
-Kept overnight: candidate lc_543798a4ed8fe7fb8ea145e0953fe1a8 (eligible), waiting for you.
-Your adoption (nsf learning adopt lc_543798a4ed8fe7fb8ea145e0953fe1a8), a rollback (nsf learning rollback: the rolled-back candidate) and adopted again; the ledger: [('retain', 'owner'), ('revert', 'owner'), ('retain', 'owner')].
-Still open: gap lg_8bb0468494205a5e6c8add0acef221c2 adopted, next: wait_for_outcomes
-Restarted: process 3398467 (this one is 3397557), learning off, the practice generator unimportable (imported: False); a new problem of 11 days. Learning rows written: {'learning_gaps': 0, 'learning_experiments': 0, 'learning_candidates': 0}.
-Link 1 pass: decision #14 reason: learned-v1, candidate lc_543798a4ed8fe7fb8ea145e0953fe1a8: defer scored 1.000, the highest of act 0.000, test_reference ...; read back from the file in process 3398467: candidate lc_543798a4ed8fe7fb8ea145e0953fe1a8 -> gap lg_8bb0468494205a5e6c8add0acef221c2 (observed, cause poor_decision); expected {'candidate': 'lc_543798a4ed8fe7fb8ea145e0953fe1a8', 'gap': 'lg_8bb0468494205a5e6c8add0acef221c2', 'origin': 'observed', 'cause': 'poor_decision'}; the input held only ['action', 'bit', 'channel', 'root']
+Night 1: {'cycle': 'slc_0cdd0547e0304c47364bbae8e98e58ab', 'state': 'completed', 'reason': 'work_done'}
+A gap opened without being told: lg_20df5512c484ba9df7cf65808a7ef677 cause poor_decision on d.camera, signature {'stratum': 'd.camera', 'noise': 0.3333333333333333, 'change_rate': 15.686274509803921, 'reference_reliability': 0.1}
+Investigated: le_ac728877dcc059d357a6057241adb234 search (done, as_predicted); le_edb179790e9c6093d2b3eaff56d7aa91 test (done, as_predicted)
+  candidate lc_8bcf3259f02e0e3b88d92099453806b6 on gap lg_20df5512c484ba9df7cf65808a7ef677: eligible (keep rule: eligible; label defer_everything)
+Kept overnight: candidate lc_8bcf3259f02e0e3b88d92099453806b6 (eligible), waiting for you.
+Your adoption (nsf learning adopt lc_8bcf3259f02e0e3b88d92099453806b6), a rollback (nsf learning rollback: the rolled-back candidate) and adopted again; the ledger: [('retain', 'owner'), ('revert', 'owner'), ('retain', 'owner')].
+Still open: gap lg_20df5512c484ba9df7cf65808a7ef677 adopted, next: wait_for_outcomes
+Restarted: process 3602586 (this one is 3601811), learning off, the practice generator unimportable (imported: False); a new problem of 11 days. Learning rows written: {'learning_gaps': 0, 'learning_experiments': 0, 'learning_candidates': 0}.
+Link 1 pass: decision #14 reason: learned-v1, candidate lc_8bcf3259f02e0e3b88d92099453806b6: defer scored 1.000, the highest of act 0.000, test_reference ...; read back from the file in process 3602586: candidate lc_8bcf3259f02e0e3b88d92099453806b6 -> gap lg_20df5512c484ba9df7cf65808a7ef677 (observed, cause poor_decision); expected {'candidate': 'lc_8bcf3259f02e0e3b88d92099453806b6', 'gap': 'lg_20df5512c484ba9df7cf65808a7ef677', 'origin': 'observed', 'cause': 'poor_decision'}; the input held only ['action', 'bit', 'channel', 'root']
 Link 2 fail: decision #14 took defer where rules-v1 takes act; in the restarted process 100% of its 11 decisions deferred; utility per decision on 24 variants by their truth (V1): candidate -0.058 (label defer_everything, deferred 94% of its decisions), rules-v1 -0.763, always-defer -0.058; it must beat rules-v1 and always-defer by 0.05
 Link 3 fail: earlier abilities on 24 generic variants: candidate -0.058 (label defer_everything, deferred 93% of its decisions), rules-v1 -0.360, always-defer -0.058 (within 0.05 of rules-v1 and 0.05 above always-defer needed)
 Link 4 not built yet: the following skill with less budget needs the learning policy (learning/meta.py), which has not landed.
-One of four links pass (link 4 is not built yet).
+One of four links passes (link 4 is not built yet).
