@@ -81,13 +81,13 @@ def grant_row(grant=GRANT, device=DEVICE, **kw):
 def test_migration_32_is_a_named_constant_after_31():
     at = schema.MIGRATIONS.index(schema._MIGRATION_NERVOUS_W5)
     assert at == schema.MIGRATIONS.index(schema._MIGRATION_NERVOUS_W3) + 1 == 31
-    assert store.SAFETY_COPY_LAST >= at + 1 == schema.SCHEMA_VERSION               # B3: a safety copy before it
+    assert store.SAFETY_COPY_LAST >= at + 1 == 32 <= schema.SCHEMA_VERSION         # B3: a safety copy before it
     assert schema.MIGRATIONS.count(schema._MIGRATION_NERVOUS_W5) == 1
     for table in schema.NERVOUS_W5_TABLES:
         assert f"CREATE TABLE IF NOT EXISTS {table}(" in schema._MIGRATION_NERVOUS_W5
         assert all(f"{table}(" not in m for m in schema.MIGRATIONS[:at])
     assert schema.NERVOUS_TABLES == (schema.NERVOUS_W1_TABLES + schema.NERVOUS_W2_TABLES + schema.NERVOUS_W3_TABLES
-                                     + schema.NERVOUS_W5_TABLES)
+                                     + schema.NERVOUS_W5_TABLES + schema.NERVOUS_S2B_TABLES)       # 33: names
 
 
 def test_sql_mirrors_python():
@@ -139,15 +139,15 @@ def test_a_populated_31_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 32
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION >= 32
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert taken == [31] and len(checkpoints.listing(db)) == 1             # B3: one safety copy, at 31
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.NERVOUS_W5_TABLES)
-    assert all(after[t] == [] for t in schema.NERVOUS_W5_TABLES)
+    assert set(after) - set(before) == set(schema.NERVOUS_W5_TABLES + schema.NERVOUS_S2B_TABLES)    # 32, 33
+    assert all(after[t] == [] for t in schema.NERVOUS_W5_TABLES + schema.NERVOUS_S2B_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["nervous_grants"]
     store.open_existing(path).close()
@@ -167,7 +167,8 @@ def test_the_trigger_names_are_the_helpers(db):
         "nervous_requests_fixed", "nervous_requests_written_once", "nervous_requests_never_replaced",
         "nervous_requests_never_renamed", "nervous_requests_cascade", "nervous_requests_follow_task",
         "nervous_nonces_fixed", "nervous_nonces_never_replaced", "nervous_nonces_never_renamed",
-        "nervous_refs_no_device_source", "nervous_skills_device_origin_by_owner"}
+        "nervous_refs_no_device_source", "nervous_skills_device_origin_by_owner",
+        "nervous_devices_approved_named"}                                   # migration 33's on this table
 
 
 # ---- devices ---------------------------------------------------------------------------------------------------------
@@ -200,6 +201,7 @@ def test_device_states_move_only_along_the_table(db):
             n += 1
             device, fingerprint = f"{n:016x}", "-".join([f"{n:04X}"] * 8)
             _write(db, *device_row(device, state=a, key_fingerprint=fingerprint, label=f"d{n}", **start[a]))
+            _write(db, "INSERT INTO nervous_device_names VALUES(?, ?, ?)", (device, f"dev{n}", T0))   # 33: named
             sql = f"UPDATE nervous_devices SET state=?, {finish[b]} WHERE id=?"
             params = (b, device) if b == "pending" else (b, T0 + 2, device)
             if (a, b) in vocab.DEVICE_TRANSITIONS:
@@ -267,6 +269,7 @@ def test_a_request_names_an_enrolled_device(db):
     _refused(db, *request_row())                                           # no such device
     _write(db, *device_row())
     _refused(db, *request_row())                                           # pending: not yet
+    _write(db, "INSERT INTO nervous_device_names VALUES(?, 'laptop', ?)", (DEVICE, T0 + 1))      # schema 33
     _write(db, "UPDATE nervous_devices SET state='enrolled', enrolled_at=? WHERE id=?", (T0 + 1, DEVICE))
     _write(db, *request_row())
 

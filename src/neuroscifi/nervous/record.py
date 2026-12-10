@@ -60,7 +60,7 @@ GRANT_COLUMNS = ("id", "device", "environment", "scope_kind", "scope_value", "ri
 USAGE_COLUMNS = ("day", "grant_id", "tasks", "operations", "outward")
 # The tables a restore carries from the live file (AMENDMENTS B4), in insertion order (`nervous_devices`, migration 32,
 # once it exists).
-CARRIED = ("nervous_devices", "nervous_grants", "nervous_usage")
+CARRIED = ("nervous_devices", "nervous_device_names", "nervous_grants", "nervous_usage")    # names: schema 33
 # The table that owns each kind of reference owner (created by migrations 30-32): a reference whose owner row is
 # absent, or whose owner table does not exist yet, is an orphan.
 OWNER_TABLES = {"episode": "nervous_episodes", "skill": "nervous_skills", "policy": "nervous_policies",
@@ -782,7 +782,8 @@ __all__ = ["PREFIXES", "GRANT_COLUMNS", "USAGE_COLUMNS", "transaction", "new_id"
 # messages, each move a compare-and-set along vocab.REQUEST_TRANSITIONS. Nothing here reads a clock or opens a socket.
 
 DEVICE_COLUMNS = ("id", "label", "role", "state", "alg", "public_key", "key_fingerprint", "advert", "advert_at",
-                  "skill_vector", "counter", "created_at", "enrolled_at", "last_seen", "revoked_at")
+                  "skill_vector", "counter", "created_at", "enrolled_at", "last_seen", "revoked_at",
+                  "owner_label")         # schema 33 (lane S2b): nervous_device_names, the name the owner gave it
 REQUEST_COLUMNS = ("id", "task_id", "episode_id", "n", "device", "kind", "idem", "risk", "body_digest", "body",
                    "lease_holder", "lease_expires_at", "state", "result", "created_at", "updated_at")
 INVITE_SECONDS = 600            # SPEC 15.2: an owner's enrolment challenge lives this long
@@ -794,7 +795,8 @@ _SQL_DEVICE = ("INSERT INTO nervous_devices(id, label, role, state, alg, public_
 _SQL_REQUEST = ("INSERT INTO nervous_requests(id, task_id, episode_id, n, device, kind, idem, risk, body_digest, "
                 "body, state, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)")
 _SQL_NONCE = "INSERT INTO nervous_nonces(device, nonce, seen_at) VALUES(?, ?, ?)"
-_SQL_DEVICES = "SELECT " + ", ".join(DEVICE_COLUMNS) + " FROM nervous_devices"
+_SQL_DEVICES = ("SELECT " + ", ".join(DEVICE_COLUMNS[:-1]) + ", (SELECT name FROM nervous_device_names WHERE "
+                "device = nervous_devices.id) FROM nervous_devices")
 _SQL_REQUESTS = "SELECT " + ", ".join(REQUEST_COLUMNS) + " FROM nervous_requests"
 
 
@@ -856,13 +858,21 @@ def add_device(db, device_id: str, label: str, alg: str, public_key: bytes, key_
         db.execute(_SQL_DEVICE, (device_id, label, alg, public_key, key_fingerprint, now))
 
 
-def approve_device(db, key_fingerprint: str, now: float) -> dict:
-    """The owner's approval (`nsf nervous approve FINGERPRINT`): the pending device with that key fingerprint moves
-    to `enrolled`. NotFound when no device asked with it; Conflict when it is enrolled or revoked already."""
+def approve_device(db, key_fingerprint: str, now: float, label: str | None = None) -> dict:
+    """The owner's approval (`nsf nervous approve FINGERPRINT [--label NAME]`): the pending device with that key
+    fingerprint moves to `enrolled`, named `label` (schema 33's nervous_device_names, written in the same
+    transaction; None: the label it asked with). The rules of a name are mesh/labels.py's, checked by the owner's
+    command; the schema refuses a name without their form or held by another device that is not revoked, and an
+    approval without a name. NotFound when no device asked with that fingerprint; Conflict when it is enrolled or
+    revoked already."""
     with transaction(db):
-        row = db.execute("SELECT id FROM nervous_devices WHERE key_fingerprint=?", (key_fingerprint,)).fetchone()
+        row = db.execute("SELECT id, label, state FROM nervous_devices WHERE key_fingerprint=?",
+                         (key_fingerprint,)).fetchone()
         if row is None:
             raise NotFound("no device asked with that key fingerprint")
+        if row[2] == "pending":              # (otherwise the move below says it is enrolled or revoked already)
+            db.execute("INSERT INTO nervous_device_names(device, name, named_at) VALUES(?, ?, ?)",
+                       (row[0], row[1] if label is None else label, now))
         move(db, "nervous_devices", row[0], "state", "pending", "enrolled", vocab.DEVICE_TRANSITIONS,
              what="device", extra=(", enrolled_at=?", (now,)))
         return device(db, row[0])
@@ -876,7 +886,7 @@ def revoke_device(db, device_id: str, now: float) -> dict:
         if row is None:
             raise NotFound("no such device")
         if row["state"] == "revoked":
-            raise Conflict(f"the device {row['label']} is revoked already")
+            raise Conflict(f"the device {row['owner_label'] or row['label']} is revoked already")
         move(db, "nervous_devices", device_id, "state", row["state"], "revoked", vocab.DEVICE_TRANSITIONS,
              what="device", extra=(", revoked_at=?", (max(now, row["created_at"]),)))
         return device(db, device_id)

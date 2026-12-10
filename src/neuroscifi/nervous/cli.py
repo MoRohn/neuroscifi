@@ -188,7 +188,8 @@ def line(grant, used=None) -> str:
 def enrolled_device(db, label: str) -> dict:
     """The device row of `label` (`nsf nervous devices`), refused unless the owner approved it and has not revoked
     it."""
-    found = [r for r in record.devices(db) if r["label"] == label]
+    from .mesh import labels
+    found = [r for r in record.devices(db) if labels.name(r) == label]        # the owner's name for it (schema 33)
     row = next((r for r in found if r["state"] != "revoked"), found[-1] if found else None)
     if row is None:
         raise Refused(f"no device called {label} (see `nsf nervous devices`)")
@@ -318,8 +319,8 @@ def devices_in_touch(db, now: float) -> list:
     set every answer it gets is the home-signed halt (NSF-HALT-1, mesh/home.py), so a reachable device gets it at
     once, on the call it is waiting on, and stops before its next operation; one out of touch gets it at its next
     call, before anything else. `resume` clears `halted`, and the next answer clears the device's halt."""
-    from .mesh import delegate
-    return [{"device": r["id"], "label": r["label"],
+    from .mesh import delegate, labels
+    return [{"device": r["id"], "label": labels.name(r),
              "reachable": r["last_seen"] is not None and now - r["last_seen"] <= delegate.OFFLINE_SECONDS}
             for r in record.devices(db) if r["state"] == "enrolled"]
 
