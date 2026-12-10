@@ -1088,9 +1088,13 @@ INDIVIDUAL = {
         "numbers. Nothing of the owner's evidence is copied into one (spec 15.12). A design at practice `own` may hold "
         "derived figures (spec 20.2): each camera root's noise share and readings a day, most readings first, with no "
         "root named or ordered by its name, the days since a change at decisions, the reference readings a day and "
-        "inverted share, the share of decisions in a change, and the weights table; a forget leaves them, as it "
-        "leaves the single noise figure, and they go with their gap's experiments.",
-        test=(_LEARN_NUMBERS,)),
+        "inverted share, the share of decisions in a change, and the weights table. A camera, partner or epoch "
+        "forget strips each camera root's rate and noise, the weights table derived with them and a night cursor's "
+        "frames from every stored design and result (by trigger, live and in a restored copy), the cursor marked "
+        "missing so its search does not go on; the next night draws them afresh from what remains. The other "
+        "figures stay, as the single noise figure does, and go with their gap's experiments.",
+        test=(_LEARN + "test_a_forget_strips_each_camera_s_rate_noise_and_weights_from_designs_live_and_restored",
+              _LEARN_NUMBERS)),
     "learning_candidates": Rule(
         "numbers", "The changes the cycle built: numbers, fixed words and ids, with the lineage of gap ids they rest "
         "on. A forget that invalidates a gap of the lineage invalidates the candidate, the active one included.",

@@ -129,6 +129,21 @@ FROZEN = ("change_rate", "confident_errors", "continues_setup", "budget_left")
 SEARCH_ORDER = tuple([_BIAS + policy.ACTIONS.index(a) for a in _MOVED]
                      + [policy.ACTIONS.index(a) * _N + f for a in _MOVED for f in range(_N)
                         if features.NAMES[f] not in FROZEN])
+_FROZEN_AT = tuple(policy.ACTIONS.index(a) * _N + features.NAMES.index(f) for a in policy.ACTIONS for f in FROZEN)
+
+
+def starts(parent, shapes=(), generic=False) -> list:
+    """The search's starts [(label, numbers)]: the parent, DEFER_EVERYTHING, RULES_LIKE, then `shapes` (the gap's
+    explanations'). At practice `own` with a learned parent every start but the parent carries the parent's values on
+    the frozen coordinates (FROZEN, every action: spec 20.3, "the parent's values stay"), which the search never
+    moves; at generic, or from rules-v1, the starts are as written."""
+    out = [("parent", None if parent is None else list(parent)), ("defer_everything", list(DEFER_EVERYTHING)),
+           ("rules-v1", list(RULES_LIKE))] + [(label, list(numbers)) for label, numbers in shapes]
+    if not generic and parent is not None:
+        for _, numbers in out[1:]:
+            for i in _FROZEN_AT:
+                numbers[i] = float(parent[i])
+    return out
 
 
 # ---- evaluation -------------------------------------------------------------------------------------------------------
@@ -137,21 +152,28 @@ def _cost(envs) -> int:
     return sum(env["design"]["horizon"] for env in envs)
 
 
-def _scores(envs, lives, costs, weights=None):
+def _scores(envs, lives, costs, weights=None, frames=None):
     """[(utility, interruptions, decisions, (decisions the candidate scored, those it deferred))] of the lives
-    (practice.run's results) on each variant, the utility weighted by `weights` (spec 20.2) when given."""
+    (practice.run's results) on each variant, the utility weighted by `weights` (spec 20.2) when given, each day by
+    its cell in `frames` (the parent's cells on each variant, day by day) when given."""
     out = []
-    for env, lived in zip(envs, lives):
+    for i, (env, lived) in enumerate(zip(envs, lives)):
         scored = [r for r in lived["records"] if r["scored"]]
-        out.append((practice.reward(lived["records"], env, costs, weights)["utility"],
+        cells = None if frames is None else frames[i]
+        out.append((practice.reward(lived["records"], env, costs, weights, cells)["utility"],
                     lived["counters"]["interruptions"], lived["counters"]["decisions"],
                     (len(scored), sum(r["decision"] == "defer" for r in scored))))
     return out
 
 
-def _episodes(envs, params, costs, weights=None):
+def _episodes(envs, params, costs, weights=None, frames=None):
     """_scores of `params` (None: rules-v1) lived on each variant."""
-    return _scores(envs, [practice.run(env, params) for env in envs], costs, weights)
+    return _scores(envs, [practice.run(env, params) for env in envs], costs, weights, frames)
+
+
+def frame(life) -> list:
+    """A life's cells day by day (practice.run's records): what the other side of a comparison is weighed by."""
+    return [r["cell"] for r in life]
 
 
 def local_of(conn, gap) -> str:
@@ -172,17 +194,17 @@ def _inside(record_, local) -> bool:
 
 def _locality(mine, theirs, local, table) -> tuple:
     """(differ, inside, differ_weight, inside_weight): the days where the candidate's and the parent's decisions
-    differ, over paired lives of the same variants, and of those the days whose decision by the candidate lies in the
-    cell `local`; then the same two by weight, each day weighing its cell's figure of `table` (the candidate's day, as
-    the reward weighs it; an untraced day 1). Spec 20.3 judges by weight: a day in a cell the individual never visits
-    weighs 0 and cannot cost it anything."""
+    differ, over paired lives of the same variants, and of those the days the PARENT's decision lies in the cell
+    `local`; then the same two by weight, each day weighing its cell's figure of `table` (the parent's day, as the
+    reward weighs both sides; an untraced day 1). Spec 20.3 judges by weight: a day in a cell the individual never
+    visits weighs 0 and cannot cost it anything."""
     differ = inside = 0
     differ_weight = inside_weight = 0.0
     for a, b in zip(mine, theirs):
         for r, q in zip(a["records"], b["records"]):
             if r["decision"] != q["decision"]:
-                w = 1.0 if r.get("cell") is None else float(table[r["cell"]])
-                here = _inside(r, local)
+                w = 1.0 if q.get("cell") is None else float(table[q["cell"]])
+                here = _inside(q, local)
                 differ += 1
                 inside += here
                 differ_weight += w
@@ -365,7 +387,7 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
         else:
             label, proposal = None, _step(state, state["seed"])
             state["steps"] += 1
-        runs = _episodes(train, proposal, state["costs"], state.get("weights"))
+        runs = _episodes(train, proposal, state["costs"], state.get("weights"), state.get("frames"))
         state["spent"] += cost
         spent_here += cost
         state["evaluations"] += 1
@@ -427,18 +449,27 @@ def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, ge
     experiment = record.add_experiment(conn, gap, kind="search", execution="search", design=design,
                                        verifier="verify-v1", budget={"decisions": budget}, now=now)
     record.start_experiment(conn, experiment, now)
-    starts = [("parent", None if parent is None else list(parent)),
-              ("defer_everything", list(DEFER_EVERYTHING)), ("rules-v1", list(RULES_LIKE))]
+    starts_ = starts(parent, generic=generic)
+    frames = None               # the parent's cells on each training variant, day by day: both sides weigh by them
+    if table is not None:
+        lived = {} if pool is None else dict(zip(pool["digests"], pool["lives"]))
+        frames = []
+        for env in train:
+            life = lived.get(env["digest"])
+            if life is None:                    # no pool life of it: the parent lives it now, counted as spent
+                life = practice.run(env, parent)["records"]
+                probes += len(life)
+            frames.append(frame(life))
     reserve = _test_cost({"seeds": test_seeds, "signature": part, "generic": bool(generic), "horizon": horizon,
                           "kept": kept})
     return {"gap": gap, "seed": int(seed), "budget": budget, "costs": costs, "generic": bool(generic),
             "horizon": horizon, "signature": part, "seeded": seeded, "experiment": experiment,
-            "reserve": reserve, "kept": kept, "most": int(evaluations), "weights": table,
+            "reserve": reserve, "kept": kept, "most": int(evaluations), "weights": table, "frames": frames,
             "local": None if table is None else local_of(conn, gap),
             "parent_id": parent_id, "parent": None if parent is None else list(parent),
             "train": {"seeds": train_seeds, "digests": [e["digest"] for e in train]},
             "test": {"seeds": test_seeds, "digests": [e["digest"] for e in test]},
-            "starts": starts, "spent": probes, "evaluations": 0, "cpu_seconds": 0.0, "wall_started": time.time(),
+            "starts": starts_, "spent": probes, "evaluations": 0, "cpu_seconds": 0.0, "wall_started": time.time(),
             "steps": 0, "cursor": 0, "sign": 1, "step": SEARCH_STEP, "gained": False,
             "utility": None, "parameters": None, "start": None, "deferred": False, "parent_utility": None,
             "done": False}
@@ -678,7 +709,8 @@ def _child(raw: str) -> dict:
         envs = [practice.environment(one["signature"], int(s), generic=bool(one["generic"]), horizon=one["horizon"])
                 for s in one["seeds"]]
         lives = [practice.run(env, candidate) for env in envs], [practice.run(env, parent) for env in envs]
-        mine, theirs = (_scores(envs, side, costs, table) for side in lives)
+        frames = None if table is None else [frame(life["records"]) for life in lives[1]]     # the parent's cells
+        mine, theirs = (_scores(envs, side, costs, table, frames) for side in lives)
         item = {"candidate": [u for u, *_ in mine], "parent": [u for u, *_ in theirs],
                 "candidate_interruptions": sum(i for _, i, *_ in mine),
                 "parent_interruptions": sum(i for _, i, *_ in theirs),
@@ -871,7 +903,7 @@ def main(argv=None) -> int:
 
 __all__ = ["DEFER_EVERYTHING", "KEEP_CONFIDENCE", "KEEP_INTERRUPTION_RATE", "KEEP_MIN_GAIN", "KEEP_RETENTION_SETS",
            "KEEP_RETENTION_TOLERANCE", "REJECTION_OBSERVATIONS", "RULES_LIKE", "SEARCH_ORDER", "WORDS", "keep",
-           "kept_sets", "least", "payload", "search", "t_quantile", "test", "test_set", "trial"]
+           "frame", "kept_sets", "least", "payload", "search", "starts", "t_quantile", "test", "test_set", "trial"]
 
 if __name__ == "__main__":
     os.umask(0o077)

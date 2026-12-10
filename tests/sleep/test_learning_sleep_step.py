@@ -60,9 +60,9 @@ def planted(tmp_path, monkeypatch, *, small=False, seed=11):
     sk.open_gate(monkeypatch)
     monkeypatch.setattr(learning, "_seed", lambda cycle_id: seed)
     # Sleep's side of the night on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no
-    # MATCH_MIN, no matching step and none of the individual's world figures (the generator's own cameras); the
+    # match_min, no matching step and none of the individual's world figures (the generator's own cameras); the
     # matching is tests/learning/test_learning_matched.py's
-    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match_min", lambda db: 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
     monkeypatch.setattr(learning, "_lacking", lambda db: [])
     monkeypatch.setattr(estimate, "world", lambda db, last=None: dict.fromkeys(

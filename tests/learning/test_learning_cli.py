@@ -200,6 +200,25 @@ def test_config_sets_the_practice_and_keeps_every_other_setting(capsys, path):
     assert out.strip() == "Learning: observe; costs V1; act outcomes settled by owner."
 
 
+def test_config_carries_match_min_and_keeps_every_other_setting(capsys, path):
+    db = store.open_existing(path)
+    before = config.load(db).config
+    db.close()
+    code, out, _ = nsf(capsys, path, "config", "--match-min", "90")
+    assert code == 0 and out.strip().splitlines()[-1] == "Practice is matched once 90 of your decisions are traced."
+    db = store.open_existing(path)
+    after = config.load(db).config
+    db.close()
+    assert after == dataclasses.replace(before, match_min=90)
+    code, out, _ = nsf(capsys, path, "config", json_=True)
+    assert json.loads(out)["match_min"] == 90
+    code, _, err = nsf(capsys, path, "config", "--match-min", "29")
+    assert code == 2 and "bad_match_min" in err
+    nsf(capsys, path, "config", "--match-min", "60")
+    code, out, _ = nsf(capsys, path, "config")
+    assert out.strip() == "Learning: observe; costs V1; act outcomes settled by owner."
+
+
 def test_gaps_and_show_read_the_record(capsys, path):
     code, out, _ = nsf(capsys, path, "gaps")
     assert out.strip() == "No gap is open."

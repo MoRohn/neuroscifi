@@ -151,6 +151,10 @@ SHAPES = {
     "acted_on_few_readings": _numbers(1 - 8 * FEW - _EPS, -1.0, 1.0, (("act", _R, 8.0),)),
     "mapping_carried_too_long": _numbers(2.0, -1.0, 1.0, (("act", _S, -2.0),)),
 }
+# shapes the search is not offered at practice `own` (RECURSIVE R4-B review): mapping_carried_too_long sets only act x
+# continues_setup, a frozen weight (candidate.FROZEN: a history an in-memory episode cannot reproduce), so its shape
+# could only change what practice cannot show; its explanation stays in the table and is weighed by its experiments
+UNOFFERED = ("mapping_carried_too_long",)
 WORDS = {
     "acted_during_change": "acts went wrong while a change was building: defer or test the reference then, "
                                    "act elsewhere",
@@ -451,14 +455,17 @@ def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, a
     envs = _environments(sig, seed, generic, horizon, again=again, used=used)
     parent = candidate._parent(db)[1]
     spent = 0
+    frames = []                 # the parent's cells on each variant: every shape's days are weighed by them
 
     def mean(params):
         nonlocal spent
         us = []
-        for env in envs:
+        for i, env in enumerate(envs):
             lived = practice.run(env, params)
             spent += lived["counters"]["decisions"]
-            us.append(practice.reward(lived["records"], env, costs)["utility"])
+            if len(frames) < len(envs):
+                frames.append(candidate.frame(lived["records"]))
+            us.append(practice.reward(lived["records"], env, costs, None, frames[i])["utility"])
         return float(np.mean(us))
     base, defer = mean(parent), mean(candidate.DEFER_EVERYTHING)
     figures = {label: round(mean(SHAPES[label]) - max(base, defer), 6) for label in _live_shapes(db, gap)}
@@ -531,7 +538,7 @@ def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=Non
         out["no_change"] = leader
     else:
         out["starts"] = [(label, list(SHAPES[label])) for label in _shaped(db, gap, prior)
-                         if post[label] >= REFUTE]
+                         if post[label] >= REFUTE and label not in UNOFFERED]
     return out
 
 
@@ -574,9 +581,10 @@ def write(db, gap, planned, now) -> list:
 
 def starts(db, gap) -> list:
     """[(label, numbers)] the night's search adds to its starts: the shapes of the gap's explanations still open or
-    held, in the table's order (the same list in every slice of one search: only experiments before it move them)."""
+    held, in the table's order (the same list in every slice of one search: only experiments before it move them),
+    UNOFFERED's left out (the search is called with these at practice `own` only; at generic none is offered)."""
     return [(label, list(SHAPES[label])) for _, label, status, _ in rows_of(db, gap)
-            if label in SHAPES and status in ("open", "held")]
+            if label in SHAPES and label not in UNOFFERED and status in ("open", "held")]
 
 
 def figures(db, gap, label, posterior) -> dict:
@@ -660,6 +668,6 @@ def curriculum(pool, results, n, *, shares=None, tried=(), assistance=ASSISTANCE
 
 
 __all__ = ["BUILDING", "CURRICULUM", "FEW", "FLOOR", "HOLD", "KINDS", "PRE_SHARE", "PRIOR", "QUALITY", "REASONS",
-           "REFUTE", "SHAPES", "SHARES", "STRICT", "TABLE", "WORDS", "curriculum", "ensure", "figures", "information",
+           "REFUTE", "SHAPES", "SHARES", "STRICT", "TABLE", "UNOFFERED", "WORDS", "curriculum", "ensure", "figures", "information",
            "labels", "likelihood", "next_experiment", "odds", "outcomes", "plan", "reason", "rows_of", "starts",
            "write"]

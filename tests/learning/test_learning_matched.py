@@ -3,8 +3,8 @@ feeds readings and writes no decision; each camera's error from the individual's
 from the in-memory trace row, the tail's labels, the weights (the clip at 5, the unmatched mass) and the weighted
 reward by hand, the fidelity gate (F1 to F4 each failing alone on a constructed mismatch, all passing on a matched
 one), the SEARCH_ORDER freeze, `not_local` (DEFER_EVERYTHING refused against rules-v1), the child's payload (two keys
-more only when matched), the night's gates (below MATCH_MIN no search, with the sentence and n; a failed gate proposes
-nothing, says so, waits for MATCH_MIN new traces and is not counted toward SEARCH_LIMIT) and the generic twin (nothing
+more only when matched), the night's gates (below the setting match_min no search, with the sentence and n; a failed gate
+proposes nothing, says so, waits for match_min new traces and is not counted toward SEARCH_LIMIT) and the generic twin (nothing
 of spec 20 applies)."""
 import dataclasses
 import functools
@@ -12,10 +12,12 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from learning_gapkit import CAMERA, DAY, OTHER, T0, Kit
-from neuroscifi.learning import candidate, config, estimate, features, policy, practice
+from learning_gapkit import CAMERA, DAY, EPOCH, OTHER, T0, Kit
+from neuroscifi.instance import store
+from neuroscifi.learning import candidate, config, estimate, features, policy, practice, record
 from neuroscifi.learning import cycle as learning
 from neuroscifi.sleep import cycle
 
@@ -34,6 +36,22 @@ def _x(**over):
 
 
 # ---- the generator ------------------------------------------------------------------------------------------------------
+
+# a generic variant as fb42d7e2 drew it (before spec 20): seed 0, the default horizon (computed on that commit)
+GENERIC_PIN = "d8bf91e36f76abe7a9c2080487c6bd197196e5b843e3c938ae76e34809118935"
+
+
+def test_learning_matched_the_generic_comparator_draws_the_worlds_it_drew_before_spec_20():
+    """RECURSIVE R4-B review: a generic variant is seeded with the literal practice-v1 and digested without a warm-up
+    or per-camera errors, byte-identical to before this package, whatever the signature says."""
+    env = practice.environment({"noise": 0.2, "stratum": "d.camera"}, 0, generic=True)
+    assert env["digest"] == GENERIC_PIN and env["generator"] == practice.GENERIC_GENERATOR == "practice-v1"
+    assert "warmup" not in env and "noises" not in env["design"] and "warmup" not in env["design"]
+    rich = SIG | {"noises": (0.3,), "rates": (3.0,), "warmup_days": (20.0,), "weights": (5.0,) * estimate.CELLS_N}
+    assert practice.environment(rich, 0, generic=True)["digest"] == GENERIC_PIN
+    own = practice.environment(SIG, 0)                              # own practice: practice-v2, no empty warm-up
+    assert own["generator"] == "practice-v2" and "warmup" not in own
+
 
 def test_learning_matched_generator_pin_is_practice_v2_and_capabilities_stay():
     assert practice.GENERATOR == "practice-v2"
@@ -70,8 +88,8 @@ def test_learning_matched_warm_up_feeds_readings_and_writes_no_decision():
     assert drawn == {6, 12, practice.WARMUP_MOST}
     for days_ in ((0.0,), None):
         env = practice.environment(SIG | ({} if days_ is None else {"warmup_days": days_}), 3)
-        assert env["design"]["warmup"] == 0 and env["warmup"] == []
-    assert practice.environment(sig, 3, generic=True)["design"]["warmup"] == 0
+        assert env["design"]["warmup"] == 0 and "warmup" not in env
+    assert "warmup" not in practice.environment(sig, 3, generic=True)
 
 
 def test_learning_matched_own_cameras_rates_reference_inversion_and_change_share():
@@ -132,7 +150,7 @@ def test_learning_matched_generic_draw_ignores_noises_warm_up_and_weights():
     for seed in range(5):
         a = practice.environment(SIG, seed, generic=True)
         b = practice.environment(SIG | extra, seed, generic=True)
-        assert a["digest"] == b["digest"] and b["weights"] is None and b["warmup"] == []
+        assert a["digest"] == b["digest"] and b["weights"] is None and "warmup" not in b
     own = practice.environment(SIG | extra, 1)
     assert own["weights"] == [5.0] * estimate.CELLS_N
     assert own["digest"] == practice.environment(SIG | extra | {"weights": (1.0,) * 8}, 1)["digest"]   # beside it
@@ -240,15 +258,15 @@ def test_learning_matched_weighted_reward_by_hand():
 
 # ---- the fidelity gate --------------------------------------------------------------------------------------------------
 
-def _lives():
-    """Two lives of 40 traced days: cells 0 and 3 alike, a third acts, a tenth reference requests, every act's 20
-    scopes labelled with a fifth suspect."""
+def _lives(days=240):
+    """Two lives of `days` traced days: cells 0 and 3 alike, a third acts, a tenth reference requests, every act's scopes
+    labelled, a fifth of the acts with a suspect one (F3 counts decisions)."""
     lives = []
     for life in range(2):
         records = []
-        for i in range(40):
+        for i in range(days):
             action = "act" if i % 3 == 0 else "test_reference" if i % 10 == 1 else "defer"
-            labels = (["suspect"] * 4 + ["unsuspected"] * 16) if action == "act" else []
+            labels = (["suspect", "unsuspected"] if i % 15 == 0 else ["unsuspected"] * 2) if action == "act" else []
             records.append({"day": i + 1, "decision": action, "action": action, "cell": 0 if i % 2 else 3,
                             "x": _x(gain_share=0.2, margin=0.4, readings_since=0.3), "labels": labels})
         lives.append(records)
@@ -259,13 +277,13 @@ def _mix(lives, **over):
     traced = [r for life in lives for r in life]
     n = len(traced)
     shares = [sum(1 for r in traced if r["cell"] == k) / n for k in range(estimate.CELLS_N)]
-    labels = [label for r in traced for label in r["labels"]]
+    labelled = [r for r in traced if r["labels"]]
     out = {"n": n, "shares": shares,
            "act": sum(r["action"] == "act" for r in traced) / n,
            "reference": sum(r["action"] == "test_reference" for r in traced) / n,
            "means": {name: sum(r["x"][features.NAMES.index(name)] for r in traced) / n
                      for name in estimate.MIX_FEATURES},
-           "suspect": [10 * labels.count("suspect"), 10 * len(labels)]}
+           "suspect": [10 * sum("suspect" in r["labels"] for r in labelled), 10 * len(labelled)]}
     return out | over
 
 
@@ -295,7 +313,7 @@ def test_learning_matched_fidelity_each_check_fails_alone_on_a_constructed_misma
     table, unmatched = practice.weights(shares, [r["cell"] for life in lopsided for r in life])
     assert table[5] == 5.0
     ess = practice.fidelity(_mix(lopsided), lopsided, [0.01 if v < 5 else v for v in table], unmatched)
-    assert 1 in ess["failed"] and ess["figures"]["ess"] < practice.FIDELITY_ESS * 80
+    assert 1 in ess["failed"] and ess["figures"]["ess"] < practice.FIDELITY_ESS * 2 * len(lives[0])
     # F2: the individual acts far more often
     assert _gate(lives, base | {"act": base["act"] + 0.2})["failed"] == [2]
     assert _gate(lives, base | {"reference": base["reference"] + 0.15})["failed"] == [2]
@@ -307,9 +325,11 @@ def test_learning_matched_fidelity_each_check_fails_alone_on_a_constructed_misma
     assert _gate(lives, base | {"means": means})["failed"] == [4]
 
 
-def test_learning_matched_fidelity_f3_is_not_judged_without_labels():
+def test_learning_matched_fidelity_f3_fails_without_labels():
+    """Not judged is not passed (RECURSIVE R4-B review): without a labelled decision on either side F3 fails."""
     lives = [[dict(r, labels=[]) for r in life] for life in _lives()]
-    assert _gate(lives, _mix(lives) | {"suspect": [0, 0]})["passed"]
+    assert _gate(lives, _mix(lives) | {"suspect": [0, 0]})["failed"] == [3]
+    assert _gate(_lives(), _mix(_lives()) | {"suspect": [0, 0]})["failed"] == [3]
 
 
 # ---- the search and its test ------------------------------------------------------------------------------------------
@@ -419,10 +439,10 @@ def test_learning_matched_child_scores_by_the_table():
 
 # ---- the night --------------------------------------------------------------------------------------------------------
 
-def _individual(tmp_path, *, traces, name="individual.sqlite", word=None, references=True):
+def _individual(tmp_path, *, traces, name="individual.sqlite", word=None, references=True, labelled=True):
     """A planted individual with a poor_decision gap and `traces` traced acts (all confident, mechanism identified, no
-    change building: a mix practice from day 1 cannot match), reference readings on two roots unless not
-    `references`, sleep on."""
+    change building: a mix practice from day 1 cannot match), each act's camera scope labelled unsuspected by later
+    readings unless not `labelled`, reference readings on two roots unless not `references`, sleep on."""
     kit = Kit(tmp_path, name=name)
     for name_, count in zip((CAMERA, OTHER, "cam-c"), (39, 6, 6)):
         for i in range(count):
@@ -434,6 +454,10 @@ def _individual(tmp_path, *, traces, name="individual.sqlite", word=None, refere
         kit.wrong(T0 + 100 + i, scope="camera:" + name_, confident_errors=0.5)
     for i in range(traces):
         kit.act(T0 + 200 + i, probability=0.999)
+    if labelled:
+        with store.write(kit.db):
+            kit.db.execute("UPDATE learning_trace_scopes SET label='unsuspected', labelled_at=? WHERE label IS NULL "
+                           "AND scope_kind != 'mechanism'", (T0 + 4000,))
     sk.sleep_on(kit.db, at=T0 + 5000)
     if word is not None:
         cfg = config.load(kit.db).config
@@ -464,22 +488,49 @@ def _sets_row(db, cid):
 def test_learning_matched_below_match_min_no_search_and_the_sentence_says_n(tmp_path, gate):
     kit = _individual(tmp_path, traces=10)
     n = kit.db.execute("SELECT count(*) FROM learning_traces").fetchone()[0]
-    assert n < learning.MATCH_MIN
+    assert n < config.MATCH_MIN
     cid, _ = _night(kit.db, NIGHT)
     row = _sets_row(kit.db, cid)
     assert row["stopped"] == "practice_unmatched" and row["n"] == n and "fidelity" not in row
     assert kit.db.execute("SELECT count(*) FROM learning_experiments WHERE cycle_id IS NULL").fetchone()[0] == 0
     assert kit.db.execute("SELECT count(*) FROM learning_candidates").fetchone()[0] == 0
-    assert f"Practice cannot match yet: {n} of 200 of your decisions." in learning.summary(kit.db, cid)["lines"]
+    assert f"Practice cannot match yet: {n} of 60 of your decisions." in learning.summary(kit.db, cid)["lines"]
     gap = kit.db.execute("SELECT gap_id FROM learning_experiments WHERE cycle_id=? AND substep=2", (cid,)).fetchone()[0]
     assert learning._nights(kit.db, gap) == set()                   # not counted toward SEARCH_LIMIT
+    kit.db.close()
+
+
+@pytest.mark.parametrize("traces", [59, 60])
+def test_learning_matched_the_gate_needs_the_setting_s_count_of_retained_traces(tmp_path, gate, monkeypatch, traces):
+    """RECURSIVE R4-B match_min: the matching step needs `match_min` (default 60) retained traces: at 59 the night
+    stops before anything is spent, saying 59 of 60; at 60 the parent lives the pool and the gate is tried. A setting
+    of 70 moves the bar."""
+    kit = _individual(tmp_path, traces=traces - 3)                  # the planted gap's history traces 3 decisions
+    assert kit.db.execute("SELECT count(*) FROM learning_traces").fetchone()[0] == traces
+    lived = []
+    real = candidate.pool_lives
+    monkeypatch.setattr(candidate, "pool_lives", lambda *a, **k: lived.append(1) or real(*a, **k))
+    cid, _ = _night(kit.db, NIGHT)
+    row = _sets_row(kit.db, cid)
+    if traces < config.MATCH_MIN:
+        assert row["stopped"] == "practice_unmatched" and row["n"] == 59 and "fidelity" not in row and lived == []
+        assert "Practice cannot match yet: 59 of 60 of your decisions." in learning.summary(kit.db, cid)["lines"]
+    else:
+        assert lived == [1] and ("fidelity" in row or "weights" in row)
+        saved = dataclasses.replace(config.load(kit.db).config, match_min=70)
+        config.save(kit.db, saved, NIGHT + 100, by="owner:cli")
+        cycle.request(kit.db, NIGHT + 100, "cancel", by="owner:test")
+        cid2, _ = _night(kit.db, NIGHT + DAY)
+        row2 = _sets_row(kit.db, cid2)
+        assert row2["stopped"] == "practice_unmatched" and row2["n"] == 60 and lived == [1]
+        assert "Practice cannot match yet: 60 of 70 of your decisions." in learning.summary(kit.db, cid2)["lines"]
     kit.db.close()
 
 
 def test_learning_matched_a_record_lacking_a_figure_is_not_searched_and_says_which(tmp_path, gate):
     """R4-B second: no invented default; a record without reference readings gives no reference_flip, so the night
     says practice cannot match yet, names what is missing, and spends nothing."""
-    kit = _individual(tmp_path, traces=learning.MATCH_MIN + 10, references=False)
+    kit = _individual(tmp_path, traces=config.MATCH_MIN + 10, references=False)
     cid, _ = _night(kit.db, NIGHT)
     row = _sets_row(kit.db, cid)
     assert row["stopped"] == "practice_unmatched" and row["missing"] == ["reference"]
@@ -490,9 +541,240 @@ def test_learning_matched_a_record_lacking_a_figure_is_not_searched_and_says_whi
     kit.db.close()
 
 
+def test_learning_matched_no_labelled_act_of_the_individual_stops_the_night_and_says_so(tmp_path, gate):
+    """RECURSIVE R4-B review: F3 never passes silently; an individual none of whose recent acts has a label from
+    later readings yet has nothing to compare: the night spends nothing and says which figure is missing."""
+    kit = _individual(tmp_path, traces=config.MATCH_MIN + 10, labelled=False)
+    cid, _ = _night(kit.db, NIGHT)
+    row = _sets_row(kit.db, cid)
+    assert row["stopped"] == "practice_unmatched" and row["missing"] == ["act"]
+    assert ("Practice cannot match yet: too few of your acts have later readings yet."
+            in learning.summary(kit.db, cid)["lines"])
+    assert learning.unmatched_sentence({"missing": ["reference", "act"]}) == (
+        "Practice cannot match yet: your record holds too few reference readings to draw practice from; too few of "
+        "your acts have later readings yet.")
+    kit.db.close()
+
+
+def _traced(n, labels, cell=3):
+    return [{"cell": cell, "action": "act", "x": list(_x()), "labels": list(labels)} for _ in range(n)]
+
+
+def test_learning_matched_f3_counts_decisions_and_fails_without_practice_labels():
+    """F3 counts by decisions on both sides (a decision with a labelled act scope is suspect when any of them is,
+    spec 19.12's unit), and fails (it is not judged, so not passed) when practice has no labelled decision."""
+    table = [1.0] * estimate.CELLS_N
+    means = {name: dict(zip(features.NAMES, _x()))[name] for name in estimate.MIX_FEATURES}
+    mix = {"act": 1.0, "reference": 0.0, "means": means, "suspect": [200, 200]}
+    lives = [_traced(200, ("suspect", "unsuspected", "unsuspected"))]
+    assert 3 not in practice.fidelity(mix, lives, table, 0.0)["failed"]          # every decision suspect: 1.0
+    assert 3 in practice.fidelity(mix | {"suspect": [67, 200]}, lives, table, 0.0)["failed"]   # not a scope's 1/3
+    unlabelled = [_traced(200, ())]
+    out = practice.fidelity(mix, unlabelled, table, 0.0)
+    assert 3 in out["failed"] and "suspect" not in out["figures"]
+    assert 3 in practice.fidelity(mix | {"suspect": [0, 0]}, lives, table, 0.0)["failed"]
+
+
+def test_learning_matched_the_individual_s_suspect_share_counts_decisions(tmp_path):
+    kit = Kit(tmp_path)
+    two = record.write_trace(
+        kit.db, epoch_digest=kit.digest(EPOCH), decision_id=kit.decision(T0 + 10), state_version=1, horizon=kit.horizon(),
+        stratum="d.camera", rule="rules-v1", features=list(_x()), allowed={"act": 1.0, "test_reference": 0.0,
+                                                                            "defer": 0.0},
+        action="act", confidence=0.999, issued_at=T0 + 10,
+        scopes=[kit.scope("camera:" + CAMERA, probability=0.999), kit.scope("camera:" + OTHER, probability=0.999)])
+    one = kit.act(T0 + 20, probability=0.999)
+    kit.act(T0 + 30, probability=0.999)                             # not labelled: not counted
+    with store.write(kit.db):
+        for tid, labels in ((two, ("suspect", "unsuspected")), (one, ("unsuspected",))):
+            digests = [d for (d,) in kit.db.execute("SELECT scope_digest FROM learning_trace_scopes WHERE trace_id=? "
+                                                    "ORDER BY scope_digest", (tid,))]
+            for d, label in zip(digests, labels):
+                kit.db.execute("UPDATE learning_trace_scopes SET label=?, labelled_at=? WHERE trace_id=? AND "
+                               "scope_digest=?", (label, T0 + 50, tid, d))
+    assert estimate.mix(kit.db)["suspect"] == [1, 2]
+    kit.db.close()
+
+
+def test_learning_matched_both_sides_weigh_each_day_by_the_parent_s_cell():
+    """RECURSIVE R4-B review: the reward, the paired gain and locality weigh each day by the PARENT's cell on that
+    day; a candidate that changes reference requests (so its own days fall in other cells) gets the same weights as
+    its parent, day by day."""
+    asks = candidate._biases(1.0, 3.0, 0.0, 0.0)                  # requests the reference wherever it may
+    table = [0.25, 1.0, 0.5, 4.0, 0.75, 1.5, 2.0, 3.0]
+    found = False
+    for seed in range(30):
+        env = practice.environment(SIG, seed, horizon=10)
+        parent = practice.run(env, None)["records"]
+        mine = practice.run(env, asks)["records"]
+        cells = candidate.frame(parent)
+        if [r["cell"] for r in mine] == cells:
+            continue
+        found = True
+        by_parent = practice.reward(mine, env, "V1", table, cells)
+        weights = [1.0 if c is None else table[c] for c in cells]
+        parts = [practice.reward([r], env, "V1")["total"] for r in mine]
+        assert by_parent["utility"] == pytest.approx(sum(w * u for w, u in zip(weights, parts)) / sum(weights))
+        assert by_parent["utility"] != pytest.approx(practice.reward(mine, env, "V1", table)["utility"])
+        scored = candidate._scores([env], [{"records": mine, "counters": {"interruptions": 0, "decisions": 0}}],
+                                   "V1", table, [cells])
+        assert scored[0][0] == pytest.approx(by_parent["utility"])
+        differ, inside, differ_weight, _ = candidate._locality([{"records": mine}], [{"records": parent}],
+                                                               "d.camera", table)
+        assert differ_weight == pytest.approx(sum(w for w, a, b in zip(weights, mine, parent)
+                                                  if a["decision"] != b["decision"]))
+        break
+    assert found
+    with pytest.raises(ValueError):
+        practice.reward(mine, env, "V1", table, cells[:-1])
+
+
+def test_learning_matched_every_start_carries_a_learned_parent_s_frozen_values(tmp_path):
+    """RECURSIVE R4-B review: spec 20.3's "the parent's values stay" for every start at `own`, not only for the
+    search's steps; at generic, or from rules-v1, the starts are as written. mapping_carried_too_long, whose shape
+    moves only a frozen weight, is never offered."""
+    from neuroscifi.learning import hypotheses
+
+    frozen = [a * features.SIZE + features.NAMES.index(f) for a in range(len(policy.ACTIONS))
+              for f in candidate.FROZEN]
+    parent = list(candidate.RULES_LIKE)
+    for k, i in enumerate(frozen):
+        parent[i] = 0.1 * (k + 1)
+    shapes = [(label, hypotheses.SHAPES[label]) for label in ("acted_during_change", "reference_late")]
+    own = candidate.starts(parent, shapes)
+    assert [label for label, _ in own] == ["parent", "defer_everything", "rules-v1", *dict(shapes)]
+    for label, numbers in own:
+        assert [numbers[i] for i in frozen] == [parent[i] for i in frozen], label
+        written = {"parent": parent, "defer_everything": candidate.DEFER_EVERYTHING,
+                   "rules-v1": candidate.RULES_LIKE} | dict(shapes)
+        assert [v for i, v in enumerate(numbers) if i not in frozen] == \
+            [v for i, v in enumerate(written[label]) if i not in frozen]
+    assert candidate.starts(parent, shapes, generic=True)[1][1] == list(candidate.DEFER_EVERYTHING)
+    assert candidate.starts(None, shapes)[1][1] == list(candidate.DEFER_EVERYTHING)
+    assert hypotheses.UNOFFERED == ("mapping_carried_too_long",)
+    kit = Kit(tmp_path)
+    tid = kit.act(T0 + 10)
+    with store.write(kit.db):                                       # a cause whose table holds that explanation
+        gap = record.open_gap(kit.db, stratum="d.camera", cause="mistaken_belief", origin="observed", now=T0 + 20,
+                              refs=[("trace", tid)], boundary={"state_version": 0, "horizon": 0, "settled": 0,
+                                                               "wrong": 0})
+        hypotheses.ensure(kit.db, gap, T0 + 30)
+    labels = [label for _, label, status, _ in hypotheses.rows_of(kit.db, gap) if status == "open"]
+    assert "mapping_carried_too_long" in labels and "acted_during_change" in labels
+    assert dict(hypotheses.starts(kit.db, gap)).keys() == {"acted_during_change"}
+    kit.db.close()
+
+
+def _lived(tmp_path, days, seed=5, *, noise=(0.03, 0.2), changes=True, parent=None):
+    """A scratch individual living `days` generated days through the product's writers (evidence via practice's own
+    observe, executive's decision each day), learning `observe`, four cameras at their own rates and errors, a
+    reference it asks for arriving most days, a camera's relation turning at the generator's own rate and the owner
+    answering the open change questions on most days through executive.resolve (confirming a change that happened);
+    `parent` (numbers) adopted by the owner after the first day and deciding from then on; then learning at propose
+    with a poor_decision gap on d.camera investigated, sleep on."""
+    from neuroscifi.learning import rule as seam
+    from neuroscifi.instance import evidence, executive
+    from neuroscifi.instance.errors import Conflict, ValidationError
+
+    rng = np.random.default_rng(seed)
+    path = tmp_path / "lived.sqlite"
+    db = store.create(path, practice.START)
+    config.save(db, config.LearningConfig(mode="observe"), practice.START, by="owner:cli")
+    evidence.start_epoch(db, practice.EPOCH, practice.START)
+    cams = [f"cam-{i}" for i in range(1, 5)]
+    noise = {c: float(rng.uniform(*noise)) for c in cams}
+    rate = {c: float(rng.uniform(1.0, 3.0)) for c in cams}
+    s = {c: int(rng.integers(0, 2)) for c in cams}
+    daily = practice.DEFAULT_CHANGE_SHARE / ((practice.MIN_HORIZON + practice.MAX_HORIZON) / 2)
+    turned, k = set(), 0
+    for d in range(1, days + 1):
+        base = practice.START + (d - 1) * practice.DAY
+        if changes and rng.uniform() < daily:
+            c = cams[int(rng.integers(0, len(cams)))]
+            s[c] ^= 1
+            turned ^= {f"camera:{c}"}
+        if rng.uniform() < sum(practice.OWNER_ANSWERS) / 2:
+            for pid, scope in db.execute("SELECT id, scope FROM pending WHERE epoch=? AND resolved_at IS NULL AND "
+                                         "kind IN ('ask','calibrate') ORDER BY id", (practice.EPOCH,)).fetchall():
+                try:
+                    executive.resolve(db, pid, "yes" if scope in turned else "no", base + 60,
+                                      confirm=scope in turned)
+                    turned.discard(scope)
+                except (ValidationError, Conflict):
+                    executive.resolve(db, pid, "closed", base + 60)
+        today = [("reference", root, 1, 0.1) for root in practice.REFERENCE_ROOTS for _ in range(2)] if d == 1 else []
+        asked = db.execute("SELECT count(*) FROM pending WHERE epoch=? AND resolved_at IS NULL AND "
+                           "kind='test_reference'", (practice.EPOCH,)).fetchone()[0]
+        if asked and rng.uniform() < 0.8:                       # a reference the individual asked for arrives
+            today.append(("reference", practice.REFERENCE_ROOTS[int(rng.integers(0, 2))], 1, 0.1))
+        today += [("camera", c, 1 ^ s[c], noise[c]) for c in cams for _ in range(int(rng.poisson(rate[c])))]
+        for j, (channel, root, value, error) in enumerate(today):
+            k += 1
+            practice._observe(db, practice._reading(rng, channel, root, value, error) | {"id": f"l{k}"},
+                              base + 3600 + 60 * j)
+        with store.write(db):
+            executive._decide(db, practice.EPOCH, practice.START + d * practice.DAY, True, None)
+        if d == 1 and parent is not None:
+            at = practice.START + d * practice.DAY + 10
+            first = db.execute("SELECT max(id) FROM decisions").fetchone()[0]
+            adopted = record.open_gap(db, stratum="d.mechanism", cause="poor_decision", now=at,
+                                      refs=[("decision", first)], boundary={"state_version": 1, "horizon": 1,
+                                                                            "settled": 0, "wrong": 0})
+            cid = record.propose(db, adopted, destination="procedural", now=at, payload=seam.payload(parent))
+            record.judge(db, cid, training={}, divergence=0.0, test={}, rule_word="eligible", now=at + 1)
+            record.activate(db, cid, at + 2)
+            store.set_config(db, {"executive_rule": "learned-v1"}, at + 3)
+            status = db.execute("SELECT status FROM learning_gaps WHERE id=?", (adopted,)).fetchone()[0]
+            record.move_gap(db, adopted, status, "closed", at + 4, next_word="wait_for_outcomes")
+    now = practice.START + (days + 1) * practice.DAY
+    config.save(db, config.LearningConfig(mode="propose"), now, by="owner:cli")
+    first = db.execute("SELECT max(id) FROM decisions").fetchone()[0]
+    with store.write(db):
+        gap = record.open_gap(db, stratum="d.camera", cause="poor_decision", origin="observed", now=now,
+                              refs=[("decision", first)], boundary={"state_version": 0, "horizon": 0, "settled": 0,
+                                                                    "wrong": 0})
+        record.move_gap(db, gap, "open", "investigating", now)
+    sk.sleep_on(db, at=now + 10)
+    return db, gap, now + 100
+
+
+def test_learning_matched_a_night_whose_gate_passes_on_its_own_reaches_the_trial(tmp_path, gate, monkeypatch):
+    """End to end at a small budget: a generated individual (260 days, no change, its adopted rule asking for a
+    reference whenever the change test's margin is below 1) and its own record, the matching step NOT forced (its gate
+    is only watched) and passed by its own checks; the search finds the gain of acting instead, and the test (the
+    trial) runs within the same night and judges the candidate."""
+    asks = [-0.5 if i == features.SIZE + features.NAMES.index("margin") else 2.5 if i == policy.SIZE - 3 else v
+            for i, v in enumerate(candidate.RULES_LIKE)]
+    db, gap, at = _lived(tmp_path, 260, 13, changes=False, parent=asks)
+    # the pool lives at their own size (the gate needs that many decisions); a short search, a small test
+    monkeypatch.setattr(candidate, "pool_lives", candidate.pool_lives.func)
+    monkeypatch.setattr(candidate, "search", functools.partial(candidate.search.func, n_test=8, evaluations=8))
+    passed = []
+    real = practice.fidelity
+    monkeypatch.setattr(practice, "fidelity", lambda *a: passed.append(real(*a)) or passed[-1])
+    cid = cycle.start_now(db, at, by="owner:test")["cycle"]
+    out = [learning.step(db, cid, n, None, now=at + n) for n in range(1, learning.N + 1)]
+    row = _sets_row(db, cid)
+    assert len(passed) == 1 and passed[0]["passed"] and passed[0]["failed"] == [], (row, passed)
+    assert "stopped" not in row and len(row["weights"]) == estimate.CELLS_N
+    searched = db.execute("SELECT result_word, result FROM learning_experiments WHERE gap_id=? AND kind='search' AND "
+                          "cycle_id IS NULL", (gap,)).fetchall()
+    assert len(searched) == 1 and json.loads(searched[0][1])["gain"] > 0, out
+    tested = db.execute("SELECT state, result FROM learning_experiments WHERE gap_id=? AND kind='test' AND "
+                        "cycle_id IS NULL", (gap,)).fetchall()
+    assert len(tested) == 1 and tested[0][0] == "done", out
+    assert len(json.loads(tested[0][1])["local"]) == 4                 # judged with the parent's weights
+    ran = [json.loads(r)["ran"] for (r,) in db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? "
+                                                         "ORDER BY substep", (cid,))]
+    assert ran[-1] == "test"
+    word, = db.execute("SELECT rule_word FROM learning_candidates WHERE gap_id=?", (gap,)).fetchone()
+    assert word in candidate.WORDS
+    db.close()
+
+
 def test_learning_matched_a_failed_fidelity_proposes_nothing_says_so_waits_and_is_not_counted(tmp_path, gate,
                                                                                               monkeypatch):
-    kit = _individual(tmp_path, traces=learning.MATCH_MIN + 10)
+    kit = _individual(tmp_path, traces=config.MATCH_MIN + 10)
     db = kit.db
     lived = []
     real = candidate.pool_lives
@@ -507,7 +789,7 @@ def test_learning_matched_a_failed_fidelity_proposes_nothing_says_so_waits_and_i
     assert db.execute("SELECT count(*) FROM learning_candidates").fetchone()[0] == 0
     assert db.execute("SELECT count(*) FROM learning_experiments WHERE cycle_id IS NULL").fetchone()[0] == 0
     checks = ", ".join(f"F{k}" for k in row["fidelity"])
-    assert (f"Practice does not match your situations ({checks}): nothing is proposed until 200 more of your "
+    assert (f"Practice does not match your situations ({checks}): nothing is proposed until 60 more of your "
             "decisions are recorded.") in learning.summary(db, cid)["lines"]
     gap = db.execute("SELECT gap_id FROM learning_experiments WHERE cycle_id=? AND substep=2", (cid,)).fetchone()[0]
     assert learning._nights(db, gap) == set()                       # not counted toward SEARCH_LIMIT
@@ -518,7 +800,7 @@ def test_learning_matched_a_failed_fidelity_proposes_nothing_says_so_waits_and_i
     row2 = _sets_row(db, cid2)
     assert row2["stopped"] == "practice_unmatched" and row2["fidelity"] == row["fidelity"] and row2["n"] == 0
     assert lived == [1]
-    for i in range(learning.MATCH_MIN):                              # 200 new traces: the gate is tried again
+    for i in range(config.MATCH_MIN):                                # 60 new traces: the gate is tried again
         kit.act(at + 200 + i, probability=0.999)
     cycle.request(db, at + 100, "cancel", by="owner:test")
     cid3, _ = _night(db, at + DAY + 400)
@@ -562,7 +844,7 @@ def test_learning_matched_a_passed_gate_weights_every_world_of_the_night_and_fre
     coordinates of the start it came from."""
     from neuroscifi.learning import hypotheses
 
-    kit = _individual(tmp_path, traces=learning.MATCH_MIN + 10)
+    kit = _individual(tmp_path, traces=config.MATCH_MIN + 10)
     db = kit.db
     monkeypatch.setattr(practice, "fidelity", lambda *a: {"passed": True, "failed": [], "figures": {}})
     planned, pools = [], []

@@ -14,7 +14,8 @@
                       again. One ledger row for each change, in one transaction.
   pause | resume      `propose` becomes `observe` (the night step stops; decisions are still traced and settled), and
                       back. There is nothing to pause in `off` or `observe`.
-  config              shows the settings, or sets --mode, --cost-vector, --settle-sources.
+  config              shows the settings, or sets --mode, --cost-vector, --settle-sources, --practice,
+                      --match-min.
 
 Every line states a record: "adopted by you", "rolled back", "kept", "not kept". Nothing here says that Neuro got
 better at anything; the figures are counts, and an error share from traces is a lower bound (an act nobody refutes
@@ -222,19 +223,22 @@ def _cmd_resume(db, args, now):
 
 def _cmd_config(db, args, now):
     changes = {k: v for k, v in (("mode", args.mode), ("cost_vector", args.cost_vector),
-                                 ("settle_sources", args.settle_sources), ("practice", args.practice))
+                                 ("settle_sources", args.settle_sources), ("practice", args.practice),
+                                 ("match_min", args.match_min))
                if v is not None}
     loaded = config.load(db)
     if changes:
         loaded = config.save(db, _replace(loaded.config, **changes), now, by=BY)
     cfg = loaded.config
     out = {"mode": cfg.mode, "cost_vector": cfg.cost_vector, "settle_sources": cfg.settle_sources,
-           "practice": cfg.practice, "adapter": cfg.adapter, "night": dict(cfg.night), "caps": dict(cfg.caps), "problem": loaded.problem,
+           "practice": cfg.practice, "match_min": cfg.match_min, "adapter": cfg.adapter, "night": dict(cfg.night), "caps": dict(cfg.caps), "problem": loaded.problem,
            "set_by": loaded.set_by, "set_at": loaded.set_at}
     lines = [("Saved. " if changes else "") + f"Learning: {cfg.mode}; costs {cfg.cost_vector}; act outcomes settled "
              f"by {cfg.settle_sources}."]
     if cfg.practice != config.PRACTICES[0]:
         lines.append(f"The night's search practises on {cfg.practice} situations, not the gap's own.")
+    if cfg.match_min != config.MATCH_MIN:
+        lines.append(f"Practice is matched once {cfg.match_min} of your decisions are traced.")
     if loaded.problem:
         lines.append(f"The saved setting could not be read ({loaded.problem}); the defaults (off) are in force.")
     return out, lines
@@ -292,6 +296,9 @@ def register(sub):
                    help="what settles an act's outcome: owner (default) or owner+reference")
     q.add_argument("--practice", choices=config.PRACTICES,
                    help="what the night's search practises on: own (default, the gap's own situations) or generic")
+    q.add_argument("--match-min", type=int, metavar="N",
+                   help=f"traced decisions practice is matched on, at least ({config.MATCH_MIN_LEAST} to "
+                        f"{config.MATCH_MIN_MOST}; default {config.MATCH_MIN})")
 
 
 __all__ = ["register", "status"]

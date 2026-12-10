@@ -90,7 +90,7 @@ _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "s
               "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
               # practice matched to the individual's own decisions (spec 20, RECURSIVE R4-B)
               "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
-              "change_share", "missing", "fidelity", "practice_unmatched", "local", "not_local",
+              "change_share", "missing", "frames", "fidelity", "practice_unmatched", "local", "not_local",
               # a gap's explanations (learning/hypotheses.py, RECURSIVE R4-A)
               *HYPOTHESIS_LABELS)
 JSON_WORDS = frozenset((*_JSON_KEYS, *STRATA, *REGIONS, "camera", "word", "mechanism", "act", "observe", "ask",

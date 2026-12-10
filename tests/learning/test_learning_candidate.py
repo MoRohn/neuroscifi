@@ -127,10 +127,10 @@ def test_learning_candidate_null_is_not_kept():
     db, gap = _owner()
     proposals, real = [], candidate._episodes
 
-    def spy(envs, params, costs, weights=None):
+    def spy(envs, params, costs, weights=None, frames=None):
         if params is not None:
             proposals.append(tuple(params))
-        return real(envs, params, costs, weights)
+        return real(envs, params, costs, weights, frames)
 
     candidate._episodes = spy
     try:

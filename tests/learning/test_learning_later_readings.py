@@ -457,9 +457,9 @@ def test_an_evidence_gap_leads_the_night_to_sets_slices_and_a_test_aimed_at_its_
     # candidate to test; seeds 1 to 9 each end with a test
     monkeypatch.setattr(learning, "_seed", lambda cycle_id: 1)
     monkeypatch.setattr(candidate, "search", functools.partial(candidate.search, **SMALL))
-    # the night on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no MATCH_MIN and no
+    # the night on practice as drawn before spec 20 (RECURSIVE R4-B): a handful of traces, so no match_min and no
     # matching step (tests/learning/test_learning_matched.py has it), the probes aiming practice at the suspect states
-    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match_min", lambda db: 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
     monkeypatch.setattr(learning, "_lacking", lambda db: [])
     opened = cycle.start_now(kit.db, NIGHT, by="owner:test")

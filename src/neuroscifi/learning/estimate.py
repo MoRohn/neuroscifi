@@ -479,7 +479,8 @@ def cell(x, confidence) -> int:
 def mix(db, last=MIX_LAST) -> dict:
     """The individual's mix over its `last` most recent learning traces (spec 20.2, 20.4): {"n", "shares": [the share
     of each cell, CELLS_N of them], "act", "reference": the shares of acts and of reference requests, "means": {MIX_FEATURES: the
-    mean}, "suspect": [suspect, labelled] act scopes of those traces (camera or partner, spec 19.2)}. Reads only."""
+    mean}, "suspect": [suspect, labelled] decisions of those traces (spec 19.12's unit: a decision with a labelled act
+    scope, camera or partner (spec 19.2), suspect when any of them is)}. Reads only."""
     rows = db.execute("SELECT id, features, confidence, action FROM learning_traces ORDER BY issued_at DESC, id DESC "
                       "LIMIT ?", (int(last),)).fetchall()
     n = len(rows)
@@ -494,18 +495,19 @@ def mix(db, last=MIX_LAST) -> dict:
         for name in MIX_FEATURES:
             sums[name] += x[name]
     ids = [r[0] for r in rows]
-    labels = dict.fromkeys(("suspect", "unsuspected"), 0)
+    suspect = labelled = 0
     for at in range(0, len(ids), 500):
         part = ids[at:at + 500]
-        for label, count in db.execute(
-                f"SELECT label, count(*) FROM learning_trace_scopes WHERE label IS NOT NULL AND trace_id IN "
-                f"({','.join('?' * len(part))}) GROUP BY label", part):
-            labels[label] += count
+        for (any_suspect,) in db.execute(
+                f"SELECT max(label = 'suspect') FROM learning_trace_scopes WHERE label IS NOT NULL AND trace_id IN "
+                f"({','.join('?' * len(part))}) GROUP BY trace_id", part):
+            labelled += 1
+            suspect += int(any_suspect)
     return out | {"shares": [c / n for c in cells],
                   "act": sum(1 for r in rows if r[3] == "act") / n,
                   "reference": sum(1 for r in rows if r[3] == "test_reference") / n,
                   "means": {name: sums[name] / n for name in MIX_FEATURES},
-                  "suspect": [labels["suspect"], labels["suspect"] + labels["unsuspected"]]}
+                  "suspect": [suspect, labelled]}
 
 
 def world(db, last=MIX_LAST) -> dict:

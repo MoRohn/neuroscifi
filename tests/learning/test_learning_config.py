@@ -128,6 +128,21 @@ def test_the_gap_rule_s_settings_are_optional_and_kept_when_set():
     assert (loaded.config.gap_k, loaded.config.gap_tolerance, loaded.problem) == (2, 0.25, None)
 
 
+def test_match_min_is_optional_60_by_default_and_bounded():
+    """match_min (RECURSIVE R4-B match_min): a row without it reads as 60, the default is never written, a value from
+    30 to 2,000 is kept, anything else makes the row read as the defaults."""
+    plain = config.dump(config.LearningConfig(mode="propose"))
+    assert "match_min" not in json.loads(plain) and config.parse(plain).config.match_min == config.MATCH_MIN == 60
+    for value in (30, 61, 2000):
+        kept = config.parse(config.dump(config.LearningConfig(mode="propose", match_min=value)))
+        assert (kept.config.match_min, kept.config.mode, kept.problem) == (value, "propose", None)
+    for bad in (29, 2001, 60.0, True, "60"):
+        with pytest.raises(ValidationError, match="bad_match_min"):
+            config.LearningConfig(match_min=bad)
+        out = config.parse(plain[:-1] + ',"match_min":' + json.dumps(bad) + '}')
+        assert (out.problem, out.config) == ("bad_match_min", config.LearningConfig())
+
+
 def test_practice_is_optional_own_by_default_and_kept_when_generic():
     """practice (RECURSIVE R3-A4): a row written before it existed reads as `own`, the default is never written, and
     a word not in PRACTICES makes the row read as the defaults."""

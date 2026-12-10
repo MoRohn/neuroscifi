@@ -34,10 +34,10 @@ ROOTS = ("garage-of-ana-cam", "porch-of-ana-cam", "attic-of-ana-cam")       # th
 
 @pytest.fixture(autouse=True)
 def unmatched(monkeypatch):
-    """The state machine is tested on practice as the night drew it before spec 20 (RECURSIVE R4-B): no MATCH_MIN
+    """The state machine is tested on practice as the night drew it before spec 20 (RECURSIVE R4-B): no `match_min`
     and no matching step (these planted individuals hold a handful of traces). The matching itself, its gates and
     their rows are tests/learning/test_learning_matched.py's."""
-    monkeypatch.setattr(learning, "MATCH_MIN", 0)
+    monkeypatch.setattr(learning, "_match_min", lambda db: 0)
     monkeypatch.setattr(learning, "_match", lambda *a: (None, None))
     monkeypatch.setattr(learning, "_lacking", lambda db: [])
 

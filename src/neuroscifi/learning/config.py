@@ -41,6 +41,13 @@ gap's signature and the recorded states of its failing decisions (learning/cycle
 practice generator's default ranges with no signature and no recorded state (candidate.search's generic mode: the
 design records generic=1, no signature keys, unseeded). The gap, the candidate's lineage, the test and the keep rule
 are the same either way. At `generic` a night with no gap open searches nothing, as at `own` (RECURSIVE R3-A4).
+`match_min` (optional the same way, default MATCH_MIN = 60) is how many of the individual's retained traces the night
+step needs before practice is matched to them (spec 20.2; learning/cycle.py), and how many new ones a gap waits for
+after a failed fidelity gate; a whole number from MATCH_MIN_LEAST = 30 to MATCH_MIN_MOST = 2,000 (the matching window,
+the last 2,000 traces). The traces are pruned at `caps.trace_days` (90 days by default), so at about one decision a
+day a record never held the 200 the first version asked for. At 60 traces a cell's share has a standard error of
+about 0.06 (sqrt(0.25 / 60)), inside F2's and F4's bounds of 0.10, and F1's effective-sample-size rule still guards a
+thin record (RECURSIVE R4-B match_min).
 `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's world
 prices its actions. V3 is read as -2 for a confident wrong act and -1 for any other wrong act (spec 16.1 names
 only the confident one; the evaluator reads it the same way). `night` is the budget of one night's learning step (spec
@@ -78,6 +85,9 @@ EVIDENCE_K = 5              # default (spec 19.4): suspect decisions a cell need
 EVIDENCE_K_MOST = 1_000_000
 EVIDENCE_MARGIN = 0.03      # default (spec 19.11): the lower end of the difference of suspect shares must lie above it
 EVIDENCE_MARGIN_MOST = 0.5
+MATCH_MIN = 60              # default: retained traces practice is matched on, at least (module doc)
+MATCH_MIN_LEAST = 30
+MATCH_MIN_MOST = 2_000      # the matching window (estimate.mix's last 2,000 traces)
 # The costs of a decision's outcome (spec 15.2 and 16.1): a right act (every scored scope right) earns `right_act`; a
 # wrong one costs the penalty of its most confident wrong scope, `wrong_confident` when the probability held for the
 # mapping it acted on was at least `confident_at`, `wrong` otherwise; a reference request, a question and a defer
@@ -103,7 +113,8 @@ MAX_BY = 64
 MAX_SET_AT = 2.0**40   # seconds: a saved time beyond about the year 36 000 is damage
 FIELDS = ("version", "mode", "adapter", "cost_vector", "night", "caps")
 OPTIONAL = ("settle_sources", "final_after_days", "gap_k", "gap_tolerance", "wrong_min_readings",
-            "mechanism_corroboration", "evidence_k", "evidence_margin", "practice")   # absent from a row: read as the default
+            "mechanism_corroboration", "evidence_k", "evidence_margin", "practice",
+            "match_min")   # absent from a row: read as the default
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's message; Loaded.problem).
 ERRORS = (
@@ -123,6 +134,7 @@ ERRORS = (
     "bad_evidence_k",   # not a whole number from 0 to EVIDENCE_K_MOST
     "bad_evidence_margin",  # not a number from 0 to EVIDENCE_MARGIN_MOST
     "bad_practice",     # not one of PRACTICES
+    "bad_match_min",    # not a whole number from MATCH_MIN_LEAST to MATCH_MIN_MOST
     "bad_night",        # not an object of NIGHT's fields, each a whole number from 1 to its largest value
     "bad_caps",         # not an object of CAPS' fields, each a whole number from 1 to its largest value
     "bad_record",       # set_by or set_at missing one of the pair, or not a short text and a time from 0 to MAX_SET_AT
@@ -162,6 +174,7 @@ class LearningConfig:
     evidence_k: int = EVIDENCE_K
     evidence_margin: float = EVIDENCE_MARGIN
     practice: str = PRACTICES[0]
+    match_min: int = MATCH_MIN
     night: MappingProxyType = field(default_factory=lambda: _defaults(NIGHT))
     caps: MappingProxyType = field(default_factory=lambda: _defaults(CAPS))
     version: int = VERSION
@@ -199,6 +212,9 @@ class LearningConfig:
         object.__setattr__(self, "evidence_margin", float(self.evidence_margin))
         if not isinstance(self.practice, str) or self.practice not in PRACTICES:
             raise ValidationError("bad_practice")
+        if isinstance(self.match_min, bool) or not isinstance(self.match_min, int) \
+                or not MATCH_MIN_LEAST <= self.match_min <= MATCH_MIN_MOST:
+            raise ValidationError("bad_match_min")
         object.__setattr__(self, "night", _bounded(self.night, NIGHT, "bad_night"))
         object.__setattr__(self, "caps", _bounded(self.caps, CAPS, "bad_caps"))
 
@@ -245,6 +261,8 @@ def dump(cfg: LearningConfig, *, by: str | None = None, at: float | None = None)
         row["evidence_margin"] = cfg.evidence_margin
     if cfg.practice != PRACTICES[0]:
         row["practice"] = cfg.practice
+    if cfg.match_min != MATCH_MIN:
+        row["match_min"] = cfg.match_min
     if by is not None or at is not None:
         _check_record(by, at)
         row |= {"set_by": by, "set_at": float(at)}
@@ -303,7 +321,7 @@ def _read(raw: dict) -> Loaded:
                          mechanism_corroboration=raw.get("mechanism_corroboration", MECHANISM_CORROBORATION),
                          evidence_k=raw.get("evidence_k", EVIDENCE_K),
                          evidence_margin=raw.get("evidence_margin", EVIDENCE_MARGIN),
-                         practice=raw.get("practice", PRACTICES[0]),
+                         practice=raw.get("practice", PRACTICES[0]), match_min=raw.get("match_min", MATCH_MIN),
                          night=raw["night"],
                          caps=raw["caps"], version=version)
     if "set_by" in raw:

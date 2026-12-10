@@ -4,6 +4,7 @@ forgotten camera or partner takes the scope rows of its root and the gaps standi
 invalidated gap invalidates every candidate of its lineage, the active one included, which leaves none active; a
 restore keeps only the learning rows the live file holds, in the state the live file holds them."""
 from contextlib import closing
+import json
 import sqlite3
 
 from learning_testkit import (CAMERA, DAY, EPOCH, PARTNER, T0, count, decide, eligible, gap, individual, question,
@@ -40,6 +41,53 @@ def test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_re
     _after_epoch(db, lost, stays, on_trace, on_decision, elsewhere, cid)
     with restored(db, path, tmp_path, archive, T0 + 600) as copy:
         _after_epoch(copy, lost, stays, on_trace, on_decision, elsewhere, cid)
+
+
+FIGURES = {"rates": [1.8, 1.1], "noises": [0.11, 0.17], "weights": [0.0, 1.2, 0.0, 1.1, 0.0, 0.5, 0.0, 5.0]}
+
+
+def _figured(db, gid):
+    """A search's design and a night's cursor holding each camera root's rate and noise and the weights table (spec
+    20.2), as a night at practice `own` writes them."""
+    eid = record.add_experiment(db, gid, kind="search", execution="search", verifier="verify-v1",
+                                design={"seed": 3, "worlds": 2, "noise": 0.1, "warmup_days": [4.0]} | FIGURES,
+                                budget={"decisions": 100}, now=T0 + 300)
+    record.start_experiment(db, eid, T0 + 301)
+    record.finish_experiment(db, eid, cost={"decisions": 10, "updates": 0}, now=T0 + 302, result_word="not_run",
+                             result={"reserve": 40, "seed": 3, "frames": [[3, -1]]} | FIGURES)
+    return eid
+
+
+def _stripped(db, eid):
+    design, result = (json.loads(t) for t in db.execute("SELECT design, result FROM learning_experiments WHERE id=?",
+                                                        (eid,)).fetchone())
+    assert design == {"seed": 3, "worlds": 2, "noise": 0.1, "warmup_days": [4.0]}
+    assert result == {"reserve": 40, "seed": 3, "missing": ["camera"]}        # the search does not go on from it
+
+
+@pytest.mark.parametrize("what", ["camera", "partner", "epoch"])
+def test_a_forget_strips_each_camera_s_rate_noise_and_weights_from_designs_live_and_restored(tmp_path, what):
+    """RECURSIVE R4-B review: a camera, partner or epoch forget leaves no camera's own rate or error behind: every
+    stored design and night cursor loses its rates, noises and the weights table (and a cursor's frames; it is marked
+    missing `camera`, so its search does not go on); the next night draws them afresh from what remains."""
+    db, path = individual(tmp_path)
+    teach(db)
+    teach(db, "kitchen", start=T0 + 10)
+    decide(db)                                                      # a decision of the epoch an epoch forget takes
+    elsewhere = gap(db, [("decision", decide(db, "kitchen", T0 + 101))])
+    eid = _figured(db, elsewhere)
+    with pytest.raises(sqlite3.IntegrityError):                    # otherwise a design is only ever dropped
+        db.execute("UPDATE learning_experiments SET design = json_remove(design, '$.rates') WHERE id=?", (eid,))
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 400)
+    if what == "camera":
+        governance.forget_camera(db, CAMERA, T0 + 500)
+    elif what == "partner":
+        governance.forget_partner(db, PARTNER, T0 + 500)
+    else:
+        governance.forget_epoch(db, EPOCH, T0 + 500)
+    _stripped(db, eid)
+    with restored(db, path, tmp_path, archive, T0 + 600) as copy:
+        _stripped(copy, eid)
 
 
 def _after_epoch(db, lost, stays, on_trace, on_decision, elsewhere, cid):

@@ -158,7 +158,8 @@ MIN_AFTER = beliefs.MIN_AFTER_CHANGE    # readings of a changed channel the chan
 SIGNATURE_KEYS = ("stratum", "noise", "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
                   "change_share", "change_rate", "reference_reliability", "cost_vector", "weights", "states",
                   "patterns")
-GENERATOR = "practice-v2"       # spec 20.2: the warm-up and the per-camera noise; it enters every variant's seed
+GENERATOR = "practice-v2"       # spec 20.2: the warm-up and the per-camera noise; it enters every own variant's seed
+GENERIC_GENERATOR = "practice-v1"   # the generic comparator's worlds, byte-identical to before spec 20 (seed and env)
 # spec 20.2: matching practice to the individual's own decisions
 NOISES_MOST = estimate.NOISES_MOST
 NOISES_CUT = (0.01, 0.45)
@@ -246,7 +247,8 @@ def generator_part(sig) -> dict:
 
 def _rng(sig, seed, generic, horizon):
     part = {} if generic else generator_part(sig)
-    text = json.dumps([GENERATOR, part, int(seed), bool(generic), horizon], sort_keys=True, separators=(",", ":"))
+    text = json.dumps([GENERIC_GENERATOR if generic else GENERATOR, part, int(seed), bool(generic), horizon],
+                      sort_keys=True, separators=(",", ":"))
     words = np.frombuffer(hashlib.sha256(text.encode("ascii")).digest(), dtype=np.uint32)
     return np.random.default_rng(np.random.SeedSequence([int(w) for w in words]))
 
@@ -412,10 +414,14 @@ def environment(signature_=None, seed=0, *, generic=False, horizon=None) -> dict
     for i, reading in enumerate(refs):
         if reading is not None:
             reading["id"] = f"pq-{i + 1}"
-    env = {"generator": GENERATOR, "seed": int(seed), "generic": bool(generic), "design": d,
-           "signature": {} if generic else generator_part(sig), "cameras": cams, "warmup": warm, "days": days,
+    if generic:                 # the generic comparator's design as before spec 20: one error, no warm-up
+        d = {k: v for k, v in d.items() if k not in ("noises", "warmup")}
+    env = {"generator": GENERIC_GENERATOR if generic else GENERATOR, "seed": int(seed), "generic": bool(generic),
+           "design": d, "signature": {} if generic else generator_part(sig), "cameras": cams, "days": days,
            "references": refs, "owner": coins,
            "truth": {"w": w, "s": s, "polarity": polarity, "flips": sorted(flips), "switch": switch}}
+    if warm:                    # an empty warm-up is left out: a variant without one is digested as before spec 20
+        env["warmup"] = warm
     env["digest"] = digest(env)
     env["pattern"] = pattern(warm + days)
     env["weights"] = None if generic or sig["weights"] is None else list(sig["weights"])   # beside the world
@@ -607,10 +613,11 @@ def _tail(db, env, at):
     rng = np.random.default_rng(np.frombuffer(hashlib.sha256((env["digest"] + ":tail").encode("ascii")).digest(),
                                               dtype=np.uint32))
     truth, k = env["truth"], 0
+    errors = env["design"].get("noises") or [env["design"]["noise"]] * len(env["cameras"])     # generic: one error
     for i, c in enumerate(env["cameras"]):
         value = truth["w"][-1] ^ truth["s"][c][-1]
         for j in range(TAIL_READINGS):
-            reading = _reading(rng, "camera", c, value, env["design"]["noises"][i])
+            reading = _reading(rng, "camera", c, value, errors[i])
             reading["id"] = f"pt-{i + 1}-{j + 1}"
             _observe(db, reading, at + 60 * k)
             k += 1
@@ -696,15 +703,19 @@ def costs_of(costs):
     return config.COST_VECTORS[costs] if isinstance(costs, str) else costs
 
 
-def reward(records, env, costs, weights=None) -> dict:
+def reward(records, env, costs, weights=None, cells=None) -> dict:
     """The utility of the episode's decisions under `costs` (module doc): {"utility": the mean per decision (weighted
     by `weights`, else by the environment's table, when there is one), "total" (unweighted), "acts_right",
-    "acts_wrong", "interruptions"}."""
+    "acts_wrong", "interruptions"}. `cells`: the cell each day is weighed by, day by day (the PARENT's on the same
+    variant, RECURSIVE R4-B review: a candidate cannot move its days into other cells and pick its own weights; None
+    for an untraced day, weight 1); without it, each record's own cell."""
     c = costs_of(costs)
     table = weights if weights is not None else env.get("weights")
     truth, total, right, wrong = env["truth"], 0.0, 0, 0
     weighted, mass = 0.0, 0.0
-    for r in records:
+    if cells is not None and len(cells) != len(records):
+        raise ValueError("a day's cell for every day of the episode")
+    for i, r in enumerate(records):
         before = total
         day = r["day"]
         if r["decision"] == "act" and (not r["seen"] or not r["scopes"]):
@@ -726,7 +737,8 @@ def reward(records, env, costs, weights=None) -> dict:
         elif r["decision"] == "defer" or (r["decision"] == "observe" and r["readings"]):
             total += c["defer"]
         total += c["question"] * r["questions"] + c["reference"] * (int(r["served"]) + r["unserved"])
-        w = 1.0 if table is None or r.get("cell") is None else table[r["cell"]]
+        cell = r.get("cell") if cells is None else cells[i]
+        w = 1.0 if table is None or cell is None else table[cell]
         weighted += w * (total - before)
         mass += w
     n = len(records)
@@ -769,9 +781,10 @@ def fidelity(mix, lives, table, unmatched) -> dict:
       F1  the weights' effective sample size at least FIDELITY_ESS x the traced practice decisions, and the unmatched
           mass at most FIDELITY_UNMATCHED;
       F2  the weighted act share and reference-request share each within FIDELITY_SHARES of the individual's;
-      F3  the 90 % Newcombe interval of (practice - individual) for the weighted suspect share of the act scopes within
-          +-FIDELITY_SUSPECT (the practice side counted by its effective size); not judged (passed) when either side
-          has no labelled act scope;
+      F3  the 90 % Newcombe interval of (practice - individual) for the weighted suspect share of the decisions with a
+          labelled act scope (spec 19.12's unit: suspect when any of its labelled scopes is) within +-FIDELITY_SUSPECT
+          (the practice side counted by its effective size); failed when either side has no such decision (the night
+          stops first when the individual has none: cycle._lacking);
       F4  the weighted means of estimate.MIX_FEATURES each within FIDELITY_MEANS of the feature's range."""
     traced = [r for life in lives for r in life if r.get("cell") is not None]
     w = [table[r["cell"]] for r in traced]
@@ -787,10 +800,12 @@ def fidelity(mix, lives, table, unmatched) -> dict:
     if act is None or mix["act"] is None or abs(act - mix["act"]) > FIDELITY_SHARES \
             or abs(reference - mix["reference"]) > FIDELITY_SHARES:
         failed.append(2)
-    pairs = [(v, int(label == "suspect")) for v, r in zip(w, traced) for label in r.get("labels", ())]
+    pairs = [(v, int("suspect" in r["labels"])) for v, r in zip(w, traced) if r.get("labels")]
     share, n_eff = _weighted_share(pairs)
     k_own, n_own = mix["suspect"]
-    if share is not None and n_eff > 0 and n_own:
+    if share is None or n_eff <= 0 or not n_own:
+        failed.append(3)                        # no labelled decision on a side: not judged, so not passed
+    else:
         low = estimate.newcombe_low(share * n_eff, n_eff, k_own, n_own)
         high = -estimate.newcombe_low(k_own, n_own, share * n_eff, n_eff)
         figures["suspect"] = [low, high]
@@ -885,6 +900,6 @@ def nearest(pool, seeds, n, states, early=None) -> tuple:
     return [p[0] for p in chosen], [p[1] for p in chosen]
 
 
-__all__ = ["CAPABILITIES", "CAPABILITIES_DIGEST", "GENERATOR", "MAX_HORIZON", "WEIGHT_CLIP", "costs_of", "digest",
+__all__ = ["CAPABILITIES", "CAPABILITIES_DIGEST", "GENERATOR", "GENERIC_GENERATOR", "MAX_HORIZON", "WEIGHT_CLIP", "costs_of", "digest",
            "distance", "early_state", "environment", "fidelity", "generator_part", "life_state", "nearest", "pattern",
            "probe_day", "recorded_patterns", "reward", "run", "signature", "unsound", "variants", "weights"]

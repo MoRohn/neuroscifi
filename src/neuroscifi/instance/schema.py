@@ -1133,10 +1133,10 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
     # practice matched to the individual's own decisions (spec 20, RECURSIVE R4-B): a design's figures of the
     # individual's own world (per-camera noise and rates, warm-up days, reference rate and inversion, change share),
-    # what a record lacks for them, the fidelity checks that failed and the stop they cause, a test's locality counts
-    # and the rejection it causes
+    # what a record lacks for them, the parent's cells a search weighs by, the fidelity checks that failed and the
+    # stop they cause, a test's locality counts and the rejection it causes
     "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
-    "change_share", "missing", "fidelity", "practice_unmatched", "local", "not_local",
+    "change_share", "missing", "frames", "fidelity", "practice_unmatched", "local", "not_local",
     # a gap's explanations as words of a design, a result and a search's start (learning/hypotheses.py, RECURSIVE
     # R4-A): a prediction's and a result's outcome (`control`), a figure per explanation, the start a candidate came
     # from, and the explanation a night stopped on
@@ -1253,9 +1253,12 @@ def _lfixed(table, columns, what):
             f"WHEN {changed} {_lrefuse(f'{what} is never rewritten')}")
 
 
-def _lonce(table, columns, what):
-    """The trigger that refuses a change of a column once it holds a value (a write-once column)."""
-    when = " OR ".join(f"(OLD.{c} IS NOT NULL AND NEW.{c} IS NOT OLD.{c})" for c in columns)
+def _lonce(table, columns, what, stripped=()):
+    """The trigger that refuses a change of a column once it holds a value (a write-once column); a column of
+    `stripped` may still become its _lstripped form (what a forget writes)."""
+    when = " OR ".join(f"(OLD.{c} IS NOT NULL AND NEW.{c} IS NOT OLD.{c}"
+                       + (f" AND NEW.{c} IS NOT {_lstripped(f'OLD.{c}')}" if c in stripped else "") + ")"
+                       for c in columns)
     return (f"CREATE TRIGGER IF NOT EXISTS {table}_written_once BEFORE UPDATE OF {', '.join(columns)} ON {table} "
             f"WHEN {when} {_lrefuse(f'{what} is written once')}")
 
@@ -1266,6 +1269,25 @@ def _lheld(table, condition, what):
     be found."""
     return (f"CREATE TRIGGER IF NOT EXISTS {table}_name_what_is_held BEFORE INSERT ON {table} WHEN {condition} "
             f"{_lrefuse(f'{what} names only what this individual holds')}")
+
+
+def _lstripped(column):
+    """SQL: `column` (an experiment's design or result, JSON) without the figures a forgotten camera leaves in it
+    (RECURSIVE R4-B review): each camera root's rate and noise, the weights table derived with them and a search
+    cursor's frames removed; a search cursor (it holds `reserve`) also marked missing `camera`, so its search does not
+    go on from figures the record no longer holds (the next night draws them afresh)."""
+    removed = f"json_remove({column}, '$.rates', '$.noises', '$.weights', '$.frames')"
+    return (f"(CASE WHEN json_type({column}, '$.reserve') IS NOT NULL THEN json_set({removed}, '$.missing', "
+            f"json_array('camera')) ELSE {removed} END)")
+
+
+def _lstrip_figures():
+    """SQL statements: every stored design and result of the learning record loses what _lstripped removes (a
+    camera, partner or epoch forget: the figures are of every camera root, none named, so each holds the forgotten
+    one's)."""
+    held = lambda c: " OR ".join(f"json_type({c}, '$.{k}') IS NOT NULL" for k in ("rates", "noises", "weights"))  # noqa: E731
+    return "".join(f"UPDATE learning_experiments SET {c} = {_lstripped(c)} WHERE {c} IS NOT NULL AND ({held(c)});\n"
+                   for c in ("design", "result"))
 
 
 def _linvalidate(where, at=_CLOCK):
@@ -1295,7 +1317,7 @@ def _lroot_forgotten(digest, kind, at):
                          f"JOIN learning_trace_scopes s ON r.kind = 'trace' AND s.trace_id = r.ref "
                          f"WHERE {match} AND s.trace_id IN ({early}))", at) + ";\n"
             f"DELETE FROM learning_trace_scopes WHERE {own.replace('scope_kind', 'learning_trace_scopes.scope_kind')} "
-            f"AND trace_id IN ({early});")
+            f"AND trace_id IN ({early});\n" + _lstrip_figures())
 
 
 _LREF_SHAPE = " OR ".join((
@@ -1467,9 +1489,11 @@ _TRIGGERS_28 = {
                                                                    "budget", "cycle_id", "substep", "created_at"),
                                           "an experiment's design"),
     "learning_experiments_written_once": _lonce("learning_experiments", ("cost", "result", "result_word"),
-                                                "an experiment's result"),
-    "learning_experiments_design_only_dropped": """CREATE TRIGGER IF NOT EXISTS learning_experiments_design_only_dropped
+                                                "an experiment's result", stripped=("result",)),
+    # a design is only ever dropped, or stripped of a forgotten camera's figures (_lstripped)
+    "learning_experiments_design_only_dropped": f"""CREATE TRIGGER IF NOT EXISTS learning_experiments_design_only_dropped
       BEFORE UPDATE OF design ON learning_experiments WHEN NEW.design IS NOT NULL AND NEW.design IS NOT OLD.design
+      AND NEW.design IS NOT {_lstripped('OLD.design')}
       BEGIN SELECT RAISE(ABORT,'an experiment''s design is only ever dropped'); END""",
     "learning_experiments_moves": _ltransition("learning_experiments", "state",
                                                (("planned", "running"), ("planned", "stopped"), ("running", "done"),
@@ -1580,7 +1604,8 @@ _TRIGGERS_28 = {
                       " OR (kind = 'trace' AND ref IN (SELECT id FROM learning_traces WHERE decision_id = OLD.id)))")};
         DELETE FROM learning_refs WHERE kind = 'decision' AND ref = CAST(OLD.id AS TEXT);
         DELETE FROM learning_uses WHERE decision_id = OLD.id;
-        DELETE FROM learning_traces WHERE decision_id = OLD.id; END""",
+        DELETE FROM learning_traces WHERE decision_id = OLD.id;
+        {_lstrip_figures()} END""",
     "learning_question_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_question_forgotten AFTER DELETE ON
       pending BEGIN
         {_linvalidate("id IN (SELECT gap_id FROM learning_refs WHERE kind = 'pending' AND ref = CAST(OLD.id AS TEXT))")};
