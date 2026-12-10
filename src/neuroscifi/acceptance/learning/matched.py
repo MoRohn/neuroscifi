@@ -245,8 +245,9 @@ def interval(values: list[float]) -> dict:
     return {"n": n, "mean": mean, "low": mean - half, "high": mean + half}
 
 
-def summarize(run: list[dict], lives: list[int]) -> dict:
-    """Per-life rows, the night-outcome table and M1 to M4 against the kill lines."""
+def summarize(run: list[dict], lives: list[int], given: dict | None = None) -> dict:
+    """Per-life rows, the night-outcome table and M1 to M4 against the kill lines. `given`: {(life, arm): that arm's
+    row of an earlier block ({"figure", "cpu_seconds", "died"})} for the arms not lived in this run."""
     by = {(r["life"], r["name"]): r for r in run}
     rows, table, counts, all_figs = [], {}, {}, {a: [] for a in ARMS}
     m1_with, m1_passed, m2_all, m2_adopted, gains = 0, 0, [], [], []
@@ -254,14 +255,19 @@ def summarize(run: list[dict], lives: list[int]) -> dict:
     for life in lives:
         row = {"life": life}
         for a in ARMS:
-            ind = by.get((life, a)) or {}
-            fig = driver.figure(ind["test"]["epochs"], VECTOR) if "test" in ind else None
-            row[a] = {"figure": fig, "cpu_seconds": round(learned.cpu(ind), 1) if ind else None,
-                      "died": ind.get("died")}
+            if (life, a) in (given or {}) and (life, a) not in by:
+                row[a] = dict(given[(life, a)])
+                fig, used = row[a]["figure"], row[a]["cpu_seconds"]
+            else:
+                ind = by.get((life, a)) or {}
+                fig = driver.figure(ind["test"]["epochs"], VECTOR) if "test" in ind else None
+                used = learned.cpu(ind) if ind else None
+                row[a] = {"figure": fig, "cpu_seconds": None if used is None else round(used, 1),
+                          "died": ind.get("died")}
             if fig is not None:
                 all_figs[a].append(fig)
-            if ind:
-                cpu[a].append(learned.cpu(ind))
+            if used is not None:
+                cpu[a].append(used)
         mine = (by.get((life, "learned")) or {}).get("after_experience") or {"nights": [], "kept": []}
         nights = mine["nights"]
         for n in nights:
@@ -312,21 +318,24 @@ def summarize(run: list[dict], lives: list[int]) -> dict:
                                            for a, v in cpu.items()}}
 
 
-def run(*, lives: int, workers: int, root: Path, log=None, trace_days: int | None = None) -> dict:
+def run(*, lives: int, workers: int, root: Path, log=None, trace_days: int | None = None,
+        given: dict | None = None) -> dict:
     """The check set's run (module docstring). `trace_days`: the learned arm's individuals' caps.trace_days, set
     through the product's own settings writer (driver.learning_settings); the run is then exploratory (the default
-    retention's run is the check). The comparators keep no learning row, so the setting does not reach them."""
+    retention's run is the check). The comparators keep no learning row, so the setting does not reach them.
+    `given`: the comparators' rows of an earlier block (summarize's `given`); only the learned arm is lived then."""
     from ...learning import config
     began = time.monotonic()
     chosen = worlds.lives("development", lives)
-    jobs = learned.jobs(chosen, ARMS, E=E, T=T, K_a=K_A, K_b=K_B, vector=VECTOR, trace_days=trace_days)
+    names = ("learned",) if given else ARMS
+    jobs = learned.jobs(chosen, names, E=E, T=T, K_a=K_A, K_b=K_B, vector=VECTOR, trace_days=trace_days)
     scratch = root / "m3"
     scratch.mkdir(parents=True, exist_ok=True)
     for job in jobs:
         if job["name"] == "learned":
             job["after"] = functools.partial(after_experience, lf=job["life"], scratch=scratch)
     out = driver.run_many(jobs, workers=workers, root=root / "run", log=log)
-    summary = summarize(out, [lf["index"] for lf in chosen])
+    summary = summarize(out, [lf["index"] for lf in chosen], given)
     return {"set": "check set, not the confirmation", "split": "development",
             "lives": [chosen[0]["index"], chosen[-1]["index"]], "arms": list(ARMS),
             "E": E, "T": T, "K_a": K_A, "K_b": K_B, "vector": VECTOR,
@@ -338,18 +347,29 @@ def run(*, lives: int, workers: int, root: Path, log=None, trace_days: int | Non
             "trace_days_source": "the setting's default" if trace_days is None else
             "set for the learned arm's individuals through learning/config's writer (the CLI has no flag for caps)",
             "exploratory": trace_days is not None,
+            "comparators": "lived in this run" if not given else
+            "not rerun: they keep no learning row, so neither the product's learning code nor its settings reach "
+            "them; their rows are an earlier block's (comparators_from)",
             "wall_seconds": round(time.monotonic() - began, 1)} | summary
+
+
+def comparators(old: dict) -> tuple[int, dict]:
+    """The latest block of the record `old` that lived the comparators: (its index, summarize's `given`)."""
+    runs = old.get("runs", [old])
+    k = max(i for i, r in enumerate(runs) if r.get("comparators", "lived in this run") == "lived in this run")
+    return k, {(row["life"], a): row[a] for row in runs[k]["rows"] for a in ARMS if a != "learned"}
 
 
 def superseding(old: dict | None, new: dict, reason: str | None, keep: bool = False) -> dict:
     """The record with `new` as its last run: without a reason (and without `keep`) `new` alone; else the earlier
-    runs kept in order (a record of one run becomes the first block), the last of them marked superseded for the
-    reason when one is given."""
+    runs kept in order (a record of one run becomes the first block), each of them not yet superseded marked
+    superseded for the reason when one is given."""
     if old is None or (reason is None and not keep):
         return {"set": new["set"], "runs": [new]}
     runs = [dict(r) for r in old.get("runs", [old])]
     if reason is not None:
-        runs[-1]["superseded"] = reason
+        for r in runs:
+            r.setdefault("superseded", reason)
     return {"set": new["set"], "runs": runs + [new]}
 
 
@@ -364,16 +384,25 @@ def main(argv=None) -> int:
     p.add_argument("--keep", action="store_true", help="keep the record's earlier runs as they are")
     p.add_argument("--trace-days", type=int, metavar="N",
                    help="the learned arm's caps.trace_days (an exploratory run; default: the setting's default)")
+    p.add_argument("--learned-only", action="store_true",
+                   help="live the learned arm only; the comparators' rows are the record's latest that lived them")
     args = p.parse_args(argv)
     if not 1 <= args.lives <= CHECK_LIVES:
         raise SystemExit("the check set is development lives 0 to 23; 24 to 39 are the confirmation")
     root = Path(args.scratch)
     driver.scratch_root(root)
+    old = json.loads(Path(args.out).read_text()) if Path(args.out).exists() else None
+    given, source = None, None
+    if args.learned_only:
+        if old is None:
+            raise SystemExit("--learned-only takes the comparators from the record, and there is none")
+        source, given = comparators(old)
     out = {"source": driver.source_block()} | run(lives=args.lives, workers=max(1, min(args.workers, 4)), root=root,
                                                   log=lambda m: print(m, file=sys.stderr, flush=True),
-                                                  trace_days=args.trace_days)
-    old = json.loads(Path(args.out).read_text()) if (args.supersede or args.keep) and Path(args.out).exists() \
-        else None
+                                                  trace_days=args.trace_days, given=given)
+    if source is not None:
+        out["comparators_from"] = source
+    old = old if (args.supersede or args.keep) else None
     Path(args.out).write_text(json.dumps(superseding(old, out, args.supersede, args.keep), indent=1, sort_keys=True)
                               + "\n")
     print(json.dumps({k: out[k] for k in ("M1", "M2", "M3", "M4", "killed", "utility_per_decision",

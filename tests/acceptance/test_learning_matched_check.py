@@ -194,6 +194,29 @@ def test_learning_matched_reads_the_keep_rule_s_figures_and_keeps_runs():
     first, second = {"set": "s", "M1": 0}, {"set": "s", "M1": 1}
     kept = matched.superseding({"set": "s", "runs": [first]}, second, None, keep=True)
     assert kept["runs"] == [first, second] and "superseded" not in kept["runs"][0]
+    old = {"set": "s", "runs": [first | {"superseded": "earlier"}, first, second]}
+    marked = matched.superseding(old, {"set": "s"}, "fixed")             # every block not yet superseded, its own kept
+    assert [r.get("superseded") for r in marked["runs"]] == ["earlier", "fixed", "fixed", None]
+
+
+def test_learning_matched_learned_only_takes_the_comparators_from_the_latest_block_that_lived_them():
+    def row(life, u, d):
+        return {"life": life, "unchanged": {"figure": u, "cpu_seconds": 2.0, "died": None},
+                "always_defer": {"figure": d, "cpu_seconds": 1.0, "died": None},
+                "learned": {"figure": 9.0, "cpu_seconds": 3.0, "died": None}}
+    record = {"runs": [{"rows": [row(0, 0.5, 0.0)]}, {"rows": [row(0, 0.1, 0.0)]},
+                       {"rows": [row(0, 7.0, 7.0)], "comparators": "not rerun: ..."}]}
+    k, given = matched.comparators(record)
+    assert k == 1 and given == {(0, "unchanged"): {"figure": 0.1, "cpu_seconds": 2.0, "died": None},
+                                (0, "always_defer"): {"figure": 0.0, "cpu_seconds": 1.0, "died": None}}
+    epochs = [{"part": "a", "scores": {"V1": {"utility": 3.0, "decisions": 10}}}]
+    lived = [{"life": 0, "name": "learned", "test": {"epochs": epochs},
+              "experience": {"cost": {"cpu_seconds": 4.0}, "epochs": []},
+              "after_experience": {"nights": [], "kept": [], "parent_cpu_seconds": 0.0}}]
+    out = matched.summarize(lived, [0], given)
+    assert out["rows"][0]["unchanged"]["figure"] == 0.1 and out["rows"][0]["learned"]["figure"] == pytest.approx(0.3)
+    assert out["rows"][0]["learned_minus_unchanged"] == pytest.approx(0.2)
+    assert out["cpu_seconds_per_individual"] == {"unchanged": 2.0, "learned": 4.0, "always_defer": 1.0}
 
 
 def test_learning_matched_never_runs_the_confirmation():
