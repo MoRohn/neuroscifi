@@ -38,12 +38,12 @@ DETAIL_MAX = 4096                   # bytes, as the schema's CHECK on nervous_gr
 # The detail keys each scope kind may carry (A7: `secrets` on every kind).
 DETAIL_KEYS = {"domain": ("secrets", "loopback"), "http_host": ("secrets", "loopback"),
                "command_family": ("secrets", "cwd"), "path_prefix": ("secrets",),
-               "mcp_server": ("secrets", "tool_risks", "command"), "application": ("secrets",),
+               "mcp_server": ("secrets", "tool_risks", "command"), "application": ("secrets", "local_only"),
                "android_package": ("secrets",)}
 APPLICATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}")             # SPEC 6.1: exact, 1-80
 TOOL = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 SPEC_KEYS = ("device", "environment", "scope_kind", "scope_value", "risk_max", "origins", "network", "live_session",
-             "budget", "secrets", "loopback", "cwd", "tool_risks", "command", "expires_at", "note")
+             "budget", "secrets", "loopback", "cwd", "tool_risks", "command", "local_only", "expires_at", "note")
 
 
 def protected(db) -> tuple:
@@ -91,6 +91,9 @@ def _scope(db, environment, scope_kind, value, spec, detail):
     loopback = _flag(spec.get("loopback"), "loopback")
     if loopback and scope_kind not in ("domain", "http_host"):
         raise ValidationError("--loopback is for a web or http grant")
+    local_only = _flag(spec.get("local_only"), "local only")
+    if local_only and scope_kind != "application":
+        raise ValidationError("--local-only is for a desktop application grant")
     if scope_kind == "path_prefix":
         return authority.normalize_path(value, protected=protected(db))
     if scope_kind in ("domain", "http_host"):
@@ -123,6 +126,8 @@ def _scope(db, environment, scope_kind, value, spec, detail):
     if scope_kind == "application":
         if not isinstance(value, str) or not APPLICATION.fullmatch(value):
             raise ValidationError("an application is named by up to 80 letters, digits, spaces and . _ + -")
+        if local_only:
+            detail["local_only"] = 1
         return value
     if not isinstance(value, str) or not authority.ANDROID_PACKAGE.fullmatch(value):          # android_package
         raise ValidationError("a package name is up to 120 letters, digits, _ and .")

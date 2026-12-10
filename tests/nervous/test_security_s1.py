@@ -6,10 +6,13 @@ import itertools
 
 import pytest
 
-from neuroscifi.nervous import authority, intent, vocab
+from neuroscifi import cli
+from neuroscifi.instance.errors import ValidationError
+from neuroscifi.nervous import authority, grants, intake, intent, vocab
+from neuroscifi.nervous import cli as nervous_cli
 from neuroscifi.nervous.levels import valid_key
 
-from nervous_testkit import T0, Env, Op, individual, url
+from nervous_testkit import T0, Env, Op, decide, grant, individual, task, url
 
 
 @pytest.fixture
@@ -128,3 +131,116 @@ def test_the_web_session_presses_only_chords_of_keys():
     assert Page.pressed == []
     session.act(op, "Control+Enter", (), 1000)
     assert Page.pressed == ["Control+Enter"]
+
+
+# ---- H3: a desktop activation sends unless the owner said the application sends nothing ---------------------------
+
+MAIL = {"environment": "desktop", "scope_value": "Thunderbird", "risk_max": "outward", "live_session": True}
+SEND = Op(kind="do_action", level="structure", verb="edit", how="activate",
+          targets=({"kind": "application", "value": "Thunderbird"},), args={"control": {"role": "button"}})
+
+
+@pytest.mark.parametrize("kind, level", [("do_action", "structure"), ("pointer_click", "input"),
+                                         ("touch_tap", "input"), ("click", "structure")])
+def test_a_desktop_activation_is_outward_unless_the_grant_is_local_only(kind, level):
+    op = Op(kind=kind, level=level, verb="edit", how="activate",
+            targets=({"kind": "application", "value": "Thunderbird"},),
+            args={"control": {"role": "button", "in_form": False}})
+    plain = _grant_row(environment="desktop", scope_kind="application", scope_value="Thunderbird")
+    local = _grant_row(environment="desktop", scope_kind="application", scope_value="Thunderbird",
+                       detail={"local_only": 1})
+    assert authority.classify(op, DESKTOP) == "outward"
+    assert authority.classify(op, DESKTOP, plain) == "outward"
+    assert authority.classify(op, DESKTOP, local) == "persistent"
+    setting = Op(kind="set_text", level="structure", verb="edit", how="enter_text",
+                 targets=({"kind": "application", "value": "Thunderbird"},))
+    assert authority.classify(setting, DESKTOP, plain) == "reversible"          # set_text is never raised
+
+
+def test_a_submitting_key_on_the_desktop_follows_the_same_rule():
+    local = _grant_row(environment="desktop", scope_kind="application", scope_value="Thunderbird",
+                       detail={"local_only": 1})
+    for op in (Op(kind="key_press", level="input", verb="edit", how="press_key", value_source="key",
+                  value_ref="Control+Enter"),
+               Op(kind="type_text", level="input", verb="edit", how="enter_text", value_source="text",
+                  value_ref="hi\n")):
+        assert authority.classify(op, DESKTOP) == "outward"
+        assert authority.classify(op, DESKTOP, local) == "persistent"
+
+
+def test_a_mail_clients_send_button_needs_an_outward_ceiling_and_budget(db):
+    grant(db, **MAIL)
+    assert decide(db, SEND, DESKTOP, the_task=task(ceiling="persistent")).reason == "risk_above_objective"
+    refused = decide(db, SEND, DESKTOP, the_task=task(ceiling="outward"))
+    assert (refused.reason, refused.risk) == ("budget_day", "outward")              # outward budget 0 by default
+    grant(db, **dict(MAIL, budget={"outward_per_day": 1}))
+    assert decide(db, SEND, DESKTOP, the_task=task(ceiling="outward")).allowed
+    grant(db, **dict(MAIL, scope_value="Calc", local_only=True, risk_max="persistent"))
+    calc = Op(kind="do_action", level="structure", verb="edit", how="activate",
+              targets=({"kind": "application", "value": "Calc"},))
+    allowed = decide(db, calc, DESKTOP, the_task=task(ceiling="persistent"))
+    assert allowed.allowed and allowed.risk == "persistent"
+
+
+def test_local_only_is_for_application_grants_only(db, tmp_path):
+    for spec in ({"environment": "web", "scope_value": "example.org", "risk_max": "outward", "local_only": True},
+                 {"environment": "files", "scope_value": str(tmp_path), "risk_max": "persistent",
+                  "local_only": True}):
+        with pytest.raises(ValidationError, match="local-only"):
+            grant(db, **spec)
+    gid = grant(db, environment="desktop", scope_value="Calc", risk_max="persistent", local_only=True)
+    held = next(g for g in authority.load(db) if g.id == gid)
+    assert held.detail["local_only"] == 1 and authority.local_only(held)
+    assert "sends nothing anywhere" in nervous_cli.line(held)
+    plain = grant(db, environment="desktop", scope_value="Mail", risk_max="persistent")
+    assert "local_only" not in next(g for g in authority.load(db) if g.id == plain).detail
+
+
+def test_nsf_nervous_grant_desktop_local_only(tmp_path, capsys):
+    db, path = individual(tmp_path, "cli.sqlite")
+    db.close()
+    assert cli.main(["nervous", "grant", "desktop", "Calc", "--up-to", "persistent", "--local-only",
+                     "--db", str(path)]) == 0
+    assert "sends nothing anywhere" in capsys.readouterr().out
+    assert cli.main(["nervous", "grants", "--db", str(path)]) == 0
+    assert "your word that it sends nothing anywhere" in capsys.readouterr().out
+    with pytest.raises(SystemExit):           # the flag exists on the desktop form only
+        cli.main(["nervous", "grant", "web", "example.org", "--up-to", "outward", "--local-only", "--db", str(path)])
+
+
+def test_an_application_without_local_only_is_a_remote_place(db):
+    mail = grants.grant(db, MAIL, T0, by="owner_cli")
+    grants.grant(db, dict(MAIL, scope_value="Calc", local_only=True), T0, by="owner_cli")
+    assert intake.ceiling(db, "Add a contact in Thunderbird", T0 + 5) == ("outward", "cue_and_granted_place")
+    assert intake.ceiling(db, "Add a row in Calc", T0 + 5) == ("persistent", "cue")
+    assert intake.remote(next(g for g in authority.load(db) if g.id == mail))
+
+
+# ---- M5: control facts are the page's words; every activation on a remote page is outward ----------------------
+
+REMOTE = _grant_row()
+
+
+@pytest.mark.parametrize("control", [
+    {"role": "link", "href": "https://example.org/b", "in_form": False, "leaves_host": False},   # same-host link
+    {"role": "button", "in_form": False},                                                         # a JS button
+    {"role": "tab", "in_form": False, "name": "Delete account"},                                  # role=tab
+    {"role": "summary", "in_form": False}, {"role": "button", "aria_expanded": False, "in_form": False},
+])
+def test_every_activation_on_a_remote_page_is_outward(control):
+    for kind, level in (("click", "structure"), ("pointer_click", "input")):
+        op = Op(kind=kind, level=level, verb="navigate", how="activate", args={"control": control},
+                targets=(url("https://example.org/a"),))
+        assert authority.classify(op, WEB, REMOTE) == "outward"
+
+
+def test_a_loopback_page_keeps_the_a9_rule():
+    loop = _grant_row(scope_value="127.0.0.1:8080", detail={"loopback": 1})
+    at = (url("http://127.0.0.1:8080/x"),)
+    for control, risk in (({"role": "tab", "in_form": False}, "reversible"),
+                          ({"role": "link", "href": "http://127.0.0.1:8080/b", "in_form": False}, "reversible"),
+                          ({"role": "button", "in_form": False}, "persistent"),
+                          ({"role": "button", "type": "submit", "in_form": True}, "persistent")):
+        op = Op(kind="click", level="structure", verb="navigate", how="activate", args={"control": control},
+                targets=at)
+        assert authority.classify(op, WEB, loop) == risk, control

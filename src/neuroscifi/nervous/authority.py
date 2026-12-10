@@ -706,13 +706,34 @@ def _types_a_line_break(op, args: Mapping) -> bool:
     return any(isinstance(s, str) and any(b in s for b in LINE_BREAKS) for s in typed)
 
 
+def local_only(grant) -> bool:
+    """Ruling R-9: the owner said, when granting this desktop application, that it sends nothing anywhere."""
+    return grant is not None and grant.scope_kind == "application" and _detail(grant).get("local_only") == 1
+
+
+def _activation(op, args: Mapping, env_kind, grant, risk: str) -> str:
+    """The risk of an activation, a submitting key or a typed line break. Only a page on this machine (a loopback
+    grant and loopback targets) reads the control facts (A9's lowering, a form's submit); they are the page's own
+    words, so on any other page every one of these is at least `outward` (fail-closed on purpose: navigation goes
+    through `go_to`, A4). On the desktop it is `outward` unless the chosen grant is `local_only` (R-9), then
+    `persistent`; in a files environment `persistent`."""
+    if _loopback_targets(op, grant):
+        if getattr(op, "kind", None) in ACTIVATIONS and _stays_in_view(args, grant):
+            return "reversible"
+        return _higher(risk, "persistent") if _submits(args) else risk
+    if env_kind == "files" or (env_kind == "desktop" and local_only(grant)):
+        return _higher(risk, "persistent")
+    return _higher(risk, "outward")
+
+
 def classify(op, env, grant: Grant | None = None) -> str:
     """The risk class of an operation in an environment under one grant (section 6.3 with A4 and A9): the operation
     kind's base risk, changed by the rules of its kind, raised by an entity-sourced value (A4), then raised to the
     verb's floor (`communicate`: at least `outward`). Only `grant`'s own detail is read (its `loopback` and
     `tool_risks`; A6); without a grant neither lowers anything. An operation kind or verb this version does not know
     reads as `irreversible`. MCP annotations and any other hint the environment supplies never lower a risk; only
-    the A9 activations (a same-grant link, a tab, a disclosure control) read as `reversible`."""
+    the A9 activations (a same-grant link, a tab, a disclosure control) on a loopback page read as `reversible`
+    (`_activation`)."""
     kind = getattr(op, "kind", None)
     args = op.args if isinstance(getattr(op, "args", None), Mapping) else {}
     env_kind = getattr(env, "kind", None)
@@ -720,12 +741,8 @@ def classify(op, env, grant: Grant | None = None) -> str:
     entering = kind in ("press", "key_press") and (submitting_key(args.get("key"))
                                                    or submitting_key(getattr(op, "value_ref", None)))
     typed_return = kind == "type_text" and _types_a_line_break(op, args)
-    if kind in ACTIVATIONS and _stays_in_view(args, grant):
-        risk = "reversible"
-    elif kind in ACTIVATIONS or entering or typed_return:
-        if _submits(args):
-            stays = env_kind in ("files", "desktop") or _loopback_targets(op, grant)
-            risk = _higher(risk, "persistent" if stays else "outward")
+    if kind in ACTIVATIONS or entering or typed_return:
+        risk = _activation(op, args, env_kind, grant, risk)
     elif kind in ("http_post", "http_put", "http_patch", "http_delete") and _loopback_targets(op, grant):
         risk = "persistent"
     elif kind == "remove_path":

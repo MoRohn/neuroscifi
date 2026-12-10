@@ -162,7 +162,8 @@ def line(grant, used=None) -> str:
     when = "revoked" if grant.revoked_at is not None else "no expiry" if grant.expires_at is None else \
         "expires " + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(grant.expires_at))
     extra = [w for w, on in (("network", grant.network), ("live session", grant.live_session),
-                             ("loopback", (grant.detail or {}).get("loopback") == 1)) if on]
+                             ("loopback", (grant.detail or {}).get("loopback") == 1),
+                             ("your word that it sends nothing anywhere", authority.local_only(grant))) if on]
     names = grant.secrets
     return (f"{grant.id} {SCOPE_WORDS[grant.scope_kind]} {grant.scope_value}"
             + (f" in {grant.detail['cwd']}" if grant.scope_kind == "command_family" else "")
@@ -189,7 +190,7 @@ def _cmd_grant(db, args, now):
         if not 0 < args.days <= 3650:
             raise Refused("--days is from 1 to 3650")
         spec["expires_at"] = now + args.days * DAY
-    for name in ("loopback", "network", "live_session"):
+    for name in ("loopback", "network", "live_session", "local_only"):
         if getattr(args, name, False):
             spec[name] = True
     if getattr(args, "cwd", None) is not None:
@@ -484,6 +485,9 @@ def register(sub):
         if kind == "desktop":
             q.add_argument("--live-session", action="store_true", help="act in your live desktop session")
             q.add_argument("--yes-live-session", action="store_true", help="confirm a live session grant")
+            q.add_argument("--local-only", action="store_true",
+                           help="this application sends nothing anywhere (its buttons are lasting changes, not "
+                                "sending things out)")
 
     command(nsub, "grants", "every grant, those in force first", _cmd_grants)
     q = command(nsub, "revoke", "revoke one grant, or every grant in force", _cmd_revoke)

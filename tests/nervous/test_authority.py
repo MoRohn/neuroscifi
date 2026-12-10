@@ -45,7 +45,7 @@ class Scenario:
         self.now, self.expires = T0 + 5, None
         if desktop:
             self.spec = {"environment": "desktop", "scope_value": "Calc", "risk_max": "persistent",
-                         "live_session": True}
+                         "live_session": True, "local_only": True}        # R-9: else a desktop click is outward
             self.op = Op(kind="pointer_click", level="input", verb="edit", how="activate",
                          targets=({"kind": "application", "value": "Calc"},))
             self.env = Env(kind="desktop")
@@ -428,7 +428,7 @@ CLASSIFY = [
     (Op(kind="click", level="structure", verb="edit", how="activate"), WEB, None, "outward"),   # says nothing
     (Op(kind="click", level="structure", verb="edit", how="activate", args={"control": {"role": "button",
                                                                                          "in_form": False}}),
-     WEB, None, "persistent"),
+     WEB, None, "outward"),                     # S1/M5: a remote page's control facts never lower a click
     (Op(kind="click", level="structure", verb="edit", how="activate", args=SUBMIT,
         targets=(url("http://127.0.0.1:8080/x"),)), WEB, LOOP, "persistent"),
     (Op(kind="click", level="structure", verb="edit", how="activate", args=SUBMIT,
@@ -438,7 +438,10 @@ CLASSIFY = [
     (Op(kind="press", level="structure", verb="edit", how="press_key", value_source="key", value_ref="Tab"), WEB,
      None, "persistent"),
     (Op(kind="type_text", level="input", verb="edit", how="enter_text", value_source="text", value_ref="a\n"),
-     Env(kind="desktop"), None, "persistent"),
+     Env(kind="desktop"), None, "outward"),     # S1/R-9: a desktop application may send unless local_only
+    (Op(kind="type_text", level="input", verb="edit", how="enter_text", value_source="text", value_ref="a\n"),
+     Env(kind="desktop"), _grant_row(environment="desktop", scope_kind="application", scope_value="Calc",
+                                     detail={"local_only": 1}), "persistent"),
     (Op(kind="http_post", level="api", verb="edit", how="call", targets=(url("https://example.org/a"),)), WEB, None,
      "outward"),
     (Op(kind="http_post", level="api", verb="edit", how="call", targets=(url("http://127.0.0.1:8080/a"),)), WEB,
@@ -484,9 +487,13 @@ CLASSIFY = [
      "persistent"),
     (Op(kind="fill", level="structure", verb="edit", how="enter_text", value_source="entity", value_ref="e1",
         targets=(url("http://127.0.0.1:8080/f"),)), WEB, LOOP, "persistent"),
-    # A9: a same-grant link, a tab, a disclosure control
+    # A9: a same-grant link, a tab, a disclosure control, on a loopback page only (S1/M5: on any other page the
+    # control facts are the page's own words, so every activation there is outward)
     (Op(kind="click", level="structure", verb="navigate", how="activate",
         args={"control": {"role": "link", "href": "https://example.org/b", "in_form": False}}), WEB, _grant_row(),
+     "outward"),
+    (Op(kind="click", level="structure", verb="navigate", how="activate", targets=(url("http://127.0.0.1:8080/a"),),
+        args={"control": {"role": "link", "href": "http://127.0.0.1:8080/b", "in_form": False}}), WEB, LOOP,
      "reversible"),
     (Op(kind="click", level="structure", verb="navigate", how="activate",
         args={"control": {"role": "link", "href": "https://evil.example/b", "in_form": False}}), WEB, _grant_row(),
@@ -495,13 +502,19 @@ CLASSIFY = [
         args={"control": {"role": "link", "href": "https://example.org/b", "in_form": False}}), WEB, None,
      "outward"),                                                             # no grant: no scope to stay in
     (Op(kind="click", level="structure", verb="navigate", how="activate",
-        args={"control": {"role": "tab", "in_form": False}}), WEB, None, "reversible"),
+        args={"control": {"role": "tab", "in_form": False}}), WEB, None, "outward"),
     (Op(kind="click", level="structure", verb="navigate", how="activate",
-        args={"control": {"role": "summary", "in_form": False}}), WEB, None, "reversible"),
+        args={"control": {"role": "summary", "in_form": False}}), WEB, None, "outward"),
     (Op(kind="click", level="structure", verb="navigate", how="activate",
-        args={"control": {"role": "button", "aria_expanded": False, "in_form": False}}), WEB, None, "reversible"),
-    (Op(kind="click", level="structure", verb="navigate", how="activate",
-        args={"control": {"role": "tab", "in_form": True}}), WEB, None, "outward"),   # a form owns it
+        args={"control": {"role": "button", "aria_expanded": False, "in_form": False}}), WEB, None, "outward"),
+    (Op(kind="click", level="structure", verb="navigate", how="activate", targets=(url("http://127.0.0.1:8080/a"),),
+        args={"control": {"role": "tab", "in_form": False}}), WEB, LOOP, "reversible"),
+    (Op(kind="click", level="structure", verb="navigate", how="activate", targets=(url("http://127.0.0.1:8080/a"),),
+        args={"control": {"role": "summary", "in_form": False}}), WEB, LOOP, "reversible"),
+    (Op(kind="click", level="structure", verb="navigate", how="activate", targets=(url("http://127.0.0.1:8080/a"),),
+        args={"control": {"role": "button", "aria_expanded": False, "in_form": False}}), WEB, LOOP, "reversible"),
+    (Op(kind="click", level="structure", verb="navigate", how="activate", targets=(url("http://127.0.0.1:8080/a"),),
+        args={"control": {"role": "tab", "in_form": True}}), WEB, LOOP, "persistent"),   # a form owns it
     (Op(kind="click", level="structure", verb="navigate", how="activate",
         args={"control": {"role": "tab", "type": "submit", "in_form": False}}), WEB, None, "outward"),
     (Op(kind="click", level="structure", verb="navigate", how="activate",
