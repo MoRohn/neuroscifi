@@ -250,10 +250,11 @@ def providers_for(env, context, factories=None, skipped=None) -> dict:
 
 def perceive_operation(env, level: str) -> Operation | None:
     """The operation the first look stands for (SPEC 8.3: at `observe` risk, authority applies), or None for an
-    environment whose grants admit no looking operation (a terminal grant admits `run` alone)."""
+    environment whose grants admit no looking operation. A terminal's look is a listing of its own folder (ruling
+    X2: a command-family grant may observe its cwd)."""
     def op(kind, targets, args):
         return Operation(kind, level, "discover", "read", 0, targets, args, idempotent=True)
-    if env.kind == "files" and level == "cli":
+    if env.kind in ("files", "terminal") and level == "cli" and env.root:
         return op("list_dir", (Target("path", env.root),), {"path": "."})
     if env.kind == "web":
         domain = env.detail.get("domain") or ""

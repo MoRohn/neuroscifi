@@ -15,7 +15,7 @@ import pytest
 from nervous_loopkit import Clock, Scripted, act, act_task, call, events, grant, handle, individual, rows, run
 from neuroscifi.instance import store
 from neuroscifi.instance.errors import Conflict
-from neuroscifi.nervous import environments, levels, record, runner
+from neuroscifi.nervous import authority, environments, levels, record, runner
 from neuroscifi.nervous.levels import cli, sandbox
 from neuroscifi.nervous.policy import Policy
 from neuroscifi.webcortex import browser, state
@@ -178,10 +178,12 @@ def test_mcp_call_end_to_end(world):
     workspace = environments.workspace(path)
     workspace.mkdir(parents=True)
     shutil.copy(FIXTURES / "mcp_echo_server.py", workspace / "server.py")
-    grant(db, environment="service", scope_kind="mcp_server", scope_value="echo", risk_max="outward",
+    # ruling X1 (lane N5b): a `create` verb calls a tool with arguments under a persistent ceiling; neither the
+    # `communicate` verb nor an outward ceiling is needed when the owner gave the tool's risk
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="echo", risk_max="persistent",
           command=["python3", "server.py"], tool_risks={"echo": "observe"}, budget={"outward_per_day": 2})
-    task_id = act_task(db, "Send hello through the echo tool", ceiling="outward")
-    plan = {"intentions": [{"verb": "communicate", "object": "echo tool", "expect": [],
+    task_id = act_task(db, "Save hello through the echo tool", ceiling="persistent")
+    plan = {"intentions": [{"verb": "create", "object": "echo tool", "expect": [],
                             "parameters": {"text": "hello"}}],
             "goal": [{"p": "field_equals", "path": "echo", "value": "hello"}]}
     gateway = Scripted(plan, [lambda m: [act(0, "call", handle(m, "echo.echo", "tool"), {"text": '{"text": "hello"}'},
@@ -191,6 +193,7 @@ def test_mcp_call_end_to_end(world):
     _task, _episode, found = assert_verified(db, task_id, steps=1, channel="same_channel")
     assert found[0]["op"] == "mcp_call" and found[0]["args"]["tool"] == "echo"
     assert found[0]["args"]["value"] == {"source": "text", "ref": None, "chars": 17}
+    assert authority.rank(found[0]["risk"]) <= authority.rank("persistent")
 
 
 # ---- the claim ---------------------------------------------------------------------------------------------------
