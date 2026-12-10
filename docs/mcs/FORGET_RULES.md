@@ -29,6 +29,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 | webcache | 5 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | pocket | 13 | 4 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | inference | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| embodiment | 6 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 | 2 |
 
 ## individual
 
@@ -183,6 +184,19 @@ The model-call ledger `<stem>.inference.sqlite` (inference/ledger.py): one row p
 |---|---|---|---|---|
 | `calls` | scrub (task_id) | `instance.governance:clear_sidecars`<br>`instance.governance:_clear_ledger`<br>`instance.governance:schedule_cleanup`<br>`instance.governance:forgotten_run_cleanup` | `tests/inference/test_inference_policy.py::test_the_ledger_row_of_a_memory_call_holds_no_text`<br>`tests/webcortex/test_forget_reach.py::test_a_forgotten_tasks_id_leaves_its_node_session_and_the_model_call_ledger`<br>`tests/webcortex/test_forget_reach.py::test_a_missing_or_busy_ledger_never_fails_the_forget`<br>`tests/webcortex/test_forget_reach.py::test_a_reader_keeping_the_ledgers_wal_is_reported_and_the_sweep_finishes_it`<br>`tests/webcortex/test_forget_reach.py::test_a_clean_up_a_dead_process_left_is_finished_by_the_next_forget_or_the_sweep`<br>`tests/webcortex/test_forget_reach.py::test_a_task_forgotten_while_it_runs_takes_its_later_pages_and_call_ids_with_it`<br>`tests/voice/test_forget_transcript_reach.py::test_forgetting_a_conversation_never_waits_long_on_a_busy_file`<br>`tests/webcortex/test_forget_reach.py::test_a_task_forgotten_while_it_runs_keeps_the_ledger_to_clear_until_its_lease_ends`<br>`tests/webcortex/test_forget_reach.py::test_a_command_waits_only_briefly_on_a_busy_file_beside_the_individual` | One row per model call: time, purpose, model, outcome, token counts, latency and the research task's id. Never prompt or answer text. After every forget of a task (research, knowledge refreshes, a voice session's research) the calls of every forgotten task keep their numbers and lose its id (matched by its web_forgotten digest), and the WAL is checkpointed with truncate; the result says when a reader kept old ids in the `-wal` file. A busy ledger, a busy WAL or a process that died after the commit leaves a record (meta `forget_cleanup`) that the next forget of any kind and the regular sweep finish; a task forgotten while it ran is cleared again until its lease has run out, and once more when it notices. Left only: a call such a run made after its lease, in a process that died, keeps its id until the next forget. A missing file is not created, and a busy one never fails the forget. |
 
+## embodiment
+
+On a device that embodies a home's agent (NERVOUS W5), `<stem>.embodiment.sqlite` beside the device's own individual (nervous/mesh/store.py): its pinned home, its owner's allow-list, the home-signed grant and skill copies, the ids of the requests it performed and the results it could not deliver yet. Never in an archive; a forget at the home does not reach it (GAPS).
+
+| table | rule | implemented by | pinned by | notes |
+|---|---|---|---|---|
+| `home` | config | - | - | The one home this device embodies: its loopback address, pinned key and fingerprint, this device's digest and label, the enrolment state and the message counter. Set at enrolment, `revoked` when the home says so. |
+| `allow` | config | - | - | The device owner's allow-list (`nsf nervous mesh allow`): environment kind, a folder of this device, the highest risk and the levels a home operation may use. Written only by the device's owner. |
+| `grants` | gap | - | `tests/nervous/mesh/test_two_instances.py::test_revoked_b_refused` | Home-signed copies of the grants naming this device: scope, risk, budget, secret names (never values). Deleted when the home answers `revoked`; until the device next calls, a revocation or a forget at home leaves them here (GAPS embodiment_copies_until_next_contact). |
+| `skills` | gap | - | `tests/nervous/mesh/test_mesh_sync.py::test_rollback_propagates` | Home-signed skill copies, procedure records by reference only (the body without its sources). A rollback, retirement or forget at home drops them at the next sync; until then they stay (GAPS embodiment_copies_until_next_contact). |
+| `done` | audit | - | `tests/nervous/mesh/test_mesh_delegation.py::test_redelivery_does_not_perform_twice` | The id of every request this device started and the digest of its result: at most once, a request id is never performed twice. Ids and digests only. |
+| `queue` | expires | - | `tests/nervous/mesh/test_two_instances.py::test_at_most_once_across_a_killed_connection` | Results the home could not take while out of reach (the effect, digests, the redacted percept summary and the verdict), at most 1000 and 7 days; delivered or refused at the next contact, all deleted on revocation. |
+
 ## Settings a restore carries
 
 Every row of `meta` in the individual's file and what a checkpoint restore or rewrite does with it (`instance/checkpoints.py` `CARRIED_SETTINGS`, `CARRIED_ROWS`): carried, the copy gets the row the live file holds now (a row the live file lacks is removed); kept, the copy keeps the archive's. Who changed each instance and web setting last is carried with it. A key ending in `:` names a family.
@@ -239,6 +253,15 @@ Files the product writes that are not SQLite and can hold the owner's text or wh
 ## Gaps
 
 What a forget leaves today that it should not. None is fixed by this registry; each proposed fix is a separate change, and those marked as decisions are the owner's. A gap is closed or added only by changing `GAPS` and the list the test pins. Database `files` names a file of the table above.
+
+### embodiment_copies_until_next_contact
+
+- Tables: `grants` (embodiment), `skills` (embodiment)
+- What survives: On a device, the home-signed copies of its grants and skills after the owner revoked the device, revoked a grant, or forgot what a skill came from at home: they go when the device next calls its home (a revoked device is answered `revoked` and deletes them; a sync drops a skill no longer active), not before (NERVOUS SPEC 15.8, D-N8).
+- Consequence: A device that never calls again keeps grant scopes (folders, risks, secret names) and skill procedures it can no longer use: the home refuses every message of a revoked key, and a device performs nothing without its home.
+- Proposed fix: A push from the home cannot reach a device that has no listener; deleting the copies after a bounded silence on the device, or holding none at rest, is the owner's decision (D-N8).
+- Size: S: an expiry on the device's copies, or M: no copies at rest
+- Code: `nervous.mesh.store:forget_home_copies`<br>`nervous.mesh.sync:apply`
 
 ### relabels_confirmable_by_guess
 

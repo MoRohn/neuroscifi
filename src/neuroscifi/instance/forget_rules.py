@@ -86,6 +86,10 @@ DATABASES = {
               "until they expire. Never in an archive.",
     "inference": "The model-call ledger `<stem>.inference.sqlite` (inference/ledger.py): one row per model call, no "
                  "prompt or answer text. Never in an archive.",
+    "embodiment": "On a device that embodies a home's agent (NERVOUS W5), `<stem>.embodiment.sqlite` beside the "
+                  "device's own individual (nervous/mesh/store.py): its pinned home, its owner's allow-list, the "
+                  "home-signed grant and skill copies, the ids of the requests it performed and the results it could "
+                  "not deliver yet. Never in an archive; a forget at the home does not reach it (GAPS).",
 }
 
 _EVIDENCE_FORGETS = ("instance.governance:forget_evidence", "instance.governance:forget_epoch",
@@ -1353,8 +1357,38 @@ INFERENCE = {
               _RUN_CLEANUP, _VOICE_SHORT, _LEASE_WINDOW, _SHORT_WAIT)),
 }
 
+_MESH = "tests/nervous/mesh/"
+EMBODIMENT = {
+    "home": Rule(
+        "config", "The one home this device embodies: its loopback address, pinned key and fingerprint, this "
+        "device's digest and label, the enrolment state and the message counter. Set at enrolment, `revoked` when "
+        "the home says so."),
+    "allow": Rule(
+        "config", "The device owner's allow-list (`nsf nervous mesh allow`): environment kind, a folder of this "
+        "device, the highest risk and the levels a home operation may use. Written only by the device's owner."),
+    "grants": Rule(
+        "gap", "Home-signed copies of the grants naming this device: scope, risk, budget, secret names (never "
+        "values). Deleted when the home answers `revoked`; until the device next calls, a revocation or a forget at "
+        "home leaves them here (GAPS embodiment_copies_until_next_contact).",
+        test=(_MESH + "test_two_instances.py::test_revoked_b_refused",)),
+    "skills": Rule(
+        "gap", "Home-signed skill copies, procedure records by reference only (the body without its sources). A "
+        "rollback, retirement or forget at home drops them at the next sync; until then they stay (GAPS "
+        "embodiment_copies_until_next_contact).",
+        test=(_MESH + "test_mesh_sync.py::test_rollback_propagates",)),
+    "done": Rule(
+        "audit", "The id of every request this device started and the digest of its result: at most once, a "
+        "request id is never performed twice. Ids and digests only.",
+        test=(_MESH + "test_mesh_delegation.py::test_redelivery_does_not_perform_twice",)),
+    "queue": Rule(
+        "expires", "Results the home could not take while out of reach (the effect, digests, the redacted percept "
+        "summary and the verdict), at most 1000 and 7 days; delivered or refused at the next contact, all deleted "
+        "on revocation.",
+        test=(_MESH + "test_two_instances.py::test_at_most_once_across_a_killed_connection",)),
+}
+
 RULES = {"individual": INDIVIDUAL, "artifacts": ARTIFACTS, "webcache": WEBCACHE, "pocket": POCKET,
-         "inference": INFERENCE}
+         "inference": INFERENCE, "embodiment": EMBODIMENT}
 
 # Every row of the individual's `meta` (a key ending in ":" names a family of rows) and what a checkpoint restore or
 # rewrite does with it (owner decision 2026-11-30, "Keep current settings"; checkpoints.CARRIED_SETTINGS,
@@ -1494,6 +1528,19 @@ FILES = {
 }
 
 GAPS = {
+    "embodiment_copies_until_next_contact": Gap(
+        tables=(("embodiment", "grants"), ("embodiment", "skills")),
+        survives="On a device, the home-signed copies of its grants and skills after the owner revoked the device, "
+                 "revoked a grant, or forgot what a skill came from at home: they go when the device next calls its "
+                 "home (a revoked device is answered `revoked` and deletes them; a sync drops a skill no longer "
+                 "active), not before (NERVOUS SPEC 15.8, D-N8).",
+        consequence="A device that never calls again keeps grant scopes (folders, risks, secret names) and skill "
+                    "procedures it can no longer use: the home refuses every message of a revoked key, and a device "
+                    "performs nothing without its home.",
+        fix="A push from the home cannot reach a device that has no listener; deleting the copies after a bounded "
+            "silence on the device, or holding none at rest, is the owner's decision (D-N8).",
+        size="S: an expiry on the device's copies, or M: no copies at rest",
+        by=("nervous.mesh.store:forget_home_copies", "nervous.mesh.sync:apply")),
     "relabels_confirmable_by_guess": Gap(
         tables=(("individual", "forgotten_roots"), ("individual", "web_forgotten"), ("individual", "deletion_log"),
                 ("individual", "web_knowledge"), ("individual", "meta"), ("individual", "voice_segments"),
