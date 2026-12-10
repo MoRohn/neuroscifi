@@ -86,7 +86,7 @@ CYCLE_WORDS = {"idle": "a look while nothing else was queued", "tick": "a look o
                "refresh": "a check of something I expected to still hold"}
 DECISION_WORDS = {"act": "act on what I have learned", "observe": "wait for readings", "ask": "ask you a question",
                   "test_reference": "ask for a known reference test", "defer": "wait"}
-RUNNING = ("discovering", "reading", "evaluating", "synthesizing")
+RUNNING = ("discovering", "reading", "evaluating", "synthesizing", "acting")   # webcortex.types.RUNNING_STATES
 TERMINAL = ("completed", "partial", "failed", "cancelled")
 LIVE_KNOWLEDGE = ("provisional", "accepted", "stale")
 

@@ -103,7 +103,8 @@ def claim_notice(status) -> str:
     """What the person is told once while a finished task's delivery is retried: an answer only where there is one."""
     return CLAIM_NOTICE_ANSWER if status in ("completed", "partial") else CLAIM_NOTICE_ENDED
 STAGE_WORDS = {"discovering": "searching for sources", "reading": "reading sources", "evaluating":
-               "checking the evidence", "synthesizing": "writing the answer", "queued": "waiting for the worker"}
+               "checking the evidence", "synthesizing": "writing the answer", "queued": "waiting for the worker",
+               "acting": "doing what was asked"}                      # an action task's running status
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
 ID = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 

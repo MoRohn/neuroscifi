@@ -181,7 +181,8 @@ def compose_answer(task, caution=None) -> Reply:
     if status in ("failed", "cancelled") or report is None:
         why = {"cancelled": "was cancelled"}.get(status, "did not finish")
         err = (task.get("error") or "")[:200]
-        return _say("research_result", f"The research on {objective[:120]} {why}." + (f" {err}" if err else ""),
+        what = "task" if task.get("mode") == "act" else "research"        # an action task (NERVOUS SPEC 10.2)
+        return _say("research_result", f"The {what} on {objective[:120]} {why}." + (f" {err}" if err else ""),
                     task_id=task.get("id"))
     reasoning = report.get("reasoning") if isinstance(report.get("reasoning"), dict) else {}
     if reasoning.get("status") == "model" and reasoning.get("answer"):

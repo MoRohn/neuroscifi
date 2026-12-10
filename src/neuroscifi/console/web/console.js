@@ -1483,7 +1483,7 @@ const MODE_LABELS = {
   auto: 'Choose for me', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
   fact_verification: 'Check a claim', comparative: 'Compare options', scientific: 'Scientific literature',
   technical: 'Technical (packages, releases, advisories)', continuous: 'Continuous investigation',
-  change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap',
+  change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap', act: 'Action',
 };
 const ANSWER_STATUS = { corroborated: 'Corroborated', single_source: 'Single source', contested: 'Contested',
                         insufficient: 'Insufficient evidence', insufficient_evidence: 'Insufficient evidence' };

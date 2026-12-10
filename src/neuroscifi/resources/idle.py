@@ -65,7 +65,7 @@ EVENTS_KEPT = 500
 # 0.7.0's rule: an open session holds it off for as long as it stays open.
 VOICE_QUIET = 1800.0
 VOICE = "voice"                 # the name the owner sets it under, beside the services' names
-RUNNING = ("discovering", "reading", "evaluating", "synthesizing")
+RUNNING = ("discovering", "reading", "evaluating", "synthesizing", "acting")   # webcortex.types.RUNNING_STATES
 REPO = Path(os.environ.get("NSF_REPO") or Path(__file__).resolve().parents[3])
 
 

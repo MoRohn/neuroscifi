@@ -63,6 +63,7 @@ TASK_STATES = (
     "reading",
     "evaluating",
     "synthesizing",
+    "acting",
     "completed",
     "partial",
     "failed",
