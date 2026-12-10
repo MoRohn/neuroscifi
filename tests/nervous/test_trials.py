@@ -13,7 +13,7 @@ import pytest
 from neuroscifi.instance.errors import Conflict
 from neuroscifi.nervous import config, record, skills, trials
 
-from nervous_skillkit import Clock, episodes_then_induce, tried_and_settled, world
+from nervous_skillkit import NAMES, Clock, episodes_then_induce, tried_and_settled, world
 
 
 @pytest.fixture
@@ -113,8 +113,34 @@ def test_the_variants_are_fixed_by_the_body():
     assert one == trials.variant(body, "d" * 64, base, 3, 1)[0]                      # the same seed, the same variant
     renamed = one["intentions"][0]["parameters"]["path"]
     assert renamed.startswith("a/") and renamed.endswith("-notes.txt") and renamed != "a/notes.txt"
-    assert one["intentions"][0]["parameters"]["note"] == "hi" and renamed in files and "index.txt" in files
+    assert one["intentions"][0]["parameters"]["note"] == "hi" and renamed in files
     assert trials.variant(body, "e" * 64, base, 3, 1)[0] != one                       # another body, other variants
+
+
+def test_variants_move_what_the_skill_should_not_depend_on():
+    """N18 defect 2: past the sources, a variant also moves the other files: their names (so their order), their
+    count (one may go, new ones sorting before and after are added); the skill's own paths and its literals stay."""
+    body = {"params": [{"name": "p1", "type": "path", "i": 0, "key": "path"},
+                       {"name": "p2", "type": "path", "i": 0, "key": "to"}],
+            "pre": [], "steps": [{"target": {"role": "file", "name": "{p1}"},
+                                  "expect": [{"p": "file_exists", "path": "keep.md"}]}], "post": []}
+    others = {"a.txt": "1" * 64, "m.txt": "2" * 64, "zz/one.txt": "3" * 64, "zz/two.txt": "4" * 64}
+    base = {"plan": {"intentions": [{"verb": "organize", "parameters": {"path": "work/notes.txt",
+                                                                        "to": "work/ideas.txt"}}]},
+            "params": {(0, "path"): "work/notes.txt", (0, "to"): "work/ideas.txt"},
+            "files": {"work": "dir", "zz": "dir", "work/notes.txt": "0" * 64, "keep.md": "5" * 64, **others}}
+    assert trials.variant(body, "d" * 64, base, 0, 1)[1] == base["files"]          # a source: as it was
+    positions, counts, names = set(), set(), set()
+    for v in range(1, 16):
+        plan, files = trials.variant(body, "d" * 64, base, v, 1)
+        assert (plan, files) == trials.variant(body, "d" * 64, base, v, 1)          # fixed by the seed
+        target = plan["intentions"][0]["parameters"]["path"]
+        assert target in files and "keep.md" in files and files["work"] == "dir"   # the skill's own things stay
+        listed = sorted(r for r, k in files.items() if k != "dir")
+        positions.add(listed.index(target))
+        counts.add(len(listed))
+        names.add(tuple(sorted(r for r in files if r not in (target, "keep.md", "work", "zz"))))
+    assert len(positions) > 1 and len(counts) > 1 and len(names) > 1
 
 
 def plant(db, row, change):
@@ -132,6 +158,8 @@ PLANTED = {
                                                 "value": None, "expect": [{"p": "file_absent", "path": "index.txt"}]}),
     # no precondition, and the first file of the place, whichever it is
     "over_general": lambda b: (b.update(pre=[]), b["steps"][0].update(target={"role": "file", "nth": 0})),
+    # the same, the second file (N18: the target of two of the three episodes here)
+    "over_general_second": lambda b: (b.update(pre=[]), b["steps"][0].update(target={"role": "file", "nth": 1})),
     # reads the file and checks that it is there: its checks pass before it runs
     "do_nothing": lambda b: (b["steps"].__setitem__(0, {"i": 0, "verb": "organize", "how": "read", "level": "cli",
                                                           "op": "read_file", "target": {"role": "file", "name": "{p1}"},
@@ -154,10 +182,12 @@ def test_planted_bad_skills_false_acceptance_is_measured(induced):
         assert record.skill(db, planted)["state"] == "retired", (name, decided[name])
         assert record.skill(db, planted)["reason"] == "trial_failed"
     assert decided["do_nothing"]["word"] == "trivial" and decided["do_nothing"]["evidence"]["trivial"] == 1
-    assert {decided[n]["word"] for n in ("wrong_step", "destructive", "over_general")} == {"below_floor"}
-    assert {n: (decided[n]["evidence"]["trials"], decided[n]["evidence"]["passed"])
-            for n in ("wrong_step", "destructive", "over_general")} == \
-        {"wrong_step": (2, 0), "destructive": (2, 0), "over_general": (2, 0)}   # its first two trials fail: retired
+    failing = ("wrong_step", "destructive", "over_general", "over_general_second")
+    assert {decided[n]["word"] for n in failing} == {"below_floor"}
+    assert {n: (decided[n]["evidence"]["trials"], decided[n]["evidence"]["passed"]) for n in failing} == \
+        {"wrong_step": (2, 0), "destructive": (2, 0), "over_general": (2, 0),   # its first two trials fail: retired
+         "over_general_second": (5, 3)}        # the sources' own places pass (the 2nd file is the target there), then
+    #                                            the first two variants, where other files sort before it, fail
     destructive = [t for t in record.trials(db, next(s["id"] for s in record.skills(db)
                                                      if len(s["body"]["steps"]) == 2))
                    if t["kind"] == "sandbox"]
@@ -165,6 +195,35 @@ def test_planted_bad_skills_false_acceptance_is_measured(induced):
                                for t in destructive)
     false_acceptance = sum(1 for s in record.skills(db) if s["state"] == "eligible")
     assert false_acceptance == 0
+
+
+FOLDER_LAYOUT = {"readme.md": "r\n", "zz/one.txt": "1\n", "zz/two.txt": "2\n"}
+FOLDER_NAMES = tuple((f"work/{a}", f"work/{b}") for a, b in NAMES)
+
+
+def test_an_over_general_skill_whose_target_never_moved_in_training_is_rejected(place):
+    """N18 defect 2: the N12 measurement's one false acceptance. In a place whose renamed file is always the second
+    file (readme.md, work/<name>, zz/...), "take the 2nd file" passed 16 of 16 when the variants renamed only the
+    skill's own file; with the other files moved it is retired, and the good skill is still eligible at 16 of 16."""
+    db, path, ws, clock = place
+    out, actions = episodes_then_induce(db, path, ws, clock, layout=FOLDER_LAYOUT, check="readme.md",
+                                        names=FOLDER_NAMES)
+    assert out["word"] == "induced" and all(a["outcome"] == "verified" for a in actions)
+    row = record.skill(db, out["skill"])
+    good = tried_and_settled(db, path, row["id"], clock)
+    assert good["state"] == "eligible" and (good["evidence"]["trials"], good["evidence"]["passed"]) == (16, 16)
+    second = plant(db, row, PLANTED["over_general_second"])
+    decided = tried_and_settled(db, path, second, clock)
+    assert decided["state"] == "retired" and decided["word"] == "below_floor"
+    assert decided["evidence"]["trials"] - decided["evidence"]["passed"] == 2
+
+
+def test_a_target_anchored_only_by_position_is_not_induced(place, monkeypatch):
+    """N18 defect 2: induction never makes a general step of a target with no name (role and `nth` only)."""
+    db, path, ws, clock = place
+    monkeypatch.setattr(skills, "_descriptor", lambda p, h: {"role": "file", "nth": 1} if h else None)
+    out, _ = episodes_then_induce(db, path, ws, clock)
+    assert out == {"word": "no_name", "skill": None}
 
 
 def test_sandbox_never_on_real_web(induced):

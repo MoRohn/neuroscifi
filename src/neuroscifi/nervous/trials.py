@@ -7,8 +7,10 @@ F3). Every trial is a `nervous_trials` row of figures, counted on its skill (ner
 - `sandbox(db, row, variant, db_path, now)` (files environments only): a fresh folder
   `<stem>.nervous/trials/<nt id>/` rebuilt from a source episode's first listing (file contents are not kept, so each
   file holds its own path), the variant's parameters bound (variant v < number of sources: that episode's own; past
-  them, every path parameter renamed with a token of sha256(body digest, v): fixed seeds, so the same body meets the
-  same variants), the steps run through the cli level's provider in that folder with no model, each step verified on
+  them, every path parameter renamed with a token of sha256(body digest, v), and what the skill should not depend on
+  moved: the other files renamed or not, one maybe left out, new ones sorting before and after the target (`distract`,
+  lane N18): fixed seeds, so the same body meets the same variants), the steps run through the cli level's provider
+  in that folder with no model, each step verified on
   an independent read of the files, then `post`; and no change outside the paths `post` names (and their folders):
   zero collateral change. The folder is deleted after. Never on web, service, desktop, mobile or terminal places:
   their skills are checked by replay only, and labelled so (`evidence.replay_only`).
@@ -157,7 +159,8 @@ def _renamed(path: str, renames: dict) -> str:
 
 def variant(body: dict, digest: str, base: dict, v: int, first: int) -> tuple[dict, dict]:
     """(plan, listing) of variant `v`: the base episode's own for v < `first`, else each path parameter renamed with a
-    token of sha256(digest:v:name) (the whole of that value, wherever the plan's parameters hold it)."""
+    token of sha256(digest:v:name) (the whole of that value, wherever the plan's parameters hold it), and what the
+    skill should NOT depend on moved (`distract`, lane N18)."""
     plan, files = copy.deepcopy(base["plan"]), dict(base["files"])
     if v < first:
         return plan, files
@@ -173,7 +176,68 @@ def variant(body: dict, digest: str, base: dict, v: int, first: int) -> tuple[di
     for it in plan["intentions"]:
         it["parameters"] = {k: (_swap(val, ordered) if isinstance(val, str) else val)
                             for k, val in (it.get("parameters") or {}).items()}
-    return plan, {_renamed(rel, ordered): kind for rel, kind in files.items()}
+    named = {_swap(val, ordered) for (i, key), val in base["params"].items()
+             if any(p["i"] == i and p["key"] == key and p["type"] == "path" for p in body["params"])}
+    names, contains = _literals(body)
+    return plan, distract({_renamed(rel, ordered): kind for rel, kind in files.items()}, named | names, contains,
+                          f"{digest}:{v}")
+
+
+def _literals(body: dict) -> tuple[set, set]:
+    """The literal names and paths a body names (no placeholder), and its literal `name_contains` parts: what its
+    variants keep in place."""
+    names, contains = set(), set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if isinstance(item, str) and "{" not in item and key in ("name", "path"):
+                    names.add(item)
+                elif isinstance(item, str) and "{" not in item and key == "name_contains":
+                    contains.add(item)
+                else:
+                    walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+    walk([body.get("pre"), body.get("steps"), body.get("post")])
+    return names, contains
+
+
+def distract(files: dict, keep: set, contains: set, seed: str) -> dict:
+    """The listing with what a skill should not depend on moved (lane N18), deterministically from `seed`: every other
+    file (not a kept path, inside or around one, nor holding a kept `name_contains` part) is renamed with a token
+    prefix or not (its NAME, and so its place in the sorted order), one of them may be left out and up to two new
+    files are added in the root and in each kept path's folder, sorting before or after (the COUNT and ORDER around
+    the target). A skill that picks its target by position or by another file's name fails here; one bound to its
+    parameters does not notice."""
+    def kept(rel: str) -> bool:
+        return any(rel == k or rel.startswith(k.rstrip("/") + "/") or k.startswith(rel + "/") for k in keep if k) \
+            or any(c in rel for c in contains if c)
+
+    def token(*parts) -> str:
+        return hashlib.sha256(":".join((seed, *parts)).encode("utf-8")).hexdigest()
+
+    others = sorted(rel for rel, kind in files.items() if kind not in ("dir", "link") and not kept(rel))
+    out = {rel: kind for rel, kind in files.items() if rel not in others}
+    t = token("count")
+    dropped = others[int(t[:4], 16) % len(others)] if others and int(t[4], 16) % 2 else None
+    for rel in others:
+        if rel == dropped:
+            continue
+        t = token("name", rel)
+        head, tail = posixpath.split(rel)
+        new = posixpath.join(head, f"{t[:3]}-{tail}") if int(t[3], 16) % 2 else rel
+        out[new if new not in out else rel] = files[rel]
+    for folder in sorted({posixpath.dirname(k) for k in keep if k} | {""}):
+        if folder and files.get(folder) != "dir":
+            continue
+        t = token("add", folder)
+        for n, prefix in enumerate(["0"] * (int(t[0], 16) % 3) + ["zz"] * (int(t[1], 16) % 3)):
+            new = posixpath.join(folder, f"{prefix}{t[2 + 4 * n:6 + 4 * n]}.txt")
+            if new not in out and not kept(new):
+                out[new] = "0" * 64
+    return out
 
 
 def _swap(value: str, renames: dict) -> str:
@@ -413,5 +477,6 @@ def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[d
     return out
 
 
-__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "decided", "evaluate", "evaluate_due", "needed", "reachable",
+__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "decided", "distract", "evaluate", "evaluate_due",
+           "needed", "reachable",
            "regression", "replay", "sandbox", "settle", "trivial", "variant", "wilson_lower", "wilson_upper"]

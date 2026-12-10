@@ -27,6 +27,7 @@ def lay_out(ws, layout, src):
     for name, text in layout.items():
         (ws / name).parent.mkdir(parents=True, exist_ok=True)
         (ws / name).write_text(text)
+    (ws / src).parent.mkdir(parents=True, exist_ok=True)              # a file to rename inside a folder (N18)
     (ws / src).write_text(f"{src}\n")
 
 

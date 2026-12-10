@@ -26,7 +26,8 @@ secret's value: a value is a reference the authority checks against the plan (`v
   position); a name, path, text, value or pattern that equals a plan parameter in every episode (or holds one inside
   a literal) is that parameter, so a skill always acts on what the plan names; otherwise one equal in every episode
   is a literal, and one that differs is `unbound_parameter` (an expectation that does not unify is left out; a
-  target that does not stops the induction). When the full window does not
+  target that does not stops the induction; a target with no name, anchored only by its role and position `nth`, is
+  `no_name`: never a general step, lane N18). When the full window does not
   align, the oldest episodes are dropped one at a time (the newest ones describe the place as it is now: an interface
   change). The lineage is sha256(environment + intent_class + env_class)[:16]; a body equal to an existing version's
   inserts nothing; otherwise the next version, `proposed`.
@@ -506,6 +507,8 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
             if any(f is None for f in found):
                 raise NoSkill("no_name")
             target = slots.unify(found)
+            if not {"name", "name_contains"} & set(target):
+                raise NoSkill("no_name")        # N18: a position alone (`nth`) never makes a general step
         values = [r["args"].get("value") or {"source": "none", "ref": None} for r in rows]
         if any(v.get("source") in ("text", "entity") for v in values):
             raise NoSkill("value_not_recorded")
