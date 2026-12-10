@@ -27,10 +27,12 @@ def test_learning_arms_registry_and_grids():
         arms.spec("unchanged", 0.5)                # an arm without a tuned value
     with pytest.raises(ValueError):
         arms.spec("oracle")
-    for name in arms.LATER:
-        with pytest.raises(arms.NotRegistered, match="not registered yet"):
-            arms.spec(name)
-    assert set(arms.LATER) == {"learned", "generic_practice", "no_consolidation", "simple_replay"}
+    assert arms.LATER == {}                         # registered by RECURSIVE R3-B
+    for name, night, learning in (("learned", "own", "propose"), ("generic_practice", "generic", "propose"),
+                                  ("no_consolidation", "none", "observe"), ("simple_replay", "replay", "propose")):
+        assert arms.spec(name)["rule"] == "learned-v1"
+        assert (arms.ARMS[name]["night"], arms.ARMS[name]["learning"]) == (night, learning)
+    assert set(arms.NIGHTS) == {"own", "generic", "none", "replay"}
 
 
 def test_learning_arms_noop_equals_unchanged_record_for_record(lives, tmp_path):

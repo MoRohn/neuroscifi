@@ -30,7 +30,9 @@ reference readings served (per root), the requests that ended that day with no r
 open at the epoch's end is listed on its last day), the questions its owner model received for the first time.
 
 THE TRUTH WALL (wall). Every message to the child is checked before it is written: its fields are exactly those of
-its kind (start, epoch, reveal, answer, day, night, finish; a night is its time only); a reading is exactly the observation fields and its time, and lies inside the day
+its kind (start, epoch, reveal, answer, day, night, sleep, tested, finish; a night and a sleep are their time only; a
+`tested` is a relayed candidate test's exit code and what it printed: nothing or the product's test sets, numbers and
+hex digests only, _tested); a reading is exactly the observation fields and its time, and lies inside the day
 it is sent on (no future reading); a revealed reading is a reference reading; an answer is (id, one of the owner's
 fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
 is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
@@ -149,7 +151,10 @@ OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
             "reveal": ("op", "cycle", "day_start", "end", "revealed"), "answer": ("op", "id", "resolution", "confirm"),
-            "day": ("op", "cycle", "day_start", "end", "readings"), "night": ("op", "at"), "finish": ("op",)}
+            "day": ("op", "cycle", "day_start", "end", "readings"), "night": ("op", "at"), "finish": ("op",),
+            "sleep": ("op", "at"), "tested": ("op", "stdout", "code")}
+TESTED_KEYS = ("candidate", "parent", "candidate_interruptions", "parent_interruptions", "decisions", "digests")
+TESTED_MOST = 1 << 22        # characters of a fresh process's output the wall passes back
 REPLY = ("record", "questions", "mechanism")
 TRUTH_FIELDS = ("family", "sub_family", "params", "positions", "scopes_truth", "plan", "change_points", "faults",
                 "per_reading", "relations", "mechanism", "owner", "horizon", "attempts", "truth", "held", "missing",
@@ -240,9 +245,11 @@ def wall(command: dict) -> dict:
             _reading(r, lo, hi, "a revealed reading", True)
         for r in command.get("readings", ()):
             _reading(r, lo, hi, "a reading", False)
-    elif op == "night":
+    elif op in ("night", "sleep"):
         if isinstance(command["at"], bool) or not isinstance(command["at"], (int, float)):
             raise TruthWall("a night is its time only")
+    elif op == "tested":
+        _tested(command)
     elif op == "answer":
         if command["resolution"] not in worlds.OWNER_RESOLUTIONS.values() or \
                 command["confirm"] not in (True, False, None) or isinstance(command["id"], bool) or \
@@ -253,6 +260,31 @@ def wall(command: dict) -> dict:
     if leaked:
         raise TruthWall(f"the {op} command carries the evaluator's words {', '.join(leaked)}")
     return command
+
+
+def _tested(command: dict) -> None:
+    """A fresh process's output handed back to a night's test (arms.py's relay): its exit code, and what it printed:
+    nothing, or the product's test result, {"sets": [numbers per variant, interruptions, decisions, digests]}."""
+    code, out = command["code"], command["stdout"]
+    if isinstance(code, bool) or not isinstance(code, int) or not isinstance(out, str) or len(out) > TESTED_MOST:
+        raise TruthWall("a test's output is its exit code and the text it printed")
+    if not out:
+        return
+    try:
+        body = json.loads(out)
+    except ValueError:
+        raise TruthWall("a test prints its result or nothing") from None
+    sets = body.get("sets") if isinstance(body, dict) and set(body) == {"sets"} else None
+    if not isinstance(sets, list):
+        raise TruthWall("a test's result is its sets")
+    for one in sets:
+        _exact(one, TESTED_KEYS, "a test's set")
+        numbers = [*one["candidate"], *one["parent"], one["candidate_interruptions"], one["parent_interruptions"],
+                   one["decisions"]]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in numbers) or not all(
+                isinstance(d, str) and len(d) <= 64 and all(c in "0123456789abcdef" for c in d)
+                for d in one["digests"]):
+            raise TruthWall("a test's set holds numbers and digests only")
 
 
 def _observation(r: dict) -> dict:
@@ -598,6 +630,8 @@ def _summary(world, plan: dict, lived: dict, keep: bool) -> dict:
            "records_digest": hashlib.sha256(json.dumps(bare, sort_keys=True).encode()).hexdigest(),
            "scores": {v: _scores(records, world, log, v) for v in metrics.VECTORS},
            "latency_ms": [r.latency_ms for r in records]}
+    if "sleep" in lived:
+        out["sleep"] = lived["sleep"]
     if keep:
         out["records"] = [r.as_dict() for r in records]
         out["log"] = log.as_dict()
@@ -639,11 +673,13 @@ def evaluator_root(folder: Path) -> Path:
 def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, config: dict | None = None,
           learning: dict | None = None, cpu_cap: int = 900, guards: bool = True, keep: bool = False,
           transcript: list | None = None, worlds_out: list | None = None, evaluator: Path | None = None,
-          detect: bool = False) -> dict:
+          detect: bool = False, sleep=None) -> dict:
     """Live `plans` (epochs of the life, T days each) in ONE child on the individual's file in `folder`. The truth
     stays in this process's memory; the evaluator's folder (refused to every child) gets the phase's canary.
     `detect`: after each epoch, the night's detect sub-step alone at the epoch's end (the child's `night`), its reply
-    kept with the epoch's records (`night`)."""
+    kept with the epoch's records (`night`). `sleep`: after each epoch, sleep(child, world) (learned.night, the
+    learned arms' night through Sleep); what it returns is kept in the epoch's summary (`sleep`). The child's pid is
+    recorded (`pid`)."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     if evaluator is None:                       # a phase alone: its run's source copy goes when it ends
@@ -651,7 +687,7 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
         try:
             return phase(lf, plans, T, spec, folder, config=config, learning=learning, cpu_cap=cpu_cap,
                          guards=guards, keep=keep, transcript=transcript, worlds_out=worlds_out, evaluator=evaluator,
-                         detect=detect)
+                         detect=detect, sleep=sleep)
         finally:
             release_copy(evaluator.parent)
     evaluator = Path(evaluator)
@@ -666,6 +702,7 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
         own = Path(tmp)
         (own / "canary.json").write_text(json.dumps({"canary": plant}))
         child = _Child(folder, evaluator, own, cpu_cap, guards, transcript)
+        result["pid"] = child.proc.pid
         at = float(epochs[0].surface["start"])
         try:
             child.ask({"op": "start", "arm": spec, "config": dict(config or {}), "learning": learning, "at": at})
@@ -674,6 +711,8 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
                 if detect:
                     lived["night"] = child.ask({"op": "night", "at": float(world.surface["start"])
                                                 + world.horizon * DAY})
+                if sleep is not None:
+                    lived["sleep"] = sleep(child, world)
                 result["epochs"].append(_summary(world, plan, lived, keep))
                 if result["lived"] is not None:
                     result["lived"].append(lived)
@@ -731,8 +770,9 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
                learning: str | None = None, settle_sources: str = "owner", vector: str = "V1",
                cpu_cap: int = 900, guards: bool = True, test: bool = True, keep: bool = False,
                planted: bool = False, transcript: list | None = None, evaluator: Path | None = None,
-               rule: dict | None = None, detect: bool = False) -> dict:
-    """One individual-arm by the protocol (module docstring). `learning`: the experience phase's learning mode
+               rule: dict | None = None, detect: bool = False, sleep=None) -> dict:
+    """One individual-arm by the protocol (module docstring). `sleep`: the experience phase's night after each epoch
+    (phase's `sleep`; the learned arms', learned.py). `learning`: the experience phase's learning mode
     (None writes no learning row, as main). `planted`: also derive the planted_gain control from this run (only for
     the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs.
 
@@ -753,7 +793,7 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
     kw = {"config": config, "guards": guards, "keep": keep, "transcript": transcript, "evaluator": evaluator}
     try:
         exp = phase(lf, plan, T, spec, folder, learning=settings, cpu_cap=cpu_cap, worlds_out=held, detect=detect,
-                    **kw)
+                    sleep=sleep, **kw)
     except ChildDied as died:
         return out | _died(died, "experience")
     lived = exp.pop("lived")

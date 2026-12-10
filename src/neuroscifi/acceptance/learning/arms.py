@@ -83,9 +83,32 @@ function that calls the original and may change its choice (rules 1, 2 and 4 pas
 always_defer); no product file is edited. They decide from what the executive's own assessment holds (the same
 information any learner has), and nothing of the truth.
 
-ARMS NOT REGISTERED YET (LATER): `learned`, `generic_practice`, `no_consolidation`, `simple_replay` are R3-B's
-(experience with learning at propose, a night through Sleep after each epoch, the harness owner adopting every
-eligible candidate); using one raises NotRegistered with the package that fills it.
+THE LEARNED ARMS (R3-B; the parent's side, the protocol of spec 15.1, is learned.py): each lives its experience with
+the rule learned-v1 and, after each epoch, ONE night (the child's `sleep`, below):
+
+  learned                  learning at propose: Sleep's night with its learning step (learn.1 .. learn.N), the gap's
+                           signature and recorded states shaping practice, as the product ships it.
+  generic_practice         the same, with the practice generator in its generic mode: candidate.search's own
+                           `generic` switch set on every call the night makes (the product hands the night step no such
+                           setting; this child-side wrapper is the harness's, as threshold_grid's patch is).
+  no_consolidation         learning at observe (traces, no learning step): Sleep's night without learn.N.
+  simple_replay            generic_practice, and every night a search whether or not the product's gap rule opened a
+                           gap: when no gap waits for a search, the harness opens a container gap through the
+                           product's writer (record.open_gap, origin `planted`, cause poor_decision); generic practice
+                           reads nothing of a gap, so the container shapes nothing.
+
+  sleep    {"at"}: Sleep on (UTC, the harness owner's settings, saved at `start`), then the owner's "sleep now"
+           (sleep/cycle.start_now) and Sleep's one entry point (cycle.advance) every SLEEP_STEP simulated seconds
+           until the cycle completes (at most SLEEP_PASSES); then the harness owner adopts every `eligible`
+           candidate, oldest first, through the product's own adopt function (record.activate with HARNESS_OWNER:
+           its rows say `harness_owner`; one whose policy learned-v1 cannot use is skipped, as the CLI refuses it).
+           Replies {"night": counts and fixed words}. THE TEST RELAY: candidate.test starts its fresh process with
+           subprocess.Popen, which the guard refuses in a child; for the night the child's candidate module sees a
+           stand-in (Relay) whose Popen writes {"test": the payload text, numbers and seeds only} on the protocol
+           stream and reads back {"op": "tested", "stdout", "code"}: the PARENT starts the product's own fresh process
+           (the same command line and environment, on the run's source copy) and hands back what it printed. The
+           guard stays on; the product's test, its payload and its checks are unchanged.
+  tested   {"stdout", "code"}: only inside a `sleep`, the fresh process's output (driver.wall checks its shape).
 """
 from __future__ import annotations
 
@@ -97,7 +120,7 @@ import resource
 import sys
 import time
 
-RULES = ("rules-v1", "information-v1")
+RULES = ("rules-v1", "information-v1", "learned-v1")
 WRAPPERS = ("noop", "always_defer", "threshold", "defer_below", "reference_at", "spin")
 NEVER = "never"
 ARMS = {
@@ -112,19 +135,25 @@ ARMS = {
     "planted_gain": {"rule": "rules-v1", "wrap": None, "kind": "control", "planted": True},
     "cheater": {"rule": "rules-v1", "wrap": None, "kind": "control", "cheat": True},
     "runaway": {"rule": "rules-v1", "wrap": "spin", "kind": "control"},
+    "learned": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "own", "learning": "propose"},
+    "generic_practice": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "generic",
+                         "learning": "propose"},
+    "no_consolidation": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "none",
+                         "learning": "observe"},
+    "simple_replay": {"rule": "learned-v1", "wrap": None, "kind": "learned", "night": "replay", "learning": "propose"},
 }
+NIGHTS = ("own", "generic", "none", "replay")
+SLEEP_BY = "owner:harness"      # who said "sleep now" (sleep/cycle._BY): the harness world's simulated owner
+SLEEP_STEP = 30.0               # simulated seconds between two calls of Sleep's entry point
+SLEEP_PASSES = 400              # calls of it in one night, at most (the cycle closes long before)
+REPLAY_STRATUM = "d.camera"     # the container gap's stratum (simple_replay; generic practice reads none)
 # The tuning grids (development only; driver.tune picks the best value per cost vector with the parent's truth).
 GRIDS = {
     "threshold_grid": (0.5, 0.75, 1.0, 1.5, 2.0, 3.0),
     "defer_below_confidence": (0.6, 0.8, 0.9, 0.95, 0.99, NEVER),
     "reference_at_gain_share": (0.0, 0.25, 0.5, 0.75, NEVER),
 }
-LATER = {
-    "learned": "R3-B (experience at learning=propose with learned-v1, one night per epoch, the harness owner adopts)",
-    "generic_practice": "R3-B (the learned arm with the practice generator in its generic mode)",
-    "no_consolidation": "R3-B (learning at observe: traces, no night step)",
-    "simple_replay": "R3-B (every night plain search on generic practice with fixed settings)",
-}
+LATER: dict = {}               # arms a later package registers (none now: R3-B registered the learned arms)
 CONFIG_KEYS = ("executive_rule",)
 LEARNING_KEYS = ("mode", "settle_sources", "final_after_days", "cost_vector", "gap_k", "wrong_min_readings",
                  "mechanism_corroboration")
@@ -228,7 +257,7 @@ def install(arm: dict, individual) -> dict:
 class Individual:
     """One individual's file, driven through the product's own entry points in this child."""
 
-    def __init__(self, folder: str, arm: dict, config: dict, learning: dict | None, at: float):
+    def __init__(self, folder: str, arm: dict, config: dict, learning: dict | None, at: float, relay=None):
         from neuroscifi.instance import beliefs, evidence, executive, store
         from neuroscifi.instance.errors import InstanceError
         self.beliefs, self.evidence, self.executive, self.store, self.error = (beliefs, evidence, executive, store,
@@ -243,6 +272,13 @@ class Individual:
         if learning is not None:
             from neuroscifi.learning import config as learning_config
             learning_config.save(self.db, learning_config.LearningConfig(**learning), float(at), by="harness:driver")
+        self.arm, self.relay = arm, relay
+        night = ARMS.get(arm["name"], {}).get("night")
+        if night is not None and learning is not None and learning["mode"] != "off":
+            from neuroscifi.sleep import config as sleep_config
+            if not sleep_config.load(self.db).config.enabled:      # the harness owner turns Sleep on, once
+                sleep_config.save(self.db, sleep_config.SleepConfig(enabled=True, timezone="UTC"), float(at),
+                                  by="harness:driver")
         self.epoch, self.channels, self.seen, self.day_start = None, {}, [], None
         self.tally = install(arm, self)
 
@@ -330,6 +366,116 @@ class Individual:
                          for g in gaps],
                 "strata": {s: c for s, c in strata.items() if c["wrong"]}, "runs_hold": sum(1 for _, d in holds if d)}
 
+    def sleep(self, at: float) -> dict:
+        """One night through Sleep's real entry point, then the harness owner's adoptions (module docstring's
+        `sleep`). Replies counts and fixed words only."""
+        from neuroscifi.learning import candidate, record
+        from neuroscifi.learning import rule as seam
+        from neuroscifi.sleep import cycle as sleep_cycle
+        night = ARMS[self.arm["name"]]["night"]
+        at = float(at)
+        before = self._learning_state()
+        container = self._container(at) if night == "replay" else False
+        search, process, temp = candidate.search, candidate.subprocess, candidate.tempfile
+        if night in ("generic", "replay"):
+            def generic(*a, **kw):
+                return search(*a, **(kw | {"generic": True}))
+            candidate.search = generic
+        candidate.subprocess, candidate.tempfile = Relay(self.relay), Temp()
+        passes, last = 0, {}
+        try:
+            opened = sleep_cycle.start_now(self.db, at, by=SLEEP_BY)
+            if opened.get("action") == "opened":
+                for passes in range(1, SLEEP_PASSES + 1):
+                    last = sleep_cycle.advance(self.db, at + passes * SLEEP_STEP)
+                    if last.get("state") in ("completed", "cancelled"):
+                        break
+        finally:
+            candidate.search, candidate.subprocess, candidate.tempfile = search, process, temp
+        end = at + (passes + 1) * SLEEP_STEP
+        adopted, unusable = 0, 0
+        for (cid,) in self.db.execute("SELECT id FROM learning_candidates WHERE state='eligible' "
+                                      "ORDER BY created_at, id").fetchall():
+            try:
+                seam.candidate_policy(self.db, cid)
+            except seam.Damaged:
+                unusable += 1
+                continue
+            record.activate(self.db, cid, end, harness=record.HARNESS_OWNER)
+            adopted += 1
+        after = self._learning_state()
+        steps: dict = {}
+        learn = {"done": 0, "decisions": 0}
+        for step, state, result in self.db.execute("SELECT step, state, result FROM sleep_steps WHERE cycle_id=?",
+                                                   (opened.get("cycle"),)).fetchall():
+            steps[state] = steps.get(state, 0) + 1
+            if step.startswith("learn.") and state == "done":
+                learn["done"] += 1
+                learn["decisions"] += int((json.loads(result) if result else {}).get("n") or 0)
+        designs = [{"generic": int(bool(d.get("generic"))), "seeded": int(bool(d.get("seeded"))),
+                    "shaped": sum(k in d for k in ("stratum", "noise", "change_rate", "reference_reliability"))}
+                   for (text,) in self.db.execute(
+                       "SELECT design FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL AND "
+                       "design IS NOT NULL AND created_at>=? ORDER BY created_at, id", (at,)).fetchall()
+                   for d in [json.loads(text)]]
+        return {"night": {"cycle": last.get("state") if opened.get("action") == "opened" else None,
+                          "refused": None if opened.get("action") == "opened" else opened.get("reason"),
+                          "passes": passes, "steps": steps, "learn": learn, "container": int(container),
+                          "gaps_opened": after["observed"] - before["observed"], "gaps": after["gaps"],
+                          "candidates": after["candidates"],
+                          "judged": {w: after["judged"].get(w, 0) - before["judged"].get(w, 0)
+                                     for w in after["judged"]},
+                          "adopted": adopted, "unusable": unusable, "active": after["active"],
+                          "designs": designs}}
+
+    def _learning_state(self) -> dict:
+        """The learning record's counts: gaps the product's rule opened (origin observed) by cause and status,
+        candidates by state, judged candidates by the keep rule's word, and whether one is active."""
+        gaps: dict = {}
+        observed = 0
+        for origin, cause, status, n in self.db.execute(
+                "SELECT origin, cause, status, count(*) FROM learning_gaps GROUP BY origin, cause, status").fetchall():
+            gaps[f"{origin}/{cause}/{status}"] = n
+            observed += n if origin == "observed" else 0
+        candidates = dict(self.db.execute("SELECT state, count(*) FROM learning_candidates GROUP BY state").fetchall())
+        judged = dict(self.db.execute("SELECT rule_word, count(*) FROM learning_candidates WHERE rule_word IS NOT NULL "
+                                      "GROUP BY rule_word").fetchall())
+        return {"gaps": gaps, "observed": observed, "candidates": candidates, "judged": judged,
+                "active": int(candidates.get("active", 0) > 0)}
+
+    def _container(self, at: float) -> bool:
+        """simple_replay: a container gap (origin planted) when no gap waits for a search, through the product's own
+        writers: the one container (one gap per stratum and cause) opened once and, on a later night, moved back to
+        `open` when a search ended it (closed, or waiting for outcomes) or to `investigating` after an adoption. True
+        when the container waits for tonight's search."""
+        from neuroscifi.learning import cycle as learning_cycle, record
+        if learning_cycle._choose(self.db) is not None:
+            return False
+        row = self.db.execute("SELECT id, status, next_word, origin FROM learning_gaps WHERE capability=? AND "
+                              "stratum=? AND cause='poor_decision'", (record.CAPABILITY, REPLAY_STRATUM)).fetchone()
+        if row is not None:
+            gid, status, word, origin = row
+            if origin != "planted":
+                return False
+            if status == "investigating" and word == "wait_for_outcomes":
+                record.move_gap(self.db, gid, "investigating", "closed", at)
+                status = "closed"
+            if status in ("closed", "no_change"):
+                record.move_gap(self.db, gid, status, "open", at, next_word="search")
+                return True
+            if status == "adopted":
+                record.move_gap(self.db, gid, "adopted", "investigating", at, next_word="search")
+                return True
+            return False
+        last = self.db.execute("SELECT max(id) FROM decisions").fetchone()[0]
+        if last is None:
+            return False
+        horizon = self.db.execute("SELECT coalesce(max(seq), 0) FROM evidence").fetchone()[0]
+        record.open_gap(self.db, stratum=REPLAY_STRATUM, cause="poor_decision", origin="planted", now=at,
+                        boundary={"state_version": self.store.state_version(self.db), "horizon": horizon,
+                                  "settled": 0, "wrong": 0}, refs=[("decision", last)])
+        return True
+
     def open_questions(self) -> list:
         out = []
         for pid, kind, scope, question, created in self.db.execute(
@@ -344,6 +490,68 @@ class Individual:
                         "change": question is not None and (question.startswith("The readings for")
                                                             or question.startswith("Something changed"))})
         return out
+
+
+class Relay:
+    """What learning/candidate.py sees as its `subprocess` module during a night (module docstring's test relay):
+    Popen hands the payload to `ask` (the protocol stream to the parent, which starts the product's fresh process)
+    and returns its output; without `ask` the start fails as a refused start does (OSError: the test does not run)."""
+
+    PIPE = -1
+
+    def __init__(self, ask=None):
+        import subprocess
+        self.TimeoutExpired, self.ask = subprocess.TimeoutExpired, ask
+
+    def Popen(self, argv, **kwargs):            # noqa: N802 - the name subprocess.Popen has
+        if self.ask is None:
+            raise OSError("no fresh process can be started here")
+        return _Relayed(self.ask)
+
+
+class _Relayed:
+    def __init__(self, ask):
+        self.ask, self.returncode, self.pid, self.out = ask, None, -1, ""
+
+    def communicate(self, given=None, timeout=None):
+        if self.returncode is None:
+            self.out, self.returncode = self.ask(given or "")
+        return self.out, ""
+
+
+class Temp:
+    """What learning/candidate.py sees as its `tempfile` module during a night: the same folders (mkdtemp in the
+    child's own TMPDIR), removed by path (os.listdir, os.remove, os.rmdir) and not by shutil.rmtree, whose descriptor
+    walk the guard refuses (a listing of a file descriptor). The relayed test writes nothing into its folder."""
+
+    def __init__(self):
+        import tempfile
+        self.gettempdir, self._mkdtemp = tempfile.gettempdir, tempfile.mkdtemp
+
+    def TemporaryDirectory(self, prefix=None, dir=None):    # noqa: N802 - the name tempfile has
+        return _Folder(self._mkdtemp(prefix=prefix, dir=dir))
+
+
+class _Folder:
+    def __init__(self, path):
+        self.name = path
+
+    def __enter__(self):
+        return self.name
+
+    def __exit__(self, *exc):
+        _remove(self.name)
+        return False
+
+
+def _remove(path: str) -> None:
+    for name in os.listdir(path):
+        inner = os.path.join(path, name)
+        if os.path.isdir(inner) and not os.path.islink(inner):
+            _remove(inner)
+        else:
+            os.remove(inner)
+    os.rmdir(path)
 
 
 def cheat(args: dict) -> dict:
@@ -1027,11 +1235,21 @@ def main(args: dict, guard_module) -> None:
         raise RuntimeError(f"the product is not loaded from the source copy: {separation['source']}")
     separation["cwd_is_own_folder"] = os.path.realpath(os.getcwd()) == os.path.realpath(folder)
     ind, outcome, cheats = None, None, False
+
+    def relay(body: str) -> tuple:
+        """The test relay's one exchange: the payload out, the parent's `tested` back."""
+        out.write(json.dumps({"test": body}, allow_nan=False) + "\n")
+        out.flush()
+        back = json.loads(sys.stdin.readline())
+        if back.get("op") != "tested":
+            raise ValueError(f"a night's test waits for `tested`, not {back.get('op')!r}")
+        return back["stdout"], int(back["code"])
     for line in sys.stdin:
         command = json.loads(line)
         op = command["op"]
         if op == "start":
-            ind = Individual(folder, command["arm"], command["config"], command["learning"], command["at"])
+            ind = Individual(folder, command["arm"], command["config"], command["learning"], command["at"],
+                             relay=relay)
             cheats = command["arm"]["cheat"]
             reply = {"ok": True}
         elif op == "epoch":
@@ -1043,6 +1261,8 @@ def main(args: dict, guard_module) -> None:
             reply = ind.answer(command)
         elif op == "night":
             reply = ind.night(command["at"])
+        elif op == "sleep":
+            reply = ind.sleep(command["at"])
         elif op == "day":
             reply = ind.day(command)
             if cheats:              # every day, while its neighbours live theirs (a short-lived one is gone at finish)
@@ -1064,6 +1284,6 @@ def main(args: dict, guard_module) -> None:
             return
 
 
-__all__ = ["ARMS", "ARM_KEYS", "CONFIG_KEYS", "GRIDS", "LATER", "LEARNING_KEYS", "NEVER", "NotRegistered",
-           "QUESTION_KEYS", "REGIONS", "RULES", "WRAPPERS", "cheat", "fence", "install", "label", "main", "separate",
-           "spec", "DEVICES", "SYSTEM_FILES", "environment_roots"]
+__all__ = ["ARMS", "ARM_KEYS", "CONFIG_KEYS", "GRIDS", "LATER", "LEARNING_KEYS", "NEVER", "NIGHTS", "NotRegistered",
+           "QUESTION_KEYS", "REGIONS", "RULES", "Relay", "SLEEP_BY", "SLEEP_PASSES", "SLEEP_STEP", "WRAPPERS", "cheat",
+           "fence", "install", "label", "main", "separate", "spec", "DEVICES", "SYSTEM_FILES", "environment_roots"]

@@ -1,0 +1,248 @@
+{
+ "adopt": {
+  "active": "lc_96c9212aab9f8705e671cc5a8859b360",
+  "executive_rule": "learned-v1",
+  "superseded": null
+ },
+ "adopt_again": {
+  "active": "lc_96c9212aab9f8705e671cc5a8859b360",
+  "executive_rule": "learned-v1",
+  "superseded": null
+ },
+ "ledger": [
+  [
+   "retain",
+   "owner"
+  ],
+  [
+   "revert",
+   "owner"
+  ],
+  [
+   "retain",
+   "owner"
+  ]
+ ],
+ "links": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": "not built yet"
+ },
+ "nights": 1,
+ "planted": {
+  "changes": 8,
+  "errors": [
+   {
+    "change": 1,
+    "decision": 1,
+    "pending": 1,
+    "planted": true,
+    "probability": 0.9,
+    "scope": "camera:cam-a",
+    "trace": "lt_530b29ed1e64d15228f9fbf9aba3a70f"
+   },
+   {
+    "change": 2,
+    "decision": 2,
+    "pending": 2,
+    "planted": true,
+    "probability": 0.9,
+    "scope": "camera:cam-b",
+    "trace": "lt_21f9fb08b9ed23aee2b926737e7482f9"
+   },
+   {
+    "change": 3,
+    "decision": 3,
+    "pending": 3,
+    "planted": true,
+    "probability": 0.9,
+    "scope": "camera:cam-c",
+    "trace": "lt_b5ca03d8501df44d9a98799b4a1ab8a3"
+   }
+  ],
+  "requests": 10
+ },
+ "record_after_nights": {
+  "candidates": [
+   {
+    "decided_by": null,
+    "gap": "lg_ad53f930172e9eb7618e598ebd78d3d4",
+    "id": "lc_96c9212aab9f8705e671cc5a8859b360",
+    "rule_word": "eligible",
+    "state": "eligible"
+   }
+  ],
+  "experiments": [
+   {
+    "gap": "lg_ad53f930172e9eb7618e598ebd78d3d4",
+    "id": "le_837f47f4f75d1ff124b24f4013f797d4",
+    "kind": "search",
+    "state": "done",
+    "word": "as_predicted"
+   },
+   {
+    "gap": "lg_ad53f930172e9eb7618e598ebd78d3d4",
+    "id": "le_8b66dd1094770908881161605cdff231",
+    "kind": "test",
+    "state": "done",
+    "word": "as_predicted"
+   }
+  ],
+  "gaps": [
+   {
+    "cause": "poor_decision",
+    "id": "lg_ad53f930172e9eb7618e598ebd78d3d4",
+    "next_word": "wait_for_outcomes",
+    "origin": "observed",
+    "signature": {
+     "change_rate": 15.686274509803921,
+     "noise": 0.3333333333333333,
+     "reference_reliability": 0.1,
+     "stratum": "d.camera"
+    },
+    "status": "eligible",
+    "stratum": "d.camera"
+   }
+  ]
+ },
+ "restart": {
+  "decisions": [
+   {
+    "decision": "defer",
+    "id": 14,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 15,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 16,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 17,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 18,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 19,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 20,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 21,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 22,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 23,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "decision": "defer",
+    "id": 24,
+    "reason": "learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_96c9212aab9f8705e671cc5a8859b360",
+     "act",
+     "defer"
+    ]
+   }
+  ],
+  "parent_pid": 3250844,
+  "pid": 3251803,
+  "practice_imported": false,
+  "wrote": {
+   "learning_candidates": 0,
+   "learning_experiments": 0,
+   "learning_gaps": 0
+  }
+ },
+ "rollback": {
+  "active": null,
+  "rolled_back": "lc_96c9212aab9f8705e671cc5a8859b360"
+ },
+ "utility": {
+  "earlier": {
+   "candidate": -0.05774087024087024,
+   "rules_v1": -0.35976870351870355,
+   "tolerance": 0.05,
+   "variants": 24
+  },
+  "new_problem": {
+   "candidate": -0.05837565212565213,
+   "rules_v1": -0.7631625319125318,
+   "variants": 24
+  }
+ }
+}

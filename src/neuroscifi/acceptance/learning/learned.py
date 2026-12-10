@@ -1,0 +1,279 @@
+"""The learned arms of RECURSIVE-1 by the protocol of spec 15.1 (Part 1, 1.3; RECURSIVE R3-B). Measurement only; the
+parent's side. The child's side (the night, the harness owner's adoptions, the test relay) is arms.py's `sleep`.
+
+ONE INDIVIDUAL = ONE DATABASE FILE, through driver.individual unchanged in everything but the night:
+
+  experience phase  E epochs of T days from the life's own mix of experience sub-families, in ONE child process,
+                    learning at the arm's mode (arms.ARMS: propose, or observe for no_consolidation) and the rule
+                    learned-v1; after each epoch ONE night (night()): Sleep's real entry point in the child with the
+                    product's night budget (the learning settings' `night`, the product's default), then the harness
+                    owner adopts every `eligible` candidate through record.activate (decided_by `harness_owner`; no
+                    truth is read for it). Then that child process ends.
+  test phase        a NEW child process on the same file, learning set to `off` (nothing more is learned; the adopted
+                    candidate stays active and learned-v1 decides with it), first attempts on (a) fresh epochs of the
+                    life's own mix, (b) its held-out sub-families, (c) the transfer family L-report.
+
+Every arm of a pair lives the same epochs in the same order (driver.experience_plan and test_plan are functions of
+the life and (E, T, K_a, K_b) alone; controls.pairing checks it by digest). The child receives readings, the owner's
+answers, the references it requested and, inside a night, only the time and the output of the product's own test
+process (driver.wall checks every message, `sleep` and `tested` included).
+
+THE NIGHT'S TEST. The night step tests a candidate in a fresh process (learning/candidate.test). The child's guard
+refuses starting a process, so the child relays the test's payload (numbers and seeds only, candidate.payload) to this
+process, which starts the product's own command line (candidate._BOOT on the run's source copy, the environment
+candidate.test builds, its own session, killed at candidate.TEST_TIMEOUT) and hands back what it printed
+(fresh_test). Its CPU seconds are measured here (wait4) and charged to the arm.
+
+WHAT AN ARM READS AS `not_exercised` (Part 1, 1.5): an individual-arm whose nights never saw the product's gap rule
+open a gap (gaps of origin `observed`; simple_replay's container gaps are `planted` and do not count).
+
+smoke() runs a handful of development lives through the learned arms (and the comparators named) to show the arms run
+end to end; it is not the registered development run, which is the lead's.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import select
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+from . import arms, controls, driver, worlds
+
+LEARNED = ("learned", "generic_practice", "no_consolidation", "simple_replay")
+COMPARATORS = ("unchanged", "always_defer")
+READ_CHUNK = 1 << 16
+
+
+def fresh_test(body: str, src: str, scratch: Path, timeout: float | None = None) -> dict:
+    """The product's fresh-process test, started by the parent for a child's night (module docstring): the command
+    line and environment of learning/candidate.test on the run's source copy `src`, in a new `learning-scratch-*`
+    folder under `scratch` (the evaluator's per-phase folder, which every child's fence refuses), handed `body` on
+    stdin. Returns {"stdout", "code", "cpu_seconds", "wall_seconds"}; a test past `timeout` is killed (code None
+    becomes -9) and prints nothing."""
+    from ...learning import candidate
+    timeout = candidate.TEST_TIMEOUT if timeout is None else timeout
+    began = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="learning-scratch-", dir=scratch) as fresh:
+        env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
+               "TMPDIR": fresh, "LEARNING_PARENT": str(os.getpid())}
+        proc = subprocess.Popen([sys.executable, "-I", "-c", candidate._BOOT, str(src), "--test"],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+                                cwd=fresh, start_new_session=True)
+        out, killed = bytearray(), False
+        try:
+            proc.stdin.write(body.encode())
+            proc.stdin.close()
+            fd = proc.stdout.fileno()
+            while True:
+                left = timeout - (time.monotonic() - began)
+                if left <= 0:
+                    killed = True
+                    break
+                ready, _, _ = select.select([fd], [], [], left)
+                if not ready:
+                    continue
+                chunk = os.read(fd, READ_CHUNK)
+                if not chunk:
+                    break
+                out.extend(chunk)
+        finally:
+            if killed:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+            proc.stdout.close()
+            _, status, usage = os.wait4(proc.pid, 0)
+            proc.returncode = os.waitstatus_to_exitcode(status)
+    return {"stdout": "" if killed else out.decode(errors="replace"), "code": proc.returncode,
+            "cpu_seconds": usage.ru_utime + usage.ru_stime, "wall_seconds": time.monotonic() - began}
+
+
+def night(child, world) -> dict:
+    """The learned arms' night after an epoch (driver.phase's `sleep`): the child's `sleep` at the epoch's end, its
+    test relays served by fresh_test; returns the child's night figures with the tests' exit codes and costs."""
+    at = float(world.surface["start"]) + world.horizon * driver.DAY
+    tests = []
+    reply = child.ask({"op": "sleep", "at": at})
+    while isinstance(reply, dict) and set(reply) == {"test"}:
+        ran = fresh_test(reply["test"], child.args["src"], child.err_path.parent)
+        tests.append({"code": ran["code"], "cpu_seconds": round(ran["cpu_seconds"], 3),
+                      "wall_seconds": round(ran["wall_seconds"], 3)})
+        reply = child.ask({"op": "tested", "stdout": ran["stdout"], "code": ran["code"]})
+    if not isinstance(reply, dict) or set(reply) != {"night"}:
+        raise RuntimeError("a night replies its figures")
+    return reply["night"] | {"tests": tests}
+
+
+def individual(lf: dict, name: str, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path, vector: str = "V1",
+               rule: dict | None = None, **kw) -> dict:
+    """One learned individual-arm (module docstring): driver.individual with the arm's learning mode and night."""
+    if name not in LEARNED:
+        raise ValueError(f"{name!r} is not a learned arm ({', '.join(LEARNED)})")
+    return driver.individual(lf, name, E=E, T=T, K_a=K_a, K_b=K_b, folder=folder, learning=arms.ARMS[name]["learning"],
+                             vector=vector, rule=rule, sleep=night, **kw)
+
+
+def jobs(lives: list[dict], names, *, E: int, T: int, K_a: int, K_b: int, vector: str = "V1",
+         rule: dict | None = None) -> list[dict]:
+    """driver.run_many's jobs: every arm of `names` for every life, the learned ones with their mode and night."""
+    out = []
+    for lf in lives:
+        for name in names:
+            job = {"life": lf, "name": name, "E": E, "T": T, "K_a": K_a, "K_b": K_b}
+            if name in LEARNED:
+                job |= {"learning": arms.ARMS[name]["learning"], "vector": vector, "rule": rule, "sleep": night}
+            out.append(job)
+    return out
+
+
+def nights(ind: dict) -> list[dict]:
+    """The night figures of an individual-arm's experience phase, in order (none for a comparator)."""
+    return [e["sleep"] for e in (ind.get("experience") or {}).get("epochs", []) if "sleep" in e]
+
+
+def exercised(ind: dict) -> bool:
+    """Whether the product's gap rule opened a gap in this individual-arm's nights (module docstring)."""
+    return any(n["gaps_opened"] > 0 for n in nights(ind))
+
+
+def cpu(ind: dict) -> float:
+    """CPU seconds of an individual-arm: both children and the night's test processes."""
+    total = sum((ind.get(p) or {}).get("cost", {}).get("cpu_seconds") or 0.0 for p in ("experience", "test")
+                if (ind.get(p) or {}).get("cost"))
+    return total + sum(t["cpu_seconds"] for n in nights(ind) for t in n["tests"])
+
+
+def arm_table(run: list[dict], vector: str = "V1") -> dict:
+    """Per arm: individuals, deaths, the share exercised (learned arms), the mean of the individuals' figures under
+    `vector` (driver.figure on the test phase's parts a and b, and c apart), CPU seconds, and the nights' totals."""
+    table: dict = {}
+    for ind in run:
+        row = table.setdefault(ind["arm"], {"individuals": 0, "died": 0, "figures": [], "transfer": [], "cpu": [],
+                                            "exercised": 0, "nights": 0, "learn_decisions": 0, "tests": 0,
+                                            "test_cpu_seconds": 0.0, "judged": {}, "adopted": 0, "searches": 0,
+                                            "generic_designs": 0, "shaped_designs": 0, "refused": {},
+                                            "gaps": {}})
+        row["individuals"] += 1
+        if "died" in ind or "wall_violation" in ind or "test" not in ind:
+            row["died"] += 1
+            continue
+        f = driver.figure(ind["test"]["epochs"], vector)
+        if f is not None:
+            row["figures"].append(f)
+        c = driver.figure(ind["test"]["epochs"], vector, parts=("c",))
+        if c is not None:
+            row["transfer"].append(c)
+        row["cpu"].append(cpu(ind))
+        row["exercised"] += exercised(ind)
+        for n in nights(ind):
+            row["nights"] += 1
+            row["learn_decisions"] += n["learn"]["decisions"]
+            row["tests"] += len(n["tests"])
+            row["test_cpu_seconds"] += sum(t["cpu_seconds"] for t in n["tests"])
+            row["adopted"] += n["adopted"]
+            row["searches"] += len(n["designs"])
+            row["generic_designs"] += sum(d["generic"] for d in n["designs"])
+            row["shaped_designs"] += sum(d["shaped"] > 0 or d["seeded"] for d in n["designs"])
+            if n["refused"]:
+                row["refused"][n["refused"]] = row["refused"].get(n["refused"], 0) + 1
+            for word, k in n["judged"].items():
+                row["judged"][word] = row["judged"].get(word, 0) + k
+        last = nights(ind)[-1] if nights(ind) else None
+        for key, k in (last["gaps"] if last else {}).items():
+            row["gaps"][key] = row["gaps"].get(key, 0) + k
+    for name, row in table.items():
+        lived = row["individuals"] - row["died"]
+        figures, transfer, spent = row.pop("figures"), row.pop("transfer"), row.pop("cpu")
+        row["figure"] = round(math.fsum(figures) / len(figures), 4) if figures else None
+        row["figures_n"] = len(figures)
+        row["transfer_figure"] = round(math.fsum(transfer) / len(transfer), 4) if transfer else None
+        row["cpu_seconds"] = round(math.fsum(spent), 1)
+        row["cpu_seconds_per_individual"] = round(math.fsum(spent) / len(spent), 1) if spent else None
+        row["test_cpu_seconds"] = round(row["test_cpu_seconds"], 1)
+        if name in LEARNED:
+            row["exercised_share"] = round(row["exercised"] / lived, 3) if lived else None
+            row["word"] = "not_exercised" if lived and row["exercised"] == 0 else None
+        else:
+            for key in ("exercised", "nights", "learn_decisions", "tests", "test_cpu_seconds", "judged", "adopted",
+                        "searches", "generic_designs", "shaped_designs", "refused", "gaps"):
+                row.pop(key)
+    return table
+
+
+def smoke(n_lives: int, names, *, E: int, T: int, K_a: int, K_b: int, workers: int, root: Path,
+          vector: str = "V1", log=None) -> dict:
+    """A handful of development lives through `names` (module docstring); the arm table, pairing and timing."""
+    lives = worlds.lives("development", n_lives)
+    began, cpu0 = time.monotonic(), os.times()
+    run = driver.run_many(jobs(lives, names, E=E, T=T, K_a=K_a, K_b=K_b, vector=vector), workers=workers,
+                          root=root, log=log)
+    cpu1 = os.times()
+    return {"split": "development", "lives": [lf["index"] for lf in lives], "arms": list(names),
+            "E": E, "T": T, "K_a": K_a, "K_b": K_b, "vector": vector, "workers": workers,
+            "wall_seconds": round(time.monotonic() - began, 1),
+            "parent_cpu_seconds": round(sum(cpu1[i] - cpu0[i] for i in range(2)), 1),
+            "table": arm_table(run, vector), "pairing": controls.pairing(run),
+            "child_died": controls.child_died(run),
+            "not_exercised": {name: controls.not_exercised({ind["life"]: int(exercised(ind)) for ind in run
+                                                            if ind["name"] == name and "test" in ind})
+                              for name in names if name in LEARNED},
+            "night_cost": _night_cost(run)}
+
+
+def _night_cost(run: list[dict]) -> dict:
+    """The measured cost of a night with its learning step (learned and generic_practice): per night, the simulated
+    decisions the learn steps spent and the test processes' CPU seconds; the children's CPU seconds of the experience
+    phase per epoch, nights included, beside those of the arms without a learning step."""
+    per = {}
+    for ind in run:
+        if "experience" not in ind or not (ind["experience"] or {}).get("cost"):
+            continue
+        epochs = len(ind["experience"]["epochs"]) or 1
+        cell = per.setdefault(ind["name"], {"experience_cpu_per_epoch": [], "learn_decisions_per_night": [],
+                                            "test_cpu_per_night": []})
+        cell["experience_cpu_per_epoch"].append(ind["experience"]["cost"]["cpu_seconds"] / epochs)
+        for n in nights(ind):
+            cell["learn_decisions_per_night"].append(n["learn"]["decisions"])
+            cell["test_cpu_per_night"].append(sum(t["cpu_seconds"] for t in n["tests"]))
+    return {name: {k: {"mean": round(math.fsum(v) / len(v), 3) if v else None, "max": round(max(v), 3) if v else None,
+                       "n": len(v)} for k, v in cell.items()} for name, cell in per.items()}
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="python -m neuroscifi.acceptance.learning.learned",
+                                description="the learned arms' smoke on development lives (RECURSIVE R3-B)")
+    p.add_argument("--lives", type=int, default=3)
+    p.add_argument("--arms", default=",".join(LEARNED + COMPARATORS))
+    p.add_argument("--E", type=int, default=6)
+    p.add_argument("--T", type=int, default=30)
+    p.add_argument("--K-a", dest="K_a", type=int, default=2)
+    p.add_argument("--K-b", dest="K_b", type=int, default=1)
+    p.add_argument("--vector", default="V1")
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--scratch", required=True, help="the run's root (a folder under the temporary folder)")
+    p.add_argument("--out", required=True)
+    args = p.parse_args(argv)
+    names = tuple(a for a in args.arms.split(",") if a)
+    for name in names:
+        arms.spec(name)
+    driver.scratch_root(Path(args.scratch))         # never a folder of the user's home outside the checkouts
+    out = smoke(args.lives, names, E=args.E, T=args.T, K_a=args.K_a, K_b=args.K_b, workers=min(args.workers, 4),
+                root=Path(args.scratch), vector=args.vector, log=lambda m: print(m, file=sys.stderr, flush=True))
+    Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(out["table"], indent=1, sort_keys=True))
+    return 0
+
+
+__all__ = ["COMPARATORS", "LEARNED", "arm_table", "cpu", "exercised", "fresh_test", "individual", "jobs", "main",
+           "night", "nights", "smoke"]
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -670,8 +670,38 @@ def test_learning_driver_same_day_answers_are_computed_one_after_another(life, m
     assert seen == [None, 101.0 if applies[0] else None]
 
 
-def test_learning_driver_arms_registered_later_are_refused(life, tmp_path):
-    for name in arms.LATER:
-        with pytest.raises(arms.NotRegistered):
-            driver.individual(life, name, E=1, T=15, folder=tmp_path / name)
-    assert not any((tmp_path / name).exists() for name in arms.LATER)
+def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only_in_shape():
+    one = {"candidate": [0.5, -1.0], "parent": [0.25, 0.0], "candidate_interruptions": 3, "parent_interruptions": 2,
+           "decisions": 30, "digests": ["ab" * 32]}
+    good = [{"op": "sleep", "at": 1.0}, {"op": "tested", "stdout": "", "code": -9},
+            {"op": "tested", "stdout": json.dumps({"sets": [one]}), "code": 0}]
+    for command in good:
+        assert driver.wall(command) is command
+    bad = [{"op": "sleep", "at": True}, {"op": "sleep", "at": 1.0, "world": 1},
+           {"op": "tested", "stdout": "", "code": True}, {"op": "tested", "stdout": "x", "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one], "truth": 1}), "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one | {"held": 1}]}), "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one | {"digests": ["L-reading"]}]}), "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one | {"decisions": "x"}]}), "code": 0},
+           {"op": "tested", "stdout": "0" * (driver.TESTED_MOST + 1), "code": 0}]
+    for command in bad:
+        with pytest.raises(driver.TruthWall):
+            driver.wall(command)
+
+
+def test_learning_driver_a_learned_arm_s_every_message_passes_the_wall(life, tmp_path):
+    from neuroscifi.acceptance.learning import learned
+    transcript: list = []
+    out = learned.individual(life, "simple_replay", E=1, T=15, K_a=1, K_b=0, folder=tmp_path / "i",
+                             transcript=transcript)
+    ops = [c["op"] for c in transcript]
+    assert {"start", "epoch", "day", "sleep", "tested", "finish"} <= set(ops) <= set(driver.COMMANDS)
+    for command in transcript:
+        driver.wall(command)
+    night = out["experience"]["epochs"][0]["sleep"]
+    assert len(night["tests"]) == ops.count("tested") >= 1        # every relayed test came back through the wall
+    assert out["experience"]["pid"] != out["test"]["pid"]
+    for phase in ("experience", "test"):
+        assert not out[phase]["capped"]
+    files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert not any(p.name == "truth.json" for p in files)

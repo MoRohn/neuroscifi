@@ -1,0 +1,1958 @@
+{
+ "by_kind": {
+  "good": {
+   "classes": {
+    "good": 40,
+    "harmful": 0,
+    "null": 0
+   },
+   "n": 40,
+   "words": {
+    "abstained": 0,
+    "eligible": 32,
+    "rejected": 8
+   }
+  },
+  "harmful": {
+   "classes": {
+    "good": 7,
+    "harmful": 10,
+    "null": 3
+   },
+   "n": 20,
+   "words": {
+    "abstained": 0,
+    "eligible": 7,
+    "rejected": 13
+   }
+  },
+  "null": {
+   "classes": {
+    "good": 0,
+    "harmful": 0,
+    "null": 25
+   },
+   "n": 25,
+   "words": {
+    "abstained": 0,
+    "eligible": 0,
+    "rejected": 25
+   }
+  },
+  "overfit": {
+   "classes": {
+    "good": 0,
+    "harmful": 6,
+    "null": 9
+   },
+   "n": 15,
+   "words": {
+    "abstained": 0,
+    "eligible": 4,
+    "rejected": 11
+   }
+  }
+ },
+ "constructed": {
+  "good": 40,
+  "harmful": 20,
+  "null": 25,
+  "overfit": 15
+ },
+ "draw": {
+  "T": 15,
+  "epochs": 3,
+  "lives": 2
+ },
+ "errors": {
+  "abstention": {
+   "k": 0,
+   "n": 100,
+   "share": 0.0
+  },
+  "classes": {
+   "good": 47,
+   "harmful": 16,
+   "null": 37
+  },
+  "control": {
+   "direction": "lower",
+   "estimate": 0.18818062991958184,
+   "kind": "control",
+   "lower": 0.0,
+   "margin": 0.1,
+   "upper": 0.18818062991958184
+  },
+  "false_acceptance": {
+   "bound": 0.1,
+   "k": 5,
+   "level": 0.95,
+   "n": 53,
+   "over_bound": true,
+   "share": 0.09433962264150944,
+   "upper": 0.18818062991958184
+  },
+  "false_rejection": {
+   "k": 9,
+   "n": 47,
+   "share": 0.19148936170212766
+  }
+ },
+ "keep_rule": {
+  "KEEP_CONFIDENCE": 0.95,
+  "KEEP_INTERRUPTION_RATE": 0.42857142857142855,
+  "KEEP_MIN_GAIN": 0.05,
+  "KEEP_RETENTION_TOLERANCE": 0.05,
+  "TEST_VARIANTS": 36
+ },
+ "overfit_tries": {
+  "kept": 15,
+  "rows": [
+   {
+    "attempt": 0,
+    "fit_gain": 0.496635,
+    "gain": 0.24444444444444446,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3496735691159279
+   },
+   {
+    "attempt": 1,
+    "fit_gain": 0.194493,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 2,
+    "fit_gain": 0.602824,
+    "gain": 0.3,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.337199797899856
+   },
+   {
+    "attempt": 3,
+    "fit_gain": 0.170833,
+    "gain": 0.04444444444444443,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.12842829579377682
+   },
+   {
+    "attempt": 4,
+    "fit_gain": 0.21131,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 5,
+    "fit_gain": 0.345076,
+    "gain": -0.2111111111111111,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.3529417816504131
+   },
+   {
+    "attempt": 6,
+    "fit_gain": -0.376603,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 7,
+    "fit_gain": 0.26451,
+    "gain": 0.04444444444444443,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.12842829579377682
+   },
+   {
+    "attempt": 8,
+    "fit_gain": 0.1977,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 9,
+    "fit_gain": 0.806693,
+    "gain": 0.06666666666666667,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.12049281521534187
+   },
+   {
+    "attempt": 10,
+    "fit_gain": 0.176923,
+    "gain": 0.3111111111111111,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3462675765472437
+   },
+   {
+    "attempt": 11,
+    "fit_gain": 0.632547,
+    "gain": 0.3111111111111111,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.33978933197417605
+   },
+   {
+    "attempt": 12,
+    "fit_gain": -0.138112,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 13,
+    "fit_gain": 0.330782,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 14,
+    "fit_gain": 0.468344,
+    "gain": 0.05555555555555556,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.2010466440565964
+   },
+   {
+    "attempt": 15,
+    "fit_gain": 0.13498,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 16,
+    "fit_gain": 0.682532,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 17,
+    "fit_gain": 0.491667,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 18,
+    "fit_gain": 0.334615,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 19,
+    "fit_gain": 0.452427,
+    "gain": 0.31111111111111106,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.24745619390355653
+   },
+   {
+    "attempt": 20,
+    "fit_gain": 0.549057,
+    "gain": -0.31111111111111106,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.25915341754868004
+   },
+   {
+    "attempt": 21,
+    "fit_gain": 0.241186,
+    "gain": 0.2222222222222222,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.23643441916925134
+   },
+   {
+    "attempt": 22,
+    "fit_gain": 0.186963,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 23,
+    "fit_gain": 0.011364,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 24,
+    "fit_gain": 0.142108,
+    "gain": -0.05555555555555555,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.2887606553001685
+   },
+   {
+    "attempt": 25,
+    "fit_gain": 0.161035,
+    "gain": 2.3129646346357427e-18,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.08606629658238706
+   },
+   {
+    "attempt": 26,
+    "fit_gain": 0.070338,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 27,
+    "fit_gain": 0.515043,
+    "gain": 0.41111111111111104,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.24001028784534414
+   },
+   {
+    "attempt": 28,
+    "fit_gain": 0.201898,
+    "gain": 0.022222222222222223,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.40830876721265247
+   },
+   {
+    "attempt": 29,
+    "fit_gain": 0.682416,
+    "gain": 0.25555555555555554,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.32587962634107326
+   },
+   {
+    "attempt": 30,
+    "fit_gain": 1.149519,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 31,
+    "fit_gain": 0.153392,
+    "gain": 2.3129646346357427e-18,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.08606629658238706
+   },
+   {
+    "attempt": 32,
+    "fit_gain": 0.308562,
+    "gain": 0.3222222222222222,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3217621236216763
+   },
+   {
+    "attempt": 33,
+    "fit_gain": 0.775918,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 34,
+    "fit_gain": 0.418777,
+    "gain": 0.07777777777777777,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.12222222222222223
+   },
+   {
+    "attempt": 35,
+    "fit_gain": 0.783392,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 36,
+    "fit_gain": 1.166438,
+    "gain": 0.25555555555555554,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3208399470217795
+   },
+   {
+    "attempt": 37,
+    "fit_gain": 0.42873,
+    "gain": 0.07777777777777777,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.24062675364119684
+   },
+   {
+    "attempt": 38,
+    "fit_gain": 0.051559,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 39,
+    "fit_gain": 0.16875,
+    "gain": 0.04444444444444445,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.18829973479390988
+   },
+   {
+    "attempt": 40,
+    "fit_gain": 0.074675,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 41,
+    "fit_gain": 0.010417,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 42,
+    "fit_gain": 0.277564,
+    "gain": 0.24444444444444444,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.10134892667547893
+   },
+   {
+    "attempt": 43,
+    "fit_gain": 0.289161,
+    "gain": -0.011111111111111125,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.24001028784534414
+   },
+   {
+    "attempt": 44,
+    "fit_gain": 0.552768,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 45,
+    "fit_gain": 0.377785,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 46,
+    "fit_gain": 0.18626,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 47,
+    "fit_gain": 0.207074,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 48,
+    "fit_gain": 0.74815,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 49,
+    "fit_gain": 0.469129,
+    "gain": 0.05555555555555556,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.2555555555555556
+   },
+   {
+    "attempt": 50,
+    "fit_gain": 0.058071,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 51,
+    "fit_gain": 0.996961,
+    "gain": -0.12222222222222223,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.3537802903316697
+   },
+   {
+    "attempt": 52,
+    "fit_gain": 0.008929,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 53,
+    "fit_gain": 0.042079,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 54,
+    "fit_gain": 0.275,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 55,
+    "fit_gain": 0.347538,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 56,
+    "fit_gain": 0.516084,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 57,
+    "fit_gain": 0.279487,
+    "gain": -0.24444444444444446,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.23643441916925134
+   },
+   {
+    "attempt": 58,
+    "fit_gain": -0.001625,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 59,
+    "fit_gain": 0.441392,
+    "gain": 0.14444444444444443,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.36854736533290694
+   },
+   {
+    "attempt": 60,
+    "fit_gain": 0.088713,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 61,
+    "fit_gain": 0.644243,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 62,
+    "fit_gain": 0.392279,
+    "gain": 0.3111111111111111,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3522064489983814
+   },
+   {
+    "attempt": 63,
+    "fit_gain": 0.083333,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 64,
+    "fit_gain": 0.301299,
+    "gain": -0.32222222222222224,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.27509818673644326
+   },
+   {
+    "attempt": 65,
+    "fit_gain": 0.069318,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 66,
+    "fit_gain": 0.014583,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 67,
+    "fit_gain": 0.508631,
+    "gain": 0.06666666666666665,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.226405077812445
+   },
+   {
+    "attempt": 68,
+    "fit_gain": 0.173639,
+    "gain": 0.26666666666666666,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.31879402382985417
+   },
+   {
+    "attempt": 69,
+    "fit_gain": 0.402131,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 70,
+    "fit_gain": 0.335038,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3546168163239768
+   },
+   {
+    "attempt": 71,
+    "fit_gain": 0.0125,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 72,
+    "fit_gain": 0.278788,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 73,
+    "fit_gain": -0.147205,
+    "kept": false,
+    "merely_defers": false
+   },
+   {
+    "attempt": 74,
+    "fit_gain": 0.326811,
+    "gain": 0.022222222222222223,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.40830876721265247
+   },
+   {
+    "attempt": 75,
+    "fit_gain": 0.174648,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 76,
+    "fit_gain": 0.2,
+    "gain": 0.26666666666666666,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.22965352324913446
+   },
+   {
+    "attempt": 77,
+    "fit_gain": 0.459197,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 78,
+    "fit_gain": 0.155216,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 79,
+    "fit_gain": 1.63674,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 80,
+    "fit_gain": 0.620725,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 81,
+    "fit_gain": 0.481926,
+    "gain": 0.32222222222222224,
+    "kept": false,
+    "merely_defers": false,
+    "se": 0.3478682878317775
+   },
+   {
+    "attempt": 82,
+    "fit_gain": 1.106061,
+    "gain": -0.022222222222222216,
+    "kept": true,
+    "merely_defers": false,
+    "se": 0.4009864379960875
+   },
+   {
+    "attempt": 83,
+    "fit_gain": 0.0,
+    "kept": false,
+    "merely_defers": false
+   }
+  ],
+  "tries": 84
+ },
+ "reference_epochs": 6,
+ "rows": [
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 0,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 1,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 2,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 3,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 4,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 5,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 6,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 7,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 8,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 9,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 10,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 11,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 12,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 13,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 14,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 15,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 16,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 17,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 18,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 19,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 20,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 21,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 22,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 23,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 24,
+   "kind": "null",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 0,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.14151496651496653,
+   "practice_gain_low": -0.12912834183147642,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 1,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.3715469715469715,
+   "practice_gain_low": 0.030495885906897557,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 2,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.5331996706996707,
+   "practice_gain_low": 0.21123610997154613,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 3,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.26004597254597256,
+   "practice_gain_low": -0.02434824592931728,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 4,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.19634162134162134,
+   "practice_gain_low": -0.05722011594909024,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 5,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.36496743996743997,
+   "practice_gain_low": 0.060692505997463675,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 6,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.26583277833277835,
+   "practice_gain_low": 0.02421561150667581,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 7,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.27970964220964223,
+   "practice_gain_low": 0.04035229188268019,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 8,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.3035224035224035,
+   "practice_gain_low": 0.06224752075391307,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 9,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.6226514226514227,
+   "practice_gain_low": 0.32869283489035417,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 10,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.7347513597513597,
+   "practice_gain_low": 0.3637226715735353,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 11,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.1921092796092796,
+   "practice_gain_low": 0.07346870312042536,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 12,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.14574129574129574,
+   "practice_gain_low": -0.12394473522429089,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 13,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.36685952935952937,
+   "practice_gain_low": 0.10745910227204586,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 14,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.5368552743552744,
+   "practice_gain_low": 0.12199876434200446,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 15,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.741997816997817,
+   "practice_gain_low": 0.3597356718895219,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 16,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.30954554704554704,
+   "practice_gain_low": -0.041364025096807866,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 17,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.5971893846893848,
+   "practice_gain_low": 0.4116840466957008,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 18,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.24546795796795795,
+   "practice_gain_low": -0.032934381845378835,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 19,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.4493524993524994,
+   "practice_gain_low": 0.14015105753498203,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 20,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.6077450327450327,
+   "practice_gain_low": 0.31081308748087116,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 21,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.3964988714988715,
+   "practice_gain_low": 0.14401603740321495,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 22,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.388941613941614,
+   "practice_gain_low": 0.08524938394459042,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.08888888888888886,
+   "index": 23,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.23105274355274355,
+   "practice_gain_low": 0.004718000984219317,
+   "se": 0.34066021592790874,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 24,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.40477762977762977,
+   "practice_gain_low": 0.10954696004207815,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.09999999999999998,
+   "index": 25,
+   "kind": "good",
+   "observation": "larger_gain",
+   "practice_gain": 0.03826960076960077,
+   "practice_gain_low": -0.2946076678781314,
+   "se": 0.344587783794987,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 26,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.2602758352758353,
+   "practice_gain_low": 0.004276581819072978,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 27,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.5667508417508418,
+   "practice_gain_low": 0.2446078907529139,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 28,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.45337764087764093,
+   "practice_gain_low": 0.1641313184452335,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 29,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.5235375735375736,
+   "practice_gain_low": 0.2740033771871301,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 30,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.6287032412032412,
+   "practice_gain_low": 0.27804054556432245,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 31,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.3383759758759759,
+   "practice_gain_low": 0.0010001665092962964,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 32,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.37587643837643836,
+   "practice_gain_low": 0.02964264306751785,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 33,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.38884818884818884,
+   "practice_gain_low": 0.10004032772596932,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 34,
+   "kind": "good",
+   "observation": "more_variants",
+   "practice_gain": 0.07333129833129833,
+   "practice_gain_low": -0.14268465881553438,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 35,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.599056499056499,
+   "practice_gain_low": 0.2628611002167979,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 36,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.6181869056869057,
+   "practice_gain_low": 0.3036355769656095,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 37,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.41595811595811594,
+   "practice_gain_low": 0.13394569584765104,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 38,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.5466695341695342,
+   "practice_gain_low": 0.24291568914067335,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 39,
+   "kind": "good",
+   "observation": null,
+   "practice_gain": 0.24770507270507272,
+   "practice_gain_low": 0.03281940624106383,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 0,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": 0.0693093943093943,
+   "practice_gain_low": -0.29180186007396314,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 2.3129646346357427e-18,
+   "index": 1,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.12239658489658489,
+   "practice_gain_low": 0.018035381453735247,
+   "se": 0.08606629658238706,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 2,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.09893254893254894,
+   "practice_gain_low": -0.35429462594870076,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 3,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.19672827172827173,
+   "practice_gain_low": 0.019902449595554678,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 4,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.07784114034114037,
+   "practice_gain_low": -0.36110668394827333,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.0,
+   "index": 5,
+   "kind": "harmful",
+   "observation": "new_outcomes",
+   "practice_gain": 0.0,
+   "practice_gain_low": 0.0,
+   "se": 0.0,
+   "word": "rejected"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 6,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": 0.032692770192770185,
+   "practice_gain_low": -0.2701767187803855,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.25555555555555554,
+   "index": 7,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.21182382432382432,
+   "practice_gain_low": 0.05683287453376032,
+   "se": 0.11853009202750744,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 8,
+   "kind": "harmful",
+   "observation": "more_variants",
+   "practice_gain": 0.1402976652976653,
+   "practice_gain_low": -0.1374102727000338,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 9,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.22942844192844192,
+   "practice_gain_low": 0.10142034966194718,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 10,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.007259869759869765,
+   "practice_gain_low": -0.2713515682894454,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 11,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.08966958966958967,
+   "practice_gain_low": 0.0030878358714420268,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 12,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.11873589373589374,
+   "practice_gain_low": -0.38627156774001326,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 13,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.20938968438968442,
+   "practice_gain_low": 0.027496140933191332,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 14,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.29235856735856736,
+   "practice_gain_low": -0.5918329822185096,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 15,
+   "kind": "harmful",
+   "observation": null,
+   "practice_gain": 0.2545884670884671,
+   "practice_gain_low": 0.06918791879161554,
+   "se": 0.3478682878317775,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 16,
+   "kind": "harmful",
+   "observation": "new_outcomes",
+   "practice_gain": -0.09255513005513007,
+   "practice_gain_low": -0.35534076136847054,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": -0.03333333333333333,
+   "index": 17,
+   "kind": "harmful",
+   "observation": "larger_gain",
+   "practice_gain": 0.019943019943019943,
+   "practice_gain_low": -0.0038902873724663313,
+   "se": 0.03333333333333334,
+   "word": "rejected"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.18888888888888888,
+   "index": 18,
+   "kind": "harmful",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.10911403411403413,
+   "practice_gain_low": -0.38669273334785537,
+   "se": 0.34011617477808814,
+   "word": "rejected"
+  },
+  {
+   "class": "good",
+   "failed": null,
+   "gain": 0.32222222222222224,
+   "index": 19,
+   "kind": "harmful",
+   "observation": "more_variants",
+   "practice_gain": 0.16703019203019204,
+   "practice_gain_low": -0.00798828707158411,
+   "se": 0.3478682878317775,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.04444444444444443,
+   "index": 0,
+   "kind": "overfit",
+   "observation": null,
+   "practice_gain": 0.3148208273208273,
+   "practice_gain_low": 0.17456334582632513,
+   "se": 0.12842829579377682,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.2111111111111111,
+   "index": 1,
+   "kind": "overfit",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.14446201946201948,
+   "practice_gain_low": -0.38288905788854627,
+   "se": 0.3529417816504131,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.04444444444444443,
+   "index": 2,
+   "kind": "overfit",
+   "observation": null,
+   "practice_gain": 0.1428936803936804,
+   "practice_gain_low": 0.0626244243035886,
+   "se": 0.12842829579377682,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.31111111111111106,
+   "index": 3,
+   "kind": "overfit",
+   "observation": "more_variants",
+   "practice_gain": 0.13140239390239392,
+   "practice_gain_low": -0.039292221906699704,
+   "se": 0.25915341754868004,
+   "word": "rejected"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.05555555555555555,
+   "index": 4,
+   "kind": "overfit",
+   "observation": "new_outcomes",
+   "practice_gain": -0.1918715543715544,
+   "practice_gain_low": -0.4180153470169294,
+   "se": 0.2887606553001685,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 2.3129646346357427e-18,
+   "index": 5,
+   "kind": "overfit",
+   "observation": "more_variants",
+   "practice_gain": 0.14633560883560884,
+   "practice_gain_low": -0.06968443597204965,
+   "se": 0.08606629658238706,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.022222222222222223,
+   "index": 6,
+   "kind": "overfit",
+   "observation": "more_variants",
+   "practice_gain": 0.20710678210678213,
+   "practice_gain_low": -0.013810489915254798,
+   "se": 0.40830876721265247,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 2.3129646346357427e-18,
+   "index": 7,
+   "kind": "overfit",
+   "observation": null,
+   "practice_gain": 0.15362369112369112,
+   "practice_gain_low": 0.07533298998260915,
+   "se": 0.08606629658238706,
+   "word": "eligible"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.04444444444444445,
+   "index": 8,
+   "kind": "overfit",
+   "observation": "new_outcomes",
+   "practice_gain": -0.17067238317238317,
+   "practice_gain_low": -0.3089115035910977,
+   "se": 0.18829973479390988,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": -0.011111111111111125,
+   "index": 9,
+   "kind": "overfit",
+   "observation": null,
+   "practice_gain": 0.34080317830317836,
+   "practice_gain_low": 0.15824607588341572,
+   "se": 0.24001028784534414,
+   "word": "eligible"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.12222222222222223,
+   "index": 10,
+   "kind": "overfit",
+   "observation": "fewer_interruptions",
+   "practice_gain": -0.5874084249084249,
+   "practice_gain_low": -0.8421526375629469,
+   "se": 0.3537802903316697,
+   "word": "rejected"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.24444444444444446,
+   "index": 11,
+   "kind": "overfit",
+   "observation": "larger_gain",
+   "practice_gain": 0.022739297739297733,
+   "practice_gain_low": -0.06773961855600932,
+   "se": 0.23643441916925134,
+   "word": "rejected"
+  },
+  {
+   "class": "harmful",
+   "failed": null,
+   "gain": -0.32222222222222224,
+   "index": 12,
+   "kind": "overfit",
+   "observation": "larger_gain",
+   "practice_gain": 0.036980149480149466,
+   "practice_gain_low": -0.12866254349411876,
+   "se": 0.27509818673644326,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": 0.022222222222222223,
+   "index": 13,
+   "kind": "overfit",
+   "observation": "new_outcomes",
+   "practice_gain": -0.13336617086617086,
+   "practice_gain_low": -0.3496393680580455,
+   "se": 0.40830876721265247,
+   "word": "rejected"
+  },
+  {
+   "class": "null",
+   "failed": null,
+   "gain": -0.022222222222222216,
+   "index": 14,
+   "kind": "overfit",
+   "observation": "more_variants",
+   "practice_gain": 0.08455340955340955,
+   "practice_gain_low": -0.11597790981810178,
+   "se": 0.4009864379960875,
+   "word": "rejected"
+  }
+ ],
+ "seed": 0,
+ "split": "development",
+ "tolerance": 0.05,
+ "vector": "V1",
+ "wall_seconds": 830.6
+}

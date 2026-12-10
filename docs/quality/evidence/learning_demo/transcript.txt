@@ -1,0 +1,18 @@
+A new individual: individual.sqlite in a temporary folder; rule learned-v1; learning at propose; night budget 2500 simulated decisions.
+History (PLANTED through the product's writers): camera readings wrong a third of the time, references that rarely arrive (1 of 10), changes you confirmed often.
+  the original confident error: decision #1 acted on camera:cam-a with probability 0.9, settled wrong after the change you confirmed (question #1, change 1).
+  the original confident error: decision #2 acted on camera:cam-b with probability 0.9, settled wrong after the change you confirmed (question #2, change 2).
+  the original confident error: decision #3 acted on camera:cam-c with probability 0.9, settled wrong after the change you confirmed (question #3, change 3).
+Night 1: {'cycle': 'slc_ac0ef928762faa60f1cca121a4d3dab0', 'state': 'completed', 'reason': 'work_done'}
+A gap opened without being told: lg_ad53f930172e9eb7618e598ebd78d3d4 cause poor_decision on d.camera, signature {'stratum': 'd.camera', 'noise': 0.3333333333333333, 'change_rate': 15.686274509803921, 'reference_reliability': 0.1}
+Investigated: le_837f47f4f75d1ff124b24f4013f797d4 search (done, as_predicted); le_8b66dd1094770908881161605cdff231 test (done, as_predicted)
+  candidate lc_96c9212aab9f8705e671cc5a8859b360 on gap lg_ad53f930172e9eb7618e598ebd78d3d4: eligible (keep rule: eligible)
+Kept overnight: candidate lc_96c9212aab9f8705e671cc5a8859b360 (eligible), waiting for you.
+Your adoption (nsf learning adopt lc_96c9212aab9f8705e671cc5a8859b360), a rollback (nsf learning rollback: the rolled-back candidate) and adopted again; the ledger: [('retain', 'owner'), ('revert', 'owner'), ('retain', 'owner')].
+Still open: gap lg_ad53f930172e9eb7618e598ebd78d3d4 adopted, next: wait_for_outcomes
+Restarted: process 3251803 (this one is 3250844), learning off, the practice generator unimportable (imported: False); a new problem of 11 days. Learning rows written: {'learning_gaps': 0, 'learning_experiments': 0, 'learning_candidates': 0}.
+Link 1 pass: decision #14 reason: learned-v1, candidate lc_96c9212aab9f8705e671cc5a8859b360: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contribu...; candidate lc_96c9212aab9f8705e671cc5a8859b360 -> gap lg_ad53f930172e9eb7618e598ebd78d3d4 (observed, cause poor_decision)
+Link 2 pass: decision #14 took defer where rules-v1 takes act; utility per decision on 24 variants by their truth (V1): candidate -0.058, rules-v1 -0.763
+Link 3 pass: earlier abilities on 24 generic variants: candidate -0.058, rules-v1 -0.360 (tolerance 0.05)
+Link 4 not built yet: the following skill with less budget needs the learning policy (learning/meta.py), which has not landed.
+3 of four links pass (three of four: link 4 is not built yet).

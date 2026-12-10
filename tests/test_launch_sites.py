@@ -336,6 +336,17 @@ SITES = {
         (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: the parent reaps one ended child with "
                      "wait4 (its own CPU time, so the cap's SIGKILL is told from the system's), killing it after 30 s, "
                      "measurement only"),
+    ("neuroscifi.acceptance.learning.learned:fresh_test", "process"):
+        (1, "owner", "`python -m neuroscifi.acceptance.learning.learned` and the demo: the parent starts the night's "
+                     "candidate test (candidate._BOOT, the product's own environment and fresh session) that a "
+                     "learned arm's guarded child relays to it, one at a time, killed at its timeout, measurement "
+                     "only"),
+    ("neuroscifi.acceptance.learning.learned:fresh_test", "loop"):
+        (1, "owner", "the same: the parent reads the relayed test's output with select until it ends or its timeout, "
+                     "then reaps it with wait4 (its CPU time), measurement only"),
+    ("neuroscifi.acceptance.learning.planted:run", "executor"):
+        (1, "owner", "`python -m neuroscifi.acceptance.learning.planted`: at most 2 spawned worker processes that fit, "
+                     "score and test planted candidates; the pool ends with the run, measurement only"),
     ("neuroscifi.acceptance.learning.seal:_git", "process"):
         (1, "owner", "`scripts/bench_learning.py look`: git, read only (status, rev-parse, branch -r --contains), "
                      "measurement only"),
