@@ -71,7 +71,8 @@ EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_dis
 NEXT_WORDS = ("replay", "environment", "search", "local_rl", "teach", "test", "wait_for_outcomes")
 GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
                "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen",
-               "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
+               "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low",
+               "readings_too_noisy", "world_changed", "earlier_setup_missed")
 _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "seed", "variants", "control", "arm",
               "prediction", "horizon", "worlds", "noise", "change_rate", "reference", "reference_reliability",
               "factor", "onset", "cost_vector", "gain", "gain_low", "gain_high", "utility", "settled", "wrong",

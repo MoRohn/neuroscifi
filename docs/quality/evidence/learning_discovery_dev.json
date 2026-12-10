@@ -615,13 +615,36 @@
   }
  },
  "constants": {
+  "args": {
+   "budget": 600,
+   "cell_variants": 600,
+   "envs": 12,
+   "eval": 24,
+   "experience": 8,
+   "families": 6,
+   "individuals": 10,
+   "out": "/home/rohn/neuroscifi/.claude/worktrees/agent-a9799502277de44d4/docs/quality/evidence/learning_discovery_dev.json",
+   "seeded": 12,
+   "workers": 4
+  },
   "batch": 4,
   "budget": 600,
+  "building": 0.5,
+  "env_variants": 4,
+  "few": 0.23393937782308158,
   "floor": 0.01,
   "hold": 0.6,
   "learning_rate": 0.5,
+  "local_rl_budget": 300,
+  "lost": {
+   "detect": 0,
+   "sets": 1100,
+   "slice": 300
+  },
+  "most": 4,
   "night_decisions": 2500,
   "penalty": 1.0,
+  "plan_most": 300,
   "pre_share": 0.2,
   "puct": 1.0,
   "search_depth": 6,
@@ -631,7 +654,7 @@
   "best_of_n": {
    "best": 0.1159,
    "best_minus_best_of_n": 0.0,
-   "cpu_seconds": 5.273,
+   "cpu_seconds": 5.189,
    "decisions": 596.8,
    "interval": [
     0.0,
@@ -645,7 +668,7 @@
   "rl_entropic": {
    "best": 0.2765,
    "best_minus_best_of_n": 0.1606,
-   "cpu_seconds": 4.782,
+   "cpu_seconds": 4.785,
    "decisions": 586.3,
    "interval": [
     0.0603,
@@ -658,7 +681,7 @@
   "rl_expected": {
    "best": 0.1892,
    "best_minus_best_of_n": 0.0733,
-   "cpu_seconds": 4.817,
+   "cpu_seconds": 4.833,
    "decisions": 586.3,
    "interval": [
     -0.048,
@@ -671,7 +694,7 @@
   "search": {
    "best": 0.2535,
    "best_minus_best_of_n": 0.1376,
-   "cpu_seconds": 8.152,
+   "cpu_seconds": 8.18,
    "decisions": 539.2,
    "interval": [
     0.0631,
@@ -686,7 +709,7 @@
   "search_rl": {
    "best": 0.3162,
    "best_minus_best_of_n": 0.2003,
-   "cpu_seconds": 6.526,
+   "cpu_seconds": 6.518,
    "decisions": 580.5,
    "interval": [
     0.109,
@@ -698,9 +721,10 @@
   }
  },
  "generator": "practice-v1",
+ "labels": "the night's suspect labels from practice truth (precision 1.0), not trace.later_reading_label (about 0.80): its figures are optimistic",
  "local_rl": {
   "entropic": {
-   "cpu_seconds": 5.3,
+   "cpu_seconds": 5.296,
    "decisions": 566.7,
    "labels": {
     "exploit": 0,
@@ -717,7 +741,7 @@
    "updates": 11.3
   },
   "expected": {
-   "cpu_seconds": 5.272,
+   "cpu_seconds": 5.26,
    "decisions": 566.7,
    "labels": {
     "exploit": 0,
@@ -734,19 +758,19 @@
    "updates": 11.3
   },
   "frozen_search": {
-   "cpu_seconds": 16.572,
+   "cpu_seconds": 8.614,
    "decisions": 585.3,
    "labels": {
     "exploit": 0,
-    "held": 5,
+    "held": 1,
     "no_gain": 1,
-    "noise": 0
+    "noise": 4
    },
    "public_gain": 0.2977,
-   "unseen_gain": 0.4896,
+   "unseen_gain": 0.1059,
    "unseen_interval": [
-    0.0866,
-    0.8925
+    -0.1074,
+    0.3192
    ],
    "updates": 0
   },
@@ -756,7 +780,7 @@
   "change_building": {
    "empty": 3,
    "hypotheses": {
-    "cpu_seconds": 10.914,
+    "cpu_seconds": 10.848,
     "decisions": 1554.4,
     "defer_utility": -0.0199,
     "evaluations": 7.6,
@@ -767,18 +791,18 @@
      "search": 0
     },
     "gain_interval": [
-     -0.0124,
-     0.132
+     -0.0495,
+     0.1041
     ],
-    "gain_over_defer": 0.0598,
+    "gain_over_defer": 0.0273,
     "no_change": 0,
     "no_change_labels": [],
-    "not_defer_everything": 3,
+    "not_defer_everything": 2,
     "not_defer_share_interval": [
-     0.1864,
-     0.7105
+     0.0996,
+     0.5913
     ],
-    "practice_utility": 0.0399,
+    "practice_utility": 0.0074,
     "proposed": 6,
     "reserve": 891.4,
     "searched": 7,
@@ -791,15 +815,23 @@
     },
     "split_min_search": 707,
     "starts": {
-     "acted_during_change": 2,
-     "defer_everything": 4,
+     "acted_during_change": 1,
+     "defer_everything": 5,
      "rules-v1": 1
     }
+   },
+   "hypotheses_minus_plain": {
+    "interval": [
+     -0.0017,
+     0.0054
+    ],
+    "mean": 0.0018,
+    "n": 7
    },
    "individuals": 7,
    "note": null,
    "plain": {
-    "cpu_seconds": 10.759,
+    "cpu_seconds": 10.748,
     "decisions": 1543.6,
     "defer_utility": -0.0199,
     "evaluations": 9.6,
@@ -842,7 +874,7 @@
   "change_building (stand-in cell, not the product's)": {
    "empty": 0,
    "hypotheses": {
-    "cpu_seconds": 11.174,
+    "cpu_seconds": 11.25,
     "decisions": 1576.4,
     "defer_utility": -0.0211,
     "evaluations": 7.8,
@@ -853,19 +885,19 @@
      "search": 0
     },
     "gain_interval": [
-     0.0058,
-     0.1227
+     -0.0757,
+     0.073
     ],
-    "gain_over_defer": 0.0643,
+    "gain_over_defer": -0.0013,
     "no_change": 0,
     "no_change_labels": [],
-    "not_defer_everything": 7,
+    "not_defer_everything": 6,
     "not_defer_share_interval": [
-     0.4417,
-     0.8731
+     0.3516,
+     0.8058
     ],
-    "practice_utility": 0.0432,
-    "proposed": 8,
+    "practice_utility": -0.0225,
+    "proposed": 7,
     "reserve": 886,
     "searched": 10,
     "seeded": 10,
@@ -877,15 +909,23 @@
     },
     "split_min_search": 714,
     "starts": {
-     "acted_during_change": 5,
-     "defer_everything": 3,
-     "rules-v1": 2
+     "acted_during_change": 3,
+     "defer_everything": 4,
+     "rules-v1": 3
     }
+   },
+   "hypotheses_minus_plain": {
+    "interval": [
+     -0.0154,
+     0.0089
+    ],
+    "mean": -0.0032,
+    "n": 10
    },
    "individuals": 10,
    "note": null,
    "plain": {
-    "cpu_seconds": 11.052,
+    "cpu_seconds": 11.143,
     "decisions": 1561.6,
     "defer_utility": -0.0211,
     "evaluations": 9.7,
@@ -928,50 +968,57 @@
   "few_readings": {
    "empty": 5,
    "hypotheses": {
-    "cpu_seconds": 10.951,
-    "decisions": 1554.6,
+    "cpu_seconds": 11.087,
+    "decisions": 1565.2,
     "defer_utility": -0.0319,
-    "evaluations": 7.8,
+    "evaluations": 7.4,
     "experiments": {
-     "environment": 5,
+     "environment": 8,
      "local_rl": 0,
      "replay": 0,
      "search": 0
     },
     "gain_interval": [
-     -0.1302,
-     -0.0047
+     -0.2913,
+     0.0784
     ],
-    "gain_over_defer": -0.0674,
+    "gain_over_defer": -0.1064,
     "no_change": 0,
     "no_change_labels": [],
-    "not_defer_everything": 3,
+    "not_defer_everything": 2,
     "not_defer_share_interval": [
-     0.2725,
-     0.8573
+     0.1427,
+     0.7275
     ],
-    "practice_utility": -0.0993,
-    "proposed": 4,
+    "practice_utility": -0.1384,
+    "proposed": 3,
     "reserve": 899.2,
     "searched": 5,
     "seeded": 5,
     "split": {
-     "experiments": 198.4,
-     "search": 745.8,
+     "experiments": 245.4,
+     "search": 709.4,
      "sets": 610.4,
      "test": 899.2
     },
-    "split_min_search": 686,
+    "split_min_search": 600,
     "starts": {
-     "acted_during_change": 2,
-     "defer_everything": 2,
-     "rules-v1": 1
+     "defer_everything": 3,
+     "rules-v1": 2
     }
+   },
+   "hypotheses_minus_plain": {
+    "interval": [
+     -0.0692,
+     0.025
+    ],
+    "mean": -0.0221,
+    "n": 5
    },
    "individuals": 5,
    "note": null,
    "plain": {
-    "cpu_seconds": 11.017,
+    "cpu_seconds": 10.893,
     "decisions": 1548.2,
     "defer_utility": -0.0319,
     "evaluations": 9.8,
@@ -1014,50 +1061,57 @@
   "few_readings (stand-in cell, not the product's)": {
    "empty": 3,
    "hypotheses": {
-    "cpu_seconds": 10.908,
-    "decisions": 1544,
+    "cpu_seconds": 11.053,
+    "decisions": 1555.3,
     "defer_utility": -0.0298,
-    "evaluations": 7.6,
+    "evaluations": 7.4,
     "experiments": {
-     "environment": 7,
+     "environment": 10,
      "local_rl": 0,
      "replay": 0,
      "search": 0
     },
     "gain_interval": [
-     -0.1158,
-     0.0758
+     -0.1927,
+     0.1119
     ],
-    "gain_over_defer": -0.02,
+    "gain_over_defer": -0.0404,
     "no_change": 0,
     "no_change_labels": [],
-    "not_defer_everything": 5,
+    "not_defer_everything": 3,
     "not_defer_share_interval": [
-     0.4087,
-     0.9004
+     0.1864,
+     0.7105
     ],
-    "practice_utility": -0.0498,
-    "proposed": 5,
+    "practice_utility": -0.0702,
+    "proposed": 4,
     "reserve": 897.1,
     "searched": 7,
     "seeded": 7,
     "split": {
-     "experiments": 199.4,
-     "search": 739.9,
+     "experiments": 219.4,
+     "search": 731.1,
      "sets": 604.7,
      "test": 897.1
     },
-    "split_min_search": 693,
+    "split_min_search": 600,
     "starts": {
-     "acted_during_change": 3,
-     "defer_everything": 2,
-     "rules-v1": 2
+     "defer_everything": 4,
+     "rules-v1": 3
     }
+   },
+   "hypotheses_minus_plain": {
+    "interval": [
+     -0.0464,
+     0.0149
+    ],
+    "mean": -0.0158,
+    "n": 7
    },
    "individuals": 7,
    "note": null,
    "plain": {
-    "cpu_seconds": 11.024,
+    "cpu_seconds": 10.978,
     "decisions": 1553.3,
     "defer_utility": -0.0298,
     "evaluations": 9.7,
@@ -1100,7 +1154,7 @@
   "poor_decision": {
    "empty": 0,
    "hypotheses": {
-    "cpu_seconds": 10.935,
+    "cpu_seconds": 10.966,
     "decisions": 1555.6,
     "defer_utility": -0.0203,
     "evaluations": 7.2,
@@ -1111,19 +1165,19 @@
      "search": 0
     },
     "gain_interval": [
-     -0.0481,
-     0.1655
+     -0.0294,
+     0.1775
     ],
-    "gain_over_defer": 0.0587,
+    "gain_over_defer": 0.074,
     "no_change": 0,
     "no_change_labels": [],
-    "not_defer_everything": 9,
+    "not_defer_everything": 8,
     "not_defer_share_interval": [
-     0.6523,
-     0.9774
+     0.5408,
+     0.9314
     ],
-    "practice_utility": 0.0384,
-    "proposed": 8,
+    "practice_utility": 0.0537,
+    "proposed": 9,
     "reserve": 904.2,
     "searched": 10,
     "seeded": 10,
@@ -1135,17 +1189,24 @@
     },
     "split_min_search": 630,
     "starts": {
-     "acted_during_change": 1,
-     "defer_everything": 1,
-     "reference_late": 1,
-     "rules-v1": 2,
-     "threshold_too_strict": 5
+     "acted_during_change": 4,
+     "defer_everything": 2,
+     "rules-v1": 1,
+     "threshold_too_strict": 3
     }
+   },
+   "hypotheses_minus_plain": {
+    "interval": [
+     0.011,
+     0.231
+    ],
+    "mean": 0.121,
+    "n": 10
    },
    "individuals": 10,
    "note": null,
    "plain": {
-    "cpu_seconds": 10.874,
+    "cpu_seconds": 10.913,
     "decisions": 1535.8,
     "defer_utility": -0.0203,
     "evaluations": 9.5,
@@ -1192,7 +1253,7 @@
    "cell": "estimate_cell",
    "experience_acts": 45,
    "hypotheses": {
-    "cpu_seconds": 10.458,
+    "cpu_seconds": 10.375,
     "decisions": 1564,
     "defer_utility": -0.020818764568764567,
     "evaluations": 8,
@@ -1222,7 +1283,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.389,
+    "cpu_seconds": 10.392,
     "decisions": 1540,
     "defer_utility": -0.020818764568764567,
     "evaluations": 10,
@@ -1267,22 +1328,22 @@
    "cell": "estimate_cell",
    "experience_acts": 65,
    "hypotheses": {
-    "cpu_seconds": 10.285,
+    "cpu_seconds": 10.316,
     "decisions": 1523,
     "defer_utility": -0.0461489898989899,
     "evaluations": 7,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.12297979797979798,
-    "label": null,
+    "gain_over_defer": 0.0,
+    "label": "defer_everything",
     "odds": {
      "acted_during_change": 0.286,
      "readings_too_noisy": 0.429,
      "reference_late": 0.286
     },
     "parent_utility": -0.37588245088245087,
-    "practice_utility": 0.07683080808080808,
+    "practice_utility": -0.0461489898989899,
     "proposed": true,
     "reserve": 886,
     "seeded": true,
@@ -1292,12 +1353,12 @@
      "sets": 597,
      "test": 886
     },
-    "start": "acted_during_change",
-    "training_utility": 0.07770562770562771
+    "start": "defer_everything",
+    "training_utility": -0.06515151515151515
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.207,
+    "cpu_seconds": 10.226,
     "decisions": 1515,
     "defer_utility": -0.0461489898989899,
     "evaluations": 9,
@@ -1326,7 +1387,7 @@
    "cell": "estimate_cell",
    "experience_acts": 87,
    "hypotheses": {
-    "cpu_seconds": 11.448,
+    "cpu_seconds": 11.383,
     "decisions": 1573,
     "defer_utility": -0.023473748473748474,
     "evaluations": 8,
@@ -1356,7 +1417,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.295,
+    "cpu_seconds": 11.405,
     "decisions": 1569,
     "defer_utility": -0.023473748473748474,
     "evaluations": 10,
@@ -1393,7 +1454,7 @@
    "cell": "estimate_cell",
    "experience_acts": 61,
    "hypotheses": {
-    "cpu_seconds": 10.927,
+    "cpu_seconds": 10.9,
     "decisions": 1582,
     "defer_utility": -0.013174325674325674,
     "evaluations": 8,
@@ -1423,7 +1484,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.811,
+    "cpu_seconds": 10.737,
     "decisions": 1566,
     "defer_utility": -0.013174325674325674,
     "evaluations": 10,
@@ -1452,7 +1513,7 @@
    "cell": "estimate_cell",
    "experience_acts": 39,
    "hypotheses": {
-    "cpu_seconds": 10.17,
+    "cpu_seconds": 10.122,
     "decisions": 1494,
     "defer_utility": -0.008531746031746031,
     "evaluations": 7,
@@ -1482,7 +1543,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 9.927,
+    "cpu_seconds": 9.94,
     "decisions": 1496,
     "defer_utility": -0.008531746031746031,
     "evaluations": 9,
@@ -1511,7 +1572,7 @@
    "cell": "estimate_cell",
    "experience_acts": 32,
    "hypotheses": {
-    "cpu_seconds": 11.625,
+    "cpu_seconds": 11.505,
     "decisions": 1584,
     "defer_utility": -0.01266025641025641,
     "evaluations": 7,
@@ -1541,7 +1602,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.299,
+    "cpu_seconds": 11.226,
     "decisions": 1590,
     "defer_utility": -0.01266025641025641,
     "evaluations": 9,
@@ -1570,14 +1631,14 @@
    "cell": "estimate_cell",
    "experience_acts": 79,
    "hypotheses": {
-    "cpu_seconds": 11.487,
+    "cpu_seconds": 11.333,
     "decisions": 1561,
     "defer_utility": -0.014316239316239316,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.03775183150183149,
+    "gain_over_defer": -0.06674297924297923,
     "label": null,
     "odds": {
      "acted_during_change": 0.667,
@@ -1585,7 +1646,7 @@
      "reference_late": 0.222
     },
     "parent_utility": -0.33271103896103893,
-    "practice_utility": 0.023435592185592182,
+    "practice_utility": -0.08105921855921855,
     "proposed": true,
     "reserve": 908,
     "seeded": true,
@@ -1596,11 +1657,11 @@
      "test": 908
     },
     "start": "acted_during_change",
-    "training_utility": 0.008522727272727265
+    "training_utility": 0.021022727272727266
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.382,
+    "cpu_seconds": 11.309,
     "decisions": 1529,
     "defer_utility": -0.014316239316239316,
     "evaluations": 10,
@@ -1629,37 +1690,36 @@
    "cell": "estimate_cell",
    "experience_acts": 48,
    "hypotheses": {
-    "cpu_seconds": 10.334,
-    "decisions": 1490,
+    "cpu_seconds": 10.62,
+    "decisions": 1540,
     "defer_utility": -0.020274170274170274,
-    "evaluations": 7,
+    "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": -0.1493582806082806,
+    "gain_over_defer": -0.44724025974025977,
     "label": null,
     "odds": {
-     "acted_during_change": 0.667,
-     "acted_on_few_readings": 0.222,
-     "readings_too_noisy": 0.111
+     "acted_on_few_readings": 0.824,
+     "readings_too_noisy": 0.176
     },
     "parent_utility": 0.30437062937062936,
-    "practice_utility": -0.16963245088245088,
-    "proposed": true,
+    "practice_utility": -0.46751443001443,
+    "proposed": false,
     "reserve": 928,
     "seeded": true,
     "split": {
-     "experiments": 204,
-     "search": 707,
+     "experiments": 153,
+     "search": 808,
      "sets": 579,
      "test": 928
     },
-    "start": "acted_during_change",
-    "training_utility": 0.4715034965034965
+    "start": "rules-v1",
+    "training_utility": 0.30437062937062936
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.614,
+    "cpu_seconds": 10.441,
     "decisions": 1488,
     "defer_utility": -0.020274170274170274,
     "evaluations": 9,
@@ -1712,19 +1772,18 @@
    "cell": "estimate_cell",
    "experience_acts": 78,
    "hypotheses": {
-    "cpu_seconds": 10.099,
-    "decisions": 1527,
+    "cpu_seconds": 10.256,
+    "decisions": 1573,
     "defer_utility": -0.018612637362637362,
-    "evaluations": 7,
+    "evaluations": 8,
     "experiments": [
      "environment"
     ],
     "gain_over_defer": -0.08499555999555998,
     "label": null,
     "odds": {
-     "acted_during_change": 0.667,
-     "acted_on_few_readings": 0.222,
-     "readings_too_noisy": 0.111
+     "acted_on_few_readings": 0.462,
+     "readings_too_noisy": 0.538
     },
     "parent_utility": 0.12083333333333332,
     "practice_utility": -0.10360819735819735,
@@ -1732,8 +1791,8 @@
     "reserve": 900,
     "seeded": true,
     "split": {
-     "experiments": 208,
-     "search": 686,
+     "experiments": 156,
+     "search": 784,
      "sets": 633,
      "test": 900
     },
@@ -1742,7 +1801,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.296,
+    "cpu_seconds": 10.1,
     "decisions": 1515,
     "defer_utility": -0.018612637362637362,
     "evaluations": 9,
@@ -1771,19 +1830,19 @@
    "cell": "estimate_cell",
    "experience_acts": 66,
    "hypotheses": {
-    "cpu_seconds": 11.484,
-    "decisions": 1577,
+    "cpu_seconds": 11.642,
+    "decisions": 1586,
     "defer_utility": -0.05580808080808081,
-    "evaluations": 8,
+    "evaluations": 7,
     "experiments": [
+     "environment",
      "environment"
     ],
     "gain_over_defer": 0.0,
     "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.286,
-     "acted_on_few_readings": 0.286,
-     "readings_too_noisy": 0.429
+     "acted_on_few_readings": 0.269,
+     "readings_too_noisy": 0.731
     },
     "parent_utility": -0.852732683982684,
     "practice_utility": -0.05580808080808081,
@@ -1791,8 +1850,8 @@
     "reserve": 894,
     "seeded": true,
     "split": {
-     "experiments": 192,
-     "search": 744,
+     "experiments": 294,
+     "search": 651,
      "sets": 641,
      "test": 894
     },
@@ -1801,7 +1860,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.644,
+    "cpu_seconds": 11.38,
     "decisions": 1571,
     "defer_utility": -0.05580808080808081,
     "evaluations": 10,
@@ -1830,37 +1889,37 @@
    "cell": "estimate_cell",
    "experience_acts": 60,
    "hypotheses": {
-    "cpu_seconds": 11.501,
-    "decisions": 1609,
+    "cpu_seconds": 11.215,
+    "decisions": 1527,
     "defer_utility": -0.014135864135864136,
-    "evaluations": 8,
+    "evaluations": 6,
     "experiments": [
+     "environment",
      "environment"
     ],
-    "gain_over_defer": -0.10267718392718392,
-    "label": null,
+    "gain_over_defer": 0.0,
+    "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.286,
-     "acted_on_few_readings": 0.286,
-     "readings_too_noisy": 0.429
+     "acted_on_few_readings": 0.269,
+     "readings_too_noisy": 0.731
     },
     "parent_utility": -0.10288461538461538,
-    "practice_utility": -0.11681304806304806,
+    "practice_utility": -0.014135864135864136,
     "proposed": true,
     "reserve": 876,
     "seeded": true,
     "split": {
-     "experiments": 200,
-     "search": 800,
+     "experiments": 318,
+     "search": 600,
      "sets": 609,
      "test": 876
     },
-    "start": "acted_during_change",
-    "training_utility": 0.030303030303030297
+    "start": "defer_everything",
+    "training_utility": -0.027472527472527472
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.263,
+    "cpu_seconds": 11.249,
     "decisions": 1609,
     "defer_utility": -0.014135864135864136,
     "evaluations": 10,
@@ -1905,19 +1964,19 @@
    "cell": "estimate_cell",
    "experience_acts": 71,
    "hypotheses": {
-    "cpu_seconds": 11.339,
-    "decisions": 1570,
+    "cpu_seconds": 11.702,
+    "decisions": 1600,
     "defer_utility": -0.050755494505494506,
-    "evaluations": 9,
+    "evaluations": 8,
     "experiments": [
+     "environment",
      "environment"
     ],
     "gain_over_defer": 0.0,
     "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.286,
-     "acted_on_few_readings": 0.286,
-     "readings_too_noisy": 0.429
+     "acted_on_few_readings": 0.269,
+     "readings_too_noisy": 0.731
     },
     "parent_utility": -0.6800553613053613,
     "practice_utility": -0.050755494505494506,
@@ -1925,8 +1984,8 @@
     "reserve": 898,
     "seeded": true,
     "split": {
-     "experiments": 188,
-     "search": 792,
+     "experiments": 306,
+     "search": 704,
      "sets": 590,
      "test": 898
     },
@@ -1935,7 +1994,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.267,
+    "cpu_seconds": 11.293,
     "decisions": 1558,
     "defer_utility": -0.050755494505494506,
     "evaluations": 11,
@@ -1964,23 +2023,23 @@
    "cell": "wrong_acts",
    "experience_acts": 76,
    "hypotheses": {
-    "cpu_seconds": 10.893,
+    "cpu_seconds": 10.752,
     "decisions": 1533,
     "defer_utility": -0.020652958152958152,
     "evaluations": 7,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.24117063492063492,
+    "gain_over_defer": 0.12888431013431012,
     "label": null,
     "odds": {
-     "acted_during_change": 0.595,
-     "readings_too_noisy": 0.081,
-     "reference_late": 0.162,
-     "threshold_too_strict": 0.162
+     "acted_during_change": 0.207,
+     "readings_too_noisy": 0.379,
+     "reference_late": 0.207,
+     "threshold_too_strict": 0.207
     },
     "parent_utility": 0.5891608391608392,
-    "practice_utility": 0.22051767676767678,
+    "practice_utility": 0.10823135198135198,
     "proposed": true,
     "reserve": 900,
     "seeded": true,
@@ -1990,12 +2049,12 @@
      "sets": 602,
      "test": 900
     },
-    "start": "threshold_too_strict",
-    "training_utility": 0.6625874125874126
+    "start": "acted_during_change",
+    "training_utility": 0.6853146853146853
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.545,
+    "cpu_seconds": 11.374,
     "decisions": 1582,
     "defer_utility": -0.020652958152958152,
     "evaluations": 10,
@@ -2024,7 +2083,7 @@
    "cell": "wrong_acts",
    "experience_acts": 51,
    "hypotheses": {
-    "cpu_seconds": 10.202,
+    "cpu_seconds": 9.964,
     "decisions": 1507,
     "defer_utility": -0.03573232323232323,
     "evaluations": 7,
@@ -2055,7 +2114,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.731,
+    "cpu_seconds": 10.563,
     "decisions": 1532,
     "defer_utility": -0.03573232323232323,
     "evaluations": 10,
@@ -2084,7 +2143,7 @@
    "cell": "wrong_acts",
    "experience_acts": 77,
    "hypotheses": {
-    "cpu_seconds": 11.274,
+    "cpu_seconds": 11.286,
     "decisions": 1591,
     "defer_utility": -0.0065656565656565654,
     "evaluations": 8,
@@ -2094,10 +2153,10 @@
     "gain_over_defer": 0.18033910533910533,
     "label": null,
     "odds": {
-     "acted_during_change": 0.162,
+     "acted_during_change": 0.595,
      "readings_too_noisy": 0.081,
      "reference_late": 0.162,
-     "threshold_too_strict": 0.595
+     "threshold_too_strict": 0.162
     },
     "parent_utility": 0.23653846153846153,
     "practice_utility": 0.17377344877344877,
@@ -2115,7 +2174,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.21,
+    "cpu_seconds": 11.19,
     "decisions": 1532,
     "defer_utility": -0.0065656565656565654,
     "evaluations": 10,
@@ -2144,7 +2203,7 @@
    "cell": "wrong_acts",
    "experience_acts": 88,
    "hypotheses": {
-    "cpu_seconds": 10.353,
+    "cpu_seconds": 10.347,
     "decisions": 1544,
     "defer_utility": -0.014583333333333334,
     "evaluations": 7,
@@ -2154,10 +2213,10 @@
     "gain_over_defer": 0.10431998556998559,
     "label": null,
     "odds": {
-     "acted_during_change": 0.162,
-     "readings_too_noisy": 0.081,
-     "reference_late": 0.595,
-     "threshold_too_strict": 0.162
+     "acted_during_change": 0.207,
+     "readings_too_noisy": 0.379,
+     "reference_late": 0.207,
+     "threshold_too_strict": 0.207
     },
     "parent_utility": 0.3176948051948052,
     "practice_utility": 0.08973665223665225,
@@ -2175,7 +2234,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.384,
+    "cpu_seconds": 10.414,
     "decisions": 1509,
     "defer_utility": -0.014583333333333334,
     "evaluations": 9,
@@ -2204,7 +2263,7 @@
    "cell": "wrong_acts",
    "experience_acts": 48,
    "hypotheses": {
-    "cpu_seconds": 11.387,
+    "cpu_seconds": 11.44,
     "decisions": 1551,
     "defer_utility": -0.006944444444444444,
     "evaluations": 7,
@@ -2235,7 +2294,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.902,
+    "cpu_seconds": 10.971,
     "decisions": 1528,
     "defer_utility": -0.006944444444444444,
     "evaluations": 9,
@@ -2264,14 +2323,14 @@
    "cell": "wrong_acts",
    "experience_acts": 68,
    "hypotheses": {
-    "cpu_seconds": 11.438,
+    "cpu_seconds": 11.559,
     "decisions": 1542,
     "defer_utility": -0.010780885780885782,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.011383061383061369,
+    "gain_over_defer": 0.2765151515151515,
     "label": null,
     "odds": {
      "acted_during_change": 0.207,
@@ -2280,8 +2339,8 @@
      "threshold_too_strict": 0.207
     },
     "parent_utility": 0.42589285714285713,
-    "practice_utility": 0.0006021756021755906,
-    "proposed": false,
+    "practice_utility": 0.26573426573426573,
+    "proposed": true,
     "reserve": 902,
     "seeded": true,
     "split": {
@@ -2290,12 +2349,12 @@
      "sets": 564,
      "test": 902
     },
-    "start": "rules-v1",
-    "training_utility": 0.42589285714285713
+    "start": "acted_during_change",
+    "training_utility": 0.475
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.574,
+    "cpu_seconds": 11.671,
     "decisions": 1565,
     "defer_utility": -0.010780885780885782,
     "evaluations": 11,
@@ -2324,15 +2383,15 @@
    "cell": "wrong_acts",
    "experience_acts": 78,
    "hypotheses": {
-    "cpu_seconds": 11.727,
+    "cpu_seconds": 11.73,
     "decisions": 1553,
     "defer_utility": -0.013937451437451438,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": -0.09512015762015762,
-    "label": null,
+    "gain_over_defer": 0.0,
+    "label": "defer_everything",
     "odds": {
      "acted_during_change": 0.595,
      "readings_too_noisy": 0.081,
@@ -2340,7 +2399,7 @@
      "threshold_too_strict": 0.162
     },
     "parent_utility": -0.21615259740259735,
-    "practice_utility": -0.10905760905760906,
+    "practice_utility": -0.013937451437451438,
     "proposed": true,
     "reserve": 894,
     "seeded": true,
@@ -2350,12 +2409,12 @@
      "sets": 549,
      "test": 894
     },
-    "start": "reference_late",
-    "training_utility": 0.04169372294372293
+    "start": "defer_everything",
+    "training_utility": -0.019345238095238096
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.995,
+    "cpu_seconds": 11.082,
     "decisions": 1529,
     "defer_utility": -0.013937451437451438,
     "evaluations": 10,
@@ -2384,14 +2443,14 @@
    "cell": "wrong_acts",
    "experience_acts": 70,
    "hypotheses": {
-    "cpu_seconds": 11.093,
+    "cpu_seconds": 11.181,
     "decisions": 1594,
     "defer_utility": -0.026915445665445667,
     "evaluations": 7,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.2946928071928072,
+    "gain_over_defer": 0.2839785214785215,
     "label": null,
     "odds": {
      "acted_during_change": 0.207,
@@ -2400,7 +2459,7 @@
      "threshold_too_strict": 0.207
     },
     "parent_utility": 0.3458916083916084,
-    "practice_utility": 0.26777736152736153,
+    "practice_utility": 0.2570630758130758,
     "proposed": true,
     "reserve": 902,
     "seeded": true,
@@ -2410,12 +2469,12 @@
      "sets": 599,
      "test": 902
     },
-    "start": "threshold_too_strict",
-    "training_utility": 0.3942307692307692
+    "start": "acted_during_change",
+    "training_utility": 0.4903846153846154
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 11.132,
+    "cpu_seconds": 11.198,
     "decisions": 1544,
     "defer_utility": -0.026915445665445667,
     "evaluations": 9,
@@ -2444,14 +2503,14 @@
    "cell": "wrong_acts",
    "experience_acts": 52,
    "hypotheses": {
-    "cpu_seconds": 10.864,
+    "cpu_seconds": 11.089,
     "decisions": 1568,
     "defer_utility": -0.028365384615384615,
     "evaluations": 7,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.149969474969475,
+    "gain_over_defer": 0.06636904761904762,
     "label": null,
     "odds": {
      "acted_during_change": 0.207,
@@ -2460,7 +2519,7 @@
      "threshold_too_strict": 0.207
     },
     "parent_utility": -0.2365967365967366,
-    "practice_utility": 0.12160409035409037,
+    "practice_utility": 0.038003663003663,
     "proposed": true,
     "reserve": 898,
     "seeded": true,
@@ -2471,11 +2530,11 @@
      "test": 898
     },
     "start": "acted_during_change",
-    "training_utility": 0.07518939393939392
+    "training_utility": 0.013636363636363641
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.126,
+    "cpu_seconds": 10.313,
     "decisions": 1537,
     "defer_utility": -0.028365384615384615,
     "evaluations": 9,
@@ -2504,7 +2563,7 @@
    "cell": "wrong_acts",
    "experience_acts": 84,
    "hypotheses": {
-    "cpu_seconds": 10.12,
+    "cpu_seconds": 10.317,
     "decisions": 1573,
     "defer_utility": -0.03851010101010101,
     "evaluations": 6,
@@ -2515,10 +2574,10 @@
     "gain_over_defer": -0.3435127372627373,
     "label": null,
     "odds": {
-     "acted_during_change": 0.279,
-     "readings_too_noisy": 0.07,
-     "reference_late": 0.14,
-     "threshold_too_strict": 0.512
+     "acted_during_change": 0.746,
+     "readings_too_noisy": 0.051,
+     "reference_late": 0.102,
+     "threshold_too_strict": 0.102
     },
     "parent_utility": 0.41875,
     "practice_utility": -0.3820228382728383,
@@ -2536,7 +2595,7 @@
    },
    "mode": "estimate",
    "plain": {
-    "cpu_seconds": 10.143,
+    "cpu_seconds": 10.356,
     "decisions": 1500,
     "defer_utility": -0.03851010101010101,
     "evaluations": 8,
@@ -2565,7 +2624,7 @@
    "cell": "stand_in_third",
    "experience_acts": 45,
    "hypotheses": {
-    "cpu_seconds": 10.159,
+    "cpu_seconds": 10.373,
     "decisions": 1564,
     "defer_utility": -0.020818764568764567,
     "evaluations": 8,
@@ -2595,7 +2654,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.167,
+    "cpu_seconds": 10.409,
     "decisions": 1540,
     "defer_utility": -0.020818764568764567,
     "evaluations": 10,
@@ -2624,7 +2683,7 @@
    "cell": "stand_in_third",
    "experience_acts": 51,
    "hypotheses": {
-    "cpu_seconds": 12.386,
+    "cpu_seconds": 12.576,
     "decisions": 1625,
     "defer_utility": -0.010930735930735931,
     "evaluations": 9,
@@ -2654,7 +2713,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 12.1,
+    "cpu_seconds": 12.342,
     "decisions": 1549,
     "defer_utility": -0.010930735930735931,
     "evaluations": 10,
@@ -2683,14 +2742,14 @@
    "cell": "stand_in_third",
    "experience_acts": 38,
    "hypotheses": {
-    "cpu_seconds": 11.451,
+    "cpu_seconds": 11.158,
     "decisions": 1554,
     "defer_utility": -0.03232600732600733,
     "evaluations": 7,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.21635864135864136,
+    "gain_over_defer": 0.12614607614607615,
     "label": null,
     "odds": {
      "acted_during_change": 0.286,
@@ -2698,7 +2757,7 @@
      "reference_late": 0.286
     },
     "parent_utility": -0.8700008325008325,
-    "practice_utility": 0.18403263403263403,
+    "practice_utility": 0.09382006882006882,
     "proposed": true,
     "reserve": 910,
     "seeded": true,
@@ -2709,11 +2768,11 @@
      "test": 910
     },
     "start": "acted_during_change",
-    "training_utility": 0.27321428571428574
+    "training_utility": 0.2398809523809524
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.267,
+    "cpu_seconds": 11.033,
     "decisions": 1560,
     "defer_utility": -0.03232600732600733,
     "evaluations": 9,
@@ -2742,22 +2801,22 @@
    "cell": "stand_in_third",
    "experience_acts": 65,
    "hypotheses": {
-    "cpu_seconds": 10.738,
+    "cpu_seconds": 10.492,
     "decisions": 1617,
     "defer_utility": -0.0461489898989899,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.12297979797979798,
-    "label": null,
+    "gain_over_defer": 0.0,
+    "label": "defer_everything",
     "odds": {
      "acted_during_change": 0.286,
      "readings_too_noisy": 0.429,
      "reference_late": 0.286
     },
     "parent_utility": -0.23966450216450214,
-    "practice_utility": 0.07683080808080808,
+    "practice_utility": -0.0461489898989899,
     "proposed": true,
     "reserve": 868,
     "seeded": true,
@@ -2767,12 +2826,12 @@
      "sets": 597,
      "test": 868
     },
-    "start": "acted_during_change",
-    "training_utility": 0.07770562770562771
+    "start": "defer_everything",
+    "training_utility": -0.06515151515151515
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.501,
+    "cpu_seconds": 10.283,
     "decisions": 1607,
     "defer_utility": -0.0461489898989899,
     "evaluations": 10,
@@ -2801,14 +2860,14 @@
    "cell": "stand_in_third",
    "experience_acts": 87,
    "hypotheses": {
-    "cpu_seconds": 11.24,
+    "cpu_seconds": 11.053,
     "decisions": 1557,
     "defer_utility": -0.023473748473748474,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": -0.0175976800976801,
+    "gain_over_defer": -0.07342796092796093,
     "label": null,
     "odds": {
      "acted_during_change": 0.286,
@@ -2816,7 +2875,7 @@
      "reference_late": 0.286
     },
     "parent_utility": -0.22365551115551116,
-    "practice_utility": -0.04107142857142857,
+    "practice_utility": -0.0969017094017094,
     "proposed": true,
     "reserve": 896,
     "seeded": true,
@@ -2827,11 +2886,11 @@
      "test": 896
     },
     "start": "acted_during_change",
-    "training_utility": 0.22821969696969696
+    "training_utility": 0.24307983682983683
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.351,
+    "cpu_seconds": 11.107,
     "decisions": 1549,
     "defer_utility": -0.023473748473748474,
     "evaluations": 10,
@@ -2860,14 +2919,14 @@
    "cell": "stand_in_third",
    "experience_acts": 32,
    "hypotheses": {
-    "cpu_seconds": 12.199,
+    "cpu_seconds": 12.169,
     "decisions": 1611,
     "defer_utility": -0.028688672438672437,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.04674769674769674,
+    "gain_over_defer": -0.2357961482961483,
     "label": null,
     "odds": {
      "acted_during_change": 0.667,
@@ -2875,8 +2934,8 @@
      "reference_late": 0.222
     },
     "parent_utility": 0.4753787878787879,
-    "practice_utility": 0.018059024309024313,
-    "proposed": true,
+    "practice_utility": -0.26448482073482077,
+    "proposed": false,
     "reserve": 868,
     "seeded": true,
     "split": {
@@ -2885,12 +2944,12 @@
      "sets": 591,
      "test": 868
     },
-    "start": "acted_during_change",
-    "training_utility": 0.48125
+    "start": "rules-v1",
+    "training_utility": 0.4753787878787879
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 12.292,
+    "cpu_seconds": 12.148,
     "decisions": 1611,
     "defer_utility": -0.028688672438672437,
     "evaluations": 10,
@@ -2919,7 +2978,7 @@
    "cell": "stand_in_third",
    "experience_acts": 61,
    "hypotheses": {
-    "cpu_seconds": 10.725,
+    "cpu_seconds": 11.032,
     "decisions": 1590,
     "defer_utility": -0.013174325674325674,
     "evaluations": 8,
@@ -2949,7 +3008,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.576,
+    "cpu_seconds": 10.921,
     "decisions": 1576,
     "defer_utility": -0.013174325674325674,
     "evaluations": 10,
@@ -2978,7 +3037,7 @@
    "cell": "stand_in_third",
    "experience_acts": 39,
    "hypotheses": {
-    "cpu_seconds": 10.302,
+    "cpu_seconds": 10.562,
     "decisions": 1501,
     "defer_utility": -0.008531746031746031,
     "evaluations": 7,
@@ -3008,7 +3067,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.189,
+    "cpu_seconds": 10.444,
     "decisions": 1505,
     "defer_utility": -0.008531746031746031,
     "evaluations": 9,
@@ -3037,7 +3096,7 @@
    "cell": "stand_in_third",
    "experience_acts": 32,
    "hypotheses": {
-    "cpu_seconds": 11.404,
+    "cpu_seconds": 11.629,
     "decisions": 1584,
     "defer_utility": -0.01266025641025641,
     "evaluations": 7,
@@ -3067,7 +3126,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.067,
+    "cpu_seconds": 11.376,
     "decisions": 1590,
     "defer_utility": -0.01266025641025641,
     "evaluations": 9,
@@ -3096,14 +3155,14 @@
    "cell": "stand_in_third",
    "experience_acts": 79,
    "hypotheses": {
-    "cpu_seconds": 11.138,
+    "cpu_seconds": 11.453,
     "decisions": 1561,
     "defer_utility": -0.014316239316239316,
     "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": 0.03775183150183149,
+    "gain_over_defer": -0.06674297924297923,
     "label": null,
     "odds": {
      "acted_during_change": 0.667,
@@ -3111,7 +3170,7 @@
      "reference_late": 0.222
     },
     "parent_utility": -0.33271103896103893,
-    "practice_utility": 0.023435592185592182,
+    "practice_utility": -0.08105921855921855,
     "proposed": true,
     "reserve": 916,
     "seeded": true,
@@ -3122,11 +3181,11 @@
      "test": 916
     },
     "start": "acted_during_change",
-    "training_utility": 0.008522727272727265
+    "training_utility": 0.021022727272727266
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.009,
+    "cpu_seconds": 11.362,
     "decisions": 1529,
     "defer_utility": -0.014316239316239316,
     "evaluations": 10,
@@ -3155,37 +3214,36 @@
    "cell": "stand_in_third",
    "experience_acts": 48,
    "hypotheses": {
-    "cpu_seconds": 10.234,
-    "decisions": 1490,
+    "cpu_seconds": 10.59,
+    "decisions": 1540,
     "defer_utility": -0.020274170274170274,
-    "evaluations": 7,
+    "evaluations": 8,
     "experiments": [
      "environment"
     ],
-    "gain_over_defer": -0.1493582806082806,
+    "gain_over_defer": -0.44724025974025977,
     "label": null,
     "odds": {
-     "acted_during_change": 0.667,
-     "acted_on_few_readings": 0.222,
-     "readings_too_noisy": 0.111
+     "acted_on_few_readings": 0.824,
+     "readings_too_noisy": 0.176
     },
     "parent_utility": 0.30437062937062936,
-    "practice_utility": -0.16963245088245088,
-    "proposed": true,
+    "practice_utility": -0.46751443001443,
+    "proposed": false,
     "reserve": 928,
     "seeded": true,
     "split": {
-     "experiments": 204,
-     "search": 707,
+     "experiments": 153,
+     "search": 808,
      "sets": 579,
      "test": 928
     },
-    "start": "acted_during_change",
-    "training_utility": 0.4715034965034965
+    "start": "rules-v1",
+    "training_utility": 0.30437062937062936
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.505,
+    "cpu_seconds": 10.44,
     "decisions": 1488,
     "defer_utility": -0.020274170274170274,
     "evaluations": 9,
@@ -3222,37 +3280,37 @@
    "cell": "stand_in_third",
    "experience_acts": 68,
    "hypotheses": {
-    "cpu_seconds": 11.932,
-    "decisions": 1560,
+    "cpu_seconds": 11.828,
+    "decisions": 1584,
     "defer_utility": -0.033152958152958156,
-    "evaluations": 9,
+    "evaluations": 8,
     "experiments": [
+     "environment",
      "environment"
     ],
-    "gain_over_defer": -0.052272727272727276,
-    "label": null,
+    "gain_over_defer": 0.0,
+    "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.222,
      "acted_on_few_readings": 0.667,
-     "readings_too_noisy": 0.111
+     "readings_too_noisy": 0.333
     },
     "parent_utility": -0.11571969696969697,
-    "practice_utility": -0.08542568542568542,
+    "practice_utility": -0.033152958152958156,
     "proposed": true,
     "reserve": 858,
     "seeded": true,
     "split": {
-     "experiments": 200,
-     "search": 765,
+     "experiments": 309,
+     "search": 680,
      "sets": 595,
      "test": 858
     },
-    "start": "acted_during_change",
-    "training_utility": 0.14696969696969697
+    "start": "defer_everything",
+    "training_utility": -0.04678030303030303
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.992,
+    "cpu_seconds": 11.918,
     "decisions": 1615,
     "defer_utility": -0.033152958152958156,
     "evaluations": 12,
@@ -3289,19 +3347,18 @@
    "cell": "stand_in_third",
    "experience_acts": 78,
    "hypotheses": {
-    "cpu_seconds": 9.98,
-    "decisions": 1534,
+    "cpu_seconds": 10.419,
+    "decisions": 1581,
     "defer_utility": -0.018612637362637362,
-    "evaluations": 7,
+    "evaluations": 8,
     "experiments": [
      "environment"
     ],
     "gain_over_defer": -0.08499555999555998,
     "label": null,
     "odds": {
-     "acted_during_change": 0.667,
-     "acted_on_few_readings": 0.222,
-     "readings_too_noisy": 0.111
+     "acted_on_few_readings": 0.462,
+     "readings_too_noisy": 0.538
     },
     "parent_utility": 0.3765151515151515,
     "practice_utility": -0.10360819735819735,
@@ -3309,8 +3366,8 @@
     "reserve": 902,
     "seeded": true,
     "split": {
-     "experiments": 208,
-     "search": 693,
+     "experiments": 156,
+     "search": 792,
      "sets": 633,
      "test": 902
     },
@@ -3319,7 +3376,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.189,
+    "cpu_seconds": 10.211,
     "decisions": 1524,
     "defer_utility": -0.018612637362637362,
     "evaluations": 9,
@@ -3348,19 +3405,19 @@
    "cell": "stand_in_third",
    "experience_acts": 66,
    "hypotheses": {
-    "cpu_seconds": 11.192,
-    "decisions": 1540,
+    "cpu_seconds": 11.477,
+    "decisions": 1541,
     "defer_utility": -0.05580808080808081,
-    "evaluations": 7,
+    "evaluations": 6,
     "experiments": [
+     "environment",
      "environment"
     ],
     "gain_over_defer": 0.0,
     "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.286,
-     "acted_on_few_readings": 0.286,
-     "readings_too_noisy": 0.429
+     "acted_on_few_readings": 0.269,
+     "readings_too_noisy": 0.731
     },
     "parent_utility": -1.136228354978355,
     "practice_utility": -0.05580808080808081,
@@ -3368,8 +3425,8 @@
     "reserve": 888,
     "seeded": true,
     "split": {
-     "experiments": 192,
-     "search": 707,
+     "experiments": 294,
+     "search": 606,
      "sets": 641,
      "test": 888
     },
@@ -3378,7 +3435,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.443,
+    "cpu_seconds": 11.462,
     "decisions": 1550,
     "defer_utility": -0.05580808080808081,
     "evaluations": 9,
@@ -3407,37 +3464,37 @@
    "cell": "stand_in_third",
    "experience_acts": 60,
    "hypotheses": {
-    "cpu_seconds": 11.546,
-    "decisions": 1609,
+    "cpu_seconds": 11.259,
+    "decisions": 1527,
     "defer_utility": -0.014135864135864136,
-    "evaluations": 8,
+    "evaluations": 6,
     "experiments": [
+     "environment",
      "environment"
     ],
-    "gain_over_defer": -0.10267718392718392,
-    "label": null,
+    "gain_over_defer": 0.0,
+    "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.286,
-     "acted_on_few_readings": 0.286,
-     "readings_too_noisy": 0.429
+     "acted_on_few_readings": 0.269,
+     "readings_too_noisy": 0.731
     },
     "parent_utility": -0.10288461538461538,
-    "practice_utility": -0.11681304806304806,
+    "practice_utility": -0.014135864135864136,
     "proposed": true,
     "reserve": 876,
     "seeded": true,
     "split": {
-     "experiments": 200,
-     "search": 800,
+     "experiments": 318,
+     "search": 600,
      "sets": 609,
      "test": 876
     },
-    "start": "acted_during_change",
-    "training_utility": 0.030303030303030297
+    "start": "defer_everything",
+    "training_utility": -0.027472527472527472
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.342,
+    "cpu_seconds": 11.312,
     "decisions": 1609,
     "defer_utility": -0.014135864135864136,
     "evaluations": 10,
@@ -3466,19 +3523,16 @@
    "cell": "stand_in_third",
    "experience_acts": 54,
    "hypotheses": {
-    "cpu_seconds": 10.849,
-    "decisions": 1553,
+    "cpu_seconds": 11.041,
+    "decisions": 1567,
     "defer_utility": -0.015705128205128205,
-    "evaluations": 7,
-    "experiments": [
-     "environment"
-    ],
+    "evaluations": 9,
+    "experiments": [],
     "gain_over_defer": 0.2493513431013431,
     "label": null,
     "odds": {
-     "acted_during_change": 0.222,
      "acted_on_few_readings": 0.667,
-     "readings_too_noisy": 0.111
+     "readings_too_noisy": 0.333
     },
     "parent_utility": 0.9256410256410257,
     "practice_utility": 0.2336462148962149,
@@ -3486,8 +3540,8 @@
     "reserve": 918,
     "seeded": true,
     "split": {
-     "experiments": 204,
-     "search": 763,
+     "experiments": 0,
+     "search": 981,
      "sets": 586,
      "test": 918
     },
@@ -3496,7 +3550,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 11.138,
+    "cpu_seconds": 11.116,
     "decisions": 1567,
     "defer_utility": -0.015705128205128205,
     "evaluations": 9,
@@ -3533,19 +3587,19 @@
    "cell": "stand_in_third",
    "experience_acts": 71,
    "hypotheses": {
-    "cpu_seconds": 10.622,
-    "decisions": 1522,
+    "cpu_seconds": 10.756,
+    "decisions": 1547,
     "defer_utility": -0.050755494505494506,
-    "evaluations": 8,
+    "evaluations": 7,
     "experiments": [
+     "environment",
      "environment"
     ],
     "gain_over_defer": 0.0,
     "label": "defer_everything",
     "odds": {
-     "acted_during_change": 0.286,
-     "acted_on_few_readings": 0.286,
-     "readings_too_noisy": 0.429
+     "acted_on_few_readings": 0.269,
+     "readings_too_noisy": 0.731
     },
     "parent_utility": -0.696722027972028,
     "practice_utility": -0.050755494505494506,
@@ -3553,8 +3607,8 @@
     "reserve": 910,
     "seeded": true,
     "split": {
-     "experiments": 188,
-     "search": 744,
+     "experiments": 306,
+     "search": 651,
      "sets": 590,
      "test": 910
     },
@@ -3563,7 +3617,7 @@
    },
    "mode": "stand_in",
    "plain": {
-    "cpu_seconds": 10.559,
+    "cpu_seconds": 10.388,
     "decisions": 1520,
     "defer_utility": -0.050755494505494506,
     "evaluations": 10,
@@ -3589,6 +3643,12 @@
   }
  ],
  "parameters_digest_of_start": "669a637ddc528bb13f35ab0d1b852ed87f28d18fd736346fcbf9f21fab18b35b",
- "wall_seconds": 518.3,
+ "reading": "No cause is shown to beat defer everything on practice. change_building: with the explanations, not shown to differ from defer everything; against the plain search the paired difference crosses zero. few_readings: with the explanations, not shown to differ from defer everything; against the plain search the paired difference crosses zero. poor_decision: with the explanations, not shown to differ from defer everything; against the plain search the paired difference above zero. No interval lies wholly above zero. The suspect labels of the evidence causes come from practice truth (precision 1.0), not from the product's later-reading label (about 0.80), so these night figures are optimistic.",
+ "source": {
+  "dirty": true,
+  "head": "6136fbf76e9f891ae3babc54dc59da2c6a6455cb",
+  "src_digest": "4e45efd72141cb9371327e155bcc9659800c2a36e02d446e5b129eb86eadf968"
+ },
+ "wall_seconds": 503.4,
  "what": "RECURSIVE R4-A: discovery on the product's own practice worlds (development seeds of this script); utility per decision under V1"
 }

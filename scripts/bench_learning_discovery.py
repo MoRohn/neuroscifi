@@ -13,8 +13,9 @@ Four tables, written to docs/quality/evidence/learning_discovery_dev.json:
              from best_of_n with a 90 % interval (Student's t), the share verified, and the cost (simulated
              decisions, updates, CPU seconds).
   local_rl   per signature, learning/local_rl.run's three arms from RULES_LIKE on public variants chosen by the
-             curriculum (learning/hypotheses.curriculum, from a pool lived by the start) and re-scored on unseen
-             ones: labels and gains.
+             curriculum (learning/hypotheses.curriculum, from a pool lived by the start) and re-scored greedily on
+             unseen ones (the frozen arm: its best public plan forced, the frozen policy elsewhere; no search on the
+             unseen variants): labels and gains.
   cells      whether the evidence cells (learning/estimate.py CELLS) occur on practice worlds: (a) the gain share
              and readings since of rules-v1's branch decisions on generic variants (the generator's whole declared
              range) and on variants of the night's signatures, percentiles, the cells' shares, the strata's shares
@@ -26,15 +27,21 @@ Four tables, written to docs/quality/evidence/learning_discovery_dev.json:
              experience is generated (rules-v1's numbers lived on --experience variants of a drawn signature; every
              branch decision written as a trace of its own stratum, each act with one camera scope; for an evidence
              cause, the acts in the cause's cell (estimate.CELLS, or where no wrong act lies in it, the stand-in
-             cell_of() names) labelled `suspect` when practice truth says they were wrong, `unsuspected` otherwise,
-             for poor_decision every wrong act settled `wrong`; the gap planted in the signature's stratum on the
-             failing ones), and the night's search run twice from the same seed: `plain` (candidate.search as
-             it was) and `hypotheses` (learning/hypotheses.plan before it, its starts added, as learning/cycle.py's
-             sets stage does). For each: how often the search's best is NOT labelled defer_everything (Wilson 90 %
-             interval), the start it came from, and its utility against "defer everything" on --eval fresh variants
-             of the same signature (the paired mean per individual, then a 90 % interval over individuals), and the
-             night's cost (simulated decisions of the experiments and the search, the test's reserve apart; CPU
-             seconds of this process; the fresh-process test is not run here).
+             cell_of() names) labelled `suspect` when practice truth says they were wrong, `unsuspected` otherwise
+             (NOT the product's label, learning/trace.later_reading_label, which needs 12 later readings of the scope
+             that these episodes mostly do not hold: precision 1.0 here against about 0.80 for the product's, so the
+             night's figures are optimistic), for poor_decision every wrong act settled `wrong`; the gap planted in
+             the signature's stratum on the failing ones), and the night's search run twice from the same seed:
+             `plain` (candidate.search as it was) and `hypotheses` (learning/hypotheses.plan before it, the shapes of
+             the explanations still open among its starts, hypotheses.starts as learning/cycle.py's _decode adds
+             them). For each: how often the search's best is NOT labelled defer_everything (Wilson 90 % interval), the
+             start it came from, and its utility against "defer everything" on --eval fresh variants of the same
+             signature (the paired mean per individual, then a 90 % interval over individuals), the paired difference
+             of the two arms, and the night's cost (simulated decisions of the experiments and the search, the test's
+             reserve apart; CPU seconds of this process; the fresh-process test is not run here).
+
+The record names its source (HEAD, whether the tree differed from it, a digest of src/), the constants it ran with,
+and `reading`: the fair reading of the night table, written from its intervals.
 
 Every individual or environment runs in a worker process of its own (at most --workers at a time).
 
@@ -45,10 +52,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import multiprocessing
 import statistics
+import subprocess
 import time
 from pathlib import Path
 
@@ -57,8 +66,10 @@ import numpy as np
 from neuroscifi.instance import evidence, executive, store
 from neuroscifi.learning import (candidate, config, estimate, features, hypotheses, local_rl, policy, practice, record,
                                  search)
+from neuroscifi.learning import cycle as learning_cycle
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "quality" / "evidence" / "learning_discovery_dev.json"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs" / "quality" / "evidence" / "learning_discovery_dev.json"
 STRATA = ("d.camera", "d.mechanism")
 NIGHT_STRATA = ("d.mechanism", "d.camera")
 NIGHT_ROWS = (("change_building", "estimate"), ("few_readings", "estimate"), ("poor_decision", "estimate"),
@@ -443,7 +454,8 @@ def night_one(args):
                 continue
             found = candidate.search(db, gap, left - planned["spent"], i, signature=sig, now=now, slice_budget=0)
             probes = found["spent"]
-            found["state"]["starts"] += planned["starts"]
+            if arm == "hypotheses":         # as learning/cycle.py's _decode rebuilds the starts for the slices
+                found["state"]["starts"] += hypotheses.starts(db, gap)
             state = found["state"]
             found = candidate.search(db, gap, state["budget"], state["seed"], now=now, resume=state)
             cpu = time.process_time() - began
@@ -506,8 +518,56 @@ def night_table(rows):
                 "seeded": sum(r["seeded"] for r in searched),
                 "evaluations": round(statistics.mean(r["evaluations"] for r in searched), 1) if searched else None,
             }
+        both = [r["hypotheses"]["gain_over_defer"] - r["plain"]["gain_over_defer"] for r in mine
+                if "label" in r["plain"] and "label" in r["hypotheses"]]
+        entry["hypotheses_minus_plain"] = {"n": len(both), "mean": round(statistics.mean(both), 4) if both else None,
+                                           "interval": t_interval(both)}
         out[key] = entry
     return out
+
+
+def _side(interval):
+    if interval is None:
+        return "not measured"
+    return "above zero" if interval[0] > 0 else "below zero" if interval[1] < 0 else "crosses zero"
+
+
+def reading(night):
+    """The fair reading of the night table, from its 90 % intervals only."""
+    lines, above = [], []
+    for key, entry in night.items():
+        mine = entry.get("hypotheses")
+        if mine is None:
+            continue
+        side = _side(mine["gain_interval"])
+        if side == "above zero":
+            above.append(key)
+        if key not in CAUSES:
+            continue
+        verdict = {"above zero": "shown better than defer everything",
+                   "below zero": "shown worse than defer everything (interval wholly below zero)",
+                   "crosses zero": "not shown to differ from defer everything"}.get(side, side)
+        lines.append(f"{key}: with the explanations, {verdict}; against the plain search the paired difference "
+                     f"{_side(entry['hypotheses_minus_plain']['interval'])}.")
+    shown = [k for k in CAUSES if k in night and night[k].get("hypotheses")
+             and _side(night[k]["hypotheses"]["gain_interval"]) == "above zero"]
+    head = ("No cause is shown to beat defer everything on practice. " if not shown else
+            "Shown to beat defer everything on practice: " + ", ".join(shown) + ". ")
+    tail = (" The intervals wholly above zero: " + ", ".join(above) + "." if above else
+            " No interval lies wholly above zero.")
+    return head + " ".join(lines) + tail + (
+        " The suspect labels of the evidence causes come from practice truth (precision 1.0), not from the "
+        "product's later-reading label (about 0.80), so these night figures are optimistic.")
+
+
+def source():
+    """HEAD, whether the working tree differed from it, and a digest of src/ (every file's path and bytes, sorted)."""
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    h = hashlib.sha256()
+    for path in sorted(p for p in (ROOT / "src").rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        h.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes() + b"\0")
+    return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")), "src_digest": h.hexdigest()}
 
 
 def main(argv=None):
@@ -524,6 +584,7 @@ def main(argv=None):
     p.add_argument("--out", type=Path, default=OUT)
     args = p.parse_args(argv)
     began = time.time()
+    origin = source()
     with multiprocessing.get_context("spawn").Pool(min(4, args.workers), maxtasksperchild=1) as pool:
         discovery = pool.map(discovery_one, [(i, args.budget) for i in range(args.envs)])
         families = pool.map(local_one, [(i, args.budget) for i in range(args.families)])
@@ -539,21 +600,30 @@ def main(argv=None):
         "what": "RECURSIVE R4-A: discovery on the product's own practice worlds (development seeds of this script); "
                 "utility per decision under " + COSTS,
         "generator": practice.GENERATOR, "capabilities": practice.CAPABILITIES_DIGEST,
+        "source": origin,
         "constants": {"budget": args.budget, "search_nodes": search.NODES, "search_depth": search.DEPTH,
                       "puct": search.PUCT, "batch": local_rl.BATCH, "learning_rate": local_rl.LEARNING_RATE,
                       "penalty": local_rl.PENALTY, "night_decisions": dict(config.NIGHT)["decisions"][0],
-                      "floor": hypotheses.FLOOR, "hold": hypotheses.HOLD, "pre_share": hypotheses.PRE_SHARE},
+                      "floor": hypotheses.FLOOR, "hold": hypotheses.HOLD, "pre_share": hypotheses.PRE_SHARE,
+                      "plan_most": hypotheses.PLAN_MOST, "most": hypotheses.MOST,
+                      "env_variants": hypotheses.ENV_VARIANTS, "building": hypotheses.BUILDING, "few": hypotheses.FEW,
+                      "local_rl_budget": hypotheses.LOCAL_RL_BUDGET, "lost": dict(learning_cycle.LOST),
+                      "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}},
+        "labels": "the night's suspect labels from practice truth (precision 1.0), not trace.later_reading_label "
+                  "(about 0.80): its figures are optimistic",
         "discovery": discovery_table(discovery),
         "local_rl": local_table(families),
         "cells": cells_table(cells, signed, seeded, {k: v for k, v in recorded.items() if k != "vectors"}),
         "night": night_table(nights),
         "night_rows": nights,
+        "reading": None,
         "wall_seconds": round(time.time() - began, 1),
         "parameters_digest_of_start": policy.digest(candidate.RULES_LIKE),
     }
+    result["reading"] = reading(result["night"])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
-    print(json.dumps({k: result[k] for k in ("discovery", "local_rl", "cells", "night", "wall_seconds")},
+    print(json.dumps({k: result[k] for k in ("discovery", "local_rl", "cells", "night", "reading", "wall_seconds")},
                      indent=1, sort_keys=True))
 
 

@@ -16,7 +16,8 @@ search's own start, learning/candidate.py) with one or two numbers moved:
                                as one), defer then
   acted_on_few_readings        "wait for more readings before acting after a settled outcome": act only once the
                                scope's readings since its last settled outcome (features readings_since) are above
-                               FEW, the evidence cell's own boundary (learning/estimate.py), defer before
+                               FEW, the few_readings cell's boundary (log1p(6) / log1p(features.READINGS_CAP)),
+                               defer before
   mapping_carried_too_long     "the earlier setup's mapping was carried too long": act unless the epoch continues
                                an earlier setup (features continues_setup), defer then
 
@@ -24,17 +25,23 @@ The others name no better way to decide, and each predicts that no shape does be
 readings are too noisy for any policy to do better"), world_changed ("the world changed: being wrong was right
 then"), earlier_setup_missed (a retrieval the policy's actions cannot make), reference_unreliable,
 outcome_source_unreliable. Each cause with a change allowed has at least one shape; each evidence cause (spec 19.6)
-has one of the act-where-safe form above and readings_too_noisy, which can win: when it does, the gap goes to
-`no_change` (REASONS says why, in plain words) and nothing is searched.
+has one of the act-where-safe form above, local to its cell (it acts everywhere but in the cell; spec 20.3's
+`not_local` holds a candidate from it to the cell too), and readings_too_noisy, which can win: when it does, the gap is
+closed waiting for outcomes (REASONS says why, in plain words; its figures hold the explanation's odds) and nothing is
+searched.
 
 ROWS. ensure() writes the gap's explanations as `learning_hypotheses` rows (status `open`) BEFORE its first
-experiment, each with its prior (PRIOR, normalised over the cause's list) and, per experiment kind, the result it
-predicts and the one that refutes it: for a shape, its practice gain over the better of the parent and "defer
+experiment; they are its round. A gap closed by `held` that the gap rule reopens on later outcomes gets a new round when
+the night takes it up again: its held and dropped explanations written again `open` (a row's status never moves back),
+the refuted left out, and only the experiments made since weighed (outcomes(), the `held` stop's "a search has
+finished"), so the weighing starts afresh. Each row has its prior (PRIOR, normalised over the round's list) and, per
+experiment kind, the result it predicts and the one that refutes it: for a shape, its practice gain over the better of the parent and "defer
 everything" (utility per decision; a replay's figure is the contrast of shares below), predicted KEEP_MIN_GAIN and
 refuted at 0 or below; for the others, predicted 0 and refuted from KEEP_MIN_GAIN up.
 
 ODDS. The explanations are taken as exclusive (the main explanation of the gap). Their odds are computed on read
-(odds()) from the priors and every finished experiment of the gap that names an outcome (its result's `control`), by
+(odds()) from the priors and every finished experiment of the gap's round that names an outcome (its result's
+`control`; a search on generic practice names none), by
 the stated likelihood table LIKELIHOOD: an experiment of kind k tells the outcome its hypothesis predicts with
 probability QUALITY[k], and otherwise an outcome drawn evenly from the kind's outcomes. The outcomes of a replay, an
 environment or a search are the gap's shaped labels and `none` (no shape did better; predicted by every explanation
@@ -52,8 +59,10 @@ in opposite directions and no kind not yet run fits; nothing fits the budget; an
 `held`: an explanation without a shape ("readings too noisy" and the others of REASONS) leads at HOLD or more, once
 at least one of the gap's searches has finished with an outcome (no way of deciding is "not better" before the
 search, the strongest test, has tried; a search ended from outside names none). Only
-`held` ends the gap's search: the gap moves to `no_change`, its next question `wait_for_outcomes`, the held
-explanation `held` and the others `dropped` (without it no such explanation could ever win).
+`held` ends the gap's search: the gap is closed, its next question `wait_for_outcomes` and its figures the held
+explanation's odds under its name (figures()), the night's row `stopped` with the explanation's word, the held
+explanation `held` and the others `dropped` (without it no such explanation could ever win). Closed, the gap rule
+reopens it on outcomes settled later, as any closed gap.
 
 THE NIGHT (plan(), write(), starts(); one call site in learning/cycle.py's `sets` stage). Before the night's search,
 while the chosen kind is a replay, an environment or (when it fits) a local reinforcement and fits PRE_SHARE of what is
@@ -62,11 +71,12 @@ reinforcement once, an environment again on variants of its own); then the searc
 by the shapes of the explanations still open or held (starts(), in the table's order), so the search's best can be a
 candidate that acts where the gap's features say it is safe and defers where they say it is not. When nothing is
 better than the search, the night is what it was. Experiments add up over nights (odds() reads every finished one of
-the gap), so an explanation one night leaves short of HOLD can be held on the next: within PLAN_MOST a night runs
-one environment experiment (or a replay and, on the next night, an environment), and "too noisy" waits for a
-finished search too, so it is held on a gap's second night at the earliest. With learning `practice`
-`generic` no experiment is run and nothing is held (generic worlds are not the gap's: nothing on them refutes its
-explanations); the shapes still join the search's starts. The experiments:
+the gap's round), so an explanation one night leaves short of HOLD can be held on the next: within PLAN_MOST a night
+runs one environment experiment (or a replay and, on the next night, an environment), and "too noisy" waits for a
+finished search too, so it is held on a gap's second night at the earliest. With learning `practice` `generic` (the
+comparator, which carries nothing of the individual's own experience) no experiment is run, no explanation is
+refuted or held, no shape joins the search's starts and its search names no outcome. The experiments' variants refuse
+the individual's recorded real streams and one another, as the search's sets do. The experiments:
 
   replay       the gap's failing traces (a `wrong` scope) and the stratum's other act traces re-decided by each shape
                (pure arithmetic on the recorded features and allowed actions): its figure is the share of failing acts
@@ -74,8 +84,8 @@ explanations); the shapes still join the search's starts. The experiments:
   environment  each shape, the parent and "defer everything" lived greedily on ENV_VARIANTS fresh practice variants
                of the gap's signature (seeds apart from the search's): a shape's figure is its mean utility less the
                better of the other two; the outcome the largest at KEEP_MIN_GAIN or more
-  local_rl     learning/local_rl.run from the parent on ENV_VARIANTS public variants, re-scored on as many unseen
-               ones; the outcome `local_rl` when an arm is labelled `held` with an unseen gain of KEEP_MIN_GAIN or more
+  local_rl     learning/local_rl.run from the parent on ENV_VARIANTS public variants, each arm's result re-scored
+               greedily on as many unseen ones; the outcome `local_rl` when an arm is labelled `held` with an unseen gain of KEEP_MIN_GAIN or more
 Each is written as a `learning_experiments` row (its design with the odds-based prediction, its cost, its result)
 after the hypotheses it tests.
 
@@ -97,9 +107,9 @@ import numpy as np
 from . import candidate, estimate, features, policy, practice, record
 
 KINDS = ("replay", "environment", "search", "local_rl")
-BUILDING = -0.5             # gain share above which a change is taken to be building (practice: acts above it fail)
+BUILDING = 0.5              # gain share above which a change is building: the change_building cell (spec 19.6)
 STRICT = 0.0                # gain share above which a change below the change test's threshold is taken as one
-FEW = estimate.FEW_READINGS
+FEW = math.log1p(6) / math.log1p(features.READINGS_CAP)    # the few_readings cell: readings_since at or below it
 QUALITY = {"replay": 0.2, "environment": 0.4, "search": 0.5, "local_rl": 0.6}
 FLOOR = 0.01                # bits, weighed: below it no experiment is worth its cost
 HOLD = 0.6                  # the odds at which a leading explanation is held when the experiments stop
@@ -129,11 +139,13 @@ def _numbers(act, test_reference, defer, weights=()) -> tuple:
     return policy.check(p)
 
 
-# act iff act's score is above defer's (1); tie: the tie order prefers act, so each boundary sits just inside
+# act iff act's score is at or above defer's (1; a tie goes to act by the tie order): each evidence cause's shape
+# defers (or requests the reference) exactly inside its cell, gain share above BUILDING or readings since at or below
+# FEW, so a candidate from it differs from acting only there (spec 20.3, `not_local`)
 _EPS = 1e-6
 SHAPES = {
-    "acted_during_change": _numbers(1 + 4 * BUILDING - _EPS, -1.0, 1.0, (("act", _G, -4.0),)),
-    "reference_late": _numbers(1 + 4 * BUILDING - _EPS, 1.0 - 4 * BUILDING, 1.0,
+    "acted_during_change": _numbers(1 + 4 * BUILDING, -1.0, 1.0, (("act", _G, -4.0),)),
+    "reference_late": _numbers(1 + 4 * BUILDING, 1.0 - 4 * BUILDING, 1.0,
                                (("act", _G, -4.0), ("test_reference", _G, 4.0))),
     "threshold_too_strict": _numbers(1 + 4 * STRICT - _EPS, -1.0, 1.0, (("act", _G, -4.0),)),
     "acted_on_few_readings": _numbers(1 - 8 * FEW - _EPS, -1.0, 1.0, (("act", _R, 8.0),)),
@@ -164,7 +176,7 @@ REASONS = {
 }
 TABLE = {
     "change_building": ("acted_during_change", "reference_late", "readings_too_noisy"),
-    "few_readings": ("acted_on_few_readings", "acted_during_change", "readings_too_noisy"),
+    "few_readings": ("acted_on_few_readings", "readings_too_noisy"),     # its cell's shape only (spec 20.3)
     "poor_decision": ("threshold_too_strict", "acted_during_change", "reference_late", "readings_too_noisy"),
     "missing_information": ("reference_late", "acted_during_change", "readings_too_noisy"),
     "mistaken_belief": ("mapping_carried_too_long", "acted_during_change", "readings_too_noisy"),
@@ -196,13 +208,17 @@ def _predictions(label) -> tuple:
 
 
 def ensure(db, gap, now) -> list:
-    """The gap's hypotheses rows, written (open, inside the caller's transaction) when it has none: one per
-    explanation of its cause, with priors, predictions and refutations. Returns [(id, label, status)]."""
+    """The gap's hypotheses rows of its current round, written (open, inside the caller's transaction) when it has
+    none: one per explanation of its cause, with priors, predictions and refutations. A gap whose round ended held
+    (none of its rows open) and was reopened gets a new round at `now`: its held and dropped explanations open again
+    (the refuted stay out), priors from PRIOR over them. Returns [(id, label, status, prior)]."""
     rows = rows_of(db, gap)
-    if rows:
+    if any(status == "open" for _, _, status, _ in rows):
         return rows
-    cause = db.execute("SELECT cause FROM learning_gaps WHERE id=?", (gap,)).fetchone()[0]
-    table = labels(cause)
+    if rows:
+        table = tuple(label for _, label, status, _ in rows if status in ("held", "dropped"))
+    else:
+        table = labels(db.execute("SELECT cause FROM learning_gaps WHERE id=?", (gap,)).fetchone()[0])
     total = sum(PRIOR[label] for label in table)
     for label in table:
         predicted, refuted = _predictions(label)
@@ -211,9 +227,16 @@ def ensure(db, gap, now) -> list:
     return rows_of(db, gap)
 
 
+def _round(db, gap):
+    """The moment the gap's current round of explanations was written (None before any): only experiments made since
+    are weighed."""
+    return db.execute("SELECT max(created_at) FROM learning_hypotheses WHERE gap_id=?", (gap,)).fetchone()[0]
+
+
 def rows_of(db, gap) -> list:
-    """[(id, label, status, prior)] of the gap's hypotheses, in the table's order."""
-    rows = db.execute("SELECT id, label, status, prior FROM learning_hypotheses WHERE gap_id=?", (gap,)).fetchall()
+    """[(id, label, status, prior)] of the gap's hypotheses of its current round, in the table's order."""
+    rows = db.execute("SELECT id, label, status, prior FROM learning_hypotheses WHERE gap_id=? AND created_at=(SELECT "
+                      "max(created_at) FROM learning_hypotheses WHERE gap_id=?)", (gap, gap)).fetchall()
     cause = db.execute("SELECT cause FROM learning_gaps WHERE id=?", (gap,)).fetchone()
     order = labels(cause[0]) if cause else ()
     return sorted(rows, key=lambda r: (order.index(r[1]) if r[1] in order else len(order), r[1]))
@@ -239,15 +262,17 @@ def likelihood(outcome, label, kind, live) -> float:
 
 
 def outcomes(db, gap) -> list:
-    """[(kind, outcome word)] of the gap's finished experiments that name one, oldest first."""
+    """[(kind, outcome word)] of the gap's finished experiments of its current round that name one, oldest first; a
+    search on generic practice names none (generic worlds are not the gap's)."""
     shaped = {label for _, label, *_ in rows_of(db, gap) if label in SHAPES}
+    since = _round(db, gap)
     out = []
-    for kind, result in db.execute(
-            "SELECT kind, result FROM learning_experiments WHERE gap_id=? AND cycle_id IS NULL AND state='done' AND "
-            "result IS NOT NULL AND kind IN ('replay','environment','search','local_rl') ORDER BY finished_at, "
-            "created_at, id", (gap,)).fetchall():
+    for kind, result, design in db.execute(
+            "SELECT kind, result, design FROM learning_experiments WHERE gap_id=? AND cycle_id IS NULL AND "
+            "state='done' AND result IS NOT NULL AND kind IN ('replay','environment','search','local_rl') AND "
+            "created_at >= ? ORDER BY finished_at, created_at, id", (gap, -1.0 if since is None else since)).fetchall():
         control = json.loads(result).get("control")
-        if control is None:
+        if control is None or (design is not None and json.loads(design).get("generic")):
             continue
         if kind == "local_rl":
             out.append((kind, "local_rl" if control == "local_rl" else "none"))
@@ -340,8 +365,8 @@ def cost(db, gap, kind, left, prior=None) -> int:
         return max(1, shaped * (len(failing) + len(others)))
     if kind == "environment":
         return math.ceil((shaped + 2) * ENV_VARIANTS * _DAYS)
-    if kind == "local_rl":          # the arms' budgets, the frozen arm's unseen search, the greedy re-scores
-        return math.ceil(4 * LOCAL_RL_BUDGET + 6 * ENV_VARIANTS * _DAYS)
+    if kind == "local_rl":          # the three arms' budgets and the greedy lives of the start and the re-scores
+        return math.ceil(3 * LOCAL_RL_BUDGET + 7 * ENV_VARIANTS * _DAYS)
     return max(1, int(left))
 
 
@@ -412,16 +437,18 @@ def run_replay(db, gap) -> dict:
     return {"control": control, "figures": figures, "decisions": spent, "variants": [], "seed": 0}
 
 
-def _environments(sig, seed, generic, horizon, n=ENV_VARIANTS, again=0):
+def _environments(sig, seed, generic, horizon, n=ENV_VARIANTS, again=0, used=None):
+    """`n` variants of their own seeds; `used` (a set of digests and patterns, extended) and the signature's patterns
+    (the individual's recorded real streams) refused, as in the search's sets."""
     seeds = (ENV_OFFSET + int(seed) * 100_000 + again * 10_000 + i for i in range(10_000))
-    envs, _ = practice.variants(sig, seeds, n, generic=generic, horizon=horizon)
+    envs, _ = practice.variants(sig, seeds, n, generic=generic, horizon=horizon, used=used)
     return envs
 
 
-def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, again=0) -> dict:
+def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, again=0, used=None) -> dict:
     """The environment experiment (module doc): {"control", "figures": {label: gain}, "baseline", "defer",
     "decisions", "variants", "seed"}. `again`: how many ran before it tonight (each draws variants of its own)."""
-    envs = _environments(sig, seed, generic, horizon, again=again)
+    envs = _environments(sig, seed, generic, horizon, again=again, used=used)
     parent = candidate._parent(db)[1]
     spent = 0
 
@@ -441,11 +468,11 @@ def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, a
             "decisions": spent, "variants": [e["digest"] for e in envs], "seed": int(seed)}
 
 
-def run_local_rl(db, gap, sig, seed, costs, *, generic=False, horizon=None) -> dict:
+def run_local_rl(db, gap, sig, seed, costs, *, generic=False, horizon=None, used=None) -> dict:
     """The local reinforcement experiment (module doc), from the parent (rules-v1's numbers when there is none)."""
     from . import local_rl
 
-    envs = _environments(sig, seed, generic, horizon, 2 * ENV_VARIANTS)
+    envs = _environments(sig, seed, generic, horizon, 2 * ENV_VARIANTS, used=used)
     parent = candidate._parent(db)[1] or candidate.RULES_LIKE
     out = local_rl.run(envs[:ENV_VARIANTS], envs[ENV_VARIANTS:], parent, LOCAL_RL_BUDGET, costs=costs, seed=seed)
     arms = out["arms"]
@@ -462,22 +489,22 @@ def run_local_rl(db, gap, sig, seed, costs, *, generic=False, horizon=None) -> d
 def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=None, costs=None) -> dict:
     """What the night does before its search (module doc), computed with no write: {"experiments": [(kind, result,
     the outcome the leading explanation predicted, the cost vector)], "spent": simulated decisions, "updates",
-    "no_change": the held label or None, "starts": [(label, numbers)], "odds"}. write() writes it."""
+    "no_change": the held label or None, "starts": [(label, numbers)], "odds", "generic"}. write() writes it. Its
+    variants refuse the individual's recorded real streams (practice.recorded_patterns) and one another's digests and
+    patterns (one `used` set for the night's experiments)."""
     from . import config
 
-    raw = {k: v for k, v in dict(signature or {}).items() if k not in ("states", "patterns")}
-    if not generic:
-        raw.setdefault("stratum", db.execute("SELECT stratum FROM learning_gaps WHERE id=?", (gap,)).fetchone()[0])
+    out = {"experiments": [], "spent": 0, "updates": 0, "no_change": None, "starts": [], "odds": {},
+           "generic": bool(generic)}
+    prior = _prior(db, gap)
+    if not prior or generic:    # generic practice carries nothing of the individual's: no experiment, no shape
+        return out
+    raw = {k: v for k, v in dict(signature or {}).items() if k != "states"}
+    raw.setdefault("stratum", db.execute("SELECT stratum FROM learning_gaps WHERE id=?", (gap,)).fetchone()[0])
+    raw["patterns"] = set(raw.get("patterns") or ()) | practice.recorded_patterns(db)
     sig = practice.signature(raw)
     costs = costs or sig["cost_vector"] or config.load(db).config.cost_vector
-    out = {"experiments": [], "spent": 0, "updates": 0, "no_change": None, "starts": [], "odds": {}}
-    prior = _prior(db, gap)
-    if not prior:
-        return out
-    if generic:                 # generic worlds are not the gap's: nothing run on them can refute its explanations
-        out["odds"] = _posterior(prior, outcomes(db, gap))
-        out["starts"] = [(label, list(SHAPES[label])) for label in _shaped(db, gap, prior)]
-        return out
+    used = set()
     seen = outcomes(db, gap)
     while True:
         chosen = _choose(db, gap, prior, seen, left - out["spent"], True, PLAN_MOST - out["spent"])
@@ -489,10 +516,10 @@ def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=Non
         if kind == "replay":
             result = run_replay(db, gap)
         elif kind == "environment":
-            result = run_environment(db, gap, sig, seed, costs, generic=generic, horizon=horizon,
-                                     again=ran.count("environment"))
+            result = run_environment(db, gap, sig, seed, costs, horizon=horizon, again=ran.count("environment"),
+                                     used=used)
         else:
-            result = run_local_rl(db, gap, sig, seed, costs, generic=generic, horizon=horizon)
+            result = run_local_rl(db, gap, sig, seed, costs, horizon=horizon, used=used)
         out["experiments"].append((kind, result, predicted(leader, kind), costs))
         out["spent"] += result["decisions"]
         out["updates"] += result.get("updates", 0)
@@ -511,7 +538,8 @@ def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=Non
 def write(db, gap, planned, now) -> list:
     """Write what plan() computed, inside the caller's transaction: the hypotheses (when the gap has none), each
     experiment (planned with its prediction, run, finished with its cost and result) and the hypotheses' moves: one
-    under REFUTE refuted; at a `no_change`, the held one held and the others dropped. Returns the experiments' ids."""
+    under REFUTE refuted; at a `no_change`, the held one held and the others dropped; on generic practice none moves.
+    Returns the experiments' ids."""
     ensure(db, gap, now)
     ids = []
     for kind, result, guess, costs in planned["experiments"]:
@@ -529,6 +557,8 @@ def write(db, gap, planned, now) -> list:
                                                 "updates": int(result.get("updates", 0))},
                                  result=body, result_word="as_predicted" if result["control"] == guess
                                  else "not_as_predicted", now=now)
+    if planned.get("generic"):
+        return ids
     post = odds(db, gap)
     held = planned["no_change"]
     for hid, label, status, _ in rows_of(db, gap):
@@ -547,6 +577,14 @@ def starts(db, gap) -> list:
     held, in the table's order (the same list in every slice of one search: only experiments before it move them)."""
     return [(label, list(SHAPES[label])) for _, label, status, _ in rows_of(db, gap)
             if label in SHAPES and status in ("open", "held")]
+
+
+def figures(db, gap, label, posterior) -> dict:
+    """The gap's figures (record.GAP_FIGURES) when explanation `label` is held: those it holds (all 0 when its next
+    values hold none) with the held explanation's odds under its own key, so the owner reads why it closed."""
+    text = db.execute("SELECT next_values FROM learning_gaps WHERE id=?", (gap,)).fetchone()[0]
+    out = record.gap_figures(text) or dict.fromkeys(record.GAP_FIGURES, 0)
+    return out | ({label: round(float(posterior), 6)} if label in record.GAP_FIGURES else {})
 
 
 def reason(label) -> str | None:
@@ -622,6 +660,6 @@ def curriculum(pool, results, n, *, shares=None, tried=(), assistance=ASSISTANCE
 
 
 __all__ = ["BUILDING", "CURRICULUM", "FEW", "FLOOR", "HOLD", "KINDS", "PRE_SHARE", "PRIOR", "QUALITY", "REASONS",
-           "REFUTE", "SHAPES", "SHARES", "STRICT", "TABLE", "WORDS", "curriculum", "ensure", "information",
+           "REFUTE", "SHAPES", "SHARES", "STRICT", "TABLE", "WORDS", "curriculum", "ensure", "figures", "information",
            "labels", "likelihood", "next_experiment", "odds", "outcomes", "plan", "reason", "rows_of", "starts",
            "write"]

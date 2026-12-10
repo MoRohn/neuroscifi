@@ -42,9 +42,20 @@ def _outcome(kind, control):
     return {"control": control, "figures": {}, "decisions": 10, "variants": [], "seed": 0}
 
 
-def _written(db, gap, *pairs):
+def _written(db, gap, *pairs, at=T0 + 10):
     hypotheses.write(db, gap, {"experiments": [(k, _outcome(k, c), "none", "V1") for k, c in pairs],
-                               "no_change": None}, T0 + 10)
+                               "no_change": None}, at)
+
+
+def _finished(db, gap, at, *, kind="search", generic=False):
+    """A finished experiment of the gap (written straight, no hypothesis moved), its outcome `none`: a search's best
+    from no shape, on the gap's practice or on generic practice."""
+    eid = record.add_experiment(db, gap, kind=kind, execution="search", verifier="verify-v1",
+                                design={"seed": 1, "variants": [], "worlds": 0, "generic": generic},
+                                budget={"decisions": 10}, now=at)
+    record.start_experiment(db, eid, at)
+    record.finish_experiment(db, eid, cost={"decisions": 10}, result={"control": "none"},
+                             result_word="not_as_predicted", now=at)
 
 
 def test_learning_hypotheses_table_forms():
@@ -71,18 +82,29 @@ def _x(**values):
 
 
 def test_learning_hypotheses_shapes_act_where_safe():
-    """acted_during_change acts below BUILDING's gain share and defers above; reference_late requests the reference
-    there where it may; acted_on_few_readings waits until the readings since a settled outcome pass FEW."""
+    """Each evidence cause's shape is local to its cell (spec 20.3): acted_during_change and reference_late act at a
+    gain share up to BUILDING (0.5, the change_building cell's edge) and defer or request the reference only above it;
+    acted_on_few_readings defers only at readings since a settled outcome up to FEW (the few_readings cell's edge),
+    and the table gives few_readings its own cell's shape only."""
     d = ("act", "test_reference", "defer")
     shapes = hypotheses.SHAPES
-    assert policy.choose(shapes["acted_during_change"], _x(gain_share=-0.9), d) == "act"
-    assert policy.choose(shapes["acted_during_change"], _x(gain_share=0.2), d) == "defer"
-    assert policy.choose(shapes["acted_during_change"], _x(gain_share=0.2), ("act", "defer")) == "defer"
-    assert policy.choose(shapes["reference_late"], _x(gain_share=-0.9), d) == "act"
-    assert policy.choose(shapes["reference_late"], _x(gain_share=0.2), d) == "test_reference"
-    assert policy.choose(shapes["reference_late"], _x(gain_share=0.2), ("act", "defer")) == "defer"
-    assert policy.choose(shapes["acted_on_few_readings"], _x(readings_since=hypotheses.FEW - 0.01), d) == "defer"
-    assert policy.choose(shapes["acted_on_few_readings"], _x(readings_since=hypotheses.FEW + 0.01), d) == "act"
+    assert hypotheses.BUILDING == 0.5
+    assert hypotheses.FEW == pytest.approx(estimate.FEW_READINGS)
+    building, few = estimate.CELLS["change_building"], estimate.CELLS["few_readings"]
+    grid = [-1.0, -0.5, 0.0, 0.2, 0.49, 0.5, 0.500001, 0.51, 0.8, 1.5, 3.0]
+    for g in grid:
+        inside = building({"gain_share": g})
+        assert (policy.choose(shapes["acted_during_change"], _x(gain_share=g), d) == "act") != inside
+        assert policy.choose(shapes["acted_during_change"], _x(gain_share=g), ("act", "defer")) == \
+            ("defer" if inside else "act")
+        assert policy.choose(shapes["reference_late"], _x(gain_share=g), d) == ("test_reference" if inside else "act")
+        assert policy.choose(shapes["reference_late"], _x(gain_share=g), ("act", "defer")) == \
+            ("defer" if inside else "act")
+    for n in range(0, 40):
+        r = features._log_share(n, features.READINGS_CAP)          # readings_since as the features module makes it
+        inside = few({"readings_since": r})
+        assert (policy.choose(shapes["acted_on_few_readings"], _x(readings_since=r), d) == "act") != inside
+    assert hypotheses.TABLE["few_readings"] == ("acted_on_few_readings", "readings_too_noisy")
     assert policy.choose(shapes["threshold_too_strict"], _x(gain_share=-0.2), d) == "act"
     assert policy.choose(shapes["threshold_too_strict"], _x(gain_share=0.2), d) == "defer"
     for numbers in shapes.values():
@@ -188,15 +210,30 @@ def test_learning_hypotheses_plan_adds_the_shapes_to_the_search():
         assert json.loads(cost)["decisions"] > 0
 
 
-def test_learning_hypotheses_generic_practice_runs_no_experiment():
-    """At learning practice `generic` nothing is run on worlds that are not the gap's: no experiment, no `no_change`,
-    the shapes still added to the search's starts."""
+@pytest.mark.parametrize("generic", [True, False])
+def test_learning_hypotheses_generic_practice_carries_nothing_of_the_individual(generic):
+    """Generic practice is the comparator: at `generic` no experiment, no shape among the starts, no explanation
+    refuted or held, and a search on generic practice names no outcome; its twin on the gap's own practice holds
+    "too noisy" on the same records."""
     db, gap = _gap("change_building")
     hypotheses.ensure(db, gap, T0 + 5)
     _written(db, gap, ("environment", "none"), ("environment", "none"))       # "too noisy" leads at HOLD or more
-    planned = hypotheses.plan(db, gap, 2500, 3, T0 + 6, generic=True)
+    before = hypotheses.odds(db, gap)
+    _finished(db, gap, T0 + 11, generic=generic)
+    assert (hypotheses.odds(db, gap) == before) == generic
+    assert (hypotheses.next_experiment(db, gap, 2500)["stop"] == "held") != generic
+    planned = hypotheses.plan(db, gap, 2500, 3, T0 + 12, generic=True)
     assert planned["experiments"] == [] and planned["spent"] == 0 and planned["no_change"] is None
-    assert [label for label, _ in planned["starts"]] == ["acted_during_change", "reference_late"]
+    assert planned["starts"] == [] and planned["generic"]
+    for k in range(2):                              # the shapes' odds under REFUTE, nothing moved yet
+        _finished(db, gap, T0 + 13 + k, kind="environment")
+    assert max(hypotheses.odds(db, gap)[label] for label in ("acted_during_change", "reference_late")) < \
+        hypotheses.REFUTE
+    hypotheses.write(db, gap, planned, T0 + 15)
+    assert {st for _, _, st, _ in hypotheses.rows_of(db, gap)} == {"open"}           # generic: none moves
+    hypotheses.write(db, gap, dict(planned, generic=False), T0 + 16)
+    assert {label: st for _, label, st, _ in hypotheses.rows_of(db, gap)} == \
+        {"acted_during_change": "refuted", "reference_late": "refuted", "readings_too_noisy": "open"}
 
 
 @pytest.fixture
@@ -249,9 +286,14 @@ def test_learning_hypotheses_night_default_path(night):
     assert sum(r.get("n", 0) for r in out) == learning.spent(kit.db, cid)["decisions"]
 
 
-def test_learning_hypotheses_night_no_change(night, monkeypatch):
-    """When the experiments find no shape better, the night moves the gap to no_change, waiting for outcomes, with
-    "readings too noisy" held and named in the row; no search is run."""
+def test_learning_hypotheses_night_held_closes_and_later_outcomes_reopen(night, monkeypatch):
+    """When the experiments find no shape better, the night closes the gap waiting for outcomes, "readings too noisy"
+    held, named in the row and its odds in the gap's figures (what `show` prints, with the reason in plain words); no
+    search is run. Later outcomes reopen it through the gap rule, and the night that takes it up again opens a new
+    round: the held and dropped explanations open again and only experiments made since are weighed."""
+    from neuroscifi.learning import cli as learning_cli
+    from neuroscifi.learning import diagnose
+
     kit, cid = night
     real = hypotheses.run_environment
     monkeypatch.setattr(hypotheses, "run_environment", lambda *a, **k: dict(real(*a, **k), control="none"))
@@ -259,19 +301,141 @@ def test_learning_hypotheses_night_no_change(night, monkeypatch):
                                                                    "variants": [], "seed": 0})
     learning.step(kit.db, cid, 1, now=NIGHT + 1)                                # detect: the gap investigated
     gap = kit.db.execute("SELECT id FROM learning_gaps WHERE cause='poor_decision'").fetchone()[0]
-    _written(kit.db, gap, ("search", "none"))       # an earlier night's search of the gap, its best from no shape
+    _written(kit.db, gap, ("search", "none"), at=NIGHT + 1.5)   # an earlier night's search, its best from no shape
     for n in range(2, learning.N + 1):
         learning.step(kit.db, cid, n, now=NIGHT + n)
-    gap, status, word = kit.db.execute("SELECT id, status, next_word FROM learning_gaps WHERE cause='poor_decision'"
-                                       ).fetchone()
-    assert (status, word) == ("no_change", "wait_for_outcomes")
-    held = [label for _, label, st, _ in hypotheses.rows_of(kit.db, gap) if st == "held"]
-    assert held == ["readings_too_noisy"]
+    status, word, values = kit.db.execute("SELECT status, next_word, next_values FROM learning_gaps WHERE id=?",
+                                          (gap,)).fetchone()
+    assert (status, word) == ("closed", "wait_for_outcomes")
+    first = {label: st for _, label, st, _ in hypotheses.rows_of(kit.db, gap)}
+    assert [label for label, st in first.items() if st == "held"] == ["readings_too_noisy"]
+    assert record.gap_figures(values)["readings_too_noisy"] >= hypotheses.HOLD
+    assert record.gap_figures(values)["failing"] == 3                          # diagnose's figures kept
     assert kit.db.execute("SELECT count(*) FROM learning_experiments WHERE gap_id=? AND kind='search' AND cycle_id "
                           "IS NULL", (gap,)).fetchone()[0] == 1                 # the earlier one only
     stopped = [json.loads(r).get("stopped") for (r,) in kit.db.execute(
         "SELECT result FROM learning_experiments WHERE cycle_id=?", (cid,)) if r]
     assert "readings_too_noisy" in stopped
+    shown, lines = learning_cli._cmd_show(kit.db, type("Args", (), {"id": gap})(), NIGHT + 100)
+    assert shown["figures"]["readings_too_noisy"] >= hypotheses.HOLD
+    assert shown["closed_because"] == hypotheses.reason("readings_too_noisy")
+    assert any("no change is proposed" in line for line in lines)
+    # later outcomes: three more acts settled wrong after the close; the gap rule reopens the gap
+    later = NIGHT + DAY
+    for i, name in enumerate((CAMERA, OTHER, "cam-c")):
+        kit.wrong(later + i, scope="camera:" + name, confident_errors=0.5)
+    with store.write(kit.db):
+        done = diagnose.open_or_update(kit.db, later + 100)
+    assert [(e["gap"], e["reopened"], e["status"]) for e in done] == [(gap, True, "open")]
+    assert record.gap_figures(kit.db.execute("SELECT next_values FROM learning_gaps WHERE id=?", (gap,)).fetchone()[0]
+                              )["readings_too_noisy"] == 0
+    # the night that takes it up again (detect: investigating, then ensure): a fresh round, weighed afresh
+    with store.write(kit.db):
+        record.move_gap(kit.db, gap, "open", "investigating", later + 200, next_word="search", next_values=[0.0])
+        rows = hypotheses.ensure(kit.db, gap, later + 200)
+    assert [label for _, label, _, _ in rows] == [label for label, st in first.items() if st in ("held", "dropped")]
+    assert {st for _, _, st, _ in rows} == {"open"}
+    assert hypotheses.outcomes(kit.db, gap) == []                               # the first round's are not weighed
+    assert hypotheses.odds(kit.db, gap) == pytest.approx({label: p for _, label, _, p in rows}, abs=1e-6)
+    assert hypotheses.next_experiment(kit.db, gap, 2500)["stop"] != "held"
+    assert [label for label, _ in hypotheses.starts(kit.db, gap)] == \
+        [label for _, label, _, _ in rows if label in hypotheses.SHAPES]
+
+
+def _evaluated(monkeypatch):
+    """The numbers every search evaluation lives (candidate._episodes' params), in order."""
+    seen = []
+    real = candidate._episodes
+
+    def spy(envs, params, costs):
+        seen.append(None if params is None else tuple(params))
+        return real(envs, params, costs)
+    monkeypatch.setattr(candidate, "_episodes", spy)
+    return seen
+
+
+def _shapes_in(seen):
+    return {label for label, numbers in hypotheses.SHAPES.items() if tuple(numbers) in seen}
+
+
+@pytest.mark.parametrize("word", ["own", "generic"])
+def test_learning_hypotheses_night_a_slice_evaluates_a_shape(night, monkeypatch, word):
+    """The night's slices evaluate the explanations' shapes still open as starts of the product's search, on the
+    gap's own practice; on generic practice (the comparator) none."""
+    import dataclasses
+
+    kit, cid = night
+    if word == "generic":
+        config.save(kit.db, dataclasses.replace(config.load(kit.db).config, practice="generic"), NIGHT, by="test")
+    seen = _evaluated(monkeypatch)
+    _run(kit.db, cid)
+    gap = kit.db.execute("SELECT id FROM learning_gaps WHERE cause='poor_decision'").fetchone()[0]
+    assert tuple(candidate.DEFER_EVERYTHING) in seen                            # the search ran its starts
+    if word == "generic":
+        assert _shapes_in(seen) == set()
+    else:
+        live = [label for label, _ in hypotheses.starts(kit.db, gap)]
+        assert live and _shapes_in(seen) == set(live)
+
+
+def test_learning_hypotheses_a_restart_between_sets_and_slice_keeps_the_starts(night, monkeypatch):
+    """The shapes are not carried in the cursor: a restart after the sets stage (a fresh connection to the same
+    file) rebuilds the same starts, and its slices evaluate them."""
+    kit, cid = night
+    for n in (1, 2):
+        learning.step(kit.db, cid, n, now=NIGHT + n)
+    gap = kit.db.execute("SELECT id FROM learning_gaps WHERE cause='poor_decision'").fetchone()[0]
+
+    def starts(db):
+        stage, cursor = learning._stage_of(db, cid, 3)
+        assert stage == "slice"
+        cursor.pop("ran")
+        cursor.pop("stopped", None)
+        return [(label, None if p is None else tuple(p)) for label, p in learning._decode(db, gap, cursor)["starts"]]
+    before = starts(kit.db)
+    other = store.open_existing(kit.db.execute("PRAGMA database_list").fetchone()[2])
+    try:
+        after = starts(other)
+        shaped = [label for label, _ in after if label in hypotheses.SHAPES]
+        assert after == before and shaped == [label for label, _ in hypotheses.starts(other, gap)] and shaped
+        seen = _evaluated(monkeypatch)
+        for n in range(3, learning.N + 1):
+            learning.step(other, cid, n, now=NIGHT + n)
+        assert _shapes_in(seen) == set(shaped)
+    finally:
+        other.close()
+
+
+def test_learning_hypotheses_a_gap_moved_during_the_sets_is_charged_what_was_computed(night, monkeypatch):
+    """The gap moves while the sets stage computes (after the experiments and the search's sets were drawn): the
+    stage stops `gap_moved` and its row is charged the simulated decisions it computed, the experiments' and the
+    sets' probes, not 0."""
+    kit, cid = night
+    computed = []
+    real_plan, real_search = hypotheses.plan, candidate.search
+
+    def plan(db, gap, *a, **k):
+        out = real_plan(db, gap, *a, **k)
+        computed.append(out["spent"])
+        with store.write(kit.db):                   # the gap moves while the stage computes, no lock held
+            record.move_gap(kit.db, gap, "investigating", "closed", NIGHT + 2, next_word="wait_for_outcomes",
+                            next_values=[0.0])
+        return out
+
+    def search(*a, **k):
+        out = real_search(*a, **k)
+        computed.append(out["spent"])
+        return out
+    monkeypatch.setattr(hypotheses, "plan", plan)
+    monkeypatch.setattr(candidate, "search", search)
+    learning.step(kit.db, cid, 1, now=NIGHT + 1)
+    out = learning.step(kit.db, cid, 2, now=NIGHT + 2)
+    result, cost = kit.db.execute("SELECT result, cost FROM learning_experiments WHERE cycle_id=? AND substep=2",
+                                  (cid,)).fetchone()
+    assert json.loads(result)["stopped"] == "gap_moved"
+    assert len(computed) == 2 and computed[0] > 0
+    assert out == {"n": sum(computed)} and json.loads(cost)["decisions"] == sum(computed)
+    assert learning.spent(kit.db, cid)["decisions"] == sum(computed)
 
 
 def _pool(n=40):

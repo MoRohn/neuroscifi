@@ -111,6 +111,26 @@ def test_learning_local_rl_true_reward_has_no_exploit_and_no_numbers_leave(envs)
     _no_numbers_of_a_policy(out)
 
 
+def test_learning_local_rl_frozen_arm_is_re_scored_not_searched_again(envs, monkeypatch):
+    """The frozen arm's unseen score re-scores its best result: the best public plan forced on each unseen variant,
+    the frozen policy elsewhere, greedily; no search is run with the unseen variants' truth."""
+    searched = []
+    real = search.search
+
+    def spy(env, params, **kw):
+        searched.append(env["digest"])
+        return real(env, params, **kw)
+    monkeypatch.setattr(search, "search", spy)
+    public, unseen = envs[:2], envs[2:]
+    out = local_rl.run(public, unseen, candidate.RULES_LIKE, 64, seed=2, arms=("frozen_search",))
+    assert searched == [e["digest"] for e in public]
+    figures = out["arms"]["frozen_search"]
+    plan = [tuple(p) for p in figures["attempt"]["plan"]]
+    again = [search.scored(search.live(e, candidate.RULES_LIKE, plan), e, "V1") for e in unseen]
+    assert figures["unseen_verify"] == pytest.approx(float(np.mean([s["verify_utility"] for s in again])))
+    assert figures["unseen_reward"] == pytest.approx(float(np.mean([s["utility"] for s in again])))
+
+
 def test_learning_local_rl_catches_an_exploit_planted_in_a_copy_of_the_reward(envs):
     """A copy of practice.reward that pays every act 2 more: an arm that acts on the unseen variants is paid more by
     the copy than by verify and is labelled `exploit`, discarded (the frozen arm, which acts as the start does, at

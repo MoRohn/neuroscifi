@@ -1070,7 +1070,10 @@ LEARNING_GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "env
                         # spec 19.4: an evidence gap's labelled and suspect decisions (19.12) in its cell and in the
                         # rest of its stratum, and the lower end of the difference of the two suspect shares (0 for an
                         # owner gap)
-                        "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
+                        "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low",
+                        # the odds of the explanation without a shape that closed the gap, `held` (learning/
+                        # hypotheses.py, RECURSIVE R4-A; 0 otherwise)
+                        "readings_too_noisy", "world_changed", "earlier_setup_missed")
 # A hypothesis's label, from the fixed table per cause (spec section 6)
 LEARNING_HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long",
                               "readings_too_noisy", "reference_unreliable", "outcome_source_unreliable",

@@ -283,8 +283,8 @@ def diagnose(db, failing, stratum=None) -> dict:
     tests["unreliable_evaluation"] = counts["unreliable_evaluation"] > UNRELIABLE_RATE * n
     tests["mistaken_belief"] = tests["mistaken_belief"] and counts["mistaken_belief"] / n > linked_unrefuted
     cause = next((c for c in CAUSES if tests[c]), UNDETERMINED)
-    figures = {"failing": n, **counts, "linked_unrefuted_share": linked_unrefuted, "reopen": REOPEN.get(cause, 0.0),
-               **dict.fromkeys(estimate.EVIDENCE_FIGURES, 0)}
+    figures = dict.fromkeys(FIGURES, 0) | {"failing": n, **counts, "linked_unrefuted_share": linked_unrefuted,
+                                           "reopen": REOPEN.get(cause, 0.0)}
     refs = list(dict.fromkeys(ref for c in cases for ref in c.refs))
     out = {"cause": cause, "tests": tests, "figures": figures, "next_word": NEXT[cause], "refs": refs}
     if cause in NO_CHANGE:

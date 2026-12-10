@@ -456,7 +456,8 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
     def work(late):
         sig = None if generic else signature(db, gap)
         # RECURSIVE R4-A: the experiment the gap's explanations call for before the search (none: the search as it
-        # was); a `no_change` ends the night's work on the gap; else the search's starts gain the explanations' shapes
+        # was); an explanation held ends the night's work on the gap; else the search runs, its starts the
+        # explanations' shapes too (_decode)
         planned = hypotheses.plan(late, gap, left, _seed(cycle_id), now, signature=sig, generic=generic)
         found = None if planned["no_change"] else candidate.search(
             late, gap, left - planned["spent"], _seed(cycle_id), signature=sig, now=now, slice_budget=0,
@@ -464,19 +465,20 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
         late.begin()                # the write lock, for the checks and the writes only
         if _status(db, gap) != "investigating":
             db.execute("ROLLBACK")
-            return "gap_moved"
+            return "gap_moved", planned["spent"] + (0 if found is None else found["spent"])
         written = sum(_written(db, "learning_experiments", e, _BEGUN + _ENDED)
                       for e in hypotheses.write(db, gap, planned, now))
-        if found is None:
-            _move(db, gap, "investigating", "no_change", "wait_for_outcomes", now)
+        if found is None:           # held: closed with the explanation's odds, reopened by the gap rule later
+            held = planned["no_change"]
+            record.move_gap(db, gap, "investigating", "closed", now, next_word="wait_for_outcomes",
+                            figures=hypotheses.figures(db, gap, held, planned["odds"][held]))
             return _write(db, cycle_id, n, gap, now, budget, began, ran="sets", stage="done",
-                          decisions=planned["spent"], written=written, stopped=planned["no_change"])
-        found["state"]["starts"] += planned["starts"]
+                          decisions=planned["spent"], written=written, stopped=held)
         return _searched(db, cycle_id, n, gap, found, now, budget, began, ran="sets",
                          decisions=found["spent"] + planned["spent"],
                          written=written + _written(db, "learning_experiments", found["experiment"], _BEGUN))
     out = _late(db, work)
-    return _stop(db, cycle_id, n, gap, now, budget, began, "sets", out) if isinstance(out, str) else out
+    return _stop(db, cycle_id, n, gap, now, budget, began, "sets", *out) if isinstance(out, tuple) else out
 
 
 def _slice(db, cycle_id, n, gap, cursor, now, budget, used, began) -> dict:
@@ -546,15 +548,17 @@ def _end_experiments(db, gap, now, why):
                      reconsider={"observation": why})
 
 
-def _stop(db, cycle_id, n, gap, now, budget, began, ran, why) -> dict:
+def _stop(db, cycle_id, n, gap, now, budget, began, ran, why, decisions=0) -> dict:
     """End a stage that cannot go on, `why` a fixed word (gap_moved: the gap was forgotten or moved; parent_changed:
     the candidate in force is not the search's parent, or its experiment is gone): the gap's experiments stopped, a
-    gap still waiting on this search left for a fresh one, the row `stopped`. Sleep's step result is a normal one."""
+    gap still waiting on this search left for a fresh one, the row `stopped` and charged the simulated `decisions` the
+    stage computed. Sleep's step result is a normal one."""
     with store.write(db):
         _end_experiments(db, gap, now, why)
         if _status(db, gap) == "candidate":
             _move(db, gap, "candidate", "investigating", "search", now)
-        return _write(db, cycle_id, n, gap, now, budget, began, ran=ran, stage="done", stopped=why)
+        return _write(db, cycle_id, n, gap, now, budget, began, ran=ran, stage="done", stopped=why,
+                      decisions=decisions)
 
 
 def _test(db, cycle_id, n, gap, cursor, now, budget, used, began, stop) -> dict:
@@ -699,7 +703,8 @@ def _decode(db, gap, r, *, searching=True) -> dict | None:
     costs = r["cost_vector"].upper()
     starts = [("parent", None if parent is None else list(parent)),
               ("defer_everything", list(candidate.DEFER_EVERYTHING)), ("rules-v1", list(candidate.RULES_LIKE))]
-    starts += hypotheses.starts(db, gap)        # the explanations' shapes the sets stage added (RECURSIVE R4-A)
+    if not r["generic"]:                        # the explanations' shapes join the starts (RECURSIVE R4-A)
+        starts += hypotheses.starts(db, gap)
     state = {"gap": gap, "seed": r["seed"], "budget": r["budget"], "costs": costs, "generic": bool(r["generic"]),
              "horizon": r.get("horizon"), "signature": {k: r[k] for k in _PART if k in r},
              "seeded": bool(r["seeded"]), "experiment": experiment, "reserve": r["reserve"],

@@ -142,8 +142,14 @@ def _cmd_show(db, args, now):
     if what == "gap":
         figures = record.gap_figures(json.dumps(out["next_values"]) if out.get("next_values") is not None else None)
         if figures is not None:         # the figures of the gap's own branch, by name, in place of the list
+            from . import hypotheses
             evidence = diagnose.evidence_sentence(out["cause"]) is not None
-            out["figures"] = {k: v for k, v in figures.items() if (k in estimate.EVIDENCE_FIGURES) == evidence}
+            out["figures"] = {k: v for k, v in figures.items() if (k in estimate.EVIDENCE_FIGURES) == evidence
+                              and k not in hypotheses.REASONS}
+            held = [k for k in hypotheses.REASONS if figures.get(k)]
+            if held:                    # closed by an explanation without a shape: its odds, and why in plain words
+                out["figures"] |= {k: figures[k] for k in held}
+                out["closed_because"] = hypotheses.reason(held[0])
             del out["next_values"]
         if diagnose.evidence_sentence(out["cause"]):
             out["says"] = diagnose.evidence_sentence(out["cause"])

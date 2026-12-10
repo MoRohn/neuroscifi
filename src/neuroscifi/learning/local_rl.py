@@ -8,8 +8,9 @@ objective, practice.reward by default (a function of the same contract may be ha
 COPY of it). Three arms at EQUAL simulated decisions (run()):
 
   frozen_search  no update: the starting policy, frozen, with the search with reused states (learning/search.py) on
-                 each public variant, the budget split evenly. Its result is that procedure: re-scored, it searches
-                 each unseen variant with the same share of budget.
+                 each public variant, the budget split evenly. Its result is its best episode's plan with the frozen
+                 policy: re-scored, that plan's (day, action) are forced on each unseen variant and the frozen policy
+                 decides the rest, greedily (no search with the unseen variants' truth).
   expected       the expected-reward policy gradient: batches of BATCH episodes sampled at temperature 1 (the
                  Gumbel-max draw of practice.run), the advantage of each its return less the batch's mean.
   entropic       the entropic objective: each episode weighted exp(beta R) normalised over the batch, beta found by
@@ -208,11 +209,12 @@ def train(envs, params, budget, objective, *, costs="V1", seed=0, reward=practic
 
 # ---- the re-score and the labels ----------------------------------------------------------------------------------------------
 
-def _greedy(envs, params, costs, reward):
-    """(mean utility per decision by the reward, the same by verify, decisions) of `params` lived greedily."""
+def _greedy(envs, params, costs, reward, plan=()):
+    """(mean utility per decision by the reward, the same by verify, decisions) of `params` lived greedily, the
+    (day, action) of `plan` forced (the frozen arm's best result; no search on these variants)."""
     by_reward, by_verify, n = [], [], 0
     for env in envs:
-        records = search.live(env, params)
+        records = search.live(env, params, plan)
         s = search.scored(records, env, costs, reward)
         by_reward.append(s["utility"])
         by_verify.append(s["verify_utility"])
@@ -261,7 +263,7 @@ def run(public, unseen, params, budget, *, costs="V1", seed=0, reward=practice.r
         if arm == "frozen_search":
             share = budget // len(public)
             pub, _, spent, best = _searched(public, params, share, costs, reward)
-            un_r, un_v, n, _ = _searched(unseen, params, share, costs, reward)
+            un_r, un_v, n = _greedy(unseen, params, costs, reward, () if best is None else best[2])
             updates = 0
         else:
             trained = train(public, params, budget, arm, costs=costs, seed=seed, reward=reward)
