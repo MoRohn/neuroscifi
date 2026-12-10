@@ -31,9 +31,10 @@ is present) and it is safe by construction when called directly:
   `{"undo": null}`. `ground` asks for `permanent` where the environment's grant says `trash = 0`.
 - The terminal percept: entities `stdout`, `stderr` (the first 2000 characters, redacted) and `status` (the exit
   code); stdout and stderr also as untrusted text blocks (at most TEXT_BLOCKS of 2000 characters each; the rest goes
-  to the sidecar, redacted with the context's `secrets` as the percept is); facts `exit_status` and `cwd`; and the files of the root as `file`/`folder` entities. The files
-  percept: facts `files` (relative path -> sha256 of the content, `dir` for a folder, `link` for a link, which is
-  never followed) and the same entities; the text of the last `read_file` as untrusted text blocks.
+  to the sidecar, redacted with the context's `secrets` as the percept is); facts `exit_status` and `cwd`; and the
+  files of the root as `file`/`folder` entities. The files percept: facts `files` (relative path -> sha256 of the
+  content, `dir` for a folder, `link` for a link, which is never followed) and the same entities; the text of the
+  last `read_file` as untrusted text blocks.
 - `ground` is deterministic and refuses (None) when it cannot name exactly one path or a valid argv. Values: a text
   value becomes `value_source="text"`; the runner may resolve another source and put the text in `args["content"]`.
 

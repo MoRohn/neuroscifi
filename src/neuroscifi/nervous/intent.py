@@ -21,11 +21,10 @@ environment shows. Names are matched to the plan's objects only after the plan i
   the objective, and the object has a content word or a role word; (c) no parameter value holds a control character
   (C0 or DEL, tab and line breaks included: a typed line break presses Enter), and every parameter value occurs in
   the objective after whitespace collapsing and case folding, or is a `secret:<name>` reference whose exact name
-  the objective says as a whole word; (d) the verb
-  `communicate` appears only when the objective holds a cue of COMMUNICATE_CUES in verb position; (e) every predicate parses (at most 8 per
-  intention, 16 in the goal). A shape the plan schema forbids fails the letter of its field: the intentions list
-  (1-12) is (a), an object (at most 200 characters) is (b), the parameters (at most 8 strings of at most 200) are (c),
-  the expectations and goal are (e).
+  the objective says as a whole word; (d) the verb `communicate` appears only when the objective holds a cue of
+  COMMUNICATE_CUES in verb position; (e) every predicate parses (at most 8 per intention, 16 in the goal). A shape
+  the plan schema forbids fails the letter of its field: the intentions list (1-12) is (a), an object (at most 200
+  characters) is (b), the parameters (at most 8 strings of at most 200) are (c), the expectations and goal are (e).
 - `bind(plan, percept)`: for each intention, the one entity its object names, or None (refuse, don't guess): first
   the entities whose name equals the object (with or without its role words), then those whose content words are
   exactly the object's, then those whose name holds every content word of the object; the first tier with a match
