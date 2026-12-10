@@ -919,6 +919,7 @@ class Loop:
                 if op is None:              # D1: a level that refused the place itself says why
                     outside = getattr(self.s.providers[level], "last_refusal", None) or outside
                 if op is not None and op.kind == "locate":
+                    self.guard()                # review 2 finding 7: no screenshot, no model call once it must stop
                     op = self.located(op, it, value)
                 if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
                     op = self.agreed(op)

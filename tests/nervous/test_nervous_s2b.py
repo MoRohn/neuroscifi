@@ -163,3 +163,74 @@ def test_a_narrative_of_the_same_grant_reaches_the_step_prompt_without_a_value_a
         assert _fill_task(db, path, other, b, "Ada") == []          # grant b has its own place: a's tasks stay a's
     finally:
         db.close()
+
+
+# ---- item 3: a stop between steps costs no capture and no model call (finding 7) --------------------------------------
+
+def _seeing(world, on_ground=None):
+    """[vision, input] factories for a desktop application where vision looks (the first look stands for a structure
+    read of the application, whichever level looks): a step grounds as a `locate`, and each locate (a screenshot and
+    a model call in the real level) is counted in world.calls; the input level performs whatever it is given."""
+    from neuroscifi.nervous import environments
+    from neuroscifi.nervous import percept as pc
+    from neuroscifi.nervous.levels import Effect, Operation
+    from neuroscifi.nervous.levels import vision as vision_level
+
+    class FakeVision:
+        level, environments = "vision", ("desktop",)
+
+        def __init__(self, context=None):
+            pass
+
+        def available(self, env):
+            return None
+
+        def perceive(self, env):
+            world.calls.append(("perceive", self.level))
+            b = pc.Builder("desktop", env.id, env.device)
+            b.entity("screen", vision_level.SCREEN_ROLE, "Screen", None, box=(0, 0, 800, 600))
+            b.fact("application", "gedit")
+            return b.build(env_class=environments.class_of(b), at=T0)
+
+        def ground(self, intention, how, target, value, p):
+            if on_ground is not None:
+                on_ground()
+            return Operation("locate", "vision", intention.verb, how, intention.i, (),
+                             {"instruction": intention.object, "size": [800, 600], "application": "gedit"})
+
+        def perform(self, op, env, *, stop):
+            world.calls.append(("locate", self.level))
+            return Effect("performed", None, 1, {"status": "point", "x": 10, "y": 10})
+
+        def close(self):
+            pass
+
+    class FakeInput(FakeVision):
+        level = "input"
+
+        def ground(self, intention, how, target, value, p):
+            return None
+
+        def perform(self, op, env, *, stop):
+            world.calls.append(("perform", self.level))
+            return Effect("performed", None, 1, {})
+
+    return [FakeVision, FakeInput]
+
+
+def test_a_halt_before_a_located_step_costs_no_capture_and_no_model_call(tmp_path):
+    """The loop reads the stop after each model turn; the owner's stop that arrives after that read, while the step
+    is routed and grounded, must stop the task before vision takes a screenshot and asks its model."""
+    from neuroscifi.nervous import cli as nervous_cli
+    db, path = individual(tmp_path)
+    try:
+        w = World()
+        grant(db, environment="desktop", scope_value="gedit", risk_max="persistent")
+        task_id = act_task(db, "Press save in gedit")
+        plan = {"intentions": [{"verb": "navigate", "object": "save", "expect": [], "parameters": {}}], "goal": []}
+        gateway = Scripted(plan, [[act(0, "activate", None, None)], [call("finish", summary="ok")]])
+        out = run(db, path, task_id, gateway, factories=_seeing(w, lambda: nervous_cli.stop(db, T0 + 20)))
+        assert ("perceive", "vision") in w.calls and ("locate", "vision") not in w.calls
+        assert (out["status"], out["result"]["action"]["reason"]) == ("cancelled", "halted")
+    finally:
+        db.close()
