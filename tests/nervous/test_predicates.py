@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from neuroscifi.nervous import percept, predicates as pr
+from neuroscifi.nervous import percept, predicates as pr, vocab
 
 H = "0123456789ab"
 GOOD = [
@@ -47,7 +47,8 @@ def test_grammar_round_trip():
         {"p": "text_contains", "target": "page", "text": "x"}           # the default is dropped
     assert set(pr.NAMES) == {"exists", "absent", "value_equals", "text_contains", "state_has", "url_matches",
                              "file_exists", "file_absent", "file_digest", "file_contains", "exit_status",
-                             "count_delta", "field_equals"}
+                             "count_delta", "field_equals"} | set(vocab.RELATIONS)      # N20: ruling R-18
+    assert pr.RELATIONS == vocab.RELATIONS                       # predicates.py imports nothing: the two held equal
 
 
 def test_unknown_keys_refused():

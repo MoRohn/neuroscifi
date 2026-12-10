@@ -307,3 +307,22 @@ EXPLORE_SKIPS = ("no_operations", "no_sandbox", "above_observe", "needs_a_task",
 VALUE_SOURCES = VALUE_SOURCES + ("derived",)
 DERIVED_TRANSFORMS = ("swap_extension", "stem", "lowercase", "prefix", "suffix", "month_folder")
 DERIVED_TAKES_WORD = ("swap_extension", "prefix", "suffix")
+# --- N20 ---
+# Ruling R-18: the closed set of relations a plan's goal may state (nervous/predicates.py gives their arguments,
+# nervous/verify.py `relate` evaluates them). Each is checked by code against inputs the loop reads back itself, through
+# an operation other than the acting one and decided by authority at `observe` (a fresh read of the files, a reading
+# tool the owner's grant declares at `observe`); its parameters come only from the owner's words or the first look's
+# facts. A relation that passes on that read is `read_back` even when the file holds text the model composed: it
+# relates that text to inputs code read, not to the model's word.
+RELATIONS = ("moved", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
+             "ini_value", "record_holds", "record_appended", "record_absent")
+# Why a relation was not checked (it is then never passed): a parameter the request does not say, the read-back was
+# refused or not made, an input that is gone, outside or not text, an input over the caps, no reading before the acts,
+# no reading tool declared by the grant, more than one record, field or reading tool fits, an input not in the closed
+# format, an input whose text carries instructions (withheld), an input the acts changed that should have stayed, or
+# nothing for the relation to check.
+NOT_CHECKED = ("not_said", "not_read", "unreadable", "too_large", "no_baseline", "no_reader", "ambiguous",
+               "not_parsed", "withheld", "input_changed", "nothing")
+# Ruling R-18: the reading call a service read-back makes is an `api` call under the verb `verify`, held to `observe`
+# by A2 (VERB_RISK_CEILING): only a tool the owner's grant declares at `observe` can be called this way.
+VERB_HOWS = {**VERB_HOWS, "verify": VERB_HOWS["verify"] + ("call",)}

@@ -4,8 +4,9 @@ from neuroscifi.nervous import vocab
 
 
 def test_verb_hows_are_the_amendments_table():
+    # N20 (ruling R-18): `verify` also allows `call`, the reading call of a service read-back, held to `observe` by A2
     assert vocab.VERB_HOWS == {
-        "discover": ("read", "run"), "verify": ("read", "run"),
+        "discover": ("read", "run"), "verify": ("read", "run", "call"),
         "navigate": ("go_to", "activate", "press_key", "read"),
         "select": ("choose", "toggle", "activate", "read"),
         "create": ("write", "make_dir", "enter_text", "choose", "toggle", "activate", "press_key", "run", "call"),

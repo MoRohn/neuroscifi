@@ -16,7 +16,9 @@ ALLOWED = {
     "hygiene.py": {"neuroscifi.webcortex.safety", "neuroscifi.nervous.vocab"},
     "percept.py": {"neuroscifi.nervous.vocab", "neuroscifi.nervous.hygiene"},
     "predicates.py": {"neuroscifi.nervous.vocab"},
-    "verify.py": {"neuroscifi.nervous.vocab", "neuroscifi.nervous.percept", "neuroscifi.nervous.predicates"},
+    # N20 (ruling R-18): `moved_each` places each file where the derived transform says (derived.py is pure)
+    "verify.py": {"neuroscifi.nervous.vocab", "neuroscifi.nervous.percept", "neuroscifi.nervous.predicates",
+                  "neuroscifi.nervous.derived"},
     "intent.py": {"neuroscifi.nervous.vocab", "neuroscifi.nervous.predicates"},
     "environments.py": {"neuroscifi.nervous.vocab", "neuroscifi.nervous.percept"},
     "sidecar.py": {"neuroscifi.nervous.vocab"},
