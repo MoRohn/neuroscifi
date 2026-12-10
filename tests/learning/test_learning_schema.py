@@ -72,6 +72,10 @@ def _later_objects():
                 - {(t, n) for t, n in at_28.execute("SELECT type, name FROM sqlite_master")})
 
 
+# The objects of 28's schema a later migration builds again with the same rows: 30's web_tasks (NERVOUS E1).
+LATER_CHANGED = {("table", "web_tasks")}
+
+
 def _later_tables():
     return {n for t, n in _later_objects() if t == "table"}
 
@@ -121,7 +125,7 @@ def test_a_file_at_27_with_rows_takes_exactly_one_safety_copy_and_keeps_every_ro
     assert {t: after[t] for t in same} == {t: before[t] for t in same}          # the ledger's rows and ids included
     assert before["improvement_ledger"] and before["decisions"] and before["sleep_cycles"]
     new = _objects(path)
-    assert {k for k in objects if new.get(k) != objects[k]} == {("table", "improvement_ledger")}
+    assert {k for k in objects if new.get(k) != objects[k]} == {("table", "improvement_ledger")} | LATER_CHANGED
     assert set(new) - set(objects) - _later_objects() == _added_28()
     store.open_existing(path).close()                                            # a second open takes none
     assert taken == [27]
@@ -170,7 +174,7 @@ def test_with_learning_off_an_individual_is_the_same_as_on_main(tmp_path):
     expected = json.loads((where / "main.json").read_text(encoding="utf-8"))
     assert _load("_identity_script").run(tmp_path / "now.sqlite") == expected
     old, new = _objects(where / "main.sqlite"), _objects(tmp_path / "now.sqlite")
-    assert {k for k in old if new.get(k) != old[k]} == {("table", "improvement_ledger")}
+    assert {k for k in old if new.get(k) != old[k]} == {("table", "improvement_ledger")} | LATER_CHANGED
     assert set(new) - set(old) - _later_objects() == _added_28() and _later_objects() <= set(new)
     old_rows, new_rows = _rows(where / "main.sqlite"), _rows(tmp_path / "now.sqlite")
     assert {t: new_rows[t] for t in old_rows if t != "meta"} == {t: old_rows[t] for t in old_rows if t != "meta"}

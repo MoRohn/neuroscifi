@@ -111,6 +111,7 @@ def _added(prefix):
 ADDED_28 = _added("learning_")
 ADDED_29 = _added("nervous_")     # migration 29 (tests/nervous/test_nervous_schema.py): its three tables, empty
 CHANGED_28 = {("table", "improvement_ledger")}     # built again: decided_by may say harness_owner; the same rows
+CHANGED_28 |= {("table", "web_tasks")}       # and 30's: mode act, status acting (NERVOUS E1); the same rows
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 

@@ -23,7 +23,7 @@ ARTIFACT = "artifact-" + HEX * 2
 W4_TABLES = ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts")    # migration 23
 SLEEP_TABLES = ("sleep_cycles", "sleep_steps", "sleep_agenda", "sleep_snapshots")  # 27 (tests/sleep/test_sleep_schema)
 LEARNING_TABLES = schema.LEARNING_TABLES                    # 28 (tests/learning/test_learning_schema.py)
-NERVOUS_TABLES = schema.NERVOUS_W1_TABLES                   # 29 (tests/nervous/test_nervous_schema.py)
+NERVOUS_TABLES = schema.NERVOUS_TABLES                      # 29 and 30 (tests/nervous/test_nervous_schema*.py)
 COLUMNS = ("id", "family", "target_kind", "target_ref", "scope_digest", "epoch_digest", "issued_at",
            "issued_state_version", "due_at", "distribution", "mechanism", "mechanism_version", "settlement_rule",
            "outcome_source", "outcome", "settled_at", "status")

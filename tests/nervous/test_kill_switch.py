@@ -56,8 +56,8 @@ def test_stop_sets_halted_and_nothing_is_allowed_until_resume(db, tmp_path):
     op = Op(targets=(path(work / "a"),), value_source="text", value_ref="x")
     assert decide(db, op, Env()).allowed
     out = nervous_cli.stop(db, T0 + 1)
-    assert out == {"halted": True, "tasks_cancelled": None, "tasks_asked": None, "requests_revoked": None,
-                   "grants_revoked": 0}
+    assert out == {"halted": True, "tasks_cancelled": 0, "tasks_asked": 0, "requests_revoked": None,
+                   "grants_revoked": 0}                                    # (schema 30 holds action tasks: none here)
     loaded = config.load(db)
     assert loaded.config.halted and loaded.set_by == "owner_cli" and loaded.inert
     assert decide(db, op, Env()).reason == "halted"
@@ -118,8 +118,8 @@ def test_the_stop_command_says_what_it_did(tmp_path, capsys):
     _, where = individual(tmp_path, "s.sqlite")
     assert cli.main(["nervous", "stop", "--db", str(where)]) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[0] == ("Stopped: no action task can exist in this version yet, no delegation can exist in this "
-                       "version yet, 0 grants revoked.")
+    assert said[0] == ("Stopped: 0 queued or running actions cancelled, no delegation can exist in this "
+                       "version yet, 0 grants revoked.")                    # (schema 30 holds action tasks)
     assert said[1] == ("Stopped: nothing acts until `nsf nervous resume`; your Neuro agent does nothing in your "
                        "environments meanwhile.")
     assert cli.main(["nervous", "resume", "--db", str(where)]) == 0

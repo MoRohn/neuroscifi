@@ -1131,6 +1131,33 @@ INDIVIDUAL = {
         replay=("instance.checkpoints:_replay", "nervous.record:carry"),
         test=(_NERVOUS_FORGET + "test_a_forgotten_task_takes_the_references_naming_it",
               _NERVOUS_FORGET + "test_a_restored_copy_holds_no_orphan_reference")),
+    # (migration 30; nervous/record.py writes them while an action task runs)
+    "nervous_episodes": Rule(
+        "cascade", "One row per action task (or exploration): digests of the objective and of the first and last "
+        "percept, the objective's risk ceiling and why, fixed words, counts and times; the objective's text stays in "
+        "web_tasks. Forgetting the action task deletes its row, and the trigger nervous_episodes_follow_task its "
+        "episodes, inside the forget's transaction (_WEB_CORE), live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_FORGET + "test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts",
+              _NERVOUS_FORGET + "test_a_restored_archive_replays_the_same")),
+    "nervous_steps": Rule(
+        "cascade", "The steps of an episode: the redacted intention and arguments, fixed words, predicates, digests "
+        "and numbers. They go with their episode (trigger nervous_episodes_cascade), live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_FORGET + "test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts",
+              _NERVOUS_FORGET + "test_a_restored_archive_replays_the_same")),
+    "nervous_percepts": Rule(
+        "orphan", "Percept summaries, one per digest: entities without free-text blocks, names and values cut to 200 "
+        "characters and redacted. A summary goes by trigger when the last step, episode or reference naming it goes "
+        "(AMENDMENTS E2), so a forgotten action task's summaries go with its episodes unless another episode names "
+        "them, live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_FORGET + "test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts",
+              _NERVOUS_FORGET + "test_a_restored_archive_replays_the_same")),
+    "nervous_routes": Rule(
+        "numbers", "Routing statistics: decayed success and failure counts and running means per environment class "
+        "(a 16-hex digest of an affordance signature, or '*'), environment kind, verb, level and device.",
+        test=("tests/nervous/test_nervous_schema_30.py::test_routes_hold_numbers_and_fixed_words_only",)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "

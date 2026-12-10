@@ -2004,6 +2004,293 @@ _MIGRATION_NERVOUS_W1 = """
     CREATE INDEX IF NOT EXISTS nervous_refs_ref ON nervous_refs(kind, ref);
     """ + _sleep_never_replaced("nervous_refs", ("owner_kind", "owner_id", "kind", "ref"), "a nervous reference")
 
+# NERVOUS wave W2 (SPEC 4.3, AMENDMENTS A3, B1-B3, D3, E1, E2): the action task through `web_tasks` (mode `act`, status
+# `acting`), and the episodes, steps, percept summaries and routing statistics nervous/record.py writes. The words are
+# nervous/vocab.py's, written out here as W1's are (tests/nervous/test_nervous_schema_30.py::test_sql_mirrors_python).
+NERVOUS_W2_TABLES = ("nervous_episodes", "nervous_steps", "nervous_percepts", "nervous_routes")
+NERVOUS_TABLES = NERVOUS_W1_TABLES + NERVOUS_W2_TABLES
+NERVOUS_VERBS = ("discover", "navigate", "select", "create", "edit", "organize", "transform", "communicate",
+                 "verify")                                                                      # vocab.VERBS
+NERVOUS_LEVELS = ("api", "cli", "structure", "vision", "input")                                # vocab.LEVELS
+NERVOUS_OPERATIONS = {
+    "api": ("mcp_list", "mcp_call", "http_get", "http_post", "http_put", "http_patch", "http_delete"),
+    "cli": ("run", "read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path"),
+    "structure": ("read", "navigate", "click", "fill", "select_option", "check", "uncheck", "press", "focus",
+                  "do_action", "set_text"),
+    "vision": ("locate",),
+    "input": ("pointer_click", "pointer_move", "key_press", "type_text", "scroll", "touch_tap", "touch_swipe"),
+}                                                                                               # vocab.OPERATIONS
+NERVOUS_EPISODE_ORIGINS = ("task", "exploration", "delegated")                                 # vocab.EPISODE_ORIGINS
+NERVOUS_EPISODE_OUTCOMES = ("verified", "unverified", "failed", "refused", "cancelled",
+                            "exhausted")                                                        # vocab.EPISODE_OUTCOMES
+NERVOUS_CHANNELS = ("independent", "same_channel", "none")                                     # vocab.CHANNELS
+NERVOUS_STEP_DECISIONS = ("allowed", "refused")                                                # vocab.STEP_DECISIONS
+NERVOUS_STEP_RESULTS = ("performed", "error", "not_performed", "performing")                   # vocab.STEP_RESULTS
+NERVOUS_VERDICTS = ("pass", "fail", "unknown")                                                 # vocab.VERDICTS
+NERVOUS_RECOVERY_RUNGS = ("retry_same", "switch_level", "reperceive", "replan", "give_up")     # vocab.RECOVERY_RUNGS
+NERVOUS_GIVE_UP_REASONS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds", "refused_repeatedly",
+                           "same_failure_twice", "ladder_exhausted", "no_plan", "no_level", "settings_unreadable",
+                           "halted", "grant_revoked", "environment_lost", "model_unavailable",
+                           "interrupted_action")                                               # vocab.GIVE_UP_REASONS
+NERVOUS_REFUSALS = ("halted", "settings_unreadable", "cancelled", "no_grant", "grant_expired", "device_not_granted",
+                    "origin_not_granted", "out_of_scope", "verb_not_in_plan", "how_not_in_verb", "value_not_in_plan",
+                    "risk_above_verb", "risk_above_objective", "risk_above_grant", "network_not_granted",
+                    "live_session_not_granted", "budget_task", "budget_day", "level_unavailable",
+                    "sandbox_unavailable", "secret_unknown", "secret_not_granted")             # vocab.REFUSALS
+# Why an episode's ceiling is what it is (ruling R-8): the objective's cues alone, or a change cue raised to `outward`
+# because the objective names the place of a live remote grant (nervous/intake.py computes it once, at submission).
+NERVOUS_CEILING_REASONS = ("cue", "cue_and_granted_place")                                  # vocab.CEILING_REASONS
+# An episode's reason: a give-up reason or a refusal (the two share `halted` and `settings_unreadable`; ruling R-3).
+NERVOUS_EPISODE_REASONS = tuple(dict.fromkeys(NERVOUS_GIVE_UP_REASONS + NERVOUS_REFUSALS))
+# web_tasks from version 30 (webcortex/types.py TASK_MODES, TASK_STATES): research modes, gap_resolution and `act`;
+# the statuses with `acting` after `synthesizing`. An action task only ever holds ACT_STATUSES.
+WEB_TASK_MODES_30 = ("quick_lookup", "deep_research", "continuous", "comparative", "scientific", "technical",
+                     "change_detection", "fact_verification", "gap_resolution", "act")
+WEB_TASK_STATES_30 = ("queued", "discovering", "reading", "evaluating", "synthesizing", "acting", "completed",
+                      "partial", "failed", "cancelled")
+WEB_TASK_ACT_STATES = ("queued", "acting", "completed", "partial", "failed", "cancelled")
+_WEB_TASK_COLUMNS = ("id", "objective", "mode", "status", "stage", "origin", "family", "parent_id", "budget", "usage",
+                     "checkpoint", "result", "error", "executed_on", "created_at", "updated_at", "started_at",
+                     "finished_at", "cancel_requested", "lease_holder", "lease_expires_at")
+# Version 6's statement, the two lists widened and the two table CHECKs added: nothing else differs (AMENDMENTS E1;
+# test_web_tasks_rebuild_keeps_every_index_and_trigger).
+_WEB_TASKS_30 = """CREATE TABLE web_tasks(
+      id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 1 AND 64),
+      objective TEXT NOT NULL CHECK(length(objective) BETWEEN 1 AND 2000),
+      mode TEXT NOT NULL CHECK(mode IN ('quick_lookup','deep_research','continuous','comparative','scientific',
+        'technical','change_detection','fact_verification','gap_resolution','act')),
+      status TEXT NOT NULL CHECK(status IN ('queued','discovering','reading','evaluating','synthesizing','acting',
+        'completed','partial','failed','cancelled')),
+      stage TEXT, origin TEXT NOT NULL, family TEXT, parent_id TEXT,
+      budget TEXT NOT NULL DEFAULT '{}', usage TEXT NOT NULL DEFAULT '{}', checkpoint TEXT, result TEXT,
+      error TEXT, executed_on TEXT,
+      created_at REAL NOT NULL, updated_at REAL NOT NULL, started_at REAL, finished_at REAL,
+      cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK(cancel_requested IN (0,1)),
+      lease_holder TEXT, lease_expires_at REAL,
+      CHECK(status <> 'acting' OR mode = 'act'),
+      CHECK(mode <> 'act' OR status IN ('queued','acting','completed','partial','failed','cancelled')))"""
+# The rebuild, as _REBUILD_LEDGER_28: every row copied with its rowid, in rowid order, then both indexes and all four
+# triggers of the table as versions 6, 17 and 20 made them (the trigger statements are NO_IMAGINED_TRIGGERS' and
+# NO_ARTIFACT_TRIGGERS', so ensure_triggers finds them current). The copy runs before the triggers exist again: the
+# rows are the file's own and are kept as they are.
+_REBUILD_WEB_TASKS_30 = (
+    "DROP TABLE IF EXISTS temp.web_tasks_30;\n"
+    "CREATE TEMP TABLE web_tasks_30 AS SELECT rowid AS rowid_30, * FROM main.web_tasks;\n"
+    "DROP TABLE main.web_tasks;\n" + _WEB_TASKS_30 + ";\n"
+    f"INSERT INTO main.web_tasks(rowid, {', '.join(_WEB_TASK_COLUMNS)}) SELECT rowid_30, "
+    f"{', '.join(_WEB_TASK_COLUMNS)} FROM temp.web_tasks_30 ORDER BY rowid_30;\n"
+    "DROP TABLE temp.web_tasks_30;\n"
+    "CREATE INDEX web_tasks_status ON web_tasks(status, updated_at);\n"
+    "CREATE INDEX web_tasks_family ON web_tasks(family, created_at);\n"
+    + ";\n".join(NO_IMAGINED_TRIGGERS[f"web_tasks_no_imagined_{w}"] for w in "iu") + ";\n"
+    + ";\n".join(NO_ARTIFACT_TRIGGERS[f"web_tasks_no_artifact_{w}"] for w in "iu") + ";\n")
+_NERVOUS_INTENTION_MAX = 1024       # bytes of a step's intention (an object of at most 200 characters, redacted)
+_NERVOUS_ARGS_MAX = 2048            # bytes of a step's arguments (SPEC 4.3)
+_NERVOUS_PREDICATES_MAX = 16384     # bytes of a step's predicate list (at most 32 predicates, section 7.5)
+_NERVOUS_SUMMARY_MAX = 65536        # bytes of a percept summary (SPEC 4.6)
+_NERVOUS_POLICY_MAX = 4096          # bytes of a non-default policy's canonical JSON
+
+
+def _nclass(column):
+    """SQL: `column` is a class id (an environment class or an intent class): the first 16 hex of a sha256."""
+    return f"{_txt(column)} AND length(CAST({column} AS BLOB)) = 16 AND {column} NOT GLOB '*[^0-9a-f]*'"
+
+
+def _ndevice(column):
+    """SQL: `column` is `home` or a device digest (16 hex, webcortex.nodes.device_digest)."""
+    return f"({column} = 'home' OR ({_digest4(column)}))"
+
+
+def _ncount(column):
+    return f"typeof({column}) IN ('real','integer') AND {column} >= 0"
+
+
+def _nunreferenced(digest):
+    """SQL: no step, episode or reference names the percept digest `digest` any more."""
+    return (f"NOT EXISTS (SELECT 1 FROM nervous_steps WHERE before_digest = {digest} OR after_digest = {digest}) "
+            f"AND NOT EXISTS (SELECT 1 FROM nervous_episodes WHERE initial_digest = {digest} "
+            f"OR final_digest = {digest}) "
+            f"AND NOT EXISTS (SELECT 1 FROM nervous_refs WHERE kind = 'percept' AND ref = {digest})")
+
+
+def _nrelease(*digests):
+    """SQL statements: the percept summaries among `digests` that nothing names any more go (AMENDMENTS E2: a summary
+    goes by trigger when its last reference goes; no sweep is relied on)."""
+    return " ".join(f"DELETE FROM nervous_percepts WHERE digest = {d} AND {_nunreferenced(d)};" for d in digests)
+
+
+_NVERBS = "(CASE WHEN json_valid(NEW.verbs) AND json_type(NEW.verbs) = 'array' THEN NEW.verbs END)"
+_NINTENTION = ("(CASE WHEN json_valid(NEW.intention) AND json_type(NEW.intention) = 'object' THEN NEW.intention "
+               "END)")
+_NLIST = "(CASE WHEN json_valid(NEW.{c}) AND json_type(NEW.{c}) = 'array' THEN NEW.{c} END)"
+_NEPISODE_FIXED = ("id", "task_id", "origin", "device", "environment", "objective_digest", "ceiling",
+                   "ceiling_reason", "initial_digest", "started_at")
+_NEPISODE_SETTLED = ("outcome", "channel", "final_digest", "finished_at")
+_NSTEP_FIXED = ("episode_id", "n", "intention", "level", "op", "target", "args", "risk", "grant_id", "decision",
+                "refusal", "predicates", "before_digest", "device", "at")
+_NPERCEPT_FIXED = ("digest", "environment", "env_class", "summary", "entities", "created_at")
+
+_MIGRATION_NERVOUS_W2 = _REBUILD_WEB_TASKS_30 + """
+    -- One episode per action task (and per exploration or delegated run): what was asked (a digest; the text stays in
+    -- web_tasks.objective), the objective's risk ceiling computed once at intake (AMENDMENTS A3, never raised), where,
+    -- how it ended, and its costs. nervous/record.py writes it; it goes with its task (nervous_episodes_follow_task).
+    CREATE TABLE IF NOT EXISTS nervous_episodes(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["episode"]) + """),
+      task_id TEXT CHECK(task_id IS NULL OR (""" + _txt("task_id") + """ AND length(task_id) = 36
+        AND task_id GLOB '""" + _NERVOUS_UUID + """')),
+      origin TEXT NOT NULL CHECK(""" + _lcheck_words("origin", NERVOUS_EPISODE_ORIGINS) + """),
+      device TEXT NOT NULL CHECK(""" + _ndevice("device") + """),
+      environment TEXT NOT NULL CHECK(""" + _lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS) + """),
+      env_class TEXT NOT NULL CHECK(""" + _nclass("env_class") + """),
+      intent_class TEXT NOT NULL CHECK(""" + _nclass("intent_class") + """),
+      verbs TEXT NOT NULL CHECK(""" + _njson("verbs", 512, "array") + """),
+      objective_digest TEXT NOT NULL CHECK(""" + _digest64("objective_digest") + """),
+      ceiling TEXT NOT NULL CHECK(""" + _lcheck_words("ceiling", NERVOUS_RISK_CLASSES) + """),
+      ceiling_reason TEXT NOT NULL DEFAULT 'cue'
+        CHECK(""" + _lcheck_words("ceiling_reason", NERVOUS_CEILING_REASONS) + """),
+      initial_digest TEXT NOT NULL CHECK(""" + _digest64("initial_digest") + """),
+      final_digest TEXT CHECK(final_digest IS NULL OR (""" + _digest64("final_digest") + """)),
+      outcome TEXT CHECK(""" + _lcheck_words("outcome", NERVOUS_EPISODE_OUTCOMES, null=True) + """),
+      channel TEXT CHECK(""" + _lcheck_words("channel", NERVOUS_CHANNELS, null=True) + """),
+      reflex INTEGER NOT NULL DEFAULT 0 CHECK(""" + _nbit("reflex") + """),
+      skill_id TEXT CHECK(skill_id IS NULL OR (""" + _id4("skill_id", NERVOUS_ID_PREFIXES["skill"]) + """)),
+      steps INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("steps") + """),
+      model_calls INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("model_calls") + """),
+      tokens INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("tokens") + """),
+      recoveries INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("recoveries") + """),
+      seconds REAL NOT NULL DEFAULT 0 CHECK(""" + _ncount("seconds") + """),
+      reason TEXT CHECK(""" + _lcheck_words("reason", NERVOUS_EPISODE_REASONS, null=True) + """),
+      policy TEXT CHECK(policy IS NULL OR (""" + _njson("policy", _NERVOUS_POLICY_MAX, "object") + """)),
+      started_at REAL NOT NULL CHECK(""" + _instant("started_at") + """),
+      finished_at REAL CHECK(finished_at IS NULL OR (""" + _instant("finished_at") + """
+        AND finished_at >= started_at)),
+      CHECK((task_id IS NULL) = (origin = 'exploration')),
+      CHECK((finished_at IS NULL) = (outcome IS NULL)));
+    CREATE INDEX IF NOT EXISTS nervous_episodes_class ON nervous_episodes(intent_class, env_class, outcome);
+    CREATE INDEX IF NOT EXISTS nervous_episodes_task ON nervous_episodes(task_id);
+    CREATE INDEX IF NOT EXISTS nervous_episodes_finished ON nervous_episodes(finished_at);
+    CREATE INDEX IF NOT EXISTS nervous_episodes_initial ON nervous_episodes(initial_digest);
+    CREATE INDEX IF NOT EXISTS nervous_episodes_final ON nervous_episodes(final_digest) WHERE final_digest IS NOT NULL;
+    CREATE TRIGGER IF NOT EXISTS nervous_episodes_bounded_json BEFORE INSERT ON nervous_episodes WHEN
+      """ + _NVERBS + """ IS NULL OR json_array_length(""" + _NVERBS + """) NOT BETWEEN 1 AND 20
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NVERBS + """) t WHERE t.type != 'text'
+        OR t.atom NOT IN (""" + _words(NERVOUS_VERBS) + """))
+      """ + _lrefuse("an episode's verbs are 1 to 20 of the fixed verbs") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_episodes_verbs_bounded BEFORE UPDATE OF verbs ON nervous_episodes WHEN
+      """ + _NVERBS + """ IS NULL OR json_array_length(""" + _NVERBS + """) NOT BETWEEN 1 AND 20
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NVERBS + """) t WHERE t.type != 'text'
+        OR t.atom NOT IN (""" + _words(NERVOUS_VERBS) + """))
+      """ + _lrefuse("an episode's verbs are 1 to 20 of the fixed verbs") + """;
+    """ + _lfixed("nervous_episodes", _NEPISODE_FIXED, "an episode's task, place, objective and ceiling") + """;
+    """ + _lonce("nervous_episodes", _NEPISODE_SETTLED, "an episode's outcome") + """;
+    """ + _sleep_never_replaced("nervous_episodes", ("id",), "an episode") + """
+    -- The steps of an episode, append-only: a step that performs an operation is written (result `performing`) and
+    -- committed BEFORE the operation runs (AMENDMENTS D3); it is resolved once, and nothing of it changes after that.
+    CREATE TABLE IF NOT EXISTS nervous_steps(
+      episode_id TEXT NOT NULL CHECK(""" + _id4("episode_id", NERVOUS_ID_PREFIXES["episode"]) + """),
+      n INTEGER NOT NULL CHECK(typeof(n) = 'integer' AND n >= 1),
+      intention TEXT NOT NULL CHECK(""" + _njson("intention", _NERVOUS_INTENTION_MAX, "object") + """),
+      level TEXT NOT NULL CHECK(""" + _lcheck_words("level", NERVOUS_LEVELS) + """),
+      op TEXT NOT NULL CHECK(""" + " OR ".join(
+    f"(level = '{lv}' AND op IN ({_words(ops)}))" for lv, ops in NERVOUS_OPERATIONS.items()) + """),
+      target TEXT CHECK(target IS NULL OR (""" + _txt("target") + """ AND length(target) BETWEEN 1 AND 64)),
+      args TEXT NOT NULL CHECK(""" + _njson("args", _NERVOUS_ARGS_MAX, "object") + """),
+      risk TEXT NOT NULL CHECK(""" + _lcheck_words("risk", NERVOUS_RISK_CLASSES) + """),
+      grant_id TEXT CHECK(grant_id IS NULL OR (""" + _id4("grant_id", NERVOUS_ID_PREFIXES["grant"]) + """)),
+      decision TEXT NOT NULL CHECK(""" + _lcheck_words("decision", NERVOUS_STEP_DECISIONS) + """),
+      refusal TEXT CHECK(""" + _lcheck_words("refusal", NERVOUS_REFUSALS, null=True) + """),
+      result TEXT NOT NULL CHECK(""" + _lcheck_words("result", NERVOUS_STEP_RESULTS) + """),
+      predicates TEXT NOT NULL CHECK(""" + _njson("predicates", _NERVOUS_PREDICATES_MAX, "array") + """),
+      before_digest TEXT CHECK(before_digest IS NULL OR (""" + _digest64("before_digest") + """)),
+      after_digest TEXT CHECK(after_digest IS NULL OR (""" + _digest64("after_digest") + """)),
+      verdict TEXT NOT NULL CHECK(""" + _lcheck_words("verdict", NERVOUS_VERDICTS) + """),
+      channel TEXT NOT NULL CHECK(""" + _lcheck_words("channel", NERVOUS_CHANNELS) + """),
+      failed TEXT NOT NULL CHECK(""" + _njson("failed", 512, "array") + """),
+      unexpected INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("unexpected") + """),
+      prediction_error REAL NOT NULL DEFAULT 0 CHECK(""" + _lprobability("prediction_error") + """),
+      recovery TEXT CHECK(""" + _lcheck_words("recovery", NERVOUS_RECOVERY_RUNGS, null=True) + """),
+      latency_ms INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("latency_ms") + """),
+      tokens INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("tokens") + """),
+      device TEXT NOT NULL CHECK(""" + _ndevice("device") + """),
+      at REAL NOT NULL CHECK(""" + _instant("at") + """),
+      PRIMARY KEY(episode_id, n),
+      CHECK((decision = 'allowed') = (grant_id IS NOT NULL)),
+      CHECK((decision = 'refused') = (refusal IS NOT NULL)),
+      CHECK(result <> 'performing' OR decision = 'allowed'));
+    -- (the digest indexes let a removed step find, by trigger, the percept summaries nothing else names: E2)
+    CREATE INDEX IF NOT EXISTS nervous_steps_before ON nervous_steps(before_digest) WHERE before_digest IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS nervous_steps_after ON nervous_steps(after_digest) WHERE after_digest IS NOT NULL;
+    CREATE TRIGGER IF NOT EXISTS nervous_steps_bounded_json BEFORE INSERT ON nervous_steps WHEN
+      """ + _NINTENTION + """ IS NULL
+      OR typeof(json_extract(""" + _NINTENTION + """, '$.i')) != 'integer'
+      OR json_extract(""" + _NINTENTION + """, '$.i') NOT BETWEEN 0 AND 11
+      OR coalesce(json_extract(""" + _NINTENTION + """, '$.verb'), '') NOT IN (""" + _words(NERVOUS_VERBS) + """)
+      OR json_type(""" + _NINTENTION + """, '$.object') IS NOT 'text'
+      OR length(json_extract(""" + _NINTENTION + """, '$.object')) > 200
+      OR json_type(""" + _NINTENTION + """, '$.params') IS NOT 'array'
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NINTENTION + """, '$.params') t WHERE t.type != 'text')
+      OR json_array_length(""" + _NLIST.format(c="predicates") + """) > 32
+      OR EXISTS (SELECT 1 FROM json_each(""" + _NLIST.format(c="failed") + """) t WHERE t.type != 'integer'
+        OR t.atom < 0)
+      """ + _lrefuse("a step's intention, predicates and failed indexes have their fixed shapes") + """;
+    """ + _lfixed("nervous_steps", _NSTEP_FIXED, "a step") + """;
+    """ + _ltransition("nervous_steps", "result", tuple(("performing", r) for r in NERVOUS_STEP_RESULTS
+                                                         if r != "performing"), "a step's result") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_steps_resolved_once BEFORE UPDATE ON nervous_steps
+      WHEN OLD.result <> 'performing'
+      """ + _lrefuse("a step is never rewritten once resolved") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_steps_after_bounded BEFORE UPDATE OF failed ON nervous_steps
+      WHEN EXISTS (SELECT 1 FROM json_each(""" + _NLIST.format(c="failed") + """) t WHERE t.type != 'integer'
+        OR t.atom < 0)
+      """ + _lrefuse("a step's failed indexes have their fixed shape") + """;
+    """ + _sleep_never_replaced("nervous_steps", ("episode_id", "n"), "a step") + """
+    CREATE TRIGGER IF NOT EXISTS nervous_steps_release_percepts AFTER DELETE ON nervous_steps BEGIN
+      """ + _nrelease("OLD.before_digest", "OLD.after_digest") + """ END;
+    CREATE TRIGGER IF NOT EXISTS nervous_steps_release_after AFTER UPDATE OF after_digest ON nervous_steps
+      WHEN OLD.after_digest IS NOT NULL AND OLD.after_digest IS NOT NEW.after_digest BEGIN
+      """ + _nrelease("OLD.after_digest") + """ END;
+    -- Percept summaries (SPEC 7.2), one per digest: entities without free-text blocks, names and values cut, redacted.
+    -- A summary goes, by trigger, when the last step, episode or reference naming it goes (AMENDMENTS E2).
+    CREATE TABLE IF NOT EXISTS nervous_percepts(
+      digest TEXT PRIMARY KEY CHECK(""" + _digest64("digest") + """),
+      environment TEXT NOT NULL CHECK(""" + _lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS) + """),
+      env_class TEXT NOT NULL CHECK(""" + _nclass("env_class") + """),
+      summary TEXT NOT NULL CHECK(""" + _njson("summary", _NERVOUS_SUMMARY_MAX, "object") + """),
+      entities INTEGER NOT NULL CHECK(""" + _lcount("entities") + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      used_at REAL NOT NULL CHECK(""" + _instant("used_at") + """ AND used_at >= created_at));
+    """ + _lfixed("nervous_percepts", _NPERCEPT_FIXED, "a percept summary") + """;
+    """ + _sleep_never_replaced("nervous_percepts", ("digest",), "a percept summary") + """
+    -- The episode and its steps and references go together; then the summaries nothing names any more.
+    CREATE TRIGGER IF NOT EXISTS nervous_episodes_cascade AFTER DELETE ON nervous_episodes BEGIN
+      DELETE FROM nervous_steps WHERE episode_id = OLD.id;
+      DELETE FROM nervous_refs WHERE owner_kind = 'episode' AND owner_id = OLD.id;
+      """ + _nrelease("OLD.initial_digest", "OLD.final_digest") + """ END;
+    CREATE TRIGGER IF NOT EXISTS nervous_refs_release_percepts AFTER DELETE ON nervous_refs
+      WHEN OLD.kind = 'percept' BEGIN
+      """ + _nrelease("OLD.ref") + """ END;
+    -- A forget of an action task (governance._forget_research_core deletes its row, live and in a replayed copy)
+    -- takes its episodes, and through them their steps, references and summaries.
+    CREATE TRIGGER IF NOT EXISTS nervous_episodes_follow_task AFTER DELETE ON web_tasks WHEN OLD.mode = 'act' BEGIN
+      DELETE FROM nervous_episodes WHERE task_id = OLD.id; END;
+    -- Routing statistics (SPEC 12): decayed success and failure counts and running means per environment class (or
+    -- '*', the environment kind's aggregate), verb, level and device. Numbers and fixed words only.
+    CREATE TABLE IF NOT EXISTS nervous_routes(
+      env_class TEXT NOT NULL CHECK(env_class = '*' OR (""" + _nclass("env_class") + """)),
+      environment TEXT NOT NULL CHECK(""" + _lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS) + """),
+      verb TEXT NOT NULL CHECK(""" + _lcheck_words("verb", NERVOUS_VERBS) + """),
+      level TEXT NOT NULL CHECK(""" + _lcheck_words("level", NERVOUS_LEVELS) + """),
+      device TEXT NOT NULL CHECK(""" + _ndevice("device") + """),
+      s REAL NOT NULL DEFAULT 0 CHECK(""" + _ncount("s") + """),
+      f REAL NOT NULL DEFAULT 0 CHECK(""" + _ncount("f") + """),
+      n INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("n") + """),
+      latency_ms REAL NOT NULL DEFAULT 0 CHECK(""" + _ncount("latency_ms") + """),
+      tokens REAL NOT NULL DEFAULT 0 CHECK(""" + _ncount("tokens") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """),
+      PRIMARY KEY(env_class, environment, verb, level, device));
+    """ + _sleep_never_replaced("nervous_routes", ("env_class", "environment", "verb", "level", "device"),
+                                "a route")
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3064,6 +3351,8 @@ MIGRATIONS = [
     _MIGRATION_28,
     # ---- version 29 (NERVOUS W1, SPEC 4.2: grants, usage, references) ---------------------------------------------
     _MIGRATION_NERVOUS_W1,
+    # ---- version 30 (NERVOUS W2, SPEC 4.3: the action task, episodes, steps, percept summaries, routes) ----------
+    _MIGRATION_NERVOUS_W2,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
