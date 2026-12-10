@@ -358,7 +358,7 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
     from . import environments, levels
     from .levels import sandbox
     path = store.database_path(db)
-    context = {"root": str(environments.nervous_dir(path))} if path else None
+    context = environments.provider_context(path) if path else None     # the keys the levels read (S1, L6)
     table = levels.registry(factories)
     out, lines = [], []
     live = [g for g in authority.load(db) if g.live(now)] if record.present(db, "nervous_grants") else []

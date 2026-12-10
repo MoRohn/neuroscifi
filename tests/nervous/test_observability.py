@@ -6,6 +6,7 @@ nervous/cli.py)."""
 import ast
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -265,6 +266,29 @@ def test_probe_asks_every_provider_and_closes_it(individual, monkeypatch):
     (notes / "gone").rmdir()
     value, _ = nervous_cli.probe(db, NOW, level="cli", factories=(FakeCli,))
     assert sorted(str(v["reason"]) for v in value if v["provider"] == "FakeCli") == ["None", "the folder is not there"]
+
+
+def test_probe_gives_providers_the_context_keys_they_read(individual, monkeypatch):
+    """S1/L6: the probe's context carries what the levels read (the cli and MCP levels: sidecar_root, db_path, hide;
+    the web level: root), from the one helper `environments.provider_context`; never `decided`, so the MCP level
+    starts no server for a probe (M4)."""
+    db, path, notes = individual
+    grant(db, notes)
+    seen = []
+
+    class Recording(FakeCli):
+        def __init__(self, context=None):
+            seen.append(context)
+    from neuroscifi.nervous import environments
+    from neuroscifi.nervous.levels import sandbox
+    monkeypatch.setattr(sandbox, "available", lambda: "bubblewrap is not installed")
+    nervous_cli.probe(db, NOW, factories=(Recording,))
+    path = store.database_path(db)
+    side = str(environments.nervous_dir(path))
+    assert seen and all(c == environments.provider_context(path) for c in seen)
+    assert seen[0]["sidecar_root"] == seen[0]["root"] == side and seen[0]["db_path"] == str(path)
+    assert side in seen[0]["hide"] and os.path.dirname(os.path.abspath(path)) in seen[0]["hide"]
+    assert "decided" not in seen[0]
 
 
 def test_environment_puts_the_scope_where_each_provider_reads_it(individual):
