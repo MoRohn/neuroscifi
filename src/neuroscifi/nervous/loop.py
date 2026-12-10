@@ -45,6 +45,11 @@ Secrets: `{"secret": name}` is resolved only inside a provider's `perform` throu
 the owner's secret values are given to providers only to redact them, and never reach a row, an event, a prompt or an
 exception's text.
 
+Lane N18: the step summary leads with what the last operation returned (`percept.model_summary`, with `focus`); an
+objective that asks to remove for good where no grant allows it is refused before any act (`asks_permanence`,
+`authority.permanence_allowed`), and a removal it asks for good is never done to the trash; `{"derived": ...}` names
+where a file or folder moves to, computed by code from the target's own name (`derive`, nervous/derived.py).
+
 The security review's obligations (O1-O9): the Environment an operation runs in is built from the row of the grant
 `authority.decide` chose, right before `perform` (`recheck`: the decision made again with the current grants,
 settings, cancellation, budget and percept, in a transaction rolled back so nothing is charged twice); `needs_network`
@@ -66,8 +71,8 @@ import stat
 from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
-from . import (authority, channels, config, environments, experience, hygiene, intent, levels, places, record,
-               reflex, routing, sidecar, verify, vocab)
+from . import (authority, channels, config, derived, environments, experience, hygiene, intent, levels, places,
+               record, reflex, routing, sidecar, verify, vocab)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -698,10 +703,10 @@ class Loop:
         bound = intent.bind(self.plan, self.percept).get(i)
         return bound if bound is not None else target
 
-    def refused_before(self, word: str) -> None:
-        """A call refused by the registry's scoped check (no operation, so no step row)."""
+    def refused_before(self, word: str, why: str | None = None) -> None:
+        """A call refused by the registry's scoped check, or a derived value refused (no operation, so no step row)."""
         self.refusals += 1
-        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word})
+        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word} | ({"why": why} if why else {}))
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
 
@@ -834,7 +839,7 @@ class Loop:
         for key in ARGS_KEYS:
             if key in op.args:
                 args[key] = op.args[key]
-        ref = op.value_ref if op.value_source in ("param", "secret", "key", "entity") else None
+        ref = op.value_ref if op.value_source in ("param", "secret", "key", "entity", "derived") else None
         args["value"] = {"source": op.value_source, "ref": ref}
         if op.value_source == "text":
             args["value"]["chars"] = len(op.value_ref)
@@ -855,6 +860,13 @@ class Loop:
         prediction, or `{"refused": word}`; sets `self.pending` when the operation may run."""
         tried = set(exclude)
         op = choice = hit = outside = None
+        ref = value.get("derived") if isinstance(value, dict) and len(value) == 1 else None
+        if ref is not None:                       # N18: where the target moves to, computed by code
+            found = self.derive(it, how, target, ref)
+            if isinstance(found, str):
+                self.refused_before("value_not_in_plan", found)
+                return {"refused": found}
+            it, value = found, None
         with self.track("planning", "choose how to act"):
             while op is None:
                 choice = self.route(it, tried)
@@ -896,6 +908,8 @@ class Loop:
                 if op is not None and op.kind == "remove_path" and op.args.get("permanent") is not True \
                         and intent.asks_permanence(self.objective):
                     op = replace(op, args=dict(op.args, permanent=True))     # N18: for good, as asked, or refused
+                if op is not None and ref is not None:
+                    op = replace(op, value_source="derived", value_ref=ref)
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
@@ -941,6 +955,24 @@ class Loop:
                                 decision.grant_id, ladder, tried, replay=hit)
         self.activity, self.secondary, self.purpose = "executing", ("tool_execution",), f"{op.kind} at {op.level}"
         return {"step": n, "level": op.level, "predicates": len(preds)}
+
+    def derive(self, it, how: str, target, ref: str):
+        """N18: the intention with `to` set to the path derived.py computes from the target's own name, or the plain
+        reason a derived value is refused: only a move of one file or folder of the latest files percept, whose text
+        carries no injection flag, by a closed transform whose word is in the objective."""
+        p = self.percept
+        e = p.entity(target) if target is not None else None
+        if how != "move" or it.verb != "organize" or self.env.kind != "files":
+            return "a derived value only names where a file or folder moves to"
+        if e is None or e.role not in ("file", "folder") or not e.name:
+            return "a derived value applies to one file or folder of the latest look"
+        if target in p.flags["injection"]:
+            return "a derived value is never taken from a name that carries instructions"
+        to = derived.derive(ref, e.name, self.objective)
+        if to is None:
+            return "the derived value is not one of the transforms, its word is not in the request, or it changes " \
+                "nothing"
+        return replace(it, parameters=dict(it.parameters, to=to))
 
     def located(self, op: Operation, it: intent.Intention, value: dict | None) -> Operation | None:
         """B2: the `input`-level operation at the point a vision `locate` found on a fresh screenshot of the place

@@ -68,7 +68,7 @@ from typing import Protocol, runtime_checkable
 from urllib.parse import urlsplit
 
 from ..instance.errors import ValidationError
-from . import config, record, vocab
+from . import config, derived, record, vocab
 
 RANK = MappingProxyType({risk: i for i, risk in enumerate(vocab.RISK_CLASSES)})
 FORBIDDEN_ROOTS = ("/proc", "/sys", "/dev", "/etc", "/boot", "/usr")
@@ -962,6 +962,13 @@ def _value_fits(task: TaskContext, op, env, ceiling: str) -> Callable | None:
             return None
         if source not in ("none", "param", "entity"):
             return None
+    if source == "derived":
+        # N18: a path computed by code from the target's own name (derived.py), only where a file or folder of a files
+        # place moves to: never a write's content, a command, a call, a message or a web value
+        ok = derived.parse(ref) is not None and getattr(op, "kind", None) == "move_path" and \
+            getattr(op, "level", None) == "cli" and getattr(op, "verb", None) == "organize" and \
+            getattr(env, "kind", None) == "files"
+        return (lambda g: True) if ok else None
     if source == "none":
         return (lambda g: True) if ref is None else None
     if source == "param":

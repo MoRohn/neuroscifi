@@ -267,3 +267,12 @@ SENTINELS = ("halted", "demotion", "step_rate")
 # when at least one passed goal predicate is `read_back`; otherwise a passed goal ends `unverified` (task `partial`):
 # done, not independently checked.
 EVIDENCE = ("read_back", "composed", "acknowledged", "unchanged")
+# --- N18 ---
+# Derived values (nervous/derived.py): where a file or folder moves to, computed by code from the target entity's own
+# name by one transform of this closed set, with at most one word copied literally from the objective; the act's value
+# is `{"derived": "<transform>"}`, or `{"derived": "<transform>:<word>"}` for the transforms that take a word. Only a
+# move of a file or folder inside a files grant (organize) takes one: never a write's content, a command, a call or a
+# message (authority A4).
+VALUE_SOURCES = VALUE_SOURCES + ("derived",)
+DERIVED_TRANSFORMS = ("swap_extension", "stem", "lowercase", "prefix", "suffix", "month_folder")
+DERIVED_TAKES_WORD = ("swap_extension", "prefix", "suffix")

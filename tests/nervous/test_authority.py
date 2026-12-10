@@ -730,7 +730,7 @@ def test_the_amendment_tables_are_the_ones_authority_reads():
     assert set(authority.HOW_KINDS) == set(vocab.HOW)
     assert set().union(*authority.HOW_KINDS.values()) <= set(vocab.OP_KINDS)
     assert vocab.KEYS[-4:] == authority.MODIFIERS and len(set(vocab.KEYS)) == len(vocab.KEYS) == 30
-    assert vocab.VALUE_SOURCES == ("none", "param", "secret", "entity", "key", "text")
+    assert vocab.VALUE_SOURCES == ("none", "param", "secret", "entity", "key", "text", "derived")   # N18 appends
     assert all(authority.key_chord(k) for k in ("Enter", "F12", "Control+Shift+Tab", "Meta+F4"))
     assert not any(authority.key_chord(k) for k in ("enter", "Tab+Enter", "Control+Alt+Shift+Tab", "Control+Control",
                                                     "", None, "Return"))

@@ -22,7 +22,9 @@ ALLOWED = {
     "sidecar.py": {"neuroscifi.nervous.vocab"},
     "policy.py": {"neuroscifi.nervous.vocab"},
     "levels/__init__.py": {"neuroscifi.nervous.vocab", "neuroscifi.nervous.percept", "neuroscifi.nervous.intent",
-                           "neuroscifi.nervous.environments"},
+                           "neuroscifi.nervous.environments",
+                           "neuroscifi.nervous.derived"},        # N18: an Operation checks a derived value's form
+    "derived.py": {"neuroscifi.nervous.vocab"},                   # N18: pure, the vocabulary only
 }
 THIRD_PARTY = {"sidecar.py": {"zstandard"}}
 FORBIDDEN = ("mcs", "learning", "acceptance", "console", "pocket", "voice", "sleep", "stack", "artifacts",

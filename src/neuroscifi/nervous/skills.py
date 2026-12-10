@@ -510,7 +510,7 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
             if not {"name", "name_contains"} & set(target):
                 raise NoSkill("no_name")        # N18: a position alone (`nth`) never makes a general step
         values = [r["args"].get("value") or {"source": "none", "ref": None} for r in rows]
-        if any(v.get("source") in ("text", "entity") for v in values):
+        if any(v.get("source") in ("text", "entity", "derived") for v in values):    # N18: derived: no parameter
             raise NoSkill("value_not_recorded")
         value = slots.unify([None if v.get("source") == "none" else {v["source"]: v.get("ref")} for v in values]) \
             if values[0].get("source") != "none" else None
