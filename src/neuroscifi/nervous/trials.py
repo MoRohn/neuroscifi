@@ -17,13 +17,17 @@ F3). Every trial is a `nervous_trials` row of figures, counted on its skill (ner
   records that they still hold.
 - `trivial(db, body)` (F3): the predicates that decide the skill (`post`, else the last step's expectations) pass on a
   source's first percept, before anything ran, or there are none. Such a skill is retired, never eligible.
-- `evaluate(db, skill_id, now, cfg=..., db_path=...)`: trivial check, the replays of the held-back episodes, the
-  sandbox variants up to `needed(floor, variants)` trials, the regressions; then `settle`.
+- `evaluate(db, skill_id, now, cfg=..., db_path=..., stop=...)`: trivial check, the replays of the held-back
+  episodes, sandbox variants until the interval rule decides (at most MAX_TRIALS trials in all; `stop()`, asked
+  before each sandbox trial, ends it early: the next call goes on from the trials recorded), the regressions; then
+  `settle`.
 - The interval rule (`settle`): passes = trials_passed, n = passes + trials_failed, lower = `wilson_lower(passes, n)`
   (z = 1.96). `eligible` when n >= trial_variants and lower >= promotion_floor and no regression failed; retired
   (`regression_failed`) on a failed regression; retired (`trial_failed`) once n >= trial_variants and even every
-  remaining trial up to `needed` passing could not lift lower to the floor; otherwise still proposed. The figures
-  are written to the skill's `evidence` (numbers only) whatever the decision.
+  remaining trial up to MAX_TRIALS passing could not lift lower to the floor (the lead's ruling for lane N10: a
+  failure does not end the evaluation while the floor is still within reach of MAX_TRIALS; with the defaults, one
+  failure is outweighed by 24 straight passes, n = 25, and the ninth failure retires); otherwise still proposed.
+  The figures are written to the skill's `evidence` (numbers only) whatever the decision.
 """
 
 from __future__ import annotations
@@ -69,9 +73,22 @@ def wilson_upper(passes: int, n: int, z: float = Z) -> float:
     return min(1.0, (centre + margin) / (1 + z * z / n))
 
 
+def reachable(passes: int, n: int, floor: float) -> bool:
+    """Whether the floor can still be reached within MAX_TRIALS trials: every remaining one passing."""
+    return wilson_lower(passes + max(0, MAX_TRIALS - n), max(n, MAX_TRIALS)) >= floor
+
+
+def decided(passes: int, n: int, cfg) -> bool:
+    """Whether the interval rule decides a skill with these counts (no more trial is given)."""
+    if n >= MAX_TRIALS:
+        return True
+    return n >= cfg.trial_variants and (wilson_lower(passes, n) >= cfg.promotion_floor
+                                        or not reachable(passes, n, cfg.promotion_floor))
+
+
 def needed(floor: float, variants: int) -> int:
-    """The trials a skill is given: the fewest n >= `variants` for which n passes of n reach `floor` (MAX_TRIALS at
-    most). With the defaults (0.80, 5) that is 16."""
+    """The fewest trials that can make a skill eligible: the fewest n >= `variants` for which n passes of n reach
+    `floor` (MAX_TRIALS at most). With the defaults (0.80, 5) that is 16 (the evidence's `needed`)."""
     for n in range(max(1, int(variants)), MAX_TRIALS + 1):
         if wilson_lower(n, n) >= floor:
             return n
@@ -324,7 +341,6 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         lower = wilson_lower(passes, n)
         most = needed(cfg.promotion_floor, cfg.trial_variants)
-        best = wilson_lower(passes + max(0, most - n), max(n, most))
         evidence = {"trials": n, "passed": passes, "lower": round(lower, 4), "regressions": row["regressions_failed"],
                     "needed": most, "variants": cfg.trial_variants, "floor": cfg.promotion_floor,
                     "replay_only": int(replay_only), "trivial": int(trivial_found)}
@@ -335,7 +351,7 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
             move = ("retired", "regression_failed", "regression")
         elif n >= cfg.trial_variants and lower >= cfg.promotion_floor:
             move = ("eligible", "trials_passed", "eligible")
-        elif n >= cfg.trial_variants and best < cfg.promotion_floor:
+        elif n >= cfg.trial_variants and not reachable(passes, n, cfg.promotion_floor):
             move = ("retired", "trial_failed", "below_floor")
         else:
             return {"state": "proposed", "word": "insufficient", "evidence": evidence}
@@ -343,9 +359,10 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
     return {"state": move[0], "word": move[2], "evidence": evidence}
 
 
-def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None) -> dict:
+def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None) -> dict:
     """The trials of one proposed skill (see the module docstring), then `settle`. What lane N12 calls after
-    `skills.propose` to measure how many planted skills reach `eligible`."""
+    `skills.propose` to measure how many planted skills reach `eligible`. `stop()`, asked before each sandbox trial,
+    ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded."""
     cfg = config.load(db).config if cfg is None else cfg
     row = record.skill(db, skill_id)
     if row is None:
@@ -360,15 +377,14 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None) -> dict:
         if episode_id not in done:
             passed, step, figures = replay(db, body, episode_id)
             record.add_trial(db, skill_id, "replay", episode_id, passed, step, figures, now)
-    most = needed(cfg.promotion_floor, cfg.trial_variants)
     copyable = body["environment"] in SANDBOX_ENVIRONMENTS and db_path is not None
     bases = _bases(db, body) if copyable else []
     v = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", (skill_id,)).fetchone()[0]
     while bases:
         row = record.skill(db, skill_id)
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
-        if n >= most or (n >= cfg.trial_variants and wilson_lower(passes + most - n, most) < cfg.promotion_floor):
-            break                       # decided: every trial given, or at least trial_variants and out of reach
+        if decided(passes, n, cfg) or (stop is not None and stop()):
+            break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
         sandbox(db, row, v, db_path, now, bases)
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",
@@ -377,14 +393,17 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None) -> dict:
     return settle(db, skill_id, now, cfg, replay_only=not bases)
 
 
-def evaluate_due(db, now: float, *, cfg=None, db_path=None) -> list[dict]:
-    """Every proposed skill tried (what a background pass runs after `skills.induce`)."""
+def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[dict]:
+    """Every proposed skill tried (what a background pass runs after `skills.induce`); `stop` as `evaluate`'s, and
+    once it is true no further skill is started."""
     out = []
     for row in record.skills(db, state="proposed"):
+        if stop is not None and stop():
+            break
         if row["body"] is not None:
-            out.append({"skill": row["id"], **evaluate(db, row["id"], now, cfg=cfg, db_path=db_path)})
+            out.append({"skill": row["id"], **evaluate(db, row["id"], now, cfg=cfg, db_path=db_path, stop=stop)})
     return out
 
 
-__all__ = ["MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "evaluate", "evaluate_due", "needed", "regression", "replay",
-           "sandbox", "settle", "trivial", "variant", "wilson_lower", "wilson_upper"]
+__all__ = ["MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "decided", "evaluate", "evaluate_due", "needed", "reachable",
+           "regression", "replay", "sandbox", "settle", "trivial", "variant", "wilson_lower", "wilson_upper"]

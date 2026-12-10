@@ -246,3 +246,15 @@ PHONE_SLOTS = {
     "<projection>": r"[A-Za-z0-9_]+(?::[A-Za-z0-9_]+){0,15}",
     "<binding>": r"([A-Za-z0-9_]{1,64}):([sildfbn]):(.{0,500})",
 }
+# --- N10 ---
+# SPEC 14: the parts of one consolidation pass, in their order, and why a pass or a part did not run
+# (nervous/consolidate.py; the words of its record, a `decision` event)
+CONSOLIDATE_PARTS = ("sweep", "induce", "trials", "promote", "retire", "regress", "routes", "regulate")
+CONSOLIDATE_SKIPS = ("no_grant", "settings_unreadable", "halted", "quiet", "not_due", "act_task", "budget_spent",
+                     "stopped", "operations_spent", "question_limit")
+# SPEC 13: what one regulation turn did (nervous/regulation.py step's "word"), and why a field was not moved
+REGULATION_WORDS = ("changed", "frozen", "settings_unreadable", "sentinel", "day_cap", "not_enough_evidence",
+                    "no_rule_fired")
+REGULATION_HOLDS = ("pinned", "cooling", "not_enough_evidence", "no_rule_fired", "bound", "guard_unmeasured",
+                    "regression_failed")
+SENTINELS = ("halted", "demotion", "step_rate")
