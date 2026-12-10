@@ -25,21 +25,37 @@ function here takes one.
   not called by the loop, so it never makes a channel independent.
 - `evidence(...)` (ruling R-12) says what one passed goal predicate rests on, a word of `vocab.EVIDENCE`, and
   `claim(...)` keeps it with its subject; `reads(op, env)` says whether an operation only reads the place.
+- Ruling R-18 (lane N20): `relate(pred, now, base, first=..., objective=...)` evaluates one relation
+  (predicates.RELATIONS) on what the loop read back itself (`Reads`: the files `read_files` read, the records a
+  reading tool showed) and, for what a relation compares with the state before the acts, on the first look's listing
+  (`first`, path -> digest) or the loop's reading before the acts (`base`). It returns (verdict, why, unchanged): a
+  relation code cannot evaluate (a parameter the objective does not say, an input unread, unreadable, withheld or
+  over the caps, no reading before the acts) is `unknown` with a vocab.NOT_CHECKED word, never `pass`; `unchanged`
+  when what it read had not changed since before the acts (it then proves nothing about them). `relation_paths` says
+  which files a relation reads now and before the acts; `answer_records` reads the records of a reading tool's
+  answer from a fresh percept (a flagged or cut answer is never parsed). `evaluate` gives `unknown` for a relation:
+  only `relate` has its inputs.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import configparser
+import csv
+from dataclasses import dataclass, field
 import errno
 import hashlib
+import io
+import json
 import math
 import os
+import posixpath
 import re
 import stat
 
+from . import derived
 from . import percept as pc
 from . import predicates as pr
-from .vocab import CHANNELS, EVIDENCE, VERDICTS
+from .vocab import CHANNELS, EVIDENCE, NOT_CHECKED, VERDICTS
 
 TOLERANCE = 1e-9
 READ_TEXT_MAX = 2 ** 20                     # a file larger than this is digested but not searched for text
@@ -216,7 +232,7 @@ def evaluate(pred: dict, before: pc.Percept | None, after: pc.Percept | None, *,
     `files` is `read_files`'s independent read, when one was made."""
     pred = pr.parse(pred, literal=True)
     name = pred["p"]
-    if after is None:
+    if after is None or name in pr.RELATIONS:          # a relation's inputs are the loop's read-back (`relate`)
         return "unknown"
     if name in pr.FILE_PREDICATES:
         return _file_verdict(pred, after, files)
@@ -454,6 +470,8 @@ def evidence(pred: dict, after: pc.Percept, *, files: dict | None = None, first:
 def subject(pred: dict) -> str:
     """The thing a predicate is about, in its own words: a path, a selector's name or role, a JSON path, `page`."""
     pred = pr.parse(pred, literal=True)
+    if pred["p"] in _SUBJECT_OF:
+        return str(pred.get(_SUBJECT_OF[pred["p"]]) or "the only record")
     if "path" in pred:
         return str(pred["path"])
     target = pred.get("target")
@@ -471,14 +489,468 @@ def claim(pred: dict, evidence_word: str) -> dict:
         raise ValueError("evidence is a vocab word")
     parsed = pr.parse(pred, literal=True)
     value = parsed.get("text", parsed.get("value", parsed.get("pattern")))
+    if parsed["p"] in _VALUE_OF:
+        value = parsed.get(_VALUE_OF[parsed["p"]])
+        value = ("on" if value else "off") if isinstance(value, bool) else value
     shown = str(value)[:80] if isinstance(value, (str, int, float)) and not isinstance(value, bool) else None
     return {"p": parsed["p"], "subject": subject(parsed)[:80], "value": shown, "evidence": evidence_word}
+
+
+# ---- ruling R-18: relations, checked by code on what the loop read back -------------------------------------------
+_SUBJECT_OF = {"moved": "to", "moved_each": "folder", "record_holds": "record", "record_appended": "record",
+               "record_absent": "record"}
+_VALUE_OF = {"moved": "from", "same_text": "text", "counted": "word", "column_of": "column", "ini_value": "value",
+             "record_holds": "value", "record_appended": "text"}
+_SOURCED = ("counted", "rows_as_json", "column_of")         # a source the acts must leave as the first look saw it
+_HEX = re.compile(r"[0-9a-f]{64}")
+_ON = ("on", "enable", "enabled", "true", "yes")
+_OFF = ("off", "disable", "disabled", "false", "no")
+ALL = "*"                                                   # Reads.records key of a call that lists every record
+
+
+@dataclass(frozen=True)
+class Reads:
+    """What one read-back read (R-18). `files`: read_files' map of the paths read (None: no file read was made);
+    `records`: ALL -> the records a listing call showed, or a casefolded title -> the records a call that reads one
+    showed (empty when the server answered that there is none); `why`: "files", ALL or a title -> the NOT_CHECKED word
+    of a read that was not made or not usable."""
+    files: dict | None = None
+    records: dict = field(default_factory=dict)
+    why: dict = field(default_factory=dict)
+
+
+def _bounded(needle, haystack: str, *, fold: bool) -> bool:
+    """Whether `needle` occurs in `haystack` (whitespace collapsed), with no letter or digit on either side."""
+    if not isinstance(needle, str) or not needle.strip():
+        return False
+    a, b = _collapse(needle), _collapse(haystack or "")
+    if fold:
+        a, b = a.casefold(), b.casefold()
+    return re.search(rf"(?<![^\W_]){re.escape(a)}(?![^\W_])", b) is not None
+
+
+def said_path(path: str, objective: str, listing: dict | None = None) -> bool:
+    """A path the owner's words name (the whole path, or each of its parts as written) or the first look listed."""
+    norm = posixpath.normpath(path)
+    if listing and norm in listing:
+        return True
+    return _bounded(path, objective, fold=False) or all(_bounded(part, objective, fold=False)
+                                                        for part in norm.split("/"))
+
+
+def _said_value(value, objective: str) -> bool:
+    if isinstance(value, bool):
+        return any(_bounded(w, objective, fold=True) for w in (_ON if value else _OFF))
+    if isinstance(value, (int, float)):
+        texts = {str(value)} | ({str(int(value))} if float(value).is_integer() else set())
+        return any(_bounded(t, objective, fold=False) for t in texts)
+    return isinstance(value, str) and _bounded(value, objective, fold=True)
+
+
+def _norm(path: str) -> str:
+    return posixpath.normpath(path)
+
+
+def _subjects(pred: dict, listing: dict, objective: str) -> list:
+    """moved_each: (path, where the transform puts it) of each file directly in the folder at the first look."""
+    folder = _norm(pred["folder"])
+    folder = "" if folder == "." else folder
+    ending = pred.get("ending")
+    out = []
+    for rel, digest in sorted(listing.items()):
+        if posixpath.dirname(rel) != folder or not _HEX.fullmatch(str(digest)):
+            continue
+        if ending is not None and not posixpath.basename(rel).endswith(ending):
+            continue
+        dest = derived.derive(pred["transform"], rel, objective)
+        if dest is not None:
+            out.append((rel, dest))
+    return out
+
+
+def relation_paths(pred: dict, listing: dict | None, objective: str) -> tuple[set, set]:
+    """(paths a relation reads after the acts, paths it reads before them) of a files relation; two empty sets for
+    any other predicate."""
+    name = pred["p"]
+    if name == "moved":
+        return {_norm(pred["from"]), _norm(pred["to"])}, set()
+    if name == "moved_each":
+        found = _subjects(pred, listing or {}, objective)
+        return {p for pair in found for p in pair}, set()
+    if name == "same_text":
+        return {_norm(pred["path"])}, set()
+    if name in _SOURCED:
+        return {_norm(pred["path"]), _norm(pred["source"])}, set()
+    if name == "sorted_unique":
+        path, source = _norm(pred["path"]), _norm(pred["source"])
+        return {path, source}, ({source} if source == path else set())
+    if name == "ini_value":
+        return {_norm(pred["path"])}, {_norm(pred["path"])}
+    return set(), set()
+
+
+def _entry(reads: Reads | None, path: str):
+    """(the read of `path`, None) or (None, the NOT_CHECKED word); the read is None for an absent path."""
+    if reads is None or reads.files is None:
+        return None, (reads.why.get("files") if reads is not None else None) or "not_read"
+    path = _norm(path)
+    if path not in reads.files:
+        return None, "not_read"
+    found = reads.files[path]
+    if found == "outside":
+        return None, "unreadable"
+    return found, None
+
+
+def _text(reads, path):
+    """(text, None), or (None, a verdict word or a NOT_CHECKED word): `fail` for an absent file."""
+    found, why = _entry(reads, path)
+    if why is not None:
+        return None, why
+    if found is None or found.get("dir"):
+        return None, "fail"
+    if found.get("text") is None:
+        return None, "too_large" if (found.get("size") or 0) > READ_TEXT_MAX else "unreadable"
+    return found["text"], None
+
+
+def _same_as_first(paths, reads: Reads, first: dict) -> bool:
+    """Whether every path read now is as the first look listed it (absent stays absent)."""
+    for path in paths:
+        found = reads.files.get(_norm(path)) if reads.files is not None else None
+        was = first.get(_norm(path))
+        now = None if found in (None, "outside") else "dir" if found.get("dir") else found.get("sha256")
+        if now != was:
+            return False
+    return True
+
+
+def _lines(text: str) -> list:
+    return [line.rstrip("\r") for line in text.replace("\r\n", "\n").split("\n")]
+
+
+def _rows(text: str):
+    """The CSV rows of `text` as {header: cell}, or None when it has no header or a ragged row."""
+    try:
+        reader = csv.DictReader(io.StringIO(text))
+        rows = list(reader)
+    except csv.Error:
+        return None
+    if not reader.fieldnames or any(None in r or any(v is None for v in r.values()) for r in rows):
+        return None
+    return rows
+
+
+def _cell_equal(value, cell: str) -> bool:
+    """A JSON value is the CSV cell: the same string, or a number written as the cell is (12 for "12", never 12.0)."""
+    if isinstance(value, str):
+        return value == cell
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return json.dumps(value) == cell
+    return False
+
+
+def _ini(text: str):
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read_string(text)
+    except (configparser.Error, ValueError):
+        return None
+    return {(s, k): v for s in parser.sections() for k, v in parser.items(s, raw=True)}
+
+
+def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first: dict | None, objective: str):
+    """(verdict, why, unchanged) of a files relation (see `relate`)."""
+    paths = [pred[k] for k in ("from", "to", "path", "source", "folder") if k in pred]
+    listing = first or {}
+    if not all(said_path(p, objective, listing) for p in paths):
+        return "unknown", "not_said", False
+    for key in ("word", "column", "section", "key", "value", "ending"):
+        if key in pred and not _bounded(pred[key], objective, fold=key not in ("word", "ending")) \
+                and not (key == "column" and _bounded(pred[key] + "s", objective, fold=True)):   # "the emails"
+            return "unknown", "not_said", False
+    if name == "same_text" and not _bounded(pred["text"], objective, fold=False):
+        return "unknown", "not_said", False
+    if first is None and name in ("moved", "moved_each") + _SOURCED + ("sorted_unique",):
+        return "unknown", "no_baseline", False
+    now_paths, _base_paths = relation_paths(pred, first, objective)
+    if name == "moved":
+        was = listing.get(_norm(pred["from"]))
+        if not _HEX.fullmatch(str(was)):
+            return "unknown", "unreadable", False
+        src, why = _entry(now, pred["from"])
+        dst, why2 = _entry(now, pred["to"])
+        if why or why2:
+            return "unknown", why or why2, False
+        ok = src is None and dst is not None and not dst.get("dir") and dst.get("sha256") == was
+        return ("pass" if ok else "fail"), None, False
+    if name == "moved_each":
+        parsed = derived.parse(pred["transform"])
+        if parsed is None:
+            return "unknown", "not_parsed", False
+        if parsed[1] is not None and not derived.in_objective(parsed[1], objective):
+            return "unknown", "not_said", False
+        found = _subjects(pred, listing, objective)
+        if not found:
+            return "unknown", "nothing", False
+        for src, dest in found:
+            gone, why = _entry(now, src)
+            there, why2 = _entry(now, dest)
+            if why or why2:
+                return "unknown", why or why2, False
+            if gone is not None or there is None or there.get("dir") or there.get("sha256") != listing[src]:
+                return "fail", None, False
+        return "pass", None, False
+    if name in _SOURCED or (name == "sorted_unique" and _norm(pred["source"]) != _norm(pred["path"])):
+        source, why = _entry(now, pred["source"])
+        if why:
+            return "unknown", why, False
+        was = listing.get(_norm(pred["source"]))
+        if source is None or source.get("dir") or source.get("sha256") != was:
+            return "unknown", "input_changed", False
+    if name == "same_text":
+        text, why = _text(now, pred["path"])
+        if why:
+            return ("fail", None, False) if why == "fail" else ("unknown", why, False)
+        ok = text.replace("\r\n", "\n").rstrip("\n") == pred["text"].rstrip("\n")
+        return ("pass" if ok else "fail"), None, _same_as_first(now_paths, now, listing) if first else False
+    if name == "ini_value":
+        before, why = _text(base, pred["path"])
+        if why:
+            return "unknown", ("no_baseline" if why in ("not_read", "fail") else why), False
+    elif name == "sorted_unique" and _norm(pred["source"]) == _norm(pred["path"]):
+        before, why = _text(base, pred["source"])
+        if why:
+            return "unknown", ("no_baseline" if why in ("not_read", "fail") else why), False
+    else:
+        before, why = (_text(now, pred["source"]) if "source" in pred else (None, None))
+        if why:
+            return "unknown", ("unreadable" if why == "fail" else why), False
+    out, why = _text(now, pred["path"])
+    if why == "fail":
+        return "fail", None, False
+    if why:
+        return "unknown", why, False
+    unchanged = _same_as_first(now_paths, now, listing) if first is not None else out == before
+    if name == "ini_value":
+        was, now_ini = _ini(before), _ini(out)
+        if was is None:
+            return "unknown", "not_parsed", False
+        if now_ini is None:
+            return "fail", None, False
+        key = (pred["section"], pred["key"].lower())
+        rest = {k: v for k, v in now_ini.items() if k != key}
+        ok = now_ini.get(key) == pred["value"] and rest == {k: v for k, v in was.items() if k != key}
+        return ("pass" if ok else "fail"), None, was.get(key) == pred["value"] and was == now_ini
+    if name == "counted":
+        said = out.strip()
+        if not re.fullmatch(r"[0-9]{1,12}", said):
+            return "fail", None, False
+        count = sum(1 for line in _lines(before) if pred["word"] in line)
+        return ("pass" if int(said) == count else "fail"), None, unchanged
+    if name == "sorted_unique":
+        want = sorted({line for line in _lines(before) if line.strip()})
+        got = _lines(out)
+        while got and got[-1] == "":
+            got.pop()
+        return ("pass" if got == want else "fail"), None, unchanged and before == out
+    rows = _rows(before)
+    if rows is None:
+        return "unknown", "not_parsed", False
+    if name == "rows_as_json":
+        try:
+            value = json.loads(out)
+        except ValueError:
+            return "fail", None, False
+        ok = isinstance(value, list) and len(value) == len(rows) and all(
+            isinstance(v, dict) and set(v) == set(r) and all(_cell_equal(v[k], r[k]) for k in r)
+            for v, r in zip(value, rows))
+        return ("pass" if ok else "fail"), None, unchanged
+    header = [h for h in rows[0]] if rows else []
+    columns = [h for h in header if h == pred["column"]] or \
+        [h for h in header if h.casefold() == pred["column"].casefold()]
+    if len(columns) != 1:
+        return "unknown", ("ambiguous" if columns else "nothing"), False
+    got = [line.strip() for line in _lines(out)]
+    while got and got[-1] == "":
+        got.pop()
+    ok = got == [r[columns[0]].strip() for r in rows]
+    return ("pass" if ok else "fail"), None, unchanged
+
+
+def _words(text: str) -> set:
+    return set(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def _titled(rec: dict, title: str) -> bool:
+    want = _collapse(title).casefold()
+    return any(isinstance(v, str) and _collapse(v).casefold() == want for v in rec.values())
+
+
+def record_key(title: str) -> str:
+    """The Reads.records key of a call that read the record with this title."""
+    return _collapse(title).casefold()
+
+
+def _found(reads: Reads | None, title: str | None):
+    """(the records that carry the title, None) or (None, the NOT_CHECKED word); with no title, every record of a
+    listing call."""
+    if reads is None:
+        return None, "no_baseline"
+    if ALL in reads.records:
+        listed = reads.records[ALL]
+        return ([r for r in listed if title is None or _titled(r, title)]), None
+    key = record_key(title) if title is not None else None
+    if key is not None and key in reads.records:
+        return list(reads.records[key]), None
+    return None, reads.why.get(key) or reads.why.get(ALL) or "not_read"
+
+
+def _keys(rec: dict, phrase: str) -> list:
+    """The record's keys the owner's phrase names: those whose words all occur in it, the most words first."""
+    said = _words(phrase)
+    fits = [(len(_words(k.replace("_", " ").replace("-", " "))), k) for k in rec
+            if _words(k.replace("_", " ").replace("-", " ")) and _words(k.replace("_", " ").replace("-", " ")) <= said]
+    best = max((n for n, _k in fits), default=0)
+    return [k for n, k in fits if n == best]
+
+
+def _same(actual, expected) -> bool:
+    if isinstance(expected, bool):
+        if isinstance(actual, bool):
+            return actual is expected
+        return isinstance(actual, str) and actual.strip().casefold() in (_ON if expected else _OFF)
+    if isinstance(expected, (int, float)):
+        if isinstance(actual, bool):
+            return False
+        number = actual if isinstance(actual, (int, float)) else _number(actual) if isinstance(actual, str) else None
+        return number is not None and abs(float(number) - float(expected)) <= TOLERANCE
+    if not isinstance(expected, str):
+        return actual is None and expected is None
+    if isinstance(actual, bool):
+        return expected.strip().casefold() in (_ON if actual else _OFF)
+    if isinstance(actual, (int, float)):
+        number = _number(expected)
+        return number is not None and abs(float(actual) - number) <= TOLERANCE
+    return isinstance(actual, str) and _collapse(actual).casefold() == _collapse(expected).casefold()
+
+
+def _record_relation(name: str, pred: dict, now: Reads, base: Reads | None, objective: str):
+    """(verdict, why, unchanged) of a record relation (see `relate`)."""
+    title = pred.get("record")
+    if title is not None and not _bounded(title, objective, fold=True):
+        return "unknown", "not_said", False
+    if "field" in pred and not _bounded(pred["field"], objective, fold=True):
+        return "unknown", "not_said", False
+    if name == "record_holds" and not _said_value(pred["value"], objective):
+        return "unknown", "not_said", False
+    if name == "record_appended" and not _bounded(pred["text"], objective, fold=False):
+        return "unknown", "not_said", False
+    if name == "record_absent":
+        if ALL not in now.records:
+            return "unknown", now.why.get(ALL) or "no_reader", False
+        matches, _why = _found(now, title)
+        if matches:
+            return "fail", None, False
+        was, why = _found(base, title) if base is not None and ALL in base.records else (None, "no_baseline")
+        if was is None:
+            return "unknown", why, False
+        return "pass", None, not was
+    matches, why = _found(now, title)
+    if matches is None:
+        return "unknown", why, False
+    if title is None and len(matches) != 1:
+        return "unknown", "ambiguous", False
+    if len(matches) > 1:
+        return "unknown", "ambiguous", False
+    if not matches:
+        return "fail", None, False
+    rec = matches[0]
+    was_found, why = _found(base, title)
+    if was_found is None:
+        return "unknown", why if why != "not_read" else "no_baseline", False
+    if len(was_found) > 1 or (title is None and len(was_found) != 1):
+        return "unknown", "ambiguous", False
+    was = was_found[0] if was_found else None
+    if name == "record_appended":
+        keys = _keys(rec, pred["field"])
+        if len(keys) != 1:
+            return "unknown", "ambiguous" if keys else "nothing", False
+        if was is None:
+            return "fail", None, False
+        after, before = rec.get(keys[0]), was.get(keys[0])
+        if not isinstance(after, str) or not isinstance(before, (str, type(None))):
+            return "fail", None, False
+        before, text = (before or "").rstrip(), pred["text"].strip()
+        ok = after.startswith(before) and after.rstrip().endswith(text)
+        return ("pass" if ok else "fail"), None, ok and after.rstrip() == before
+    if "field" in pred:
+        keys = _keys(rec, pred["field"])
+        if len(keys) != 1:
+            return "unknown", "ambiguous" if keys else "nothing", False
+    else:
+        keys = list(rec)
+    holding = [k for k in keys if _same(rec.get(k), pred["value"])]
+    if not holding:
+        return "fail", None, False
+    unchanged = was is not None and all(_same(was.get(k), pred["value"]) for k in holding)
+    return "pass", None, unchanged
+
+
+def relate(pred: dict, now: Reads, base: Reads | None = None, *, first: dict | None = None,
+           objective: str = "") -> tuple[str, str | None, bool]:
+    """(verdict, why, unchanged) of one relation (predicates.RELATIONS; module doc). `now`: the read-back after the
+    acts; `base`: the loop's reading before them (None: none was made); `first`: the first look's listing (path ->
+    digest, `dir`, `link`) of a files place; `objective`: the owner's words, which every string argument must say.
+    `why` is a vocab.NOT_CHECKED word when the verdict is `unknown`, else None."""
+    pred = pr.parse(pred, literal=True)
+    name = pred["p"]
+    if name not in pr.RELATIONS:
+        raise ValueError("relate evaluates the relations only")
+    if name in pr.RECORD_RELATIONS:
+        out = _record_relation(name, pred, now, base, objective)
+    else:
+        out = _files_relation(name, pred, now, base, first, objective)
+    if out[0] == "unknown" and out[1] not in NOT_CHECKED:
+        return "unknown", "not_read", False
+    return out[0], out[1] if out[0] == "unknown" else None, bool(out[2]) and out[0] == "pass"
+
+
+def answer_records(p, tool: str) -> tuple[list | None, str | None]:
+    """(the records, None) of a reading tool's answer as the fresh percept `p` shows it, or (None, the NOT_CHECKED
+    word): the answer must be that tool's; a flagged block is withheld; a block cut at the percept's cap is not
+    parsed; one JSON object is one record, a list of objects is every record."""
+    if p is None or p.facts.get("tool") != tool:
+        return None, "not_read"
+    value = p.facts.get("result")
+    if value is None:
+        flagged = set(p.flags.get("injection") or ())
+        held = {b.h: b for b in p.text}
+        blocks = [held[h] for i in range(pc.MAX_TEXT) if (h := pc.handle(p.env_kind, f"result#{i}")) in held]
+        if not blocks:
+            return None, "not_read"
+        if any(b.h in flagged or b.flagged for b in blocks):
+            return None, "withheld"
+        if len(blocks) != 1:
+            return None, "not_parsed"
+        if len(blocks[0].text) >= pc.MAX_VALUE:
+            return None, "too_large"
+        try:
+            value = json.loads(blocks[0].text)
+        except ValueError:
+            return None, "not_parsed"
+    if isinstance(value, dict):
+        return [value], None
+    if isinstance(value, list) and all(isinstance(v, dict) for v in value):
+        return list(value), None
+    return None, "not_parsed"
 
 
 def read_files(root: str, paths) -> dict:
     """The in-process read of `paths` (relative to `root`) that verifies `file_*` predicates without running the
     command again: path -> None (absent), "outside" (resolves outside the root, so never read), or {"sha256", "text",
-    "dir"} (the digest of a regular file, its UTF-8 text up to READ_TEXT_MAX, `dir` for a directory).
+    "dir", "size"} (the digest of a regular file, its UTF-8 text up to READ_TEXT_MAX, `dir` for a directory, the
+    file's size in bytes).
     The walk starts at the root's descriptor and opens one component at a time with O_NOFOLLOW (as the cli level's
     `_walk_to`), so a link anywhere on the way, even one to a file inside, is "outside" and never read through, and
     nothing swapped in after a check can be followed (review L5); anything not a folder or a regular file is None."""
@@ -565,9 +1037,10 @@ def _read_one(top: int, rel):
             text = bytes(head).decode("utf-8")
         except UnicodeDecodeError:
             text = None
-    return {"sha256": digest.hexdigest(), "text": text, "dir": False}
+    return {"sha256": digest.hexdigest(), "text": text, "dir": False, "size": size}
 
 
-__all__ = ["ANSWER_KINDS", "READ_KINDS", "Reader", "TOLERANCE", "Verdict", "channel_for", "claim", "composed",
-           "evaluate", "evidence", "glob_match", "read_files", "reads", "select", "subject", "verify", "weakest",
+__all__ = ["ALL", "ANSWER_KINDS", "READ_KINDS", "Reader", "Reads", "TOLERANCE", "Verdict", "answer_records",
+           "channel_for", "claim", "composed", "evaluate", "evidence", "glob_match", "read_files", "reads",
+           "record_key", "relate", "relation_paths", "said_path", "select", "subject", "verify", "weakest",
            "without_answer"]

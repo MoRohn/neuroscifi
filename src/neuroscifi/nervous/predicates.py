@@ -17,6 +17,17 @@ re-reads to check it (section 7.7).
 - `parse` returns the canonical form (a `text_contains` with `"case": false` drops the default), so `dumps` (the
   canonical JSON) of equal predicates is equal, and `parse(json.loads(dumps(p))) == p`.
 - Errors are `PredicateError` carrying one of ERRORS.
+- RELATIONS (ruling R-18, lane N20; the words are vocab.RELATIONS) are goal predicates that relate what the loop reads
+  back to inputs code read itself: `moved` (the file at `to` has the bytes `from` had at the first look, and `from` is
+  gone), `moved_each` (every file directly in `folder` at the first look, of the name `ending` when given, is where
+  the derived transform puts it with the same bytes), `same_text` (the file holds exactly text the owner quoted),
+  `counted` (the file holds the number of lines of `source` that contain `word`), `sorted_unique` (the file's lines
+  are the sorted unique non-empty lines `source` had), `rows_as_json` (a JSON list of one object per CSV row of
+  `source`, keyed by its header), `column_of` (the lines are one CSV column of `source`, in order), `ini_value`
+  (`key` under `[section]` is `value` and every other setting is as before), `record_holds` (a record, found by its
+  title, now holds `value`, in the field said when one is, and did not hold it before), `record_appended` (the field
+  now ends with the quoted text, and keeps what it held before), `record_absent` (no record has the title). Their
+  string arguments are words of the owner, never checked here: verify.relate refuses one the objective does not say.
 """
 
 from __future__ import annotations
@@ -53,9 +64,27 @@ PREDICATES = {
     "exit_status": {"equals": ("exit", True)},
     "count_delta": {"target": ("selector", True), "delta": ("delta", True)},
     "field_equals": {"path": ("jsonpath", True), "value": ("json", True)},
+    # ruling R-18 (lane N20): the relations, vocab.RELATIONS; evaluated by verify.relate on what the loop reads back
+    "moved": {"from": ("relpath", True), "to": ("relpath", True)},
+    "moved_each": {"folder": ("relpath", True), "transform": ("transform", True), "ending": ("text", False)},
+    "same_text": {"path": ("relpath", True), "text": ("quote", True)},
+    "counted": {"path": ("relpath", True), "source": ("relpath", True), "word": ("text", True)},
+    "sorted_unique": {"path": ("relpath", True), "source": ("relpath", True)},
+    "rows_as_json": {"path": ("relpath", True), "source": ("relpath", True)},
+    "column_of": {"path": ("relpath", True), "source": ("relpath", True), "column": ("text", True)},
+    "ini_value": {"path": ("relpath", True), "section": ("text", True), "key": ("text", True),
+                  "value": ("text", True)},
+    "record_holds": {"record": ("text", False), "field": ("text", False), "value": ("scalar", True)},
+    "record_appended": {"record": ("text", False), "field": ("text", True), "text": ("quote", True)},
+    "record_absent": {"record": ("text", True)},
 }
 NAMES = tuple(PREDICATES)
 FILE_PREDICATES = ("file_exists", "file_absent", "file_digest", "file_contains")
+# vocab.RELATIONS (this module imports nothing; a test holds the two equal)
+RELATIONS = ("moved", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
+             "ini_value", "record_holds", "record_appended", "record_absent")
+RECORD_RELATIONS = ("record_holds", "record_appended", "record_absent")
+MAX_TRANSFORM = 64
 # the entity states of percept.ENTITY_STATES (this module imports only vocab; tests hold the two equal)
 STATES = ("checked", "disabled", "editable", "expanded", "focused", "hidden", "invalid", "required", "secret",
           "selected")
@@ -152,6 +181,10 @@ def _argument(kind: str, value, mode: str):
         return "page" if value == "page" else _selector(value, mode)
     if kind == "text":
         return _string(value, 1, MAX_TEXT, mode)
+    if kind == "quote":
+        return _string(value, 1, MAX_VALUE, mode)
+    if kind == "transform":
+        return _string(value, 1, MAX_TRANSFORM, mode)
     if kind == "glob":
         return _string(value, 1, MAX_PATTERN, mode)
     if kind == "relpath":
@@ -295,4 +328,5 @@ def dumps(pred: dict) -> str:
 
 
 __all__ = ["ERRORS", "FILE_PREDICATES", "MAX_GOAL", "MAX_NAME", "MAX_NTH", "MAX_STEP", "NAMES", "PLACEHOLDER",
-           "PREDICATES", "PredicateError", "STATES", "bind", "dumps", "parse", "placeholders", "validate"]
+           "PREDICATES", "PredicateError", "RECORD_RELATIONS", "RELATIONS", "STATES", "bind", "dumps", "parse",
+           "placeholders", "validate"]

@@ -567,6 +567,12 @@ class McpProvider:
         ms = int((time.monotonic() - started) * 1000)
         return b.build(env_class=environments.class_of(b), at=self._now(), cost={"ms": ms, "bytes": 0, "tokens": 0})
 
+    def listed(self, env) -> dict:
+        """The tools the server listed at its last look (name -> {"schema", "usable"}, copies; empty before one): the
+        loop reads their input schemas to make a reading call of its own (ruling R-18), never their descriptions."""
+        return {name: {"schema": json.loads(json.dumps(rec["schema"])) if rec["schema"] is not None else None,
+                       "usable": rec["usable"]} for name, rec in (self._tools.get(env.id) or {}).items()}
+
     def _arguments(self, value) -> dict | None:
         if value is None:
             return {}

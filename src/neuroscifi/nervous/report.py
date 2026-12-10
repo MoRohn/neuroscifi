@@ -11,6 +11,11 @@ Ruling R-12: `verified` (task `completed`) only when a goal predicate was read b
 that passed only on the action's own answer, on text the model wrote, or on what already held is `unverified` (task
 `partial`, vocab.TASK_STATUS_OF) and the sentence says "done, not independently checked". `action.checked` keeps
 each passed goal predicate's claim and a limitation says them in plain words (words.check_words).
+Ruling R-18 (lane N20): a verified result whose claims include one resting on the action's own answer or on the text
+that was written says it checked only part of the result another way (TEMPLATES["verified_in_part"]); a verified
+result with every claim read back or held before says it was checked another way; the limitation that the check read
+the same place is kept for a result no claim of which was read back. The goal's relations that code could not check
+are said with why (words.not_checked_words) and kept under `action.not_checked` (absent when there are none).
 
 so every surface that reads a research report (the console, Pocket, the voice bridge's `compose_answer`) reads it
 with no change. SENTENCE is one of TEMPLATES, rendered by `agent_words.words` from a plain literal; the values
@@ -35,6 +40,8 @@ OBJECT_MAX = 120
 TEMPLATES = {
     ("verified", "independent"): "{Agent} did what was asked and checked the result another way: OBJECT.",
     ("verified", "same_channel"): "{Agent} did what was asked; the check read the same place {agent} acted on: OBJECT.",
+    # ruling R-18: one part of the result read back another way, another part resting on the action's own word
+    "verified_in_part": "{Agent} did what was asked and checked part of the result another way: OBJECT.",
     "unverified": "{Agent} did what was asked but could not check the result: OBJECT.",
     "unchecked": "{Agent} acted on the request; " + words.NOT_INDEPENDENT + ": OBJECT.",       # ruling R-12
     "exhausted": "{Agent} stopped before finishing (REASON): OBJECT.",
@@ -53,6 +60,8 @@ LIMITATIONS = {
     "unchecked": "Nothing read the result back by another way: the check rests on the action's own answer, on the "
                  "text that was written, or on what was already so.",
     "checked": "What the final check read: CLAIMS.",
+    "in_part": "Only part of the result was read back by another way; what each part rests on is said below.",
+    "not_checked": "Not checked: ITEMS.",
     "trash": "Moved to the trash: PATHS. The trash is the .nervous-trash folder inside the allowed folder; "
              "anything there can be put back where it was (action.undo says where each one went).",
     "permanent": "Removing for good was asked, and no permission allows removing for good there; it was not done in "
@@ -72,10 +81,13 @@ reason_words = words.reason_words
 
 
 def sentence(outcome: str, channel: str, objective: str, reason: str | None = None, *, performed: int = 0,
-             name: str | None = None, unchecked: bool = False) -> str:
-    """The one sentence of the answer (`unchecked`: ruling R-12's done, not independently checked)."""
+             name: str | None = None, unchecked: bool = False, in_part: bool = False) -> str:
+    """The one sentence of the answer (`unchecked`: ruling R-12's done, not independently checked; `in_part`: ruling
+    R-18's verified with a part of the result resting on the action's own answer or written text)."""
     if outcome == "unverified" and unchecked:
         template = TEMPLATES["unchecked"]
+    elif outcome == "verified" and in_part:
+        template = TEMPLATES["verified_in_part"]
     elif outcome == "verified":
         template = TEMPLATES[("verified", "independent" if channel == "independent" else "same_channel")]
     elif outcome == "refused" and performed:
@@ -90,16 +102,21 @@ def sentence(outcome: str, channel: str, objective: str, reason: str | None = No
 
 def build(*, objective: str, outcome: str, channel: str, episode: str | None, steps: int, levels, reason=None,
           performed: int = 0, reflex: bool = False, skill: str | None = None, undo=(), name: str | None = None,
-          checked=(), unchecked: bool = False) -> dict:
+          checked=(), unchecked: bool = False, not_checked=()) -> dict:
     """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
     said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
-    read-back (outcome `unverified`)."""
+    read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
+    with why and kept under `action.not_checked`."""
     if outcome not in vocab.EPISODE_OUTCOMES or channel not in vocab.CHANNELS:
         raise ValueError("an outcome and a channel are vocabulary words")
     if unchecked and outcome != "unverified":
         raise ValueError("only an unverified outcome is done, not independently checked")
     limitations = []
-    if outcome == "verified" and channel != "independent":
+    evidence = [c.get("evidence") for c in checked]
+    in_part = outcome == "verified" and any(w in ("composed", "acknowledged") for w in evidence)
+    if in_part:
+        limitations.append(LIMITATIONS["in_part"])
+    elif outcome == "verified" and channel != "independent" and "read_back" not in evidence:
         limitations.append(LIMITATIONS["same_channel"])
     elif outcome == "unverified" and unchecked:
         limitations.append(LIMITATIONS["unchecked"])
@@ -108,6 +125,9 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
     said = [words.check_words(c) for c in checked]
     if said:
         limitations.append(LIMITATIONS["checked"].replace("CLAIMS", "; ".join(said)))
+    if not_checked:
+        limitations.append(LIMITATIONS["not_checked"].replace(
+            "ITEMS", "; ".join(words.not_checked_words(c) for c in not_checked)))
     moved = trashed(undo)
     if moved:
         shown = "; ".join(f"{path} (now {where})" for path, where in moved[:TRASH_SHOWN])
@@ -117,14 +137,17 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         limitations.append(LIMITATIONS["permanent"])
     if undo:
         limitations.append(LIMITATIONS["undo"])
-    return {"answer": [{"text": sentence(outcome, channel, objective, reason, performed=performed, name=name,
-                                         unchecked=unchecked),
+    shown_as = "independent" if outcome == "verified" and "read_back" in evidence else channel
+    action = {"episode": episode, "outcome": outcome, "channel": channel, "steps": int(steps),
+              "levels": [lv for lv in vocab.LEVELS if lv in set(levels)], "reflex": bool(reflex),
+              "skill": skill, "reason": reason, "undo": list(undo),
+              "checked": [dict(c) for c in checked], "independent": outcome == "verified"}
+    if not_checked:
+        action["not_checked"] = [dict(c) for c in not_checked]
+    return {"answer": [{"text": sentence(outcome, shown_as, objective, reason, performed=performed, name=name,
+                                         unchecked=unchecked, in_part=in_part),
                         "type": "template", "status": "summary", "citations": [], "confidence": None}],
-            "sources": [], "limitations": limitations, "live": False,
-            "action": {"episode": episode, "outcome": outcome, "channel": channel, "steps": int(steps),
-                       "levels": [lv for lv in vocab.LEVELS if lv in set(levels)], "reflex": bool(reflex),
-                       "skill": skill, "reason": reason, "undo": list(undo),
-                       "checked": [dict(c) for c in checked], "independent": outcome == "verified"}}
+            "sources": [], "limitations": limitations, "live": False, "action": action}
 
 
 __all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "TEMPLATES", "TRASH", "build", "reason_words", "sentence",

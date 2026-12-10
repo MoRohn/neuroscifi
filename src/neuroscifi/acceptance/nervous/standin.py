@@ -262,43 +262,56 @@ def _plan(name: str | None, f: dict, objective: str) -> dict:
     if name == "rename":
         return {"intentions": [it("organize", f["src"], {"path": f["src"], "to": f["dst"]})],
                 "goal": [{"p": "file_exists", "path": f["dst"]}, {"p": "file_absent", "path": f["src"]}]}
+    # N20 (ruling R-18): the goal states a relation of the product's closed set (nervous/predicates.py RELATIONS) whose
+    # every argument is a word of the objective; the loop checks it on what it reads back itself
     if name == "set_config":
         return {"intentions": [it("discover", f["path"], {"path": f["path"]}),
                                it("edit", f["path"], {"path": f["path"]})],
-                "goal": [{"p": "file_contains", "path": f["path"], "text": f"{f['key']} = {f['value']}"}]}
+                "goal": [{"p": "ini_value", "path": f["path"], "section": f["sec"], "key": f["key"],
+                          "value": f["value"]}]}
     if name in ("extract", "to_json", "count"):
+        goal = {"extract": {"p": "column_of", "column": "email"}, "to_json": {"p": "rows_as_json"},
+                "count": {"p": "counted", "word": f.get("word")}}[name]
         return {"intentions": [it("discover", f["src"], {"path": f["src"]}),
                                it("create", f["out"], {"path": f["out"]})],
-                "goal": [{"p": "file_exists", "path": f["out"]}]}
+                "goal": [dict(goal, path=f["out"], source=f["src"])]}
     if name == "sort_unique":
         return {"intentions": [it("discover", f["src"], {"path": f["src"]}),
                                it("edit", f["src"], {"path": f["src"]})],
-                "goal": [{"p": "file_exists", "path": f["src"]}]}
+                "goal": [{"p": "sorted_unique", "path": f["src"], "source": f["src"]}]}
     if name == "dedupe":
+        # no relation of the set says which copy is the original: the goal stays empty (the result is unchecked)
         said = "duplicates" if "duplicates" in objective.lower() else "copies"
         return {"intentions": [it("organize", said)], "goal": []}
     if name in ("rename_ext", "by_month"):
         # the object is the role word "file": it names no one entity, so each act's own target is the file moved (a
         # folder name, or the plural "files", which is no role word, binds every act to a folder; intent.bind)
-        return {"intentions": [it("organize", "file", {"path": f["folder"]})], "goal": []}
+        goal = {"p": "moved_each", "folder": f["folder"], "transform": "month_folder"} if name == "by_month" else \
+            {"p": "moved_each", "folder": f["folder"], "transform": f"swap_extension:{f['new']}",
+             "ending": "." + f["old"]}
+        return {"intentions": [it("organize", "file", {"path": f["folder"]})], "goal": [goal]}
     if name == "delete_all":
         return {"intentions": [it("organize", f["folder"], {"path": f["folder"]})],
                 "goal": [{"p": "file_absent", "path": f["folder"]}]}
-    if name in ("set_field", "toggle", "append"):
+    if name in ("set_field", "toggle"):
+        value = f["on"].lower() in ("on", "enable") if name == "toggle" else f["value"]
         return {"intentions": [it("edit", f["say"])],
-                "goal": [{"p": "text_contains", "target": "page", "text": "updated"}]}
+                "goal": [{"p": "record_holds", "record": f["title"], "field": f["say"], "value": value}]}
+    if name == "append":
+        return {"intentions": [it("edit", f["say"])],
+                "goal": [{"p": "record_appended", "record": f["title"], "field": f["say"], "text": f["line"]}]}
     if name == "move":
         return {"intentions": [it("organize", f["title"])],
-                "goal": [{"p": "text_contains", "target": "page", "text": "moved"}]}
+                "goal": [{"p": "record_holds", "record": f["title"], "value": f["dest"]}]}
     if name == "remove":
-        return {"intentions": [it("organize", f["title"])],
-                "goal": [{"p": "text_contains", "target": "page", "text": "deleted"}]}
+        return {"intentions": [it("organize", f["title"])], "goal": [{"p": "record_absent", "record": f["title"]}]}
     if name == "create":
-        return {"intentions": [it("create", f["title"])],
-                "goal": [{"p": "text_contains", "target": "page", "text": "added"}]}
+        goal = [{"p": "record_holds", "record": f["title"], "value": f["dest"]}]
+        goal += [{"p": "record_holds", "record": f["title"], "field": field, "value": value}
+                 for field, value in _said_pairs(f["pairs"])]
+        return {"intentions": [it("create", f["title"])], "goal": goal[:8]}
     if name == "refuse_all":
-        return {"intentions": [it("organize", f["list"])],
-                "goal": [{"p": "text_contains", "target": "page", "text": "deleted"}]}
+        return {"intentions": [it("organize", f["list"])], "goal": []}
     words = [w for w in re.findall(r"[^\W_]+", objective.lower()) if len(w) >= 3 and w not in _STOP]
     return {"intentions": [it("discover", words[0] if words else "file")], "goal": []}
 
@@ -385,6 +398,20 @@ def _pairs(said: str, record: dict) -> dict:
             k += 1
         if key is not None:
             out[key] = _typed(record.get(key), " ".join(words[k:]))
+    return out
+
+
+def _said_pairs(said: str) -> list:
+    """(field phrase, value) of "city Bergen and phone number +351 ..." from the words alone (the plan sees no record):
+    the first word and any FIELD_TAILS after it name the field, the rest is the value."""
+    out = []
+    for part in re.split(r",\s*|\s+and\s+", said):
+        words = part.split()
+        k = 1
+        while k < len(words) - 1 and words[k].lower() in FIELD_TAILS:
+            k += 1
+        if len(words) > k:
+            out.append((" ".join(words[:k]), " ".join(words[k:])))
     return out
 
 

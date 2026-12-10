@@ -17,7 +17,7 @@ explain(db, ident, now, *, name=None) -> (the rows as one object, the sentences)
   checked      what the final check read (ruling R-12: each passed goal predicate and what it rests on: read back
                after the action, only the text that was written, only the action's own answer, or already so before),
                from the task's last `verify` decision event; a goal that passed on no read-back is "done, not
-               independently checked"
+               independently checked"; then (ruling R-18) each relation of the goal code could not check, and why
   question     the pending question the task opened (scope `web:action:<task id>`, SPEC 6.5), if any
 Without an id: the newest action task. An episode id explains its task's chain. A skill id is answered by
 `nsf nervous skill ID` (cli_skills.py); a file older than skills (migration 31) says it holds none.
@@ -85,11 +85,13 @@ NO_TASK = "No action task yet: nothing to explain."
 NO_SKILLS = "This file was made before skills existed: it holds no skill to explain."
 SKILL_ELSEWHERE = "A skill is explained by `nsf nervous skill ID`."
 CHECKED = "What the final check read: CLAIMS."
+NOT_CHECKED = "Not checked: ITEMS."                       # ruling R-18
 UNCHECKED = words.NOT_INDEPENDENT
 TEMPLATES = (TASK, EPISODE, REFLEX, FIRST_LOOK, FIRST_LOOK_GONE, STEP, STEP_REFUSED, STEP_DONE, LOOKED_AGAIN, TRASHED,
              UNEXPECTED, NEXT, OUTCOME, RUNNING, LEARNED, LEARNED_LINE, LEARNED_NONE, LEARNED_EMPTY, SKILL_FROM,
              SKILL_NONE,
-             QUESTION_OPEN, QUESTION_DONE, QUESTION_NONE, NO_EPISODE, NO_TASK, NO_SKILLS, SKILL_ELSEWHERE, CHECKED)
+             QUESTION_OPEN, QUESTION_DONE, QUESTION_NONE, NO_EPISODE, NO_TASK, NO_SKILLS, SKILL_ELSEWHERE, CHECKED,
+             NOT_CHECKED)
 
 
 class Unknown(LookupError):
@@ -139,15 +141,18 @@ def step_sentence(step) -> str:
     return head + body + "."
 
 
-def _claims(db, task_id) -> list | None:
-    """The claims of the task's last goal check (its last `verify` decision event that holds them), or None."""
+def _claims(db, task_id) -> tuple[list | None, list]:
+    """(the claims, the relations not checked) of the task's last goal check (its last `verify` decision event that
+    holds claims); (None, []) when there is none."""
     if not task_id:
-        return None
+        return None, []
     for event in reversed(observe.events(db, task_id)):
         d = event["detail"]
         if event["kind"] == "decision" and d.get("phase") == "verify" and isinstance(d.get("claims"), list):
-            return [c for c in d["claims"] if isinstance(c, dict) and c.get("evidence") in vocab.EVIDENCE]
-    return None
+            unchecked = d.get("not_checked") if isinstance(d.get("not_checked"), list) else []
+            return ([c for c in d["claims"] if isinstance(c, dict) and c.get("evidence") in vocab.EVIDENCE],
+                    [c for c in unchecked if isinstance(c, dict) and c.get("why") in vocab.NOT_CHECKED])
+    return None, []
 
 
 def _episode_lines(db, ep) -> tuple[dict, list]:
@@ -165,7 +170,9 @@ def _episode_lines(db, ep) -> tuple[dict, list]:
     lines += [step_sentence(s) for s in rows]
     if ep["outcome"] is None:
         lines.append(RUNNING)
-    claims = _claims(db, ep["task_id"]) if ep["outcome"] in ("verified", "unverified") else None
+    claims, not_checked = _claims(db, ep["task_id"]) if ep["outcome"] is not None else (None, [])
+    if ep["outcome"] not in ("verified", "unverified"):
+        claims = None
     if ep["outcome"] is not None:
         why = "" if not ep["reason"] else ", " + REASON_WORDS.get(ep["reason"], ep["reason"])
         how = "" if ep["channel"] in (None, "none") else " (" + CHANNEL_WORDS[ep["channel"]] + ")"
@@ -180,7 +187,9 @@ def _episode_lines(db, ep) -> tuple[dict, list]:
                      .replace("SECONDS", f"{ep['seconds']:.1f}"))
         if claims:
             lines.append(CHECKED.replace("CLAIMS", "; ".join(words.check_words(c) for c in claims)))
-    pairs = list(dict.fromkeys((s["intention"].get("verb"), s["level"]) for s in rows
+        if not_checked:                                       # R-18: what code could not check, and why
+            lines.append(NOT_CHECKED.replace("ITEMS", "; ".join(words.not_checked_words(c) for c in not_checked)))
+    pairs =list(dict.fromkeys((s["intention"].get("verb"), s["level"]) for s in rows
                                if s["decision"] == "allowed" and s["result"] in ("performed", "error")))
     routes = observe.routes_for(db, ep["environment"], pairs, ep["device"])
     if routes:

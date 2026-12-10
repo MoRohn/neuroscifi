@@ -73,7 +73,40 @@ CHECK_WORDS = {
     "field_equals": "the answer's field SUBJECT is “VALUE”",
     "count_delta": "the number of SUBJECT changed as expected",
     "exit_status": "the command ended with status VALUE",
+    # ruling R-18 (lane N20): the relations, checked by code against what it read itself
+    "moved": "the file SUBJECT holds what VALUE held at the first look and VALUE is gone",
+    "moved_each": "each file of SUBJECT the request names is where it was to go with its content",
+    "same_text": "the file SUBJECT holds exactly “VALUE”",
+    "counted": "the file SUBJECT holds the number of lines with “VALUE” that code counted",
+    "sorted_unique": "the file SUBJECT holds the sorted lines, each once, that code read",
+    "rows_as_json": "the file SUBJECT holds the table's rows as code read them",
+    "column_of": "the file SUBJECT holds the column “VALUE” as code read it",
+    "ini_value": "the setting in SUBJECT is “VALUE” and the other settings are as before",
+    "record_holds": "the record SUBJECT holds “VALUE”",
+    "record_appended": "the record SUBJECT ends with “VALUE” and keeps its earlier text",
+    "record_absent": "the record SUBJECT is gone",
 }
+# Ruling R-18: why a relation of the goal was not checked (vocab.NOT_CHECKED), said after "not checked:"
+NOT_CHECKED_WORDS = {
+    "not_said": "a value it names is not in the request",
+    "not_read": "the reading it needs was refused or could not be made",
+    "unreadable": "a file it reads is outside the allowed folder or is not text",
+    "too_large": "what it reads is larger than can be read",
+    "no_baseline": "nothing was read before acting to compare with",
+    "no_reader": "the permission names no tool that only reads",
+    "ambiguous": "more than one record, field or reading tool fits",
+    "not_parsed": "what it reads is not in the expected form",
+    "withheld": "what it reads carries instructions, so it was not used",
+    "input_changed": "a file it compares with changed while acting",
+    "nothing": "there was nothing for it to check",
+}
+
+
+def not_checked_words(item: dict) -> str:
+    """One goal relation that was not checked, in plain words (its claim's subject and why)."""
+    text = CHECK_WORDS.get(item.get("p"), "a check").replace("SUBJECT", str(item.get("subject") or "it"))
+    return "whether " + text.replace("“VALUE”", "the value").replace("VALUE", "the original") + \
+        " (" + NOT_CHECKED_WORDS.get(item.get("why"), NOT_CHECKED_WORDS["not_read"]) + ")"
 EVIDENCE_WORDS = {
     "read_back": "when read back after the action",
     "composed": "and holds the text that was written; whether that text is right was not checked",
@@ -99,5 +132,5 @@ def missing() -> set:
     return (set(vocab.GIVE_UP_REASONS) | set(vocab.REFUSALS) | set(vocab.OTHER_REASONS)) - set(REASON_WORDS)
 
 
-__all__ = ["CHECK_WORDS", "EVIDENCE_WORDS", "NOT_INDEPENDENT", "REASON_WORDS", "check_words", "missing",
-           "reason_words"]
+__all__ = ["CHECK_WORDS", "EVIDENCE_WORDS", "NOT_CHECKED_WORDS", "NOT_INDEPENDENT", "REASON_WORDS", "check_words",
+           "missing", "not_checked_words", "reason_words"]

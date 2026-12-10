@@ -160,7 +160,7 @@ def settle(db, task, services, result: loop.Result) -> dict:
     rep = report.build(objective=task["objective"], outcome=result.outcome, channel=result.channel,
                        episode=result.episode, steps=result.steps, levels=result.levels, reason=result.reason,
                        performed=result.performed, undo=result.undo, checked=result.checked,
-                       unchecked=result.unchecked)
+                       unchecked=result.unchecked, not_checked=result.not_checked)
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
     with store.write(db):
         try:
