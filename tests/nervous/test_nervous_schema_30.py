@@ -83,12 +83,12 @@ def percept_row(digest, **kw):
 def test_migration_30_is_a_named_constant_after_29():
     at = schema.MIGRATIONS.index(schema._MIGRATION_NERVOUS_W2)
     assert at == schema.MIGRATIONS.index(schema._MIGRATION_NERVOUS_W1) + 1 == 29
-    assert store.SAFETY_COPY_LAST >= at + 1 == schema.SCHEMA_VERSION              # B3: a safety copy before it
+    assert store.SAFETY_COPY_LAST >= at + 1 == 30                                 # B3: a safety copy before it
     assert schema.MIGRATIONS.count(schema._MIGRATION_NERVOUS_W2) == 1
     for table in schema.NERVOUS_W2_TABLES:
         assert f"CREATE TABLE IF NOT EXISTS {table}(" in schema._MIGRATION_NERVOUS_W2
         assert all(f"{table}(" not in m for m in schema.MIGRATIONS[:at])
-    assert schema.NERVOUS_TABLES == schema.NERVOUS_W1_TABLES + schema.NERVOUS_W2_TABLES
+    assert schema.NERVOUS_TABLES[:7] == schema.NERVOUS_W1_TABLES + schema.NERVOUS_W2_TABLES    # (then 31's)
 
 
 def test_sql_mirrors_python():
@@ -246,7 +246,7 @@ def test_a_populated_29_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 30
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert taken == [29] and len(checkpoints.listing(db)) == 1             # B3: one safety copy, at 29
@@ -254,7 +254,7 @@ def test_a_populated_29_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.NERVOUS_W2_TABLES)
+    assert set(after) - set(before) == set(schema.NERVOUS_W2_TABLES + schema.NERVOUS_W3_TABLES)   # (and 31's)
     assert all(after[t] == [] for t in schema.NERVOUS_W2_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: len(after[t]) for t in same} == {t: len(before[t]) for t in same}
@@ -387,8 +387,8 @@ def test_the_trigger_names_are_the_helpers(db):
     names = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name IN "
                                       "('nervous_episodes','nervous_steps','nervous_percepts','nervous_routes') "
                                       "OR name LIKE 'nervous_%_release_percepts' OR name = "
-                                      "'nervous_episodes_follow_task')")}
-    assert names == {
+                                      "'nervous_episodes_follow_task') AND name <> 'nervous_skills_lose_source'")}
+    assert names == {                                    # (31's trigger on episodes: test_nervous_schema_31)
         "nervous_episodes_bounded_json", "nervous_episodes_verbs_bounded", "nervous_episodes_fixed",
         "nervous_episodes_written_once", "nervous_episodes_never_replaced", "nervous_episodes_never_renamed",
         "nervous_episodes_cascade", "nervous_episodes_follow_task",

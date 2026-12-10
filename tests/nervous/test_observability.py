@@ -197,7 +197,7 @@ def test_explain_refuses_what_it_cannot_explain(individual, capsys):
         code, _, err = run(path, "explain", ident, capsys=capsys)
         assert code == 2 and err, ident
     code, _, err = run(path, "explain", "nk_" + "0" * 32, capsys=capsys)
-    assert code == 2 and explain.NO_SKILLS in err
+    assert code == 2 and "nsf nervous skills" in err                  # schema 31 holds skills: their own command
     code, _, err = run(path, "explain", "--trace", capsys=capsys)
     assert code == 2 and "no action task" in err
 

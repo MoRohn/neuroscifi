@@ -232,6 +232,7 @@ _LEARN_REPLAY = ("instance.checkpoints:_replay", "learning.record:replay")
 _LEARN_NUMBERS = _LEARN_SCHEMA + "test_a_learning_record_holds_numbers_and_fixed_words_only"
 _NERVOUS_SCHEMA = "tests/nervous/test_nervous_schema.py::"
 _NERVOUS_FORGET = "tests/nervous/test_forget.py::"
+_NERVOUS_SCHEMA_31 = "tests/nervous/test_nervous_schema_31.py::"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1159,6 +1160,30 @@ INDIVIDUAL = {
         "numbers", "Routing statistics: decayed success and failure counts and running means per environment class "
         "(a 16-hex digest of an affordance signature, or '*'), environment kind, verb, level and device.",
         test=("tests/nervous/test_nervous_schema_30.py::test_routes_hold_numbers_and_fixed_words_only",)),
+    # (migration 31; nervous/record.py writes them: skills.induce, trials.settle, reflex, the owner's commands)
+    "nervous_skills": Rule(
+        "scrub", "The skills induced from verified episodes: lineage, version, state and reason, fixed words, class "
+        "digests, counts, the figures of the last eligibility decision, and a body that holds literals of the source "
+        "objectives (target names, values, an objective template). Forgetting any source episode (its action task's "
+        "forget deletes it) clears the body of every skill drawn from it, whatever its state, and retires it, by the "
+        "trigger nervous_skills_lose_source, inside the forget's transaction, live and in a replayed copy; a restore "
+        "then gives the copy the live file's rows of the skills both hold (nervous/record.carry), so it never brings "
+        "back a retired, rolled-back or demoted skill.",
+        by=_WEB_CORE, replay=(*_WEB_REPLAY, "nervous.record:carry"),
+        test=(_NERVOUS_FORGET + "test_forgetting_a_source_scrubs_the_skill_body",
+              _NERVOUS_SCHEMA_31 + "test_a_forgotten_source_clears_the_body_of_every_skill_drawn_from_it"),
+        columns=("body",)),
+    "nervous_trials": Rule(
+        "cascade", "The trials of a skill: a kind, a held-back episode's id or 'sandbox', pass or fail, and figures. "
+        "They go with their skill (trigger nervous_skills_cascade), and with a skill whose source is forgotten "
+        "(nervous_skills_lose_source), live and in a replayed copy.",
+        by=_WEB_CORE, replay=(*_WEB_REPLAY, "nervous.record:carry"),
+        test=(_NERVOUS_FORGET + "test_forgetting_a_source_scrubs_the_skill_body",
+              _NERVOUS_SCHEMA_31 + "test_a_trial_is_figures_only_append_only_and_goes_with_its_skill")),
+    "nervous_policies": Rule(
+        "numbers", "Regulation's policy changes: a regulated field's name, its value before and after (numbers), the "
+        "signal and the guard measured (figures), fixed words and times.",
+        test=(_NERVOUS_SCHEMA_31 + "test_a_policy_holds_figures_only_and_moves_once",)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "

@@ -184,3 +184,10 @@ CLAUSE_WORDS = ("and", "then", "also", "next")
 LEAD_INS = ("to", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to",
             "i'd like you to", "go ahead and", "let's", "now", "just", "then")
 LEAD_ADVERBS = ("also", "just", "quickly", "now", "then", "first")
+# --- N9 ---
+# SPEC 4.4: a policy change of regulation (`nervous_policies`): its states, who made it, and its moves
+POLICY_STATES = ("in_force", "kept", "reverted", "superseded")
+POLICY_BY = ("regulation", "owner")
+POLICY_TRANSITIONS = (("in_force", "kept"), ("in_force", "reverted"), ("in_force", "superseded"))
+# SPEC 11.2: the types of a skill's parameters
+SKILL_PARAM_TYPES = ("text", "number", "path", "url")

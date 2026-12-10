@@ -121,3 +121,49 @@ def test_a_restored_archive_replays_the_same(tmp_path):
             copy.close()
     finally:
         db.close()
+
+
+# ---- migration 31: a skill drawn from a forgotten episode (lane N9, SPEC 4.4, 4.7) -----------------------------------
+
+def _skill_from(db, skill, episode, lineage, state="active", reason="owner"):
+    from test_nervous_schema_31 import skill_row, trial_row
+    with store.write(db):
+        db.execute(*skill_row(skill, lineage=lineage, state=state, reason=reason))
+        db.execute("INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES('skill', ?, 'episode', ?)",
+                   (skill, episode))
+        db.execute(*trial_row("nt_" + skill[3:], skill, subject=episode))
+
+
+def _skills(db):
+    return sorted(db.execute("SELECT id, state, reason, body IS NULL, (SELECT count(*) FROM nervous_trials t "
+                             "WHERE t.skill_id = s.id) FROM nervous_skills s"))
+
+
+def test_forgetting_a_source_scrubs_the_skill_body(tmp_path):
+    """The forget of an action task deletes its episode; every skill drawn from it loses its body and is retired with
+    reason source_forgotten, its trials go; a skill drawn from another task stays. Live, and in a copy restored from
+    an archive taken before the forget."""
+    from neuroscifi.instance import governance
+    db, where = individual(tmp_path)
+    try:
+        other_episode = "ne_" + "b" * 32
+        _action_task(db, TASK, EPISODE, ("1" * 64, "2" * 64, "3" * 64))
+        _action_task(db, OTHER, other_episode, ("4" * 64, "5" * 64, "6" * 64))
+        sourced, kept = "nk_" + "1" * 32, "nk_" + "2" * 32
+        _skill_from(db, sourced, EPISODE, "1" * 16)
+        _skill_from(db, kept, other_episode, "2" * 16, state="proposed", reason="induced")
+        row = checkpoints.create(db, where, checkpoints.default_dir(where), T0 + 1)
+        governance.forget_research(db, TASK, T0 + 2)
+        expected = [(sourced, "retired", "source_forgotten", 1, 0), (kept, "proposed", "induced", 0, 1)]
+        assert _skills(db) == expected
+        assert db.execute("SELECT count(*) FROM nervous_refs WHERE owner_kind='skill'").fetchone()[0] == 1
+        copy_path = tmp_path / "copy.sqlite"
+        checkpoints.restore(db, row["id"], copy_path, T0 + 3)
+        copy = store.connect(copy_path)
+        try:
+            assert _skills(copy) == expected
+            assert copy.execute("SELECT body FROM nervous_skills WHERE id=?", (sourced,)).fetchone() == (None,)
+        finally:
+            copy.close()
+    finally:
+        db.close()

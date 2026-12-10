@@ -5,8 +5,11 @@ Wave W1 wrote schema 29's tables (`nervous_usage`, `nervous_refs`; `nervous_gran
 a restore, and written only by nervous/grants.py). Wave W2 adds the writers of schema 30's episodes, steps, percept
 summaries and routes (`put_percept`, `open_episode`/`update_episode`/`finish_episode`, `add_step`/`resolve_step`,
 `put_route`, `add_ref`): a step that performs an operation is written `performing` before the operation runs and
-resolved once, in one write (AMENDMENTS D3). Later waves add the skill, trial, policy, device and request writers,
-and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
+resolved once, in one write (AMENDMENTS D3). Wave W3 adds the writers of schema 31: `add_skill` (a new version,
+`proposed`, with its source references), `move_skill` (compare-and-set along vocab.SKILL_TRANSITIONS), `count_skill`,
+`add_trial` (a trial and its count on the skill in one write), `add_ledger` (the `nervous.procedural` ledger row of a
+promotion or a demotion), and regulation's `add_policy` / `settle_policy`. Later waves add the device and request
+writers, and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
 
 - `new_id(kind)`: an id of vocab.ID_PREFIXES, its prefix and 32 lowercase hex from `secrets.token_hex(16)`.
 - `move(...)`: a compare-and-set of one column along a transition table: a row moves only from the state its writer
@@ -20,7 +23,10 @@ and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
 - `prune(db, now, cfg=None)`: usage rows older than USAGE_DAYS days, and orphan references (SPEC 4.9).
 - `held(db)` and `carry(live, copy)`: a restore or rewrite carries the live file's grants and usage (and devices,
   once that table exists) into the copy verbatim (AMENDMENTS B4: the live rows replace the archive's, so a revocation
-  is never undone and a spent daily budget is never refunded), and purges the copy's orphan references.
+  is never undone and a spent daily budget is never refunded), and purges the copy's orphan references. From
+  schema 31 the skills are carried too: the copy keeps only the skills the live file still holds, each with its
+  live row, trials and references, so a restore never resurrects a forgotten, retired or rolled-back skill, never
+  re-promotes one and never undoes a demotion.
 - `secrets_path(db)` and `secret_names(db)`: where `nsf nervous secret set` keeps the owner's secrets
   (`<stem>.nervous/secrets.json`, mode 0600), and the names it holds. A value is never returned here.
 
@@ -212,10 +218,54 @@ def held(db):
     out = {}
     for table in CARRIED:
         if present(db, table):
-            columns = tuple(r[1] for r in db.execute(f"PRAGMA table_info({table})"))
-            out[table] = {"columns": columns,
-                          "rows": [tuple(r) for r in db.execute(f"SELECT {', '.join(columns)} FROM {table} "
-                                                                "ORDER BY rowid")]}
+            out[table] = _rows_of(db, table)
+    if present(db, "nervous_skills"):
+        # The skills, their trials and their source references (schema 31): carry() gives the copy the live rows of
+        # the skills both files hold.
+        out["skills"] = {"nervous_skills": _rows_of(db, "nervous_skills"),
+                         "nervous_trials": _rows_of(db, "nervous_trials"),
+                         "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'skill'")}
+    return out
+
+
+def _rows_of(db, table, where="1"):
+    columns = tuple(r[1] for r in db.execute(f"PRAGMA table_info({table})"))
+    return {"columns": columns, "rows": [tuple(r) for r in db.execute(
+        f"SELECT {', '.join(columns)} FROM {table} WHERE {where} ORDER BY rowid")]}
+
+
+def _insert_rows(copy, table, held_rows, keep=None, at=0):
+    """Insert the live rows of `table` (from _rows_of) into the copy; with `keep`, only those whose column `at` is in
+    it. Returns how many."""
+    columns, rows = held_rows["columns"], held_rows["rows"]
+    if not set(columns) <= {r[1] for r in copy.execute(f"PRAGMA table_info({table})")}:
+        raise ValidationError(f"the live file's {table} has columns this copy lacks")
+    rows = [r for r in rows if keep is None or r[at] in keep]
+    copy.executemany(f"INSERT INTO {table}({', '.join(columns)}) VALUES({', '.join('?' * len(columns))})", rows)
+    return len(rows)
+
+
+def _carry_skills(live, copy) -> dict:
+    """The skills of a restored copy (SPEC 4.8, AMENDMENTS B4): of the skills the archive holds, the copy keeps only
+    those the live file still holds, and each as the live file holds it, with the live file's trials and source
+    references, so a restore never brings back a retired, rolled-back, superseded or demoted skill, never undoes a
+    forget's cleared body, and never promotes one the live file has not. A skill the live file made after the archive
+    is not brought (its sources may not be in the copy). `live` None (the live file has no skills table): the copy's
+    skills stand."""
+    if live is None:
+        return {}
+    held_ids = {r[live["nervous_skills"]["columns"].index("id")] for r in live["nervous_skills"]["rows"]}
+    mine = {r[0] for r in copy.execute("SELECT id FROM nervous_skills")}
+    keep = mine & held_ids
+    copy.execute("DELETE FROM nervous_skills")          # their trials and references go by trigger
+    carried = _insert_rows(copy, "nervous_skills", live["nervous_skills"], keep,
+                           live["nervous_skills"]["columns"].index("id"))
+    _insert_rows(copy, "nervous_trials", live["nervous_trials"], keep, live["nervous_trials"]["columns"].index(
+        "skill_id"))
+    _insert_rows(copy, "nervous_refs", live["nervous_refs"], keep, live["nervous_refs"]["columns"].index("owner_id"))
+    out = {"nervous_skills_carried": carried} if carried else {}
+    if len(mine) - carried:
+        out["nervous_skills_dropped"] = len(mine) - carried
     return out
 
 
@@ -243,6 +293,8 @@ def carry(live, copy) -> dict:
                              rows)
             if rows:
                 out[f"{table}_carried"] = len(rows)
+        if present(copy, "nervous_skills"):
+            out.update(_carry_skills(live.get("skills") if live else None, copy))
         orphans = purge_orphans(copy)
         if orphans:
             out["nervous_refs"] = orphans
@@ -459,6 +511,220 @@ def put_route(db, key: tuple, values: dict) -> None:
                        (*(values[k] for k in ROUTE_VALUES), *key))
         else:
             db.execute(_SQL_ROUTE, (*key, *(values[k] for k in ROUTE_VALUES)))
+
+
+# ---- wave W3: skills, trials, policies (schema 31) -------------------------------------------------------------------
+
+SKILL_COLUMNS = ("id", "lineage", "version", "state", "reason", "environment", "env_class", "intent_class", "verbs",
+                 "body", "body_digest", "support", "trials_passed", "trials_failed", "regressions_failed",
+                 "live_passed", "live_failed", "live_streak_failed", "lower", "evidence", "ledger_id",
+                 "origin_device", "created_at", "state_at", "updated_at")
+SKILL_NEW = ("lineage", "version", "environment", "env_class", "intent_class", "verbs", "body", "body_digest",
+             "support", "origin_device")
+SKILL_COUNTS = ("trials_passed", "trials_failed", "regressions_failed", "live_passed", "live_failed")
+TRIAL_COLUMNS = ("id", "skill_id", "kind", "subject", "passed", "failed_step", "detail", "at")
+POLICY_COLUMNS = ("id", "field", "before", "after", "signal", "guard", "measured_before", "measured_after",
+                  "window_days", "state", "by", "created_at", "settled_at")
+POLICY_SETTLED = ("kept", "reverted", "superseded")
+LEDGER_CAPABILITY = "nervous.procedural"         # SPEC 11.6
+LEDGER_LEVEL = 3
+_W3_JSON = ("verbs", "body", "evidence", "detail", "before", "after", "signal")
+_SKILL_INSERT = ("id", *SKILL_NEW, "state", "reason", "created_at", "state_at", "updated_at")
+_SQL_SKILL = ("INSERT INTO nervous_skills(" + ", ".join(_SKILL_INSERT) + ") VALUES("
+              + ", ".join("?" * len(_SKILL_INSERT)) + ")")
+_UNSET = object()
+
+
+def _decoded3(columns, row) -> dict:
+    out = dict(zip(columns, row))
+    for key in _W3_JSON:
+        if isinstance(out.get(key), str):
+            out[key] = json.loads(out[key])
+    return out
+
+
+def add_skill(db, row: dict, sources, now: float) -> str:
+    """Write a new skill version (SKILL_NEW; `body` a dict), `proposed` with reason `induced`, and one reference
+    `skill -> episode` per source episode, in one transaction. Returns its id."""
+    if set(row) != set(SKILL_NEW):
+        raise ValidationError(f"a new skill names exactly {', '.join(SKILL_NEW)}")
+    sources = list(dict.fromkeys(sources))
+    if not sources:
+        raise ValidationError("a skill names the episodes it was drawn from")
+    for episode_id in sources:
+        check_id(episode_id, "episode", "a source")
+    skill_id = new_id("skill")
+    values = {k: (_json(v) if k in _W3_JSON else v) for k, v in row.items()}
+    with transaction(db):
+        db.execute(_SQL_SKILL,
+                   (skill_id, *(values[k] for k in SKILL_NEW), "proposed", "induced", now, now, now))
+        for episode_id in sources:
+            add_ref(db, "skill", skill_id, "episode", episode_id)
+    return skill_id
+
+
+def skill(db, skill_id: str) -> dict | None:
+    row = db.execute(f"SELECT {', '.join(SKILL_COLUMNS)} FROM nervous_skills WHERE id=?", (skill_id,)).fetchone()
+    return _decoded3(SKILL_COLUMNS, row) if row else None
+
+
+def skills(db, *, state=None, lineage: str | None = None, environment: str | None = None,
+           intent_class: str | None = None, env_class: str | None = None, limit: int = 500) -> list[dict]:
+    """Skills, newest first, filtered by the given columns (`state`: one word or a tuple of words)."""
+    where, params = [], []
+    if state is not None:
+        states = (state,) if isinstance(state, str) else tuple(state)
+        where.append(f"state IN ({', '.join('?' * len(states))})")
+        params += states
+    for column, value in (("lineage", lineage), ("environment", environment), ("intent_class", intent_class),
+                          ("env_class", env_class)):
+        if value is not None:
+            where.append(f"{column}=?")
+            params.append(value)
+    sql = f"SELECT {', '.join(SKILL_COLUMNS)} FROM nervous_skills"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY created_at DESC, version DESC, rowid DESC LIMIT ?"
+    return [_decoded3(SKILL_COLUMNS, r) for r in db.execute(sql, (*params, int(limit)))]
+
+
+def skill_sources(db, skill_id: str) -> list[str]:
+    """The episodes a skill was drawn from (its `skill -> episode` references)."""
+    return [r[0] for r in db.execute("SELECT ref FROM nervous_refs WHERE owner_kind='skill' AND owner_id=? "
+                                     "AND kind='episode' ORDER BY rowid", (skill_id,))]
+
+
+def add_ledger(db, *, change: str, evidence: dict, decision: str, decided_by: str, now: float) -> int:
+    """One improvement_ledger row of capability LEDGER_CAPABILITY (SPEC 11.4), inside the caller's transaction or one
+    of its own; its id."""
+    if decision not in ("retain", "revert") or decided_by not in ("owner", "gate"):
+        raise ValidationError("a skill's ledger row retains or reverts, decided by the owner or the gate")
+    with transaction(db):
+        return db.execute("INSERT INTO improvement_ledger(capability, level, change, evidence, generalisation, "
+                          "regressions, cost, reproducibility, decision, decided_by, created_at) "
+                          "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                          (LEDGER_CAPABILITY, LEDGER_LEVEL, change[:500], _json(evidence), "{}", "{}", "{}", "{}",
+                           decision, decided_by, now)).lastrowid
+
+
+def move_skill(db, skill_id: str, old: str, new: str, reason: str, now: float, *, ledger_id: int | None = None) -> None:
+    """Compare-and-set a skill's state from `old` to `new` with `reason`, along vocab.SKILL_TRANSITIONS (the schema's
+    trigger holds the same table): ValidationError for a move outside it, Conflict when the skill is not in `old`.
+    `ledger_id`: the improvement_ledger row written for this move in the same transaction."""
+    if (old, new, reason) not in vocab.SKILL_TRANSITIONS:
+        raise ValidationError(f"a skill does not move from {old} to {new} for {reason}")
+    extra = ", reason=?, state_at=max(state_at, ?), updated_at=max(updated_at, ?)"
+    params = (reason, now, now)
+    if ledger_id is not None:
+        extra += ", ledger_id=?"
+        params += (ledger_id,)
+    move(db, "nervous_skills", skill_id, "state", old, new, vocab.SKILL_TRANSITIONS, what="skill",
+         extra=(extra, params))
+
+
+def count_skill(db, skill_id: str, now: float, *, add=None, streak: int | None = None, lower=_UNSET,
+                evidence=_UNSET) -> None:
+    """Add to a skill's counts (`add`: {SKILL_COUNTS name: n >= 0}), set its live failure streak, its interval lower
+    bound and its evidence (figures), in one update."""
+    sets, params = [], []
+    for name, n in (add or {}).items():
+        if name not in SKILL_COUNTS or isinstance(n, bool) or not isinstance(n, int) or n < 0:
+            raise ValidationError(f"a skill's counts are {', '.join(SKILL_COUNTS)}, each raised by n >= 0")
+        sets.append(f"{name}={name}+?")
+        params.append(n)
+    if streak is not None:
+        sets.append("live_streak_failed=?")
+        params.append(_count(streak, "streak"))
+    if lower is not _UNSET:
+        sets.append("lower=?")
+        params.append(lower)
+    if evidence is not _UNSET:
+        sets.append("evidence=?")
+        params.append(None if evidence is None else _json(evidence))
+    if not sets:
+        return
+    with transaction(db):
+        done = db.execute(f"UPDATE nervous_skills SET {', '.join(sets)}, updated_at=max(updated_at, ?) WHERE id=?",
+                          (*params, now, skill_id)).rowcount
+        if done != 1:
+            raise NotFound(f"no skill {skill_id}")
+
+
+def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_step: int | None, detail: dict,
+              now: float, *, trial_id: str | None = None) -> str:
+    """Append one trial (figures only) and count it on its skill in the same transaction: a replay or sandbox trial
+    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. `trial_id`: the id its
+    sandbox folder was named by (a fresh one when None). Returns its id."""
+    if kind not in vocab.TRIAL_KINDS:
+        raise ValidationError(f"a trial is one of {', '.join(vocab.TRIAL_KINDS)}")
+    trial_id = new_id("trial") if trial_id is None else check_id(trial_id, "trial")
+    if kind == "regression":
+        add = {} if passed else {"regressions_failed": 1}
+    else:
+        add = {"trials_passed" if passed else "trials_failed": 1}
+    with transaction(db):
+        db.execute("INSERT INTO nervous_trials(id, skill_id, kind, subject, passed, failed_step, detail, at) "
+                   "VALUES(?,?,?,?,?,?,?,?)", (trial_id, skill_id, kind, subject, int(bool(passed)),
+                                               None if passed else failed_step, _json(detail), now))
+        count_skill(db, skill_id, now, add=add)
+    return trial_id
+
+
+def trials(db, skill_id: str) -> list[dict]:
+    return [_decoded3(TRIAL_COLUMNS, r) for r in db.execute(
+        f"SELECT {', '.join(TRIAL_COLUMNS)} FROM nervous_trials WHERE skill_id=? ORDER BY at, rowid", (skill_id,))]
+
+
+def add_policy(db, *, field: str, before, after, signal: dict, guard: str, measured_before: float, window_days: int,
+               by: str, now: float, supersede: bool = False) -> str:
+    """Write one policy change of regulation (SPEC 13), `in_force`. One is in force per field: with `supersede` the
+    one in force moves to `superseded` (settled now) in the same transaction, else Conflict. `before` and `after` are
+    the field's values, `signal` the figures that moved it (numbers and verdict words only: the schema refuses text).
+    Returns its id."""
+    if field not in vocab.REGULATED_FIELDS or guard not in vocab.GUARD_METRICS or by not in vocab.POLICY_BY:
+        raise ValidationError("a policy names a regulated field, a guard metric and who made it")
+    policy_id = new_id("policy")
+    with transaction(db):
+        held_now = db.execute("SELECT id FROM nervous_policies WHERE field=? AND state='in_force'", (field,)).fetchone()
+        if held_now is not None:
+            if not supersede:
+                raise Conflict(f"policy {held_now[0]} is in force for {field}")
+            settle_policy(db, held_now[0], "superseded", now)
+        db.execute("INSERT INTO nervous_policies(id, field, before, after, signal, guard, measured_before, "
+                   "window_days, "
+                   "state, by, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                   (policy_id, field, _json(before), _json(after), _json(signal), guard, float(measured_before),
+                    window_days, "in_force", by, now))
+    return policy_id
+
+
+def settle_policy(db, policy_id: str, state: str, now: float, *, measured_after: float | None = None) -> None:
+    """Move an in-force policy once to `kept`, `reverted` or `superseded`, with the guard measured after (written
+    once) and the time it settled. Conflict when it is no longer in force."""
+    if state not in POLICY_SETTLED:
+        raise ValidationError(f"a policy settles as {', '.join(POLICY_SETTLED)}")
+    after = None if measured_after is None else float(measured_after)
+    move(db, "nervous_policies", policy_id, "state", "in_force", state, vocab.POLICY_TRANSITIONS, what="policy",
+         extra=(", settled_at=?, measured_after=?", (now, after)))
+
+
+def policy(db, policy_id: str) -> dict | None:
+    row = db.execute(f"SELECT {', '.join(POLICY_COLUMNS)} FROM nervous_policies WHERE id=?", (policy_id,)).fetchone()
+    return _decoded3(POLICY_COLUMNS, row) if row else None
+
+
+def policies(db, *, field: str | None = None, state: str | None = None, limit: int = 100) -> list[dict]:
+    """Policy changes, newest first, filtered by field and state."""
+    where, params = [], []
+    for column, value in (("field", field), ("state", state)):
+        if value is not None:
+            where.append(f"{column}=?")
+            params.append(value)
+    sql = f"SELECT {', '.join(POLICY_COLUMNS)} FROM nervous_policies"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
+    return [_decoded3(POLICY_COLUMNS, r) for r in db.execute(sql, (*params, int(limit)))]
 
 
 # ---- the owner's secrets (names only) --------------------------------------------------------------------------------
