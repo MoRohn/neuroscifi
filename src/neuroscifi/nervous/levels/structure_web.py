@@ -805,6 +805,8 @@ class Session:
             self.settle(ms)
             return self.facts()
         snap = None
+        if op.kind == "press" and not valid_key(value):        # only chords of KEYS: authority reads no other name
+            raise _Failed("not_found")
         try:
             if op.target is None:
                 if op.kind == "press":
@@ -846,6 +848,8 @@ class Session:
         self.reset()
         page = self.page
         snap = None
+        if op.kind == "key_press" and not valid_key(value):    # only chords of KEYS: authority reads no other name
+            raise _Failed("not_found")
         try:
             x = y = None
             if isinstance(op.args.get("x"), int) and isinstance(op.args.get("y"), int):

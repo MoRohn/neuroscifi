@@ -13,9 +13,10 @@ environment shows. Names are matched to the plan's objects only after the plan i
 - `check_plan(plan, objective)` accepts a plan (`{"intentions": [...], "goal": [...]}`) only when every condition
   holds, and otherwise returns the first failing letter in this order: (a) every verb is in VERBS; (b) every content
   word (lowercase, at least 3 characters, not in STOP_WORDS, not a role word) of each intention's object occurs in
-  the objective, and the object has a content word or a role word; (c) every parameter value occurs in the objective
-  after whitespace collapsing and case folding, or is a `secret:<name>` reference; (d) the verb `communicate`
-  appears only when the objective holds a cue of COMMUNICATE_CUES; (e) every predicate parses (at most 8 per
+  the objective, and the object has a content word or a role word; (c) no parameter value holds a control character
+  (C0 or DEL, tab and line breaks included: a typed line break presses Enter), and every parameter value occurs in
+  the objective after whitespace collapsing and case folding, or is a `secret:<name>` reference; (d) the verb
+  `communicate` appears only when the objective holds a cue of COMMUNICATE_CUES; (e) every predicate parses (at most 8 per
   intention, 16 in the goal). A shape the plan schema forbids fails the letter of its field: the intentions list
   (1-12) is (a), an object (at most 200 characters) is (b), the parameters (at most 8 strings of at most 200) are (c),
   the expectations and goal are (e).
@@ -65,6 +66,7 @@ ACT_OPENERS = tuple(c for c in CHANGE_CUES + COMMUNICATE_CUES + NAVIGATE_CUES if
 POLITE_PREFIXES = ("please", "can you", "could you", "would you")
 SECRET_REFERENCE = re.compile(r"secret:[A-Za-z0-9_.\-]{1,64}")
 _TOKEN = re.compile(r"[^\W_]+")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")             # C0 controls and DEL, tab and line breaks among them
 
 
 def _collapse(text: str) -> str:
@@ -166,7 +168,7 @@ def check_plan(plan, objective: str) -> str | None:
         if not isinstance(params, dict) or len(params) > MAX_PARAMETERS:
             return "c"
         for value in params.values():
-            if not isinstance(value, str) or len(value) > MAX_PARAMETER:
+            if not isinstance(value, str) or len(value) > MAX_PARAMETER or _CONTROL.search(value):
                 return "c"
             if not (SECRET_REFERENCE.fullmatch(value) or _collapse(value) in collapsed):
                 return "c"

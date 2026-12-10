@@ -100,7 +100,8 @@ COMMAND_OPTIONS = {"tar": ("--to-command", "--use-compress-program", "-I", "--ch
                            "--new-volume-script", "-F", "--rsh-command"),
                    "zip": ("-TT", "--unzip-command"), "git": ("--upload-pack", "--receive-pack", "--exec",
                                                              "--exec-path")}
-ENTER_KEYS = ("Enter", "Return", "KP_Enter", "\n", "\r")
+ENTER_KEYS = ("Enter", "Return", "KP_Enter")       # a key or chord whose LAST key is one of these submits
+LINE_BREAKS = ("\n", "\r", "\x0b", "\x0c")         # typed, any of these presses Enter (or may, in some widget)
 
 
 @runtime_checkable
@@ -678,6 +679,33 @@ def _run_risk(argv) -> str:
     return "persistent"
 
 
+def _strings(value, depth=0):
+    """Every string inside a value (a mapping's values, a list's items), to 8 levels; deeper reads as a line break."""
+    if depth > 8:
+        yield "\n"
+    elif isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for v in value.values():
+            yield from _strings(v, depth + 1)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v, depth + 1)
+
+
+def submitting_key(value) -> bool:
+    """Whether a key or chord submits: its last key is Enter, Return or KP_Enter (Control+Enter, Meta+Enter, ...), or
+    it is a bare line break."""
+    return isinstance(value, str) and (value in LINE_BREAKS or value.split("+")[-1] in ENTER_KEYS)
+
+
+def _types_a_line_break(op, args: Mapping) -> bool:
+    """Whether a `type_text` may press Enter: any string it may type (every string of its args, the bound parameter's
+    value among them, and its value reference) holds one of LINE_BREAKS."""
+    typed = list(_strings(args)) + [getattr(op, "value_ref", None)]
+    return any(isinstance(s, str) and any(b in s for b in LINE_BREAKS) for s in typed)
+
+
 def classify(op, env, grant: Grant | None = None) -> str:
     """The risk class of an operation in an environment under one grant (section 6.3 with A4 and A9): the operation
     kind's base risk, changed by the rules of its kind, raised by an entity-sourced value (A4), then raised to the
@@ -689,10 +717,9 @@ def classify(op, env, grant: Grant | None = None) -> str:
     args = op.args if isinstance(getattr(op, "args", None), Mapping) else {}
     env_kind = getattr(env, "kind", None)
     risk = vocab.OP_BASE_RISK.get(kind, "irreversible")
-    entering = kind in ("press", "key_press") and (args.get("key") in ENTER_KEYS or (
-        getattr(op, "value_source", None) == "key" and getattr(op, "value_ref", None) in ENTER_KEYS))
-    typed_return = kind == "type_text" and any(isinstance(s, str) and ("\n" in s or "\r" in s)
-                                               for s in (args.get("text"), getattr(op, "value_ref", None)))
+    entering = kind in ("press", "key_press") and (submitting_key(args.get("key"))
+                                                   or submitting_key(getattr(op, "value_ref", None)))
+    typed_return = kind == "type_text" and _types_a_line_break(op, args)
     if kind in ACTIVATIONS and _stays_in_view(args, grant):
         risk = "reversible"
     elif kind in ACTIVATIONS or entering or typed_return:
