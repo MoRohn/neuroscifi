@@ -78,16 +78,43 @@ def test_argv_shape():
     assert wlr.ground(intention("Title"), "press_key", None, {"key": "Enter;reboot"}, p) is None
 
 
-def test_secret_is_resolved_only_inside_perform():
+def test_a_secret_is_never_typed_into_the_desktop():
+    """S1/L1: wtype types into whatever has focus, and focus can move between the check and the keys: a secret is
+    refused here (grounded nowhere, performed never), and the secret store is not even asked."""
+    asked = []
     runner = Runner()
-    wlr = provider(runner, secret=lambda name: "pw-from-store" if name == "notes" else None)
+    wlr = provider(runner, secret=lambda name: asked.append(name) or "pw-from-store")
     p = wlr.perceive(env())
-    op = wlr.ground(intention("Passphrase"), "enter_text", None, {"secret": "notes"}, p)
-    assert op.value_source == "secret" and "pw-from-store" not in repr(op)
-    assert wlr.perform(op, env(), stop=lambda: False).result == "performed"
-    assert runner.calls[-1][0] == ["wtype", "--", "pw-from-store"]
-    missing = wlr.ground(intention("Passphrase"), "enter_text", None, {"secret": "absent"}, p)
-    assert wlr.perform(missing, env(), stop=lambda: False).facts == {"value": "unavailable"}
+    assert wlr.ground(intention("Passphrase"), "enter_text", None, {"secret": "notes"}, p) is None
+    op = Operation("type_text", "input", "edit", "enter_text", 0, (Target("application", APP),),
+                   {"application": APP}, "secret", "notes")
+    effect = wlr.perform(op, env(), stop=lambda: False)
+    assert effect.result == "not_performed" and effect.facts == {"refused": input_wlr.SECRET_REFUSED}
+    assert runner.calls == [] and asked == []
+
+
+def test_text_goes_in_chunks_with_a_focus_check_before_each():
+    runner = Runner()
+    wlr = provider(runner)
+    p = wlr.perceive(env())
+    text = "".join(chr(ord("a") + i % 26) for i in range(150))
+    op = wlr.ground(intention("Title"), "enter_text", None, {"text": text}, p)
+    effect = wlr.perform(op, env(), stop=lambda: False)
+    assert effect.result == "performed" and effect.facts == {"application": APP, "exit_status": 0, "typed": 150}
+    assert [c[0] for c in runner.calls] == [["wtype", "--", text[:64]], ["wtype", "--", text[64:128]],
+                                            ["wtype", "--", text[128:]]]
+    seen = iter([APP, APP, "Terminal"])                   # focus moves to another window after the second chunk
+    runner = Runner()
+    wlr = provider(runner)
+    wlr._context["focused"] = lambda: next(seen)
+    effect = wlr.perform(op, env(), stop=lambda: False)
+    assert effect.result == "error" and effect.error == "detached"
+    assert effect.facts == {"application": APP, "refused": "out_of_scope", "focused": "Terminal", "typed": 128}
+    assert len(runner.calls) == 2
+    stops = iter([False, False, True])                  # a cancel between chunks stops the typing too
+    runner = Runner()
+    effect = provider(runner).perform(op, env(), stop=lambda: next(stops))
+    assert effect.result == "error" and effect.facts == {"application": APP, "stopped": True, "typed": 64}
     assert len(runner.calls) == 1
 
 
