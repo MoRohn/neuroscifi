@@ -119,3 +119,38 @@ REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_w
                     "retention_half_life_days", "night_operations")
 GUARD_METRICS = ("verified_step_rate", "skill_live_failure_rate", "routing_regret", "reinduction_rate",
                  "tokens_per_verified_task")
+
+# --- N1 ---
+# AMENDMENTS A1: the how words each verb allows; any other is refused with `how_not_in_verb`
+VERB_HOWS = {"discover": ("read", "run"), "verify": ("read", "run"),
+             "navigate": ("go_to", "activate", "press_key", "read"),
+             "select": ("choose", "toggle", "activate", "read"),
+             "create": ("write", "make_dir", "enter_text", "choose", "toggle", "activate", "press_key", "run", "call"),
+             "edit": ("write", "enter_text", "choose", "toggle", "activate", "press_key", "run", "call"),
+             "organize": ("move", "remove", "make_dir", "choose", "activate", "press_key", "run", "call"),
+             "transform": ("run", "write", "call", "enter_text", "activate"),
+             "communicate": ("enter_text", "choose", "toggle", "activate", "press_key", "call")}
+# AMENDMENTS A2: the highest risk each verb may reach; above it the refusal is `risk_above_verb`
+VERB_RISK_CEILING = {"discover": "observe", "verify": "observe", "navigate": "reversible", "select": "reversible",
+                     "create": "irreversible", "edit": "irreversible", "organize": "irreversible",
+                     "transform": "irreversible", "communicate": "irreversible"}
+# AMENDMENTS A3: the objective ceiling's cues (lowercase; a cue matches as a whole word or a whole phrase)
+NAVIGATE_CUES = ("open", "go to", "visit", "browse", "navigate", "switch to", "select", "choose", "pick", "click",
+                 "press", "scroll", "search for", "look up", "find", "show", "check", "list", "read", "look at")
+CHANGE_CUES = ("create", "make", "add", "write", "save", "edit", "change", "update", "set", "rename", "move", "copy",
+               "sort", "organize", "organise", "tidy", "clean up", "convert", "fill in", "fill out", "enter", "type",
+               "run", "execute", "install", "build", "delete", "remove", "trash", "archive", "replace", "append",
+               "extract", "merge", "split", "format", "download", "turn on", "turn off", "enable", "disable")
+COMMUNICATE_CUES = ("send", "email", "e-mail", "mail", "message", "text", "post", "publish", "reply", "comment",
+                    "submit", "share", "invite", "order", "buy", "purchase", "pay", "book", "subscribe", "upload")
+REMOVE_CUES = ("delete", "remove", "erase", "wipe", "purge")
+PERMANENCE_CUES = ("permanently", "forever", "for good", "irreversibly", "without trash", "hard delete")
+# AMENDMENTS A4: where an operation's value comes from, and the keys `press_key` may name (chords of at most three
+# joined with "+": modifiers first, then at most one other key)
+VALUE_SOURCES = ("none", "param", "secret", "entity", "key", "text")
+KEY_MODIFIERS = ("Control", "Alt", "Shift", "Meta")
+KEYS = ("Enter", "Tab", "Escape", "Backspace", "Delete", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+        "Home", "End", "PageUp", "PageDown", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+        "Control", "Alt", "Shift", "Meta")
+# AMENDMENTS A8: the kinds of an operation's typed targets (what the scope checks read)
+TARGET_KINDS = ("url", "path", "argv", "server", "application", "package")
