@@ -406,3 +406,46 @@ learning at observe, for each settlement source, at T of 15, 30 and 45 days, wit
 ## Part 2: the learning policy
 
 Not yet written. It is committed after Part 1's development records and before any run it governs.
+
+## Development record of 2026-12-10: why Part 1 stays a draft and Part 2 is not written
+
+This section is a record, not a registration. It governs no run and is no verdict.
+
+**What was measured, on development lives only.** Everything below used development lives 0 to 39 of the
+development split; no selection, confirmation, replication or sealed life was drawn, and `bench_learning.py look`
+was never run.
+
+1. *Discovering a gap* (spec sections 18 and 19): at 18 epochs of 45 days, the rule that opens a gap from the
+   later readings of a decision's own scopes opened a gap that allows a change in 10 of 16 lives it had not been
+   developed on (lives 24 to 39), with 0.80 of the decisions it marks being wrong by the truth the evaluator
+   holds, and 1 of 16 lives in the null control (`docs/quality/evidence/learning_pilot_dev.json`, block
+   `d_evidence_rule_v1`). At 12 epochs of 30 days the share of lives with such a gap was 0.33, below the line set
+   beforehand, so Part 1 can only be written at 18 epochs of 45 days.
+2. *Turning a gap into a tested change* was not shown. With practice drawn from generic newborn worlds, the
+   learned arm adopted changes that lowered its score on six lives
+   (`docs/quality/evidence/learning_learned_smoke.json`). With practice matched to the individual's own record
+   (spec section 20) the fidelity check that must pass before anything is searched never passed: 0 of 9 lives
+   with such a gap at the default retention of 90 days, 0 of 14 at 900 days, on lives 0 to 23, after three repair
+   rounds; nothing was searched, tested, kept or adopted, and the learned arm's score equals the unchanged rule's
+   in every life, -0.211 per decision (90 % interval -0.399 to -0.022) where never acting scores 0
+   (`docs/quality/evidence/learning_matched_dev.json`). The stopping rule fixed before the last run applied:
+   matched practice is not confirmed and its confirmation on lives 24 to 39 was not run.
+3. *Why the check fails* (scratch individuals, not development lives): practice marks far more of its decisions
+   as contradicted by later readings than the individual's record does. Two defects of the practice generator
+   account for most of it (a change is drawn in nearly every practice world; the readings after a practice world's
+   last day never change again), and the check's own form cannot pass at the number of decisions one night holds.
+   Neither is fixed in the tree.
+4. *The keep rule's false acceptance* is unknown: 2 of 13 planted candidates that should be refused were kept
+   (upper bound 0.41 against a limit of 0.10; `docs/quality/evidence/learning_planted.json`).
+
+**Consequences for this registration.** Part 1 is not frozen: its learned arm would equal the unchanged arm by
+construction, so a confirmation would spend sealed lives to measure a difference known to be exactly zero. Part 2
+(the learning policy) is not written: there is no learning step for a policy to improve. Part 0 stands as frozen.
+The values of 1.14 stay `null` and `metrics.require_frozen` keeps refusing the thresholds file. The selection,
+confirmation, replication and sealed splits are unspent.
+
+**What may be said.** Nothing here supports the statement that the Neuro agent becomes more capable through its
+own experience, or that it gets better at doing so. What is shown on development lives is narrower: a decision
+record that labels its own decisions from later readings, and a rule that finds where those labels cluster and
+names a cause. Any later attempt at the step from a gap to a tested change is a new part of this file, written
+before its runs.
