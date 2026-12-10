@@ -22,6 +22,7 @@ TUPLES = ("VERBS", "LEVELS", "ENVIRONMENT_KINDS", "RISK_CLASSES", "HOW", "OP_KIN
           "REQUEST_KINDS", "REQUEST_STATES", "REF_OWNERS", "REF_KINDS", "REGULATED_FIELDS", "GUARD_METRICS")
 DICTS = ("VERB_RISK_FLOOR", "OPERATIONS", "OP_BASE_RISK", "TASK_STATUS_OF", "SCOPE_KINDS", "ID_PREFIXES",
          "RISK_WORDS")
+DICTS += ("COMMAND_FAMILY_MEMBERS",)                                     # N2: section 9.3's families
 TRANSITIONS = ("SKILL_TRANSITIONS", "DEVICE_TRANSITIONS", "REQUEST_TRANSITIONS")
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
@@ -66,7 +67,7 @@ def test_the_words_are_the_specs():
     assert vocab.CHANNELS == ("independent", "same_channel", "none")
     assert vocab.VERDICTS == ("pass", "fail", "unknown")
     assert vocab.REFUSALS[:4] == ("halted", "settings_unreadable", "cancelled", "no_grant")
-    assert vocab.REFUSALS[-1] == "secret_unknown" and len(vocab.REFUSALS) == 17
+    assert vocab.REFUSALS[-2:] == ("secret_unknown", "secret_not_granted") and len(vocab.REFUSALS) == 22  # A8
     assert vocab.GRANT_ORIGINS == ("console", "cli", "voice", "pocket", "pocket-voice", "owner")
     assert "mcp" not in vocab.GRANT_ORIGINS and "autonomous" not in vocab.GRANT_ORIGINS
     assert vocab.REGULATED_FIELDS == ("exploration_share", "skill_k", "promotion_floor", "replay_weights",

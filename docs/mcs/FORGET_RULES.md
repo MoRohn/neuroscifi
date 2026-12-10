@@ -24,7 +24,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 
 | database | tables | cascade | scrub | orphan | expires | tombstone | numbers | audit | owner_copy | config | unrelated | gap |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| individual | 83 | 30 | 13 | 13 | 2 | 7 | 9 | 3 | 0 | 1 | 5 | 0 |
+| individual | 86 | 31 | 13 | 13 | 2 | 7 | 10 | 3 | 0 | 2 | 5 | 0 |
 | artifacts | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | webcache | 5 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | pocket | 13 | 4 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -118,6 +118,9 @@ The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, 
 | `learning_candidates` | numbers | - | `tests/learning/test_learning_forget.py::test_an_invalidated_gap_leaves_no_active_candidate_in_its_lineage`<br>`tests/learning/test_learning_schema.py::test_a_learning_record_holds_numbers_and_fixed_words_only` | The changes the cycle built: numbers, fixed words and ids, with the lineage of gap ids they rest on. A forget that invalidates a gap of the lineage invalidates the candidate, the active one included. |
 | `learning_uses` | cascade | `instance.governance:forget_epoch`<br>`instance.governance:drop_epoch_rows`<br>replay: `instance.checkpoints:_replay`<br>`learning.record:replay` | `tests/learning/test_learning_forget.py::test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_restored` | Each decision the active candidate changed: the decision's id and two fixed words. A forget that deletes the decision deletes the use (by trigger), live and in a restored copy. |
 | `learning_policies` | numbers | - | `tests/learning/test_learning_schema.py::test_a_learning_record_holds_numbers_and_fixed_words_only` | The versions of the policy that spends the night's practice: numbers and fixed words; trials are run on generated worlds and copies of learning rows only. |
+| `nervous_grants` | config | - | - | The owner's grants for action tasks: a device, an environment kind, a scope the owner typed (a folder, a domain, a command family, a server, an application or a package), a risk class, origins, budgets, times and a note. Only the owner writes or revokes one (`nsf nervous grant`, `revoke`, `stop --revoke`); a restore carries the live file's rows verbatim (nervous/record.carry), so a revoked grant never comes back. |
+| `nervous_usage` | numbers | - | `tests/nervous/test_nervous_schema.py::test_usage_holds_numbers_and_fixed_words_only` | How many tasks, operations and outward operations each grant allowed on each UTC day: numbers, a day and a grant id. A restore carries the live file's rows, so a spent budget is never refunded; rows older than 31 days go (nervous/record.prune). |
+| `nervous_refs` | cascade | `nervous.record:invalidate_for_forget`<br>`nervous.record:purge_orphans`<br>replay: `instance.checkpoints:_replay`<br>`nervous.record:carry` | `tests/nervous/test_forget.py::test_a_forgotten_task_takes_the_references_naming_it`<br>`tests/nervous/test_forget.py::test_a_restored_copy_holds_no_orphan_reference` | What a row of the nervous record derives from (a research task, an event, an episode, ...), as a kind and an id. A forget of research tasks deletes every reference naming them, and every reference whose owner row is gone, in the forget's transaction; a restore carries none the live file does not hold. In schema 29 nothing writes a reference and no table owns one (every reference is an orphan); the forget path calls invalidate_for_forget from wave W2 on (instance/governance.py, NERVOUS lane N6). |
 | `sqlite_sequence` | numbers | -<br>replay: `instance.checkpoints:_replay` | `tests/instance/test_consolidation.py::test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used` | The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live file's so no seq is ever issued twice. |
 
 ## artifacts
@@ -195,6 +198,7 @@ Every row of `meta` in the individual's file and what a checkpoint restore or re
 | `webcortex.renders` | kept | The day's count of page renders: a budget, like the autonomy ledger, not a choice. |
 | `sleep` | carried | The sleep settings (sleep/config.py): the schedule and the switches; no content of the owner's. |
 | `learning` | carried | The learning settings (learning/config.py): the mode, the night's budget, the costs in force and the storage caps; no content of the owner's. |
+| `nervous` | carried | The action settings (nervous/config.py): the stop switch, origins, promotion policy, caps and regulated fields; no content of the owner's. Carried as it stands even when damaged, so a copy of an inert row is inert. |
 
 ## files
 
@@ -219,6 +223,7 @@ Files the product writes that are not SQLite and can hold the owner's text or wh
 | `<db>.spark-key, pocket TLS and push keys, search provider keys` | unrelated | `webcortex.signing:key_path` | - | Keys and certificates; a search provider's usage file holds counts and a scrubbed last error. |
 | `<db>.resources/` | numbers | `internal_state:append` | - | The internal-state and forecast records, idle and audio state: numbers and fixed words, trimmed to a bounded length. `inflight-<pid>.json` names the activity and the research task of a model call while it runs (no prompt) and is removed when the process has none left. |
 | `<db>.worker` | unrelated | `webcortex.scheduler:_beat` | - | The worker's heartbeat: a host digest, pid and time. |
+| `<stem>.nervous/secrets.json` | config | `nervous.record:secrets_path` | - | The secrets the owner gave action tasks (`nsf nervous secret set NAME`, from standard input): names and values the owner typed, mode 0600 in a 0700 folder; never in a row, a log or an archive. Only the owner changes them; a forget does not. |
 | `the SearXNG container's log` | gap | - | `tests/instance/test_forget_rules.py::test_the_gaps_are_exactly_these` | Docker keeps the container's output (json-file, at most 3 files of 10 MB) in its own data folder; its access lines can hold the search URLs, queries included. See the gap searxng_container_log. |
 
 ## Gaps

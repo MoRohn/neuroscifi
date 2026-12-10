@@ -54,9 +54,10 @@ LOOP_PHASES = ("perceive", "understand", "predict", "decide", "act", "observe", 
 
 # 3.4 Refusal reasons (closed; the first failing one is returned, in this order)
 REFUSALS = ("halted", "settings_unreadable", "cancelled", "no_grant", "grant_expired", "device_not_granted",
-            "origin_not_granted", "out_of_scope", "verb_not_in_plan", "risk_above_grant", "network_not_granted",
+            "origin_not_granted", "out_of_scope", "verb_not_in_plan", "how_not_in_verb", "value_not_in_plan",
+            "risk_above_verb", "risk_above_objective", "risk_above_grant", "network_not_granted",
             "live_session_not_granted", "budget_task", "budget_day", "level_unavailable", "sandbox_unavailable",
-            "secret_unknown")
+            "secret_unknown", "secret_not_granted")          # AMENDMENTS A8: the final order
 
 # 3.5 Skills
 SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")
@@ -120,6 +121,19 @@ REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_w
 GUARD_METRICS = ("verified_step_rate", "skill_live_failure_rate", "routing_regret", "reinduction_rate",
                  "tokens_per_verified_task")
 
+# --- N2 ---
+# Section 9.3: the bare executable names of each command family (argv[0] must be one of its family's). `rm` is in no
+# family: removal is the `remove_path` operation. authority.py matches a `command_family` grant's scope with it, and
+# the `cli` level runs only these.
+COMMAND_FAMILY_MEMBERS = {
+    "inspect": ("ls", "cat", "head", "tail", "wc", "stat", "file", "find", "grep", "du", "df", "date", "uname", "pwd",
+                "tree"),
+    "text": ("sort", "uniq", "cut", "tr", "sed", "awk", "diff", "cmp", "sha256sum", "jq", "column"),
+    "files": ("cp", "mv", "mkdir", "touch", "rmdir", "tar", "gzip", "gunzip", "zip", "unzip"),
+    "python": ("python3",),
+    "git": ("git",),
+    "build": ("make",),
+}
 # --- N1 ---
 # AMENDMENTS A1: the how words each verb allows; any other is refused with `how_not_in_verb`
 VERB_HOWS = {"discover": ("read", "run"), "verify": ("read", "run"),

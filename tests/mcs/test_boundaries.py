@@ -109,7 +109,7 @@ NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 # checkpoints: lineage; beliefs: plasticity.profiles; executive: ledger.emit), each listed here with the MCS module
 # it imports when the lane that wires it adds it. Wired: governance and checkpoints (Wave 1 lane 1-A), the executive
 # (Wave 1 lane 1-B).
-PRODUCT = ("instance", "webcortex", "resources", "sleep", "learning")
+PRODUCT = ("instance", "webcortex", "resources", "sleep", "learning", "nervous")
 HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
                          "instance/checkpoints.py": {"neuroscifi.mcs.lineage"},
                          "instance/executive.py": {"neuroscifi.mcs.ledger"},
@@ -123,7 +123,9 @@ SLEEP_HOOKS = {"neuroscifi.mcs.competence.registry", "neuroscifi.mcs.competence.
 SLEEP_NEVER = {"neuroscifi.mcs.status.cleanup"}
 SLEEP_MODULES = {"neuroscifi.mcs.competence", "neuroscifi.mcs.sentinel", "neuroscifi.mcs.status"}
 # The learning cycle (RECURSIVE) keeps to the same rules as sleep: these read-only hooks, from any of its files.
-READ_ONLY_PACKAGES = ("sleep", "learning")
+READ_ONLY_PACKAGES = ("sleep", "learning", "nervous")
+# ... except these, whose hook set is empty: the nervous system imports nothing of MCS (NERVOUS SPEC 2.2 R1).
+HOOKLESS = ("nervous",)
 # Besides them, the learning cycle's estimates use MCS's own arithmetic, imported and never copied (spec RECURSIVE
 # 15.11): the 90 % Wilson interval and the forecast bins of the competence registry, and the ledger's Brier score with
 # its decomposition. Pure functions of the numbers handed in; from learning/estimate.py only (RECURSIVE R3-A1).
@@ -375,7 +377,8 @@ def test_no_product_module_imports_mcs_except_the_named_hooks():
         for rel, source in _sources(package).items():
             _, imported = bindings(source, rel)
             used = {m for m in imported if _within(m, ("neuroscifi.mcs",))}
-            allowed = SLEEP_MODULES | SLEEP_HOOKS if package in READ_ONLY_PACKAGES else HOOKS.get(rel, set())
+            allowed = set() if package in HOOKLESS else SLEEP_MODULES | SLEEP_HOOKS if package in \
+                READ_ONLY_PACKAGES else HOOKS.get(rel, set())
             allowed |= {name.rsplit(".", 1)[0] for name in LEARNING_ARITHMETIC.get(rel, ())}     # the import
             if used - allowed:
                 offenders[rel] = sorted(used)
@@ -399,6 +402,8 @@ def read_only_offenders(source, rel):
     names, _ = bindings(source, rel)
     exact = LEARNING_ARITHMETIC.get(rel, set())
     used = {n for n in references(source, names, exact) if _within(n, ("neuroscifi.mcs",))}
+    if rel.partition("/")[0] in HOOKLESS:                   # no name of MCS at all
+        return used | set(evasions(source, names, SLEEP_MODULES))
     wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
     wrong -= exact
     return wrong | set(evasions(source, names, SLEEP_MODULES | {n.rsplit(".", 1)[0] for n in exact}))
