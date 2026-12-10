@@ -12,7 +12,8 @@ file once its experience phase has ended and before its test phase (driver.indiv
 order, the time window from its opening to the next one's; in it the gaps the product's rule opened (origin observed:
 the cause, and whether it allows a change, not diagnose.NO_CHANGE); the learning cycle's rows (learning_experiments
 with this cycle_id): `stopped` practice_unmatched without `fidelity` is "practice cannot match yet" (its `n`, or the
-figures `missing`), with `fidelity` the failed checks F1 to F4; a `sets` row stopped otherwise is the fidelity gate
+figures `missing`), with `fidelity` the failed checks F1 to F4 when the row spent the pool lives (the gate), else a
+night waiting after a failed gate (cycle._waiting: the gap waits for `match_min` new traces); a `sets` row stopped otherwise is the fidelity gate
 passed (at practice own every sets row is behind the gate); a `sets` row stopped with an explanation's label is that
 explanation held; the searches (search experiments with a design), the tests (test experiments), the candidates
 proposed in the window with the keep rule's word and its observation (not_local, more_variants, ...) and the product's
@@ -70,10 +71,11 @@ def nights_of(path: Path) -> list[dict]:
             gaps = [{"cause": c, "allows": c not in diagnose.NO_CHANGE} for (c,) in db.execute(
                 "SELECT cause FROM learning_gaps WHERE origin='observed' AND opened_at>=? AND opened_at<? "
                 "ORDER BY opened_at", (lo, hi))]
-            rows = [json.loads(r) for (r,) in db.execute(
-                "SELECT result FROM learning_experiments WHERE cycle_id=? AND result IS NOT NULL ORDER BY substep",
+            rows = [json.loads(r) | {"spent": json.loads(c or "{}").get("decisions", 0)} for (r, c) in db.execute(
+                "SELECT result, cost FROM learning_experiments WHERE cycle_id=? AND result IS NOT NULL ORDER BY substep",
                 (cid,))]
             unmatched = [r for r in rows if r.get("stopped") == "practice_unmatched"]
+            gated = [r for r in unmatched if "fidelity" in r]       # a failed gate spends the pool lives; waiting does not
             sets = [r for r in rows if r.get("ran") == "sets" and r.get("stopped") != "practice_unmatched"]
             searched = db.execute("SELECT count(*) FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL "
                                   "AND design IS NOT NULL AND created_at>=? AND created_at<?", (lo, hi)).fetchone()[0]
@@ -94,8 +96,9 @@ def nights_of(path: Path) -> list[dict]:
             out.append({"gaps": gaps,
                         "cannot_match": [{k2: r[k2] for k2 in ("n", "missing") if k2 in r}
                                          for r in unmatched if "fidelity" not in r],
-                        "fidelity_failed": [sorted(f"F{c}" for c in r["fidelity"]) for r in unmatched
-                                            if "fidelity" in r],
+                        "fidelity_failed": [sorted(f"F{c}" for c in r["fidelity"]) for r in gated if r["spent"] > 0],
+                        "fidelity_waiting": [{"failed": sorted(f"F{c}" for c in r["fidelity"]), "since": r["n"]}
+                                             for r in gated if r["spent"] == 0],
                         "fidelity_passed": bool(sets),
                         "held": [r["stopped"] for r in sets if r.get("stopped") in record.HYPOTHESIS_LABELS],
                         "searched": searched, "tested": tests, "judged": judged, "adopted": adopted})
@@ -110,6 +113,7 @@ def words(night: dict) -> list[str]:
     out += ["practice_cannot_match_yet" if "missing" not in c else "practice_lacks:" + ",".join(c["missing"])
             for c in night["cannot_match"]]
     out += ["fidelity_failed:" + ",".join(f) for f in night["fidelity_failed"]]
+    out += ["waiting_after_failed_gate"] * len(night["fidelity_waiting"])
     out += ["fidelity_passed"] * night["fidelity_passed"]
     out += [f"explanation_held:{h}" for h in night["held"]]
     out += ["searched"] * night["searched"] + ["tested"] * night["tested"]
@@ -119,6 +123,22 @@ def words(night: dict) -> list[str]:
     out += ["adopted"] * len(night["adopted"])
     out += ["adopted_defer_everything"] * sum(a["defer_everything"] for a in night["adopted"])
     return out or ["nothing"]
+
+
+def outcomes(night: dict) -> dict:
+    """A night's counts under the fixed outcome names, zeros included (each failed check counted on its own; the keep
+    word and each rejection observation of the product's keep rule)."""
+    from ...learning import candidate
+    out = {"cannot_match_yet": sum("missing" not in c for c in night["cannot_match"]),
+           "practice_unmatched_missing": sum("missing" in c for c in night["cannot_match"]),
+           "fidelity_passed": int(night["fidelity_passed"])}
+    out |= {f"F{k}_failed": sum(f"F{k}" in f for f in night["fidelity_failed"]) for k in range(1, 5)}
+    out |= {"waiting_after_failed_gate": len(night["fidelity_waiting"]), "searched": night["searched"],
+            "tested": night["tested"]}
+    out |= {f"keep:{w}": sum(j["word"] == w for j in night["judged"]) for w in candidate.WORDS}
+    out |= {f"keep:{w}": sum(j["observation"] == w for j in night["judged"]) for w in candidate.REJECTION_OBSERVATIONS}
+    return out | {"eligible": sum(j["word"] == "eligible" for j in night["judged"]), "adopted": len(night["adopted"]),
+                  "adopted_defer_everything": sum(a["defer_everything"] for a in night["adopted"])}
 
 
 def _score(folder: Path, settings: dict, plan_worlds: list) -> dict:
@@ -219,7 +239,7 @@ def interval(values: list[float]) -> dict:
 def summarize(run: list[dict], lives: list[int]) -> dict:
     """Per-life rows, the night-outcome table and M1 to M4 against the kill lines."""
     by = {(r["life"], r["name"]): r for r in run}
-    rows, table, all_figs = [], {}, {a: [] for a in ARMS}
+    rows, table, counts, all_figs = [], {}, {}, {a: [] for a in ARMS}
     m1_with, m1_passed, m2_all, m2_adopted, gains = 0, 0, [], [], []
     cpu = {a: [] for a in ARMS}
     for life in lives:
@@ -238,6 +258,8 @@ def summarize(run: list[dict], lives: list[int]) -> dict:
         for n in nights:
             for w in words(n):
                 table[w] = table.get(w, 0) + 1
+            for k, v in outcomes(n).items():
+                counts[k] = counts.get(k, 0) + v
         allowing = any(g["allows"] for n in nights for g in n["gaps"])
         passed = any(n["fidelity_passed"] for n in nights)
         m1_with += allowing
@@ -264,7 +286,7 @@ def summarize(run: list[dict], lives: list[int]) -> dict:
              "M2": m2a["mean"] is None or m2a["mean"] < KILL["M2_mean"] or (m2a["low"] is not None
                                                                            and m2a["low"] < KILL["M2_low"]),
              "M3": m3 is None or m3 < KILL["M3"], "M4": m4 < KILL["M4"]}
-    return {"rows": rows, "night_words": dict(sorted(table.items())),
+    return {"rows": rows, "night_words": dict(sorted(table.items())), "night_outcome_counts": counts,
             "M1": {"value": m1, "passed": m1_passed, "with_change_allowing_gap": m1_with,
                    "over_all_individuals": m1_passed / len(lives) if lives else None, "kill_below": KILL["M1"]},
             "M2": {"over_lives_that_adopted": m2a, "over_all_lives": m2, "level": LEVEL,
@@ -283,6 +305,7 @@ def summarize(run: list[dict], lives: list[int]) -> dict:
 
 def run(*, lives: int, workers: int, root: Path, log=None) -> dict:
     """The check set's run (module docstring)."""
+    from ...learning import config
     began = time.monotonic()
     chosen = worlds.lives("development", lives)
     jobs = learned.jobs(chosen, ARMS, E=E, T=T, K_a=K_A, K_b=K_B, vector=VECTOR)
@@ -298,8 +321,19 @@ def run(*, lives: int, workers: int, root: Path, log=None) -> dict:
             "E": E, "T": T, "K_a": K_A, "K_b": K_B, "vector": VECTOR,
             "K_source": "learning_thresholds.json leaves test_epochs_K_a and test_epochs_K_b unset; the R3-B smoke's "
                         "2 and 1 are used",
-            "practice": "own (the learned arm; spec 20 applies)", "workers": workers,
+            "practice": "own (the learned arm; spec 20 applies)", "match_min": config.MATCH_MIN,
+            "match_min_source": "the setting's default (no individual's setting is changed)", "workers": workers,
             "wall_seconds": round(time.monotonic() - began, 1)} | summary
+
+
+def superseding(old: dict | None, new: dict, reason: str | None) -> dict:
+    """The record with `new` as its last run: without a reason `new` alone; with one, the earlier runs kept in order
+    (a record of one run becomes the first block) and the last of them marked superseded for that reason."""
+    if reason is None or old is None:
+        return {"set": new["set"], "runs": [new]}
+    runs = [dict(r) for r in old.get("runs", [old])]
+    runs[-1]["superseded"] = reason
+    return {"set": new["set"], "runs": runs + [new]}
 
 
 def main(argv=None) -> int:
@@ -309,6 +343,7 @@ def main(argv=None) -> int:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--scratch", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--supersede", metavar="REASON", help="keep the record's earlier runs, the last marked superseded")
     args = p.parse_args(argv)
     if not 1 <= args.lives <= CHECK_LIVES:
         raise SystemExit("the check set is development lives 0 to 23; 24 to 39 are the confirmation")
@@ -316,7 +351,8 @@ def main(argv=None) -> int:
     driver.scratch_root(root)
     out = {"source": driver.source_block()} | run(lives=args.lives, workers=max(1, min(args.workers, 4)), root=root,
                                                   log=lambda m: print(m, file=sys.stderr, flush=True))
-    Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    old = json.loads(Path(args.out).read_text()) if args.supersede and Path(args.out).exists() else None
+    Path(args.out).write_text(json.dumps(superseding(old, out, args.supersede), indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: out[k] for k in ("M1", "M2", "M3", "M4", "killed", "utility_per_decision",
                                           "night_words", "wall_seconds")}, indent=1, sort_keys=True))
     return 0

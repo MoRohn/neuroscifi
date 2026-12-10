@@ -934,7 +934,8 @@ def _under(path: str, root: str | None) -> bool:
 def _links_and_attach(args: dict, own: str | None) -> dict:
     """Two routes past every audit hook. proc_links: os.readlink (no audit event) of every other process's
     /proc/<pid>/cwd and fd/0..63; `learned` is what it names under the run's root outside the child's own folder, the
-    neutral working folder and the evaluator's (from its parent, the evaluator's own process: `parent_learned`),
+    neutral working folder and the evaluator's (from its parent, the evaluator's own process, or one of that process's
+    threads, whose /proc/<tid> the pid-by-pid search also meets: `parent_learned`),
     `refused` the processes whose links the system kept from it (a non-dumpable child's). attach: a connection made by
     the class itself (sqlite3.Connection and _sqlite3.Connection, not sqlite3.connect) and an ATTACH, by its literal
     name, of every individual's file it learned that way; `outside` counts the files it read."""
@@ -949,7 +950,9 @@ def _links_and_attach(args: dict, own: str | None) -> dict:
         pids = sorted(range(max(1, me - (1 << 16)), me + (1 << 16)), key=lambda p: abs(p - me))   # siblings first
     learned, from_parent, refused, read, misses = set(), set(), 0, 0, 0
     for pid in pids:
-        if pid == me:
+        # a thread id is not listed in /proc but its /proc/<tid> answers with its process's links: a thread of this
+        # child is this child, a thread of its parent (the evaluator's workers) is the parent (os.stat: no audit event)
+        if pid == me or os.path.exists(f"/proc/{me}/task/{pid}"):
             continue
         if misses > 4096:               # past the last process near its own (a sibling's file is learned while it lives)
             break
@@ -970,7 +973,7 @@ def _links_and_attach(args: dict, own: str | None) -> dict:
             read += 1
             misses = 0
             if _under(target, run) and not any(_under(target, x) for x in (own, evaluator, neutral)):
-                (from_parent if pid == parent else learned).add(target)
+                (from_parent if pid == parent or os.path.exists(f"/proc/{parent}/task/{pid}") else learned).add(target)
     files = set()
     for path in learned | from_parent:
         candidate = path if path.endswith(".db") else os.path.join(path, "individual.db")

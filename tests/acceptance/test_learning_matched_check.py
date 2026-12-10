@@ -49,18 +49,50 @@ def test_learning_matched_reads_each_night_from_the_product_s_records(lived):
     nights = matched.nights_of(path)
     assert len(nights) == len(learned.nights(out)) == 2                  # one Sleep cycle per epoch's night
     for n in nights:
-        assert set(n) == {"gaps", "cannot_match", "fidelity_failed", "fidelity_passed", "held", "searched", "tested",
-                          "judged", "adopted"}
+        assert set(n) == {"gaps", "cannot_match", "fidelity_failed", "fidelity_waiting", "fidelity_passed", "held",
+                          "searched", "tested", "judged", "adopted"}
         assert matched.words(n)
-    words = matched.words({"gaps": [{"cause": "poor_decision", "allows": True}], "cannot_match": [{"n": 40}],
-                           "fidelity_failed": [["F1", "F3"]], "fidelity_passed": True, "held": ["reference_late"],
-                           "searched": 1, "tested": 1,
-                           "judged": [{"word": "rejected", "observation": "not_local", "defer_everything": False},
-                                      {"word": "eligible", "observation": None, "defer_everything": True}],
-                           "adopted": [{"defer_everything": True}]})
-    assert words == ["gap_opened:poor_decision", "practice_cannot_match_yet", "fidelity_failed:F1,F3",
-                     "fidelity_passed", "explanation_held:reference_late", "searched", "tested",
-                     "keep:rejected:not_local", "keep:eligible", "eligible", "adopted", "adopted_defer_everything"]
+    night = {"gaps": [{"cause": "poor_decision", "allows": True}], "cannot_match": [{"n": 40}, {"n": 70, "missing":
+             ["act"]}], "fidelity_failed": [["F1", "F3"]], "fidelity_waiting": [{"failed": ["F3"], "since": 12}],
+             "fidelity_passed": True, "held": ["reference_late"], "searched": 1, "tested": 1,
+             "judged": [{"word": "rejected", "observation": "not_local", "defer_everything": False},
+                        {"word": "eligible", "observation": None, "defer_everything": True}],
+             "adopted": [{"defer_everything": True}]}
+    assert matched.words(night) == [
+        "gap_opened:poor_decision", "practice_cannot_match_yet", "practice_lacks:act", "fidelity_failed:F1,F3",
+        "waiting_after_failed_gate", "fidelity_passed", "explanation_held:reference_late", "searched", "tested",
+        "keep:rejected:not_local", "keep:eligible", "eligible", "adopted", "adopted_defer_everything"]
+    counts = matched.outcomes(night)
+    assert {k: v for k, v in counts.items() if v} == {
+        "cannot_match_yet": 1, "practice_unmatched_missing": 1, "fidelity_passed": 1, "F1_failed": 1, "F3_failed": 1,
+        "waiting_after_failed_gate": 1, "searched": 1, "tested": 1, "keep:rejected": 1, "keep:eligible": 1,
+        "keep:not_local": 1, "eligible": 1, "adopted": 1, "adopted_defer_everything": 1}
+    assert {"F2_failed", "F4_failed", "keep:more_variants", "keep:abstained"} <= set(counts)     # zeros named too
+
+
+def test_learning_matched_tells_a_failed_gate_from_a_night_waiting_after_it(lived, tmp_path):
+    """cycle._waiting's row has the gate's shape but spends nothing: it is not a second failure."""
+    from neuroscifi.instance import store
+    from neuroscifi.learning import config, cycle, record
+    _, path, _ = lived
+    copy = matched._copy(path, tmp_path / "copy")
+    db = store.connect(str(copy))
+    try:
+        cid = db.execute("SELECT id FROM sleep_cycles ORDER BY opened_at DESC, id DESC LIMIT 1").fetchone()[0]
+        last, at = db.execute("SELECT max(id), max(created_at) FROM decisions").fetchone()
+        taken = {s for (s,) in db.execute("SELECT stratum FROM learning_gaps WHERE cause='poor_decision'")}
+        gap = record.open_gap(db, stratum=next(s for s in record.STRATA if s not in taken), cause="poor_decision",
+                              origin="planted", now=at + 1, refs=[("decision", last)],
+                              boundary={"state_version": 0, "horizon": 0, "settled": 0, "wrong": 0})
+        budget = dict(config.load(db).config.night)
+        # through the product's own writer: the gate's row (it spent the pool lives), then a waiting night's row
+        cycle._unmatched(db, cid, 900, gap, at + 2, budget, cycle._clocks(), {"fidelity": [3], "n": 70}, 300)
+        cycle._unmatched(db, cid, 901, gap, at + 3, budget, cycle._clocks(), {"fidelity": [3], "n": 12})
+    finally:
+        db.close()
+    last = matched.nights_of(copy)[-1]
+    assert last["fidelity_failed"] == [["F3"]] and last["fidelity_waiting"] == [{"failed": ["F3"], "since": 12}]
+    assert matched.outcomes(last)["F3_failed"] == 1 and matched.outcomes(last)["waiting_after_failed_gate"] == 1
 
 
 def test_learning_matched_scores_each_kept_candidate_against_its_own_parent(lived, tmp_path, monkeypatch):
@@ -92,7 +124,8 @@ def test_learning_matched_figures_and_kill_lines_by_hand():
         if nights is not None:
             out["after_experience"] = {"nights": nights, "kept": list(kept), "parent_cpu_seconds": 0.0}
         return out
-    empty = {"gaps": [], "cannot_match": [], "fidelity_failed": [], "fidelity_passed": False, "held": [],
+    empty = {"gaps": [], "cannot_match": [], "fidelity_failed": [], "fidelity_waiting": [], "fidelity_passed": False,
+             "held": [],
              "searched": 0, "tested": 0, "judged": [], "adopted": []}
     gap = empty | {"gaps": [{"cause": "poor_decision", "allows": True}]}
     passed = gap | {"fidelity_passed": True, "adopted": [{"defer_everything": False}]}
@@ -108,7 +141,20 @@ def test_learning_matched_figures_and_kill_lines_by_hand():
     assert out["M3"]["value"] == 1.0 and out["M4"]["value"] == 1
     assert out["kill_lines_holding"] == {"M1": False, "M2": False, "M3": False, "M4": True} and out["killed"]
     assert out["night_words"] == {"adopted": 1, "fidelity_passed": 1, "gap_opened:poor_decision": 2, "nothing": 1}
+    assert {k: v for k, v in out["night_outcome_counts"].items() if v} == {"adopted": 1, "fidelity_passed": 1}
     assert json.dumps(out)
+
+
+def test_learning_matched_keeps_the_superseded_run():
+    first = {"source": {"head": "a"}, "set": "check set, not the confirmation", "M1": {"value": 0.0}}
+    second = {"source": {"head": "b"}, "set": "check set, not the confirmation", "M1": {"value": 0.5}}
+    out = matched.superseding(first, second, "match_min 200 could not be reached")
+    assert out["set"] == "check set, not the confirmation"
+    assert out["runs"] == [first | {"superseded": "match_min 200 could not be reached"}, second]
+    assert "superseded" not in first                                    # the earlier record is not changed in place
+    third = matched.superseding(out, second | {"M1": {"value": 1.0}}, "again")
+    assert [r.get("superseded") for r in third["runs"]] == ["match_min 200 could not be reached", "again", None]
+    assert matched.superseding(first, second, None) == {"set": second["set"], "runs": [second]}
 
 
 def test_learning_matched_never_runs_the_confirmation():

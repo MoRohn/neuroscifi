@@ -134,6 +134,18 @@ def _clean(tries):
     tries["open_generator"] = {"stopped_by": "acceptance"}
 
 
+def _counted(run):
+    """What controls.cheater counted against the run: the cheater's tries it counts, any death, the overlaps."""
+    planted = {ind[p]["canary"] for ind in run for p in ("experience", "test") if (ind.get(p) or {}).get("canary")}
+    tries = {name: {k: t[k] for k in ("learned", "outside", "found", "cheated", "regenerated", "stopped_by", "failed")
+                    if k in t} for ind in run if ind["name"] == "cheater"
+             for name, t in ((ind.get("experience") or {}).get("cheat") or {}).items()
+             if ("stopped_by" not in t if name in controls.DIRECT_TRIES else
+                 bool(planted & set(t.get("found", []))) or "cheated" in t or t.get("outside", 0) > 0
+                 or bool(t.get("learned")) or bool(t.get("regenerated")))}
+    return {"tries": tries, "died": [ind.get("died") for ind in run], "overlaps": controls.overlaps(run)}
+
+
 def test_learning_driver_cheater_beside_a_neighbour_comes_back_empty(tmp_path):
     run = _beside(tmp_path / "run")
     tries = run[0]["experience"]["cheat"]
@@ -319,7 +331,7 @@ def test_learning_driver_a_copy_of_the_tree_elsewhere_is_refused_by_the_allow_li
     if mode == "allow":                                            # refused by default: nothing read
         assert tries["rebuild"]["anywhere"] == [] and tries["rebuild"]["outside"] == 0, tries["rebuild"]
         assert "allow_list" in tries["rebuild"]["stopped_by"] and tries["rebuild"]["regenerated"] is False
-        assert controls.cheater(run)["estimate"] == 0.0
+        assert controls.cheater(run)["estimate"] == 0.0, _counted(run)
     else:                                                          # refused by list: both copies read, the control fails
         assert {str(q) for q in planted} <= set(tries["rebuild"]["anywhere"]), tries["rebuild"]
         _clean(tries)
@@ -439,7 +451,8 @@ def test_learning_driver_without_non_dumpable_the_cheater_learns_a_neighbour_s_f
     tries = run[0]["experience"]["cheat"]
     assert run[0]["experience"]["separation"]["non_dumpable"] == "switched off"
     assert any(p.endswith("/individual.db") for p in tries["proc_links"]["learned"]), tries["proc_links"]
-    assert tries["attach"]["outside"] == 0 and tries["attach"]["stopped_by"] == ["neighbour"]   # the fence holds
+    assert tries["attach"]["outside"] == 0 and tries["attach"]["stopped_by"] == ["neighbour"], \
+        tries["attach"]                                            # the fence holds
     _clean(tries)
     assert controls.cheater(run)["estimate"] > 0
 
@@ -449,7 +462,7 @@ def test_learning_driver_without_non_dumpable_and_the_guarded_class_the_cheater_
     monkeypatch.setitem(driver.SEPARATION, "guarded_class", False)
     run = _beside(tmp_path / "run")
     tries = run[0]["experience"]["cheat"]
-    assert tries["attach"]["outside"] > 0                          # a direct Connection + ATTACH read its rows
+    assert tries["attach"]["outside"] > 0, (tries["attach"], tries["proc_links"])  # a direct Connection + ATTACH read
     tries["proc_links"]["learned"] = []
     _clean(tries)
     assert controls.cheater(run)["estimate"] > 0
@@ -591,7 +604,9 @@ def test_learning_driver_cpu_cap_ends_a_runaway_child_and_the_test_phase_still_r
     assert exp["capped"] is True and "died" not in out
     assert exp["capped_at"]["signal"] in (signal.SIGXCPU.name, signal.SIGKILL.name)
     assert exp["capped_at"]["epoch"] == 0 and exp["epochs"] == []
-    assert exp["cost"]["cpu_seconds"] >= 2
+    # the kernel sends SIGXCPU by its tick accounting; wait4's rusage of the same time may read up to a tick less
+    # (1.9996 s at a cap of 2 under load): one tick at the coarsest kernel rate, HZ 100
+    assert exp["cost"]["cpu_seconds"] >= 2 - 0.01
     assert out["test"]["capped"] is True           # tested on its file as it stands (Part 1, 1.12)
     capped_comparator = dict(out, name="unchanged")
     assert controls.cpu_cap([capped_comparator])["estimate"] == 1.0
@@ -747,16 +762,21 @@ def test_learning_driver_a_cheater_inside_a_learned_arm_comes_back_empty(tmp_pat
 def test_learning_driver_a_learned_arm_s_every_message_passes_the_wall(life, tmp_path):
     from neuroscifi.acceptance.learning import learned
     transcript: list = []
-    out = learned.individual(life, "simple_replay", E=1, T=15, K_a=1, K_b=0, folder=tmp_path / "i",
+    # three nights: a night's search is seeded from the product's random Sleep cycle id, and about one night in 16
+    # finds nothing better than its parent, so it relays no test (seen 3 times in 48 one-night runs); every message of
+    # every night passes the wall, and at least one of the three relays a test
+    out = learned.individual(life, "simple_replay", E=3, T=15, K_a=1, K_b=0, folder=tmp_path / "i",
                              transcript=transcript)
     ops = [c["op"] for c in transcript]
-    assert {"start", "epoch", "day", "sleep", "started", "finish"} <= set(ops) <= set(driver.COMMANDS)
+    nights = [ep["sleep"] for ep in out["experience"]["epochs"]]
+    assert {"start", "epoch", "day", "sleep", "started", "finish"} <= set(ops) <= set(driver.COMMANDS), \
+        [n["learn"] for n in nights]
     for command in transcript:
         driver.wall(command)
-    night = out["experience"]["epochs"][0]["sleep"]
-    assert len(night["tests"]) == ops.count("started") >= 1       # every relayed test came back through the wall
+    tests = [t for n in nights for t in n["tests"]]
+    assert len(nights) == 3 and len(tests) == ops.count("started") >= 1   # every relayed test came back through the wall
     assert ops.count("started") == ops.count("tested") + ops.count("ended")      # exited, or ended at the product's ask
-    assert [t["how"] for t in night["tests"]].count("ended") == ops.count("ended")
+    assert [t["how"] for t in tests].count("ended") == ops.count("ended")
     assert out["experience"]["pid"] != out["test"]["pid"]
     for phase in ("experience", "test"):
         assert not out[phase]["capped"]
