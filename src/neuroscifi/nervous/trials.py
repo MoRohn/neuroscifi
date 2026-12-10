@@ -21,12 +21,15 @@ F3). Every trial is a `nervous_trials` row of figures, counted on its skill (ner
   episodes, sandbox variants until the interval rule decides (at most MAX_TRIALS trials in all; `stop()`, asked
   before each sandbox trial, ends it early: the next call goes on from the trials recorded), the regressions; then
   `settle`.
-- The interval rule (`settle`): passes = trials_passed, n = passes + trials_failed, lower = `wilson_lower(passes, n)`
-  (z = 1.96). `eligible` when n >= trial_variants and lower >= promotion_floor and no regression failed; retired
-  (`regression_failed`) on a failed regression; retired (`trial_failed`) once n >= trial_variants and even every
-  remaining trial up to MAX_TRIALS passing could not lift lower to the floor (the lead's ruling for lane N10: a
-  failure does not end the evaluation while the floor is still within reach of MAX_TRIALS; with the defaults, one
-  failure is outweighed by 24 straight passes, n = 25, and the ninth failure retires); otherwise still proposed.
+- The interval rule (`settle`, the lead's ruling R-13): passes = trials_passed, failures = trials_failed, n = passes +
+  failures, lower = `wilson_lower(passes, n)` (z = 1.96). Retired (`regression_failed`) on a failed regression.
+  Retired (`trial_failed`) at the second failed trial (failures > MAX_FAILURES = 1), whatever the counts: testing a
+  skill again and again until its bound reaches the floor inflates false acceptance (under the earlier ruling, which
+  retired only once the floor was out of reach within MAX_TRIALS, the planted over-general skill became eligible at
+  37 of 40, lower 0.8014). Otherwise `eligible` when n >= trial_variants and lower >= promotion_floor; else still
+  proposed (`insufficient`): with one failure the trials go on until lower reaches the floor or MAX_TRIALS are given,
+  and a skill not eligible then stays proposed. With the defaults (floor 0.80, 5 variants, MAX_TRIALS 80):
+  0 failures -> 16 passes of 16 (lower 0.8064); 1 failure -> 24 passes of 25 (lower 0.8046); 2 failures -> retired.
   The figures are written to the skill's `evidence` (numbers only) whatever the decision.
 """
 
@@ -49,6 +52,7 @@ from .levels import cli as cli_level
 
 Z = 1.96
 MAX_TRIALS = 80
+MAX_FAILURES = 1                      # R-13: the second failed trial retires a proposed skill
 SANDBOX_ENVIRONMENTS = ("files",)
 TRIALS_DIR = "trials"
 
@@ -74,16 +78,20 @@ def wilson_upper(passes: int, n: int, z: float = Z) -> float:
 
 
 def reachable(passes: int, n: int, floor: float) -> bool:
-    """Whether the floor can still be reached within MAX_TRIALS trials: every remaining one passing."""
+    """Whether the skill can still become eligible: at most MAX_FAILURES failures (R-13), and the floor within reach
+    of MAX_TRIALS trials with every remaining one passing."""
+    if n - passes > MAX_FAILURES:
+        return False
     return wilson_lower(passes + max(0, MAX_TRIALS - n), max(n, MAX_TRIALS)) >= floor
 
 
 def decided(passes: int, n: int, cfg) -> bool:
-    """Whether the interval rule decides a skill with these counts (no more trial is given)."""
-    if n >= MAX_TRIALS:
+    """Whether no more trial is given a skill with these counts: retired (failures > MAX_FAILURES), eligible,
+    MAX_TRIALS given, or the floor out of reach (the last two leave it proposed)."""
+    if n >= MAX_TRIALS or n - passes > MAX_FAILURES:
         return True
-    return n >= cfg.trial_variants and (wilson_lower(passes, n) >= cfg.promotion_floor
-                                        or not reachable(passes, n, cfg.promotion_floor))
+    return (n >= cfg.trial_variants and wilson_lower(passes, n) >= cfg.promotion_floor) \
+        or not reachable(passes, n, cfg.promotion_floor)
 
 
 def needed(floor: float, variants: int) -> int:
@@ -349,10 +357,10 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
             move = ("retired", "trial_failed", "trivial")
         elif row["regressions_failed"]:
             move = ("retired", "regression_failed", "regression")
+        elif row["trials_failed"] > MAX_FAILURES:
+            move = ("retired", "trial_failed", "below_floor")
         elif n >= cfg.trial_variants and lower >= cfg.promotion_floor:
             move = ("eligible", "trials_passed", "eligible")
-        elif n >= cfg.trial_variants and not reachable(passes, n, cfg.promotion_floor):
-            move = ("retired", "trial_failed", "below_floor")
         else:
             return {"state": "proposed", "word": "insufficient", "evidence": evidence}
         record.move_skill(db, skill_id, "proposed", move[0], move[1], now)
@@ -405,5 +413,5 @@ def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[d
     return out
 
 
-__all__ = ["MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "decided", "evaluate", "evaluate_due", "needed", "reachable",
+__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "decided", "evaluate", "evaluate_due", "needed", "reachable",
            "regression", "replay", "sandbox", "settle", "trivial", "variant", "wilson_lower", "wilson_upper"]
