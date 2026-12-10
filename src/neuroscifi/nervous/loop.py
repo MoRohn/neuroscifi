@@ -374,6 +374,7 @@ class Loop:
         self.levels_used: set = set()
         self.undo: list = []
         self.refusals = 0
+        self.refused_word: str | None = None     # the last refusal's word (the outcome's reason when nothing ran)
         self.recoveries = 0
         self.performed = 0
         self.replans = 0
@@ -706,6 +707,7 @@ class Loop:
     def refused_before(self, word: str, why: str | None = None) -> None:
         """A call refused by the registry's scoped check, or a derived value refused (no operation, so no step row)."""
         self.refusals += 1
+        self.refused_word = word
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word} | ({"why": why} if why else {}))
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
@@ -1028,6 +1030,7 @@ class Loop:
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "out_of_scope", "why": why})
         self.history.append({"i": it.i, "how": how, "target": None, "verdict": "refused", "failed": []})
         self.refusals += 1
+        self.refused_word = "out_of_scope"
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
@@ -1037,6 +1040,7 @@ class Loop:
         self.event("decision", {"phase": "decide", "step": n, "refused": reason})
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
+        self.refused_word = reason
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         if reason in QUESTION_REASONS:
@@ -1067,6 +1071,7 @@ class Loop:
             pending.effect = Effect("not_performed", None, 0)
             self.event("decision", {"phase": "decide", "step": pending.n, "refused": refusal})
             self.refusals += 1
+            self.refused_word = refusal
             if self.refusals >= REFUSALS_IN_A_ROW:
                 self.word = "refused_repeatedly"
             return
@@ -1437,6 +1442,10 @@ class Loop:
             outcome, reason = "verified", None
         elif word == "goal_unknown":
             outcome, reason = "unverified", None
+        elif word == "goal_failed" and self.refused_word in vocab.REFUSALS and not self.performed:
+            # N18: nothing ran because what was tried was refused (a refused path, D1, included): the outcome says so
+            # and keeps the refusal's word as its reason, never a null one
+            outcome, reason = "refused", self.refused_word
         elif word == "goal_failed":
             outcome, reason = "failed", None
         elif word in BUDGET_WORDS:
