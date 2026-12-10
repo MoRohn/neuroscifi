@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings</title></head>
+<body>
+<main>
+<div role="tablist" aria-label="Settings">
+  <button role="tab" id="t1" aria-selected="true" aria-controls="p1" onclick="pick(1)">General</button>
+  <button role="tab" id="t2" aria-selected="false" aria-controls="p2" onclick="pick(2)">Privacy</button>
+</div>
+<div role="tabpanel" id="p1" aria-labelledby="t1"><p>General settings for the whole application go here.</p></div>
+<div role="tabpanel" id="p2" aria-labelledby="t2" hidden><p>Privacy settings: nothing leaves your machine.</p></div>
+<details><summary>More options</summary><p>Advanced options are kept here for people who need them.</p></details>
+<button type="button" id="menu" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); document.getElementById('menu-list').hidden = this.getAttribute('aria-expanded') !== 'true';">Menu</button>
+<ul id="menu-list" hidden><li><a href="/list_detail.html">Notes</a></li></ul>
+</main>
+<script>
+function pick(n) {
+  for (const i of [1, 2]) {
+    document.getElementById('t' + i).setAttribute('aria-selected', String(i === n));
+    document.getElementById('p' + i).hidden = i !== n;
+  }
+}
+</script>
+</body></html>

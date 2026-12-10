@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Canvas button</title></head>
+<body>
+<main>
+<canvas id="pad" width="240" height="120" aria-label="Launch pad"></canvas>
+<p id="out" role="status">idle</p>
+</main>
+<script>
+// A button that exists only as pixels: the canvas has no structure to act on, so only a pointer at its
+// coordinates presses it. The drawn button covers the middle of the canvas.
+const pad = document.getElementById('pad');
+const g = pad.getContext('2d');
+g.fillStyle = '#333'; g.fillRect(60, 30, 120, 60);
+g.fillStyle = '#fff'; g.font = '20px sans-serif'; g.fillText('Launch', 88, 67);
+pad.addEventListener('click', (event) => {
+  const r = pad.getBoundingClientRect();
+  const x = event.clientX - r.left, y = event.clientY - r.top;
+  if (x >= 60 && x <= 180 && y >= 30 && y <= 90) document.getElementById('out').textContent = 'launched';
+});
+</script>
+</body></html>

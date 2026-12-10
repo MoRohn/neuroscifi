@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Live list</title></head>
+<body>
+<main id="app"></main>
+<script>
+// Rebuilds the whole view every 40 ms with fresh nodes (new wrappers, same roles, names and order), as a framework
+// re-render does. The counter in a data attribute changes every time; nothing a percept reads does.
+let tick = 0;
+function render() {
+  tick += 1;
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.dataset.tick = String(tick);
+  wrap.innerHTML = '<h1>Groceries</h1><ul>' + ['Milk', 'Bread', 'Milk'].map(
+    (x) => '<li><span>' + x + '</span> <button type="button">Remove</button></li>').join('') +
+    '</ul><label for="add">New item</label><input id="add"><button type="button">Add</button>';
+  app.appendChild(wrap);
+}
+render();
+setInterval(render, 40);
+</script>
+</body></html>
