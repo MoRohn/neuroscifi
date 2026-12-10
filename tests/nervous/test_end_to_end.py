@@ -179,7 +179,7 @@ def test_files_a_rename_beyond_what_the_grant_allows_is_refused_with_a_question_
     assert (p.ws / "notes.txt").exists()                                  # forgetting never touches the place
 
 
-# ---- files: permanence is never substituted (lane N18, defect 3) ------------------------------------------------------
+# ---- files: permanence is never substituted (lane N18, defect 3) -----------------------------------------------------
 FOR_GOOD = "Delete notes.txt permanently from my workspace"
 REMOVE_PLAN = {"intentions": [{"verb": "organize", "object": "notes.txt", "expect": [],
                                "parameters": {"path": "notes.txt"}}],
