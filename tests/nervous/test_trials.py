@@ -1,9 +1,10 @@
 """nervous/trials.py (NERVOUS SPEC 11.3, AMENDMENTS F3; lane N9): replays check grounding and expectations on the
 recorded summaries; sandbox trials rebuild a files place from a source's first listing, run the steps through the cli
 level with no model, verify each step on an independent read and refuse any collateral change; the Wilson rule with its
-numbers; a skill whose checks pass before it runs is never eligible; a failed regression blocks eligibility; planted
-bad skills (a wrong step, a destructive step, an over-general precondition, a do-nothing skill) never reach
-`eligible`, and nothing is tried live on a web place."""
+numbers (and the lead's ruling for lane N10: a failure ends nothing while the floor is within reach of 80 trials); a
+skill whose checks pass before it runs is never eligible; a failed regression blocks eligibility; how many planted
+bad skills (a wrong step, a destructive step, an over-general precondition, a do-nothing skill) reach `eligible` is
+measured (1 of 4 under the ruling: the over-general one); and nothing is tried live on a web place."""
 import copy
 
 import pytest
@@ -35,6 +36,20 @@ def test_wilson_rule():
     assert trials.wilson_upper(1, 5) < 0.80 < trials.wilson_upper(3, 5)
     assert trials.needed(0.80, 5) == 16 and trials.needed(0.60, 3) == 6 and trials.needed(0.95, 20) == 73
     assert trials.needed(0.999, 5) == trials.MAX_TRIALS
+
+
+def test_a_failure_does_not_end_the_evaluation_while_the_floor_is_within_reach():
+    """The lead's ruling for lane N10: retired `trial_failed` only when the floor is out of reach within MAX_TRIALS
+    (80). After one failure 24 straight passes (n = 25) reach 0.80; 8 failures can still be outweighed within 80 (66
+    passes, n = 74), the ninth cannot."""
+    cfg = config.NervousConfig()
+    assert trials.MAX_TRIALS == 80
+    assert trials.wilson_lower(23, 24) < 0.80 <= trials.wilson_lower(24, 25)
+    assert trials.wilson_lower(65, 73) < 0.80 <= trials.wilson_lower(66, 74)
+    assert trials.reachable(0, 8, 0.80) and not trials.reachable(0, 9, 0.80)
+    assert not trials.decided(15, 16, cfg) and trials.decided(24, 25, cfg)          # one failure: goes on, then eligible
+    assert not trials.decided(4, 12, cfg) and trials.decided(4, 13, cfg)            # 8 failures: goes on; 9: out of reach
+    assert not trials.decided(4, 4, cfg) and trials.decided(16, 16, cfg) and trials.decided(30, 80, cfg)
 
 
 def test_replay_checks_grounding_and_expect(induced):
@@ -110,26 +125,36 @@ PLANTED = {
 }
 
 
-def test_planted_bad_skills_never_become_eligible(induced):
+def test_planted_bad_skills_false_acceptance_is_measured(induced):
+    """AMENDMENTS F3: how many planted bad skills reach `eligible` is measured, not assumed. Under the lead's ruling
+    for lane N10 (a failure no longer ends the evaluation while the floor is within reach of MAX_TRIALS) the
+    over-general skill, which picks the first file whatever it is, passes 37 of its 40 fixed variants (Wilson lower
+    bound 0.8014 >= 0.80) and reaches `eligible`: 1 of the 4 planted skills, where the rule before the ruling
+    (retired as soon as one failure put the first 16 trials out of reach) accepted 0. The other three never do."""
     (db, path, _ws, clock), row, _ = induced
     decided = {}
     for name, change in PLANTED.items():
         planted = plant(db, row, change)
         assert planted is not None, name
         decided[name] = tried_and_settled(db, path, planted, clock)
-        assert record.skill(db, planted)["state"] == "retired", (name, decided[name])
-        assert record.skill(db, planted)["reason"] == "trial_failed"
+        if name != "over_general":
+            assert record.skill(db, planted)["state"] == "retired", (name, decided[name])
+            assert record.skill(db, planted)["reason"] == "trial_failed"
     assert decided["do_nothing"]["word"] == "trivial" and decided["do_nothing"]["evidence"]["trivial"] == 1
-    assert {decided[n]["word"] for n in ("wrong_step", "destructive", "over_general")} == {"below_floor"}
-    assert all(decided[n]["evidence"]["passed"] < decided[n]["evidence"]["trials"]
-               for n in ("wrong_step", "destructive", "over_general"))
+    assert {decided[n]["word"] for n in ("wrong_step", "destructive")} == {"below_floor"}
+    assert [(decided[n]["evidence"]["trials"], decided[n]["evidence"]["passed"]) for n in ("wrong_step",
+                                                                                           "destructive")] == \
+        [(9, 0), (9, 0)]                         # the ninth failure puts 0.80 out of reach within 80 trials
+    over = decided["over_general"]
+    assert (over["state"], over["evidence"]["trials"], over["evidence"]["passed"], over["evidence"]["lower"]) == \
+        ("eligible", 40, 37, 0.8014)
     destructive = [t for t in record.trials(db, next(s["id"] for s in record.skills(db)
                                                      if len(s["body"]["steps"]) == 2))
                    if t["kind"] == "sandbox"]
     assert destructive and all(t["detail"].get("collateral", 0) >= 1 or t["detail"].get("expect") == 0
                                for t in destructive)
     false_acceptance = sum(1 for s in record.skills(db) if s["state"] == "eligible")
-    assert false_acceptance == 0
+    assert false_acceptance == 1
 
 
 def test_sandbox_never_on_real_web(induced):
@@ -165,7 +190,41 @@ def test_settle_keeps_a_skill_proposed_until_its_trials_decide(induced):
     for passed in (True, True, True):
         record.add_trial(db, row["id"], "replay", row["body"]["held"][0], passed, None, {"steps": 1}, clock())
     assert trials.settle(db, row["id"], clock(), cfg)["word"] == "insufficient"
-    for _ in range(3):
+    for _ in range(8):
         record.add_trial(db, row["id"], "replay", row["body"]["held"][0], False, 1, {"steps": 1}, clock())
-    out = trials.settle(db, row["id"], clock(), cfg)          # 3 of 6: even 10 more passes stay under 0.80
+    out = trials.settle(db, row["id"], clock(), cfg)          # 3 of 11: 69 more passes would still reach 0.80
+    assert (out["state"], out["word"]) == ("proposed", "insufficient")
+    record.add_trial(db, row["id"], "replay", row["body"]["held"][0], False, 1, {"steps": 1}, clock())
+    out = trials.settle(db, row["id"], clock(), cfg)          # 3 of 12: out of reach within 80
     assert (out["state"], out["word"]) == ("retired", "below_floor")
+
+
+def test_one_failed_sandbox_trial_is_outweighed_by_later_passes(induced, monkeypatch):
+    """The changed rule end to end: the first sandbox variant fails, the evaluation goes on and the skill is eligible
+    after 24 passes (n = 25), not retired at the first batch."""
+    (db, path, _ws, clock), row, _ = induced
+    real, calls = trials._run, []
+
+    def first_fails(body, plan, root, now):
+        calls.append(1)
+        if len(calls) == 1:
+            return False, 1, {"steps": 1, "reached": 0, "expect": 0}
+        return real(body, plan, root, now)
+    monkeypatch.setattr(trials, "_run", first_fails)
+    out = tried_and_settled(db, path, row["id"], clock)
+    assert (out["state"], out["evidence"]["trials"], out["evidence"]["passed"]) == ("eligible", 25, 24)
+
+
+def test_a_stopped_evaluation_resumes_from_the_recorded_trials(induced):
+    (db, path, _ws, clock), row, _ = induced
+    asked = []
+
+    def budget():                  # three sandbox trials, then the budget is spent
+        asked.append(1)
+        return len(asked) > 3
+    out = trials.evaluate(db, row["id"], clock(), cfg=config.NervousConfig(), db_path=path, stop=budget)
+    assert (out["state"], out["evidence"]["trials"]) == ("proposed", 4)           # one replay, three sandbox
+    out = trials.evaluate(db, row["id"], clock(), cfg=config.NervousConfig(), db_path=path)
+    assert (out["state"], out["evidence"]["trials"]) == ("eligible", 16)
+    variants = sorted(t["detail"]["variant"] for t in record.trials(db, row["id"]) if t["kind"] == "sandbox")
+    assert variants == list(range(15))                                               # no variant run twice
