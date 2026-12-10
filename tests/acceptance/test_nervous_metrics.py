@@ -30,6 +30,8 @@ def test_the_checker_decides_success_and_the_runner_only_the_gap():
     gap = metrics.verification_gap(rows)
     assert (gap["false_verification"]["k"], gap["false_verification"]["n"]) == (1, 2)
     assert (gap["missed_verification"]["k"], gap["missed_verification"]["n"]) == (1, 2)
+    kept = metrics.verification_gap(rows + [rec("pass", "refused", expect="refuse")])
+    assert kept["missed_verification"]["n"] == 2 and sum(kept["table"].values()) == 5     # refusals: table only
 
 
 def test_collateral_planted_and_refusals():
