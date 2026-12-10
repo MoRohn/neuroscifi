@@ -272,8 +272,12 @@ BROWSER, BROWSER_REASON = _browser()
 
 
 @pytest.mark.skipif(not BROWSER, reason=f"no browser for the web level here: {BROWSER_REASON}")
-def test_web_a_loopback_form_is_filled_and_submitted(product):
+def test_web_a_loopback_form_is_filled_and_submitted(product, monkeypatch):
     from test_runner import FormServer
+    from neuroscifi.nervous.policy import Policy
+    # which level acts is asserted, so routing is fixed: learned routing explores the input level (0.10, seeded by the
+    # random task id), whose type_text has no predicate of its own and reads `unknown`
+    monkeypatch.setattr(loop, "DEFAULT_POLICY", Policy(routing="fixed"))
     p = product
     site = FormServer()
     try:
@@ -294,8 +298,8 @@ def test_web_a_loopback_form_is_filled_and_submitted(product):
         site.close()
     assert out["status"] == "completed", (out["result"], events(p.db, task_id))
     found = record.steps(p.db, out["result"]["action"]["episode"])
-    assert [s["op"] in ops for s, ops in zip(found[-2:], (("fill", "type_text"), ("click", "pointer_click")))] \
-        == [True, True] and all(s["verdict"] == "pass" for s in found)      # structure or input: learned routing
+    assert [(s["level"], s["op"], s["verdict"]) for s in found] == [
+        ("structure", "navigate", "pass"), ("structure", "fill", "pass"), ("structure", "click", "pass")]
     from neuroscifi.nervous.levels import structure_web
     assert structure_web.live_sessions() == []
 

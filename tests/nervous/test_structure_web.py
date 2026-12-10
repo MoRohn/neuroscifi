@@ -366,7 +366,7 @@ catch (e) {{ w.textContent = 'socket refused'; }}
         assert texts == ["fetch refused", "xhr refused", "socket refused"]
         assert p.facts["url"] == f"{a.origin}/subs"
         op = provider.ground(intention("Send", "communicate"), "activate", None, None, provider.perceive(env))
-        assert op.args["control"]["form"] is True and op.args["control"]["submit"] is True
+        assert op.args["control"]["in_form"] is True and op.args["control"]["type"] == "submit"
         effect = provider.perform(op, env, stop=lambda: False)
         assert effect.facts.get("blocked", 0) >= 1, effect                  # the form post to the other port
         time.sleep(0.5)
@@ -449,8 +449,8 @@ def test_percept_roles_names_values(servers, context):
         assert by_name(p, "Note", "textbox").value == "Leave at the door"
         assert by_name(p, "Save draft", "button").states == ("disabled",)
         order = by_name(p, "Place order", "button")
-        assert p.facts["controls"][order.h] == {"tag": "button", "form": True, "submit": True, "expanded": False,
-                                                "disclosure": False}
+        assert p.facts["controls"][order.h] == {"tag": "button", "role": "button", "in_form": True,
+                                                "type": "submit"}       # authority's words (N5b, A5)
         form = next(e for e in p.entities if e.role == "form")
         assert order.parent == form.h and by_name(p, "Order a notebook", "heading")
         verbs = {a.h: a for a in p.affordances}
@@ -669,11 +669,11 @@ def test_tabs_disclosure_and_dialog(servers, context):
     try:
         p = open_page(provider, env, f"{a.origin}/tabs.html")
         privacy = by_name(p, "Privacy", "tab")
-        assert p.facts["controls"][privacy.h]["form"] is False
+        assert p.facts["controls"][privacy.h]["in_form"] is False
         more = by_name(p, "More options", "button")
-        assert p.facts["controls"][more.h]["disclosure"] is True
+        assert p.facts["controls"][more.h]["role"] == "summary"
         menu = by_name(p, "Menu", "button")
-        assert p.facts["controls"][menu.h]["expanded"] is True and "expanded" not in menu.states
+        assert p.facts["controls"][menu.h]["aria_expanded"] is True and "expanded" not in menu.states
         for name in ("Privacy", "More options", "Menu"):
             op = provider.ground(intention(name, "select"), "activate", None, None, p)
             provider.perform(op, env, stop=lambda: False)

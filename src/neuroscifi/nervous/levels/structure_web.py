@@ -45,8 +45,9 @@ from content > title > placeholder; at most 200 characters), values, states (ENT
   element; wrappers without a role are not steps. A re-render that keeps role, name and position among same-named
   siblings keeps every handle; boxes never enter the digest.
 - Facts: `url`, `title`, `status` of the last top-level navigation, and `controls`: for each interactive entity what
-  `authority.classify` reads (AMENDMENTS A9): `tag`, `href` (absolute), `form` (inside or owned by a form), `submit`
-  (a submit button), `expanded` (carries aria-expanded), `disclosure` (a `summary`), `type` (an input's type).
+  `authority.classify` reads (AMENDMENTS A9), in its words: `role` (`summary` for a disclosure), `in_form` (inside or
+  owned by a form), `href` (absolute), `type` (an input's type; `submit` for a submit button), `aria_expanded` (only
+  when it carries aria-expanded); and `tag`, which `hows_of` reads.
 - The raw walk (never a secret field's value: Playwright's own aria snapshot reads password values, measured, so it is
   not stored) goes to the sidecar through `sidecar.write` when the context names a task and the sidecar folder.
 
@@ -1012,12 +1013,17 @@ def verbs_of(hows) -> tuple[str, ...]:
 
 
 def _control(record: dict) -> dict:
-    out = {"tag": record["tag"], "form": bool(record["form"]), "submit": bool(record["submit"]),
-           "expanded": bool(record["expanded"]), "disclosure": bool(record["disclosure"])}
+    """An entity's control facts in the words authority reads (A9: `_stays_in_view`, `_submits`)."""
+    out = {"tag": record["tag"], "role": "summary" if record["disclosure"] else record["role"],
+           "in_form": bool(record["form"])}
     if record.get("href"):
         out["href"] = record["href"]
     if record.get("type"):
         out["type"] = record["type"]
+    if record["submit"]:
+        out["type"] = "submit"
+    if record["expanded"]:
+        out["aria_expanded"] = True
     return out
 
 

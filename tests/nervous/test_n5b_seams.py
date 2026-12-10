@@ -541,3 +541,39 @@ def test_the_macos_levels_name_the_missing_pyobjc_packages_and_no_extra():
         assert package in module.NO_EXTRA and "not verified on a Mac" in module.NO_EXTRA
         assert "nervous-mac" not in module.NO_EXTRA and "extra" not in module.NO_EXTRA
         assert "nervous-mac" not in (module.__doc__ or "")
+
+
+# ---- A5's seam: the web level's control facts in the words authority reads (A9) ------------------------------------
+def _page_record(**kw):
+    """One interactive element as structure_web's page walk records it."""
+    out = {"tag": "a", "role": "link", "form": False, "submit": False, "expanded": False, "disclosure": False,
+           "href": None, "type": None}
+    out.update(kw)
+    return out
+
+
+@pytest.mark.parametrize("record_kw, risk", [
+    ({"href": "http://127.0.0.1:8080/item/1"}, "reversible"),                                # a same-grant link
+    ({"href": "http://127.0.0.1:9090/item/1"}, "persistent"),                                # another port
+    ({"tag": "summary", "role": "button", "disclosure": True}, "reversible"),                 # a disclosure
+    ({"tag": "button", "role": "button", "expanded": True}, "reversible"),                   # aria-expanded
+    ({"tag": "button", "role": "button", "form": True, "submit": True}, "persistent"),       # a form's Save
+    ({"tag": "button", "role": "button", "expanded": True, "form": True}, "persistent"),     # owned by a form
+])
+def test_a5_the_web_levels_control_facts_are_read_by_authority(record_kw, risk):
+    """The evaluator's family A run found every structure_web click read as at least `persistent`: its control facts
+    said `form`/`submit`/`expanded`/`disclosure` while authority reads `in_form`/`type`/`aria_expanded`/`role`, so
+    A9's lowering never applied and a link to a record under a `navigate` intention was refused (risk_above_verb)."""
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.levels import Operation, Target, structure_web
+    control = structure_web._control(_page_record(**record_kw))
+    assert {"role", "in_form"} <= set(control) and not {"form", "submit", "expanded", "disclosure"} & set(control)
+    targets = (Target("url", "http://127.0.0.1:8080/"),) + (
+        (Target("url", control["href"]),) if control.get("href") else ())
+    op = Operation("click", "structure", "navigate", "activate", 0, targets, {"control": control}, "none", None)
+    loopback = authority.Grant(id="ng_" + "0" * 32, device="home", environment="web", scope_kind="domain",
+                               scope_value="127.0.0.1:8080", risk_max="persistent", origins=("console",),
+                               network=False, live_session=False, budget={}, detail={"loopback": 1}, created_at=T0,
+                               created_by="owner_cli")
+    env = Environment("web", "web:127.0.0.1:8080", "home", loopback.id, None, {})
+    assert authority.classify(op, env, loopback) == risk
