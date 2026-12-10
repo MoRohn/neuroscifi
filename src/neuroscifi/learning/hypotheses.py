@@ -481,7 +481,8 @@ def run_local_rl(db, gap, sig, seed, costs, *, generic=False, horizon=None, used
 
     envs = _environments(sig, seed, generic, horizon, 2 * ENV_VARIANTS, used=used)
     parent = candidate._parent(db)[1] or candidate.RULES_LIKE
-    out = local_rl.run(envs[:ENV_VARIANTS], envs[ENV_VARIANTS:], parent, LOCAL_RL_BUDGET, costs=costs, seed=seed)
+    out = local_rl.run(envs[:ENV_VARIANTS], envs[ENV_VARIANTS:], parent, LOCAL_RL_BUDGET, costs=costs, seed=seed,
+                       weighed=not generic)
     arms = out["arms"]
     held = [a for a, v in arms.items() if v["kept"] and v["unseen_gain"] >= candidate.KEEP_MIN_GAIN]
     spent = sum(v["decisions"] for v in arms.values()) + out["scoring"]

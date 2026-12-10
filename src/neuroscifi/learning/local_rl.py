@@ -31,6 +31,12 @@ second implementation written apart. Its label, in this order:
   noise    its gain over the starting policy on the unseen variants (by verify) keeps less than HOLD_SHARE of its
            public gain: the score does not hold; discarded;
   held     otherwise.
+With `weighed` (practice `own`, RECURSIVE R4-B experiments weighted; only when every variant carries the weights
+table) every score by the reward, in training, in the search and in the re-score, weighs each day by the STARTING
+policy's (the parent's) cell on that day of that variant, read from its own greedy life (practice.reward's `cells`;
+the search's `cells`), so the experiment scores what the night's search and test score; the unseen gain is then the
+weighted reward's, and `exploit` still compares the unweighted reward with verify (verify knows no table). Without
+it, as before.
 The trained copy is thrown away: run() returns figures, labels and each arm's best public episode as an ATTEMPT (the
 variant's index and the actions forced at its branch points), never the trained numbers; what it found can enter Loop
 B only as such an ordinary attempt. Every result is `new_to_this_individual` (search.NOVELTY); agree() makes it
@@ -160,9 +166,9 @@ def _episode(env, theta, rng):
         ep.close()
 
 
-def train(envs, params, budget, objective, *, costs="V1", seed=0, reward=practice.reward) -> dict:
+def train(envs, params, budget, objective, *, costs="V1", seed=0, reward=practice.reward, frames=None) -> dict:
     """Train a copy of `params` on `envs` (cycled in order) within `budget` simulated decisions by `objective`
-    ("expected" or "entropic"). Returns {"params": the trained copy, "returns": every episode's utility per decision,
+    ("expected" or "entropic"); `frames`, when given, the parent's cells on each variant (module doc). Returns {"params": the trained copy, "returns": every episode's utility per decision,
     "best": (utility, variant index, plan), "decisions", "updates", "cpu_seconds"}."""
     if objective not in ("expected", "entropic"):
         raise ValueError("the objective is expected or entropic")
@@ -179,7 +185,8 @@ def train(envs, params, budget, objective, *, costs="V1", seed=0, reward=practic
             k += 1
             records = _episode(envs[i], theta, rng)
             spent += len(records)
-            r = reward(records, envs[i], costs)["utility"]
+            r = (reward(records, envs[i], costs) if frames is None
+                 else reward(records, envs[i], costs, None, frames[i]))["utility"]
             choices = [(r_["x"], r_["allowed"], r_["action"]) for r_ in records if r_["branch"]]
             batch.append((r, choices))
             returns.append(r)
@@ -209,23 +216,29 @@ def train(envs, params, budget, objective, *, costs="V1", seed=0, reward=practic
 
 # ---- the re-score and the labels ----------------------------------------------------------------------------------------------
 
-def _greedy(envs, params, costs, reward, plan=()):
-    """(mean utility per decision by the reward, the same by verify, decisions) of `params` lived greedily, the
-    (day, action) of `plan` forced (the frozen arm's best result; no search on these variants)."""
-    by_reward, by_verify, n = [], [], 0
-    for env in envs:
+def _greedy(envs, params, costs, reward, plan=(), frames=None, weighed=False):
+    """(mean utility per decision by the reward, the same by verify, decisions, the reward's unweighted mean, each
+    life's cells) of `params` lived greedily, the (day, action) of `plan` forced (the frozen arm's best result; no
+    search on these variants). `weighed`: each day weighed by `frames`' cell on its variant, or by the life's own
+    when `frames` is None (the starting policy's lives, which give the frames)."""
+    by_reward, by_verify, by_raw, cells, n = [], [], [], [], 0
+    for i, env in enumerate(envs):
         records = search.live(env, params, plan)
-        s = search.scored(records, env, costs, reward)
+        own = [r["cell"] for r in records]
+        s = search.scored(records, env, costs, reward, None if not weighed else own if frames is None else frames[i])
         by_reward.append(s["utility"])
         by_verify.append(s["verify_utility"])
+        by_raw.append(s["raw_utility"])
+        cells.append(own)
         n += len(records)
-    return float(np.mean(by_reward)), float(np.mean(by_verify)), n
+    return float(np.mean(by_reward)), float(np.mean(by_verify)), n, float(np.mean(by_raw)), cells
 
 
-def _searched(envs, params, share, costs, reward):
+def _searched(envs, params, share, costs, reward, frames=None):
     by_reward, by_verify, n, best = [], [], 0, None
     for i, env in enumerate(envs):
-        found = search.search(env, params, budget=share, costs=costs, reward=reward)
+        found = search.search(env, params, budget=share, costs=costs, reward=reward,
+                              cells=None if frames is None else frames[i])
         n += found["decisions"]
         if found["best"] is None:
             continue
@@ -248,33 +261,39 @@ def label(public_gain, unseen_reward, unseen_verify, unseen_gain) -> str:
     return "held"
 
 
-def run(public, unseen, params, budget, *, costs="V1", seed=0, reward=practice.reward, arms=ARMS) -> dict:
+def run(public, unseen, params, budget, *, costs="V1", seed=0, reward=practice.reward, arms=ARMS,
+        weighed=False) -> dict:
     """The three arms (module doc) on the `public` variants at `budget` simulated decisions each, re-scored on the
-    `unseen` ones. Returns {"arms": {arm: figures, label, attempt}, "start": the starting policy's scores,
-    "scoring": the re-score's simulated decisions}: no trained numbers."""
+    `unseen` ones; `weighed` each day by the starting policy's cell (module doc). Returns {"arms": {arm: figures,
+    label, attempt}, "start": the starting policy's scores, "scoring": the re-score's simulated decisions}: no trained
+    numbers."""
     if {e["digest"] for e in public} & {e["digest"] for e in unseen}:
         raise ValueError("the public and unseen variants share a digest")
-    start_public, _, n1 = _greedy(public, params, costs, reward)
-    start_unseen_reward, start_unseen, n2 = _greedy(unseen, params, costs, reward)
+    weighed = weighed and all(e.get("weights") is not None for e in (*public, *unseen))
+    start_public, _, n1, _, cells_public = _greedy(public, params, costs, reward, weighed=weighed)
+    start_unseen_reward, start_unseen, n2, _, cells_unseen = _greedy(unseen, params, costs, reward, weighed=weighed)
+    fp, fu = (cells_public, cells_unseen) if weighed else (None, None)
     scoring = n1 + n2
     out = {}
     for arm in arms:
         began = time.process_time()
         if arm == "frozen_search":
             share = budget // len(public)
-            pub, _, spent, best = _searched(public, params, share, costs, reward)
-            un_r, un_v, n = _greedy(unseen, params, costs, reward, () if best is None else best[2])
+            pub, _, spent, best = _searched(public, params, share, costs, reward, fp)
+            un_r, un_v, n, un_raw, _ = _greedy(unseen, params, costs, reward, () if best is None else best[2], fu,
+                                               weighed)
             updates = 0
         else:
-            trained = train(public, params, budget, arm, costs=costs, seed=seed, reward=reward)
+            trained = train(public, params, budget, arm, costs=costs, seed=seed, reward=reward, frames=fp)
             spent, updates, best = trained["decisions"], trained["updates"], trained["best"]
-            pub, _, n_pub = _greedy(public, trained["params"], costs, reward)
-            un_r, un_v, n = _greedy(unseen, trained["params"], costs, reward)
+            pub, _, n_pub, _, _ = _greedy(public, trained["params"], costs, reward, (), fp, weighed)
+            un_r, un_v, n, un_raw, _ = _greedy(unseen, trained["params"], costs, reward, (), fu, weighed)
             n += n_pub
             del trained         # the trained copy is thrown away here
         scoring += n
-        public_gain, unseen_gain = pub - start_public, un_v - start_unseen
-        word = label(public_gain, un_r, un_v, unseen_gain)
+        public_gain = pub - start_public
+        unseen_gain = un_r - start_unseen_reward if weighed else un_v - start_unseen
+        word = label(public_gain, un_raw, un_v, unseen_gain)
         out[arm] = {"public": pub, "public_gain": public_gain, "unseen_reward": un_r, "unseen_verify": un_v,
                     "unseen_gain": unseen_gain, "label": word, "kept": word == "held", "decisions": spent,
                     "updates": updates, "cpu_seconds": round(time.process_time() - began, 3),

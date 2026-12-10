@@ -629,6 +629,65 @@ def test_learning_matched_both_sides_weigh_each_day_by_the_parent_s_cell():
         practice.reward(mine, env, "V1", table, cells[:-1])
 
 
+TABLE = [0.25, 1.0, 0.5, 4.0, 0.75, 1.5, 2.0, 3.0]
+
+
+def test_learning_matched_the_experiments_weigh_each_day_by_the_parent_s_cell():
+    """RECURSIVE R4-B experiments weighted: at practice own the local reinforcement experiment (its three arms: the
+    frozen policy with the search, both trained arms, and every re-score) weighs each day by the STARTING policy's
+    (the parent's) cell on that day of that variant, whatever cell the arm's own life put the day in; the search
+    scores an episode that changes reference requests by the parent's weights day by day."""
+    from neuroscifi.learning import local_rl, search
+
+    envs = practice.variants(SIG | {"weights": TABLE}, range(9000, 9400), 4, horizon=8)[0]
+    assert all(e["weights"] == TABLE for e in envs)
+    parent = candidate.RULES_LIKE
+    frames = {e["digest"]: [r["cell"] for r in search.live(e, parent)] for e in envs}
+    calls = []
+
+    def spy(records, env, costs, weights=None, cells=None):
+        calls.append((env["digest"], [r["cell"] for r in records], cells))
+        return practice.reward(records, env, costs, weights, cells)
+
+    out = local_rl.run(envs[:2], envs[2:], parent, 64, seed=2, reward=spy, weighed=True)
+    weighed = [(d, own, cells) for d, own, cells in calls if cells is not None]
+    assert weighed and {d for d, _, _ in weighed} == set(frames)
+    assert all(cells == frames[d] for d, _, cells in weighed)          # always the parent's cells
+    assert any(own != cells for _, own, cells in weighed)              # also where an arm moved its days elsewhere
+    assert set(out["arms"]) == set(local_rl.ARMS)
+    # the search on one variant: an episode asking for the reference wherever it may, weighed by the parent's cells
+    asks = candidate._biases(1.0, 3.0, 0.0, 0.0)
+    for env in practice.variants(SIG | {"weights": TABLE}, range(9400, 9800), 30, horizon=10)[0]:
+        mine, cells = search.live(env, asks), [r["cell"] for r in search.live(env, parent)]
+        if [r["cell"] for r in mine] != cells:
+            break
+    assert [r["cell"] for r in mine] != cells
+    weights = [1.0 if c is None else TABLE[c] for c in cells]
+    parts = [practice.reward([r], env, "V1")["total"] for r in mine]
+    by_hand = sum(w * u for w, u in zip(weights, parts)) / sum(weights)
+    got = search.scored(mine, env, "V1", cells=cells)
+    assert got["utility"] == pytest.approx(by_hand) and got["agree"]
+    assert got["raw_utility"] == pytest.approx(practice.reward(mine, env, "V1")["total"] / len(mine))
+    found = search.search(env, asks, budget=40, costs="V1", cells=cells)
+    again = search.live(env, asks, [tuple(p) for p in found["best"]["plan"]])
+    assert found["best"]["verified"]
+    assert found["best"]["utility"] == pytest.approx(practice.reward(again, env, "V1", None, cells)["utility"])
+
+
+def test_learning_matched_the_generic_experiments_are_unweighted_as_before():
+    """The generic twin: variants without the weights table are scored as before, weighed or not."""
+    from neuroscifi.learning import local_rl
+
+    envs = practice.variants(SIG, range(9000, 9400), 4, generic=True, horizon=8)[0]
+    assert all(e.get("weights") is None for e in envs)
+
+    def figures(out):
+        return {arm: {k: v for k, v in a.items() if k != "cpu_seconds"} for arm, a in out["arms"].items()}
+    plain = local_rl.run(envs[:2], envs[2:], candidate.RULES_LIKE, 64, seed=2)
+    asked = local_rl.run(envs[:2], envs[2:], candidate.RULES_LIKE, 64, seed=2, weighed=True)
+    assert figures(plain) == figures(asked) and plain["start"] == asked["start"]
+
+
 def test_learning_matched_every_start_carries_a_learned_parent_s_frozen_values(tmp_path):
     """RECURSIVE R4-B review: spec 20.3's "the parent's values stay" for every start at `own`, not only for the
     search's steps; at generic, or from rules-v1, the starts are as written. mapping_carried_too_long, whose shape

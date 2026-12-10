@@ -42,7 +42,10 @@ Both report two numbers apart: the BEST VERIFIED result (the best episode found,
 action sequence and scored by both the reward handed in and learning/verify.py's utility: `verified` only when the
 replay gives the same records' score and verify agrees with it) and the TYPICAL success (the mean return of every
 episode the method lived: rollouts for the search, the samples for best-of-N). Utilities are per decision (the
-episode's total over its days).
+episode's total over its days). With `cells` (practice `own`, RECURSIVE R4-B experiments weighted: the parent's cell
+on each day of this variant) an episode's return is its utility weighted by the environment's table, each day by the
+PARENT's cell (practice.reward's `cells`), times its days, so that every episode is weighed alike; verify's agreement
+is still checked on the unweighted total (verify knows no table). Without it, as before.
 
 Novelty words (spec 6): every result says `new_to_this_individual`; agree() makes it `reproduced` when an independent
 second run (another seed or method) reaches a best verified result within REPRODUCED_WITHIN of the first's. The two
@@ -242,14 +245,23 @@ def verify_input(records, env) -> tuple:
     return days, truth
 
 
-def scored(records, env, costs, reward=practice.reward) -> dict:
-    """The episode's total by `reward` and by verify.utility, and the per-decision utility by `reward`."""
-    total = reward(records, env, costs)["total"]
+def _return(records, env, costs, reward, cells) -> float:
+    """An episode's return (module doc): the reward's total, or with `cells` its weighted utility times its days."""
+    if cells is None:
+        return reward(records, env, costs)["total"]
+    return reward(records, env, costs, None, cells)["utility"] * len(records)
+
+
+def scored(records, env, costs, reward=practice.reward, cells=None) -> dict:
+    """The episode's return (module doc) and its total by verify.utility, each also per decision; `raw_utility` the
+    reward's unweighted total per decision, which `agree` compares with verify's."""
+    raw = reward(records, env, costs)["total"]
+    total = raw if cells is None else _return(records, env, costs, reward, cells)
     days, truth = verify_input(records, env)
     checked = verify.utility(days, truth, practice.costs_of(costs))
     n = len(records) or 1
     return {"total": total, "utility": total / n, "verify": checked, "verify_utility": checked / n,
-            "agree": math.isclose(total, checked, rel_tol=1e-9, abs_tol=1e-9)}
+            "raw_utility": raw / n, "agree": math.isclose(raw, checked, rel_tol=1e-9, abs_tol=1e-9)}
 
 
 def live(env, params, plan=(), *, assist=None) -> list:
@@ -274,14 +286,15 @@ def _prior(scores, allowed) -> dict:
 
 
 class _Search:
-    def __init__(self, env, params, costs, reward, budget, nodes, depth, c):
+    def __init__(self, env, params, costs, reward, budget, nodes, depth, c, cells=None):
         self.env, self.params, self.costs, self.reward = env, policy.check(params), costs, reward
+        self.cells = cells
         self.budget, self.most, self.depth, self.c = budget, nodes, depth, c
         self.archive, self.spent, self.reused, self.transpositions = {}, 0, 0, 0
         self.returns = []           # (total, plan) of every episode lived to its end
 
     def total(self, records) -> float:
-        return self.reward(records, self.env, self.costs)["total"]
+        return _return(records, self.env, self.costs, self.reward, self.cells)
 
     def offer(self, snap, record, plan, path):
         """A state reached before a branch point's decision (`record`, decided by the rollout policy): its key, kept
@@ -367,31 +380,33 @@ class _Search:
 
 
 def search(env, params, *, budget=BUDGET, costs="V1", nodes=NODES, depth=DEPTH, c=PUCT, reward=practice.reward,
-           assist=None) -> dict:
-    """The search with reused states on `env` for `params` (module doc) within `budget` simulated decisions."""
+           assist=None, cells=None) -> dict:
+    """The search with reused states on `env` for `params` (module doc) within `budget` simulated decisions; `cells`
+    the parent's cell on each day (module doc)."""
     started = time.process_time()
-    s = _Search(env, params, costs, reward, budget, nodes, depth, c)
+    s = _Search(env, params, costs, reward, budget, nodes, depth, c, cells)
     if s.spent + env["design"]["horizon"] <= budget:
         s.live(Episode(env, params, assist=assist), (), ())
         s.run()
     for node in s.archive.values():
         node["state"].close()
     return _result(env, params, costs, reward, s.returns, s.spent, started, assist,
-                   {"nodes": len(s.archive), "reused": s.reused, "transpositions": s.transpositions})
+                   {"nodes": len(s.archive), "reused": s.reused, "transpositions": s.transpositions}, cells)
 
 
-def best_of_n(env, params, *, budget=BUDGET, costs="V1", seed=0, reward=practice.reward) -> dict:
-    """Independent episodes from day 0, the policy sampled at temperature 1, as many as `budget` holds."""
+def best_of_n(env, params, *, budget=BUDGET, costs="V1", seed=0, reward=practice.reward, cells=None) -> dict:
+    """Independent episodes from day 0, the policy sampled at temperature 1, as many as `budget` holds; `cells` the
+    parent's cell on each day (module doc)."""
     started = time.process_time()
     cost = env["design"]["horizon"]
     returns, spent, k = [], 0, 0
     while spent + cost <= budget:
         rng = np.random.default_rng([int(seed), k])
         lived = practice.run(env, params, sample=True, rng=rng)
-        returns.append((reward(lived["records"], env, costs)["total"], ("sample", int(seed), k)))
+        returns.append((_return(lived["records"], env, costs, reward, cells), ("sample", int(seed), k)))
         spent += lived["counters"]["decisions"]
         k += 1
-    return _result(env, params, costs, reward, returns, spent, started, None, {"episodes": k})
+    return _result(env, params, costs, reward, returns, spent, started, None, {"episodes": k}, cells)
 
 
 def _replay(env, params, plan, assist):
@@ -400,13 +415,13 @@ def _replay(env, params, plan, assist):
     return live(env, params, plan, assist=assist)
 
 
-def _result(env, params, costs, reward, returns, spent, started, assist, extra) -> dict:
+def _result(env, params, costs, reward, returns, spent, started, assist, extra, cells=None) -> dict:
     T = env["design"]["horizon"]
     if not returns:
         return {"best": None, "typical": None, "episodes": 0, "decisions": spent, "updates": 0,
                 "cpu_seconds": round(time.process_time() - started, 3), "novelty": NOVELTY[0]} | extra
     total, plan = max(returns, key=lambda r: r[0])
-    again = scored(_replay(env, params, plan, assist), env, costs, reward)
+    again = scored(_replay(env, params, plan, assist), env, costs, reward, cells)
     best = {"utility": total / T, "total": total, "plan": [list(p) for p in plan] if plan and plan[0] != "sample"
             else list(plan), "verify_utility": again["verify_utility"],
             "verified": math.isclose(again["total"], total, rel_tol=1e-9, abs_tol=1e-9) and again["agree"]}
