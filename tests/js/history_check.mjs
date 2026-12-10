@@ -19,7 +19,7 @@ const item = (over, opts = {}) => H.historyItem(task(over), { time, kind, ...opt
 
 // every status: its word, and the tone of the small mark (warn only for Partial and Failed)
 const WORDS = { queued: ['Queued', 'neutral'], discovering: ['Discovering', 'info'], reading: ['Reading', 'info'],
-  evaluating: ['Evaluating', 'info'], synthesizing: ['Synthesizing', 'info'], completed: ['Completed', 'ok'],
+  evaluating: ['Evaluating', 'info'], synthesizing: ['Synthesizing', 'info'], acting: ['Acting', 'info'], completed: ['Completed', 'ok'],
   partial: ['Partial', 'warn'], failed: ['Failed', 'warn'], cancelled: ['Cancelled', 'neutral'] };
 eq(Object.keys(WORDS).sort(), Object.keys(H.TASK_LABELS).sort(), 'every status the server has is walked');
 for (const [status, [word, tone]] of Object.entries(WORDS)) {

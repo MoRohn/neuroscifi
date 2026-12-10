@@ -118,7 +118,7 @@ def test_with_learning_off_the_rules_decide_as_on_main_bit_for_bit(tmp_path, rul
     for now, then in zip(got, expected):
         assert now["decided"] == then["decided"]
         assert set(now["tables"]) - set(then["tables"]) == {n for n in now["tables"] if n.startswith("learning_")} \
-            | set(schema.NERVOUS_W1_TABLES)                              # and migration 29's, empty below
+            | set(schema.NERVOUS_TABLES)                                 # and migrations 29's, 30's, empty below
         for name, rows in then["tables"].items():
             if name == "meta":
                 assert _meta(r[:2] for r in now["tables"][name]) == _meta(r[:2] for r in rows)

@@ -25,11 +25,18 @@ RETRIEVAL_MODES = ("live", "cache", "api", "feed", "rendered")   # 'cache' = ser
 DOC_KINDS = ("page", "pdf", "api", "feed", "text", "json")
 FRESHNESS_CLASSES = ("breaking", "volatile", "release", "scientific", "stable")
 CLAIM_KINDS = ("finding", "interpretation", "statement", "metadata")
-TASK_STATES = ("queued", "discovering", "reading", "evaluating", "synthesizing", "completed", "partial",
+# What web_tasks.mode holds (its CHECK): the research modes and `act`, an action task (NERVOUS SPEC 10.1). MODES stays
+# the research modes, so research budgets, the console's mode lists and kind choice's kinds do not change.
+TASK_MODES = MODES + ("act",)
+TASK_STATES = ("queued", "discovering", "reading", "evaluating", "synthesizing", "acting", "completed", "partial",
                "failed", "cancelled")
 TERMINAL_STATES = ("completed", "partial", "failed", "cancelled")
 # UI stage names (Discovering -> Reading -> Evaluating -> Synthesizing -> Completed)
 STAGES = ("discovering", "reading", "evaluating", "synthesizing")
+# The statuses of a task a worker is running: the research stages and `acting`, an action task's (NERVOUS AMENDMENTS
+# E4; every reader of "running" reads this tuple; presence/web/answer-model.mjs, ask-state.mjs and
+# pocket/web/research-ui.mjs hold it in their own words, tests/nervous/test_task_integration.py keeps them equal).
+RUNNING_STATES = STAGES + ("acting",)
 FETCH_ERROR_CODES = ("blocked_policy", "blocked_robots", "dns_failure", "connect_failed", "timeout", "http_error",
                      "too_large", "unsupported_type", "rate_limited", "too_many_redirects", "tls_error",
                      "disabled", "budget_exhausted", "decode_error",

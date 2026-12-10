@@ -119,7 +119,8 @@ def _queue(db) -> dict | None:
         return None
     from .background import ORIGIN_SQL
     rows = db.execute(f"SELECT status, {ORIGIN_SQL}, count(*) FROM web_tasks WHERE status IN ('queued','discovering',"
-                      "'reading','evaluating','synthesizing') AND coalesce(stage,'')!='proposed' GROUP BY 1, 2"
+                      "'reading','evaluating','synthesizing','acting') AND coalesce(stage,'')!='proposed' "
+                      "GROUP BY 1, 2"
                       ).fetchall()
     out = {"owner_queued": 0, "background_queued": 0, "owner_running": 0, "background_running": 0}
     for status, background, n in rows:

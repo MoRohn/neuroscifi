@@ -215,6 +215,14 @@ def test_compose_answer_speaks_checked_model_text_concisely():
     assert "[1, 2]" in r.text and "Verdict: supported" in r.text and len(r.sources) == 2
 
 
+@pytest.mark.parametrize("status, why", [("failed", "did not finish"), ("cancelled", "was cancelled")])
+def test_act_task_is_not_called_research(status, why):
+    """NERVOUS SPEC 10.2: an action task that failed or was cancelled is "the task", a research task "the research"."""
+    act = vbridge.compose_answer({"id": "t", "status": status, "objective": "rename a.txt", "mode": "act"})
+    research = vbridge.compose_answer({"id": "t", "status": status, "objective": "rename a.txt", "mode": "technical"})
+    assert act.text == f"The task on rename a.txt {why}." and research.text == f"The research on rename a.txt {why}."
+
+
 def test_compose_answer_marks_sentences_independent_sources_do_not_support():
     """T4-02: the voice label says such sentences are marked, so the transcript text must mark them (after the
     citations, never spoken); a supported sentence carries no mark, and the label names the model."""

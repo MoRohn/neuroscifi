@@ -36,7 +36,7 @@ def test_fresh_individual_has_the_current_schema_and_every_web_table(db):
 
 
 def test_check_constraints_use_the_types_vocabularies(db):
-    assert _check_values(db, "web_tasks", "mode") == types.MODES
+    assert _check_values(db, "web_tasks", "mode") == types.TASK_MODES          # research modes and act (NERVOUS 10.1)
     assert _check_values(db, "web_tasks", "status") == types.TASK_STATES
     assert _check_values(db, "web_sources", "kind") == types.DOC_KINDS
     assert _check_values(db, "web_sources", "retrieval_mode") == types.RETRIEVAL_MODES

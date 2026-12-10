@@ -49,7 +49,7 @@ import time
 from ..instance import store
 from ..instance.errors import Conflict, LeaseHeld, NotFound, ValidationError, WritesPaused
 from . import state
-from .types import MODES, TERMINAL_STATES
+from .types import MODES, RUNNING_STATES, TERMINAL_STATES
 
 log = logging.getLogger(__name__)
 
@@ -815,6 +815,9 @@ def background(db) -> dict:
     return rpolicy.background_gate(rpolicy.db_file(db))
 
 
+_RUNNING = ",".join(f"'{s}'" for s in RUNNING_STATES)     # fixed words, quoted into claim_next's SQL
+
+
 def claim_next(db, holder, now, *, lease=None):
     """Claim one runnable task: a queued task, else a running task whose lease expired or whose worker process is
     dead (same host: services.holder_alive, so a crash is recovered without waiting for the lease to expire).
@@ -853,14 +856,15 @@ def claim_next(db, holder, now, *, lease=None):
                          "LIMIT 1", (now, aged_before)).fetchone()
         resume = False
         if row is None:
-            row = db.execute("SELECT id, lease_holder FROM web_tasks WHERE status IN ('discovering','reading',"
-                             "'evaluating','synthesizing') AND lease_expires_at IS NOT NULL AND lease_expires_at<?"
+            # the running statuses (types.RUNNING_STATES): the research stages and an action task's `acting`
+            row = db.execute(f"SELECT id, lease_holder FROM web_tasks WHERE status IN ({_RUNNING}) AND "
+                             "lease_expires_at IS NOT NULL AND lease_expires_at<?"
                              f"{held} ORDER BY lease_expires_at LIMIT 1", (now,)).fetchone()
             resume = True
         if row is None:
             row = next((r for r in db.execute(
-                "SELECT id, lease_holder FROM web_tasks WHERE status IN ('queued','discovering','reading',"
-                "'evaluating','synthesizing') AND coalesce(stage,'')!='proposed' AND lease_holder IS NOT NULL "
+                f"SELECT id, lease_holder FROM web_tasks WHERE status IN ('queued',{_RUNNING}) AND "
+                "coalesce(stage,'')!='proposed' AND lease_holder IS NOT NULL "
                 f"AND lease_expires_at>=?{held} ORDER BY lease_expires_at LIMIT 50", (now,)).fetchall()
                 if r[1] != holder and holder_alive(r[1]) is False), None)
             if row is not None:

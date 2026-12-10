@@ -58,3 +58,66 @@ def test_a_restored_copy_holds_no_orphan_reference(tmp_path):
     finally:
         copy.close()
         db.close()
+
+
+# ---- migration 30: an action task's episodes, steps and percept summaries (lane N6, SPEC 4.7, AMENDMENTS E2) --------
+
+def _action_task(db, task_id, episode, digests):
+    """An action task with one episode of two steps naming `digests` (first, middle, last) and their summaries."""
+    from test_nervous_schema_30 import episode_row, percept_row, step_row, task_row
+    first, middle, last = digests
+    with store.write(db):
+        db.execute(*task_row(task_id))
+        for d in dict.fromkeys(digests):
+            if not db.execute("SELECT 1 FROM nervous_percepts WHERE digest=?", (d,)).fetchone():
+                db.execute(*percept_row(d))
+        db.execute(*episode_row(episode, task_id, initial_digest=first))
+        for n, (before, after) in enumerate(((first, middle), (middle, last)), 1):
+            db.execute(*step_row(n, episode, before_digest=before, after_digest=after, grant_id=None,
+                                 decision="refused", refusal="out_of_scope", result="not_performed"))
+        db.execute("INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES('episode', ?, 'task', ?)",
+                   (episode, task_id))
+
+
+def _held(db):
+    return {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+            for t in ("nervous_episodes", "nervous_steps", "nervous_percepts", "nervous_refs")}
+
+
+def test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts(tmp_path):
+    from neuroscifi.instance import governance
+    db, _ = individual(tmp_path)
+    try:
+        b = "2" * 64
+        _action_task(db, TASK, EPISODE, ("1" * 64, b, "3" * 64))
+        _action_task(db, OTHER, "ne_" + "b" * 32, (b, "4" * 64, "5" * 64))      # shares summary b
+        assert _held(db) == {"nervous_episodes": 2, "nervous_steps": 4, "nervous_percepts": 5, "nervous_refs": 2}
+        assert governance.forget_research(db, TASK, T0 + 10)["status"] != "absent"
+        assert _held(db) == {"nervous_episodes": 1, "nervous_steps": 2, "nervous_percepts": 3, "nervous_refs": 1}
+        assert {d for (d,) in db.execute("SELECT digest FROM nervous_percepts")} == {b, "4" * 64, "5" * 64}
+        assert db.execute("SELECT 1 FROM nervous_episodes WHERE task_id=?", (TASK,)).fetchone() is None
+    finally:
+        db.close()
+
+
+def test_a_restored_archive_replays_the_same(tmp_path):
+    from neuroscifi.instance import governance
+    db, where = individual(tmp_path)
+    try:
+        _action_task(db, TASK, EPISODE, ("1" * 64, "2" * 64, "3" * 64))
+        _action_task(db, OTHER, "ne_" + "b" * 32, ("2" * 64, "4" * 64, "5" * 64))
+        row = checkpoints.create(db, where, checkpoints.default_dir(where), T0 + 1)
+        governance.forget_research(db, TASK, T0 + 2)
+        copy_path = tmp_path / "copy.sqlite"
+        checkpoints.restore(db, row["id"], copy_path, T0 + 3)
+        copy = store.connect(copy_path)
+        try:
+            assert _held(copy) == _held(db) == {"nervous_episodes": 1, "nervous_steps": 2, "nervous_percepts": 3,
+                                                "nervous_refs": 1}
+            assert copy.execute("SELECT 1 FROM web_tasks WHERE id=?", (TASK,)).fetchone() is None
+            assert sorted(copy.execute("SELECT digest FROM nervous_percepts")) == \
+                sorted(db.execute("SELECT digest FROM nervous_percepts"))
+        finally:
+            copy.close()
+    finally:
+        db.close()

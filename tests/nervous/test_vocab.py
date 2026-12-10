@@ -24,6 +24,7 @@ DICTS = ("VERB_RISK_FLOOR", "OPERATIONS", "OP_BASE_RISK", "TASK_STATUS_OF", "SCO
          "RISK_WORDS")
 DICTS += ("COMMAND_FAMILY_MEMBERS",)                                     # N2: section 9.3's families
 TRANSITIONS = ("SKILL_TRANSITIONS", "DEVICE_TRANSITIONS", "REQUEST_TRANSITIONS")
+TUPLES += ("CEILING_REASONS",)                                           # N6: ruling R-8
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")

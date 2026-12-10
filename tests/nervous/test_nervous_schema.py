@@ -61,7 +61,7 @@ def test_migrations_are_named_constants():
 
 def test_a_new_individual_holds_the_three_tables_empty(db):
     held = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nervous%'")}
-    assert held == set(schema.NERVOUS_W1_TABLES)
+    assert held == set(schema.NERVOUS_TABLES)                         # (and migration 30's, empty too)
     assert all(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] == 0 for t in held)
     assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
@@ -69,8 +69,9 @@ def test_a_new_individual_holds_the_three_tables_empty(db):
 def test_the_trigger_names_are_the_helpers(db):
     """B2: `{table}_fixed` from schema._lfixed, `{table}_never_replaced` / `_never_renamed` from
     schema._sleep_never_replaced, and the migration's own."""
-    triggers = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE "
-                                         "'nervous%'")}
+    triggers = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name IN "
+                                         "('nervous_grants', 'nervous_usage', 'nervous_refs') AND name NOT LIKE "
+                                         "'%_release_percepts'")}         # (migration 30's: test_nervous_schema_30)
     assert triggers == {"nervous_grants_bounded_json", "nervous_grants_fixed", "nervous_grants_revoked_once",
                         "nervous_grants_never_replaced", "nervous_grants_never_renamed",
                         "nervous_usage_names_a_grant", "nervous_usage_never_decreases",
@@ -119,7 +120,7 @@ def test_28_migrates_and_keeps_every_row(tmp_path, monkeypatch):
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.NERVOUS_W1_TABLES)
+    assert set(after) - set(before) == set(schema.NERVOUS_TABLES)      # (30's too: test_nervous_schema_30)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["pending"]
     store.open_existing(path).close()

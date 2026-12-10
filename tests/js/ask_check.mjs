@@ -321,7 +321,7 @@ const pocketTask = (o = {}) => ({ id: 'a1b2c3', objective: 'Is numpy 2.5.5 recom
   spent: { searches: 0, pages: 0 }, continued_from: null, report: null, ...o });
 // Every status a task row can have (webcortex/types.py TASK_STATES) maps to a real state.
 const TASK_STATES = [...read('src/neuroscifi/webcortex/types.py').match(/^TASK_STATES = \(([^)]*)\)/ms)[1].matchAll(/"(\w+)"/g)].map((x) => x[1]);
-eq(TASK_STATES.length, 9, 'nine task statuses');
+eq(TASK_STATES.length, 10, 'ten task statuses (acting: an action task, NERVOUS 10.1)');
 for (const status of TASK_STATES) {
   ok(A.fromTask(consoleTask({ status })).state !== 'unknown', `console row ${status} has a state`);
   ok(A.fromTask(pocketTask({ status }), { app: 'pocket' }).state !== 'unknown', `Pocket row ${status} has a state`);
@@ -590,7 +590,9 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   // fix round 2 of ASK-B: the waiting question named with how many others wait (L4); no "submit" (part 1, SEND_WORDS)
   'pocket.line.waitingMore', 'pocket.line.refusedHere', 'pocket.line.refusedBySpark',
   // LIVING S1, the thread (owner decision LIVING-ANSWERS 3 and 4): its own words, each listed in the package's report
-  ...Object.keys(A.TEXT.thread).map((k) => `thread.${k}`)];
+  ...Object.keys(A.TEXT.thread).map((k) => `thread.${k}`),
+  // NERVOUS SPEC 10.2: an action task's status and kind, words in the existing label maps (no new element)
+  'console.task.acting', 'pocket.task.acting', 'console.mode.act'];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
@@ -624,7 +626,9 @@ ok(/id="uploadPick">choose files<\/button>/.test(CH) && A.TEXT.both.attach === '
 ok(!inToday('Done. Your research will finish soon.') && !inToday('Working, step 2 of 4 · Almost there'), 'an invented sentence is caught');
 for (const k of Object.keys(A.TEXT.console.kind).filter((x) => !['other', 'none'].includes(x))) eq(TODAY_C.kindList([k]), agentText(A.TEXT.console.kind[k]), `kind ${k} as kindList`);
 eq(TODAY_P.PRIVATE_WORDS, { ...A.TEXT.pocket.kind }, 'Pocket\'s kinds are PRIVATE_WORDS');
-for (const mode of Object.keys(A.TEXT.console.mode).filter((m) => m !== 'none')) eq(TODAY_C.modeLabel(mode), A.TEXT.console.mode[mode], `mode ${mode} as modeLabel`);
+for (const mode of Object.keys(A.TEXT.console.mode).filter((m) => !['none', 'act'].includes(m))) eq(TODAY_C.modeLabel(mode), A.TEXT.console.mode[mode], `mode ${mode} as modeLabel`);
+// NERVOUS SPEC 10.2: `act` is a mode word the baseline has not; it is the console's own MODE_LABELS word today
+ok(read('src/neuroscifi/console/web/console.js').includes(`act: '${A.TEXT.console.mode.act}'`), 'mode act as console.js MODE_LABELS');
 {
   const d = A.disclosure(['email', 'phone']);
   eq([d.title, d.text, d.ok], [CONFIRM[1], cExpr(CONFIRM[2], ['kindList', 'kinds'], [TODAY_C.kindList, ['email', 'phone']]), CONFIRM[3]], 'the confirmation\'s words are today\'s');

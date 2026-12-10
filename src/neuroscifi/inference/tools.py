@@ -137,7 +137,8 @@ def _web_research(args, ctx):
     deduplication all apply; it is only queued (the worker runs it), never run inside the model call."""
     from ..webcortex import orchestrator, state
     state.require_enabled(ctx.db)
-    task = orchestrator.submit(ctx.db, args["objective"], ctx.now, origin=ctx.origin)
+    # a model tool never starts an action (SPEC 10.5 of the action programme), whatever its origin
+    task = orchestrator.submit(ctx.db, args["objective"], ctx.now, origin=ctx.origin, nervous_offer=False)
     return {"id": task["id"], "status": task["status"], "deduplicated": bool(task.get("deduplicated"))}
 
 

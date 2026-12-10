@@ -31,6 +31,17 @@ for (const status of STATUSES) {
     eq(vm.thread.sections[0].title, T.stages, `${who} ${status}: the stages first in the details`);
   }
 }
+// NERVOUS E4 and 10.2: an action task's running status `acting` is running wherever the research stages are (state,
+// cancel, a stopped worker pauses it), with its own word and no step; its thread has no research stages
+for (const [vm, stopped, who] of [[A.fromTask(task({ status: 'acting', mode: 'act' })), A.fromTask(task({ status: 'acting', mode: 'act', worker_alive: false })), 'console'],
+  [A.fromTask(ptask({ status: 'acting', mode: 'act' }), P), A.fromTask(ptask({ status: 'acting', mode: 'act', worker_alive: false }), P), 'Pocket']]) {
+  eq([vm.state, vm.word, vm.step ?? null], ['running', 'Working', null], `${who} acting: running, its own word, no step`);
+  ok(vm.secondary && /cancel/i.test(JSON.stringify(vm.secondary)), `${who} acting: it can be cancelled like a running stage`);
+  eq(stopped.state, 'paused', `${who} acting: a stopped worker pauses it, as a stage`);
+  ok(vm.thread && Object.isFrozen(vm), `${who} acting: a thread`);
+  ok(vm.thread.sections.every((s) => s.title !== T.stages), `${who} acting: no research stages in its thread`);
+}
+eq(A.fromTask(task({ status: 'acting', mode: 'act' })).line, 'Acting', 'console acting: its label in the line');
 for (const vm of [A.fromDraft('q', A.LIMITS.console), A.fromOutbox([], true), A.fromSubmit({ kind: 'refused', kinds: ['email'] }), A.fromSubmit({ kind: 'sending' })]) {
   eq(vm.thread, null, `${vm.from} ${vm.state}: no thread`);
 }

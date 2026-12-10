@@ -41,13 +41,14 @@ OP_BASE_RISK = {"mcp_list": "observe", "http_get": "observe", "read": "observe",
 EPISODE_OUTCOMES = ("verified", "unverified", "failed", "refused", "cancelled", "exhausted")
 EPISODE_ORIGINS = ("task", "exploration", "delegated")
 STEP_DECISIONS = ("allowed", "refused")
-STEP_RESULTS = ("performed", "error", "not_performed")
+STEP_RESULTS = ("performed", "error", "not_performed", "performing")   # AMENDMENTS D3: written before `perform`
 VERDICTS = ("pass", "fail", "unknown")
 CHANNELS = ("independent", "same_channel", "none")
 RECOVERY_RUNGS = ("retry_same", "switch_level", "reperceive", "replan", "give_up")
 GIVE_UP_REASONS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds", "refused_repeatedly",
                    "same_failure_twice", "ladder_exhausted", "no_plan", "no_level", "settings_unreadable",
-                   "halted", "grant_revoked", "environment_lost", "model_unavailable")
+                   "halted", "grant_revoked", "environment_lost", "model_unavailable",
+                   "interrupted_action")                  # AMENDMENTS D3: a crash during a lasting operation
 TASK_STATUS_OF = {"verified": "completed", "unverified": "partial", "failed": "failed", "refused": "failed",
                   "cancelled": "cancelled", "exhausted": "partial"}    # exhausted with no passed goal -> "failed"
 LOOP_PHASES = ("perceive", "understand", "predict", "decide", "act", "observe", "verify", "adapt")
@@ -169,3 +170,7 @@ KEYS = ("Enter", "Tab", "Escape", "Backspace", "Delete", "Space", "ArrowUp", "Ar
         "Control", "Alt", "Shift", "Meta")
 # AMENDMENTS A8: the kinds of an operation's typed targets (what the scope checks read)
 TARGET_KINDS = ("url", "path", "argv", "server", "application", "package")
+# --- N6 ---
+# Ruling R-8: why an episode's objective ceiling is what it is: the objective's cues alone, or a change cue raised to
+# `outward` because the objective names the place of a live remote grant (nervous/intake.py, once, at submission)
+CEILING_REASONS = ("cue", "cue_and_granted_place")

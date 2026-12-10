@@ -46,13 +46,15 @@ INTS = MappingProxyType({"max_steps": (1, 200), "max_seconds": (10, 3600), "max_
                          "max_rounds": (1, 60), "max_replans": (0, 3), "daily_tasks": (0, 500),
                          "capture_days": (1, 30), "capture_bytes": (2**20, 2**31), "episodes_max": (100, 100_000),
                          "skill_k": (3, 10), "trial_variants": (3, 20), "retention_half_life_days": (14, 365),
-                         "night_operations_cap": (0, 200), "night_operations": (0, 200)})
+                         "night_operations_cap": (0, 200), "night_operations": (0, 200),
+                         "max_open_action_questions": (0, 20)})      # AMENDMENTS E3 (lane N6)
 FLOATS = MappingProxyType({"exploration_share": (0.0, 0.30), "promotion_floor": (0.60, 0.95)})
 DEFAULT_REPLAY_WEIGHTS = MappingProxyType({"failure": 0.5, "novelty": 0.3, "recency": 0.2})
 FIELDS = ("version", "halted", "origins", "promotion", "reflexes", "max_steps", "max_seconds", "max_tokens",
           "max_rounds", "max_replans", "daily_tasks", "capture_days", "capture_bytes", "episodes_max",
           "exploration_share", "skill_k", "promotion_floor", "trial_variants", "replay_weights",
-          "retention_half_life_days", "night_operations_cap", "night_operations", "pinned", "mesh_address")
+          "retention_half_life_days", "night_operations_cap", "night_operations", "pinned", "mesh_address",
+          "max_open_action_questions")
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's and Conflict's message; Loaded.problem).
 ERRORS = ("unreadable", "unknown_version", "unknown_field", "missing_field",
@@ -145,6 +147,7 @@ class NervousConfig:
     night_operations: int = 0
     pinned: tuple = ()
     mesh_address: str | None = None
+    max_open_action_questions: int = 3        # open `web:action:` questions at most (AMENDMENTS E3, intake)
     version: int = VERSION
 
     def __post_init__(self):

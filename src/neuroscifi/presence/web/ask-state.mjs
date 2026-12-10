@@ -40,7 +40,7 @@ export const FIELD_MAX = 1000;
 export const TEXT = Object.freeze({
   // the word of each state (§7.2 "Word shown"), for the entity and the chip; not the status line
   word: Object.freeze({
-    empty: '', drafted: 'Draft', submitted: 'Sending', queued: 'Queued', running: 'Working, step {n} of 4',
+    empty: '', drafted: 'Draft', submitted: 'Sending', queued: 'Queued', running: 'Working, step {n} of 4', acting: 'Working',
     awaiting_approval: 'Waiting for you', completed: 'Done', failed: 'Failed', paused: 'Paused',
     offline: 'Offline · waiting to send', cancelled: 'Cancelled', unknown: 'Cannot tell',
     partial: 'Done, partly', waiting: 'Waiting to send', stopped: 'Offline',
@@ -60,13 +60,13 @@ export const TEXT = Object.freeze({
       disclose: 'Send these details to search providers anyway' }),
     // console.js TASK_LABELS and taskLabel
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
-      synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled',
-      proposed: 'Proposed (awaiting your approval)', memory: 'Answered from memory' }),
+      synthesizing: 'Synthesizing', acting: 'Acting', completed: 'Completed', partial: 'Partial', failed: 'Failed',
+      cancelled: 'Cancelled', proposed: 'Proposed (awaiting your approval)', memory: 'Answered from memory' }),
     // console.js MODE_LABELS (modeLabel): the kind the server chose, named in the queued line
     mode: Object.freeze({ auto: 'Choose for me', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
       fact_verification: 'Check a claim', comparative: 'Compare options', scientific: 'Scientific literature',
       technical: 'Technical (packages, releases, advisories)', continuous: 'Continuous investigation',
-      change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap', none: '—' }),
+      change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap', act: 'Action', none: '—' }),
     // console.js PRIVATE_KINDS (kindList)
     kind: Object.freeze({ email: 'an e-mail address', phone: 'a phone number', api_key: 'an API key',
       jwt: 'a login token', iban: 'a bank account number (IBAN)', credit_card: 'a card number',
@@ -113,7 +113,8 @@ export const TEXT = Object.freeze({
       continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now', accept: 'Accept hand-off' }),
     // research-ui.mjs LABEL
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
-      synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' }),
+      synthesizing: 'Synthesizing', acting: 'Acting', completed: 'Completed', partial: 'Partial', failed: 'Failed',
+      cancelled: 'Cancelled' }),
     // research-ui.mjs PRIVATE_WORDS (Pocket's own check, before anything is sent)
     kind: Object.freeze({ api_key: 'an API key', jwt: 'a login token', email: 'an e-mail address',
       mac_address: 'a device (MAC) address', file_path: 'a file path' }),
@@ -203,6 +204,8 @@ export const TEXT = Object.freeze({
 });
 
 const STAGES = ['discovering', 'reading', 'evaluating', 'synthesizing'];
+// webcortex/types.py RUNNING_STATES: the research stages and an action task's one running status (NERVOUS E4)
+const RUNNING = [...STAGES, 'acting'];
 const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
 const WEB_ON_HREF = '#webEnable';
 // console.js errorBlock: a failure text that reads like code stays under technical detail, never in the line
@@ -353,7 +356,8 @@ function threadOf(t, app, vm, options) {
   });
   stages.push(finished ? { state: 'finished', text: fill(T.finished, { label: labels[status] }) }
     : { state: 'todo', text: fill(T.todo, { label: labels.completed }) });
-  sections.push({ title: T.stages, items: [...stages, { state: 'note', text: T.honest }] });
+  // an action task has no research stages (NERVOUS 10.2): the list is left out, never shown as stages not reached
+  if (own(t, 'mode') !== 'act') sections.push({ title: T.stages, items: [...stages, { state: 'note', text: T.honest }] });
   if (searches !== null || pages !== null) {
     // only the counts the task reports: an unknown count is left out, never shown as 0 (fix round 2, minor 5)
     const spent = searches !== null && pages !== null ? fill(T.spent, { searches, pages })
@@ -419,7 +423,7 @@ function taskBase(t, app, workerMissing, workerDown) {
   if (t === null || typeof t !== 'object' || Array.isArray(t)) return unknown('task');
   const status = own(t, 'status');
   const at = STAGES.indexOf(status);
-  if (status !== 'queued' && at < 0 && !TERMINAL.includes(status)) return unknown('task');
+  if (status !== 'queued' && !RUNNING.includes(status) && !TERMINAL.includes(status)) return unknown('task');
   const proposed = own(t, 'proposed') === true;
   const cancelRequested = Boolean(own(t, 'cancel_requested'));
   const finished = TERMINAL.includes(status);
@@ -434,6 +438,10 @@ function taskBase(t, app, workerMissing, workerDown) {
   const base = { from: 'task', line, primary: open, secondary: cancel ?? again };
   if (proposed && !finished) return model('awaiting_approval', { ...base, tone: 'warn' });
   if (status === 'queued') return model('queued', { ...base, tone: workerMissing && !stopping ? 'warn' : 'normal' });
+  if (status === 'acting') {     // an action task has no research stages: no step, its own word
+    if (own(t, 'worker_alive') === false) return model('paused', { ...base, tone: 'warn' });
+    return model('running', { ...base, word: TEXT.word.acting });
+  }
   if (at >= 0) {
     if (own(t, 'worker_alive') === false) return model('paused', { ...base, tone: 'warn' });
     return model('running', { ...base, word: fill(TEXT.word.running, { n: at + 1 }), step: at + 1 });
@@ -451,7 +459,7 @@ function consoleLine(t, status, at, stopping, proposed, workerMissing, workerDow
   if (proposed && !TERMINAL.includes(status)) return TEXT.console.task.proposed;
   if (stopping) return L.stopping;
   if (status === 'queued') return workerMissing ? (workerDown ? L.workerDown : L.noWorker) : label;
-  if (at >= 0) return own(t, 'worker_alive') === false ? L.workerStopped : label;
+  if (RUNNING.includes(status)) return own(t, 'worker_alive') === false ? L.workerStopped : label;
   const error = clean(own(t, 'error'));
   if (status === 'completed') {
     const memory = own(own(own(t, 'result'), 'memory'), 'answered_from_memory') === true;

@@ -31,8 +31,8 @@ const MODEL_STATUSES = new Set(['model', 'rejected', 'degraded', 'not_configured
   'unauthorised', 'error']);
 const VERDICT_LABELS = new Set(['supported', 'disputed', 'contested', 'insufficient']);
 const VERDICT_STATES = new Set(['supported', 'disputed', 'insufficient', 'conflicting', 'temporally_unresolved', 'not_evaluated']);
-const TASK_STATUSES = new Set(['queued', 'discovering', 'reading', 'evaluating', 'synthesizing', 'completed', 'partial',
-  'failed', 'cancelled', 'proposed']);
+const TASK_STATUSES = new Set(['queued', 'discovering', 'reading', 'evaluating', 'synthesizing', 'acting', 'completed',
+  'partial', 'failed', 'cancelled', 'proposed']);
 const TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Control and direction-changing characters become spaces (as console/web/workspace.mjs cleans a label), so a string
 // reads in the order it is written.

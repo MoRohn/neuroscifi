@@ -862,9 +862,10 @@ _BIRTH_META = {"birth", "config", "graph_rule_migration"}
 _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
 # The last migration the upgrade's safety copy is taken before (_checkpoint_before_mcs): schema.MCS_LAST_VERSION 26
 # for MCS, then 27 for Sleep (spec section 4), then 28 for the learning cycle's record (RECURSIVE), then 29 for the
-# nervous system's grants (NERVOUS W1; each nervous migration raises it to its own number, AMENDMENTS B3). A file going
-# from 28 to 29 gets one copy, a file older than that one in all.
-SAFETY_COPY_LAST = 29
+# nervous system's grants (NERVOUS W1; each nervous migration raises it to its own number, AMENDMENTS B3), then 30 for
+# its episodes and the rebuilt web_tasks (NERVOUS W2). A file going from 29 to 30 gets one copy, an older file one in
+# all.
+SAFETY_COPY_LAST = 30
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -924,8 +925,8 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 29 (MCS's to 26, Sleep's 27, the
-    learning record's 28, then the nervous grants') runs on
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 30 (MCS's to 26, Sleep's 27, the
+    learning record's 28, then the nervous grants' 29 and episodes' 30) runs on
     an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at
     22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
@@ -935,7 +936,7 @@ def _checkpoint_before_mcs(db, path):
     saved, no MCS migration is applied and WritesPaused says why in one sentence with both ways forward: fix
     what is wrong (make room, a folder that can be written), or repeat the command with
     NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
-    One copy for a file going from 21 or older to 29, taken at 21. No copy is taken for a file already at 29 or
+    One copy for a file going from 21 or older to 30, taken at 21. No copy is taken for a file already at 30 or
     later, for one that holds only what `nsf init` wrote
     (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
     import fcntl
