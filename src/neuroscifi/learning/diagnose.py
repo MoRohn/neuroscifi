@@ -79,8 +79,9 @@ experiment kind its cause points to, which the night step may replace with its o
 
 The second branch (spec 19.4 to 19.6; RECURSIVE R2-D), after the owner branch and only at `propose`: a label from a
 scope's own later readings (learning/trace.py) is no outcome, so it never feeds the branch above. Each cell of a stratum
-where estimate.evidence_triggered holds (at least `evidence_k` suspect scopes in the cell, the lower end of Newcombe's
-interval of the cell's suspect share less the rest's above `evidence_margin`; learning/config.py) opens or updates its
+where estimate.evidence_triggered holds (counted in decisions, 19.12: at least `evidence_k` suspect decisions in the
+cell, the lower end of Newcombe's interval of the cell's suspect share less the rest's above `evidence_margin`;
+learning/config.py) opens or updates its
 own gap, one per (capability, stratum, cause): the cell IS the cause (EVIDENCE_CAUSES: change_building, few_readings;
 the order above is not run), its next question `search`, its references the cell's suspect traces and their decisions
 (a forget of their camera or partner invalidates it, as for any gap), its figures the cell's and the rest's labelled

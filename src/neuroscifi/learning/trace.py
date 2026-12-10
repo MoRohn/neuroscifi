@@ -102,7 +102,9 @@ beliefs.READING_ERROR; `suspect` when both halves reach LABEL_LINE (0.95: at e =
 `unsuspected` (record.label_scope; labelled_at the settlement's time). Written once, final at once. The label never
 reads or writes an outcome, a judgement or finality, and nothing that reads an outcome reads it: it is not an outcome,
 not a source and not a reward. The mechanism gets none. Each settlement looks only at scopes still unlabelled (a partial
-index), one count each, the values read once when the count is reached.
+index): one read per scope digest with an unlabelled scope finds the scopes whose window is full (_ready_below), and
+their values are read once; a scope of a camera or partner that has not reached its window costs no reading of its
+own.
 
 Reference readings as a second source (learning settle_sources `owner+reference`, default `owner`, which never reads a
 reference reading for an act's settlement). A reference root reads the mechanism through its fixture's polarity, which
@@ -567,7 +569,13 @@ LABEL_DISAGREE = next((d for d in range(LABEL_HALF + 1) if _differs(d, LABEL_HAL
 def later_reading_label(held, values) -> str:
     """The label of an act scope from its own SETTLE_WINDOW later readings (spec 19.2), pure: `held` the relation the
     act held (0 or 1), `values` the corrected readings (0 or 1) in seq order. `suspect` when in each half (readings 1
-    to 6 and 7 to 12) P(the relation differs from `held`) reaches LABEL_LINE, else `unsuspected`."""
+    to 6 and 7 to 12) P(the relation differs from `held`) reaches LABEL_LINE, else `unsuspected`.
+
+    The accepted bias: the readings are the scope's next ones whatever segment they fall in, so a change of the camera
+    or partner after the act (its relation turned) reads as readings against what the act held, and an act that was
+    right at its instant can be labelled `suspect`. Requiring both halves reduces it (a turn after the window's first
+    readings leaves the first half agreeing); the contrast between cells (estimate.evidence_triggered) and the measured null of spec 19.8
+    bound it. A label is for discovery only, never an outcome."""
     values = list(values)
     if held not in (0, 1) or isinstance(held, bool) or len(values) != SETTLE_WINDOW \
             or any(isinstance(v, bool) or v not in (0, 1) for v in values):
@@ -596,28 +604,55 @@ def _later_values(db, epoch, scope, after, preceded) -> list:
     return [int(value) for _, value in sorted(rows)[:SETTLE_WINDOW]]
 
 
+def _ready_below(db, epoch, scope, preceded) -> int | None:
+    """The seq of the SETTLE_WINDOW-th latest learning reading of camera or partner `scope`, of the readings
+    beliefs.learning_since counts (raw or consolidated; `preceded` as in _later_values), or None with fewer. An act's
+    scope has SETTLE_WINDOW such readings after its horizon exactly when its horizon lies below this seq (the
+    readings after a horizon are the latest ones), so one read per scope digest finds every scope ready to label."""
+    prefix, root = scope.split(":", 1)
+    channel = beliefs._CHANNEL[prefix]
+    seqs = [seq for (seq,) in db.execute(
+        f"SELECT seq FROM evidence WHERE epoch=? AND channel=? AND root=? AND {beliefs.learning_sql(db)} "
+        "ORDER BY seq DESC LIMIT ?", (epoch, channel, root, SETTLE_WINDOW))]
+    if beliefs.has_consolidated(db):
+        seqs += [seq for (seq,) in db.execute(
+            f"SELECT c.seq FROM evidence_consolidated c WHERE c.epoch=? AND c.channel=? AND c.root=? AND "
+            f"{beliefs._EARLIEST} ORDER BY c.seq DESC LIMIT ?", (epoch, channel, root, SETTLE_WINDOW + len(preceded)))
+            if seq not in preceded]
+    seqs.sort(reverse=True)
+    return seqs[SETTLE_WINDOW - 1] if len(seqs) >= SETTLE_WINDOW else None
+
+
 def _label(db, epoch, digest, now) -> dict:
     """The third pass (module doc): label every camera or partner act scope of the epoch still unlabelled whose
-    SETTLE_WINDOW readings arrived; returns {label: how many were written now}."""
+    SETTLE_WINDOW readings arrived; returns {label: how many were written now}. Its cost is bounded by the scope
+    digests with an unlabelled scope (one read each, _ready_below) and the scopes it labels (one read of values
+    each): a scope whose camera or partner has not reached its window costs no reading of its own, however many
+    passes run."""
     written = dict.fromkeys(record.LABELS, 0)
-    rows = db.execute("SELECT s.trace_id, s.scope_digest, s.held, t.horizon FROM learning_trace_scopes s JOIN "
-                      "learning_traces t ON t.id = s.trace_id WHERE s.label IS NULL AND s.scope_kind != 'mechanism' "
-                      "AND t.epoch_digest=? AND t.action='act' ORDER BY t.issued_at, t.id, s.scope_digest",
-                      (digest(epoch),)).fetchall()
-    names = _names(db, epoch, digest) if rows else {}
-    preceded = None
-    for trace_id, scope_digest, held, horizon in rows:
+    unlabelled = [d for (d,) in db.execute(
+        "SELECT DISTINCT s.scope_digest FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id "
+        "WHERE s.label IS NULL AND s.scope_kind != 'mechanism' AND t.epoch_digest=? AND t.action='act' "
+        "ORDER BY s.scope_digest", (digest(epoch),))]
+    if not unlabelled:
+        return written
+    names, preceded = _names(db, epoch, digest), set(beliefs._preceded(db, epoch))
+    for scope_digest in unlabelled:
         name = names.get(scope_digest)
-        if name is None or executive._new_events(db, epoch, name, horizon) < SETTLE_WINDOW:
+        below = None if name is None else _ready_below(db, epoch, name, preceded)
+        if below is None:
             continue
-        if preceded is None:
-            preceded = set(beliefs._preceded(db, epoch))
-        values = _later_values(db, epoch, name, horizon, preceded)
-        if len(values) < SETTLE_WINDOW:
-            continue
-        label = later_reading_label(held, values)
-        record.label_scope(db, trace_id, scope_digest, label, now)
-        written[label] += 1
+        for trace_id, held, horizon in db.execute(
+                "SELECT s.trace_id, s.held, t.horizon FROM learning_trace_scopes s JOIN learning_traces t ON "
+                "t.id = s.trace_id WHERE s.scope_digest=? AND s.label IS NULL AND t.epoch_digest=? AND "
+                "t.action='act' AND t.horizon<? ORDER BY t.issued_at, t.id", (scope_digest, digest(epoch), below)
+        ).fetchall():
+            values = _later_values(db, epoch, name, horizon, preceded)
+            if len(values) < SETTLE_WINDOW:
+                continue
+            label = later_reading_label(held, values)
+            record.label_scope(db, trace_id, scope_digest, label, now)
+            written[label] += 1
     return written
 
 

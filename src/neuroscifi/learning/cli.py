@@ -139,8 +139,14 @@ def _cmd_show(db, args, now):
                                              "ORDER BY scope_digest", (args.id,))]
         use = db.execute("SELECT rules_action FROM learning_uses WHERE trace_id=?", (args.id,)).fetchone()
         out["rules_action"] = use[0] if use else out["action"]
-    if what == "gap" and diagnose.evidence_sentence(out["cause"]):
-        out["says"] = diagnose.evidence_sentence(out["cause"])
+    if what == "gap":
+        figures = record.gap_figures(json.dumps(out["next_values"]) if out.get("next_values") is not None else None)
+        if figures is not None:         # the figures of the gap's own branch, by name, in place of the list
+            evidence = diagnose.evidence_sentence(out["cause"]) is not None
+            out["figures"] = {k: v for k, v in figures.items() if (k in estimate.EVIDENCE_FIGURES) == evidence}
+            del out["next_values"]
+        if diagnose.evidence_sentence(out["cause"]):
+            out["says"] = diagnose.evidence_sentence(out["cause"])
     lines = [f"{what} {args.id}"] + [f"  {k}: {json.dumps(v, sort_keys=True)}" for k, v in out.items() if k != "id"]
     return out, lines
 

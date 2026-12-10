@@ -41,13 +41,16 @@ which is rare: a stratum of those scopes may hold too few wrong outcomes for any
 Later readings (spec 19.2 to 19.6; RECURSIVE R2-D). A camera's or a partner's act scope is labelled `suspect` or
 `unsuspected` from its own later readings (learning/trace.py). A label is not an outcome: nothing above reads it (the
 error share, the confident shares, the Brier score and every other reader of an outcome are what they were), and each
-stratum carries it apart as "later_readings": how many of its scopes are labelled, how many suspect and the suspect
-share with its interval, read as LATER_READINGS_READ ("did not fit; not an error count"). The gap rule's second branch,
-evidence_triggered(rows, k, margin), is pure: for each stratum and each cell (CELLS, the decision's own feature vector
-as the trace recorded it, so every scope of one decision lies in the same cell: change_building, gain_share above 0.5;
-few_readings, readings_since at most log1p(6) / log1p(features.READINGS_CAP)), at least k suspect scopes in the cell and
-the lower end of Newcombe's hybrid interval of P(suspect | cell) - P(suspect | the rest of the stratum), from the two
-90 % Wilson intervals of mcs.competence, above the margin. An empty rest opens nothing. k = 0 turns the branch off.
+stratum carries it apart as "later_readings", in DECISIONS (spec 19.12): how many of its decisions are labelled (at
+least one of their scopes of that stratum is), how many suspect (any such scope is) and the suspect share with its
+interval, read as LATER_READINGS_READ ("did not fit; not an error count"). The gap rule's second branch,
+evidence_triggered(rows, k, margin), is pure and counts decisions too, because every scope of one decision lies in the
+decision's cell and scope rows are not independent: for each stratum and each cell (CELLS, the decision's own feature
+vector as the trace recorded it: change_building, gain_share above 0.5; few_readings, readings_since at most
+log1p(6) / log1p(features.READINGS_CAP)), at least k suspect decisions in the cell and the lower end of Newcombe's
+hybrid interval of P(suspect | cell) - P(suspect | the rest of the stratum), over decisions, from the two 90 % Wilson
+intervals of mcs.competence, above the margin. A decision belongs to each stratum it has labelled scopes in and is
+judged there by those scopes alone. An empty rest opens nothing. k = 0 turns the branch off.
 holds() asks the same of the labels written after a moment only.
 
 signature(db, stratum) is the gap signature of spec 15.3, from this individual's own records only: the observed noise
@@ -126,10 +129,12 @@ def labelled(db, stratum=None) -> list:
 
 
 def _later_readings(rows) -> dict:
-    """A stratum's labelled scopes: labelled, suspect and the suspect share (not an error count)."""
-    n = len(rows)
-    suspect = sum(1 for o in rows if o.label == "suspect")
-    out = {"labelled": n, "suspect": suspect, "reads_as": LATER_READINGS_READ}
+    """A stratum's labelled DECISIONS (spec 19.12; decisions()): labelled, suspect and the suspect share (not an error
+    count)."""
+    own = decisions(rows)
+    n = len(own)
+    suspect = sum(1 for scopes in own.values() if _suspect(scopes))
+    out = {"unit": "decisions", "labelled": n, "suspect": suspect, "reads_as": LATER_READINGS_READ}
     return out | {"share": _share(suspect, n) | {"reads_as": LATER_READINGS_READ}} if n else out
 
 
@@ -141,27 +146,44 @@ def newcombe_low(k1, n1, k2, n2) -> float:
     return (p1 - p2) - math.sqrt((p1 - first["interval"][0]) ** 2 + (second["interval"][1] - p2) ** 2)
 
 
+def decisions(rows) -> dict:
+    """Spec 19.12: the decisions of labelled scope rows of ONE stratum, {trace: [Labelled] its labelled scopes of that
+    stratum}, in the order of the acts. A decision is labelled when at least one of its scopes is, and suspect when any
+    of them is suspect; its cell is its own (every scope of a decision carries the decision's features)."""
+    out = {}
+    for o in rows:
+        out.setdefault(o.trace, []).append(o)
+    return out
+
+
+def _suspect(scopes) -> bool:
+    return any(o.label == "suspect" for o in scopes)
+
+
 def evidence_triggered(rows, k, margin) -> list:
-    """The gap rule's second branch (spec 19.4), pure: [(stratum, cause, [Labelled] the cell's suspect scopes,
-    figures {EVIDENCE_FIGURES})] for every stratum (record.STRATA's order) and cell (CELLS' order) with at least k
-    suspect scopes in the cell, a rest of the stratum with a labelled scope, and the lower end of Newcombe's interval
-    of the two suspect shares above `margin`. [] when k is 0."""
+    """The gap rule's second branch (spec 19.4, counted in DECISIONS by 19.12), pure: [(stratum, cause, [Labelled]
+    the suspect scopes of the cell's suspect decisions, figures {EVIDENCE_FIGURES}, counts of decisions)] for every
+    stratum (record.STRATA's order) and cell (CELLS' order) with at least k suspect decisions in the cell, a rest of
+    the stratum with a labelled decision, and the lower end of Newcombe's interval of the two suspect shares of
+    decisions above `margin`. A decision enters each stratum it has labelled scopes in, judged there by its scopes of
+    that stratum alone (a camera scope and a word scope of one act fall in d.camera and d.word). [] when k is 0."""
     if not k:
         return []
     rows = list(rows)
     out = []
     for stratum in record.STRATA:
-        own = [o for o in rows if o.stratum == stratum]
+        own = decisions(o for o in rows if o.stratum == stratum)
         for cause, inside in CELLS.items():
-            cell = [o for o in own if inside(o.features)]
-            rest = [o for o in own if not inside(o.features)]
-            suspects = [o for o in cell if o.label == "suspect"]
+            cell = [scopes for scopes in own.values() if inside(scopes[0].features)]
+            rest = [scopes for scopes in own.values() if not inside(scopes[0].features)]
+            suspects = [scopes for scopes in cell if _suspect(scopes)]
             if len(suspects) < k or not rest:
                 continue
-            rest_suspect = sum(1 for o in rest if o.label == "suspect")
+            rest_suspect = sum(1 for scopes in rest if _suspect(scopes))
             low = newcombe_low(len(suspects), len(cell), rest_suspect, len(rest))
             if low > margin:
-                out.append((stratum, cause, suspects,
+                support = [o for scopes in suspects for o in scopes if o.label == "suspect"]
+                out.append((stratum, cause, support,
                             dict(zip(EVIDENCE_FIGURES, (len(cell), len(suspects), len(rest), rest_suspect, low)))))
     return out
 
@@ -303,7 +325,8 @@ def holds(db, stratum, scope, k, tolerance, after, cause=None) -> bool:
     """Whether the gap rule holds on the outcomes settled after `after` alone: for `scope` None, the stratum's rule
     on its outcomes settled since; for a scope digest, a run of RUN wrong outcomes on that scope among its outcomes
     settled since. For `cause` a cell of CELLS, the second branch on the labels written since (k and `tolerance` then
-    the evidence settings: evidence_k and evidence_margin)."""
+    the evidence settings: evidence_k and evidence_margin), counted in decisions: a decision counts by its scopes
+    labelled since, only."""
     if cause in CELLS:
         found = evidence_triggered([o for o in labelled(db, stratum) if o.labelled_at > after], k, tolerance)
         return any(c == cause for _, c, _, _ in found)

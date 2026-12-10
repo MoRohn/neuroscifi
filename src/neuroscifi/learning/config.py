@@ -33,7 +33,7 @@ act held (0 turns that condition off; the harness measures with and without it).
 from 1 to WRONG_MIN_READINGS_MOST, `mechanism_corroboration` a number from 0 to 1 (RECURSIVE R2-C).
 `evidence_k` and `evidence_margin` (optional the same way, defaults EVIDENCE_K = 5 and EVIDENCE_MARGIN = 0.03) are the
 gap rule's second branch (spec 19.4, learning/estimate.py's evidence_triggered): a cell of a stratum opens a gap with at
-least `evidence_k` suspect scopes in it and the lower end of the interval of its suspect share less the rest's above
+least `evidence_k` suspect decisions in it and the lower end of the interval of its suspect share less the rest's above
 `evidence_margin` (0.03: spec 19.11 chose it on the null). `evidence_k` is a whole number from 0 to EVIDENCE_K_MOST, 0
 turning the branch off; `evidence_margin` a number from 0 to EVIDENCE_MARGIN_MOST (RECURSIVE R2-D).
 `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's world
@@ -68,7 +68,7 @@ GAP_TOLERANCE = 0.10        # default (registered): the lower end of the error s
 WRONG_MIN_READINGS = 3      # default (spec 18.1 iii): readings of a scope from a change's start to an act's horizon
 WRONG_MIN_READINGS_MOST = 1_000_000
 MECHANISM_CORROBORATION = 0.5   # default (spec 18.2): P(mechanism differs) from reference readings after the act
-EVIDENCE_K = 5              # default (spec 19.4): suspect scopes a cell needs before an evidence gap opens; 0: off
+EVIDENCE_K = 5              # default (spec 19.4): suspect decisions a cell needs before an evidence gap opens; 0: off
 EVIDENCE_K_MOST = 1_000_000
 EVIDENCE_MARGIN = 0.03      # default (spec 19.11): the lower end of the difference of suspect shares must lie above it
 EVIDENCE_MARGIN_MOST = 0.5

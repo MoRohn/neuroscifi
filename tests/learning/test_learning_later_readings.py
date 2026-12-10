@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from learning_gapkit import CAMERA, DAY, EPOCH, OTHER, T0, Kit
+from learning_gapkit import CAMERA, DAY, EPOCH, NEUTRAL, OTHER, T0, Kit
 from neuroscifi.instance import beliefs, executive, governance, store
 from neuroscifi.learning import candidate, cli as learning_cli, config, diagnose, estimate, practice, record, trace
 from neuroscifi.learning import cycle as learning
@@ -147,11 +147,35 @@ def test_the_label_pass_does_its_reading_once_per_scope(tmp_path, monkeypatch):
     monkeypatch.setattr(trace.executive, "_new_events", lambda *a: counted.append(1) or real_count(*a))
     monkeypatch.setattr(trace, "_later_values", lambda *a: values.append(1) or real_values(*a))
     assert settle(kit, T0 + 3000)["labelled"] == {"suspect": 1000, "unsuspected": 0}
-    assert len(values) == 1000 and len(counted) == 2000         # the window's count and the label pass's, each once
+    assert len(values) == 1000 and len(counted) == 1000         # the window's count; the label pass counts none
     counted.clear()
     values.clear()
     assert settle(kit, T0 + 3100)["labelled"] == {"suspect": 0, "unsuspected": 0}
     assert counted == [] and values == []
+
+
+def test_scopes_of_a_dormant_camera_cost_the_label_pass_no_reading_of_their_own(tmp_path, monkeypatch):
+    """Review fix 4, counted: 1,000 unlabelled scopes on a camera with fewer than twelve readings after them. Each pass
+    reads that camera once (_ready_below) and no scope's readings; once the twelfth reading arrives, one pass reads
+    each scope's values once and labels them all."""
+    kit = Kit(tmp_path, mode="observe")
+    kit.readings(6, value=0)
+    for i in range(1000):
+        kit.act(T0 + 100 + i, held=0)
+    read(kit, CAMERA, [1] * 11, T0 + 2000)
+    counted, values, ready = [], [], []
+    for module, name, calls in ((trace.executive, "_new_events", counted), (trace, "_later_values", values),
+                                (trace, "_ready_below", ready)):
+        real = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda *a, real=real, calls=calls: calls.append(1) or real(*a))
+    for now in (T0 + 3000, T0 + 3100):
+        with store.write(kit.db):
+            assert trace._label(kit.db, EPOCH, kit.digest, now) == {"suspect": 0, "unsuspected": 0}
+    assert (counted, values, len(ready)) == ([], [], 2)
+    read(kit, CAMERA, [1], T0 + 3200)
+    with store.write(kit.db):
+        assert trace._label(kit.db, EPOCH, kit.digest, T0 + 3300) == {"suspect": 1000, "unsuspected": 0}
+    assert (counted, len(values), len(ready)) == ([], 1000, 3)
 
 
 def test_a_label_is_set_once_with_its_time_and_never_on_the_mechanism_at_the_sql_level(tmp_path):
@@ -207,7 +231,8 @@ def test_every_reader_of_an_outcome_gives_the_same_figures_with_and_without_labe
     assert figures() == before
     later = estimate.estimate(kit.db, T0 + 1000)["strata"]
     camera = next(item for item in later if item["stratum"] == "d.camera")["later_readings"]
-    assert (camera["labelled"], camera["suspect"], camera["reads_as"]) == (14, 14, "did not fit; not an error count")
+    assert (camera["unit"], camera["labelled"], camera["suspect"], camera["reads_as"]) == \
+        ("decisions", 14, 14, "did not fit; not an error count")
     assert camera["share"]["value"] == 1.0
 
 
@@ -224,15 +249,30 @@ def test_newcombe_s_lower_end_by_hand():
     assert estimate.newcombe_low(6, 8, 1, 12) == pytest.approx(0.304088, abs=1e-6)
 
 
-def _row(stratum, label, **x):
-    return estimate.Labelled("lt_x", "d" * 16, "camera", "r" * 16, stratum, label, T0, QUIET | x, T0, 1, "e" * 16, 1)
+_TRACES = iter(range(1, 1_000_000))
+
+
+def _decisions(n, stratum, label, *, scopes=1, kind="camera", at=T0, **x):
+    """`n` decisions (distinct traces) of `stratum`, each with `scopes` labelled scopes: the first `label`, the others
+    unsuspected (a decision is suspect when any of its scopes is)."""
+    out = []
+    for _ in range(n):
+        trace_id = f"lt_{next(_TRACES):032x}"
+        for i in range(scopes):
+            out.append(estimate.Labelled(trace_id, f"{i:016x}", kind, f"{i:016x}", stratum,
+                                         label if i == 0 else "unsuspected", at, QUIET | x, T0, 1, "e" * 16, 1))
+    return out
+
+
+def _cell(n, label, scopes=1):
+    return _decisions(n, "d.camera", label, scopes=scopes, gain_share=0.6)
 
 
 def test_the_cells_come_from_the_decision_s_features_and_the_rule_is_pure():
     few = estimate.FEW_READINGS
     assert few == pytest.approx(0.2339393778)
-    rows = ([_row("d.camera", "suspect", gain_share=0.6)] * 6 + [_row("d.camera", "unsuspected", gain_share=0.6)] * 2
-            + [_row("d.camera", "suspect")] + [_row("d.camera", "unsuspected")] * 11)
+    rows = (_cell(6, "suspect") + _cell(2, "unsuspected") + _decisions(1, "d.camera", "suspect")
+            + _decisions(11, "d.camera", "unsuspected"))
     (stratum, cause, support, figures), = estimate.evidence_triggered(rows, 5, 0.03)
     assert (stratum, cause, len(support)) == ("d.camera", "change_building", 6)
     assert figures == {"cell_labelled": 8, "cell_suspect": 6, "rest_labelled": 12, "rest_suspect": 1,
@@ -240,13 +280,42 @@ def test_the_cells_come_from_the_decision_s_features_and_the_rule_is_pure():
     assert estimate.evidence_triggered(rows, 7, 0.03) == []               # fewer than k suspects in the cell
     assert estimate.evidence_triggered(rows, 5, 0.31) == []               # the lower end not above the margin
     assert estimate.evidence_triggered(rows, 0, 0.03) == []               # k = 0: the branch is off
-    at_edge = [_row("d.camera", "suspect", readings_since=few)] * 6 + [_row("d.camera", "unsuspected")] * 12
+    rest = _decisions(12, "d.camera", "unsuspected")
+    at_edge = _decisions(6, "d.camera", "suspect", readings_since=few) + rest
     assert [c for _, c, _, _ in estimate.evidence_triggered(at_edge, 5, 0.03)] == ["few_readings"]
-    above = [_row("d.camera", "suspect", readings_since=few + 1e-6)] * 6 + [_row("d.camera", "unsuspected")] * 12
+    above = _decisions(6, "d.camera", "suspect", readings_since=few + 1e-6) + rest
     assert estimate.evidence_triggered(above, 5, 0.03) == []
-    alone = [_row("d.camera", "suspect", gain_share=0.6)] * 8                     # no rest: nothing
+    alone = _cell(8, "suspect")                                            # no rest: nothing
     assert estimate.evidence_triggered(alone, 5, 0.03) == []
-    assert estimate.evidence_triggered(alone + [_row("d.word", "unsuspected")], 5, 0.03) == []
+    assert estimate.evidence_triggered(alone + _decisions(1, "d.word", "unsuspected", kind="word"), 5, 0.03) == []
+
+
+@pytest.mark.parametrize("scopes", [1, 2, 3])
+def test_the_contrast_counts_decisions_so_more_scopes_per_decision_give_the_same_lower_end(scopes):
+    """The reviewer's probe (spec 19.12): the same decisions with 1, 2 or 3 scopes each give the same figures and
+    the same lower end; counted in scopes, 3 scopes each would narrow the interval."""
+    rows = (_cell(6, "suspect", scopes) + _cell(2, "unsuspected", scopes)
+            + _decisions(1, "d.camera", "suspect", scopes=scopes) + _decisions(11, "d.camera", "unsuspected",
+                                                                                scopes=scopes))
+    (_, cause, support, figures), = estimate.evidence_triggered(rows, 5, 0.03)
+    assert cause == "change_building" and len({o.trace for o in support}) == 6
+    assert figures == {"cell_labelled": 8, "cell_suspect": 6, "rest_labelled": 12, "rest_suspect": 1,
+                       "difference_low": pytest.approx(0.304088, abs=1e-6)}
+
+
+def test_k_is_met_only_by_distinct_decisions_and_a_decision_is_judged_per_stratum_by_its_own_scopes():
+    """Two decisions with three suspect scopes each are two suspect decisions: below k = 5. A decision with a suspect
+    camera scope and an unsuspected word scope is suspect in d.camera and unsuspected in d.word."""
+    rest = _decisions(12, "d.camera", "unsuspected")
+    two = [o._replace(label="suspect") for o in _cell(2, "suspect", scopes=3)]
+    assert len(two) == 6 and estimate.evidence_triggered(two + rest, 5, 0.03) == []
+    assert len(estimate.evidence_triggered(two + _cell(3, "suspect") + rest, 5, 0.03)) == 1
+    camera = _cell(6, "suspect")
+    word = [o._replace(stratum="d.word", kind="word", scope="w" * 16, label="unsuspected") for o in camera]
+    rows = camera + word + rest + _decisions(12, "d.word", "unsuspected", kind="word")
+    assert [(s, c) for s, c, _, _ in estimate.evidence_triggered(rows, 5, 0.03)] == [("d.camera", "change_building")]
+    shown = estimate._later_readings(camera + word + rest)
+    assert (shown["unit"], shown["labelled"], shown["suspect"]) == ("decisions", 18, 6)
 
 
 def test_an_evidence_gap_opens_per_cell_with_its_suspect_traces_and_only_at_propose(tmp_path):
@@ -283,14 +352,34 @@ def test_uniform_suspects_open_no_gap_and_k_zero_turns_the_branch_off(tmp_path):
     assert [g[2] for g in on.gaps()] == [] and len(diagnose.open_or_update(on.db, T0 + 6000)) == 1
 
 
-def test_a_closed_evidence_gap_reopens_only_on_labels_written_after_it(tmp_path):
+def _wide(kit, at, n, suspect, x, labelled_at, scopes=3):
+    """`n` decisions each scoring `scopes` cameras, the first scope of each of the first `suspect` labelled suspect,
+    the others unsuspected."""
+    roots = [CAMERA, OTHER, "cam-c"][:scopes]
+    for i in range(n):
+        tid = record.write_trace(
+            kit.db, epoch_digest=kit.digest(EPOCH), decision_id=kit.decision(at + i), state_version=1,
+            horizon=kit.horizon(), stratum="d.camera", rule="rules-v1",
+            features=[(NEUTRAL | x)[name] for name in seam.features.NAMES], allowed={"act": 1.0},
+            action="act", confidence=0.9, issued_at=at + i, scopes=[kit.scope("camera:" + r) for r in roots])
+        for j, root in enumerate(roots):
+            record.label_scope(kit.db, tid, kit.digest(EPOCH, "camera:" + root),
+                               "suspect" if i < suspect and j == 0 else "unsuspected", labelled_at)
+
+
+def test_a_closed_evidence_gap_reopens_only_on_decisions_labelled_after_it(tmp_path):
+    """The reopen rule in decisions: after the close, two new suspect decisions of three scopes each (six suspect
+    scope labels) are two suspect decisions, below k; eight new cell decisions with six suspect, against twelve new
+    rest decisions, reopen it."""
     kit = evidence_kit(tmp_path)
     planted(kit, (8, 6), (12, 1))
     gid = diagnose.open_or_update(kit.db, T0 + 6000)[0]["gap"]
     record.move_gap(kit.db, gid, "open", "closed", T0 + 6100, next_word="wait_for_outcomes")
-    planted(kit, (1, 1), (0, 0), at=T0 + 6200, labelled_at=T0 + 6300)
-    assert diagnose.open_or_update(kit.db, T0 + 6400) == []                 # old labels and one new: not again
-    planted(kit, (8, 6), (12, 1), at=T0 + 6500, labelled_at=T0 + 7000)
+    _wide(kit, T0 + 6200, 2, 2, BUILDING, T0 + 6300)
+    _wide(kit, T0 + 6250, 12, 0, QUIET, T0 + 6300)
+    assert diagnose.open_or_update(kit.db, T0 + 6400) == []                 # two suspect decisions after: not again
+    _wide(kit, T0 + 6500, 8, 6, BUILDING, T0 + 7000)
+    _wide(kit, T0 + 6600, 12, 1, QUIET, T0 + 7000)
     (entry,) = diagnose.open_or_update(kit.db, T0 + 7100)
     assert (entry["gap"], entry["reopened"], entry["status"]) == (gid, True, "open")
 
@@ -324,6 +413,7 @@ def test_the_texts_of_an_evidence_gap_hold_no_wrong_and_no_error(tmp_path):
     assert lines[1].strip() == diagnose.evidence_sentence("change_building")
     shown, _ = learning_cli._cmd_show(kit.db, args, T0 + 6100)
     assert shown["says"] == diagnose.evidence_sentence("change_building")
+    assert set(shown["figures"]) == set(estimate.EVIDENCE_FIGURES) and "next_values" not in shown
     for line in lines + [shown["says"]]:
         assert "wrong" not in line.lower() and "error" not in line.lower()
     status = learning_cli.status(kit.db)["lines"]

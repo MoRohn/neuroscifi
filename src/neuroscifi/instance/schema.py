@@ -1067,8 +1067,9 @@ LEARNING_NEXT_WORDS = (*LEARNING_EXPERIMENT_KINDS, "wait_for_outcomes")   # a ga
 # a list of numbers in this order (the column holds a list of numbers only), so that each position names one key.
 LEARNING_GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
                         "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen",
-                        # spec 19.4: an evidence gap's labelled and suspect scopes in its cell and in the rest of its
-                        # stratum, and the lower end of the difference of the two suspect shares (0 for an owner gap)
+                        # spec 19.4: an evidence gap's labelled and suspect decisions (19.12) in its cell and in the
+                        # rest of its stratum, and the lower end of the difference of the two suspect shares (0 for an
+                        # owner gap)
                         "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low")
 # A hypothesis's label, from the fixed table per cause (spec section 6)
 LEARNING_HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long",
