@@ -29,6 +29,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-49", "9d5eb074f95804314e4edb1b14d889f18d967a91e35a2e235eca88305192c1b5"),   # LIVING S2b-2
     ("neuroscifi-pocket-shell-50", "33bdbf06e57529744990aba732e49bb1022b1699b631e8730cc5a1df149090c7"),   # LIVING L2b
     ("neuroscifi-pocket-shell-51", "78c5adc0043b8f341a256af99cf248044b9ad18aed585c3b59b299fcd656ac66"),
+    ("neuroscifi-pocket-shell-52", "4033ad87ddb21db9f198fc51670b3e0941b70d5169277eae85f90954457dcad3"),   # NERVOUS (research-ui.mjs: the act statuses)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
