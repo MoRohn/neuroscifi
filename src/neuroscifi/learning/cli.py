@@ -1,7 +1,12 @@
 """`nsf learning`: the learning cycle's record and the owner's decisions about it (spec RECURSIVE section 12).
 
-  status              the setting, the active candidate, and counts of the record (traces and how they settled,
-                      gaps, candidates, uses)
+  status              learning/status.py build: the setting (at `propose` with the sentence that proposing changes
+                      is an experiment), the counts of the record (traces and how they settled, labels, gaps with
+                      their causes, experiments, candidates, uses), what waits for you, the estimates, and what the
+                      last night that worked on a gap did, in its own recorded words
+  explain [id]        learning/explain.py build: five answers about a gap or a candidate (what was going wrong, what
+                      evidence led to a change, where it applies, what is still uncertain, what is looked at next),
+                      from the records, with their ids
   gaps                the gaps, newest first
   show <id>           one trace (lt_...), gap (lg_...) or candidate (lc_...)
   adopt <candidate>   an eligible candidate becomes the active one (record.activate: compare-and-set, one active at a
@@ -16,6 +21,10 @@
                       back. There is nothing to pause in `off` or `observe`.
   config              shows the settings, or sets --mode, --cost-vector, --settle-sources, --practice,
                       --match-min.
+
+`nsf mcs status` gets one line from here (_with_learning_line): MCS imports nothing of learning. There is no `nsf
+learning policy show | hold | revert`: no code path of this version proposes, tries or puts a learning policy in force
+(spec 17.1's option (a) has nothing to act on), so status names the one in force only when a row says so.
 
 Every line states a record: "adopted by you", "rolled back", "kept", "not kept". Nothing here says that Neuro got
 better at anything; the figures are counts, and an error share from traces is a lower bound (an act nobody refutes
@@ -33,7 +42,8 @@ import time
 
 from ..instance import store
 from ..instance.errors import InstanceError
-from . import config, diagnose, estimate, record
+from . import config, diagnose, estimate, explain, record
+from . import status as owner_view
 from . import rule as seam
 
 BY = "owner:cli"
@@ -45,62 +55,22 @@ class Refused(Exception):
     """A command that cannot do what was asked: one line on stderr, exit 2."""
 
 
-def _count(db, sql, params=()):
-    return db.execute(sql, params).fetchone()[0]
-
-
-def _by(db, sql):
-    return dict(db.execute(sql).fetchall())
-
-
-def status(db) -> dict:
-    loaded = config.load(db)
-    cfg = loaded.config
-    active = record.active(db)
-    out = {"mode": cfg.mode, "cost_vector": cfg.cost_vector, "settle_sources": cfg.settle_sources,
-           "problem": loaded.problem, "executive_rule": store.config(db).executive_rule, "active": active,
-           "traces": _count(db, "SELECT count(*) FROM learning_traces"),
-           "traces_settled": _count(db, "SELECT count(*) FROM learning_traces WHERE settled_at IS NOT NULL"),
-           "outcomes": _by(db, "SELECT outcome, count(*) FROM learning_traces WHERE outcome IS NOT NULL "
-                               "GROUP BY outcome"),
-           "scope_outcomes": _by(db, "SELECT coalesce(outcome, 'open'), count(*) FROM learning_trace_scopes "
-                                     "GROUP BY 1"),
-           "gaps": _by(db, "SELECT status, count(*) FROM learning_gaps GROUP BY status"),
-           "candidates": _by(db, "SELECT state, count(*) FROM learning_candidates GROUP BY state"),
-           "uses": _count(db, "SELECT count(*) FROM learning_uses"),
-           "labels": _by(db, "SELECT label, count(*) FROM learning_trace_scopes WHERE label IS NOT NULL "
-                             "GROUP BY label")}
-    lines = [f"Learning is {cfg.mode}" + (f" (the saved setting could not be read: {loaded.problem})"
-                                          if loaded.problem else "") + "."]
-    lines.append(f"Outcomes of acts are settled by: {cfg.settle_sources}. Costs in force: {cfg.cost_vector}.")
-    if active:
-        lines.append(f"Active candidate: {active}. The executive's rule is {out['executive_rule']}"
-                     + ("." if out["executive_rule"] == "learned-v1" else
-                        "; the candidate changes no decision until you set it to learned-v1."))
-    else:
-        lines.append(f"No candidate is active. The executive's rule is {out['executive_rule']}.")
-    scopes = out["scope_outcomes"]
-    wrong, unrefuted = scopes.get("wrong", 0), scopes.get("unrefuted", 0)
-    lines.append(f"Decisions traced: {out['traces']} ({out['traces_settled']} closed).")
-    lines.append(f"Act outcomes: {wrong} wrong, {unrefuted} unrefuted, {scopes.get('open', 0)} still open"
-                 + (f"; wrong among settled: {wrong / (wrong + unrefuted):.3f}, a lower bound of the share of wrong "
-                    "acts" if wrong + unrefuted else "") + ".")
-    if out["outcomes"]:
-        lines.append("Questions and requests: " + ", ".join(f"{n} {word}" for word, n in sorted(out["outcomes"].items()))
-                     + ".")
-    labelled = sum(out["labels"].values())
-    if labelled:
-        lines.append(f"Later readings: {labelled} act scope{'s' if labelled != 1 else ''} labelled, "
-                     f"{out['labels'].get('suspect', 0)} {estimate.LATER_READINGS_READ}.")
-    lines.append("Gaps: " + (", ".join(f"{n} {word}" for word, n in sorted(out["gaps"].items())) or "none") + ".")
-    lines.append("Candidates: " + (", ".join(f"{n} {word}" for word, n in sorted(out["candidates"].items()))
-                                   or "none") + f". Decisions a candidate changed: {out['uses']}.")
-    return {"out": out, "lines": lines}
+def status(db, now=None) -> dict:
+    """The status record and its lines (learning/status.py build: one record for every surface)."""
+    return owner_view.build(db, now)
 
 
 def _cmd_status(db, args, now):
-    shown = status(db)
+    shown = status(db, now)
     return shown["out"], shown["lines"]
+
+
+def _cmd_explain(db, args, now):
+    try:
+        shown = explain.build(db, args.id, now)
+    except explain.Unknown as unknown:
+        raise Refused(str(unknown)) from None
+    return {k: v for k, v in shown.items() if k != "lines"}, shown["lines"]
 
 
 def _cmd_gaps(db, args, now):
@@ -218,7 +188,7 @@ def _cmd_pause(db, args, now):
 
 def _cmd_resume(db, args, now):
     out = _set_mode(db, now, "observe", "propose", "resume")
-    return out, ["Learning goes on: the night step runs again (propose)."]
+    return out, ["Learning goes on: the night step runs again (propose).", owner_view.PROPOSE_SENTENCE]
 
 
 def _cmd_config(db, args, now):
@@ -235,6 +205,8 @@ def _cmd_config(db, args, now):
            "set_by": loaded.set_by, "set_at": loaded.set_at}
     lines = [("Saved. " if changes else "") + f"Learning: {cfg.mode}; costs {cfg.cost_vector}; act outcomes settled "
              f"by {cfg.settle_sources}."]
+    if changes.get("mode") == "propose" and cfg.mode == "propose":
+        lines.append(owner_view.PROPOSE_SENTENCE)
     if cfg.practice != config.PRACTICES[0]:
         lines.append(f"The night's search practises on {cfg.practice} situations, not the gap's own.")
     if cfg.match_min != config.MATCH_MIN:
@@ -278,7 +250,10 @@ def register(sub):
         q.set_defaults(handler=_handler(handler))
         return q
 
-    command("status", "the setting, the active candidate and the counts of the record", _cmd_status)
+    command("status", "the setting, the counts of the record, the gaps and what the last night did", _cmd_status)
+    q = command("explain", "why a gap was opened or a candidate built, from the records with their ids", _cmd_explain)
+    q.add_argument("id", nargs="?", default=None,
+                   help="a gap (lg_...) or a candidate (lc_...); default: the active candidate, else the latest gap")
     q = command("gaps", "the gaps, newest first", _cmd_gaps)
     q.add_argument("--limit", type=int, default=50, metavar="N", help="at most N gaps (default 50)")
     q = command("show", "one trace, gap or candidate", _cmd_show)
@@ -299,6 +274,45 @@ def register(sub):
     q.add_argument("--match-min", type=int, metavar="N",
                    help=f"traced decisions practice is matched on, at least ({config.MATCH_MIN_LEAST} to "
                         f"{config.MATCH_MIN_MOST}; default {config.MATCH_MIN})")
+    _with_learning_line(sub)
+
+
+def _mcs_line(path):
+    """The learning line for `nsf mcs status`, read through a read-only connection as that command reads; None at
+    `off`, and None when it cannot be read (a learning failure never takes MCS's status down)."""
+    from ..resources import shared
+
+    try:
+        with shared.read_database(path) as db:
+            return owner_view.mcs_line(db)
+    except Exception:           # noqa: BLE001 - the line is left out; MCS's own status stands as printed
+        return None
+
+
+def _with_learning_line(sub):
+    """`nsf mcs status` prints one line about learning after MCS's own (spec RECURSIVE 12, 15.11): "Learning: n gaps
+    open, m changes adopted by you; see `nsf learning status`", absent at `off`. MCS imports nothing of learning
+    (tests/mcs/test_boundaries.py), so the line is added here, where the command line is composed: this package's
+    register() runs after MCS's (cli.COMMAND_MODULES) and wraps the handler of `nsf mcs status`; with --json, or when
+    MCS's command fails, its output is what it was."""
+    import argparse
+
+    mcs = sub.choices.get("mcs")
+    commands = None if mcs is None else next(
+        (a for a in mcs._actions if isinstance(a, argparse._SubParsersAction)), None)
+    target = None if commands is None else commands.choices.get("status")
+    if target is None:
+        return
+    inner = target.get_default("handler")
+
+    def run(args):
+        code = inner(args)
+        if code == 0 and not args.json:
+            line = _mcs_line(store.resolve_db(args))
+            if line:
+                print(line)
+        return code
+    target.set_defaults(handler=run)
 
 
 __all__ = ["register", "status"]

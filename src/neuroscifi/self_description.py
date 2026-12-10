@@ -32,7 +32,9 @@ Sections and the five questions they answer (record["answers"] lists the field p
   development  what the Metaplastic Cognitive System has measured (mcs.status.section, docs/mcs/ARCHITECTURE.md 15):
              owner scope its plain sentences, setting and per-family figures (only when the caller asks: build's
              `development`); agent scope counts only; never in a family's record. Guarded: a failure in MCS is this
-             one field with its error, never the record
+             one field with its error, never the record. Beside MCS's value, owner scope, only while learning observes
+             or proposes: `development.learning`, the five answers of `nsf learning explain` in short form
+             (learning.explain.short), guarded the same way
 
 Scope "family" (a Pocket pairing family) carries only what Pocket may already see (ADR-028): its own tasks, the global
 conditions Presence shows a phone (writes, memory level, quiet; whether background research may start, with a generic
@@ -830,6 +832,10 @@ def _build(db, path, now, scope, family, development=False) -> dict:
                                 "counts": g("evidence, web_* and imagined tables", lambda: _provenance_counts(db, now))}
         if development:
             record["development"] = g("mcs.status.section", lambda: _development(db, path, now, scope))
+            if scope == "owner":    # the learning cycle's five answers, only while learning observes or proposes
+                learning = g("learning.explain.short", lambda: _learning(db, now))
+                if learning is not None:
+                    record["development"]["learning"] = learning
         if scope == "owner" and _sleep_on(db):    # only while sleep is on: with it off the record is as before
             record["sleep"] = g("sleep_cycles, sleep_agenda", lambda: _sleep(db, now))
         record["answers"] = ANSWERS
@@ -887,6 +893,15 @@ def _development(db, path, now, scope) -> dict:
     transaction; owner and agent scope only (the agent's is counts only)."""
     from .mcs import status
     return _f(status.section(db, path, now, scope), "mcs.status.section (`nsf mcs status`)", now, now)
+
+
+def _learning(db, now) -> dict | None:
+    """The learning cycle (spec RECURSIVE 12): the five answers of `nsf learning explain` in short form, the gap or
+    candidate they are about and, at `propose`, the sentence that proposing changes is an experiment; owner scope only,
+    None while learning is off (the record is then what it was without it)."""
+    from .learning import explain
+    short = explain.short(db, now)
+    return None if short is None else _f(short, "learning.explain.short (`nsf learning explain`)", now, now)
 
 
 def _software(db, now, version) -> dict:

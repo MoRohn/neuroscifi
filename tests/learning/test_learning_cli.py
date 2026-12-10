@@ -10,6 +10,7 @@ from neuroscifi import cli
 from neuroscifi.instance import evidence, executive, store
 from neuroscifi.learning import cli as learning_cli
 from neuroscifi.learning import config, record
+from neuroscifi.learning import status as learning_status
 from neuroscifi.learning import rule as seam
 
 T0 = 1_800_000_000.0
@@ -171,7 +172,8 @@ def test_config_shows_and_sets_the_settings(capsys, path):
     assert code == 0 and out.strip() == "Learning: observe; costs V1; act outcomes settled by owner."
     code, out, _ = nsf(capsys, path, "config", "--mode", "propose", "--cost-vector", "V3", "--settle-sources",
                        "owner+reference")
-    assert out.strip() == "Saved. Learning: propose; costs V3; act outcomes settled by owner+reference."
+    assert out.strip() == ("Saved. Learning: propose; costs V3; act outcomes settled by owner+reference.\n"
+                           + learning_status.PROPOSE_SENTENCE)       # spec 20.9 (i): said whenever propose is set
     db = store.open_existing(path)
     loaded = config.load(db)
     assert (loaded.config.mode, loaded.config.cost_vector, loaded.config.settle_sources, loaded.set_by) == \
