@@ -18,7 +18,7 @@ import pytest
 from neuroscifi.instance import schema
 import _before
 import _identity_script as script
-from test_schema import LEARNING_TABLES, SLEEP_TABLES
+from test_schema import LEARNING_TABLES, NERVOUS_TABLES, SLEEP_TABLES
 
 HERE = Path(__file__).resolve().parent
 LANE_BASE = "e714250"         # the commit lane 4-C0 started from: schema 22
@@ -64,12 +64,13 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
                 "mcs_refs_never_replaced"}                                             # (26)
     assert repaired <= {n for _, n in added}
     assert all(any(n == t or n.startswith(t + "_") or n.startswith("sqlite_autoindex_" + t)
-                   for t in (*W4, *SLEEP_TABLES)) for _, n in added - ADDED_28 if n not in repaired)  # (Sleep's: 27)
-    assert ADDED_28 <= added                                                                  # (learning's: 28)
-    assert {n for t, n in added if t == "table"} == {*W4, *SLEEP_TABLES, *LEARNING_TABLES}
+                   for t in (*W4, *SLEEP_TABLES))
+               for _, n in added - ADDED_28 - ADDED_29 if n not in repaired)                     # (Sleep's: 27)
+    assert ADDED_28 <= added and ADDED_29 <= added                                  # (learning's: 28; nervous': 29)
+    assert {n for t, n in added if t == "table"} == {*W4, *SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES}
 
     old, new = _rows(base_path), _rows(tmp_path / "s1.sqlite")
-    assert all(new[t] == [] for t in (*W4, *SLEEP_TABLES, *LEARNING_TABLES))
+    assert all(new[t] == [] for t in (*W4, *SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES))
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     config = json.loads(new_meta.pop("config"))
@@ -97,16 +98,18 @@ ADDED_27 = ({("table", t) for t in SLEEP_TABLES} | {("index", f"sqlite_autoindex
             | {("trigger", f"{t}_never_{w}") for t in SLEEP_TABLES for w in ("replaced", "renamed")})
 
 
-def _added_28():
-    """What migration 28 (the learning record; tests/learning/test_learning_schema.py) adds in a file: every object
-    named for it, its tables' and the triggers it puts on the tables a forget deletes from."""
+def _added(prefix):
+    """What a migration adds in a file: every object named with `prefix`, its tables' and the triggers it puts on
+    other tables (28: the learning record, tests/learning/test_learning_schema.py, with the triggers it puts on the
+    tables a forget deletes from)."""
     with closing(sqlite3.connect(":memory:")) as raw:
         schema.migrate(raw)
         return {(t, n) for t, n in raw.execute("SELECT type, name FROM sqlite_master")
-                if n.startswith(("learning_", "sqlite_autoindex_learning_"))}
+                if n.startswith((prefix, f"sqlite_autoindex_{prefix}"))}
 
 
-ADDED_28 = _added_28()
+ADDED_28 = _added("learning_")
+ADDED_29 = _added("nervous_")     # migration 29 (tests/nervous/test_nervous_schema.py): its three tables, empty
 CHANGED_28 = {("table", "improvement_ledger")}     # built again: decided_by may say harness_owner; the same rows
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
@@ -138,10 +141,10 @@ def test_s1_against_schema_23_differs_by_migration_24_only(head, tmp_path):
                        } | CHANGED_26 | CHANGED_28
     assert set(after) - set(before) == {("trigger", "mcs_profiles_by_given"),
                                         ("index", "mcs_holds_uncleared")} | ADDED_26 | ADDED_27 | ADDED_28 \
-        and not set(before) - set(after)
+        | ADDED_29 and not set(before) - set(after)
     old, new = _rows(head_path), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (28, 23)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 23)
     assert born == born_before and new_meta == old_meta

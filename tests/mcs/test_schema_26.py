@@ -16,7 +16,7 @@ from neuroscifi.instance import checkpoints, evidence, schema, store
 from neuroscifi.mcs import contracts, diagnose, lineage
 import _before
 import _w4_rows as w4
-from test_schema import LEARNING_TABLES, SLEEP_TABLES, insert as insert_prediction
+from test_schema import LEARNING_TABLES, NERVOUS_TABLES, SLEEP_TABLES, insert as insert_prediction
 from test_schema_23 import COLUMNS, DID, PARAM, SCOPE, SOUND, T0, _at, _objects, insert, move, refused, refused_row
 from test_schema_25 import PATH, PID, _bytes, _head_24, _state, _statements, dumps
 
@@ -519,10 +519,10 @@ def test_a_file_at_25_with_rows_in_every_state_is_copied_and_upgraded_with_every
     finally:
         db.close()
     after = _bytes(path)
-    assert set(after) == set(before) | set(SLEEP_TABLES) | set(LEARNING_TABLES)   # (and 27's, 28's tables, empty)
+    assert set(after) == set(before) | set(SLEEP_TABLES) | set(LEARNING_TABLES) | set(NERVOUS_TABLES)  # 27-29: empty
     assert {t: r for t, r in after.items() if t not in ("checkpoints", "counters")} == \
         {t: r for t, r in before.items() if t not in ("checkpoints", "counters")} | \
-        dict.fromkeys((*SLEEP_TABLES, *LEARNING_TABLES), [])
+        dict.fromkeys((*SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES), [])
     with closing(sqlite3.connect(path)) as raw:                         # the statements of 26 run again: nothing
         objects = _objects(path)
         raw.executescript("BEGIN IMMEDIATE;" + schema.MIGRATIONS[25] + ";COMMIT;")

@@ -155,7 +155,7 @@ def test_the_software_of_schema_27_refuses_a_file_at_28_and_leaves_its_bytes(tmp
     (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
                                    "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
     said = before.run(where / "src", where, where / "open.py", path).stdout
-    assert said.startswith("Instance schema 28 is newer than this software (27)"), said
+    assert said.startswith(f"Instance schema {schema.SCHEMA_VERSION} is newer than this software (27)"), said
     assert path.read_bytes() == kept
 
 
@@ -171,14 +171,14 @@ def test_with_learning_off_an_individual_is_the_same_as_on_main(tmp_path):
     assert _load("_identity_script").run(tmp_path / "now.sqlite") == expected
     old, new = _objects(where / "main.sqlite"), _objects(tmp_path / "now.sqlite")
     assert {k for k in old if new.get(k) != old[k]} == {("table", "improvement_ledger")}
-    assert set(new) - set(old) == _added_28()
+    assert set(new) - set(old) - _later_objects() == _added_28() and _later_objects() <= set(new)
     old_rows, new_rows = _rows(where / "main.sqlite"), _rows(tmp_path / "now.sqlite")
     assert {t: new_rows[t] for t in old_rows if t != "meta"} == {t: old_rows[t] for t in old_rows if t != "meta"}
     old_meta, new_meta = dict(r[1:] for r in old_rows["meta"]), dict(r[1:] for r in new_rows["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (28, 27)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 27)
     assert born == born_before and new_meta == old_meta
-    assert all(new_rows[t] == [] for t in schema.LEARNING_TABLES)
+    assert all(new_rows[t] == [] for t in (*schema.LEARNING_TABLES, *_later_tables()))
 
 
 def test_the_statements_of_28_run_again_on_a_file_that_has_them_and_change_nothing(tmp_path):

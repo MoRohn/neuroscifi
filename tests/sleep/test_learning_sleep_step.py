@@ -18,7 +18,7 @@ import threading
 import pytest
 
 import sleep_testkit as sk
-from neuroscifi.instance import store
+from neuroscifi.instance import schema, store
 from neuroscifi.learning import candidate, config, estimate, record
 from neuroscifi.learning import cycle as learning
 from neuroscifi.sleep import cli as sleep_cli, cycle, foreground, refs, report
@@ -196,6 +196,17 @@ def _before(tmp_path):
     return where / "src"
 
 
+def _upgraded(rows, now):
+    """The rows as the night of this tree records them, without what the upgrade to 29 changes in that record: every
+    file size in their JSON text set to 0, and the one safety copy (`now`: these are this tree's rows) not counted."""
+    def cell(value):
+        if not isinstance(value, str):
+            return value
+        value = re.sub(r'"file_bytes":\d+', '"file_bytes":0', value)
+        return value.replace('"checkpoints":1,', '"checkpoints":0,') if now else value
+    return [[cell(value) for value in row] for row in rows]
+
+
 @pytest.mark.parametrize("mode", ["off", "observe", "caps"])
 def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_step(tmp_path, mode):
     """The twin run: one individual made by the code before this package (with decisions, so `observe` holds
@@ -215,11 +226,20 @@ def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_
         out[label] = json.loads((tmp_path / f"{label}.json").read_text())
     before, now = out["before"], out["now"]
     assert now["done"]["state"] == "completed" and now["plan"] == before["plan"]
-    assert set(now["tables"]) == set(before["tables"])
+    assert set(now["tables"]) == set(before["tables"]) | set(schema.NERVOUS_W1_TABLES)   # 29's tables, empty
+    assert all(now["tables"][name] == [] for name in schema.NERVOUS_W1_TABLES)
+    # this tree upgrades the copy to 29 and takes one safety copy before it does (store.SAFETY_COPY_LAST), which
+    # moves the state version once; 29's empty tables make the file a few pages larger, which the night records
+    assert before["tables"]["checkpoints"] == [] and len(now["tables"]["checkpoints"]) == 1
     for name, rows in before["tables"].items():
-        if mode != "caps" or not name.startswith("learning_"):
-            assert now["tables"][name] == rows, name
-    assert now["report"] == before["report"] and "learning" not in now["report"]
+        if name == "counters":
+            rows = [[key, value + 1 if key == "state_version" else value] for key, value in rows]
+        if name != "checkpoints" and (mode != "caps" or not name.startswith("learning_")):
+            assert _upgraded(now["tables"][name], True) == _upgraded(rows, False), name
+    def text(report):
+        return [[json.dumps(report, sort_keys=True, separators=(",", ":"))]]
+    assert _upgraded(text(now["report"]), True) == _upgraded(text(before["report"]), False)
+    assert "learning" not in now["report"]
     if mode == "caps":          # what the caps removed: learning rows only
         for name in ("learning_traces", "learning_experiments", "learning_candidates", "learning_uses",
                      "learning_policies"):

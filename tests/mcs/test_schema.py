@@ -23,6 +23,7 @@ ARTIFACT = "artifact-" + HEX * 2
 W4_TABLES = ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts")    # migration 23
 SLEEP_TABLES = ("sleep_cycles", "sleep_steps", "sleep_agenda", "sleep_snapshots")  # 27 (tests/sleep/test_sleep_schema)
 LEARNING_TABLES = schema.LEARNING_TABLES                    # 28 (tests/learning/test_learning_schema.py)
+NERVOUS_TABLES = schema.NERVOUS_W1_TABLES                   # 29 (tests/nervous/test_nervous_schema.py)
 COLUMNS = ("id", "family", "target_kind", "target_ref", "scope_digest", "epoch_digest", "issued_at",
            "issued_state_version", "due_at", "distribution", "mechanism", "mechanism_version", "settlement_rule",
            "outcome_source", "outcome", "settled_at", "status")
@@ -78,7 +79,7 @@ def test_version_22_is_the_mcs_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_predictions(" in s)
     assert number + 1 == schema.MCS_FIRST_VERSION == 22
     assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) > 28       # Wave 4's (tests/mcs/test_schema_2[3456].py),
-    assert schema.MCS_LAST_VERSION == 26                               # then Sleep's (tests/sleep), learning's, nervous'
+    assert schema.MCS_LAST_VERSION == 26                       # then Sleep's (tests/sleep), learning's, nervous'
     assert all("mcs_" not in script for script in schema.MIGRATIONS[:number])
 
 
@@ -382,7 +383,8 @@ def test_an_individual_of_schema_21_is_checkpointed_then_migrated_and_nothing_el
     finally:
         db.close()
     after = _dump(path)
-    assert set(after) - set(before) == {"mcs_predictions", "mcs_refs", *W4_TABLES, *SLEEP_TABLES, *LEARNING_TABLES}
+    assert set(after) - set(before) == {"mcs_predictions", "mcs_refs", *W4_TABLES, *SLEEP_TABLES, *LEARNING_TABLES,
+                                             *NERVOUS_TABLES}
     assert all(after[t] == [] for t in set(after) - set(before))
     assert after["checkpoints"][:len(before["checkpoints"])] == before["checkpoints"]
     assert dict(after["counters"]) == dict(before["counters"]) | {
