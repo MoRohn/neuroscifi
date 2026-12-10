@@ -402,3 +402,51 @@ def test_a_failed_report_keeps_the_final_check_phrase():
                        levels=(), reason=None)
     assert "did not pass the final check" in rep["answer"][0]["text"]                  # not a refusal: unchanged
 
+
+# ---- item 10: review 2 notes N1 and N2 ---------------------------------------------------------------------------------
+
+def _screen(items, at=0.0, flagged=()):
+    from neuroscifi.nervous import percept
+    b = percept.Builder("web", "web:ng_s", "home")
+    hs = {}
+    for path, role, name, box, parent in items:
+        hs[path] = b.entity(path, role, name, None, parent=hs.get(parent), box=box)
+        if role == "button":
+            b.affordance(hs[path], ("navigate", "organize"), ("input", "structure"))
+    b.flagged |= {hs[p] for p in flagged}
+    b.fact("url", "http://127.0.0.1:8000/x")
+    return b.build(env_class="0" * 16, at=at), hs
+
+
+def test_n1_a_structure_percept_older_than_the_screenshot_never_agrees():
+    from neuroscifi.nervous.levels import Effect, Operation, vision
+    from neuroscifi.nervous.organs import grounding
+    p, _ = _screen([("b", "button", "Delete", (10, 10, 40, 20), None)], at=100.0)
+    locate = Operation("locate", "vision", "organize", "activate", 0, (), {"instruction": "the delete button"},
+                       target="0" * 12, idempotent=True)
+    op = vision.input_operation(locate, Effect("performed", None, 5, {"status": "point", "x": 20, "y": 15}))
+    assert grounding.confirm(op, p)[1] == "agreed"
+    assert grounding.confirm(op, p, not_before=100.0)[1] == "agreed"            # taken at the screenshot or after
+    assert grounding.confirm(op, p, not_before=100.5) == (None, "disagreed")      # older: its boxes may be stale
+
+
+def test_n2_a_heal_never_retargets_when_the_role_and_name_appear_twice():
+    from neuroscifi.nervous.intent import Intention
+    from neuroscifi.nervous.organs import actioncache
+    save = Intention(0, "organize", "Save", {})
+    p, hs = _screen([("main", "region", "Profile", None, None), ("main/a", "button", "Save", None, "main")])
+    cache = actioncache.ActionCache()
+    cache.store("o", save, "activate", hs["main/a"], p)
+    # two Saves: the anchors would choose the one in the region, and a planted lookalike can sit there too: a miss
+    two, _ = _screen([("main", "region", "Profile", None, None), ("main/g", "group", "New", None, "main"),
+                      ("main/g/a", "button", "Save", None, "main/g"), ("side", "complementary", "Ad", None, None),
+                      ("side/a", "button", "Save", None, "side")])
+    assert cache.replay("o", save, "activate", two) is None
+    # a flagged lookalike counts: the role and name still appear twice
+    flagged, _ = _screen([("main", "region", "Profile", None, None), ("main/h", "group", "Other", None, "main"),
+                          ("main/h/a", "button", "Save", None, "main/h"), ("x", "group", "X", None, None),
+                          ("x/a", "button", "Save", None, "x")], flagged=("x/a",))
+    assert cache.replay("o", save, "activate", flagged) is None
+    one, _ = _screen([("main", "region", "Profile", None, None), ("main/f", "form", "Edit", None, "main"),
+                      ("main/f/a", "button", "Save", None, "main/f")])
+    assert cache.replay("o", save, "activate", one).word == "healed"            # one Save: healed

@@ -118,10 +118,14 @@ def resolve(p: percept.Percept, point, how: str | None = None, level: str = "inp
     return _innermost(p, found) if found else None
 
 
-def confirm(op, p: percept.Percept, tolerance: int = TOLERANCE):
-    """(operation or None, AGREEMENT word) for an input operation at a located point (module docstring)."""
+def confirm(op, p: percept.Percept, tolerance: int = TOLERANCE, *, not_before: float | None = None):
+    """(operation or None, AGREEMENT word) for an input operation at a located point (module docstring).
+    `not_before` (lane S2b, review 2 note N1): the instant of the screenshot the point was found on; a structure
+    percept taken before it may show boxes the screen no longer has, so it is `disagreed`. None: not compared (the
+    loop passes none today: a located operation carries no capture time, and the structure is not looked at again
+    after the screenshot)."""
     point = _point(op.args) if op is not None and op.level == "input" else None
-    if point is None:
+    if point is None or (not_before is not None and p.at < not_before):
         return None, "disagreed"
     found = candidates(p, point, op.how, "input", tolerance)
     controls = [e for e in found if e.role not in SURFACE_ROLES]
