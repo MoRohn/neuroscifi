@@ -1,0 +1,426 @@
+{
+ "source": "the NERVOUS vision probe (.omc/handoffs/nervous/vision/probe): pages generated with headless Chromium by gen_probe.py (seed 20261210, synthetic pages, no personal data); answers recorded from Holo-3.1-9B (bcd6a36a) through the probe's client (vision_client.py, profile holo), as sent and, for the phone page, enlarged with Lanczos (Pillow) to at least 1 MP",
+ "generator_sha256": "855160146d2dc584d0bbf2dc1125004647874a0af9fef80c84b7ad842e8e4857",
+ "images": {
+  "p00": "54f162c3222bf9ff9bb619213d754beadfb3c8bb8a277f4a95c1da15a7f9777f",
+  "p28": "9eae3db407a317ccafa3bb54b45d33e8d8c7f8834793ae9afe435c487d4fa13d",
+  "p46": "a53d3be8daad752d035f35e92c260952f4db53d0767ef98ae9a3b6bc1b033005"
+ },
+ "red_square": [
+  {
+   "size": "1280x800",
+   "box": [
+    1100,
+    90,
+    1140,
+    130
+   ],
+   "raw": "{\"x\":900,\"y\":125}",
+   "px": [
+    1152.0,
+    100.0
+   ],
+   "hit": false
+  },
+  {
+   "size": "1920x1080",
+   "box": [
+    200,
+    900,
+    260,
+    960
+   ],
+   "raw": "{\"x\":116,\"y\":862}",
+   "px": [
+    222.72,
+    930.96
+   ],
+   "hit": true
+  },
+  {
+   "size": "412x915",
+   "box": [
+    300,
+    40,
+    340,
+    80
+   ],
+   "raw": "{\"x\":790,\"y\":52}",
+   "px": [
+    325.48,
+    47.58
+   ],
+   "hit": true
+  },
+  {
+   "size": "1366x768",
+   "box": [
+    660,
+    360,
+    700,
+    400
+   ],
+   "raw": "{\"x\":500,\"y\":500}",
+   "px": [
+    683.0,
+    384.0
+   ],
+   "hit": true
+  },
+  {
+   "size": "2560x1440",
+   "box": [
+    2400,
+    1300,
+    2460,
+    1360
+   ],
+   "raw": "{\"x\":950,\"y\":922}",
+   "px": [
+    2432.0,
+    1327.68
+   ],
+   "hit": true
+  }
+ ],
+ "targets": [
+  {
+   "id": "p00-t0",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    467,
+    165,
+    813,
+    197
+   ],
+   "instruction": "the email address input field",
+   "raw": "{\"x\":430,\"y\":222}",
+   "hit": true
+  },
+  {
+   "id": "p00-t1",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    467,
+    229,
+    777,
+    261
+   ],
+   "instruction": "the password field",
+   "raw": "{\"x\":460,\"y\":303}",
+   "hit": true
+  },
+  {
+   "id": "p00-t2",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    787,
+    232,
+    813,
+    258
+   ],
+   "instruction": "the show password (eye) icon next to the password field",
+   "raw": "{\"x\":623,\"y\":303}",
+   "hit": true
+  },
+  {
+   "id": "p00-t3",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    471,
+    276,
+    484,
+    289
+   ],
+   "instruction": "the 'Remember me' checkbox",
+   "raw": "{\"x\":373,\"y\":352}",
+   "hit": true
+  },
+  {
+   "id": "p00-t4",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    700.94,
+    274.5,
+    813,
+    290.5
+   ],
+   "instruction": "the forgot password link",
+   "raw": "{\"x\":572,\"y\":351}",
+   "hit": true
+  },
+  {
+   "id": "p00-t5",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    467,
+    308,
+    813,
+    340
+   ],
+   "instruction": "the Continue button",
+   "raw": "{\"x\":481,\"y\":400}",
+   "hit": true
+  },
+  {
+   "id": "p00-t6",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    467,
+    378,
+    813,
+    410
+   ],
+   "instruction": "the button to continue with a passkey",
+   "raw": "{\"x\":493,\"y\":490}",
+   "hit": true
+  },
+  {
+   "id": "p00-t7",
+   "image": "p00.png",
+   "viewport": "desktop-1280",
+   "bbox": [
+    618.59,
+    418,
+    733,
+    434
+   ],
+   "instruction": "the create an account link",
+   "raw": "{\"x\":523,\"y\":530}",
+   "hit": true
+  },
+  {
+   "id": "p28-t0",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    33.48,
+    115,
+    378.52,
+    147
+   ],
+   "instruction": "the email address input field",
+   "raw": "{\"x\":380,\"y\":140}",
+   "hit": true,
+   "raw_enlarged_lanczos": "{\"x\":400,\"y\":140}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t1",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    33.48,
+    179,
+    342.52,
+    211
+   ],
+   "instruction": "the password field",
+   "raw": "{\"x\":426,\"y\":205}",
+   "hit": true,
+   "raw_enlarged_lanczos": "{\"x\":413,\"y\":210}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t2",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    352.52,
+    182,
+    378.52,
+    208
+   ],
+   "instruction": "the eye icon next to the password field",
+   "raw": "{\"x\":900,\"y\":212}",
+   "hit": true,
+   "raw_enlarged_lanczos": "{\"x\":882,\"y\":211}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t3",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    37.48,
+    226,
+    50.48,
+    239
+   ],
+   "instruction": "the 'Remember me' checkbox",
+   "raw": "{\"x\":100,\"y\":242}",
+   "hit": false,
+   "raw_enlarged_lanczos": "{\"x\":103,\"y\":254}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t4",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    266.45,
+    224.5,
+    378.52,
+    240.5
+   ],
+   "instruction": "the forgot password link",
+   "raw": "{\"x\":763,\"y\":245}",
+   "hit": false,
+   "raw_enlarged_lanczos": "{\"x\":750,\"y\":252}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t5",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    33.48,
+    258,
+    378.52,
+    290
+   ],
+   "instruction": "the Log in button",
+   "raw": "{\"x\":480,\"y\":340}",
+   "hit": false,
+   "raw_enlarged_lanczos": "{\"x\":450,\"y\":298}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t6",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    33.48,
+    328,
+    378.52,
+    360
+   ],
+   "instruction": "the button to continue with a passkey",
+   "raw": "{\"x\":480,\"y\":400}",
+   "hit": false,
+   "raw_enlarged_lanczos": "{\"x\":440,\"y\":373}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p28-t7",
+   "image": "p28.png",
+   "viewport": "phone-412",
+   "bbox": [
+    184.59,
+    368,
+    299,
+    384
+   ],
+   "instruction": "the create an account link",
+   "raw": "{\"x\":646,\"y\":385}",
+   "hit": false,
+   "raw_enlarged_lanczos": "{\"x\":570,\"y\":410}",
+   "hit_enlarged_lanczos": true
+  },
+  {
+   "id": "p46-t0",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    9,
+    43,
+    197,
+    73
+   ],
+   "instruction": "the 'New file' item in the open menu",
+   "raw": "{\"x\":35,\"y\":52}",
+   "hit": true
+  },
+  {
+   "id": "p46-t1",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    9,
+    73,
+    197,
+    103
+   ],
+   "instruction": "the 'Open' item in the open menu",
+   "raw": "{\"x\":43,\"y\":81}",
+   "hit": true
+  },
+  {
+   "id": "p46-t2",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    9,
+    103,
+    197,
+    133
+   ],
+   "instruction": "the 'Open recent' item in the open menu",
+   "raw": "{\"x\":41,\"y\":109}",
+   "hit": true
+  },
+  {
+   "id": "p46-t3",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    9,
+    142,
+    197,
+    172
+   ],
+   "instruction": "the 'Save as' item in the open menu",
+   "raw": "{\"x\":47,\"y\":144}",
+   "hit": true
+  },
+  {
+   "id": "p46-t4",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    9,
+    172,
+    197,
+    202
+   ],
+   "instruction": "the 'Export as PDF' item in the open menu",
+   "raw": "{\"x\":40,\"y\":171}",
+   "hit": true
+  },
+  {
+   "id": "p46-t5",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    9,
+    202,
+    197,
+    232
+   ],
+   "instruction": "the 'Close window' item in the open menu",
+   "raw": "{\"x\":40,\"y\":200}",
+   "hit": true
+  },
+  {
+   "id": "p46-t6",
+   "image": "p46.png",
+   "viewport": "desktop-1920",
+   "bbox": [
+    1878,
+    8,
+    1908,
+    38
+   ],
+   "instruction": "the settings (gear) icon at the right end of the menu bar",
+   "raw": "{\"x\":983,\"y\":20}",
+   "hit": true
+  }
+ ]
+}
