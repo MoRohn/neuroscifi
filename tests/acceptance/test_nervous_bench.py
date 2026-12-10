@@ -18,6 +18,7 @@ from neuroscifi.acceptance.nervous import bench
 from neuroscifi.acceptance.nervous.bench import androidworld, common, osworld, webarena
 from neuroscifi.inference.gateway import ChatResult
 from neuroscifi.instance import store
+from neuroscifi.nervous import grants as nervous_grants
 from neuroscifi.nervous import record
 from neuroscifi.webcortex import browser
 
@@ -40,6 +41,7 @@ def test_osworld_meta_and_example_files_are_read_and_mapped():
                                            "risk_max": "irreversible", "origins": ["cli"], "live_session": True,
                                            "note": f"OSWorld task {chrome.id}"}]
     assert osworld.GRANT_GAP in adapter.blockers(chrome, {"cua": "http://127.0.0.1:8000/mcp"})
+    assert "cua" not in nervous_grants.DETAIL_KEYS["application"], "grants can name a Cua computer: drop GRANT_GAP"
     assert any("not one application" in b for b in adapter.blockers(multi, {}))
     assert osworld.INFEASIBLE in adapter.blockers(os_task, {})
     single = adapter.load(FIXTURES / "osworld" / "examples" / "chrome" / f"{chrome.id}.json")
@@ -114,8 +116,9 @@ def test_dry_runs_print_the_plan_and_run_nothing(capsys, monkeypatch):
         out = capsys.readouterr().out
         assert out.splitlines()[0].startswith(f"{name}: ") and "learning: off" in out
         assert common.SELF_RUN in out and "this machine: " in out
-    assert "grant web domain 127.0.0.1:7780 (highest risk irreversible)" in "\n".join(
-        common.dry_run(webarena.WebArena(), FIXTURES / "webarena" / "test.raw.json"))
+    assert ("    grant: nsf nervous grant web 127.0.0.1:7780 --up-to irreversible --yes-irreversible --origins cli "
+            "--note 'WebArena task 9001' --loopback") in common.dry_run(webarena.WebArena(),
+                                                                       FIXTURES / "webarena" / "test.raw.json")
     assert bench.main(["webarena", str(FIXTURES / "osworld" / "test_small.json"), "--dry-run"]) == 2
 
 
@@ -243,8 +246,9 @@ def test_a_fixture_run_goes_through_the_products_runner_and_has_no_score(tmp_pat
         if not learning:
             assert json.loads(episode["policy"])["learning"] is False
         assert [s["op"] for s in record.steps(db, result.episode)] == ["navigate"]
-        live = db.execute("SELECT count(*) FROM nervous_grants WHERE revoked_at IS NULL").fetchone()[0]
-        assert live == 0                                                      # the run's grant is revoked
+        rows = db.execute("SELECT environment, scope_value, risk_max, created_by, revoked_by FROM nervous_grants"
+                          ).fetchall()                                        # written and revoked by the owner's CLI
+        assert rows == [("web", shop.origin.split("//")[1], "irreversible", "owner_cli", "owner_cli")]
         task_row = db.execute("SELECT objective, mode, origin FROM web_tasks").fetchone()
         assert task_row == ("Open the order form", "act", "cli")
     finally:

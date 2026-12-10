@@ -16,7 +16,9 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          "webcortex/scheduler.py": {"consolidate"}, "presence/aggregator.py": {"observe"},
          "self_description.py": {"observe"}, "internal_state.py": {"observe"}, "sleep/phases.py": {"consolidate"},
          "instance/checkpoints.py": {"record", "config"}, "setup_cli.py": {"grants", "config"},
-         "instance/governance.py": {"record", "sidecar"}}                     # N6: the forget (AMENDMENTS E2)
+         "instance/governance.py": {"record", "sidecar"},                     # N6: the forget (AMENDMENTS E2)
+         # N15: the benchmark driver (evaluator code): runner.run with the evaluator's Policy, the episode read back
+         "acceptance/nervous/bench/common.py": {"runner", "policy", "record"}}
 GRANT_WRITER_IMPORTERS = {"nervous/cli.py", "setup_cli.py"}
 SETTINGS_WRITERS = {"write_row": {"nervous/cli.py", "setup_cli.py"}, "write_regulated": {"nervous/regulation.py"}}
 

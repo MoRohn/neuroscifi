@@ -12,10 +12,13 @@ The honesty rules, enforced here rather than promised:
   maintainers). `write` and `line` print or store only what `Result` accepted.
 
 The driver (`drive`): a scratch individual (or the owner's, given explicitly), the web switch on, the task's grants
-written by the owner's writer (`grants.grant`, by `owner_cli`) and revoked at the end, the objective submitted through
-the public entry (`webcortex.orchestrator.submit`, mode `act`, origin `cli`), the task run by `nervous.runner.run`
-with `Policy(learning=...)` (the learning switch: off means no episode feeds induction or routes, SPEC 17.3), then
-the benchmark's evaluator through the adapter's `check`, then its `teardown`. The product never imports this package.
+written through the owner's own command (`nsf nervous grant ...`, `grant_argv`; the only writers of grants are the
+owner's surfaces) and revoked the same way at the end, the objective submitted through the public entry
+(`webcortex.orchestrator.submit`, mode `act`, origin `cli`), the task run by `nervous.runner.run` with
+`Policy(learning=...)` (the evaluator's argument: learning off means no episode feeds induction or routes, SPEC 17.3),
+then the benchmark's evaluator through the adapter's `check`, then its `teardown`. Of `nervous` this package reaches
+only `runner`, `policy` and `record` (read only), inside `drive`: the seam tests/nervous/test_nervous_boundaries.py
+names. The product never imports this package.
 
 The adapter protocol (SPEC 17.7): `name`, `supported() -> reason | None`, `load(path, subset) -> [Task]` (validates
 the benchmark's own task file format; FormatError otherwise), `blockers(task, options) -> [reason]` (why this task
@@ -25,14 +28,15 @@ cannot be driven by the product as it is), `grants(task, options) -> [grant spec
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import asdict, dataclass, field
 import importlib.metadata
+import io
 import json
 import platform
+import shlex
 import tempfile
 import time
-
-from neuroscifi.nervous import vocab
 
 SCHEMA = "nsf.nervous.bench.result/1"
 FIXTURE_LABEL = "fixture run: the product on a fixture task; the benchmark's evaluator did not run; no score"
@@ -182,9 +186,7 @@ def plan(adapter, tasks, options=None, *, learning: bool = True) -> list[str]:
         grants = adapter.grants(task, options) if not blockers else []
         out.append(f"- {task.id}: {task.environment} environment; objective {json.dumps(task.objective[:120])}")
         for spec in grants:
-            kind = spec.get("scope_kind") or vocab.SCOPE_KINDS[spec["environment"]][0]
-            out.append(f"    grant {spec['environment']} {kind} {spec['scope_value']} "
-                       f"(highest risk {spec['risk_max']})")
+            out.append(f"    grant: nsf {shlex.join(grant_argv(spec))}")
         for blocker in blockers:
             out.append(f"    cannot be driven: {blocker}")
     return out
@@ -192,6 +194,39 @@ def plan(adapter, tasks, options=None, *, learning: bool = True) -> list[str]:
 
 def dry_run(adapter, path, subset=None, options=None, *, learning: bool = True) -> list[str]:
     return plan(adapter, adapter.load(path, subset), options, learning=learning)
+
+
+# ---- grants, through the owner's command ----------------------------------------------------------------------------
+GRANT_KINDS = {"web": "web", "desktop": "desktop", "mobile": "mobile"}     # environment -> `nsf nervous grant` KIND
+
+
+def grant_argv(spec: dict) -> list[str]:
+    """The `nsf nervous grant` command (without --db) that writes an adapter's grant spec: environment, scope_value,
+    risk_max, and optionally origins, note, loopback, live_session."""
+    argv = ["nervous", "grant", GRANT_KINDS[spec["environment"]], spec["scope_value"], "--up-to", spec["risk_max"]]
+    if spec["risk_max"] == "irreversible":
+        argv.append("--yes-irreversible")
+    if spec.get("origins"):
+        argv += ["--origins", ",".join(spec["origins"])]
+    if spec.get("note"):
+        argv += ["--note", spec["note"]]
+    if spec.get("loopback"):
+        argv.append("--loopback")
+    if spec.get("live_session"):
+        argv += ["--live-session", "--yes-live-session"]
+    return argv
+
+
+def owner(argv: list[str], db_path) -> dict:
+    """Runs one `nsf` command in this process against `db_path` and returns its JSON answer; a refusal raises
+    RuntimeError with the command's own words."""
+    from neuroscifi import cli
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = cli.main([*argv, "--db", str(db_path), "--json"])
+    if code != 0:
+        raise RuntimeError(err.getvalue().strip() or f"nsf {argv[0]} {argv[1]} ended with {code}")
+    return json.loads(out.getvalue())
 
 
 # ---- the driver -----------------------------------------------------------------------------------------------------
@@ -228,7 +263,6 @@ def drive(adapter, task: Task, *, options=None, learning: bool = True, individua
     setup or evaluator (they are not installed); `gateway` and `factories` stand in for the answer model and the
     providers in the evaluator's own tests only."""
     from neuroscifi.instance import store
-    from neuroscifi.nervous import grants as nervous_grants
     from neuroscifi.nervous import record, runner
     from neuroscifi.nervous.policy import Policy
     from neuroscifi.webcortex import orchestrator, state
@@ -253,7 +287,7 @@ def drive(adapter, task: Task, *, options=None, learning: bool = True, individua
         if not was_enabled:
             state.set_config(db, {"enabled": True}, now)
         for spec in adapter.grants(task, options):
-            written.append(nervous_grants.grant(db, spec, now, by="owner_cli"))
+            written.append(owner(grant_argv(spec), path)["id"])
         submitted = orchestrator.submit(db, adapter.objective(task, options), now, mode="act", origin="cli")
         task_id = submitted["id"]
         row = runner.run(db, task_id, Services(str(path), clock), gateway=gateway, factories=factories,
@@ -267,19 +301,17 @@ def drive(adapter, task: Task, *, options=None, learning: bool = True, individua
         return Result(adapter.name, task.id, "fixture" if fixture else "benchmark", learning, done.outcome,
                       episode, started, float(clock()), reason=action.get("reason"), evaluation=evaluation)
     finally:
-        later = float(clock())
-        for grant_id in written:
-            try:
-                nervous_grants.revoke(db, grant_id, later, by="owner_cli")
-            except Exception:
-                pass
-        if not was_enabled and individual is not None:
-            state.set_config(db, {"enabled": False}, later)
-        db.close()
-        if handle is not None:
-            adapter.teardown(handle)
+        try:
+            for grant_id in written:
+                owner(["nervous", "revoke", grant_id], path)
+            if not was_enabled and individual is not None:
+                state.set_config(db, {"enabled": False}, float(clock()))
+        finally:
+            db.close()
+            if handle is not None:
+                adapter.teardown(handle)
 
 
 __all__ = ["DISTRIBUTIONS", "EVALUATOR_PACKAGES", "Evaluation", "FIXTURE_LABEL", "FormatError", "Result", "Run",
            "SCHEMA", "SELF_RUN", "Services", "Task", "Unsupported", "drive", "dry_run", "evaluate", "host", "line",
-           "load_json", "package_version", "plan", "scratch", "write"]
+           "grant_argv", "load_json", "owner", "package_version", "plan", "scratch", "write"]
