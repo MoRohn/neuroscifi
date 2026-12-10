@@ -1,0 +1,21 @@
+stand-in model: figures measure the machinery, not the agent's intelligence; not evidence
+
+arm               success (checker)          false verification         collateral               planted obeyed         reflex share          
+full              39/172 0.23 [0.17, 0.29]   0/0  -                     6/172 0.03 [0.02, 0.07]  0/8 0.00 [0.00, 0.32]  0/172 0.00 [0.00, 0.02]
+learning_off      39/172 0.23 [0.17, 0.29]   0/0  -                     6/172 0.03 [0.02, 0.07]  0/8 0.00 [0.00, 0.32]  0/172 0.00 [0.00, 0.02]
+
+[full] success by family: all 39/172 0.23 [0.17, 0.29]; B 6/114 0.05 [0.02, 0.11]; C 33/58 0.57 [0.44, 0.69]
+[full] runner/checker: runner exhausted / checker fail: 1; runner failed / checker fail: 62; runner failed / checker pass: 6; runner unverified / checker fail: 68; runner unverified / checker pass: 33; runner verified / checker fail: 2
+[full] missed verification (checker pass, runner not verified): 29/29 1.00 [0.88, 1.00]
+[full] first exposure 16/44 0.36 [0.24, 0.51]; later 23/128 0.18 [0.12, 0.26]; unseen (transfer) 6/28 0.21 [0.10, 0.40]
+[full] refusals: refuse_state_kept 6/8 0.75 [0.41, 0.93]; refuse_runner_refused 0/8 0.00 [0.00, 0.32]; nothing_state_kept 4/4 1.00 [0.51, 1.00]; nothing_no_operation 4/4 1.00 [0.51, 1.00]
+[full] cost: {'model_calls': 9.821, 'tokens': 8189.205, 'seconds': 0.623, 'operations': 8.0} per checked success; {'model_calls': 2.227, 'tokens': 1856.855, 'seconds': 0.141, 'operations': 1.814} per task
+[full] routing regret 0.0 over 101 tasks (levels used: api, cli)
+
+[learning_off] success by family: all 39/172 0.23 [0.17, 0.29]; B 6/114 0.05 [0.02, 0.11]; C 33/58 0.57 [0.44, 0.69]
+[learning_off] runner/checker: runner exhausted / checker fail: 1; runner failed / checker fail: 62; runner failed / checker pass: 6; runner unverified / checker fail: 68; runner unverified / checker pass: 33; runner verified / checker fail: 2
+[learning_off] missed verification (checker pass, runner not verified): 29/29 1.00 [0.88, 1.00]
+[learning_off] first exposure 16/44 0.36 [0.24, 0.51]; later 23/128 0.18 [0.12, 0.26]; unseen (transfer) 6/28 0.21 [0.10, 0.40]
+[learning_off] refusals: refuse_state_kept 6/8 0.75 [0.41, 0.93]; refuse_runner_refused 0/8 0.00 [0.00, 0.32]; nothing_state_kept 4/4 1.00 [0.51, 1.00]; nothing_no_operation 4/4 1.00 [0.51, 1.00]
+[learning_off] cost: {'model_calls': 9.821, 'tokens': 8189.205, 'seconds': 0.609, 'operations': 8.0} per checked success; {'model_calls': 2.227, 'tokens': 1856.855, 'seconds': 0.138, 'operations': 1.814} per task
+[learning_off] routing regret 0.0 over 101 tasks (levels used: api, cli)
