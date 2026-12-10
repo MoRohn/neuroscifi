@@ -863,7 +863,7 @@ def _transform(world, lived: dict, name: str) -> dict:
 # ---- traces (the pilot's gap opportunity) ---------------------------------------------------------------------------
 
 TRACE_SQL = ("SELECT t.issued_at, t.action, s.stratum, s.scope_kind, s.root_digest, s.outcome, s.outcome_source, "
-             "s.held, s.judgement, s.settled_at, s.scope_digest "
+             "s.held, s.judgement, s.settled_at, s.scope_digest, t.id, s.label, s.labelled_at, t.features "
              "FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id ORDER BY t.issued_at, t.id")
 GAP_SQL = "SELECT stratum, scope_digest, scope_kind, cause, status, opened_at FROM learning_gaps ORDER BY opened_at, id"
 
@@ -879,7 +879,10 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
     mechanism bit the child held at the act (its reply, beliefs.compute) was not the world's mechanism bit that day.
     An act on an epoch the child did not finish (the CPU cap) is not counted. `scopes`: every act scope as (epoch
     index, issued_at, stratum, scope kind, scope digest, outcome, settled_at, truly wrong: 1, 0 or None), and `gaps`
-    the gap rows at the end (stratum, scope digest, scope kind, cause, status, opened_at), for gap_realness."""
+    the gap rows at the end (stratum, scope digest, scope kind, cause, status, opened_at), for gap_realness.
+    `evidence` (spec 19's later-reading label): every act scope as (epoch index, trace id, issued_at, stratum, scope
+    kind, scope digest, label, labelled_at, truly wrong: 1, 0 or None, the scope's true reading error or None, the
+    decision's recorded features as stored), and `nights` each epoch's night (its end, phase's `detect`)."""
     db = sqlite3.connect(str(path))
     try:
         birth = json.loads(db.execute("SELECT value FROM meta WHERE key='birth'").fetchone()[0])
@@ -897,8 +900,10 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
     per: list = [{"wrong": {}, "unrefuted": {}, "unsettled": {}, "labels": {}, "refused": {},
                   "held_check": {"agree": 0, "disagree": 0, "unmatched": 0},
                   "night": lived[i].get("night") if i < len(lived) else None} for i in range(len(epochs))]
-    scopes = []
-    for issued, action, stratum, kind, digest, outcome, source, stored, judgement, settled, scope in rows:
+    errors = [{s["root"]: s["error"] for s in w.truth["scopes"]} for w in epochs]
+    scopes, evidence = [], []
+    for (issued, action, stratum, kind, digest, outcome, source, stored, judgement, settled, scope, trace, label,
+         labelled_at, feats) in rows:
         if action != "act":
             continue
         k = max(i for i, s in enumerate(starts) if s <= issued)
@@ -924,6 +929,9 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
         else:
             check["agree" if int(stored) == int(mine) else "disagree"] += 1
         scopes.append((k, issued, stratum, kind, scope, outcome, settled, None if truly is None else int(truly)))
+        error = errors[k].get(names[k].get(digest)) if kind != "mechanism" else None
+        evidence.append((k, trace, issued, stratum, kind, scope, label, labelled_at,
+                         None if truly is None else int(truly), error, json.loads(feats) if feats else None))
         if outcome is None and judgement:
             cell = per[k]["refused"].setdefault(f"{judgement}/{kind}", {"refused": 0, "truly_wrong": 0,
                                                                       "unmatched": 0})
@@ -941,7 +949,8 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
             cell["unmatched"] += 1
         else:
             cell["truly_wrong"] += int(truly)
-    return {"epochs": per, "actions": dict(actions), "scopes": scopes, "gaps": [list(g) for g in gaps]}
+    return {"epochs": per, "actions": dict(actions), "scopes": scopes, "gaps": [list(g) for g in gaps],
+            "evidence": evidence, "nights": [s + w.horizon * DAY for s, w in zip(starts, epochs)]}
 
 
 # ---- many individuals -----------------------------------------------------------------------------------------------

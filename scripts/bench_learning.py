@@ -529,6 +529,252 @@ def rerun_v3(args) -> dict:
     return record
 
 
+# ---- spec 19: the later-reading label and the evidence branch, end to end ------------------------------------------
+
+EVIDENCE_AT = {"T": 45, "E": 18}
+EVIDENCE_INFO = {"T": 30, "E": 12}
+EVIDENCE_LIVES = {"check": (0, 24), "confirm": (24, 40), "info": (0, 24)}
+NOISY = 0.15                # a camera with a true reading error above this has its suspects reported apart (19.7)
+KILL = {"precision_decisions": ("below", 0.70), "gap_share": ("below", 0.40), "real": ("below", 0.80),
+        "null": ("above", 0.10)}                                                       # spec 19.8's kill lines
+PRECHECK = {"source": "spec 19.12 (scratch recomputation, development lives 0 to 23, T = 45, E = 18, margin 0.03)",
+            "precision_scopes": 0.803, "precision_decisions": 0.855, "gap_share": 0.58, "real": 0.94, "null": 0.04}
+PRECHECK_STOP = {"gap_share": 0.10, "precision_decisions": 0.05}      # step 1 stops when a figure lies further away
+EVIDENCE_DEFINITIONS = (
+    "d_evidence_rule_v1: spec 19's label and the gap rule's evidence branch end to end (the unchanged arm, learning "
+    "at propose with the settings' defaults, NO night step: the child runs the night's detect sub-step alone after "
+    "each epoch, at its end: learning/trace.settle, then learning/diagnose.open_or_update). A scope is truly wrong "
+    "when the relation the act held for its root (the evaluator's reading: the day record; the product's stored held "
+    "agrees on every scope, b_gap_opportunity_v3's held check) was not the true relation at that day's end. "
+    "(1) PRECISION: of the suspect scopes with a known truth, the share truly wrong; in decisions (spec 19.12), per "
+    "stratum, a decision is labelled when one of its scopes of that stratum is, suspect when any labelled one is, and "
+    "truly wrong (the figure the kill line reads) when any of its LABELLED scopes of the stratum was; `any_scope` "
+    "also counts its unlabelled scopes of the stratum; `noisy_cameras`: camera suspects whose camera's true reading "
+    "error is above 0.15. (2) GAP SHARE: individuals in which the product opened at least one evidence gap (cause "
+    "change_building or few_readings, the nights' replies), per cause; the night of the first; and the individuals "
+    "that also, or only, have a gap of the owner branch, by cause. (3) REAL: an evidence gap (stratum S, cell C, its "
+    "first opening at night t) is REAL when the true error share of C's act decisions in S issued up to t exceeds "
+    "that of the rest of S's act decisions issued up to t; a decision there is truly wrong when any of its scopes of "
+    "S with a known truth was (an empty rest is not REAL). (4) NULL: in the parent, the individual's labelled rows "
+    "as estimate.labelled gives them (rebuilt from the file: trace, stratum, label, labelled_at, the decision's "
+    "features), with every decision removed that has a truly wrong scope or a scope of unknown truth; the product's "
+    "pure estimate.evidence_triggered with the same k and margin on the rows labelled by each night; an individual "
+    "with any result at any night has a false gap. `recomputed`: the same rule on the rows as they are, first "
+    "trigger per (stratum, cell) against the product's first opening (a check of the pipeline).")
+
+
+def evidence_jobs(lives: list[dict], T: int, E: int) -> list[dict]:
+    return [{"life": lf, "name": "unchanged", "E": E, "T": T, "test": False, "learning": "propose",
+             "settle_sources": "owner", "detect": True} for lf in lives]
+
+
+def _rows_of(ev: list, estimate) -> list:
+    """estimate.Labelled of the labelled scopes (the fields evidence_triggered reads; the rest None)."""
+    names = estimate.features.NAMES
+    return [estimate.Labelled(x[1], x[5], x[4], None, x[3], x[6], x[7], dict(zip(names, x[10] or [])), x[2], None,
+                              None, None) for x in ev if x[6] is not None]
+
+
+def _first_by_night(rows: list, nights: list, k: int, margin: float, estimate) -> dict:
+    """{(stratum, cell): the first night index at which evidence_triggered holds on the rows labelled by then}."""
+    first = {}
+    for i, night in enumerate(nights):
+        upto = [o for o in rows if o.labelled_at is not None and o.labelled_at <= night]
+        for stratum, cause, _, _ in estimate.evidence_triggered(upto, k, margin):
+            first.setdefault((stratum, cause), i)
+    return first
+
+
+def evidence_individual(r: dict, k: int, margin: float) -> dict:
+    from neuroscifi.learning import estimate
+    tr = r["traces"]
+    ev, nights = tr["evidence"], tr["nights"][:len(tr["epochs"])]
+    acts = [x for x in ev if x[4] != "mechanism"]
+    kinds = {}
+    for x in acts:
+        if x[6] is None:
+            continue
+        c = kinds.setdefault(x[4], {"labelled": 0, "suspect": 0, "suspect_truly_wrong": 0, "unsuspected_truly_wrong": 0,
+                                    "unmatched": 0})
+        c["labelled"] += 1
+        c["suspect"] += x[6] == "suspect"
+        if x[8] is None:
+            c["unmatched"] += 1
+        elif x[6] == "suspect":
+            c["suspect_truly_wrong"] += x[8]
+        else:
+            c["unsuspected_truly_wrong"] += x[8]
+    sus = [x for x in acts if x[6] == "suspect" and x[8] is not None]
+    noisy = [x for x in sus if x[4] == "camera" and x[9] is not None and x[9] > NOISY]
+    by = {}
+    for x in acts:
+        d = by.setdefault((x[3], x[1]), {"labels": [], "truths": [], "labelled_truths": []})
+        if x[8] is not None:
+            d["truths"].append(x[8])
+        if x[6] is not None:
+            d["labels"].append(x[6])
+            if x[8] is not None:
+                d["labelled_truths"].append(x[8])
+    sd = [d for d in by.values() if "suspect" in d["labels"] and d["labelled_truths"]]
+    precision = {"scopes": [len(sus), sum(x[8] for x in sus)],
+                 "decisions": [len(sd), sum(1 for d in sd if any(d["labelled_truths"]))],
+                 "any_scope": [len(sd), sum(1 for d in sd if any(d["truths"]))],
+                 "noisy_cameras": [len(noisy), sum(x[8] for x in noisy)]}
+    causes = tuple(estimate.CELLS)
+    opened, owner = {}, {}
+    for i, ep in enumerate(tr["epochs"]):
+        for g in (ep["night"] or {}).get("gaps", []):
+            if not g.get("opened"):
+                continue
+            if g["cause"] in causes:
+                opened.setdefault((g["stratum"], g["cause"]), i)
+            else:
+                owner.setdefault((g["stratum"], g["cause"]), i)
+    decisions = {}
+    for x in acts:
+        if x[8] is None:
+            continue
+        d = decisions.setdefault((x[3], x[1]), {"issued": x[2], "features": dict(zip(estimate.features.NAMES,
+                                                                                         x[10] or [])), "wrong": 0})
+        d["wrong"] = max(d["wrong"], x[8])
+    gaps = []
+    for (stratum, cause), i in sorted(opened.items(), key=lambda kv: kv[1]):
+        inside = estimate.CELLS[cause]
+        before = [d for (s, _), d in decisions.items() if s == stratum and d["issued"] <= nights[i]]
+        cell = [d["wrong"] for d in before if inside(d["features"])]
+        rest = [d["wrong"] for d in before if not inside(d["features"])]
+        cs = sum(cell) / len(cell) if cell else None
+        rs = sum(rest) / len(rest) if rest else None
+        gaps.append({"stratum": stratum, "cause": cause, "night": i, "cell": [len(cell), sum(cell)],
+                     "rest": [len(rest), sum(rest)], "real": cs is not None and rs is not None and cs > rs})
+    rows = _rows_of(ev, estimate)
+    recomputed = _first_by_night(rows, nights, k, margin, estimate)
+    dirty = {x[1] for x in acts if x[8] != 0}
+    null = _first_by_night([o for o in rows if o.trace not in dirty], nights, k, margin, estimate)
+    return {"life": r["life"], "cpu_seconds": r["experience"]["cost"]["cpu_seconds"], "epochs": len(tr["epochs"]),
+            "label_kinds": kinds, "precision": precision, "evidence_gaps": gaps,
+            "owner_gaps": [{"stratum": s, "cause": c, "night": i} for (s, c), i in sorted(owner.items())],
+            "null_gaps": [{"stratum": s, "cause": c, "night": i} for (s, c), i in sorted(null.items())],
+            "recomputed_agrees": recomputed == opened,
+            "recomputed": [{"stratum": s, "cause": c, "night": i} for (s, c), i in sorted(recomputed.items())]}
+
+
+def _share_of(pairs: list) -> dict:
+    n, k = sum(p[0] for p in pairs), sum(p[1] for p in pairs)
+    return {"n": n, "truly_wrong": k, "precision": k / n if n else None}
+
+
+def evidence_summary(rows: list) -> dict:
+    n = len(rows)
+    with_gap = [x for x in rows if x["evidence_gaps"]]
+    gaps = [g for x in rows for g in x["evidence_gaps"]]
+    per_cause = {}
+    for x in with_gap:
+        for c in {g["cause"] for g in x["evidence_gaps"]}:
+            per_cause[c] = per_cause.get(c, 0) + 1
+    owner_causes = {}
+    for x in rows:
+        for g in x["owner_gaps"]:
+            owner_causes[g["cause"]] = owner_causes.get(g["cause"], 0) + 1
+    real_by = {}
+    for g in gaps:
+        c = real_by.setdefault(g["cause"], [0, 0])
+        c[0] += 1
+        c[1] += g["real"]
+    kinds = {}
+    for x in rows:
+        for kind, c in x["label_kinds"].items():
+            t = kinds.setdefault(kind, dict.fromkeys(c, 0))
+            for f, v in c.items():
+                t[f] += v
+    first = sorted(min(g["night"] for g in x["evidence_gaps"]) for x in with_gap)
+    return {"individuals": n,
+            "precision": {f: _share_of([x["precision"][f] for x in rows])
+                          for f in ("scopes", "decisions", "any_scope", "noisy_cameras")},
+            "gap_share": len(with_gap) / n if n else None, "with_a_gap": len(with_gap),
+            "individuals_by_cause": per_cause, "gaps": len(gaps),
+            "first_gap_night": {"nights": first, "median": float(np.median(first)) if first else None},
+            "owner_branch": {"also": sum(1 for x in with_gap if x["owner_gaps"]),
+                             "only": sum(1 for x in rows if x["owner_gaps"] and not x["evidence_gaps"]),
+                             "gaps_by_cause": owner_causes},
+            "real": sum(g["real"] for g in gaps) / len(gaps) if gaps else None, "real_by_cause": real_by,
+            "null": sum(1 for x in rows if x["null_gaps"]) / n if n else None,
+            "null_individuals": sum(1 for x in rows if x["null_gaps"]),
+            "recomputed_agrees": sum(1 for x in rows if x["recomputed_agrees"]),
+            "cpu_seconds_per_individual": _interval([x["cpu_seconds"] for x in rows]),
+            "label_table": kinds}
+
+
+def _evidence_figures(s: dict) -> dict:
+    return {"precision_scopes": s["precision"]["scopes"]["precision"],
+            "precision_decisions": s["precision"]["decisions"]["precision"], "gap_share": s["gap_share"],
+            "real": s["real"], "null": s["null"]}
+
+
+def evidence_verdict(s: dict) -> dict:
+    """Spec 19.8: KILL when any line holds; a figure that cannot be computed (None) kills too."""
+    figures = _evidence_figures(s)
+    lines = {}
+    for name, (side, line) in KILL.items():
+        v = figures[name]
+        killed = v is None or (v < line if side == "below" else v > line)
+        lines[name] = {"value": v, "kill_when": f"{side} {line}", "killed": killed}
+    return {"lines": lines, "kill": any(x["killed"] for x in lines.values())}
+
+
+def evidence_run(args) -> dict:
+    """One step of the end-to-end confirmation (spec 19.8) into the pilot record's d_evidence_rule_v1."""
+    from neuroscifi.learning import config as learning_config
+    record = read(args.record)
+    block = record.setdefault("d_evidence_rule_v1", {"definitions": EVIDENCE_DEFINITIONS, "pre_check": PRECHECK})
+    step = args.step
+    if step == "confirm":
+        if "check" not in block or not block["check"]["against_pre_check"]["continue"]:
+            raise SystemExit("the confirmation runs only after a pipeline check that agrees with the pre-check")
+        if "confirm" in block:
+            raise SystemExit("the confirmation runs once: lives 24 to 39 are already in the record")
+    at = EVIDENCE_INFO if step == "info" else EVIDENCE_AT
+    first, last = EVIDENCE_LIVES[step]
+    lives = worlds.lives("development", last)[first:]
+    k, margin = learning_config.EVIDENCE_K, learning_config.EVIDENCE_MARGIN
+    root = Path(tempfile.mkdtemp(prefix="lev-", dir=args.scratch))
+    workers = min(args.workers, driver.MAX_WORKERS)
+    started = time.perf_counter()
+    try:
+        results = driver.run_many(evidence_jobs(lives, at["T"], at["E"]), workers=workers, root=root, log=_log)
+    finally:
+        driver.release_copy(root)
+        shutil.rmtree(root, ignore_errors=True)
+    died = [{f: r.get(f) for f in ("life", "died", "wall_violation")} for r in results
+            if "died" in r or "wall_violation" in r]
+    ok = [r for r in results if "died" not in r and "wall_violation" not in r]
+    rows = [evidence_individual(r, k, margin) for r in ok]
+    summary = evidence_summary(rows)
+    out = {"lives": [lf["index"] for lf in lives], "T": at["T"], "E": at["E"],
+           "settings": {"mode": "propose", "settle_sources": "owner", "evidence_k": k, "evidence_margin": margin,
+                        **{f: v for f, v in driver.learning_settings("propose", at["T"]).items()
+                           if f in ("gap_k", "wrong_min_readings", "mechanism_corroboration")},
+                        "gap_tolerance": "the default"},
+           "frame": frame("development", sys.argv), "source": source_record(ok), "children_died": died,
+           "budget": {"workers": workers, "wall_seconds": time.perf_counter() - started,
+                      "cpu_seconds": sum(r["experience"]["cost"]["cpu_seconds"] for r in ok)},
+           "summary": summary, "figures": _evidence_figures(summary), "per_life": rows}
+    if step == "check":
+        f = out["figures"]
+        far = {name: {"measured": f[name], "pre_check": PRECHECK[name], "most": most,
+                      "far": f[name] is None or abs(f[name] - PRECHECK[name]) > most}
+               for name, most in PRECHECK_STOP.items()}
+        out["against_pre_check"] = {"figures": far, "continue": not died and not any(x["far"] for x in far.values())}
+    elif step == "confirm":
+        out["verdict"] = evidence_verdict(summary)
+        out["note"] = "run once; no setting was changed after seeing these lives"
+    else:
+        out["note"] = "information only (spec 19.11 expects the gap share to fail at T = 30, E = 12)"
+        out["verdict_if_it_were_registered"] = evidence_verdict(summary)
+    block[step] = out
+    return record
+
+
 def choose(table: dict) -> dict:
     """The cheapest (E x T) setting where at least GAP_SHARE of individuals reach k with a precision of `wrong` of
     at least PRECISION; ties go to the larger k, then to the source `owner`. None when no setting qualifies."""
@@ -968,6 +1214,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("rerun", parents=[common], help="labels v3, the gap rule end to end, sizes v4 (spec 18)")
     p.add_argument("--record", required=True)
     p.add_argument("--sweep-lives", type=int, default=24)
+    p = sub.add_parser("evidence", parents=[common], help="spec 19's evidence branch end to end (d_evidence_rule_v1)")
+    p.add_argument("--record", required=True)
+    p.add_argument("--step", required=True, choices=tuple(EVIDENCE_LIVES))
     p = sub.add_parser("apply", parents=[common])
     p.add_argument("--record", required=True)
     p.add_argument("--thresholds", required=True)
@@ -1001,6 +1250,8 @@ def main(argv=None) -> int:
         write(labels_rerun(args), args.out or args.record)
     elif args.command == "rerun":
         write(rerun_v3(args), args.out or args.record)
+    elif args.command == "evidence":
+        write(evidence_run(args), args.out or args.record)
     elif args.command == "apply":
         apply(Path(args.record), Path(args.thresholds))
     elif args.command == "look":

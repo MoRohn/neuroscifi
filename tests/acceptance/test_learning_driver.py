@@ -361,6 +361,13 @@ def test_learning_driver_night_detect_and_the_held_check(life, tmp_path):
     check = {f: sum(ep["held_check"][f] for ep in epochs) for f in ("agree", "disagree", "unmatched")}
     assert check["agree"] > 0 and check["disagree"] == 0          # the product's stored held is the evaluator's
     assert len(out["traces"]["scopes"]) == check["agree"] + check["unmatched"]
+    evidence, nights = out["traces"]["evidence"], out["traces"]["nights"]      # spec 19's label, for the parent
+    assert len(evidence) == len(out["traces"]["scopes"]) and len(nights) == 2 and nights[0] < nights[1]
+    assert any(x[6] for x in evidence)
+    for x in evidence:
+        assert x[6] in (None, "suspect", "unsuspected") and (x[6] is None) == (x[7] is None)
+        assert x[4] != "mechanism" or (x[6] is None and x[9] is None)       # no label, no reading error
+        assert x[7] is None or x[7] <= nights[1] + 1e-6                   # labelled by a night
 
 
 def test_learning_driver_the_cheater_s_roots_never_hold_the_home(tmp_path):
