@@ -61,7 +61,8 @@ REGIONS = ("a", "b", "c", "d", "d_prime")
 STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word", "d.camera", "d.word", "d.mechanism",
           "d_prime.camera", "d_prime.word", "d_prime.mechanism")
 HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long", "readings_too_noisy",
-                     "reference_unreliable", "outcome_source_unreliable", "earlier_setup_missed", "world_changed")
+                     "reference_unreliable", "outcome_source_unreliable", "earlier_setup_missed", "world_changed",
+                     "acted_during_change", "acted_on_few_readings")
 VERIFIERS = ("verify-v1",)
 JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired", "not_corroborated",
               "awaiting_references")
@@ -85,7 +86,9 @@ _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "s
               "budget", "reserve", "most", "evaluations", "cursor", "sign", "size", "gained", "baseline", "train",
               "training", "ran", "stage", "detect", "sets", "slice", "done",
               # why a sub-step stopped its stage (learning/cycle.py, RECURSIVE R3-A3 review fixes)
-              "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted")
+              "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
+              # a gap's explanations (learning/hypotheses.py, RECURSIVE R4-A)
+              *HYPOTHESIS_LABELS)
 JSON_WORDS = frozenset((*_JSON_KEYS, *STRATA, *REGIONS, "camera", "word", "mechanism", "act", "observe", "ask",
                         "test_reference", "defer", "rules-v1", "information-v1", "learned-v1", *NEXT_WORDS[:6],
                         *EXECUTIONS, "as_predicted", "not_as_predicted", "no_difference", "not_run", "v1", "v2", "v3",

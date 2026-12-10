@@ -1074,7 +1074,10 @@ LEARNING_GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "env
 # A hypothesis's label, from the fixed table per cause (spec section 6)
 LEARNING_HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long",
                               "readings_too_noisy", "reference_unreliable", "outcome_source_unreliable",
-                              "earlier_setup_missed", "world_changed")
+                              "earlier_setup_missed", "world_changed",
+                              # spec 19.6's causes (learning/hypotheses.py, RECURSIVE R4-A): act where it is safe,
+                              # defer while a change builds or before enough readings came in
+                              "acted_during_change", "acted_on_few_readings")
 LEARNING_EXPERIMENT_STATES = ("planned", "running", "done", "stopped")
 LEARNING_RESULT_WORDS = ("as_predicted", "not_as_predicted", "no_difference", "not_run")
 LEARNING_HYPOTHESIS_STATUSES = ("open", "held", "refuted", "dropped")
@@ -1125,6 +1128,10 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     # the gap's nights of search reached their limit, a test whose child ran left no result, or a test interrupted from
     # outside, its candidate left unjudged (RECURSIVE R3-A3 review)
     "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
+    # a gap's explanations as words of a design, a result and a search's start (learning/hypotheses.py, RECURSIVE
+    # R4-A): a prediction's and a result's outcome (`control`), a figure per explanation, the start a candidate came
+    # from, and the explanation a night stopped on
+    *LEARNING_HYPOTHESIS_LABELS,
     # values
     *LEARNING_STRATA, *LEARNING_REGIONS, *LEARNING_SCOPE_KINDS, *LEARNING_ACTIONS, *LEARNING_RULES,
     *LEARNING_EXPERIMENT_KINDS, *LEARNING_EXECUTIONS, *LEARNING_RESULT_WORDS, "v1", "v2", "v3", "abrupt", "paired",

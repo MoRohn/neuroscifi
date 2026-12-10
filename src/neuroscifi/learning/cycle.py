@@ -106,8 +106,9 @@ SETTLE_BATCH = 4                # epochs detect settles in one write transaction
 SEARCH_LIMIT = 3                # nights of search on one gap without a kept candidate; then it waits for new outcomes
 INTERRUPTED_MOST = 3            # tests of one candidate interrupted from outside; then it is judged `abstained`
 # simulated decisions charged for a try of a stage that failed or crashed before its row (its work was rolled back or
-# lost, but it was computed): a sets try draws about 600 to 690 here, a slice at most LEARN_SLICE
-LOST = {"detect": 0, "sets": 700, "slice": LEARN_SLICE}
+# lost, but it was computed): a sets try draws about 600 to 690 here, and the experiments before the search at most
+# hypotheses.PLAN_MOST by their estimate, 400 at the longest variants (RECURSIVE R4-A); a slice at most LEARN_SLICE
+LOST = {"detect": 0, "sets": 700 + 400, "slice": LEARN_SLICE}
 # the fewest observations behind a figure of estimate.signature before it shapes the practice variants
 SIGNATURE_MIN = {"noise": 20, "change_rate": 50, "reference_reliability": 5}
 _PART = ("stratum", "noise", "change_rate", "reference_reliability")
@@ -365,6 +366,8 @@ def _detect(db, cycle_id, now, budget, began) -> dict:
             return _write(db, cycle_id, 1, gap, now, budget, began, ran="detect", stage=stage, cursor=cursor,
                           evaluations=cursor.get("evaluations", 0))
         _move(db, gap, _status(db, gap), "investigating", "search", now)
+        from . import hypotheses
+        hypotheses.ensure(db, gap, now)     # the gap's explanations, before any experiment (RECURSIVE R4-A)
         return _write(db, cycle_id, 1, gap, now, budget, began, ran="detect", stage="sets")
 
 
@@ -445,20 +448,33 @@ def _late(db, work):
 
 
 def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
-    from . import candidate
+    from . import candidate, hypotheses
 
     generic = config.load(db).config.practice == "generic"
+    left = budget["decisions"] - used["decisions"]
 
     def work(late):
-        found = candidate.search(late, gap, budget["decisions"] - used["decisions"], _seed(cycle_id),
-                                 signature=None if generic else signature(db, gap), now=now, slice_budget=0,
-                                 generic=generic)
+        sig = None if generic else signature(db, gap)
+        # RECURSIVE R4-A: the experiment the gap's explanations call for before the search (none: the search as it
+        # was); a `no_change` ends the night's work on the gap; else the search's starts gain the explanations' shapes
+        planned = hypotheses.plan(late, gap, left, _seed(cycle_id), now, signature=sig, generic=generic)
+        found = None if planned["no_change"] else candidate.search(
+            late, gap, left - planned["spent"], _seed(cycle_id), signature=sig, now=now, slice_budget=0,
+            generic=generic)
         late.begin()                # the write lock, for the checks and the writes only
         if _status(db, gap) != "investigating":
             db.execute("ROLLBACK")
             return "gap_moved"
+        written = sum(_written(db, "learning_experiments", e, _BEGUN + _ENDED)
+                      for e in hypotheses.write(db, gap, planned, now))
+        if found is None:
+            _move(db, gap, "investigating", "no_change", "wait_for_outcomes", now)
+            return _write(db, cycle_id, n, gap, now, budget, began, ran="sets", stage="done",
+                          decisions=planned["spent"], written=written, stopped=planned["no_change"])
+        found["state"]["starts"] += planned["starts"]
         return _searched(db, cycle_id, n, gap, found, now, budget, began, ran="sets",
-                         written=_written(db, "learning_experiments", found["experiment"], _BEGUN))
+                         decisions=found["spent"] + planned["spent"],
+                         written=written + _written(db, "learning_experiments", found["experiment"], _BEGUN))
     out = _late(db, work)
     return _stop(db, cycle_id, n, gap, now, budget, began, "sets", out) if isinstance(out, str) else out
 
@@ -670,7 +686,7 @@ def _encode(state) -> dict:
 def _decode(db, gap, r, *, searching=True) -> dict | None:
     """candidate.search's state from a cursor (_encode), or None when the search cannot go on: the candidate in force
     is not the parent it began from, or (`searching`) its experiment is not running."""
-    from . import candidate, policy
+    from . import candidate, hypotheses, policy
 
     parent_id, parent = candidate._parent(db)
     if (parent is None) != ("sha256" not in r) or (parent is not None and policy.digest(parent) != r["sha256"]):
@@ -683,6 +699,7 @@ def _decode(db, gap, r, *, searching=True) -> dict | None:
     costs = r["cost_vector"].upper()
     starts = [("parent", None if parent is None else list(parent)),
               ("defer_everything", list(candidate.DEFER_EVERYTHING)), ("rules-v1", list(candidate.RULES_LIKE))]
+    starts += hypotheses.starts(db, gap)        # the explanations' shapes the sets stage added (RECURSIVE R4-A)
     state = {"gap": gap, "seed": r["seed"], "budget": r["budget"], "costs": costs, "generic": bool(r["generic"]),
              "horizon": r.get("horizon"), "signature": {k: r[k] for k in _PART if k in r},
              "seeded": bool(r["seeded"]), "experiment": experiment, "reserve": r["reserve"],
