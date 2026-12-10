@@ -186,12 +186,13 @@ def sigterm():
 
 
 def test_the_probes_are_the_briefs_and_five_of_them_change_the_machine():
-    """MS-05's fifteen, MS-15.0's http_server_start (the 35 s server start of the first macOS run) and MS-15.1's
-    tmp_group (the group of a new folder in the temporary folder), which read only."""
+    """MS-05's fifteen, MS-15.0's http_server_start (the 35 s server start of the first macOS run), MS-15.1's
+    tmp_group (the group of a new folder in the temporary folder) and RECURSIVE R7-A's train_backend (can the
+    optional adapter train here), which read only."""
     assert set(ALL) == {"rlimits", "flock_dirfd", "af_unix", "fullfsync", "start_method", "numerics", "memory_facts",
                         "sandbox", "metal", "hostname", "sudo_and_accounts", "listener_owner", "peer_credentials",
-                        "launchd", "bash32", "http_server_start", "tmp_group"}
-    assert len(ALL) == 17
+                        "launchd", "bash32", "http_server_start", "tmp_group", "train_backend"}
+    assert len(ALL) == 18
     assert set(common.DESTRUCTIVE) == {"sudo_and_accounts", "listener_owner", "peer_credentials", "launchd", "bash32"}
     assert probe_text("bash32", "sh") and probe_text("bash32_guard", "sh")
 

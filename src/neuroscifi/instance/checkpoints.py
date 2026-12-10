@@ -298,6 +298,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #   semantic_setup       what `nsf setup` wrote to the memory settings, by which setup tells the owner's edits
 #   sleep                the sleep schedule and switches (sleep/config.py): no content of the owner's; a row that is
 #                        not a JSON object is left out of the copy (no row reads as sleep off)
+#   learning             the learning cycle's mode, budget, costs and caps (learning/config.py), carried as sleep is
 # Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
 # copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
@@ -306,7 +307,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
 # like the autonomy ledger), and the counters, schema version and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
-                "inference:rerank", "semantic", "semantic_setup", "sleep")
+                "inference:rerank", "semantic", "semantic_setup", "sleep", "learning")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -346,7 +347,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "inference:embed": "memory model settings (embeddings)",
               "inference:rerank": "memory model settings (reranking)", "semantic": "memory settings",
               "semantic_setup": "record of what setup wrote to the memory settings",
-              "sleep": "sleep settings (schedule and switches)"}
+              "sleep": "sleep settings (schedule and switches)",
+              "learning": "learning settings (mode, budget and limits)"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -453,7 +455,8 @@ def row_rule(key):
     """The RowRule of a carried object row; None for the feeds (a list: _carried_feeds), setup's memory record (a
     record, not a choice: a damaged one is left out, so setup leaves the memory settings as they are) and the sleep
     settings (an object is carried as it stands and read by sleep/config.py as the live file reads it, a damaged
-    field as off; a row that is not an object is left out, which reads as sleep off)."""
+    field as off; a row that is not an object is left out, which reads as sleep off), and the learning settings
+    (the same, by learning/config.py: a damaged row reads as learning off)."""
     if key == "webcortex":
         return _web_rule()
     if key == "webcortex.autonomy":
@@ -888,6 +891,11 @@ def _learn():
     return learn
 
 
+def _learning_record():
+    from ..learning import record                        # lazy: learning/ imports this package (RECURSIVE)
+    return record
+
+
 def _read_forgets(db, now, wanted=None):
     from ..webcortex.signing import FRESH_SECONDS
     settings, warnings = _live_settings(db)
@@ -924,6 +932,9 @@ def _read_forgets(db, now, wanted=None):
         # The Wave 4 rows and holds the live file holds (migration 23): the copy keeps no other row of a scope, and
         # takes the live holds in (lineage.replay; None: no Wave 4 tables to ask).
         "mcs_w4": lineage.kept(db),
+        # The learning record's rows the live file holds, with each gap's and candidate's state: the copy keeps no
+        # other, and what the live file invalidated or rolled back stays so (learning/record.replay; None: no tables).
+        "learning": _learning_record().held(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1211,6 +1222,9 @@ def _replay(copy, forgets, now):
     mcs_removed = lineage.replay(copy, live=forgets.get("mcs") if forgets else None,
                                  kept=forgets.get("mcs_w4") if forgets else None)
     mcs_holds_carried = mcs_removed.pop("mcs_holds_carried", 0)
+    # And the learning record's rows (schema 28): the replayed forgets' triggers took what they reach; the copy keeps
+    # only what the live file holds, in the state the live file holds it.
+    learning_removed = _learning_record().replay(copy, forgets.get("learning") if forgets else None, now)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1232,7 +1246,8 @@ def _replay(copy, forgets, now):
             **({"artifact_holds_carried": holds_carried} if holds_carried else {}),
             **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {}),
             **({"mcs_removed": mcs_removed} if mcs_removed else {}),
-            **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {})} | (
+            **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {}),
+            **({"learning_removed": learning_removed} if learning_removed else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
 

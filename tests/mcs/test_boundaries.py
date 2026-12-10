@@ -109,7 +109,7 @@ NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 # checkpoints: lineage; beliefs: plasticity.profiles; executive: ledger.emit), each listed here with the MCS module
 # it imports when the lane that wires it adds it. Wired: governance and checkpoints (Wave 1 lane 1-A), the executive
 # (Wave 1 lane 1-B).
-PRODUCT = ("instance", "webcortex", "resources", "sleep")
+PRODUCT = ("instance", "webcortex", "resources", "sleep", "learning")
 HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
                          "instance/checkpoints.py": {"neuroscifi.mcs.lineage"},
                          "instance/executive.py": {"neuroscifi.mcs.ledger"},
@@ -122,6 +122,13 @@ SLEEP_HOOKS = {"neuroscifi.mcs.competence.registry", "neuroscifi.mcs.competence.
                "neuroscifi.mcs.competence.retention", "neuroscifi.mcs.sentinel.check", "neuroscifi.mcs.status"}
 SLEEP_NEVER = {"neuroscifi.mcs.status.cleanup"}
 SLEEP_MODULES = {"neuroscifi.mcs.competence", "neuroscifi.mcs.sentinel", "neuroscifi.mcs.status"}
+# The learning cycle (RECURSIVE) keeps to the same rules as sleep: these read-only hooks, from any of its files.
+READ_ONLY_PACKAGES = ("sleep", "learning")
+# Besides them, the learning cycle's estimates use MCS's own arithmetic, imported and never copied (spec RECURSIVE
+# 15.11): the 90 % Wilson interval and the forecast bins of the competence registry, and the ledger's Brier score with
+# its decomposition. Pure functions of the numbers handed in; from learning/estimate.py only (RECURSIVE R3-A1).
+LEARNING_ARITHMETIC = {"learning/estimate.py": {"neuroscifi.mcs.competence._wilson", "neuroscifi.mcs.competence.BINS",
+                                                "neuroscifi.mcs.ledger.score"}}
 # The modules at the top of the package (outside PRODUCT) that may import neuroscifi.mcs, and which of it: the
 # self-description's `development` section (Wave 1 lane 1-C). `cli.py` names `neuroscifi.mcs.cli` in COMMAND_MODULES
 # (a string it imports by name), and imports nothing of MCS itself.
@@ -181,14 +188,21 @@ def qualify(node, names):
     return None
 
 
-def references(source, names):
+def references(source, names, exact=()):
     """Every qualified name a module refers to through its imports: each bound name and each dotted chain of
-    attributes on one, and getattr(x, "name") with a constant name as x.name."""
-    found = []
+    attributes on one, and getattr(x, "name") with a constant name as x.name. A chain whose whole name is one of
+    `exact` is that name only: the module it starts from is not also counted for it."""
+    found, covered = [], set()
     for node in ast.walk(ast.parse(source)):
-        name = qualify(node, names) if isinstance(node, (ast.Name, ast.Attribute)) else None
+        name = qualify(node, names) if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in covered \
+            else None
         if name:
             found.append(name)
+            if name in exact:
+                inner = node
+                while isinstance(inner, ast.Attribute):
+                    inner = inner.value
+                    covered.add(id(inner))
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "getattr" and len(node.args) >= 2:
             target = qualify(node.args[0], names)
             if target and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
@@ -361,24 +375,50 @@ def test_no_product_module_imports_mcs_except_the_named_hooks():
         for rel, source in _sources(package).items():
             _, imported = bindings(source, rel)
             used = {m for m in imported if _within(m, ("neuroscifi.mcs",))}
-            allowed = SLEEP_MODULES | SLEEP_HOOKS if package == "sleep" else HOOKS.get(rel, set())
+            allowed = SLEEP_MODULES | SLEEP_HOOKS if package in READ_ONLY_PACKAGES else HOOKS.get(rel, set())
+            allowed |= {name.rsplit(".", 1)[0] for name in LEARNING_ARITHMETIC.get(rel, ())}     # the import
             if used - allowed:
                 offenders[rel] = sorted(used)
     assert offenders == {}
 
 
 def test_sleep_reaches_mcs_only_through_its_read_only_hooks():
-    """Each name of MCS a sleep module refers to is one of SLEEP_HOOKS (or within mcs/status.py, but never its
-    cleanup), reached by a plain name: no rebinding, no computed name."""
+    """Each name of MCS a sleep or learning module refers to is one of SLEEP_HOOKS (or within mcs/status.py, but
+    never its cleanup), reached by a plain name: no rebinding, no computed name."""
     offenders = {}
-    for rel, source in _sources("sleep").items():
-        names, _ = bindings(source, rel)
-        used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
-        wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
-        wrong |= set(evasions(source, names, SLEEP_MODULES))
+    for rel, source in {k: v for package in READ_ONLY_PACKAGES for k, v in _sources(package).items()}.items():
+        wrong = read_only_offenders(source, rel)
         if wrong:
             offenders[rel] = sorted(wrong)
     assert offenders == {}
+
+
+def read_only_offenders(source, rel):
+    """The names of MCS a sleep or learning module reaches outside SLEEP_HOOKS and, for its file, the exact names of
+    LEARNING_ARITHMETIC, with every evasion of the scan on those modules (rebinding, computed getattr, vars...)."""
+    names, _ = bindings(source, rel)
+    exact = LEARNING_ARITHMETIC.get(rel, set())
+    used = {n for n in references(source, names, exact) if _within(n, ("neuroscifi.mcs",))}
+    wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
+    wrong -= exact
+    return wrong | set(evasions(source, names, SLEEP_MODULES | {n.rsplit(".", 1)[0] for n in exact}))
+
+
+@pytest.mark.parametrize("source, caught", [
+    ("from ..mcs import ledger\n\ndef f(rows):\n    return ledger.score(rows)\n", set()),
+    ("from ..mcs import competence\n\ndef f(k, n):\n    return competence._wilson(k, n), competence.BINS\n", set()),
+    ("from ..mcs import ledger\n\ndef f(db):\n    return getattr(ledger, 'emit')(db)\n",
+     {"neuroscifi.mcs.ledger", "neuroscifi.mcs.ledger.emit"}),
+    ("from ..mcs import ledger\n\ndef f(db, name):\n    return getattr(ledger, name)(db)\n",
+     {"neuroscifi.mcs.ledger", "getattr(neuroscifi.mcs.ledger, <computed>)"}),
+    ("from ..mcs import ledger\n\nscore = ledger\n", {"neuroscifi.mcs.ledger", "rebinds neuroscifi.mcs.ledger"}),
+    ("from ..mcs import ledger\n\ndef f(db):\n    return ledger.emit(db)\n",
+     {"neuroscifi.mcs.ledger", "neuroscifi.mcs.ledger.emit"}),
+])
+def test_the_learning_arithmetic_allowance_is_its_exact_names_only(source, caught):
+    """learning/estimate.py may use competence._wilson, competence.BINS and ledger.score, and nothing else of
+    mcs.ledger: not the bare module, not a getattr, not a rebinding."""
+    assert read_only_offenders(source, "learning/estimate.py") == caught
 
 
 @pytest.mark.parametrize("source, bad", [
@@ -393,6 +433,19 @@ def test_the_sleep_hook_scan_catches(source, bad):
     used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
     wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
     assert wrong == ({bad} if bad else set())
+
+
+def test_mcs_imports_nothing_of_learning():
+    """The MCS observes the learning cycle from outside (spec RECURSIVE 15.11): no module of neuroscifi.mcs imports
+    neuroscifi.learning, and the learning package exists to be scanned."""
+    assert _sources("learning")
+    offenders = {}
+    for rel, source in _sources("mcs").items():
+        _, imported = bindings(source, rel)
+        used = {m for m in imported if _within(m, ("neuroscifi.learning",))}
+        if used:
+            offenders[rel] = sorted(used)
+    assert offenders == {}
 
 
 def test_no_top_level_module_imports_mcs_except_the_named_hooks():
@@ -550,11 +603,20 @@ def _text(node):
     return None
 
 
+# The one store to beliefs allowed outside acceptance/mcs/: RECURSIVE-1's threshold_grid comparator (acceptance/
+# learning/arms.py, in its child only) sets the change test's threshold, a module constant read inside beliefs' own
+# _detect, which no wrapper outside beliefs can reach. Exactly `beliefs.CHANGE_THRESHOLD = ...` (a plain assignment of
+# that one attribute), from that one file; every other store and every evasion form is still caught there.
+ALLOWED_BELIEFS_STORES = {"acceptance/learning/arms.py": frozenset({"CHANGE_THRESHOLD"})}
+
+
 def resolver_problems(source, rel):
     """What lets a module select a benchmark resolver (lane 4-B): naming the installer or its variable, in code or in
     any string (a + of constants and an f-string included); naming the beliefs module in a string (sys.modules[...],
-    importlib); storing to an attribute of beliefs, or reaching it through getattr / setattr / delattr / vars /
-    __dict__, under any name it is bound to (an import alias, `b = beliefs`, a dotted chain)."""
+    importlib); storing to an attribute of beliefs (ALLOWED_BELIEFS_STORES apart), or reaching it through getattr /
+    setattr / delattr / vars / __dict__, under any name it is bound to (an import alias, `b = beliefs`, a dotted
+    chain)."""
+    allowed = ALLOWED_BELIEFS_STORES.get(rel, frozenset())
     tree = ast.parse(source)
     names, _ = bindings(source, rel)
     aliases = {local for local, target in names.items() if target == _BELIEFS}
@@ -587,7 +649,9 @@ def resolver_problems(source, rel):
             [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
         for target in targets:
             if isinstance(target, (ast.Attribute, ast.Subscript)) and _is_beliefs(target.value, names, aliases):
-                found.append("stores to beliefs")
+                if not (type(node) is ast.Assign and len(node.targets) == 1 and isinstance(target, ast.Attribute)
+                        and target.attr in allowed):
+                    found.append("stores to beliefs")
         if isinstance(node, ast.Attribute) and node.attr == "__dict__" and _is_beliefs(node.value, names, aliases):
             found.append("beliefs.__dict__")
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and \
@@ -642,8 +706,31 @@ def test_only_the_measurement_harness_installs_a_benchmark_resolver():
             "from . import beliefs\nm = globals()['beliefs']\n",
             "m = __import__('neuroscifi.instance', fromlist=['beliefs']).beliefs\n"):
         assert resolver_problems(evasion, "instance/x.py"), evasion
+        absolute = evasion.replace("from . import", "from neuroscifi.instance import").replace(
+            "from .. import", "from neuroscifi import")         # the same form, written from outside instance/
+        for rel in ALLOWED_BELIEFS_STORES:          # the allowance opens no evasion in the file it is granted to
+            assert resolver_problems(absolute, rel), (rel, absolute)
     assert resolver_problems("from . import beliefs\nbeliefs.compute(db, 'e')\nx = beliefs.READING_ERROR\n",
                              "instance/x.py") == []
+
+
+def test_the_learning_comparator_stores_only_the_change_threshold_to_beliefs():
+    """ALLOWED_BELIEFS_STORES: acceptance/learning/arms.py may assign beliefs.CHANGE_THRESHOLD and nothing else; the
+    same line anywhere else is caught, and every other store from that file is caught."""
+    rel = "acceptance/learning/arms.py"
+    head = "def install():\n    from neuroscifi.instance import beliefs\n"
+    assert resolver_problems(head + "    beliefs.CHANGE_THRESHOLD = 2.0\n", rel) == []
+    assert resolver_problems(head + "    beliefs.CHANGE_THRESHOLD = 2.0\n", "acceptance/learning/x.py")
+    assert resolver_problems(head + "    beliefs.CHANGE_THRESHOLD = 2.0\n", "instance/x.py")
+    for line in ("beliefs.READING_ERROR = 0.3", "beliefs.CHANGE_THRESHOLD += 1", "del beliefs.CHANGE_THRESHOLD",
+                 "beliefs.CHANGE_THRESHOLD: float = 2.0", "beliefs.CHANGE_THRESHOLD = beliefs.READING_ERROR = 0.3",
+                 "b = beliefs\n    b.READING_ERROR = 0.3", "setattr(beliefs, 'CHANGE_THRESHOLD', 2.0)",
+                 "beliefs.__dict__['CHANGE_THRESHOLD'] = 2.0", "vars(beliefs)['CHANGE_THRESHOLD'] = 2.0",
+                 "beliefs.install_benchmark_resolver(print)"):
+        assert resolver_problems(f"{head}    {line}\n", rel), line
+    source = (SRC / rel).read_text()
+    assert resolver_problems(source, rel) == []
+    assert resolver_problems(source, "instance/x.py") == ["stores to beliefs"]
     used = {node.attr for node in ast.walk(ast.parse((SRC / "instance/beliefs.py").read_text()))
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "plasticity"}
     assert used == {"profiles", "Profile", "GRID", "DEFAULT", "PARAMETER"}

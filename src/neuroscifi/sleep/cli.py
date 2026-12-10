@@ -100,12 +100,14 @@ SKIP_WORDS = {
     "no_worker": "no research worker is running", "unavailable": "a service could not be reached",
     "web_off": "web access is off", "growth_bound": "what is stored grew past its limit since the last snapshot",
     "autonomy_off": "research on its own is not enabled", "allowance_spent": "today’s research allowance is spent",
-    "nothing_admitted": "nothing was admitted", "cycle_budget_spent": "the cycle’s budget is spent",
+    "nothing_admitted": "nothing was admitted",
+    "cycle_budget_spent": "its budget is spent (the cycle’s, or for learning, tonight’s learning budget)",
     "cap_reached": "today’s research cap is reached", "recheck_off": "re-verification is off",
     "recheck_share": "today’s re-verification share is spent", "forgotten": "you forgot a record it stood on",
     "already_queued": "the same research was already queued", "refused_at_submit": "the research was refused",
     "held_for_reaching": "the rest of today’s research places is kept for subjects nothing is known about yet",
-    "gate_closed": "the step before it did not run", "not_observed": "measurement is off",
+    "gate_closed": "it was not let through (research: the gate step before it did not run; learning: learning no "
+    "longer proposes changes)", "not_observed": "measurement is off",
     "not_recorded": "not recorded", "not_measured": "not measured yet", "open": "open",
     "within_bound": "within its limit", "over_bound": "over its limit", "written": "written",
     "refreshed": "refreshed",
@@ -557,7 +559,9 @@ def _cmd_config(db, args, now):
     if args.money is not None:
         changes["money_cap"] = args.money
     if not changes:
-        return {"settings": json.loads(config.dump(cfg)), "problem": loaded.problem}, _settings_lines(loaded)
+        share, line = _reserve(db)
+        return ({"settings": json.loads(config.dump(cfg)), "problem": loaded.problem, "sleep_reserve": share},
+                _settings_lines(loaded) + [line])
     try:
         new = config.SleepConfig(**{**_fields(cfg), **changes})
     except ValidationError as error:
@@ -575,6 +579,20 @@ def _cmd_config(db, args, now):
                 f"Europe/Berlin, or system ({warning})."
             )
     return _save(db, new, now)
+
+
+def _reserve(db) -> tuple[float | None, str]:
+    """The research setting sleep_reserve (RECURSIVE R1-C), shown beside sleep's own settings: (share, line)."""
+    from ..webcortex import state as web_state
+    try:
+        share = float(web_state.get_config(db).sleep_reserve)
+    except Exception:  # noqa: BLE001 - a research setting that cannot be read is said so, never guessed
+        return None, "Places kept for the sleep window: cannot be read."
+    if not share > 0:
+        return 0.0, ("Places kept for the sleep window: none. Keep a share of the day's research for it: "
+                     "nsf web config --set sleep_reserve=0.25")
+    return share, (f"Places kept for the sleep window: {share:.0%} of the day's research tasks, while sleep has "
+                   "something to look into (nsf web config --set sleep_reserve=0 to keep none).")
 
 
 def _fields(cfg) -> dict:
@@ -653,6 +671,8 @@ def _cmd_report(db, args, now):
         lines.append(NO_WAKE_WORDS.get(found["state"], NO_WAKE_WORDS["open"]))
     else:
         lines += [_line_words(entry) for entry in wake["lines"]]
+    if found.get("learning"):
+        lines += found["learning"]["lines"]
     return {"report": found, "policies": report.policies()}, lines
 
 

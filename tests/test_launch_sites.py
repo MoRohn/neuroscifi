@@ -240,6 +240,14 @@ SITES = {
     ("neuroscifi.start_cli:_add_phone", "loop"): (1, "owner", "`nsf start`: waits for the phone the owner adds"),
     ("neuroscifi.start_cli:_wait_for_url", "loop"): (1, "owner", "`nsf start`: waits, bounded, for the console"),
     ("neuroscifi.lab.cli:_reproduce", "process"): (1, "owner", "`nsf reproduce`: runs scripts/reproduce.py"),
+    ("neuroscifi.learning.adapter.runner:main", "process"):
+        (1, "owner", "scripts/learning_train_container.sh: looks the pinned image up (docker image inspect, once)"),
+    ("neuroscifi.learning.adapter.runner:run_stage", "process"):
+        (1, "owner", "scripts/learning_train_container.sh: one throwaway training container per stage, one at a time"),
+    ("neuroscifi.learning.adapter.runner:_stop_container", "process"):
+        (1, "owner", "stops that run's own container by its name, past its time limit or when interrupted"),
+    ("neuroscifi.learning.candidate:test", "process"):
+        (1, "request", "the candidate's fresh-process practice test, inside the night's learning step"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.sleep.cli:_commands", "process"):
@@ -316,6 +324,36 @@ SITES = {
         (1, "owner", "`... seal open | complete`, the rehearsal and the look (through pinned.system()): at most two "
                      "short probes, once per process, `unshare -rmn true` and `bwrap ... -- /bin/true`, that tell "
                      "whether the arms' operating-system isolation is available here (the critic's ruling Q16), "
+                     "measurement only"),
+    ("neuroscifi.acceptance.learning.driver:_Child.__init__", "process"):
+        (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: one isolated interpreter per "
+                     "individual-arm phase (pinned.command, its audit hook refusing spawns, connections and the "
+                     "evaluator's folder) that lives the individual's epochs and ends with the phase, measurement only"),
+    ("neuroscifi.acceptance.learning.driver:run_many", "executor"):
+        (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: at most 6 threads, each waiting on one "
+                     "individual-arm's child; the pool ends with the run, measurement only"),
+    ("neuroscifi.acceptance.learning.driver:_Child.close", "loop"):
+        (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: the parent reaps one ended child with "
+                     "wait4 (its own CPU time, so the cap's SIGKILL is told from the system's), killing it after 30 s, "
+                     "measurement only"),
+    ("neuroscifi.acceptance.learning.learned:FreshTest.__init__", "process"):
+        (1, "owner", "`python -m neuroscifi.acceptance.learning.learned` (and the acceptance tests of the learned arms): "
+                     "the parent starts the night's candidate test (candidate._BOOT, the product's own environment and "
+                     "fresh session) that a learned arm's guarded child relays to it through candidate.LAUNCHER, one "
+                     "at a time; the product's polls and end() reach it, and the parent kills it a grace past the "
+                     "timeout it was handed, measurement only"),
+    ("neuroscifi.acceptance.learning.learned:FreshTest.__init__", "loop"):
+        (1, "owner", "the same: the parent writes the relayed body to the test's stdin with select, bounded, "
+                     "measurement only"),
+    ("neuroscifi.acceptance.learning.learned:FreshTest.poll", "loop"):
+        (1, "owner", "the same: the parent reads the test's output with select for at most the poll's seconds and "
+                     "its own bound, then reaps it with wait4 (its CPU time), measurement only"),
+    ("neuroscifi.acceptance.learning.planted:run.pool", "executor"):
+        (1, "owner", "`python -m neuroscifi.acceptance.learning.planted`: at most 4 spawned worker processes that build, "
+                     "fit and score planted candidates (2 while each starts candidate.test's own process); each pool "
+                     "ends with its stage, measurement only"),
+    ("neuroscifi.acceptance.learning.seal:_git", "process"):
+        (1, "owner", "`scripts/bench_learning.py look`: git, read only (status, rev-parse, branch -r --contains), "
                      "measurement only"),
     ("neuroscifi.acceptance.mcs.controls:freeze", "process"):
         (1, "owner", "the look's control V11: one read-only `git status` of the measured tree, measurement only"),

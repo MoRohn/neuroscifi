@@ -15,8 +15,8 @@ and ignores every SIGTERM after the first, so a second one cannot cut the cleanu
 
 Worst cases, in seconds, with the timeouts below (run_all.py's per-probe limit is 300): second_account() 176 (three
 looks of at most 17, one list 5, create 60, delete 60); sudo_and_accounts 191; listener_owner 266; peer_credentials
-241; launchd 225; bash32 240; http_server_start 288; rlimits 180; sandbox 120; memory_facts 75; hostname 15; the
-others run no command. All together 1841 s."""
+241; launchd 225; bash32 240; http_server_start 288; rlimits 180; sandbox 120; memory_facts 75; hostname 15;
+train_backend 10; the others run no command. All together 1851 s."""
 import json
 import os
 import platform

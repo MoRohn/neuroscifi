@@ -88,7 +88,9 @@ ACTIVITIES = {
     "sleep.cycle": {
         "kind": "cognition", "what": "a sleep cycle's work inside its window (sleep/cycle.py: opening a cycle and "
                                      "its working steps, among them phase C's research tasks, admitted by "
-                                     "autonomy.admission; off unless the owner turns sleep on)",
+                                     "autonomy.admission, and with learning at propose phase E's learn.N steps, "
+                                     "whose candidate test runs in a fresh process that ends with its step; off "
+                                     "unless the owner turns sleep on)",
         "sites": ("neuroscifi.sleep.admit:_admit", "neuroscifi.sleep.cycle:advance",
                   "neuroscifi.sleep.phases:_submit")},
     "sleep.close": {
@@ -206,7 +208,7 @@ FORWARDERS = {
 # A package that only measures (its functions appear in RUNNERS): no module of the product outside it may import it,
 # so no service can start its work; scripts/bench_cognition.py is its one caller. The MCS measurement tools
 # (statistics, the verdict rule, the seal) are measurement only too. tests/webcortex/test_background.py checks it.
-MEASUREMENT_ONLY = ("neuroscifi.acceptance.cognition", "neuroscifi.acceptance.mcs")
+MEASUREMENT_ONLY = ("neuroscifi.acceptance.cognition", "neuroscifi.acceptance.mcs", "neuroscifi.acceptance.learning")
 
 # systemd units that start something on their own (deploy/systemd), with the activities they run.
 UNITS = {

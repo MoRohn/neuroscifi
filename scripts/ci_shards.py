@@ -24,7 +24,7 @@ TESTS = [
     ("acceptance", ["tests/acceptance", "--ignore=tests/acceptance/test_mcs_final.py"], 2, "files", 717),
     ("mcs", ["tests/mcs"], 2, "files", 614),
     ("webcortex", ["tests/webcortex"], 2, "files", 523),
-    ("artifacts, instance", ["tests/artifacts", "tests/instance", "tests/sleep"], 1, "files", 265),
+    ("artifacts, instance", ["tests/artifacts", "tests/instance", "tests/sleep", "tests/learning"], 1, "files", 265),
     ("console, inference, presence, uat", ["tests/console", "tests/inference", "tests/presence", "tests/uat"], 2,
      "files", 542),
     ("top level, voice", ["tests/test_*.py", "tests/voice"], 1, "files", 337),

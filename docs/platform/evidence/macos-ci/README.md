@@ -51,7 +51,7 @@ changes the machine turns the SIGTERM into its cleanup (stopping its helpers, bo
 the throwaway account and checking that it is gone) and ignores any further SIGTERM, so a second one cannot cut the
 cleanup short. The workflow gives it 100 s for that (`--grace 100`; the longest cleanup, `listener_owner`'s, takes at
 most 97 s); a probe still there after 100 s is killed (SIGKILL), whatever it was doing. With one probe stuck, the
-probe step needs at most 1841 + 400 s, about 37.4 minutes, under its 38-minute limit.
+probe step needs at most 1851 + 400 s, about 37.5 minutes, under its 38-minute limit.
 
 ## When the workflow runs
 

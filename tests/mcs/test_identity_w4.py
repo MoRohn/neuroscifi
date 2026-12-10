@@ -18,7 +18,7 @@ import pytest
 from neuroscifi.instance import schema
 import _before
 import _identity_script as script
-from test_schema import SLEEP_TABLES
+from test_schema import LEARNING_TABLES, SLEEP_TABLES
 
 HERE = Path(__file__).resolve().parent
 LANE_BASE = "e714250"         # the commit lane 4-C0 started from: schema 22
@@ -55,7 +55,8 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert now == expected                          # every compute, explain, decide, alarm, match and table row
 
     before, after = _objects(base_path), _objects(tmp_path / "s1.sqlite")
-    again = {("trigger", "mcs_predictions_never_replaced")}       # 26: no REPLACE over a rowid (test_schema_26)
+    again = {("trigger", "mcs_predictions_never_replaced")} | CHANGED_28   # 26: no REPLACE over a rowid
+    #                                                     (test_schema_26); 28: the ledger's harness owner
     assert {k: v for k, v in after.items() if k in before and k not in again} == \
         {k: v for k, v in before.items() if k not in again}          # nothing else of the base changed
     added = set(after) - set(before)
@@ -63,11 +64,12 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
                 "mcs_refs_never_replaced"}                                             # (26)
     assert repaired <= {n for _, n in added}
     assert all(any(n == t or n.startswith(t + "_") or n.startswith("sqlite_autoindex_" + t)
-                   for t in (*W4, *SLEEP_TABLES)) for _, n in added if n not in repaired)   # (Sleep's: 27)
-    assert {n for t, n in added if t == "table"} == {*W4, *SLEEP_TABLES}
+                   for t in (*W4, *SLEEP_TABLES)) for _, n in added - ADDED_28 if n not in repaired)  # (Sleep's: 27)
+    assert ADDED_28 <= added                                                                  # (learning's: 28)
+    assert {n for t, n in added if t == "table"} == {*W4, *SLEEP_TABLES, *LEARNING_TABLES}
 
     old, new = _rows(base_path), _rows(tmp_path / "s1.sqlite")
-    assert all(new[t] == [] for t in (*W4, *SLEEP_TABLES))
+    assert all(new[t] == [] for t in (*W4, *SLEEP_TABLES, *LEARNING_TABLES))
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     config = json.loads(new_meta.pop("config"))
@@ -77,7 +79,7 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 22)
     assert born == born_before and new_meta == old_meta
     with closing(sqlite3.connect(tmp_path / "s1.sqlite")) as made:
-        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 27
+        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 28
 
 
 # what migration 26 changes and adds in a file (test_schema_26)
@@ -93,6 +95,19 @@ ADDED_27 = ({("table", t) for t in SLEEP_TABLES} | {("index", f"sqlite_autoindex
                                       "sleep_agenda_task", "sleep_agenda_subject", "sleep_agenda_status")}
             | {("trigger", "sleep_cycles_budget_fixed")}
             | {("trigger", f"{t}_never_{w}") for t in SLEEP_TABLES for w in ("replaced", "renamed")})
+
+
+def _added_28():
+    """What migration 28 (the learning record; tests/learning/test_learning_schema.py) adds in a file: every object
+    named for it, its tables' and the triggers it puts on the tables a forget deletes from."""
+    with closing(sqlite3.connect(":memory:")) as raw:
+        schema.migrate(raw)
+        return {(t, n) for t, n in raw.execute("SELECT type, name FROM sqlite_master")
+                if n.startswith(("learning_", "sqlite_autoindex_learning_"))}
+
+
+ADDED_28 = _added_28()
+CHANGED_28 = {("table", "improvement_ledger")}     # built again: decided_by may say harness_owner; the same rows
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 
@@ -120,13 +135,13 @@ def test_s1_against_schema_23_differs_by_migration_24_only(head, tmp_path):
                        ("trigger", "mcs_proposals_moved_by_the_rules"), ("trigger", "mcs_profiles_bounded_json"),
                        ("trigger", "mcs_deficiencies_bounded_json_i"),
                        ("trigger", "mcs_deficiencies_bounded_json_u")     # (the last four: migration 25)
-                       } | CHANGED_26
+                       } | CHANGED_26 | CHANGED_28
     assert set(after) - set(before) == {("trigger", "mcs_profiles_by_given"),
-                                        ("index", "mcs_holds_uncleared")} | ADDED_26 | ADDED_27 \
+                                        ("index", "mcs_holds_uncleared")} | ADDED_26 | ADDED_27 | ADDED_28 \
         and not set(before) - set(after)
     old, new = _rows(head_path), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (27, 23)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (28, 23)
     assert born == born_before and new_meta == old_meta

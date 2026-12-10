@@ -293,8 +293,12 @@ def test_the_package_is_measurement_only():
     assert any("neuroscifi.acceptance.mcs.worlds".startswith(p + ".") for p in background.MEASUREMENT_ONLY)
     assert seal.GENERATOR_NAME == "src/neuroscifi/acceptance/mcs/worlds"
     src = ROOT / "src" / "neuroscifi"
+    # RECURSIVE-1's evaluator (acceptance/learning) reuses the generator's primitives and leak audit; it is measurement
+    # only too, so no product module reaches the generator through it either
+    learning = src / "acceptance" / "learning"
+    assert "neuroscifi.acceptance.learning" in background.MEASUREMENT_ONLY
     for path in src.rglob("*.py"):
-        if PACKAGE in path.parents or path.parent == PACKAGE.parent:
+        if PACKAGE in path.parents or path.parent == PACKAGE.parent or learning in path.parents:
             continue
         assert "acceptance.mcs.worlds" not in path.read_text() and "mcs.worlds" not in path.read_text(), path
 

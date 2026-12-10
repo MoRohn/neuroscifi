@@ -1,0 +1,1062 @@
+{
+ "device_requested": "cuda",
+ "image": "vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700",
+ "image_id": "sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700",
+ "material": {
+  "generator": "learning.adapter.practice_states (the adapter's own; learning/practice.py had not landed)",
+  "seconds": 0.262
+ },
+ "memory_limit": "10g",
+ "model": "<models>/qwen3-reranker-0.6b",
+ "network": "none",
+ "replaces": "This record replaces an earlier run of the same day (2026-12-09) made with the code before the R7-A review fixes; this run is from the committed code, adapters loaded from the checked bytes.",
+ "stages": {
+  "reload": {
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-reload-354137f5 --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all --mount type=bind,source=./src,target=/repo/src,readonly --mount type=bind,source=./tests,target=/repo/tests,readonly --mount type=bind,source=./pyproject.toml,target=/repo/pyproject.toml,readonly --mount type=bind,source=<models>/qwen3-reranker-0.6b,target=/model,readonly --mount type=bind,source=<scratch>,target=/scratch -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage reload --model /model --scratch /scratch --max-seconds 480",
+   "record": {
+    "checks": {
+     "base_logits_across_processes_max_diff": 0.0,
+     "owner_adoption": "refused: an adapter candidate is tried in the practice harness only; you cannot adopt it here",
+     "rollback": {
+      "active": null,
+      "max_diff_to_base_this_process": 0.0,
+      "max_diff_to_base_train_process": 0.0,
+      "selected": null
+     },
+     "selected_again": {
+      "file": "supervised.safetensors",
+      "reload_max_diff": 0.0
+     },
+     "selected_first": {
+      "active": "supervised",
+      "file": "supervised.safetensors",
+      "reload_max_diff": 0.0,
+      "tolerance": 1e-05,
+      "within_tolerance": true
+     },
+     "selected_second": {
+      "active": "continue_round_3",
+      "file": "continue_round_3.safetensors",
+      "reload_max_diff": 0.0,
+      "within_tolerance": true
+     },
+     "setting_off": {
+      "selected": null
+     },
+     "wrong_base_sha256": {
+      "refused": true,
+      "why": "the base model on disk is not the one the active adapter was trained on"
+     },
+     "wrong_sha256": {
+      "refused": true,
+      "why": "no adapter file here has the sha256 the active candidate names"
+     }
+    },
+    "ledger": [
+     [
+      4,
+      "retain",
+      "harness_owner"
+     ],
+     [
+      4,
+      "retain",
+      "harness_owner"
+     ],
+     [
+      4,
+      "retain",
+      "harness_owner"
+     ],
+     [
+      4,
+      "retain",
+      "harness_owner"
+     ],
+     [
+      4,
+      "retain",
+      "harness_owner"
+     ],
+     [
+      4,
+      "revert",
+      "harness_owner"
+     ],
+     [
+      4,
+      "retain",
+      "harness_owner"
+     ]
+    ],
+    "load_seconds": 2.256,
+    "memory": {
+     "cuda_max_allocated": 1534581760,
+     "cuda_max_reserved": 1635778560,
+     "memory_max": 10737418240,
+     "memory_peak": 2409918464
+    },
+    "stage": "reload",
+    "versions": {
+     "device": "cuda",
+     "device_name": "NVIDIA GB10",
+     "numpy": "2.2.6",
+     "python": "3.12.3",
+     "safetensors": "0.8.0",
+     "torch": "2.14.0+cu130",
+     "transformers": "5.22.1"
+    },
+    "wall_seconds": 23.206
+   },
+   "returncode": 0,
+   "seconds": 25.015,
+   "stopped": null,
+   "tail": [
+    "Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]",
+    "Loading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 310/310 [00:00<00:00, 4644.99it/s]",
+    "{\"stage\": \"reload\", \"wall_seconds\": 23.206, \"stopped\": null}"
+   ]
+  },
+  "tests": {
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-tests-68c0a12a --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all --mount type=bind,source=./src,target=/repo/src,readonly --mount type=bind,source=./tests,target=/repo/tests,readonly --mount type=bind,source=./pyproject.toml,target=/repo/pyproject.toml,readonly --mount type=bind,source=<models>/qwen3-reranker-0.6b,target=/model,readonly --mount type=bind,source=<scratch>,target=/scratch -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m pytest -q -p no:cacheprovider --basetemp=/tmp/pt tests/learning/test_learning_adapter_container.py",
+   "returncode": 0,
+   "seconds": 34.843,
+   "stopped": null,
+   "tail": [
+    ".....                                                                    [100%]",
+    "5 passed in 32.77s"
+   ]
+  },
+  "train": {
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-train-229a2904 --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all --mount type=bind,source=./src,target=/repo/src,readonly --mount type=bind,source=./tests,target=/repo/tests,readonly --mount type=bind,source=./pyproject.toml,target=/repo/pyproject.toml,readonly --mount type=bind,source=<models>/qwen3-reranker-0.6b,target=/model,readonly --mount type=bind,source=<scratch>,target=/scratch -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage train --model /model --scratch /scratch --max-seconds 480 --material /scratch/material.json",
+   "record": {
+    "always_defer_reward": {
+     "high": -0.0543915795574305,
+     "low": -0.07860842044256951,
+     "n": 400,
+     "value": -0.0665
+    },
+    "base": {
+     "accuracy": {
+      "high": 0.4030704395404151,
+      "low": 0.30968822623349224,
+      "n": 400,
+      "value": 0.355
+     },
+     "chosen": {
+      "act": 173,
+      "ask": 153,
+      "defer": 73,
+      "reference": 1
+     },
+     "reward": {
+      "high": 0.30155400534246435,
+      "low": -0.22143912433393967,
+      "n": 400,
+      "value": 0.040057440504262326
+     }
+    },
+    "base_hash_seconds": 0.634,
+    "base_sha256": "713c18e12b81495f15f52aebb137d0e0d24e49c4db5f54e46c2ee8372ddf081b",
+    "environment": {
+     "change_rate": 0.3,
+     "confidence": 0.9,
+     "cost_vector": "V1",
+     "left": 2,
+     "noise": 0.15,
+     "owner_reliability": 0.9,
+     "reference_reliability": 0.8,
+     "region": "d"
+    },
+    "load_seconds": 2.218,
+    "material": {
+     "generator": "learning.adapter.practice_states",
+     "seed": 20261209,
+     "window": 6
+    },
+    "memory": {
+     "cuda_max_allocated": 3358676992,
+     "cuda_max_reserved": 3552575488,
+     "memory_max": 10737418240,
+     "memory_peak": 3107426304
+    },
+    "not_run": [],
+    "oracle_reward": {
+     "high": 1.555170349027578,
+     "low": 1.3045724700071961,
+     "n": 400,
+     "value": 1.429871409517387
+    },
+    "parts": {
+     "binding": {
+      "active": "lc_0ce315f6504303e1f7fce6bd7d6c89cf",
+      "candidates": {
+       "continue_round_3": {
+        "id": "lc_16b6977713de3ed2fbf33b400d24b195",
+        "rule_word": "eligible"
+       },
+       "supervised": {
+        "id": "lc_0ce315f6504303e1f7fce6bd7d6c89cf",
+        "rule_word": "eligible"
+       }
+      },
+      "experiments": {
+       "self_distillation": "le_5a82f3d09b09aba64eb86f1b853e2fc1",
+       "supervised": "le_a7427d14d1781a11b1b28c47e13de99b",
+       "test_time_rl": "le_28553fc8f88f03eb962c614cf6659164"
+      },
+      "gap": "lg_42419a1bb6696bd17b54f71024ca50e4",
+      "ledger": [
+       [
+        4,
+        "retain",
+        "harness_owner"
+       ]
+      ],
+      "owner_adoption": "refused: an adapter candidate is tried in the practice harness only; you cannot adopt it here"
+     },
+     "first_measurement": {
+      "accuracy_difference": {
+       "high": 0.07446888248332287,
+       "low": 0.005531117516677127,
+       "n": 400,
+       "value": 0.04
+      },
+      "difference": {
+       "accuracy": {
+        "high": 0.07446888248332287,
+        "low": 0.005531117516677127,
+        "n": 400,
+        "value": 0.04
+       },
+       "reward": {
+        "high": 0.12078984950331348,
+        "low": -0.0625238423892551,
+        "n": 400,
+        "value": 0.029133003557029195
+       }
+      },
+      "feedback_from": "the student's own sampled action and that episode's verified outcome",
+      "note": "The feedback line states the generator's hidden outcome (whether the mapping had changed), which the student cannot see; test_time_rl was run although the first measurement said nothing to distil, because it uses no teacher, and its adapter was discarded.",
+      "result": "nothing to distil",
+      "rule": "the teacher is better when the paired reward difference's 95 % interval lies above zero",
+      "teacher_better": false,
+      "with_feedback": {
+       "accuracy": {
+        "high": 0.44368824897480874,
+        "low": 0.3483094055511242,
+        "n": 400,
+        "value": 0.395
+       },
+       "chosen": {
+        "act": 183,
+        "ask": 117,
+        "defer": 80,
+        "reference": 20
+       },
+       "reward": {
+        "high": 0.3297448780621245,
+        "low": -0.1913639899395414,
+        "n": 400,
+        "value": 0.06919044406129155
+       }
+      },
+      "without_feedback": {
+       "accuracy": {
+        "high": 0.4030704395404151,
+        "low": 0.30968822623349224,
+        "n": 400,
+        "value": 0.355
+       },
+       "chosen": {
+        "act": 173,
+        "ask": 153,
+        "defer": 73,
+        "reference": 1
+       },
+       "reward": {
+        "high": 0.30155400534246435,
+        "low": -0.22143912433393967,
+        "n": 400,
+        "value": 0.040057440504262326
+       }
+      }
+     },
+     "rounds": {
+      "continue": [
+       {
+        "adapter_norm": 5.800677391689477,
+        "by_round_regions": {
+         "round_1_regions": {
+          "accuracy": {
+           "high": 0.931289269392769,
+           "low": 0.833438263782728,
+           "n": 157,
+           "value": 0.89171974522293
+          },
+          "base_accuracy": {
+           "high": 0.23865220837264714,
+           "low": 0.12096619880559531,
+           "n": 157,
+           "value": 0.17197452229299362
+          },
+          "reward": {
+           "high": 1.4816745945726506,
+           "low": 1.1005680044679966,
+           "n": 157,
+           "value": 1.2911212995203236
+          }
+         }
+        },
+        "gain": {
+         "accuracy": {
+          "high": 0.41436641384907524,
+          "low": 0.2656335861509248,
+          "n": 400,
+          "value": 0.34
+         },
+         "reward": {
+          "high": 1.0097174011635626,
+          "low": 0.6113872754838936,
+          "n": 400,
+          "value": 0.8105523383237281
+         }
+        },
+        "held_out": {
+         "accuracy": {
+          "high": 0.7380881422960752,
+          "low": 0.6482019278700493,
+          "n": 400,
+          "value": 0.695
+         },
+         "chosen": {
+          "act": 151,
+          "ask": 0,
+          "defer": 54,
+          "reference": 195
+         },
+         "reward": {
+          "high": 1.0981183360030797,
+          "low": 0.6031012216529013,
+          "n": 400,
+          "value": 0.8506097788279905
+         }
+        },
+        "round": 1,
+        "training": {
+         "loss_first": 1.8070300817489624,
+         "loss_last": 0.2351792834699154,
+         "steps": 60
+        }
+       },
+       {
+        "adapter_norm": 8.216834629263168,
+        "by_round_regions": {
+         "round_1_regions": {
+          "accuracy": {
+           "high": 0.9211404708567981,
+           "low": 0.8187178742479511,
+           "n": 157,
+           "value": 0.8789808917197452
+          },
+          "base_accuracy": {
+           "high": 0.23865220837264714,
+           "low": 0.12096619880559531,
+           "n": 157,
+           "value": 0.17197452229299362
+          },
+          "reward": {
+           "high": 1.4774607376888977,
+           "low": 1.0941544945138406,
+           "n": 157,
+           "value": 1.2858076161013692
+          }
+         },
+         "round_2_regions": {
+          "accuracy": {
+           "high": 0.9285527226943486,
+           "low": 0.8312083987613055,
+           "n": 162,
+           "value": 0.8888888888888888
+          },
+          "base_accuracy": {
+           "high": 0.4469315315332222,
+           "low": 0.29981476131489315,
+           "n": 162,
+           "value": 0.37037037037037035
+          },
+          "reward": {
+           "high": 1.676281510410145,
+           "low": 1.2625674242669873,
+           "n": 162,
+           "value": 1.4694244673385661
+          }
+         }
+        },
+        "gain": {
+         "accuracy": {
+          "high": 0.59666676550523,
+          "low": 0.47833323449476994,
+          "n": 400,
+          "value": 0.5375
+         },
+         "reward": {
+          "high": 1.531376329895157,
+          "low": 1.0546327144621774,
+          "n": 400,
+          "value": 1.2930045221786672
+         }
+        },
+        "held_out": {
+         "accuracy": {
+          "high": 0.9192067059832196,
+          "low": 0.8583258711460311,
+          "n": 400,
+          "value": 0.8925
+         },
+         "chosen": {
+          "act": 173,
+          "ask": 1,
+          "defer": 66,
+          "reference": 160
+         },
+         "reward": {
+          "high": 1.4668968548533974,
+          "low": 1.1992270705124615,
+          "n": 400,
+          "value": 1.3330619626829294
+         }
+        },
+        "round": 2,
+        "training": {
+         "loss_first": 0.9278277158737183,
+         "loss_last": 0.305049067735672,
+         "steps": 60
+        }
+       },
+       {
+        "adapter_norm": 10.10755499415801,
+        "by_round_regions": {
+         "round_1_regions": {
+          "accuracy": {
+           "high": 0.8844092338906228,
+           "low": 0.7684069529665088,
+           "n": 157,
+           "value": 0.8343949044585988
+          },
+          "base_accuracy": {
+           "high": 0.23865220837264714,
+           "low": 0.12096619880559531,
+           "n": 157,
+           "value": 0.17197452229299362
+          },
+          "reward": {
+           "high": 1.449484705186996,
+           "low": 1.054678297716379,
+           "n": 157,
+           "value": 1.2520815014516875
+          }
+         },
+         "round_2_regions": {
+          "accuracy": {
+           "high": 0.9136285711803249,
+           "low": 0.8099534492536313,
+           "n": 162,
+           "value": 0.8703703703703703
+          },
+          "base_accuracy": {
+           "high": 0.4469315315332222,
+           "low": 0.29981476131489315,
+           "n": 162,
+           "value": 0.37037037037037035
+          },
+          "reward": {
+           "high": 1.6637018572903324,
+           "low": 1.2608946499524307,
+           "n": 162,
+           "value": 1.4622982536213815
+          }
+         },
+         "round_3_regions": {
+          "accuracy": {
+           "high": 0.9861443272315257,
+           "low": 0.9267147726516284,
+           "n": 155,
+           "value": 0.967741935483871
+          },
+          "base_accuracy": {
+           "high": 0.5365691946532539,
+           "low": 0.3815882653572218,
+           "n": 155,
+           "value": 0.45806451612903226
+          },
+          "reward": {
+           "high": 1.4987932148243799,
+           "low": 1.0806151244696924,
+           "n": 155,
+           "value": 1.2897041696470362
+          }
+         }
+        },
+        "gain": {
+         "accuracy": {
+          "high": 0.5858341143905639,
+          "low": 0.46416588560943617,
+          "n": 400,
+          "value": 0.525
+         },
+         "reward": {
+          "high": 1.5384437986351092,
+          "low": 1.063149885038813,
+          "n": 400,
+          "value": 1.300796841836961
+         }
+        },
+        "held_out": {
+         "accuracy": {
+          "high": 0.9082850657121113,
+          "low": 0.8444853274321313,
+          "n": 400,
+          "value": 0.88
+         },
+         "chosen": {
+          "act": 154,
+          "ask": 7,
+          "defer": 86,
+          "reference": 153
+         },
+         "reward": {
+          "high": 1.4685124616553364,
+          "low": 1.2131961030271106,
+          "n": 400,
+          "value": 1.3408542823412235
+         }
+        },
+        "round": 3,
+        "training": {
+         "loss_first": 0.21673153340816498,
+         "loss_last": 0.10781949469819666,
+         "steps": 60
+        }
+       }
+      ],
+      "from_base": [
+       {
+        "adapter_norm": 5.800677391689477,
+        "by_round_regions": {
+         "round_1_regions": {
+          "accuracy": {
+           "high": 0.931289269392769,
+           "low": 0.833438263782728,
+           "n": 157,
+           "value": 0.89171974522293
+          },
+          "base_accuracy": {
+           "high": 0.23865220837264714,
+           "low": 0.12096619880559531,
+           "n": 157,
+           "value": 0.17197452229299362
+          },
+          "reward": {
+           "high": 1.4816745945726506,
+           "low": 1.1005680044679966,
+           "n": 157,
+           "value": 1.2911212995203236
+          }
+         }
+        },
+        "gain": {
+         "accuracy": {
+          "high": 0.41436641384907524,
+          "low": 0.2656335861509248,
+          "n": 400,
+          "value": 0.34
+         },
+         "reward": {
+          "high": 1.0097174011635626,
+          "low": 0.6113872754838936,
+          "n": 400,
+          "value": 0.8105523383237281
+         }
+        },
+        "held_out": {
+         "accuracy": {
+          "high": 0.7380881422960752,
+          "low": 0.6482019278700493,
+          "n": 400,
+          "value": 0.695
+         },
+         "chosen": {
+          "act": 151,
+          "ask": 0,
+          "defer": 54,
+          "reference": 195
+         },
+         "reward": {
+          "high": 1.0981183360030797,
+          "low": 0.6031012216529013,
+          "n": 400,
+          "value": 0.8506097788279905
+         }
+        },
+        "round": 1,
+        "training": {
+         "loss_first": 1.8070300817489624,
+         "loss_last": 0.2351792834699154,
+         "steps": 60
+        }
+       },
+       {
+        "adapter_norm": 6.032522723212052,
+        "by_round_regions": {
+         "round_1_regions": {
+          "accuracy": {
+           "high": 0.9003562910024417,
+           "low": 0.7897636779608116,
+           "n": 157,
+           "value": 0.8535031847133758
+          },
+          "base_accuracy": {
+           "high": 0.23865220837264714,
+           "low": 0.12096619880559531,
+           "n": 157,
+           "value": 0.17197452229299362
+          },
+          "reward": {
+           "high": 1.4722837531982877,
+           "low": 1.0863345753445546,
+           "n": 157,
+           "value": 1.2793091642714212
+          }
+         },
+         "round_2_regions": {
+          "accuracy": {
+           "high": 0.7742562226881518,
+           "low": 0.6357735888910903,
+           "n": 162,
+           "value": 0.7098765432098766
+          },
+          "base_accuracy": {
+           "high": 0.4469315315332222,
+           "low": 0.29981476131489315,
+           "n": 162,
+           "value": 0.37037037037037035
+          },
+          "reward": {
+           "high": 1.5720682039479996,
+           "low": 1.123689597281468,
+           "n": 162,
+           "value": 1.3478789006147338
+          }
+         }
+        },
+        "gain": {
+         "accuracy": {
+          "high": 0.4886141715837877,
+          "low": 0.35638582841621225,
+          "n": 400,
+          "value": 0.4225
+         },
+         "reward": {
+          "high": 1.3508982968727987,
+          "low": 0.892992541303749,
+          "n": 400,
+          "value": 1.1219454190882738
+         }
+        },
+        "held_out": {
+         "accuracy": {
+          "high": 0.8155123724459937,
+          "low": 0.7342081120211835,
+          "n": 400,
+          "value": 0.7775
+         },
+         "chosen": {
+          "act": 162,
+          "ask": 8,
+          "defer": 39,
+          "reference": 191
+         },
+         "reward": {
+          "high": 1.3373488146190984,
+          "low": 0.9866569045659741,
+          "n": 400,
+          "value": 1.1620028595925362
+         }
+        },
+        "round": 2,
+        "training": {
+         "loss_first": 1.6959881782531738,
+         "loss_last": 0.5003333196043969,
+         "steps": 60
+        }
+       },
+       {
+        "adapter_norm": 6.3468116532878245,
+        "by_round_regions": {
+         "round_1_regions": {
+          "accuracy": {
+           "high": 0.8462350656809797,
+           "low": 0.7195389629285344,
+           "n": 157,
+           "value": 0.7898089171974523
+          },
+          "base_accuracy": {
+           "high": 0.23865220837264714,
+           "low": 0.12096619880559531,
+           "n": 157,
+           "value": 0.17197452229299362
+          },
+          "reward": {
+           "high": 1.4669089993743394,
+           "low": 1.08035474365745,
+           "n": 157,
+           "value": 1.2736318715158947
+          }
+         },
+         "round_2_regions": {
+          "accuracy": {
+           "high": 0.9034957305900276,
+           "low": 0.7959668891627968,
+           "n": 162,
+           "value": 0.8580246913580247
+          },
+          "base_accuracy": {
+           "high": 0.4469315315332222,
+           "low": 0.29981476131489315,
+           "n": 162,
+           "value": 0.37037037037037035
+          },
+          "reward": {
+           "high": 1.7144111845003307,
+           "low": 1.2996669354409742,
+           "n": 162,
+           "value": 1.5070390599706525
+          }
+         },
+         "round_3_regions": {
+          "accuracy": {
+           "high": 0.9645823240538987,
+           "low": 0.8853209758373135,
+           "n": 155,
+           "value": 0.9354838709677419
+          },
+          "base_accuracy": {
+           "high": 0.5365691946532539,
+           "low": 0.3815882653572218,
+           "n": 155,
+           "value": 0.45806451612903226
+          },
+          "reward": {
+           "high": 1.5037787891496182,
+           "low": 1.0868321872749855,
+           "n": 155,
+           "value": 1.2953054882123018
+          }
+         }
+        },
+        "gain": {
+         "accuracy": {
+          "high": 0.565484923451322,
+          "low": 0.444515076548678,
+          "n": 400,
+          "value": 0.505
+         },
+         "reward": {
+          "high": 1.5674096390081245,
+          "low": 1.0946050679278787,
+          "n": 400,
+          "value": 1.3310073534680016
+         }
+        },
+        "held_out": {
+         "accuracy": {
+          "high": 0.8905908793405672,
+          "low": 0.8225600194276628,
+          "n": 400,
+          "value": 0.86
+         },
+         "chosen": {
+          "act": 150,
+          "ask": 16,
+          "defer": 69,
+          "reference": 165
+         },
+         "reward": {
+          "high": 1.4991494963430234,
+          "low": 1.2429800916015046,
+          "n": 400,
+          "value": 1.371064793972264
+         }
+        },
+        "round": 3,
+        "training": {
+         "loss_first": 1.0391490459442139,
+         "loss_last": 0.30158895179629325,
+         "steps": 60
+        }
+       }
+      ]
+     },
+     "self_distillation": {
+      "trained": false,
+      "why": "nothing to distil (first measurement)"
+     },
+     "supervised": {
+      "adapter_norm": 8.80188523423252,
+      "adapter_parameters": 1146880,
+      "after": {
+       "accuracy": {
+        "high": 0.9321464531149922,
+        "low": 0.8751007447962681,
+        "n": 400,
+        "value": 0.9075
+       },
+       "chosen": {
+        "act": 166,
+        "ask": 3,
+        "defer": 82,
+        "reference": 149
+       },
+       "reward": {
+        "high": 1.4840408165220067,
+        "low": 1.218695651650965,
+        "n": 400,
+        "value": 1.3513682340864859
+       }
+      },
+      "divergence_from_base": 1.3494943380355835,
+      "gain": {
+       "accuracy": {
+        "high": 0.6094825103977358,
+        "low": 0.49551748960226416,
+        "n": 400,
+        "value": 0.5525
+       },
+       "reward": {
+        "high": 1.5489401433096766,
+        "low": 1.0736814438547695,
+        "n": 400,
+        "value": 1.311310793582223
+       }
+      },
+      "probe_max_logit_change": 10.4375,
+      "sha256": "b8605b8e91df3209fc1501a34085fde9b05cab8a6176fc3b9fa8f624915a3bb8",
+      "training": {
+       "loss_first": 1.7054561376571655,
+       "loss_last": 0.18384170681238174,
+       "steps": 160
+      }
+     },
+     "test_time_rl": {
+      "adapter_norm": 5.122640912881092,
+      "after": {
+       "accuracy": {
+        "high": 0.4942919487953179,
+        "low": 0.35853495209243025,
+        "n": 200,
+        "value": 0.425
+       },
+       "chosen": {
+        "act": 0,
+        "ask": 0,
+        "defer": 0,
+        "reference": 200
+       },
+       "reward": {
+        "high": 0.8166571850472223,
+        "low": 0.7693966568007079,
+        "n": 200,
+        "value": 0.7930269209239651
+       }
+      },
+      "before": {
+       "accuracy": {
+        "high": 0.6414650479075696,
+        "low": 0.5057080512046821,
+        "n": 200,
+        "value": 0.575
+       },
+       "chosen": {
+        "act": 200,
+        "ask": 0,
+        "defer": 0,
+        "reference": 0
+       },
+       "reward": {
+        "high": -0.44318490390892507,
+        "low": -1.4507087864369175,
+        "n": 200,
+        "value": -0.9469468451729213
+       }
+      },
+      "discarded": true,
+      "gain": {
+       "accuracy": {
+        "high": -0.012631259544715362,
+        "low": -0.2873687404552846,
+        "n": 200,
+        "value": -0.15
+       },
+       "reward": {
+        "high": 2.224226426660211,
+        "low": 1.2557211055335629,
+        "n": 200,
+        "value": 1.7399737660968868
+       }
+      },
+      "training": {
+       "sampled_reward_first": 0.6875,
+       "sampled_reward_last": 0.8125,
+       "steps": 60
+      }
+     }
+    },
+    "round_regions": [
+     [
+      "a",
+      "b"
+     ],
+     [
+      "c",
+      "d"
+     ],
+     [
+      "d_prime",
+      "b"
+     ]
+    ],
+    "round_sizes": [
+     800,
+     800,
+     800
+    ],
+    "saved": {
+     "continue_round_3": {
+      "divergence": 1.3721072673797607,
+      "file": "continue_round_3.safetensors",
+      "gain": {
+       "accuracy": {
+        "high": 0.5858341143905639,
+        "low": 0.46416588560943617,
+        "n": 400,
+        "value": 0.525
+       },
+       "reward": {
+        "high": 1.5384437986351092,
+        "low": 1.063149885038813,
+        "n": 400,
+        "value": 1.300796841836961
+       }
+      },
+      "sha256": "8187d540c15638af37d49e53d38b9b90eed8f30789b0656cf05b6d8cbe933c83",
+      "steps": 180
+     },
+     "supervised": {
+      "divergence": 1.3494943380355835,
+      "file": "supervised.safetensors",
+      "gain": {
+       "accuracy": {
+        "high": 0.6094825103977358,
+        "low": 0.49551748960226416,
+        "n": 400,
+        "value": 0.5525
+       },
+       "reward": {
+        "high": 1.5489401433096766,
+        "low": 1.0736814438547695,
+        "n": 400,
+        "value": 1.311310793582223
+       }
+      },
+      "sha256": "b8605b8e91df3209fc1501a34085fde9b05cab8a6176fc3b9fa8f624915a3bb8",
+      "steps": 160
+     }
+    },
+    "seconds": {
+     "binding": 0.066,
+     "first_measurement": 3.922,
+     "rounds": 72.629,
+     "self_distillation": 0.0,
+     "supervised": 35.882,
+     "test_time_rl": 12.278
+    },
+    "settings": {
+     "alpha": 16.0,
+     "batch": 16,
+     "divergence_budget": 0.1,
+     "eval_batch": 50,
+     "lr": 0.0005,
+     "rank": 8,
+     "seed": 7,
+     "steps": {
+      "round": 60,
+      "self_distillation": 160,
+      "supervised": 160,
+      "test_time_rl": 60
+     }
+    },
+    "sizes": {
+     "environment_held_out": 200,
+     "environment_train": 256,
+     "held_out": 400,
+     "probe": 32,
+     "train": 3000
+    },
+    "stage": "train",
+    "template_digest": "ba31a7f59b3386b68dace3ab290fa10d5ced761258c20d9101381b9177ceae6f",
+    "tokens": {
+     "act": {
+      "expected": 1160,
+      "ids": [
+       1160
+      ],
+      "text": " act"
+     },
+     "ask": {
+      "expected": 2548,
+      "ids": [
+       2548
+      ],
+      "text": " ask"
+     },
+     "defer": {
+      "expected": 17956,
+      "ids": [
+       17956
+      ],
+      "text": " defer"
+     },
+     "reference": {
+      "expected": 5785,
+      "ids": [
+       5785
+      ],
+      "text": " reference"
+     }
+    },
+    "versions": {
+     "device": "cuda",
+     "device_name": "NVIDIA GB10",
+     "numpy": "2.2.6",
+     "python": "3.12.3",
+     "safetensors": "0.8.0",
+     "torch": "2.14.0+cu130",
+     "transformers": "5.22.1"
+    },
+    "wall_seconds": 146.759
+   },
+   "returncode": 0,
+   "seconds": 148.507,
+   "stopped": null,
+   "tail": [
+    "Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]",
+    "Loading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 310/310 [00:00<00:00, 5535.55it/s]",
+    "{\"stage\": \"train\", \"wall_seconds\": 146.759, \"stopped\": null}"
+   ]
+  }
+ },
+ "template_digest": "ba31a7f59b3386b68dace3ab290fa10d5ced761258c20d9101381b9177ceae6f",
+ "wall_seconds": 208.639,
+ "what": "the optional adapter's run (RECURSIVE R7-A): low-rank adapter on the 0.6B model, trained on generated practice decisions only, in a throwaway container"
+}

@@ -48,6 +48,9 @@ QUESTION_TTL_SECONDS = 7 * 86400
 EXPIRED = "expired: no answer within 7 days"
 MODEL_CHANGE = "closed by model change:"
 _SYSTEM_RESOLUTIONS = ("resolved by evidence:", "expired:", MODEL_CHANGE)
+# learned-v1's reference request, closed when a reference reading served it (RECURSIVE R2-B; spec 16.3): a system
+# closure, counted as withdrawn by precision(), never as an owner's answer
+SERVED = "resolved by evidence: the reference reading"
 _TRANSITIONS = ("applied", "rolled back", "reset")       # what a noise profile revision did (ARCHITECTURE 7.12)
 _PENDING_COLUMNS = ("id", "epoch", "context", "kind", "scope", "question", "created_at", "resolved_at", "resolution")
 _SINCE = re.compile(r"since evidence #(\d+)")
@@ -110,16 +113,38 @@ def _segment_phrase(db, other, segments):
     return "".join(" " + part if i == 0 else " and " + part for i, part in enumerate(parts))
 
 
+def reference_question(scope, rival, since, horizon) -> str:
+    """Rule 3's request for a reference reading (kind 'test_reference'); learned-v1 puts the same text in region D,
+    about the best change hypothesis below the threshold (spec RECURSIVE 15.9)."""
+    return (f"Run a known mechanical reference to tell whether {scope} or {rival} changed "
+            f"since evidence #{since}. (evidence through #{horizon})")
+
+
 def rule_version(db) -> str:
     """The individual's rule version (InstanceConfig.executive_rule; store.RULE_VERSIONS). ADR-051."""
     return store.config(db).executive_rule
 
 
-def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=True, strict=False):
+def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=True, strict=False, now=None):
     """Return (decision, pending kind or None, scope, reason, question or None) before the ask budget. `rule` is the
-    rule version: rules-v1 below; information-v1 (information.py) replaces rules 5-7. `seen`, a dict, receives the
-    assessment the policy read. `terms`: beliefs._assess's `profiles` (True: the noise profiles in force; a map: a
-    preview's terms, beliefs.preview)."""
+    rule version: rules-v1 (_rules); information-v1 (information.py) replaces rules 5-7; learned-v1
+    (learning/rule.py) takes rules-v1's choice and, where rules-v1 ran rule 3 or rules 5 to 7 and an adopted candidate
+    is active, the best-scoring action of the candidate's policy among those allowed there (spec RECURSIVE 15.9, 16.3);
+    with no active candidate, or on any failure, rules-v1's choice and a rule_error saying so. `seen`, a dict,
+    receives the assessment the policy read (and, under learned-v1, what it scored: "learned"). `terms`:
+    beliefs._assess's `profiles` (True: the noise profiles in force; a map: a preview's terms, beliefs.preview).
+    `now`: the decision's time (learned-v1 counts its ask budget's window from it)."""
+    if rule != "learned-v1":
+        return _rules(db, epoch, allowed, why, horizon, rule, seen, terms, strict)
+    seen = {} if seen is None else seen
+    chosen = _rules(db, epoch, allowed, why, horizon, "rules-v1", seen, terms, strict)
+    from ..learning import rule as learned     # lazy: the learning package is read only under its own rule version
+    return learned.decide(db, epoch, chosen, horizon, seen, now)
+
+
+def _rules(db, epoch, allowed, why, horizon, rule, seen, terms, strict):
+    """rules-v1 (the module doc's rules 1 to 7), or information-v1 where it replaces rules 5 to 7. seen["late"] is set
+    where rules 5 to 7 (or information-v1) run, after rules 1 to 4b passed."""
     if not allowed:
         return "defer", None, None, f"writes are paused ({why}); defer until regulation allows new evidence", None
     assessed = beliefs._assess(db, epoch, legacy=False, profiles=terms, strict=strict)
@@ -152,8 +177,7 @@ def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=
         if has_reference:
             return ("test_reference", "test_reference", scope,
                     reason + f"; {beliefs.LEGACY_REFERENCE_TEXT} to separate {scope} from {rival}",
-                    f"Run a known mechanical reference to tell whether {scope} or {rival} changed "
-                    f"since evidence #{since}.{through}")
+                    reference_question(scope, rival, since, horizon))
         answered = _answered(db, epoch, "ask", scope)
         if answered is not None:
             return ("defer", None, scope, reason + f"; question #{answered} about {scope} was already answered; "
@@ -178,6 +202,8 @@ def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=
                 f"({match['new_setup_posterior']:.3f}) and every other earlier configuration; ask whether this is "
                 "the earlier setup",
                 f"This looks like {best}{where}; continue with that calibration?{through}")
+    if seen is not None:
+        seen["late"] = True
     if rule == "information-v1":
         from .information import information_policy
         try:            # Wave 2 lane U: a failing opt-in rule decides by rules-v1, said in the decision (rule_error)
@@ -190,6 +216,13 @@ def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=
                         type(exc).__name__)
             if seen is not None:
                 seen["rule_error"] = f"information-v1 failed ({type(exc).__name__}); decided by rules-v1"
+    return _late_rules(db, epoch, result, horizon)
+
+
+def _late_rules(db, epoch, result, horizon):
+    """rules-v1's rules 5 to 7 on an assessment's result (what _rules runs after rule 4b; information-v1 replaces
+    them, and a trace of an information-v1 decision reads rules-v1's choice from here, learning/trace.py)."""
+    through = f" (evidence through #{horizon})"
     p = result["mechanism"]["p_inverted"]
     if not result["mechanism"]["identifiable"]:
         return ("test_reference", "test_reference", "mechanism",
@@ -233,6 +266,14 @@ def _ask_window(cfg):
                          f"to 100 years; the default of {default / 86400:g} days is used (set it with `nsf config "
                          "--ask-window-days`)")
     return window, None
+
+
+def _asks_used(db, epoch, now, window):
+    """The epoch's ask/calibrate questions counted against the ask budget: those created in the window before `now`
+    (every one of the epoch with no window)."""
+    return db.execute("SELECT count(*) FROM pending WHERE epoch=? AND kind IN ('ask','calibrate')"
+                      + (" AND created_at>?" if window else ""),
+                      (epoch, now - window) if window else (epoch,)).fetchone()[0]
 
 
 def _window_text(window):
@@ -334,29 +375,88 @@ def _profile_note(db, epoch, asked_at):
     return f"; a noise profile revision ({row[0].rsplit(':', 1)[1]}) of this epoch was recorded after the question was asked"
 
 
+class _LearningFailed(Exception):
+    """A step of learned-v1 after its choice failed (its requests, its trace, its use): _decide undoes the decision's
+    writes and decides again by rules-v1 (RECURSIVE R2-B review fix 1)."""
+
+
 def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
     """decide()'s work. `terms` other than True (beliefs.preview only) is refused with record=True: a decision is only
-    ever recorded under the noise profiles in force. with_assessment=True returns (result, the assessment read)."""
+    ever recorded under the noise profiles in force. with_assessment=True returns (result, the assessment read).
+
+    Under learned-v1 a recorded decision is written inside a savepoint: when anything the learning code does for it
+    fails (counting or closing its requests, writing its trace or its use, settling), the savepoint is rolled back, so
+    no partial row stays, and the decision is made again by rules-v1 with `rule_error` saying why. Nothing the
+    learning code does can take a decision down."""
+    mark = record and rule_version(db) == "learned-v1"
+    if mark:
+        db.execute("SAVEPOINT learned_decision")
+    try:
+        out = _decide_once(db, epoch, now, record, path, terms=terms, with_assessment=with_assessment)
+    except _LearningFailed as exc:
+        if mark:
+            db.execute("ROLLBACK TO learned_decision")
+            db.execute("RELEASE learned_decision")
+        cause = exc.__cause__ if exc.__cause__ is not None else exc
+        log.warning("executive rule learned-v1 failed after its choice (%s); this decision is made by rules-v1",
+                    type(cause).__name__)
+        return _decide_once(db, epoch, now, record, path, terms=terms, with_assessment=with_assessment,
+                            fallback=f"learned-v1 failed ({type(cause).__name__}); decided by rules-v1")
+    if mark:
+        db.execute("RELEASE learned_decision")
+    return out
+
+
+def _decide_once(db, epoch, now, record, path, *, terms=True, with_assessment=False, fallback=None):
+    """One attempt of _decide. `fallback`: learned-v1 failed on a first attempt; decide by rules-v1, say why
+    (rule_error), and leave the learning tables alone."""
     if record and terms is not True:
         raise ValidationError("a decision is recorded only under the noise profiles in force")
     beliefs.require_epoch(db, epoch)
     cfg = store.config(db)
     budget, (window, window_warning) = cfg.ask_budget_per_epoch, _ask_window(cfg)
-    asks_used = db.execute("SELECT count(*) FROM pending WHERE epoch=? AND kind IN ('ask','calibrate')"
-                           + (" AND created_at>?" if window else ""),
-                           (epoch, now - window) if window else (epoch,)).fetchone()[0]
+    asks_used = rules_asks = _asks_used(db, epoch, now, window)
     allowed, why = store.write_allowed(db, path)
-    rule, seen = rule_version(db), {}
-    decision, kind, scope, reason, question = _policy(db, epoch, allowed, why, _horizon(db, epoch), rule, seen, terms,
-                                                      record)
+    rule, seen, horizon = rule_version(db), {}, _horizon(db, epoch)
+    learned, requests_before = None, 0
+    if rule == "learned-v1" and fallback is None:   # RECURSIVE R2-B: its region-d requests count against the budget
+        try:
+            from ..learning import rule as learned
+            requests_before = learned.region_d_requests(db, epoch, now, window)
+        except Exception as exc:
+            raise _LearningFailed() from exc
+        asks_used += requests_before
+        seen["asks"] = (asks_used, budget)
+    if fallback is not None:
+        seen["rule_error"] = fallback
+    chosen = _policy(db, epoch, allowed, why, horizon, "rules-v1" if fallback else rule, seen, terms, record, now)
+    decision, kind, scope, reason, question = chosen
     if "rule_error" in seen:    # Wave 2 lane X (review2 L3): the stored decision says the fallback decided it
         reason = f"{reason} [{seen['rule_error']}]"
     wanted = (kind, scope)  # the policy's own recommendation, before any budget conversion
+    # learned-v1's open requests that a reference reading has served are closed below, by the reading (spec 16.3)
+    try:
+        served = learned.served(db, epoch) if learned is not None and record and allowed else {}
+    except Exception as exc:
+        raise _LearningFailed() from exc
     pending_id = _open_pending(db, epoch, kind, scope, now) if kind else None
-    if decision == "ask" and pending_id is None and asks_used >= budget:
+    if pending_id in served:
+        pending_id = None
+    scored = seen.get("learned")
+    requested = scored is not None and scored["region"] == "d" and decision == "test_reference"
+    if (decision == "ask" or requested) and pending_id is None and asks_used >= budget:
+        counted = (f" (counting {requests_before} reference request(s) learned-v1 made where rules-v1 would have "
+                   "acted)" if requests_before else "")
         reason = (f"ask budget exhausted: {asks_used} of {budget} questions already asked in epoch {epoch}"
-                  f"{_window_text(window)}; deferring instead of: {reason}")
+                  f"{_window_text(window)}{counted}; deferring instead of: {reason}")
         decision, kind = "defer", None
+        requested = False
+    rules_final = None
+    if scored is not None:      # what rules-v1 would have done, after its own ask budget (a use names it)
+        rules_final, rkind, rscope = scored["rules"][:3]
+        if rules_final == "ask" and _open_pending(db, epoch, rkind, rscope, now) is None and rules_asks >= budget:
+            rules_final = "defer"
+    asks_before = asks_used     # the budget's count before this decision (a feature of its trace)
     closed, expired, opened = [], [], None
     if record and allowed:
         version = store.bump_state_version(db)
@@ -366,6 +466,10 @@ def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
                 "AND created_at<? AND scope NOT LIKE 'web:%' ORDER BY id", (now - QUESTION_TTL_SECONDS,)).fetchall():
             db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?", (now, EXPIRED, pid))
             expired.append(pid)
+        for pid, seq in served.items():     # served by a reading: no owner's answer, no teacher intervention
+            if db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=? AND resolved_at IS NULL",
+                          (now, f"{SERVED} #{seq} arrived", pid)).rowcount:
+                closed.append(pid)
         # Working memory hygiene (MEM-01): an open question whose premise the evidence has since removed is
         # closed with an auditable resolution. new_context questions belong to recall and are left alone.
         for pid, pkind, pscope in db.execute(
@@ -380,15 +484,32 @@ def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
             pending_id = opened = db.execute(
                 "INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
                 (epoch, kind, scope, question, now)).lastrowid
-            if kind in ("ask", "calibrate"):
+            if kind in ("ask", "calibrate") or requested:
                 asks_used += 1
-        db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) VALUES(?,?,?,?,?,?)",
-                   (epoch, version, decision, scope, reason, now))
+        decision_id = db.execute(
+            "INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) VALUES(?,?,?,?,?,?)",
+            (epoch, version, decision, scope, reason, now)).lastrowid
         if cfg.mcs_observe:
             _observe(db, lambda ledger: ledger.emit(
                 db, now, epoch=epoch, question=opened, kind=kind, scope=scope, matched=seen.get("matched"),
                 change=seen["assessed"][0].get("change") if "assessed" in seen else None, ended=closed + expired,
                 due_at=now + QUESTION_TTL_SECONDS))
+        # RECURSIVE R2-B: with learning at observe or propose the decision is traced and earlier ones are settled; a
+        # decision that learned-v1's candidate changed is traced, and its use written, whatever the setting. With
+        # learning off and no candidate this reads the learning settings row and writes nothing.
+        # A failure here under learned-v1 undoes the decision (_decide); under another rule it is logged.
+        if fallback is None:
+            try:
+                from ..learning import trace as learning_trace
+                learning_trace.after_decision(db, epoch=epoch, now=now, rule=rule, seen=seen, chosen=chosen,
+                                              decision_id=decision_id, state_version=version, horizon=horizon,
+                                              decision=decision, asks_before=asks_before, budget=budget,
+                                              rules_final=rules_final, opened=opened)
+            except Exception as exc:
+                if rule == "learned-v1":
+                    raise _LearningFailed() from exc
+                log.warning("learning failed after the decision (%s); the executive's result is unchanged",
+                            type(exc).__name__)
     out = {"decision": decision, "scope": scope, "reason": reason, "pending_id": pending_id,
            "asks_used": asks_used, "ask_budget": budget, "ask_budget_window_seconds": window,
            "closed_pending": closed, "expired_pending": expired}
@@ -677,6 +798,9 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
             revision = beliefs.record_revision(db, current["epoch"], now, f"resolve:{pending_id}")
         if not about_web and store.config(db).mcs_observe:
             _observe(db, lambda ledger: ledger.settle(db, pending_id, confirm, now))
+        if not about_web and current["epoch"] is not None:     # RECURSIVE R2-B: settles traces, learning on only
+            from ..learning import trace as learning_trace
+            learning_trace.after_answer(db, current["epoch"], now)
         out = {**dict(zip(_PENDING_COLUMNS, db.execute(select, (pending_id,)).fetchone())),
                "changepoint": changepoint, "link": linked}
         if about_web:

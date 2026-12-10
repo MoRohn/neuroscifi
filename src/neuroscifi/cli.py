@@ -24,6 +24,7 @@ COMMAND_MODULES = [
     "neuroscifi.artifacts.forms_cli",
     "neuroscifi.mcs.cli",
     "neuroscifi.sleep.cli",
+    "neuroscifi.learning.cli",
 ]
 
 

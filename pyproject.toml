@@ -22,6 +22,9 @@ web-extract = ["trafilatura==2.3.1"]
 web-render = ["playwright==1.64.1"]
 # Pocket Web Push (ADR-040: VAPID) and signed node identities, requests and Spark-signed results (ADR-042).
 crypto = ["cryptography==50.0.2"]
+# The optional adapter (ADR-121, learning/adapter/): the versions in the pinned model-server image it runs in. Not
+# installed by any setup step; on this machine the run uses the image (scripts/learning_train_container.sh).
+train = ["torch==2.14.0", "transformers==5.22.1", "safetensors==0.8.0"]
 
 [project.scripts]
 nsf = "neuroscifi.cli:main"

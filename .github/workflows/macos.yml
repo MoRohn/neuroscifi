@@ -97,9 +97,9 @@ jobs:
           [ -s extras-failed.txt ] || echo "(each installs alone, not all together)" > extras-failed.txt
           echo "Extras that did not install: $(tr '\n' ' ' < extras-failed.txt)" >> "$GITHUB_STEP_SUMMARY"
       - name: run every probe (a probe that crashes fails this job; "unsupported" and "refused" are answers)
-        # Below the job's 48, so the upload still runs. All probes' worst cases add up to 1841 s (~31 min); one probe
+        # Below the job's 48, so the upload still runs. All probes' worst cases add up to 1851 s (~31 min); one probe
         # stuck past its 300 s limit costs at most 300 + 100 (the grace for its cleanup after SIGTERM) = 400 s instead
-        # of its own, so the step needs at most 1841 + 400 = 2241 s (~37.4 min) < 38 min.
+        # of its own, so the step needs at most 1851 + 400 = 2251 s (~37.5 min) < 38 min.
         timeout-minutes: 38
         run: |
           PY=.venv/bin/python; [ -x "$PY" ] || PY=python

@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -235,6 +235,30 @@ changes, also when sleep is never turned on. Software of schema 26 or earlier re
 schema 27 is newer than this software (26)"), also when sleep was never turned on; going back means installing the
 earlier software and putting back your own copy of the file from before the upgrade (section 2, Rollback). The
 statements can run a second time on a file that has them and change nothing.
+
+**Version 28 (the learning cycle's record).** Nine empty tables, IF NOT EXISTS throughout: `learning_traces` (one
+row per recorded decision) and `learning_trace_scopes` (an act's outcome on each scope it scored), `learning_gaps`
+(where Neuro was confidently wrong) and `learning_refs` (what each gap rests on), `learning_hypotheses`,
+`learning_experiments`, `learning_candidates` (the changes the cycle built, each adopted or rolled back by you),
+`learning_uses` (each decision an adopted change altered) and `learning_policies` (the versions of the policy that
+spends the night's practice). They hold ids, digests, fixed words, times and numbers only; the database itself
+refuses a move of a state that its table of moves does not allow, a second active change, a rewrite of what is
+written once, and every INSERT or UPDATE OR REPLACE in a row's place. A forget reaches them by trigger, live and in
+a restored copy (docs/mcs/FORGET_RULES.md); the triggers that do it sit on the tables a forget deletes from or writes
+to (decisions, owner's questions, change points, MCS predictions, sleep cycles and steps, the forgotten roots and
+scopes, the deletion log) and touch only the learning tables. The `improvement_ledger` table is built again so that
+a row may say `harness_owner` (the simulated owner of a test world, never you) or `forget` (a forget ended the
+change in force), and may be of level 4 (a local adapter, which only a test world adopts): its rows, ids, index and
+triggers are kept as they were. One settings row comes with it, `learning`, which a restore carries from the live file; with no row, learning
+is off. The migration takes milliseconds for a ledger of any size the product writes; nothing writes to the new
+tables until learning is turned on. Before applying it, the software takes the same safety copy as before versions
+22 to 27 (one copy, whatever the version the file comes from; none for a file already at 28), with the same refusal
+and the same `NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. So a file that comes from 27 differs afterwards by the
+nine empty tables (with their indexes and triggers, and the triggers named above), the rebuilt ledger (the same rows), the schema version, and
+what that copy writes; nothing else of the file changes, also when learning is never turned on. Software of schema
+27 or earlier refuses a version-28 file ("Instance schema 28 is newer than this software (27)"); going back means
+installing the earlier software and putting back your own copy of the file from before the upgrade (section 2,
+Rollback). The statements can run a second time on a file that has them and change nothing.
 
 ## 2. Upgrade procedure
 

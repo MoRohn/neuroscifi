@@ -1,0 +1,349 @@
+{
+ "adopt": {
+  "active": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+  "executive_rule": "learned-v1",
+  "superseded": null
+ },
+ "adopt_again": {
+  "active": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+  "executive_rule": "learned-v1",
+  "superseded": null
+ },
+ "ledger": [
+  [
+   "retain",
+   "owner"
+  ],
+  [
+   "revert",
+   "owner"
+  ],
+  [
+   "retain",
+   "owner"
+  ]
+ ],
+ "links": {
+  "1": true,
+  "2": false,
+  "3": false,
+  "4": "not built yet"
+ },
+ "nights": 1,
+ "planted": {
+  "changes": 8,
+  "errors": [
+   {
+    "change": 1,
+    "decision": 1,
+    "pending": 1,
+    "planted": true,
+    "probability": 0.9,
+    "scope": "camera:cam-a",
+    "trace": "lt_a04aeb7900a80750971c90db9e0cd4b2"
+   },
+   {
+    "change": 2,
+    "decision": 2,
+    "pending": 2,
+    "planted": true,
+    "probability": 0.9,
+    "scope": "camera:cam-b",
+    "trace": "lt_c37812bc13d2e9dda3dd5c86ce3d1e36"
+   },
+   {
+    "change": 3,
+    "decision": 3,
+    "pending": 3,
+    "planted": true,
+    "probability": 0.9,
+    "scope": "camera:cam-c",
+    "trace": "lt_b9de50fb6e80752cfbada0cb0de57a04"
+   }
+  ],
+  "requests": 10
+ },
+ "record_after_nights": {
+  "candidates": [
+   {
+    "decided_by": null,
+    "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+    "id": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+    "label": "defer_everything",
+    "rule_word": "eligible",
+    "state": "eligible"
+   }
+  ],
+  "experiments": [
+   {
+    "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+    "id": "le_29f5e349e495766e01a8c5afb03e9c1c",
+    "kind": "search",
+    "state": "done",
+    "word": "as_predicted"
+   },
+   {
+    "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+    "id": "le_b96ddd579778e377500007c4678310f0",
+    "kind": "test",
+    "state": "done",
+    "word": "as_predicted"
+   }
+  ],
+  "gaps": [
+   {
+    "cause": "poor_decision",
+    "id": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+    "next_word": "wait_for_outcomes",
+    "origin": "observed",
+    "signature": {
+     "change_rate": 15.686274509803921,
+     "noise": 0.3333333333333333,
+     "reference_reliability": 0.1,
+     "stratum": "d.camera"
+    },
+    "status": "eligible",
+    "stratum": "d.camera"
+   }
+  ]
+ },
+ "restart": {
+  "decisions": [
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 14,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 15,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 16,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 17,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 18,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 19,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 20,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 21,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 22,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 23,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   },
+   {
+    "chain": {
+     "candidate": "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "cause": "poor_decision",
+     "gap": "lg_4a9c95ccbfad9bd0e588dec38b9712cf",
+     "origin": "observed"
+    },
+    "decision": "defer",
+    "id": 24,
+    "reason": "learned-v1, candidate lc_d224f90f90bba87436b2e5d3f8e5f689: defer scored 1.000, the highest of act 0.000, test_reference 0.000, defer 1.000; its largest contributions: the change test's best gain against its threshold (-0.000) and the lead of the best change over the next one (+0.000); defer: wait for more readings about a possible change of mechanism",
+    "use": [
+     "lc_d224f90f90bba87436b2e5d3f8e5f689",
+     "act",
+     "defer"
+    ]
+   }
+  ],
+  "input_keys": [
+   "action",
+   "bit",
+   "channel",
+   "root"
+  ],
+  "parent_pid": 3654195,
+  "pid": 3655198,
+  "practice_imported": false,
+  "wrote": {
+   "learning_candidates": 0,
+   "learning_experiments": 0,
+   "learning_gaps": 0
+  }
+ },
+ "rollback": {
+  "active": null,
+  "rolled_back": "lc_d224f90f90bba87436b2e5d3f8e5f689"
+ },
+ "source": {
+  "dirty": true,
+  "head": "836c579de5d30ccbaf6a13625934ff3c09bec80b",
+  "src_sha256": "0dd323f9024ec0e408d4f6ed72aec3d60cabd1273e0cfd1383b89ee29ed2666c"
+ },
+ "utility": {
+  "beat": 0.05,
+  "earlier": {
+   "always_defer": {
+    "deferred": 0.9344262295081968,
+    "utility": -0.05774087024087024
+   },
+   "candidate": {
+    "deferred": 0.9344262295081968,
+    "utility": -0.05774087024087024
+   },
+   "rules_v1": {
+    "deferred": 0.019672131147540985,
+    "utility": -0.35976870351870355
+   },
+   "tolerance": 0.05,
+   "variants": 24
+  },
+  "label": "defer_everything",
+  "new_problem": {
+   "always_defer": {
+    "deferred": 0.9377162629757786,
+    "utility": -0.05837565212565213
+   },
+   "candidate": {
+    "deferred": 0.9377162629757786,
+    "utility": -0.05837565212565213
+   },
+   "rules_v1": {
+    "deferred": 0.010380622837370242,
+    "utility": -0.7631625319125318
+   },
+   "variants": 24
+  },
+  "restart_deferred": 1.0
+ }
+}

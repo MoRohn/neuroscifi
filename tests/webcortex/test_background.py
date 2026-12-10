@@ -572,14 +572,18 @@ def test_every_launch_site_in_the_source_is_registered_and_every_registered_site
 
 def test_a_measurement_only_package_is_imported_by_nothing_else_in_the_product():
     """The cognitive benchmark runs real entry points on staged individuals (RUNNERS). That is safe only while no
-    service, timer or other product module can reach it: nothing in src outside the package imports it."""
+    service, timer or other product module can reach it: nothing in src outside the measurement-only packages imports
+    it. One pair only is allowed across measurement-only packages: neuroscifi.acceptance.learning (RECURSIVE-1's
+    evaluator) may import neuroscifi.acceptance.mcs (the MCS generator's tools)."""
+    allowed = {("neuroscifi.acceptance.mcs", "neuroscifi.acceptance.learning")}
     for package in background.MEASUREMENT_ONLY:
         assert SRC.joinpath(*package.split(".")[1:]).is_dir(), package
         inside = SRC.joinpath(*package.split(".")[1:])
+        exempt = [SRC.joinpath(*importer.split(".")[1:]) for imported, importer in allowed if imported == package]
         parent, _, leaf = package.rpartition(".")
         importers = []
         for path in sorted(SRC.rglob("*.py")):
-            if inside in path.parents:
+            if inside in path.parents or any(folder in path.parents for folder in exempt):
                 continue
             module = "neuroscifi." + ".".join(path.relative_to(SRC).with_suffix("").parts)
             module_package = module.removesuffix(".__init__") if path.name == "__init__.py" else module.rpartition(".")[0]

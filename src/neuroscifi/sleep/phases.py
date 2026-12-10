@@ -16,7 +16,8 @@ The plan (phase, step word, kind):
                                         reads grow with the measurement records: seconds on a large individual)
                  operations (pure)      research tasks of the period by state, refusals, verified items per task,
                                         model calls and latency from the inference ledger (read only)
-  B consolidate  sweep (safe)           governance.sweep, the existing expiry and consolidation
+  B consolidate  sweep (safe)           governance.sweep, the existing expiry and consolidation; the learning
+                                        record's storage caps (learning/cycle.py prune) unless learning is off
                  lists (pure)           the duplicate and contradiction lists (claim links, open hypotheses from
                                         conflicts, contested knowledge)
                  growth (pure)          the file's bytes and rows against GROWTH_BOUND since the last snapshot;
@@ -45,6 +46,9 @@ The plan (phase, step word, kind):
                                         read again from its reference inside this step's transaction
   E improve      read (pure)            sentinel.check and M1's standing (mcs.status.plasticity_view); applies
                                         nothing
+                 learn.1-11 (probed)    only while learning is at `propose` (Step.when): the learning cycle's night
+                                        step (learning/cycle.py), one stage each: detect, the practice sets, search
+                                        slices, the fresh-process test; the probe is the sub-step's own row
   close          outcomes (own)         the agenda outcomes of tasks that finished before closing
   (F validate)   validate.records (pure)  the cycle's tasks by state, the own-output counter, knowledge that went
                                         stale or disputed since the last cycle, the growth bound
@@ -73,6 +77,7 @@ import math
 import sqlite3
 
 from ..instance import store
+from ..learning import cycle as learning
 from . import agenda, cycle, refs, report, snapshot
 from .cycle import Step, Wait, register
 
@@ -310,6 +315,7 @@ def _sweep(ctx) -> dict:
     }
     if isinstance(swept.get("epochs"), list):
         counts["epochs"] = len(swept["epochs"])
+    learning.prune(ctx.db, ctx.now)  # the learning record's caps (spec RECURSIVE 15.12): nothing at learning off
     return {
         "lines": [_line("consolidate", "swept", sum(counts.values()), counts=counts)]
     }
@@ -791,8 +797,8 @@ def _queue(ctx, prepared, pick, admitted, ref, subject, split=None) -> dict:
             }
         if found is None:
             orchestrator._within_task_count(
-                db, now
-            )  # the day's count, inside the inserting transaction
+                db, now, path="sleep"
+            )  # the day's count, inside the inserting transaction (Sleep's own path: R1-C)
             found = orchestrator.insert(db, prepared, now)
             inputs = autonomy.decision_inputs(pick, admitted)
             if split is not None:
@@ -884,7 +890,7 @@ def _recheck(ctx) -> dict:
     if item is None:
         return _skip("forgotten", "rechecked")
     try:
-        task = recheck.submit(db, pick, chosen["admitted"], now, request=ctx.tag)
+        task = recheck.submit(db, pick, chosen["admitted"], now, request=ctx.tag, path="sleep")
     except Conflict:
         why = "already_queued"
     except autonomy.BudgetRefused:
@@ -1154,6 +1160,24 @@ def _improve(ctx) -> dict:
     return {"lines": lines}
 
 
+def _learn(ctx) -> dict:
+    """Sub-step learn.N of the learning cycle's night step (learning/cycle.py): one stage, its row written in one
+    transaction; {"n": simulated decisions}, or skipped (cycle_budget_spent, gate_closed). The test's fresh process
+    is ended as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen, not only at the
+    next step boundary."""
+    from . import foreground
+
+    def stop() -> bool:
+        asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+
+    return learning.step(ctx.db, ctx.cycle["id"], _number(ctx), now=ctx.now, stop=stop)
+
+
+def _learn_probe(ctx) -> dict | None:
+    return learning.probe(ctx.db, ctx.cycle["id"], _number(ctx))
+
+
 def _policies(ctx) -> dict:
     """Phase E's shipped verdicts and the neutral improvement line, read at closing (pure, cheap, no task), so they
     are in every wake report, a window that ends during harvest included (S1C_REVIEW L3)."""
@@ -1347,6 +1371,18 @@ register(Step("discover", "harvest", "own", _harvest))
 register(Step("synthesise", "read", "pure", _synth_read))
 register(Step("synthesise", "write", "own", _synth_write))
 register(Step("improve", "read", "pure", _improve))
+for _n in range(1, learning.N + 1):  # in the plan only while learning is at propose (learning/cycle.py)
+    register(
+        Step(
+            "improve",
+            f"learn.{_n}",
+            "probed",
+            _learn,
+            probe=_learn_probe,
+            local=False,
+            when=learning.active,
+        )
+    )
 register(Step("close", "outcomes", "own", _outcomes))
 register(Step("close", "validate.records", "pure", _validate_records))
 register(Step("close", "validate.mcs", "pure", _validate_mcs, local=False))

@@ -398,6 +398,10 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context)
     prepared["request"] = request
+    admissible = None
+    if prepared["sleep_reserve"] and not prepared["proposed"] and is_autonomous(prepared["origin"]):
+        from . import autonomy      # R1-C: Sleep's admission is ranked here, never while the write lock is held
+        admissible = autonomy.sleep_admissible(db, now)
     with store.write(db):
         replayed = None if request is None else by_request(db, family, request)
         if replayed is not None:
@@ -406,7 +410,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
             existing = None if prepared["proposed"] else duplicate(db, prepared)
         if replayed is None and existing is None:
             if not prepared["proposed"] and is_autonomous(prepared["origin"]):
-                _within_task_count(db, now)
+                _within_task_count(db, now, admissible=admissible)
             choice = prepared.get("choice") or {}
             if choice.get("fallback") == "already_open":   # the open task prepare found has ended since (N5)
                 from .kind_choice import record
@@ -529,7 +533,8 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                 chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
     return {"objective": objective, "mode": mode, "proposed": bool(proposed), "origin": origin, "family": family,
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
-            "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice}
+            "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice,
+            "sleep_reserve": cfg.sleep_reserve}     # R1-C: read with the rest, so submit asks nothing more at 0
 
 
 def insert(db, prepared, now) -> str:
@@ -574,17 +579,28 @@ def _may_authorize(db, origin) -> bool:
     return True
 
 
-def _within_task_count(db, now):
+def _within_task_count(db, now, *, path="day", admissible=None):
     """The day's autonomous task count (WebConfig.daily_autonomous.tasks; scheduler.autonomous_usage), checked inside
     submit's write transaction, where no other submission can come between the count and the insert: the timer and
     the worker's idle investigation together never queue more than the owner's cap (security review L6: each
     checked the count first and submitted after, so two deciders could both take the last place).
-    autonomy.BudgetRefused when it is reached. Caller owns the transaction."""
+    autonomy.BudgetRefused when it is reached. Caller owns the transaction.
+    R1-C: with sleep_reserve above 0, a submission on the day's `path` ("day", the default) also leaves the places
+    kept for the sleep window (autonomy.held_for_sleep), so the reserve is a count here too, not advice; Sleep's own
+    submissions pass path "sleep" and the owner's re-queue "owner" (both: the cap only). `admissible`: whether Sleep
+    has anything admissible, decided by the caller before its transaction (autonomy.sleep_admissible) so nothing is
+    ranked while the write lock is held. At 0 nothing more is read."""
     from . import autonomy, scheduler
-    cap = int(state.get_config(db).daily_autonomous.get("tasks", 0))
+    cfg = state.get_config(db)
+    cap = int(cfg.daily_autonomous.get("tasks", 0))
     used = scheduler.autonomous_usage(db, now)["tasks"]
     if used >= cap:
         raise autonomy.BudgetRefused(f"daily autonomous cap reached: tasks {used} of {cap}")
+    if cfg.sleep_reserve and path == "day":
+        kept, _ = autonomy.held_for_sleep(db, now, cfg, path=path, admissible=admissible)
+        if kept and used + kept >= cap:
+            raise autonomy.BudgetRefused(f"the rest of today's autonomous tasks ({cap - used}) is "
+                                         f"{autonomy.HELD_FOR_SLEEP}")
 
 
 def _clamp_autonomous(db, cfg, chosen, now, *, mcp=False):
@@ -3199,7 +3215,7 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
                 max(task["created_at"] or 0, task["started_at"] or 0) <= now - 86400.0:
             # Wave 4 lane D (review3b L6/N5 (f)): an autonomous task outside the day's window counts again once
             # queued (scheduler._window), so the day's task count is checked here, in the transaction that queues it
-            _within_task_count(db, now)
+            _within_task_count(db, now, path="owner")       # R1-C: the owner's re-queue: the cap only
         if task["status"] == "failed" or crashed:
             state.update_task(db, task_id, now, status="queued", stage=None, finished_at=None, error=None,
                               lease_holder=None, lease_expires_at=None, cancel_requested=0)
@@ -3227,7 +3243,7 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
         existing = _open_child(db, task_id)
         if existing is None:
             if is_autonomous(prepared["origin"]):   # Wave 4 lane D: as submit; the owner's origins are never counted
-                _within_task_count(db, now)
+                _within_task_count(db, now, path="owner")   # R1-C: the owner's re-queue: the cap only
             child = insert(db, prepared, now)
             background.asked_by_owner(db, child, origin or task["origin"], now)
             store.bump_state_version(db)

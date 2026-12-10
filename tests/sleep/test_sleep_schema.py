@@ -97,11 +97,13 @@ def _copies_taken(monkeypatch):
 
 # ---- the version, the tables and the safety copy --------------------------------------------------------------------
 
-def test_a_new_individual_is_at_27_with_the_four_sleep_tables_empty(instance):
+def test_a_new_individual_holds_the_four_sleep_tables_empty(instance):
+    """Version 27 added them; the version a new individual is at, and its safety copy's, are pinned by the newest
+    migration's own test (tests/learning/test_learning_schema.py: 28)."""
     db, _ = instance
-    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == store.SAFETY_COPY_LAST == 27
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) >= 27
     assert schema.MCS_LAST_VERSION == 26
-    assert db.execute("PRAGMA user_version").fetchone()[0] == 27
+    assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
     held = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'sleep%'")}
     assert held == set(TABLES)
     assert rows(db) == dict.fromkeys(TABLES, 0)
@@ -123,7 +125,7 @@ def test_a_file_at_26_takes_exactly_one_safety_copy_on_its_way_to_27(tmp_path, m
     taken = _copies_taken(monkeypatch)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 27
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION      # through 27, to 28
         assert taken == [26] and len(checkpoints.listing(db)) == 1
         assert checkpoints.verify(db, checkpoints.listing(db)[0]["id"], T0 + 20)["ok"]
         assert rows(db) == dict.fromkeys(TABLES, 0)
@@ -140,16 +142,21 @@ def test_an_older_file_takes_exactly_one_safety_copy_on_its_way_to_27(tmp_path, 
     taken = _copies_taken(monkeypatch)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 27
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert taken == [version] and len(checkpoints.listing(db)) == 1      # one copy, before the first migration
     finally:
         db.close()
 
 
 def test_a_file_at_27_takes_no_safety_copy(tmp_path, monkeypatch):
+    """As the software of schema 27 opened it (version 28 takes one: tests/learning/test_learning_schema.py)."""
     path = tmp_path / "at27.sqlite"
     _at(monkeypatch, path, 27)
     taken = _copies_taken(monkeypatch)
+    monkeypatch.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:27])
+    monkeypatch.setattr(schema, "SCHEMA_VERSION", 27)
+    monkeypatch.setattr(store, "SCHEMA_VERSION", 27)
+    monkeypatch.setattr(store, "SAFETY_COPY_LAST", 27)
     db = store.open_existing(path)
     try:
         assert taken == [] and checkpoints.listing(db) == []
@@ -157,7 +164,7 @@ def test_a_file_at_27_takes_no_safety_copy(tmp_path, monkeypatch):
         db.close()
 
 
-def test_the_software_of_schema_26_refuses_a_file_at_27_and_leaves_its_bytes(tmp_path):
+def test_the_software_of_schema_26_refuses_a_file_at_27_and_leaves_its_bytes(tmp_path, monkeypatch):
     """The tree before Sleep (git archive of HEAD_26, run in a subprocess through tests/mcs/_before.run, as
     tests/mcs/test_schema_26.py does for schema 25) opens a file this software made: the plain sentence, no change."""
     spec = importlib.util.spec_from_file_location("_before", Path(__file__).resolve().parents[1] / "mcs" / "_before.py")
@@ -170,7 +177,7 @@ def test_the_software_of_schema_26_refuses_a_file_at_27_and_leaves_its_bytes(tmp
     with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
         tar.extractall(where, filter="data")
     path = tmp_path / "at27.sqlite"
-    store.create(path, T0).close()
+    _at(monkeypatch, path, 27)
     kept = path.read_bytes()
     (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
                                    "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")

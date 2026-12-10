@@ -972,6 +972,898 @@ _SLEEP_CYCLES_NEVER_REPLACED = f"""
         WHERE NEW.trigger = 'schedule' AND EXISTS (SELECT 1 FROM sleep_cycles WHERE trigger = 'schedule'
           AND window_start = NEW.window_start AND rowid != OLD.rowid); END;"""
 
+# Version 28 (RECURSIVE, the learning cycle; learning/record.py is the one writer of its tables): nine tables that hold
+# what the cycle recorded about a decision (learning_traces, with one row per scored scope in learning_trace_scopes),
+# where it found itself confidently wrong (learning_gaps and their typed references, learning_refs), what it thought
+# might explain that and what it tried (learning_hypotheses, learning_experiments), the changes it built
+# (learning_candidates), every decision such a change altered (learning_uses), and the versions of the policy that
+# spends its practice budget (learning_policies). Numbers, fixed words, ids and digests only: no column holds text of
+# the owner's records; a JSON value holds numbers and fixed words, its shape checked by a CHECK and its content by a
+# trigger (a CHECK may hold no subquery). Ids are random: a prefix and 32 hex characters. A scope is a lineage.digest,
+# and the root it names is also kept as governance.root_digest (the digest a forget of the name records), so that the
+# database itself takes a scope's rows when the name is forgotten. Empty until the owner turns learning on.
+#
+# Forgetting is done by triggers, so that it is the same in a live forget and in a restore's replay of it: a deleted
+# decision takes its traces (and their scopes and uses); a deleted decision, owner's question or confirmed change
+# invalidates every gap whose references named it, and a forgotten camera or partner (forgotten_roots, forgotten_scopes,
+# a forget by name in deletion_log) takes the scope rows of traces issued before it and invalidates the gaps standing on
+# them. Every gap a forget invalidates also loses its scope (its scope digest, scope kind and root digest), so no
+# digest made from a forgotten name stays in it; record.open_gap opens a gap only on at least one trace, decision,
+# question or change point, so that a forget can always reach it. An invalidated gap invalidates every candidate whose
+# lineage holds it, the active one included: no candidate is then active until the owner adopts another, and the
+# ledger says so with a `revert` row decided by `forget`. A reference to a derived record (an MCS prediction, a sleep
+# cycle or step) goes when that record goes, by trigger, without invalidating its gap. A trigger takes its time from
+# the forget's own row where that row has one (forgotten_roots, forgotten_scopes, deletion_log); a deleted decision,
+# question or change point carries no time of its forget, and there the host's clock is read.
+#
+# Every word a column or a JSON value of these tables holds comes from a closed list declared here (the strata, the
+# hypothesis labels, the verifiers, the next questions, LEARNING_JSON_WORDS), mirrored in learning/record.py and
+# checked equal by tests/learning: a name of the owner's can be no stratum, key or value.
+#
+# The improvement ledger is built again so that `decided_by` may also be `harness_owner` (the simulated owner of a
+# harness world, which adopts by the registered rule and must never be recorded as the owner) or `forget` (a forget
+# ended the change in force), and `level` may be 4 (a local adapter, which only the harness adopts). Its rows, ids,
+# index and triggers are kept as they were.
+LEARNING_VERSION = 28
+LEARNING_TABLES = ("learning_traces", "learning_trace_scopes", "learning_gaps", "learning_refs", "learning_hypotheses",
+                   "learning_experiments", "learning_candidates", "learning_uses", "learning_policies")
+LEARNING_ID_PREFIXES = {"trace": "lt_", "gap": "lg_", "hypothesis": "lh_", "experiment": "le_", "candidate": "lc_",
+                        "policy": "lp_"}
+LEARNING_CAPABILITIES = ("change_response",)
+LEARNING_RULES = ("rules-v1", "information-v1", "learned-v1")               # store.RULE_VERSIONS
+LEARNING_ACTIONS = ("act", "observe", "ask", "test_reference", "defer")     # decisions.decision
+LEARNING_SCOPE_KINDS = ("camera", "word", "mechanism")
+# The executive's regions where learned-v1 may answer (spec 15.9): A rule 3, a change suspected but ambiguous; B rule 5,
+# the mechanism not identifiable; C rule 6, an ambiguous partner; D rule 7 with a change hypothesis below the
+# threshold; D' (d_prime) rule 7 with none. A stratum is a region and the kind of scope it scores, where that can occur:
+# B scores the mechanism only, C a word partner only.
+LEARNING_REGIONS = ("a", "b", "c", "d", "d_prime")
+LEARNING_STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word", "d.camera", "d.word", "d.mechanism",
+                   "d_prime.camera", "d_prime.word", "d_prime.mechanism")
+# The outcome of a recorded decision (spec 15.1, 16.2): a question is confirmed, rejected or void; a reference request
+# informative, uninformative or unanswered (trace level); an act is wrong or unrefuted for each scored scope (scope
+# level); a defer has none. Each word with the sources that may settle it. There is no `right` and no `harness`. An
+# act's scope is settled by `reference` only when the owner chose learning's settle_sources `owner+reference`
+# (learning/config.py; reference readings alone, learning/trace.py), added by RECURSIVE R2-B.
+LEARNING_TRACE_OUTCOMES = {"ask": ("confirmed", "rejected", "void"),
+                           "test_reference": ("informative", "uninformative", "unanswered")}
+LEARNING_SCOPE_OUTCOMES = ("wrong", "unrefuted")
+# Why a change the owner confirmed did not make an act's scope `wrong` (spec 18, learning/trace.py): stored on the scope
+# with the change point judged (RECURSIVE R2-C review fixes). Every word is final but `awaiting_references`: a mechanism
+# scope that met 18.1 and waits for the reference readings of 18.2 (it becomes `wrong` or `not_corroborated`).
+LEARNING_JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired",
+                       "not_corroborated", "awaiting_references")
+# A camera's or a partner's act scope, labelled from its own later readings (spec 19.2, learning/trace.py): for
+# discovery only, never an outcome, a source or a reward; written once, never on the mechanism (RECURSIVE R2-D).
+LEARNING_LABELS = ("suspect", "unsuspected")
+LEARNING_SOURCES = {"confirmed": ("owner",), "rejected": ("owner",), "void": ("owner", "window"),
+                    "informative": ("reference",), "uninformative": ("reference",), "unanswered": ("window",),
+                    "wrong": ("owner", "reference"), "unrefuted": ("window", "reference")}
+LEARNING_CAUSES = ("missing_information", "mistaken_belief", "retrieval_failure", "poor_decision", "tool_failure",
+                   "environment_change", "unreliable_evaluation", "undetermined",
+                   # spec 19.6: the cell of an evidence gap is its cause (learning/diagnose.py's second branch)
+                   "change_building", "few_readings")
+LEARNING_GAP_STATUSES = ("open", "investigating", "candidate", "eligible", "adopted", "no_change", "closed",
+                         "invalidated")
+LEARNING_GAP_SETTLED = ("no_change", "closed", "invalidated")     # a gap in one of these protects no trace from pruning
+LEARNING_GAP_TRANSITIONS = (
+    ("open", "investigating"), ("open", "no_change"), ("open", "closed"),
+    ("investigating", "candidate"), ("investigating", "no_change"), ("investigating", "closed"),
+    ("candidate", "eligible"), ("candidate", "investigating"), ("candidate", "no_change"), ("candidate", "closed"),
+    ("eligible", "adopted"), ("eligible", "investigating"), ("eligible", "closed"),
+    ("adopted", "investigating"), ("adopted", "closed"),
+    ("no_change", "open"), ("no_change", "closed"), ("closed", "open"),
+    *((status, "invalidated") for status in ("open", "investigating", "candidate", "eligible", "adopted", "no_change",
+                                             "closed")))
+LEARNING_ORIGINS = ("observed", "planted")
+LEARNING_REF_KINDS = ("trace", "decision", "pending", "changepoint", "mcs_prediction", "sleep_cycle", "sleep_step",
+                      "improvement_ledger")
+LEARNING_PRIMARY_REFS = ("trace", "decision", "pending", "changepoint")     # their forget invalidates the gap
+LEARNING_EXPERIMENT_KINDS = ("replay", "environment", "search", "local_rl", "teach", "test")
+LEARNING_EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
+LEARNING_VERIFIERS = ("verify-v1",)                          # the practice verifier's versions
+LEARNING_NEXT_WORDS = (*LEARNING_EXPERIMENT_KINDS, "wait_for_outcomes")   # a gap's next question
+# A gap's figures, the closed keys of what decided its cause (learning/diagnose.py): stored as the gap's next values,
+# a list of numbers in this order (the column holds a list of numbers only), so that each position names one key.
+LEARNING_GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
+                        "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen",
+                        # spec 19.4: an evidence gap's labelled and suspect decisions (19.12) in its cell and in the
+                        # rest of its stratum, and the lower end of the difference of the two suspect shares (0 for an
+                        # owner gap)
+                        "cell_labelled", "cell_suspect", "rest_labelled", "rest_suspect", "difference_low",
+                        # the odds of the explanation without a shape that closed the gap, `held` (learning/
+                        # hypotheses.py, RECURSIVE R4-A; 0 otherwise)
+                        "readings_too_noisy", "world_changed", "earlier_setup_missed")
+# A hypothesis's label, from the fixed table per cause (spec section 6)
+LEARNING_HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long",
+                              "readings_too_noisy", "reference_unreliable", "outcome_source_unreliable",
+                              "earlier_setup_missed", "world_changed",
+                              # spec 19.6's causes (learning/hypotheses.py, RECURSIVE R4-A): act where it is safe,
+                              # defer while a change builds or before enough readings came in
+                              "acted_during_change", "acted_on_few_readings")
+LEARNING_EXPERIMENT_STATES = ("planned", "running", "done", "stopped")
+LEARNING_RESULT_WORDS = ("as_predicted", "not_as_predicted", "no_difference", "not_run")
+LEARNING_HYPOTHESIS_STATUSES = ("open", "held", "refuted", "dropped")
+LEARNING_DESTINATIONS = ("episodic", "semantic", "procedural", "adapter", "metacognitive", "none")
+LEARNING_ACTIVE_DESTINATIONS = ("semantic", "procedural", "adapter", "metacognitive")
+LEARNING_CANDIDATE_STATES = ("proposed", "rejected", "eligible", "active", "rolled_back", "superseded", "invalidated")
+LEARNING_CANDIDATE_TRANSITIONS = (
+    ("proposed", "eligible"), ("proposed", "rejected"), ("eligible", "active"), ("eligible", "superseded"),
+    ("active", "rolled_back"), ("active", "superseded"), ("rolled_back", "active"), ("superseded", "active"),
+    *((state, "invalidated") for state in ("proposed", "rejected", "eligible", "active", "rolled_back",
+                                           "superseded")))
+LEARNING_RULE_WORDS = ("eligible", "rejected", "abstained")
+LEARNING_DECIDED_BY = ("owner", "harness_owner")
+LEARNING_POLICY_ORIGINS = ("fixed", "bandit", "evolved")
+# who put a learning policy in force: the owner, a harness world's simulated owner, or its own trial (spec 17.1: with
+# learning at `propose`, a policy that passed its trial takes effect for the following nights)
+LEARNING_POLICY_DECIDED_BY = ("owner", "harness_owner", "trial")
+LEARNING_POLICY_STATES = ("proposed", "failed", "eligible", "active", "retired")
+LEARNING_POLICY_TRANSITIONS = (("proposed", "failed"), ("proposed", "eligible"), ("eligible", "active"),
+                               ("eligible", "failed"), ("active", "retired"), ("retired", "active"))
+LEDGER_DECIDED_BY = ("owner", "gate", "harness_owner", "forget")    # improvement_ledger.decided_by from version 28
+LEDGER_LEVEL_MAX = 4                # improvement_ledger.level from version 28: 4, a local adapter (the harness only)
+# Every key and every string value a JSON column of the learning tables may hold (besides a digest: 16 or 64 lowercase
+# hex characters). A word not listed here is refused, by the schema and by learning/record.py.
+LEARNING_JSON_WORDS = tuple(dict.fromkeys((
+    # budgets and costs
+    "decisions", "updates", "cpu_seconds", "wall_seconds", "bytes",
+    # designs of experiments and practice worlds
+    "seed", "variants", "control", "arm", "prediction", "horizon", "worlds", "noise", "change_rate", "reference",
+    "reference_reliability", "factor", "onset", "cost_vector",
+    # results, tests and trials
+    "gain", "gain_low", "gain_high", "utility", "settled", "wrong", "unrefuted", "confident_errors", "brier", "n",
+    "share", "rate", "odds", "posterior", "verdict",
+    # payloads and training records
+    "threshold", "weights", "parameters", "region", "stratum", "action", "scope_kind", "loss", "steps", "divergence",
+    "sha256", "base_sha256",
+    # the practice search, its fresh-process test and the keep rule (learning/candidate.py, RECURSIVE R3-A2): a
+    # design's generic arm and nearest-state seeding (seeded, from how many states), a test's retention and
+    # interruptions, a rejection's observation and its words
+    "generic", "retention", "interruptions", "observation", "defer_everything", "more_variants", "larger_gain",
+    "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes", "seeded", "states",
+    # the night step (learning/cycle.py, RECURSIVE R3-A3): what a sub-step ran and what comes next, and the search's
+    # cursor (its budget, the test's reserve, the evaluations done of the most, the coordinate cursor, its sign and
+    # step size, whether the sweep gained, the parent's utility as the baseline, the training set, the training record)
+    "budget", "reserve", "most", "evaluations", "cursor", "sign", "size", "gained", "baseline", "train", "training",
+    "ran", "stage", "detect", "sets", "slice", "done",
+    # why a night-step sub-step stopped its stage: its gap moved (a forget, the owner), the candidate in force changed,
+    # the gap's nights of search reached their limit, a test whose child ran left no result, or a test interrupted from
+    # outside, its candidate left unjudged (RECURSIVE R3-A3 review)
+    "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost", "interrupted",
+    # practice matched to the individual's own decisions (spec 20, RECURSIVE R4-B): a design's figures of the
+    # individual's own world (per-camera noise and rates, warm-up days, reference rate and inversion, change share),
+    # what a record lacks for them, the parent's cells a search weighs by, the fidelity checks that failed and the
+    # stop they cause, a test's locality counts and the rejection it causes
+    "noises", "rates", "warmup_days", "reference_rate", "reference_flip",
+    "change_share", "missing", "frames", "fidelity", "practice_unmatched", "local", "not_local",
+    # a gap's explanations as words of a design, a result and a search's start (learning/hypotheses.py, RECURSIVE
+    # R4-A): a prediction's and a result's outcome (`control`), a figure per explanation, the start a candidate came
+    # from, and the explanation a night stopped on
+    *LEARNING_HYPOTHESIS_LABELS,
+    # values
+    *LEARNING_STRATA, *LEARNING_REGIONS, *LEARNING_SCOPE_KINDS, *LEARNING_ACTIONS, *LEARNING_RULES,
+    *LEARNING_EXPERIMENT_KINDS, *LEARNING_EXECUTIONS, *LEARNING_RESULT_WORDS, "v1", "v2", "v3", "abrupt", "paired",
+    "gradual", "available", "unavailable", "unreliable", "partner", "none")))
+_LEARNING_JSON_MAX = 16384          # bytes of one JSON value of a learning record
+_LEARNING_NUMBER_MAX = 1e12
+_LEARNING_LIST_MAX = 256            # numbers in a feature vector or a list of values
+_LEARNING_POLICY_MAX = 32           # numbers of a learning policy (spec section 8: eight)
+# SQL: now, in seconds since the epoch. A trigger that marks a row has no caller's clock; it writes max(the row's own
+# last time, this), so a row written under a simulated clock ahead of the host's keeps its times in order.
+_CLOCK = "((julianday('now') - 2440587.5) * 86400.0)"
+
+
+def _lcanonical(column, kind):
+    """SQL: `column` is one JSON value of that kind as json() writes it, at most _LEARNING_JSON_MAX bytes, with no NUL
+    (as _canonical, with the learning records' larger cap). Its run of digits is checked per element, by _ldigits_bad
+    in the triggers that read the value: a CHECK may hold no subquery, and over the whole text it would refuse a
+    digest or an id whose hex happens to hold a long run of digits."""
+    return (f"CASE WHEN {_txt(column)} AND json_valid({column}) THEN json_type({column}) = '{kind}' "
+            f"AND {column} = json({column}) AND length(CAST({column} AS BLOB)) <= {_LEARNING_JSON_MAX} ELSE 0 END")
+
+
+_LDIGITS = f"'*{'[0-9]' * (_MCS_DIGITS + 1)}*'"
+
+
+def _lid_text(expr):
+    """SQL: `expr` is an id of one of the learning records' prefixes (LEARNING_ID_PREFIXES): a prefix and 32 hex."""
+    return "(" + " OR ".join(f"{expr} GLOB '{p}{'[0-9a-f]' * 32}'" for p in LEARNING_ID_PREFIXES.values()) + ")"
+
+
+_LRUN = "[0-9]" * (_MCS_DIGITS + 1)
+
+
+def _ldigits_bad(expr):
+    """SQL: the JSON text `expr` carries a run of more than _MCS_DIGITS digits outside a digest or a learning id (a
+    digest's or an id's hex may hold such a run by chance, and is never refused for it), so that no number's digits
+    nor any text can carry the owner's text. Per element: a key or a text (neither a digest nor an id) with such a
+    run, or a number beyond +-_LEARNING_NUMBER_MAX by value. On the whole text, which is as json() writes it (no
+    space): a run of a number's digits, without reading the number as written (SQLite 3.24 has no `->`). A number is
+    -?int(.frac)?([eE][+-]?exp)?, each part's digits contiguous, so a run lies in one part: the integer part's starts
+    after '[', ',', ':' or '-'; the fraction's after '.'; the exponent's ends the number, before ']', ',' or '}'. A
+    digest or an id is quoted lowercase hex after its prefix: its runs follow '"', '_' or a letter and end before '"'
+    or a letter, and no word of LEARNING_JSON_WORDS has '[', ',', ':', '.' or '-' before a digit."""
+    value = f"(CASE WHEN json_valid({expr}) THEN {expr} END)"
+    return (f"({expr} IS NOT NULL AND ({expr} GLOB '*[[,:-]{_LRUN}*' OR {expr} GLOB '*.{_LRUN}*' "
+            f"OR {expr} GLOB '*{_LRUN}[],}}]*' OR EXISTS (SELECT 1 FROM json_tree({value}) t WHERE "
+            f"(typeof(t.key) = 'text' AND t.key GLOB {_LDIGITS}) "
+            f"OR (t.type IN ('integer','real') AND NOT {_lnumber('t.atom')}) "
+            f"OR (t.type = 'text' AND t.atom GLOB {_LDIGITS} AND NOT {_ldigest_text('t.atom')} "
+            f"AND NOT {_lid_text('t.atom')}))))")
+
+
+def _lnumber(expr):
+    return f"({expr} BETWEEN {-_LEARNING_NUMBER_MAX} AND {_LEARNING_NUMBER_MAX})"
+
+
+def _ldigest_text(expr):
+    """SQL: `expr` is a digest as a JSON value may hold one: 16 or 64 lowercase hex characters."""
+    return f"(length({expr}) IN (16, 64) AND {expr} NOT GLOB '*[^0-9a-f]*')"
+
+
+def _ljson_bad(expr):
+    """SQL: the JSON text `expr` (NULL: nothing to check) holds something other than numbers within
+    +-_LEARNING_NUMBER_MAX, words of LEARNING_JSON_WORDS and digests, in objects keyed by words of that list and lists,
+    four levels deep at most: a null, a string or a key not in the list, a key written twice. Read with json_tree, so an
+    escape is read as what it stands for."""
+    value = f"(CASE WHEN json_valid({expr}) THEN {expr} END)"
+    words = _words(LEARNING_JSON_WORDS)
+    return (f"({expr} IS NOT NULL AND (EXISTS (SELECT 1 FROM json_tree({value}) t WHERE t.type = 'null' "
+            f"OR (t.type = 'text' AND t.atom NOT IN ({words}) AND NOT {_ldigest_text('t.atom')}) "
+            f"OR (typeof(t.key) = 'text' AND t.key NOT IN ({words})) "
+            f"OR (t.type IN ('integer','real') AND NOT {_lnumber('t.atom')}) "
+            "OR length(t.fullkey) - length(replace(replace(t.fullkey, '.', ''), '[', '')) > 4) "
+            f"OR {_w1_twice(expr)} OR {_ldigits_bad(expr)}))")
+
+
+def _lnumbers_bad(expr, most):
+    """SQL: the JSON text `expr` (NULL: nothing to check) is not a list of at most `most` numbers, each within
+    +-_LEARNING_NUMBER_MAX."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'array' THEN {expr} END)"
+    return (f"({expr} IS NOT NULL AND ({value} IS NULL OR json_array_length({value}) > {most} "
+            f"OR EXISTS (SELECT 1 FROM json_each({value}) t WHERE t.type NOT IN ('integer','real') "
+            f"OR NOT {_lnumber('t.atom')}) OR {_ldigits_bad(expr)}))")
+
+
+def _lscores_bad(expr, keys):
+    """SQL: the JSON text `expr` (NULL: nothing to check) is not an object of numbers whose keys are among `keys`."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'object' THEN {expr} END)"
+    return (f"({expr} IS NOT NULL AND ({value} IS NULL OR EXISTS (SELECT 1 FROM json_each({value}) t "
+            f"WHERE t.key NOT IN ({_words(keys)}) OR t.type NOT IN ('integer','real') OR NOT {_lnumber('t.atom')}) "
+            f"OR {_w1_twice(expr)} OR {_ldigits_bad(expr)}))")
+
+
+def _lrefuse(message):
+    """As _refuse, for a message that may hold an apostrophe."""
+    return _refuse(message.replace("'", "''"))
+
+
+def _ltransition(table, column, pairs, what):
+    """The trigger that refuses a change of `column` that is not one of the (from, to) `pairs`."""
+    allowed = " OR ".join(f"(OLD.{column} = '{a}' AND NEW.{column} = '{b}')" for a, b in pairs)
+    return (f"CREATE TRIGGER IF NOT EXISTS {table}_moves BEFORE UPDATE OF {column} ON {table} "
+            f"WHEN NEW.{column} IS NOT OLD.{column} AND NOT ({allowed}) {_lrefuse(f'{what} does not move that way')}")
+
+
+def _lfixed(table, columns, what):
+    """The trigger that refuses a change of the columns fixed when the row is written."""
+    changed = " OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in columns)
+    return (f"CREATE TRIGGER IF NOT EXISTS {table}_fixed BEFORE UPDATE OF {', '.join(columns)} ON {table} "
+            f"WHEN {changed} {_lrefuse(f'{what} is never rewritten')}")
+
+
+def _lonce(table, columns, what, stripped=()):
+    """The trigger that refuses a change of a column once it holds a value (a write-once column); a column of
+    `stripped` may still become its _lstripped form (what a forget writes)."""
+    when = " OR ".join(f"(OLD.{c} IS NOT NULL AND NEW.{c} IS NOT OLD.{c}"
+                       + (f" AND NEW.{c} IS NOT {_lstripped(f'OLD.{c}')}" if c in stripped else "") + ")"
+                       for c in columns)
+    return (f"CREATE TRIGGER IF NOT EXISTS {table}_written_once BEFORE UPDATE OF {', '.join(columns)} ON {table} "
+            f"WHEN {when} {_lrefuse(f'{what} is written once')}")
+
+
+def _lheld(table, condition, what):
+    """The trigger that refuses an insert naming what this individual does not hold (`condition`: true when it does
+    not): a forget finds the rows resting on what it removes, so a row resting on something already gone would never
+    be found."""
+    return (f"CREATE TRIGGER IF NOT EXISTS {table}_name_what_is_held BEFORE INSERT ON {table} WHEN {condition} "
+            f"{_lrefuse(f'{what} names only what this individual holds')}")
+
+
+def _lstripped(column):
+    """SQL: `column` (an experiment's design or result, JSON) without the figures a forgotten camera leaves in it
+    (RECURSIVE R4-B review): each camera root's rate and noise, the weights table derived with them and a search
+    cursor's frames removed; a search cursor (it holds `reserve`) also marked missing `camera`, so its search does not
+    go on from figures the record no longer holds (the next night draws them afresh)."""
+    removed = f"json_remove({column}, '$.rates', '$.noises', '$.weights', '$.frames')"
+    return (f"(CASE WHEN json_type({column}, '$.reserve') IS NOT NULL THEN json_set({removed}, '$.missing', "
+            f"json_array('camera')) ELSE {removed} END)")
+
+
+def _lstrip_figures():
+    """SQL statements: every stored design and result of the learning record loses what _lstripped removes (a
+    camera, partner or epoch forget: the figures are of every camera root, none named, so each holds the forgotten
+    one's)."""
+    held = lambda c: " OR ".join(f"json_type({c}, '$.{k}') IS NOT NULL" for k in ("rates", "noises", "weights"))  # noqa: E731
+    return "".join(f"UPDATE learning_experiments SET {c} = {_lstripped(c)} WHERE {c} IS NOT NULL AND ({held(c)});\n"
+                   for c in ("design", "result"))
+
+
+def _linvalidate(where, at=_CLOCK):
+    """SQL: mark the gaps matching `where` invalidated at `at` (the forget's own time where its row has one, else the
+    host's clock), clearing their scope (no digest of a forgotten name stays); an AFTER UPDATE trigger of
+    learning_gaps takes their lineage."""
+    return (f"UPDATE learning_gaps SET status = 'invalidated', invalidated_at = max(updated_at, {at}), "
+            f"updated_at = max(updated_at, {at}), scope_digest = NULL, scope_kind = NULL, root_digest = NULL "
+            f"WHERE status != 'invalidated' AND ({where})")
+
+
+def _lscope_kind(column):
+    """SQL: the kind governance records for a scope kind (forgotten_scopes, a forget by name): a word scope's is
+    'partner'."""
+    return f"(CASE {column} WHEN 'word' THEN 'partner' ELSE {column} END)"
+
+
+def _lroot_forgotten(digest, kind, at):
+    """SQL statements: a root (`digest`; `kind`: also only that kind, or None for every kind) forgotten at `at`: the
+    scope rows of traces issued before then go, and the gaps on that root, or on a trace with such a scope, opened
+    before then, are invalidated, at the forget's time, losing their scope. A copy that was written after the forget
+    keeps what it learned of a root of the same name taught again (a restore's replay names the forget's own time)."""
+    match = f"s.root_digest = {digest}" + (f" AND {_lscope_kind('s.scope_kind')} = {kind}" if kind else "")
+    own = f"root_digest = {digest}" + (f" AND {_lscope_kind('scope_kind')} = {kind}" if kind else "")
+    early = f"SELECT id FROM learning_traces WHERE issued_at <= {at}"
+    return (_linvalidate(f"(({own}) AND opened_at <= {at}) OR id IN (SELECT r.gap_id FROM learning_refs r "
+                         f"JOIN learning_trace_scopes s ON r.kind = 'trace' AND s.trace_id = r.ref "
+                         f"WHERE {match} AND s.trace_id IN ({early}))", at) + ";\n"
+            f"DELETE FROM learning_trace_scopes WHERE {own.replace('scope_kind', 'learning_trace_scopes.scope_kind')} "
+            f"AND trace_id IN ({early});\n" + _lstrip_figures())
+
+
+_LREF_SHAPE = " OR ".join((
+    f"(NEW.kind = 'trace' AND {_id4('NEW.ref', 'lt_')})",
+    f"(NEW.kind IN ('decision','pending','changepoint','improvement_ledger') AND {_txt('NEW.ref')} "
+    f"AND {_mcs_count('NEW.ref')})",
+    f"(NEW.kind = 'mcs_prediction' AND {_id4('NEW.ref', 'mpr_')})",
+    f"(NEW.kind = 'sleep_cycle' AND {_id4('NEW.ref', 'slc_')})",
+    f"(NEW.kind = 'sleep_step' AND {_txt('NEW.ref')} AND length(NEW.ref) BETWEEN 40 AND 166 "
+    f"AND substr(NEW.ref, 1, 36) GLOB 'slc_{'[0-9a-f]' * 32}' AND substr(NEW.ref, 37, 1) = ':' "
+    f"AND substr(NEW.ref, 38) GLOB '?*:?*' AND substr(NEW.ref, 38) NOT GLOB '*[^a-z0-9_.:-]*' "
+    f"AND substr(NEW.ref, 38) NOT GLOB '*:*:*')"))
+_LSTEP = "substr(NEW.ref, 38)"
+_LREF_HELD = " OR ".join((
+    "(NEW.kind = 'trace' AND EXISTS (SELECT 1 FROM learning_traces WHERE id = NEW.ref))",
+    "(NEW.kind = 'decision' AND EXISTS (SELECT 1 FROM decisions WHERE id = CAST(NEW.ref AS INTEGER)))",
+    "(NEW.kind = 'pending' AND EXISTS (SELECT 1 FROM pending WHERE id = CAST(NEW.ref AS INTEGER)))",
+    "(NEW.kind = 'changepoint' AND EXISTS (SELECT 1 FROM changepoints WHERE id = CAST(NEW.ref AS INTEGER)))",
+    "(NEW.kind = 'improvement_ledger' AND EXISTS (SELECT 1 FROM improvement_ledger "
+    "WHERE id = CAST(NEW.ref AS INTEGER)))",
+    "(NEW.kind = 'mcs_prediction' AND EXISTS (SELECT 1 FROM mcs_predictions WHERE id = NEW.ref))",
+    "(NEW.kind = 'sleep_cycle' AND EXISTS (SELECT 1 FROM sleep_cycles WHERE id = NEW.ref))",
+    f"(NEW.kind = 'sleep_step' AND EXISTS (SELECT 1 FROM sleep_steps WHERE cycle_id = substr(NEW.ref, 1, 36) "
+    f"AND phase = substr({_LSTEP}, 1, instr({_LSTEP}, ':') - 1) AND step = substr({_LSTEP}, instr({_LSTEP}, ':') + 1)))"))
+# The reference columns of the learning tables, shaped as _NO_IMAGINED: their CHECKs already hold them to a prefixed
+# id, and these triggers say why in the words every other table uses.
+_NO_IMAGINED_LEARNING = {
+    "learning_traces": (("id", "candidate_id"), (), {}),
+    "learning_trace_scopes": (("trace_id",), (), {}),
+    "learning_gaps": (("id",), (), {}),
+    "learning_refs": (("gap_id", "ref"), (), {}),
+    "learning_hypotheses": (("id", "gap_id"), (), {}),
+    "learning_experiments": (("id", "gap_id", "cycle_id"), (), {}),
+    "learning_candidates": (("id", "gap_id", "parent_id"), (), {"lineage": ()}),
+    "learning_uses": (("candidate_id", "trace_id"), (), {}),
+    "learning_policies": (("id", "parent_id"), (), {}),
+}
+_LEDGER_COLUMNS_28 = ("id", "capability", "level", "change", "evidence", "generalisation", "regressions", "cost",
+                      "reproducibility", "decision", "decided_by", "created_at")
+_LEDGER_28 = """CREATE TABLE IF NOT EXISTS improvement_ledger(
+      id INTEGER PRIMARY KEY, capability TEXT NOT NULL CHECK(length(capability) BETWEEN 1 AND 80),
+      level INTEGER NOT NULL CHECK(level BETWEEN 1 AND """ + str(LEDGER_LEVEL_MAX) + """),
+      change TEXT NOT NULL CHECK(length(change) BETWEEN 1 AND 500),
+      evidence TEXT NOT NULL CHECK(json_valid(evidence)), generalisation TEXT NOT NULL CHECK(json_valid(generalisation)),
+      regressions TEXT NOT NULL CHECK(json_valid(regressions)), cost TEXT NOT NULL CHECK(json_valid(cost)),
+      reproducibility TEXT NOT NULL CHECK(json_valid(reproducibility)),
+      decision TEXT NOT NULL CHECK(decision IN ('retain','revise','revert')),
+      decided_by TEXT NOT NULL CHECK(decided_by IN (""" + _words(LEDGER_DECIDED_BY) + """)), created_at REAL NOT NULL)"""
+_REBUILD_LEDGER_28 = (
+    "DROP TABLE IF EXISTS temp.improvement_ledger_28;\n"
+    "CREATE TEMP TABLE improvement_ledger_28 AS SELECT * FROM main.improvement_ledger;\n"
+    "DROP TABLE main.improvement_ledger;\n" + _LEDGER_28 + ";\n"
+    f"INSERT INTO main.improvement_ledger({', '.join(_LEDGER_COLUMNS_28)}) SELECT {', '.join(_LEDGER_COLUMNS_28)} "
+    "FROM temp.improvement_ledger_28 ORDER BY id;\n"
+    "DROP TABLE temp.improvement_ledger_28;\n"
+    "CREATE INDEX IF NOT EXISTS improvement_ledger_capability ON improvement_ledger(capability, id);\n"
+    "CREATE TRIGGER IF NOT EXISTS improvement_ledger_append_only BEFORE UPDATE ON improvement_ledger\n"
+    "      BEGIN SELECT RAISE(ABORT,'the improvement ledger is append-only'); END;\n"
+    + _TRIGGERS_18["improvement_ledger_no_delete"] + ";\n")
+# The ledger level of a candidate's row by its destination (learning/record.LEVELS): metacognitive 1, semantic 2,
+# procedural 3, adapter 4.
+_LEDGER_LEVEL_SQL = ("CASE NEW.destination WHEN 'metacognitive' THEN 1 WHEN 'semantic' THEN 2 WHEN 'procedural' THEN 3 "
+                     "ELSE 4 END")
+_LTRACE_FIXED = ("id", "epoch_digest", "decision_id", "state_version", "horizon", "stratum", "rule", "candidate_id",
+                 "features", "allowed", "action", "confidence", "issued_at")
+_LTRACE_SETTLED = ("outcome", "outcome_source", "settled_at", "elapsed", "references_requested", "questions_asked")
+_TRIGGERS_28 = {
+    # ---- learning_traces ----
+    "learning_traces_fixed": _lfixed("learning_traces", _LTRACE_FIXED, "what a trace recorded at its decision"),
+    "learning_traces_settled_once": f"""CREATE TRIGGER IF NOT EXISTS learning_traces_settled_once BEFORE UPDATE OF
+      {', '.join(_LTRACE_SETTLED)} ON learning_traces WHEN OLD.settled_at IS NOT NULL
+      {_refuse('a trace is settled once')}""",
+    "learning_traces_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS learning_traces_bounded_json BEFORE INSERT ON
+      learning_traces WHEN {_lnumbers_bad('NEW.features', _LEARNING_LIST_MAX)}
+        OR {_lscores_bad('NEW.allowed', LEARNING_ACTIONS)}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_traces_name_what_is_held": _lheld(
+        "learning_traces", "NOT EXISTS (SELECT 1 FROM decisions WHERE id = NEW.decision_id) OR (NEW.candidate_id IS "
+        "NOT NULL AND NOT EXISTS (SELECT 1 FROM learning_candidates WHERE id = NEW.candidate_id))", "a trace"),
+    "learning_traces_take_their_rows": """CREATE TRIGGER IF NOT EXISTS learning_traces_take_their_rows AFTER DELETE ON
+      learning_traces BEGIN
+        DELETE FROM learning_trace_scopes WHERE trace_id = OLD.id;
+        DELETE FROM learning_uses WHERE trace_id = OLD.id;
+        DELETE FROM learning_refs WHERE kind = 'trace' AND ref = OLD.id; END""",
+    # ---- learning_trace_scopes ----
+    "learning_trace_scopes_fixed": _lfixed("learning_trace_scopes", ("trace_id", "scope_digest", "scope_kind",
+                                                                     "root_digest", "stratum", "probability", "held"),
+                                           "a scope of a trace"),
+    # An act's outcome on a scope is settled once, with the one move spec 16.2 permits: `unrefuted` (provisional)
+    # becomes `wrong` when an owner-confirmed change reaches back over the act, while it is not yet final
+    # (`final_at`, once set, is the last instant such a confirmation may be counted).
+    "learning_trace_scopes_settled_once": """CREATE TRIGGER IF NOT EXISTS learning_trace_scopes_settled_once BEFORE
+      UPDATE OF outcome, outcome_source, settled_at ON learning_trace_scopes WHEN NOT (OLD.outcome IS NULL
+        OR (OLD.outcome = 'unrefuted' AND NEW.outcome = 'wrong' AND NEW.settled_at >= OLD.settled_at
+          AND (OLD.final_at IS NULL OR NEW.settled_at <= OLD.final_at)))
+      BEGIN SELECT RAISE(ABORT,'an outcome is settled once; only unrefuted may become wrong, before it is final');
+      END""",
+    "learning_trace_scopes_final_once": _lonce("learning_trace_scopes", ("final_at",), "when an outcome is final"),
+    # The label from the scope's own later readings (spec 19.2) and its time are written together, once, never on the
+    # mechanism, and never changed or cleared (a forget of the camera or partner takes the row with them).
+    "learning_trace_scopes_labelled_once": """CREATE TRIGGER IF NOT EXISTS learning_trace_scopes_labelled_once BEFORE
+      UPDATE OF label, labelled_at ON learning_trace_scopes WHEN (OLD.label IS NOT NULL AND (NEW.label IS NOT OLD.label
+        OR NEW.labelled_at IS NOT OLD.labelled_at)) OR ((NEW.label IS NULL) != (NEW.labelled_at IS NULL))
+        OR (NEW.label IS NOT NULL AND NEW.scope_kind = 'mechanism')
+      BEGIN SELECT RAISE(ABORT,'a scope''s label is written once, with its time, and never on the mechanism'); END""",
+    "learning_trace_scopes_name_what_is_held": _lheld(
+        "learning_trace_scopes", "NOT EXISTS (SELECT 1 FROM learning_traces WHERE id = NEW.trace_id) OR "
+        "(NEW.judged_change IS NOT NULL AND NOT EXISTS (SELECT 1 FROM changepoints WHERE id = NEW.judged_change))",
+        "a scope of a trace"),
+    # the change point a scope was judged against (learning/trace.py, spec 18) is one this individual holds; its
+    # forget clears the judgement (learning_change_forgotten)
+    "learning_trace_scopes_judged_held": f"""CREATE TRIGGER IF NOT EXISTS learning_trace_scopes_judged_held BEFORE
+      UPDATE OF judged_change ON learning_trace_scopes WHEN NEW.judged_change IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM changepoints WHERE id = NEW.judged_change)
+      {_lrefuse('a scope of a trace names only what this individual holds')}""",
+    # ---- learning_gaps ----
+    "learning_gaps_fixed": _lfixed("learning_gaps", ("id", "capability", "stratum", "cause",
+                                                     "boundary_state_version", "boundary_horizon", "boundary_settled",
+                                                     "boundary_wrong", "origin", "opened_at"), "a gap's opening"),
+    "learning_gaps_scope_only_cleared": """CREATE TRIGGER IF NOT EXISTS learning_gaps_scope_only_cleared BEFORE
+      UPDATE OF scope_digest, scope_kind, root_digest ON learning_gaps WHEN (NEW.scope_digest IS NOT OLD.scope_digest
+        OR NEW.scope_kind IS NOT OLD.scope_kind OR NEW.root_digest IS NOT OLD.root_digest) AND NOT (
+        NEW.scope_digest IS NULL AND NEW.scope_kind IS NULL AND NEW.root_digest IS NULL AND NEW.status = 'invalidated')
+      BEGIN SELECT RAISE(ABORT,'a gap''s scope is only ever cleared, by the forget that invalidates it'); END""",
+    "learning_gaps_moves": _ltransition("learning_gaps", "status", LEARNING_GAP_TRANSITIONS, "a gap"),
+    "learning_gaps_reduced_stays": """CREATE TRIGGER IF NOT EXISTS learning_gaps_reduced_stays BEFORE UPDATE OF
+      reduced ON learning_gaps WHEN OLD.reduced = 1 AND NEW.reduced != 1
+      BEGIN SELECT RAISE(ABORT,'a gap reduced to its summary stays so'); END""",
+    "learning_gaps_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS learning_gaps_bounded_json BEFORE INSERT ON
+      learning_gaps WHEN {_lnumbers_bad('NEW.next_values', _LEARNING_LIST_MAX)}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_gaps_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS learning_gaps_bounded_json_u BEFORE UPDATE OF
+      next_values ON learning_gaps WHEN {_lnumbers_bad('NEW.next_values', _LEARNING_LIST_MAX)}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    # an invalidated gap takes every candidate whose lineage holds it (the active one too: none is then active)
+    "learning_gaps_invalidate_lineage": """CREATE TRIGGER IF NOT EXISTS learning_gaps_invalidate_lineage AFTER UPDATE
+      OF status ON learning_gaps WHEN NEW.status = 'invalidated' AND OLD.status != 'invalidated' BEGIN
+        UPDATE learning_candidates SET state = 'invalidated', updated_at = max(updated_at, NEW.invalidated_at)
+          WHERE state != 'invalidated' AND EXISTS (SELECT 1 FROM json_each(learning_candidates.lineage) j
+            WHERE j.value = NEW.id); END""",
+    "learning_gaps_take_their_rows": """CREATE TRIGGER IF NOT EXISTS learning_gaps_take_their_rows AFTER DELETE ON
+      learning_gaps BEGIN
+        DELETE FROM learning_refs WHERE gap_id = OLD.id;
+        DELETE FROM learning_hypotheses WHERE gap_id = OLD.id;
+        DELETE FROM learning_experiments WHERE gap_id = OLD.id; END""",
+    # ---- learning_refs ----
+    "learning_refs_shape": f"""CREATE TRIGGER IF NOT EXISTS learning_refs_shape BEFORE INSERT ON learning_refs
+      WHEN NOT ({_LREF_SHAPE}) {_refuse('a learning reference names a record of its kind by its id')}""",
+    "learning_refs_name_what_is_held": _lheld(
+        "learning_refs", f"NOT EXISTS (SELECT 1 FROM learning_gaps WHERE id = NEW.gap_id) OR NOT ({_LREF_HELD})",
+        "a learning reference"),
+    "learning_refs_never_rewritten": """CREATE TRIGGER IF NOT EXISTS learning_refs_never_rewritten BEFORE UPDATE ON
+      learning_refs BEGIN SELECT RAISE(ABORT,'a learning reference is never rewritten'); END""",
+    # ---- learning_hypotheses ----
+    "learning_hypotheses_fixed": _lfixed("learning_hypotheses", ("id", "gap_id", "label", "prior", "predictions",
+                                                                 "refutation", "created_at"),
+                                         "a hypothesis and what it predicted"),
+    "learning_hypotheses_moves": _ltransition("learning_hypotheses", "status",
+                                              (("open", "held"), ("open", "refuted"), ("open", "dropped"),
+                                               ("held", "refuted"), ("held", "dropped")), "a hypothesis"),
+    "learning_hypotheses_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS learning_hypotheses_bounded_json BEFORE
+      INSERT ON learning_hypotheses WHEN {_lscores_bad('NEW.predictions', LEARNING_EXPERIMENT_KINDS)}
+        OR {_lscores_bad('NEW.refutation', LEARNING_EXPERIMENT_KINDS)}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_hypotheses_name_what_is_held": _lheld(
+        "learning_hypotheses", "NOT EXISTS (SELECT 1 FROM learning_gaps WHERE id = NEW.gap_id)", "a hypothesis"),
+    # ---- learning_experiments ----
+    "learning_experiments_fixed": _lfixed("learning_experiments", ("id", "gap_id", "kind", "execution", "verifier",
+                                                                   "budget", "cycle_id", "substep", "created_at"),
+                                          "an experiment's design"),
+    "learning_experiments_written_once": _lonce("learning_experiments", ("cost", "result", "result_word"),
+                                                "an experiment's result", stripped=("result",)),
+    # a design is only ever dropped, or stripped of a forgotten camera's figures (_lstripped)
+    "learning_experiments_design_only_dropped": f"""CREATE TRIGGER IF NOT EXISTS learning_experiments_design_only_dropped
+      BEFORE UPDATE OF design ON learning_experiments WHEN NEW.design IS NOT NULL AND NEW.design IS NOT OLD.design
+      AND NEW.design IS NOT {_lstripped('OLD.design')}
+      BEGIN SELECT RAISE(ABORT,'an experiment''s design is only ever dropped'); END""",
+    "learning_experiments_moves": _ltransition("learning_experiments", "state",
+                                               (("planned", "running"), ("planned", "stopped"), ("running", "done"),
+                                                ("running", "stopped")), "an experiment"),
+    "learning_experiments_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS learning_experiments_bounded_json BEFORE
+      INSERT ON learning_experiments WHEN {_ljson_bad('NEW.design')} OR {_ljson_bad('NEW.budget')}
+        OR {_ljson_bad('NEW.cost')} OR {_ljson_bad('NEW.result')}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_experiments_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS learning_experiments_bounded_json_u BEFORE
+      UPDATE OF cost, result ON learning_experiments WHEN {_ljson_bad('NEW.cost')} OR {_ljson_bad('NEW.result')}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_experiments_name_what_is_held": _lheld(
+        "learning_experiments", "NOT EXISTS (SELECT 1 FROM learning_gaps WHERE id = NEW.gap_id) OR (NEW.cycle_id IS "
+        "NOT NULL AND NOT EXISTS (SELECT 1 FROM sleep_cycles WHERE id = NEW.cycle_id))", "an experiment"),
+    # ---- learning_candidates ----
+    "learning_candidates_fixed": _lfixed("learning_candidates", ("id", "capability", "gap_id", "parent_id",
+                                                                 "generation", "lineage", "destination",
+                                                                 "created_at"), "a candidate's identity"),
+    "learning_candidates_written_once": _lonce("learning_candidates", ("training", "divergence", "test", "rule_word",
+                                                                       "reconsider"), "a candidate's test"),
+    "learning_candidates_payload_only_dropped": """CREATE TRIGGER IF NOT EXISTS learning_candidates_payload_only_dropped
+      BEFORE UPDATE OF payload ON learning_candidates WHEN NEW.payload IS NOT OLD.payload
+        AND NOT (NEW.payload IS NULL AND OLD.state = 'rejected' AND NEW.state = 'rejected')
+      BEGIN SELECT RAISE(ABORT,'a candidate''s payload is only ever dropped, once it is rejected'); END""",
+    "learning_candidates_moves": _ltransition("learning_candidates", "state", LEARNING_CANDIDATE_TRANSITIONS,
+                                              "a candidate"),
+    "learning_candidates_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS learning_candidates_bounded_json BEFORE INSERT
+      ON learning_candidates WHEN {_ljson_bad('NEW.payload')} OR {_ljson_bad('NEW.training')}
+        OR {_ljson_bad('NEW.test')} OR {_ljson_bad('NEW.reconsider')}
+        OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(NEW.lineage) THEN NEW.lineage END) j
+          WHERE NOT (j.type = 'text' AND {_id4('j.atom', 'lg_')}))
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_candidates_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS learning_candidates_bounded_json_u BEFORE
+      UPDATE OF training, test, reconsider ON learning_candidates WHEN {_ljson_bad('NEW.training')}
+        OR {_ljson_bad('NEW.test')} OR {_ljson_bad('NEW.reconsider')}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    # A candidate rests on a held gap and, with a parent, on a held parent: one generation on, its lineage the parent's
+    # gaps and its own (no gap twice); with none, generation 0 and its own gap alone.
+    "learning_candidates_name_what_is_held": _lheld(
+        "learning_candidates", "NOT EXISTS (SELECT 1 FROM learning_gaps WHERE id = NEW.gap_id) OR (NEW.parent_id IS "
+        "NOT NULL AND NOT EXISTS (SELECT 1 FROM learning_candidates WHERE id = NEW.parent_id))", "a candidate"),
+    "learning_candidates_lineage": """CREATE TRIGGER IF NOT EXISTS learning_candidates_lineage BEFORE INSERT ON
+      learning_candidates WHEN """ + _ldigits_bad("NEW.lineage") + """ OR json_valid(NEW.lineage) AND (
+        (SELECT count(DISTINCT j.value) FROM json_each(NEW.lineage) j) != json_array_length(NEW.lineage)
+        OR NOT EXISTS (SELECT 1 FROM json_each(NEW.lineage) j WHERE j.value = NEW.gap_id)
+        OR (NEW.parent_id IS NULL AND (NEW.generation != 0 OR json_array_length(NEW.lineage) != 1))
+        OR (NEW.parent_id IS NOT NULL AND (
+          NEW.generation != (SELECT p.generation + 1 FROM learning_candidates p WHERE p.id = NEW.parent_id)
+          OR EXISTS (SELECT 1 FROM learning_candidates p, json_each(p.lineage) j WHERE p.id = NEW.parent_id
+            AND NOT EXISTS (SELECT 1 FROM json_each(NEW.lineage) k WHERE k.value = j.value))
+          OR EXISTS (SELECT 1 FROM json_each(NEW.lineage) k WHERE k.value != NEW.gap_id AND NOT EXISTS (
+            SELECT 1 FROM learning_candidates p, json_each(p.lineage) j WHERE p.id = NEW.parent_id
+              AND j.value = k.value)))))
+      BEGIN SELECT RAISE(ABORT,'a candidate''s lineage is its parent''s and its own gap'); END""",
+    "learning_candidates_active_kept": """CREATE TRIGGER IF NOT EXISTS learning_candidates_active_kept BEFORE DELETE ON
+      learning_candidates WHEN OLD.state = 'active'
+      BEGIN SELECT RAISE(ABORT,'the active candidate is never deleted'); END""",
+    # the active candidate invalidated (a forget, live or in a restore's replay): the ledger's last word for its
+    # capability becomes a revert decided by `forget`, at the forget's time, so it never says a change is in force
+    # when none is
+    "learning_candidates_forget_reverts": f"""CREATE TRIGGER IF NOT EXISTS learning_candidates_forget_reverts AFTER
+      UPDATE OF state ON learning_candidates WHEN OLD.state = 'active' AND NEW.state = 'invalidated' BEGIN
+        INSERT INTO improvement_ledger(capability, level, change, evidence, generalisation, regressions, cost,
+          reproducibility, decision, decided_by, created_at)
+          VALUES('learning.' || NEW.capability, {_LEDGER_LEVEL_SQL},
+            'candidate ' || NEW.id || ' (' || NEW.destination || '): rolled back, what it rested on was forgotten',
+            json_object('candidate', NEW.id, 'gap', NEW.gap_id), '{{}}', '{{}}', '{{}}',
+            json_object('lineage', json(NEW.lineage)), 'revert', 'forget', NEW.updated_at); END""",
+    # ---- learning_uses ----
+    "learning_uses_never_rewritten": """CREATE TRIGGER IF NOT EXISTS learning_uses_never_rewritten BEFORE UPDATE ON
+      learning_uses BEGIN SELECT RAISE(ABORT,'a use of a candidate is never rewritten'); END""",
+    "learning_uses_name_what_is_held": _lheld(
+        "learning_uses", "NOT EXISTS (SELECT 1 FROM decisions WHERE id = NEW.decision_id) OR NOT EXISTS (SELECT 1 FROM "
+        "learning_traces WHERE id = NEW.trace_id AND decision_id = NEW.decision_id) OR NOT EXISTS (SELECT 1 FROM "
+        "learning_candidates WHERE id = NEW.candidate_id)", "a use of a candidate"),
+    # ---- learning_policies ----
+    "learning_policies_fixed": _lfixed("learning_policies", ("id", "parent_id", "generation", "parameters", "origin",
+                                                             "created_at"), "a learning policy's parameters"),
+    "learning_policies_written_once": _lonce("learning_policies", ("trial",), "a learning policy's trial"),
+    # the prediction and the rejection condition are recorded before the trial (spec section 8), never changed, and
+    # dropped only from an edit that failed (spec 15.12: it keeps its parameters and its result)
+    "learning_policies_prediction_kept": """CREATE TRIGGER IF NOT EXISTS learning_policies_prediction_kept BEFORE
+      UPDATE OF prediction, rejection ON learning_policies WHEN (NEW.prediction IS NOT OLD.prediction
+        AND NOT (NEW.prediction IS NULL AND NEW.state = 'failed'))
+        OR (NEW.rejection IS NOT OLD.rejection AND NOT (NEW.rejection IS NULL AND NEW.state = 'failed'))
+      BEGIN SELECT RAISE(ABORT,'a learning policy''s prediction is recorded before its trial and kept'); END""",
+    "learning_policies_tried_after_prediction": """CREATE TRIGGER IF NOT EXISTS learning_policies_tried_after_prediction
+      BEFORE UPDATE OF trial ON learning_policies WHEN NEW.trial IS NOT NULL AND OLD.trial IS NULL
+        AND (OLD.prediction IS NULL OR OLD.rejection IS NULL)
+      BEGIN SELECT RAISE(ABORT,'a learning policy''s prediction is recorded before its trial and kept'); END""",
+    "learning_policies_moves": _ltransition("learning_policies", "state", LEARNING_POLICY_TRANSITIONS,
+                                            "a learning policy"),
+    "learning_policies_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS learning_policies_bounded_json BEFORE INSERT ON
+      learning_policies WHEN {_lnumbers_bad('NEW.parameters', _LEARNING_POLICY_MAX)}
+        OR {_ljson_bad('NEW.prediction')} OR {_ljson_bad('NEW.rejection')} OR {_ljson_bad('NEW.trial')}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_policies_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS learning_policies_bounded_json_u BEFORE UPDATE
+      OF trial ON learning_policies WHEN {_ljson_bad('NEW.trial')}
+      {_refuse('a learning record holds numbers and fixed words only')}""",
+    "learning_policies_name_what_is_held": _lheld(
+        "learning_policies", "NEW.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM learning_policies WHERE id = "
+        "NEW.parent_id)", "a learning policy"),
+    # ---- what a forget removes, live and in a restore's replay ----
+    # a decision goes (an epoch forget): the gaps that named it or a trace of it are invalidated, its traces go
+    "learning_decision_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_decision_forgotten AFTER DELETE ON
+      decisions BEGIN
+        {_linvalidate("id IN (SELECT gap_id FROM learning_refs WHERE (kind = 'decision' AND ref = CAST(OLD.id AS TEXT))"
+                      " OR (kind = 'trace' AND ref IN (SELECT id FROM learning_traces WHERE decision_id = OLD.id)))")};
+        DELETE FROM learning_refs WHERE kind = 'decision' AND ref = CAST(OLD.id AS TEXT);
+        DELETE FROM learning_uses WHERE decision_id = OLD.id;
+        DELETE FROM learning_traces WHERE decision_id = OLD.id;
+        {_lstrip_figures()} END""",
+    "learning_question_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_question_forgotten AFTER DELETE ON
+      pending BEGIN
+        {_linvalidate("id IN (SELECT gap_id FROM learning_refs WHERE kind = 'pending' AND ref = CAST(OLD.id AS TEXT))")};
+        DELETE FROM learning_refs WHERE kind = 'pending' AND ref = CAST(OLD.id AS TEXT); END""",
+    "learning_change_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_change_forgotten AFTER DELETE ON
+      changepoints BEGIN
+        {_linvalidate("id IN (SELECT gap_id FROM learning_refs WHERE kind = 'changepoint' "
+                      "AND ref = CAST(OLD.id AS TEXT))")};
+        DELETE FROM learning_refs WHERE kind = 'changepoint' AND ref = CAST(OLD.id AS TEXT);
+        UPDATE learning_trace_scopes SET judged_change = NULL, judgement = NULL WHERE judged_change = OLD.id; END""",
+    # a root no channel holds any more, one kind of a root, a camera or partner forgotten by name
+    "learning_root_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_root_forgotten BEFORE INSERT ON
+      forgotten_roots BEGIN {_lroot_forgotten('NEW.digest', None, 'NEW.forgotten_at')} END""",
+    "learning_scope_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_scope_forgotten BEFORE INSERT ON
+      forgotten_scopes BEGIN {_lroot_forgotten('NEW.digest', 'NEW.kind', 'NEW.forgotten_at')} END""",
+    # a derived record that goes (an MCS prediction, a sleep cycle or step) takes the references naming it
+    "learning_prediction_gone": """CREATE TRIGGER IF NOT EXISTS learning_prediction_gone AFTER DELETE ON
+      mcs_predictions BEGIN DELETE FROM learning_refs WHERE kind = 'mcs_prediction' AND ref = OLD.id; END""",
+    "learning_cycle_gone": """CREATE TRIGGER IF NOT EXISTS learning_cycle_gone AFTER DELETE ON sleep_cycles
+      BEGIN DELETE FROM learning_refs WHERE kind = 'sleep_cycle' AND ref = OLD.id; END""",
+    "learning_step_gone": """CREATE TRIGGER IF NOT EXISTS learning_step_gone AFTER DELETE ON sleep_steps
+      BEGIN DELETE FROM learning_refs WHERE kind = 'sleep_step' AND ref = OLD.cycle_id || ':' || OLD.phase || ':'
+        || OLD.step; END""",
+    "learning_name_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_name_forgotten AFTER INSERT ON deletion_log
+      WHEN NEW.target_kind IN ('camera','partner') AND NEW.target_id GLOB NEW.target_kind || ':#{'[0-9a-f]' * 16}'
+      BEGIN {_lroot_forgotten('substr(NEW.target_id, length(NEW.target_kind) + 3)', 'NEW.target_kind',
+                              'NEW.requested_at')} END""",
+}
+_LEARNING_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS learning_traces_decision ON learning_traces(decision_id)",
+    "CREATE INDEX IF NOT EXISTS learning_traces_issued ON learning_traces(issued_at)",
+    "CREATE INDEX IF NOT EXISTS learning_traces_stratum ON learning_traces(stratum, issued_at)",
+    "CREATE INDEX IF NOT EXISTS learning_trace_scopes_root ON learning_trace_scopes(root_digest) "
+    "WHERE root_digest IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS learning_trace_scopes_scope ON learning_trace_scopes(scope_digest)",
+    # the scopes the label pass of learning/trace.py settle() still has to look at (spec 19.2)
+    "CREATE INDEX IF NOT EXISTS learning_trace_scopes_unlabelled ON learning_trace_scopes(trace_id) "
+    "WHERE label IS NULL AND scope_kind != 'mechanism'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS learning_gaps_one_per_cause ON learning_gaps(capability, stratum, cause) "
+    f"WHERE status NOT IN ({_words(LEARNING_GAP_SETTLED)})",
+    "CREATE INDEX IF NOT EXISTS learning_gaps_root ON learning_gaps(root_digest) WHERE root_digest IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS learning_refs_target ON learning_refs(kind, ref)",
+    "CREATE INDEX IF NOT EXISTS learning_hypotheses_gap ON learning_hypotheses(gap_id)",
+    "CREATE INDEX IF NOT EXISTS learning_experiments_gap ON learning_experiments(gap_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS learning_experiments_substep ON learning_experiments(cycle_id, substep) "
+    "WHERE cycle_id IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS learning_candidates_gap ON learning_candidates(gap_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS learning_candidates_one_active ON learning_candidates(capability) "
+    "WHERE state = 'active'",
+    "CREATE INDEX IF NOT EXISTS learning_uses_candidate ON learning_uses(candidate_id)",
+    "CREATE INDEX IF NOT EXISTS learning_uses_trace ON learning_uses(trace_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS learning_policies_one_active ON learning_policies((1)) WHERE state = 'active'",
+)
+
+
+def _lcheck_words(column, words, null=False):
+    test = f"{_txt(column)} AND {column} IN ({_words(words)})"
+    return f"({column} IS NULL OR ({test}))" if null else f"({test})"
+
+
+def _lcount(column, null=False):
+    test = f"typeof({column}) = 'integer' AND {column} >= 0"
+    return f"({column} IS NULL OR ({test}))" if null else f"({test})"
+
+
+def _lprobability(column, null=False):
+    test = f"typeof({column}) IN ('real','integer') AND {column} BETWEEN 0 AND 1"
+    return f"({column} IS NULL OR ({test}))" if null else f"({test})"
+
+
+def _ljsoncol(column, kind, null=True):
+    return f"({column} IS NULL OR ({_lcanonical(column, kind)}))" if null else f"({_lcanonical(column, kind)})"
+
+
+_MIGRATION_28 = """
+    -- learning/record.py writes these tables (and, at an adoption or a rollback, one improvement_ledger row each);
+    -- nothing else does. Instants are seconds since the epoch (REAL). Empty until learning is turned on.
+    CREATE TABLE IF NOT EXISTS learning_traces(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "lt_") + """),
+      epoch_digest TEXT NOT NULL CHECK(""" + _digest4("epoch_digest") + """),
+      decision_id INTEGER NOT NULL CHECK(typeof(decision_id) = 'integer' AND decision_id >= 1),
+      state_version INTEGER NOT NULL CHECK(""" + _lcount("state_version") + """),
+      horizon INTEGER NOT NULL CHECK(""" + _lcount("horizon") + """),
+      stratum TEXT NOT NULL CHECK(""" + _lcheck_words("stratum", LEARNING_STRATA) + """),
+      rule TEXT NOT NULL CHECK(""" + _lcheck_words("rule", LEARNING_RULES) + """),
+      candidate_id TEXT CHECK(candidate_id IS NULL OR (""" + _id4("candidate_id", "lc_") + """)),
+      features TEXT NOT NULL CHECK(""" + _ljsoncol("features", "array", null=False) + """),
+      allowed TEXT NOT NULL CHECK(""" + _ljsoncol("allowed", "object", null=False) + """),
+      action TEXT NOT NULL CHECK(""" + _lcheck_words("action", LEARNING_ACTIONS) + """),
+      confidence REAL CHECK(""" + _lprobability("confidence", null=True) + """),
+      issued_at REAL NOT NULL CHECK(""" + _instant("issued_at") + """),
+      outcome TEXT CHECK(outcome IS NULL OR (action = 'ask' AND """ + _lcheck_words(
+        "outcome", LEARNING_TRACE_OUTCOMES["ask"]) + """) OR (action = 'test_reference' AND """ + _lcheck_words(
+        "outcome", LEARNING_TRACE_OUTCOMES["test_reference"]) + """)),
+      outcome_source TEXT CHECK(outcome_source IS NULL OR """ + " OR ".join(
+        f"(outcome = '{word}' AND outcome_source IN ({_words(sources)}))" for word, sources in LEARNING_SOURCES.items()
+        if word not in LEARNING_SCOPE_OUTCOMES) + """),
+      settled_at REAL CHECK(""" + _instant("settled_at", null=True) + """),
+      elapsed REAL CHECK(elapsed IS NULL OR (typeof(elapsed) IN ('real','integer') AND elapsed >= 0)),
+      references_requested INTEGER CHECK(""" + _lcount("references_requested", null=True) + """),
+      questions_asked INTEGER CHECK(""" + _lcount("questions_asked", null=True) + """),
+      CHECK((outcome IS NULL) = (outcome_source IS NULL)),
+      CHECK(outcome IS NULL OR settled_at IS NOT NULL),
+      CHECK((settled_at IS NULL) = (elapsed IS NULL) AND (settled_at IS NULL) = (references_requested IS NULL)
+        AND (settled_at IS NULL) = (questions_asked IS NULL)),
+      CHECK(settled_at IS NULL OR settled_at >= issued_at),
+      CHECK(candidate_id IS NULL OR rule = 'learned-v1'));
+    CREATE TABLE IF NOT EXISTS learning_trace_scopes(
+      trace_id TEXT NOT NULL CHECK(""" + _id4("trace_id", "lt_") + """),
+      scope_digest TEXT NOT NULL CHECK(""" + _digest4("scope_digest") + """),
+      scope_kind TEXT NOT NULL CHECK(""" + _lcheck_words("scope_kind", LEARNING_SCOPE_KINDS) + """),
+      root_digest TEXT CHECK(root_digest IS NULL OR (""" + _digest4("root_digest") + """)),
+      stratum TEXT NOT NULL CHECK(""" + _lcheck_words("stratum", LEARNING_STRATA) + """),
+      probability REAL NOT NULL CHECK(""" + _lprobability("probability") + """),
+      held INTEGER NOT NULL CHECK(typeof(held) = 'integer' AND held IN (0, 1)),
+      outcome TEXT CHECK(""" + _lcheck_words("outcome", LEARNING_SCOPE_OUTCOMES, null=True) + """),
+      outcome_source TEXT CHECK(outcome_source IS NULL OR """ + " OR ".join(
+        f"(outcome = '{word}' AND outcome_source IN ({_words(LEARNING_SOURCES[word])}))"
+        for word in LEARNING_SCOPE_OUTCOMES) + """),
+      settled_at REAL CHECK(""" + _instant("settled_at", null=True) + """),
+      final_at REAL CHECK(""" + _instant("final_at", null=True) + """),
+      judged_change INTEGER CHECK(judged_change IS NULL OR (typeof(judged_change) = 'integer' AND judged_change >= 1)),
+      judgement TEXT CHECK(""" + _lcheck_words("judgement", LEARNING_JUDGEMENTS, null=True) + """),
+      label TEXT CHECK(""" + _lcheck_words("label", LEARNING_LABELS, null=True) + """),
+      labelled_at REAL CHECK(""" + _instant("labelled_at", null=True) + """),
+      CHECK(judgement IS NULL OR judged_change IS NOT NULL),
+      CHECK((label IS NULL) = (labelled_at IS NULL)),
+      CHECK(label IS NULL OR scope_kind != 'mechanism'),
+      CHECK((scope_kind = 'mechanism') = (root_digest IS NULL)),
+      CHECK((outcome IS NULL) = (outcome_source IS NULL) AND (outcome IS NULL) = (settled_at IS NULL)),
+      CHECK(final_at IS NULL OR outcome IS NOT NULL),
+      PRIMARY KEY(trace_id, scope_digest));
+    CREATE TABLE IF NOT EXISTS learning_gaps(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "lg_") + """),
+      capability TEXT NOT NULL CHECK(""" + _lcheck_words("capability", LEARNING_CAPABILITIES) + """),
+      stratum TEXT NOT NULL CHECK(""" + _lcheck_words("stratum", LEARNING_STRATA) + """),
+      scope_digest TEXT CHECK(scope_digest IS NULL OR (""" + _digest4("scope_digest") + """)),
+      scope_kind TEXT CHECK(""" + _lcheck_words("scope_kind", LEARNING_SCOPE_KINDS, null=True) + """),
+      root_digest TEXT CHECK(root_digest IS NULL OR (""" + _digest4("root_digest") + """)),
+      cause TEXT NOT NULL CHECK(""" + _lcheck_words("cause", LEARNING_CAUSES) + """),
+      boundary_state_version INTEGER NOT NULL CHECK(""" + _lcount("boundary_state_version") + """),
+      boundary_horizon INTEGER NOT NULL CHECK(""" + _lcount("boundary_horizon") + """),
+      boundary_settled INTEGER NOT NULL CHECK(""" + _lcount("boundary_settled") + """),
+      boundary_wrong INTEGER NOT NULL CHECK(""" + _lcount("boundary_wrong") + """),
+      status TEXT NOT NULL CHECK(""" + _lcheck_words("status", LEARNING_GAP_STATUSES) + """),
+      origin TEXT NOT NULL CHECK(""" + _lcheck_words("origin", LEARNING_ORIGINS) + """),
+      next_word TEXT CHECK(""" + _lcheck_words("next_word", LEARNING_NEXT_WORDS, null=True) + """),
+      next_values TEXT CHECK(""" + _ljsoncol("next_values", "array") + """),
+      reduced INTEGER NOT NULL DEFAULT 0 CHECK(reduced IN (0, 1)),
+      opened_at REAL NOT NULL CHECK(""" + _instant("opened_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= opened_at),
+      invalidated_at REAL CHECK(""" + _instant("invalidated_at", null=True) + """),
+      CHECK((scope_digest IS NULL) = (scope_kind IS NULL)),
+      CHECK(scope_kind IS NULL OR (scope_kind = 'mechanism') = (root_digest IS NULL)),
+      CHECK(scope_kind IS NOT NULL OR root_digest IS NULL),
+      CHECK(next_values IS NULL OR next_word IS NOT NULL),
+      CHECK((status = 'invalidated') = (invalidated_at IS NOT NULL)),
+      CHECK(reduced = 0 OR status IN (""" + _words(LEARNING_GAP_SETTLED) + """)),
+      CHECK(status != 'invalidated' OR (scope_digest IS NULL AND scope_kind IS NULL AND root_digest IS NULL)));
+    CREATE TABLE IF NOT EXISTS learning_refs(
+      gap_id TEXT NOT NULL CHECK(""" + _id4("gap_id", "lg_") + """),
+      kind TEXT NOT NULL CHECK(""" + _lcheck_words("kind", LEARNING_REF_KINDS) + """),
+      ref TEXT NOT NULL CHECK(""" + _txt("ref") + """ AND length(ref) BETWEEN 1 AND 166),
+      PRIMARY KEY(gap_id, kind, ref));
+    CREATE TABLE IF NOT EXISTS learning_hypotheses(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "lh_") + """),
+      gap_id TEXT NOT NULL CHECK(""" + _id4("gap_id", "lg_") + """),
+      label TEXT NOT NULL CHECK(""" + _lcheck_words("label", LEARNING_HYPOTHESIS_LABELS) + """),
+      prior REAL NOT NULL CHECK(""" + _lprobability("prior") + """),
+      predictions TEXT NOT NULL CHECK(""" + _ljsoncol("predictions", "object", null=False) + """),
+      refutation TEXT NOT NULL CHECK(""" + _ljsoncol("refutation", "object", null=False) + """),
+      posterior REAL CHECK(""" + _lprobability("posterior", null=True) + """),
+      status TEXT NOT NULL CHECK(""" + _lcheck_words("status", LEARNING_HYPOTHESIS_STATUSES) + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at));
+    CREATE TABLE IF NOT EXISTS learning_experiments(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "le_") + """),
+      gap_id TEXT NOT NULL CHECK(""" + _id4("gap_id", "lg_") + """),
+      kind TEXT NOT NULL CHECK(""" + _lcheck_words("kind", LEARNING_EXPERIMENT_KINDS) + """),
+      execution TEXT NOT NULL CHECK(""" + _lcheck_words("execution", LEARNING_EXECUTIONS) + """),
+      design TEXT CHECK(""" + _ljsoncol("design", "object") + """),
+      verifier TEXT NOT NULL CHECK(""" + _lcheck_words("verifier", LEARNING_VERIFIERS) + """),
+      budget TEXT NOT NULL CHECK(""" + _ljsoncol("budget", "object", null=False) + """),
+      cost TEXT CHECK(""" + _ljsoncol("cost", "object") + """),
+      result TEXT CHECK(""" + _ljsoncol("result", "object") + """),
+      result_word TEXT CHECK(""" + _lcheck_words("result_word", LEARNING_RESULT_WORDS, null=True) + """),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", LEARNING_EXPERIMENT_STATES) + """),
+      cycle_id TEXT CHECK(cycle_id IS NULL OR (""" + _id4("cycle_id", "slc_") + """)),
+      substep INTEGER CHECK(substep IS NULL OR (typeof(substep) = 'integer' AND substep >= 1)),
+      cursor INTEGER NOT NULL DEFAULT 0 CHECK(""" + _lcount("cursor") + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at),
+      finished_at REAL CHECK(""" + _instant("finished_at", null=True) + """),
+      CHECK((cycle_id IS NULL) = (substep IS NULL)),
+      CHECK((state IN ('done','stopped')) = (finished_at IS NOT NULL)),
+      CHECK(result_word IS NULL OR state IN ('done','stopped')));
+    CREATE TABLE IF NOT EXISTS learning_candidates(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "lc_") + """),
+      capability TEXT NOT NULL CHECK(""" + _lcheck_words("capability", LEARNING_CAPABILITIES) + """),
+      gap_id TEXT NOT NULL CHECK(""" + _id4("gap_id", "lg_") + """),
+      parent_id TEXT CHECK(parent_id IS NULL OR (""" + _id4("parent_id", "lc_") + """)),
+      generation INTEGER NOT NULL CHECK(""" + _lcount("generation") + """),
+      lineage TEXT NOT NULL CHECK(""" + _ljsoncol("lineage", "array", null=False) + """),
+      destination TEXT NOT NULL CHECK(""" + _lcheck_words("destination", LEARNING_DESTINATIONS) + """),
+      payload TEXT CHECK(""" + _ljsoncol("payload", "object") + """),
+      training TEXT CHECK(""" + _ljsoncol("training", "object") + """),
+      divergence REAL CHECK(divergence IS NULL OR (typeof(divergence) IN ('real','integer') AND divergence >= 0)),
+      test TEXT CHECK(""" + _ljsoncol("test", "object") + """),
+      rule_word TEXT CHECK(""" + _lcheck_words("rule_word", LEARNING_RULE_WORDS, null=True) + """),
+      reconsider TEXT CHECK(""" + _ljsoncol("reconsider", "object") + """),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", LEARNING_CANDIDATE_STATES) + """),
+      decided_by TEXT CHECK(""" + _lcheck_words("decided_by", LEARNING_DECIDED_BY, null=True) + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at),
+      decided_at REAL CHECK(""" + _instant("decided_at", null=True) + """),
+      CHECK((decided_by IS NULL) = (decided_at IS NULL)),
+      CHECK(state NOT IN ('eligible','active','rolled_back','superseded') OR rule_word = 'eligible'),
+      CHECK(state != 'rejected' OR rule_word IN ('rejected','abstained')),
+      CHECK(state NOT IN ('active','rolled_back') OR decided_by IS NOT NULL),
+      CHECK(state != 'active' OR destination IN (""" + _words(LEARNING_ACTIVE_DESTINATIONS) + """)),
+      CHECK(destination != 'adapter' OR decided_by IS NULL OR decided_by = 'harness_owner'));
+    CREATE TABLE IF NOT EXISTS learning_uses(
+      decision_id INTEGER PRIMARY KEY CHECK(typeof(decision_id) = 'integer' AND decision_id >= 1),
+      candidate_id TEXT NOT NULL CHECK(""" + _id4("candidate_id", "lc_") + """),
+      trace_id TEXT NOT NULL CHECK(""" + _id4("trace_id", "lt_") + """),
+      rules_action TEXT NOT NULL CHECK(""" + _lcheck_words("rules_action", LEARNING_ACTIONS) + """),
+      taken_action TEXT NOT NULL CHECK(""" + _lcheck_words("taken_action", LEARNING_ACTIONS) + """),
+      at REAL NOT NULL CHECK(""" + _instant("at") + """),
+      pending_id INTEGER CHECK(pending_id IS NULL OR (typeof(pending_id) = 'integer' AND pending_id >= 1)),
+      CHECK(rules_action != taken_action));
+    CREATE TABLE IF NOT EXISTS learning_policies(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "lp_") + """),
+      parent_id TEXT CHECK(parent_id IS NULL OR (""" + _id4("parent_id", "lp_") + """)),
+      generation INTEGER NOT NULL CHECK(""" + _lcount("generation") + """),
+      parameters TEXT NOT NULL CHECK(""" + _ljsoncol("parameters", "array", null=False) + """),
+      origin TEXT NOT NULL CHECK(""" + _lcheck_words("origin", LEARNING_POLICY_ORIGINS) + """),
+      prediction TEXT CHECK(""" + _ljsoncol("prediction", "object") + """),
+      rejection TEXT CHECK(""" + _ljsoncol("rejection", "object") + """),
+      trial TEXT CHECK(""" + _ljsoncol("trial", "object") + """),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", LEARNING_POLICY_STATES) + """),
+      decided_by TEXT CHECK(""" + _lcheck_words("decided_by", LEARNING_POLICY_DECIDED_BY, null=True) + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at),
+      decided_at REAL CHECK(""" + _instant("decided_at", null=True) + """),
+      CHECK((decided_by IS NULL) = (decided_at IS NULL)),
+      CHECK(state != 'active' OR decided_by IS NOT NULL),
+      CHECK((parent_id IS NULL) = (generation = 0)));
+    """ + ";\n".join(_LEARNING_INDEXES) + ";\n" + "".join(
+    _sleep_never_replaced(table, key, what) for table, key, what in (
+        ("learning_traces", ("id",), "a trace"), ("learning_trace_scopes", ("trace_id", "scope_digest"), "a scope of a trace"),
+        ("learning_gaps", ("id",), "a gap"), ("learning_refs", ("gap_id", "kind", "ref"), "a learning reference"),
+        ("learning_hypotheses", ("id",), "a hypothesis"), ("learning_experiments", ("id",), "an experiment"),
+        ("learning_candidates", ("id",), "a candidate"), ("learning_uses", ("decision_id",), "a use of a candidate"),
+        ("learning_policies", ("id",), "a learning policy"))) + "\n" + ";\n".join(_TRIGGERS_28.values()) + """;
+    -- No reference column of a learning table may name an imagined record or an artifact (as schema._NO_IMAGINED).
+    """ + ";\n".join(_no_imagined_triggers(_NO_IMAGINED_LEARNING).values()) + ";\n" + ";\n".join(
+    _no_artifact_triggers(_NO_IMAGINED_LEARNING).values()) + ";\n" + _REBUILD_LEDGER_28
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -2028,6 +2920,8 @@ MIGRATIONS = [
       record TEXT NOT NULL CHECK(""" + _object("record", _SLEEP_JSON_MAX, refs=True) + """));
     """ + _sleep_never_replaced("sleep_snapshots", ("day",), "the sleep snapshot of a day") + """
     """,
+    # ---- version 28 (RECURSIVE, R2-A: the learning cycle's record; the ledger's harness owner) ---------------------
+    _MIGRATION_28,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
