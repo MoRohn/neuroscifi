@@ -698,7 +698,7 @@ Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a
 
 ## Web Cortex: governed web research
 
-On in the standard install: `nsf setup` turns web access on, with Pocket research and research on its own, and records each as the owner's choice. Turning it off is one command, `nsf web config --disable`; nothing touches the network while it is off, and a later `nsf setup` keeps it off. Only an individual made without `nsf setup` starts with it off, until `nsf web config --enable`. Findings enter memory only as candidates the owner accepts or rejects. In the console, the same switches are under menu → **Privacy and web** → Web settings, and the topics re-checked on a schedule under menu → **Monitors**.
+On in the standard install: `nsf setup` turns web access on, with Pocket research and research on its own, and records each as the owner's choice. Turning it off is one command, `nsf web config --disable`; research touches nothing on the network while it is off, and a later `nsf setup` keeps it off. Actions do not need it: an action in a place you allowed (a site, a service, a terminal folder allowed the network) still reaches that place, and only that place ([the nervous system](#acting-in-places-you-allow-the-nervous-system)). Only an individual made without `nsf setup` starts with it off, until `nsf web config --enable`. Findings enter memory only as candidates the owner accepts or rejects. In the console, the same switches are under menu → **Privacy and web** → Web settings, and the topics re-checked on a schedule under menu → **Monitors**.
 
 ```sh
 nsf web ask "What is the capital of Australia?"  # cited report: sources, dates, verification state, contradictions
@@ -882,7 +882,7 @@ Your Neuro agent can also do things for you: rename and sort files in a folder, 
 - **One check decides every action.** The model proposes; code decides, against your grant, the risk your own words allow and daily budgets. Nothing a page or a file says can widen that. A refusal says why, and when a permission is missing you get one question with the command that would allow it.
 - **It says how it checked.** "Done and checked" only when another reading confirmed the result; otherwise "done, not independently checked".
 - **It may propose procedures from what it did.** A procedure (a skill) is tried in a copy first and becomes active only when you adopt it (`nsf nervous skills`, `nsf nervous promote`). Learning runs in Sleep or in the worker's idle time, replays only by default, and never acts in a place on its own.
-- **Actions start from the console's ask box or `nsf web ask`**, with web access on. Pocket and voice cannot start one yet.
+- **Actions start from the console's ask box or `nsf web ask`**, with web access on or off: with it off, an action still runs in the places you allowed and research waits. Pocket and voice cannot start one yet.
 
 ```sh
 nsf nervous grant files ~/Documents/inbox --up-to persistent    # allow one folder, up to lasting changes
@@ -893,9 +893,12 @@ nsf nervous probe                                               # what each leve
 nsf nervous stop                                                # stop every action now (--revoke: revoke every grant too)
 nsf nervous resume                                              # allow actions again
 nsf nervous revoke ID                                           # revoke one grant (--all: every one)
+nsf nervous trash list                                          # what removals put in the trash, and where from
+nsf nervous trash restore ENTRY                                 # put one back (never over something there now)
+nsf nervous trash empty --older-than 30                         # delete for good what is older (asks you first)
 ```
 
-Removals go to a trash folder inside the allowed folder unless you made the grant with `--delete-for-good`. Within a grant the model still chooses which allowed change to make: a wrong but allowed change is bounded by the grant and the trash, not prevented.
+Removals go to a trash folder inside the allowed folder unless you made the grant with `--delete-for-good`; only your `nsf nervous trash empty` deletes from it for good. Within a grant the model still chooses which allowed change to make: a wrong but allowed change is bounded by the grant and the trash, not prevented.
 
 **What is shown and what is not.** The machinery is built and tested with a scripted model; the vision model found 98.3 % of 60 targets in a live test of the product's own code, and a virtual practice phone on your machine passed 5 of 5. No task has run with the live answer model, no public benchmark has run, and **nothing shows that your Neuro agent became better at anything through it**: the only figures are development figures with a stand-in for the model. No screen of the console or Pocket changed, so there is no new picture. Where it stands, part by part: [docs/nervous/STATUS.md](docs/nervous/STATUS.md).
 
@@ -917,6 +920,7 @@ Removals go to a trash folder inside the allowed folder unless you made the gran
 |---|---|---|
 | Search queries, after the privacy screen and local-context stripping | SearXNG's upstream engines, Brave with a key, the structured APIs | Web access on |
 | Page fetches with an honest User-Agent, robots.txt respected | The sites read | Web access on |
+| An action's operations | The one site, service or network a grant of yours allows | An action task in that place, web access on or off |
 | A news page's own sub-requests, rendered in the Chromium sandbox | That news site and the hosts it loads | A person's news question, one page per task |
 | An **empty** push (the service learns the device's push address, your machine's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
 | Model prompts, privacy-screened; private memory needs a second authorisation | A model endpoint off this host | Only with `nsf llm config --remote-allowed` (https) |
