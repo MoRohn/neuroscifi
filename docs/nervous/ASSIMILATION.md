@@ -103,6 +103,12 @@ are unreliable, so the reader acts through Action and EditableText rather than b
 `nervous/loop.py` belongs to the loop lane and the skills code to the skills lane; these modules do not edit either.
 Each line names the place and the exact call.
 
+Wired by lane N17: 1 to 4 are in `nervous/loop.py` (the history and the step's tool answer carry `changed` and
+`situation`; the narratives are bounded by `loop.NARRATIVE_ROOM`; with no structure percept at all a point counts as
+`vision_only`; a cached entry's own predicates are not added to the step's, since they hold the value of the step
+that stored them). 5 is reachable as `experience.demonstrated(record)`; nothing in the product records a
+demonstration yet. 6 was done by lane N17 (R2).
+
 1. Reflection after each action (`organs/reflection.py`): in `Loop.conclude`, after `verify.verify`:
    `note = reflection.reflect(pending.before, after, verdict.verdict, effect.result, verdict.unexpected)`, and the
    history entry gains `"changed": note["facts"][:3], "situation": note["situation"]`.

@@ -179,3 +179,232 @@ def test_r12_the_status_mapping_is_partial_for_an_unchecked_goal(world):
     task = state.task(db, task_id)
     assert task["status"] == "partial" and task["error"] is None
     assert [k for k, _ in events(db, task_id)][-1] == "partial"
+
+
+# ---- B: the organs' call sites in the loop -------------------------------------------------------------------------
+def _step_requests(gateway):
+    return [r for r in gateway.requests if r["purpose"] == loop.STEP_PURPOSE]
+
+
+def _tool_answers(messages):
+    return [json.loads(m["content"]).get("verification") or {} for m in messages if m["role"] == "tool"]
+
+
+def test_b1_what_a_step_changed_reaches_the_next_step_and_a_task_reaches_the_next_task(world):
+    db, path, _tmp = world
+    w = World()
+    web(db, w)
+    first = act_task(db, "Fill in your name with Ada")
+    gateway = Scripted(NAME, [fill({"param": "name"}), [call("finish", summary="ok")]])
+    run(db, path, first, gateway, factories=fake_web(w))
+    (answer,) = _tool_answers(_step_requests(gateway)[1]["messages"])
+    assert answer["changed"] == ["the textbox 'Your name' now reads 'Ada'"] and answer["situation"] == "as_expected"
+    # a later task of the same kind and verbs sees the first one told, in its step prompt and never in its plan prompt
+    w.value = ""
+    later = act_task(db, "Fill in your name with Ada")
+    again = Scripted(NAME, [fill({"param": "name"}), [call("finish", summary="ok")]])
+    run(db, path, later, again, factories=fake_web(w))
+    (plan,) = [r for r in again.requests if r["purpose"] == loop.PLAN_PURPOSE]
+    assert "narratives" not in json.dumps(plan["messages"])
+    told = _step_requests(again)[0]["messages"][1]["content"]
+    assert '"narratives"' in told and "now reads 'Ada'" in told and '"outcome":"verified"' in told
+    assert len(loop._canonical(loop.bounded_narratives([{"story": ["x" * 400] * 12}] * 3))) <= loop.NARRATIVE_ROOM
+
+
+def _strict(w, path_of):
+    """A structure level that grounds only a named target (two fields, no guess), over a page whose name field's
+    handle comes from `path_of()` (a variant of the page re-renders it under another handle)."""
+    from neuroscifi.nervous import environments
+    from neuroscifi.nervous.levels import Effect, Operation, Target
+
+    class Strict:
+        level, environments = "structure", ("web",)
+
+        def __init__(self, context=None):
+            pass
+
+        def available(self, env):
+            return None
+
+        def perceive(self, env):
+            b = pc.Builder("web", env.id, env.device)
+            b.affordance(b.entity("email", "textbox", "Email", ""), ["edit"], ["structure"])
+            b.affordance(b.entity(path_of(), "textbox", "Your name", w.value), ["edit"], ["structure"])
+            b.fact("url", w.url)
+            return b.build(env_class=environments.class_of(b), at=0.0)
+
+        def ground(self, intention, how, target, value, p):
+            if how != "enter_text" or target is None or p.entity(target) is None:
+                return None
+            literal = intention.parameters.get(value["param"])
+            return Operation("fill", "structure", intention.verb, how, intention.i, (Target("url", w.url),),
+                             {"handle": target, "value": literal, "page": w.url}, "param", value["param"],
+                             target=target, idempotent=True,
+                             predicates=({"p": "value_equals", "target": {"h": target}, "value": literal},))
+
+        def perform(self, op, env, *, stop):
+            w.ops.append(op)
+            w.value = op.args["value"]
+            return Effect("performed", None, 1, {})
+
+        def close(self):
+            pass
+    return [Strict]
+
+
+def _cached_run(db, path, w):
+    """Three fills of the same field: the first names its target, the next two do not; before the third the page
+    re-renders the field under another handle, and the model looks again (`observe`) in the same answer."""
+    task_id = act_task(db, "Fill in your name with Ada")
+    variant = []
+
+    def again(change):
+        def turn(m):
+            w.value = ""
+            if change:
+                variant.append(1)
+                return [call("observe"), act(0, "enter_text", None, {"param": "name"})]
+            return [act(0, "enter_text", None, {"param": "name"})]
+        return turn
+    gateway = Scripted(NAME, [fill({"param": "name"}), again(False), again(True), [call("finish", summary="ok")]])
+    out = run(db, path, task_id, gateway, factories=_strict(w, lambda: f"name{len(variant)}"))
+    return task_id, gateway, out
+
+
+def test_b3_a_cached_action_replays_with_no_model_call_and_heals_after_a_page_variant(world):
+    db, path, _tmp = world
+    w = World()
+    web(db, w)
+    task_id, gateway, out = _cached_run(db, path, w)
+    assert out["status"] == "completed", events(db, task_id)
+    # one plan and four step calls, as scripted: the replays asked the model nothing more
+    assert len(gateway.requests) == 5 and len(_step_requests(gateway)) == 4
+    assert [d.get("cache") for k, d in events(db, task_id)
+            if k == "decision" and d.get("phase") == "decide" and "level" in d] == [None, "hit", "healed"]
+    # each replay was grounded on the fresh percept and decided by authority: the healed one acts on the new handle
+    first, hit, healed = (op.target for op in w.ops)
+    assert first == hit == pc.handle("web", "name0") and healed == pc.handle("web", "name1")
+    assert [s["decision"] for s in record.steps(db, out["result"]["action"]["episode"])] == ["allowed"] * 3
+
+
+def test_b3_without_the_cache_the_untargeted_step_is_refused(world, monkeypatch):
+    db, path, _tmp = world
+    w = World()
+    web(db, w)
+    monkeypatch.setattr(loop.actioncache.ActionCache, "replay", lambda *a, **k: None)
+    _task_id, gateway, out = _cached_run(db, path, w)
+    answers = [json.loads(m["content"]) for m in _step_requests(gateway)[-1]["messages"] if m["role"] == "tool"]
+    assert [a.get("reason") for a in answers if a.get("reason")] == \
+        ["no single control matches at any available level"] * 2
+    assert len(w.ops) == 1 and out["status"] != "completed"
+
+
+def _agreement_loop(db, task_id, structure):
+    from neuroscifi.nervous import config, environments
+    env = environments.Environment("web", "web:g", "home", "ng_1", None, {"domain": "127.0.0.1:8080", "loopback": 1})
+    it = loop.Loop(loop.Setup(db, None, state.task(db, task_id), env, {}, None, lambda: 0.0, "h",
+                              config.load(db).config))
+    if structure is not None:
+        it.seen["structure"] = structure
+    return it
+
+
+def _canvas_page(*, button=False):
+    b = pc.Builder("web", "web:g", "home")
+    b.affordance(b.entity("canvas", "canvas", "Drawing", None, box=(0, 0, 400, 300)), ["select"], ["input"])
+    if button:
+        b.affordance(b.entity("save", "button", "Save", None, box=(10, 10, 40, 20)), ["navigate"], ["input"])
+    return b.build(env_class="0" * 16, at=0.0)
+
+
+def test_b2_an_input_at_a_vision_point_must_agree_with_the_structure(world):
+    from neuroscifi.nervous.levels import Operation
+    db, _path, _tmp = world
+    task_id = act_task(db, "Draw on the page")
+
+    def at(kind, x, y):
+        return Operation(kind, "input", "navigate", "activate", 0, (), {"x": x, "y": y, "located_by": "vision"})
+    page = _canvas_page(button=True)
+    agreed = _agreement_loop(db, task_id, page).agreed(at("pointer_click", 20, 15))
+    assert agreed.target == pc.handle("web", "save") and agreed.args["agreement"] == "agreed"
+    # on the canvas only: vision alone may look (a pointer move) but not make a lasting change (a click)
+    only = _agreement_loop(db, task_id, page)
+    assert only.agreed(at("pointer_click", 300, 200)) is None
+    assert only.agreed(at("pointer_move", 300, 200)).args["agreement"] == "vision_only"
+    # off every element: disagreed, refused at this level
+    assert _agreement_loop(db, task_id, _canvas_page()).agreed(at("pointer_click", 900, 900)) is None
+    # no structure percept at all: the same rule as a drawing surface
+    assert _agreement_loop(db, task_id, None).agreed(at("pointer_click", 20, 15)) is None
+    seen = [(d["agreement"], "refused" in d) for k, d in events(db, task_id) if k == "decision"]
+    assert seen == [("agreed", False), ("vision_only", True), ("vision_only", False), ("disagreed", True),
+                    ("vision_only", True)]
+
+
+def test_b4_the_skills_lane_reads_a_demonstration_through_experience(tmp_path):
+    from neuroscifi.nervous import experience
+    from neuroscifi.nervous.environments import Environment
+    from neuroscifi.nervous.organs import demonstration
+    root = tmp_path / "ws"
+    root.mkdir()
+    recorder = demonstration.WorkspaceRecorder(Environment("files", "files:ng_demo", "home", "ng_demo", str(root)))
+    assert recorder.do("make_dir", path="notes").result == "performed"
+    rec = recorder.stop("Make a notes folder", "organize")
+    assert experience.demonstrated(rec) == rec["steps"] and rec["steps"][0]["op"] == "make_dir"
+    with pytest.raises(ValueError):
+        experience.demonstrated(dict(rec, provided_by="page"))
+
+
+def _browser():
+    from neuroscifi.webcortex import browser
+    return browser.BrowserRenderer(None).available()
+
+
+BROWSER, BROWSER_REASON = _browser()
+ADD_NEW = {"intentions": [{"verb": "navigate", "object": "contacts", "expect": [], "parameters": {}},
+                          {"verb": "create", "object": "add a new contact", "expect": [], "parameters": {}}],
+           "goal": [{"p": "url_matches", "pattern": "*/new"}]}
+
+
+def _corner(body, png):
+    """A vision model that reads the page but points at the screenshot's bottom-right corner, on no control."""
+    prompt = " ".join(part.get("text", "") for part in body["messages"][0]["content"] if isinstance(part, dict))
+    return json.dumps({"x": 999, "y": 999}) if "Localize" in prompt else "Contacts\nlink: add"
+
+
+@pytest.mark.skipif(not BROWSER, reason=f"no browser for the web level here: {BROWSER_REASON}")
+def test_b2_a_vision_point_the_structure_disagrees_with_is_refused(world, monkeypatch):
+    """test_n5b_seams' poor-skin route (structure, then vision, then input) with a vision model that points at the
+    corner: the click is never decided nor performed, and the step is refused at that level."""
+    from vision_fake import VisionFake, vision_gateway
+    from neuroscifi.acceptance.nervous.worlds import web as family_a
+    from neuroscifi.nervous import authority, levels
+    from neuroscifi.nervous.levels import vision
+    from neuroscifi.nervous.policy import Policy
+    db, path, tmp = world
+    site = family_a.generate(7, app="records", skin="icons")
+    site.start()
+    fake = VisionFake(_corner).start()
+    decided = []
+    real = authority.decide
+    monkeypatch.setattr(loop.authority, "decide", lambda *a, **k: decided.append(a[2]) or real(*a, **k))
+
+    def seeing(context=None):
+        return vision.VisionLevel(dict(context, gateway=vision_gateway(fake.url, tmp)))
+    seeing.level, seeing.environments = vision.VisionLevel.level, vision.VisionLevel.environments
+    try:
+        grant(db, environment="web", scope_value=f"127.0.0.1:{site.server.port}", loopback=True,
+              risk_max="persistent")
+        task_id = act_task(db, "Open the contacts and add a new contact")
+        gateway = Scripted(ADD_NEW, [[act(0, "go_to", None, {"origin": "127.0.0.1"})],
+                                     [act(1, "activate", None, None, ADD_NEW["goal"])],
+                                     [call("finish", summary="opened")]])
+        factories = [f for f in levels.providers() if f.level != "vision"] + [seeing]
+        out = run(db, path, task_id, gateway, policy=Policy(routing="fixed"), factories=factories)
+    finally:
+        fake.stop()
+        site.stop()
+    assert out["status"] != "completed"
+    said = [d for k, d in events(db, task_id) if k == "decision" and d.get("agreement")]
+    assert said and said[0]["agreement"] == "disagreed" and "refused" in said[0]
+    assert not [op for op in decided if op.kind == "pointer_click"]
+    assert [s["op"] for s in record.steps(db, out["result"]["action"]["episode"])] == ["navigate"]
