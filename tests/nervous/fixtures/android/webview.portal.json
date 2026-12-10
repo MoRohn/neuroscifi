@@ -1,0 +1,1449 @@
+{
+ "a11y_tree": {
+  "resourceId": "",
+  "className": "android.widget.FrameLayout",
+  "packageName": "org.chromium.webview_shell",
+  "text": "",
+  "contentDescription": "",
+  "hint": "",
+  "stateDescription": "",
+  "tooltipText": "",
+  "paneTitle": "",
+  "error": "",
+  "boundsInScreen": {
+   "left": 0,
+   "top": 0,
+   "right": 720,
+   "bottom": 1348
+  },
+  "boundsInParent": {
+   "left": 0,
+   "top": 0,
+   "right": 720,
+   "bottom": 1348
+  },
+  "isClickable": false,
+  "isLongClickable": false,
+  "isContextClickable": false,
+  "isFocusable": false,
+  "isFocused": false,
+  "isAccessibilityFocused": false,
+  "isSelected": false,
+  "isCheckable": false,
+  "isChecked": false,
+  "isEnabled": true,
+  "isVisibleToUser": true,
+  "isEditable": false,
+  "isPassword": false,
+  "isShowingHintText": false,
+  "isScrollable": false,
+  "isDismissable": false,
+  "isMultiLine": false,
+  "isImportantForAccessibility": true,
+  "isScreenReaderFocusable": false,
+  "isHeading": false,
+  "isTextSelectable": false,
+  "inputType": 0,
+  "liveRegion": 0,
+  "windowId": 388,
+  "drawingOrder": 0,
+  "maxTextLength": -1,
+  "movementGranularities": 0,
+  "childCount": 5,
+  "actionCount": 4,
+  "actionList": [
+   {
+    "id": 4,
+    "label": "",
+    "name": "SELECT"
+   },
+   {
+    "id": 8,
+    "label": "",
+    "name": "CLEAR_SELECTION"
+   },
+   {
+    "id": 64,
+    "label": "",
+    "name": "UNKNOWN_64"
+   },
+   {
+    "id": 16908342,
+    "label": "",
+    "name": "UNKNOWN_16908342"
+   }
+  ],
+  "children": [
+   {
+    "resourceId": "android:id/title",
+    "className": "android.widget.TextView",
+    "packageName": "org.chromium.webview_shell",
+    "text": "WebView Browser Tester 149.0.7827.5",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 7,
+     "top": 43,
+     "right": 713,
+     "bottom": 83
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 706,
+     "bottom": 40
+    },
+    "isClickable": false,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": false,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "textSelectionStart": -1,
+    "textSelectionEnd": -1,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 388,
+    "drawingOrder": 1,
+    "maxTextLength": -1,
+    "movementGranularities": 31,
+    "childCount": 0,
+    "actionCount": 7,
+    "actionList": [
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "org.chromium.webview_shell:id/url_field",
+    "className": "android.widget.EditText",
+    "packageName": "org.chromium.webview_shell",
+    "text": "data:text/html,%3Chtml%3E%3Chead%3E%3Ctitle%3EProbe%20page%3C/title%3E%3C/head%3E%3Cbody%3E%3Ch1%3EProbe%20page%3C/h1%3E%3Cp%3EA%20static%20page%20for%20the%20web-view%20comparison.%3C/p%3E%3Ca%20href%3D%27%23a%27%3EFirst%20link%3C/a%3E%20%3Cbutton%3EPress%20me%3C/button%3E%3Cform%3E%3Cinput%20name%3D%27q%27%20placeholder%3D%27Type%20here%27%3E%3C/form%3E%3C/body%3E%3C/html%3E",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 0,
+     "top": 86,
+     "right": 518,
+     "bottom": 170
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 518,
+     "bottom": 84
+    },
+    "isClickable": true,
+    "isLongClickable": true,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": true,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": true,
+    "textSelectionStart": 0,
+    "textSelectionEnd": 0,
+    "inputType": 17,
+    "liveRegion": 0,
+    "windowId": 388,
+    "drawingOrder": 2,
+    "maxTextLength": 5000,
+    "movementGranularities": 31,
+    "childCount": 0,
+    "actionCount": 11,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 16,
+      "label": "",
+      "name": "CLICK"
+     },
+     {
+      "id": 32,
+      "label": "",
+      "name": "LONG_CLICK"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 2097152,
+      "label": "",
+      "name": "SET_TEXT"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "",
+    "className": "android.widget.ImageButton",
+    "packageName": "org.chromium.webview_shell",
+    "text": "",
+    "contentDescription": "Load URL",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 518,
+     "top": 86,
+     "right": 619,
+     "bottom": 170
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 101,
+     "bottom": 84
+    },
+    "isClickable": true,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 388,
+    "drawingOrder": 3,
+    "maxTextLength": -1,
+    "movementGranularities": 11,
+    "childCount": 0,
+    "actionCount": 9,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 16,
+      "label": "",
+      "name": "CLICK"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "",
+    "className": "android.widget.ImageButton",
+    "packageName": "org.chromium.webview_shell",
+    "text": "",
+    "contentDescription": "About WebView",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 619,
+     "top": 86,
+     "right": 720,
+     "bottom": 170
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 101,
+     "bottom": 84
+    },
+    "isClickable": true,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": true,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": true,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 388,
+    "drawingOrder": 4,
+    "maxTextLength": -1,
+    "movementGranularities": 11,
+    "childCount": 0,
+    "actionCount": 9,
+    "actionList": [
+     {
+      "id": 1,
+      "label": "",
+      "name": "FOCUS"
+     },
+     {
+      "id": 4,
+      "label": "",
+      "name": "SELECT"
+     },
+     {
+      "id": 8,
+      "label": "",
+      "name": "CLEAR_SELECTION"
+     },
+     {
+      "id": 16,
+      "label": "",
+      "name": "CLICK"
+     },
+     {
+      "id": 64,
+      "label": "",
+      "name": "UNKNOWN_64"
+     },
+     {
+      "id": 256,
+      "label": "",
+      "name": "UNKNOWN_256"
+     },
+     {
+      "id": 512,
+      "label": "",
+      "name": "UNKNOWN_512"
+     },
+     {
+      "id": 131072,
+      "label": "",
+      "name": "UNKNOWN_131072"
+     },
+     {
+      "id": 16908342,
+      "label": "",
+      "name": "UNKNOWN_16908342"
+     }
+    ],
+    "children": []
+   },
+   {
+    "resourceId": "",
+    "className": "android.webkit.WebView",
+    "packageName": "org.chromium.webview_shell",
+    "text": "",
+    "contentDescription": "",
+    "hint": "",
+    "stateDescription": "",
+    "tooltipText": "",
+    "paneTitle": "",
+    "error": "",
+    "boundsInScreen": {
+     "left": 0,
+     "top": 170,
+     "right": 720,
+     "bottom": 1264
+    },
+    "boundsInParent": {
+     "left": 0,
+     "top": 0,
+     "right": 720,
+     "bottom": 1094
+    },
+    "isClickable": false,
+    "isLongClickable": false,
+    "isContextClickable": false,
+    "isFocusable": false,
+    "isFocused": false,
+    "isAccessibilityFocused": false,
+    "isSelected": false,
+    "isCheckable": false,
+    "isChecked": false,
+    "isEnabled": true,
+    "isVisibleToUser": true,
+    "isEditable": false,
+    "isPassword": false,
+    "isShowingHintText": false,
+    "isScrollable": false,
+    "isDismissable": false,
+    "isMultiLine": false,
+    "isImportantForAccessibility": false,
+    "isScreenReaderFocusable": false,
+    "isHeading": false,
+    "isTextSelectable": false,
+    "inputType": 0,
+    "liveRegion": 0,
+    "windowId": 388,
+    "drawingOrder": 0,
+    "maxTextLength": -1,
+    "movementGranularities": 0,
+    "childCount": 1,
+    "actionCount": 0,
+    "actionList": [],
+    "children": [
+     {
+      "resourceId": "",
+      "className": "android.webkit.WebView",
+      "packageName": "org.chromium.webview_shell",
+      "text": "Probe page",
+      "contentDescription": "",
+      "hint": "",
+      "stateDescription": "",
+      "tooltipText": "",
+      "paneTitle": "",
+      "error": "",
+      "boundsInScreen": {
+       "left": 0,
+       "top": 170,
+       "right": 720,
+       "bottom": 1264
+      },
+      "boundsInParent": {
+       "left": 0,
+       "top": 0,
+       "right": 981,
+       "bottom": 1490
+      },
+      "isClickable": false,
+      "isLongClickable": false,
+      "isContextClickable": false,
+      "isFocusable": true,
+      "isFocused": true,
+      "isAccessibilityFocused": false,
+      "isSelected": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": true,
+      "isVisibleToUser": true,
+      "isEditable": false,
+      "isPassword": false,
+      "isShowingHintText": false,
+      "isScrollable": true,
+      "isDismissable": false,
+      "isMultiLine": false,
+      "isImportantForAccessibility": false,
+      "isScreenReaderFocusable": false,
+      "isHeading": false,
+      "isTextSelectable": false,
+      "textSelectionStart": -1,
+      "textSelectionEnd": -1,
+      "inputType": 0,
+      "liveRegion": 0,
+      "windowId": 388,
+      "drawingOrder": 0,
+      "maxTextLength": -1,
+      "movementGranularities": 15,
+      "childCount": 5,
+      "actionCount": 8,
+      "extras": {
+       "AccessibilityNodeInfo.unclippedRight": 720,
+       "AccessibilityNodeInfo.unclippedWidth": 720,
+       "AccessibilityNodeInfo.unclippedBottom": 1264,
+       "AccessibilityNodeInfo.unclippedLeft": 0,
+       "AccessibilityNodeInfo.unclippedHeight": 1094,
+       "AccessibilityNodeInfo.hint": "",
+       "AccessibilityNodeInfo.chromeRole": "rootWebArea",
+       "ACTION_ARGUMENT_HTML_ELEMENT_STRING_VALUES": "ARTICLE,BLOCKQUOTE,BUTTON,CHECKBOX,COMBOBOX,CONTROL,FOCUSABLE,FRAME,GRAPHIC,H1,H2,H3,H4,H5,H6,HEADING,HEADING_SAME,LANDMARK,LINK,LIST,LIST_ITEM,LIVE,MAIN,MEDIA,PARAGRAPH,RADIO,RADIO_GROUP,SECTION,TABLE,TEXT_FIELD,TEXT_BOLD,TEXT_ITALIC,TEXT_UNDER,TREE,UNVISITED_LINK,VISITED_LINK,ROW,ROW,COLUMN,ROW_BOUNDS,COLUMN_BOUNDS,TABLE_BOUNDS",
+       "AccessibilityNodeInfo.unclippedTop": 170
+      },
+      "actionList": [
+       {
+        "id": 2,
+        "label": "",
+        "name": "CLEAR_FOCUS"
+       },
+       {
+        "id": 64,
+        "label": "",
+        "name": "UNKNOWN_64"
+       },
+       {
+        "id": 256,
+        "label": "",
+        "name": "UNKNOWN_256"
+       },
+       {
+        "id": 512,
+        "label": "",
+        "name": "UNKNOWN_512"
+       },
+       {
+        "id": 1024,
+        "label": "",
+        "name": "UNKNOWN_1024"
+       },
+       {
+        "id": 2048,
+        "label": "",
+        "name": "UNKNOWN_2048"
+       },
+       {
+        "id": 16908342,
+        "label": "",
+        "name": "UNKNOWN_16908342"
+       },
+       {
+        "id": 16908348,
+        "label": "",
+        "name": "UNKNOWN_16908348"
+       }
+      ],
+      "uniqueId": "10",
+      "children": [
+       {
+        "resourceId": "",
+        "className": "android.widget.TextView",
+        "packageName": "org.chromium.webview_shell",
+        "text": "Probe page",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 5,
+         "top": 175,
+         "right": 714,
+         "bottom": 203
+        },
+        "boundsInParent": {
+         "left": 8,
+         "top": 8,
+         "right": 973,
+         "bottom": 46
+        },
+        "isClickable": false,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": false,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": false,
+        "isScreenReaderFocusable": false,
+        "isHeading": true,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 388,
+        "drawingOrder": 0,
+        "maxTextLength": -1,
+        "movementGranularities": 15,
+        "childCount": 0,
+        "actionCount": 7,
+        "extras": {
+         "AccessibilityNodeInfo.unclippedRight": 714,
+         "AccessibilityNodeInfo.unclippedWidth": 709,
+         "AccessibilityNodeInfo.unclippedBottom": 203,
+         "AccessibilityNodeInfo.unclippedLeft": 5,
+         "AccessibilityNodeInfo.unclippedHeight": 28,
+         "AccessibilityNodeInfo.roleDescription": "heading 1",
+         "AccessibilityNodeInfo.hint": "",
+         "AccessibilityNodeInfo.cssDisplay": "block",
+         "AccessibilityNodeInfo.chromeRole": "heading",
+         "AccessibilityNodeInfo.unclippedTop": 175
+        },
+        "actionList": [
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 1024,
+          "label": "",
+          "name": "UNKNOWN_1024"
+         },
+         {
+          "id": 2048,
+          "label": "",
+          "name": "UNKNOWN_2048"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         },
+         {
+          "id": 16908348,
+          "label": "",
+          "name": "UNKNOWN_16908348"
+         }
+        ],
+        "uniqueId": "13",
+        "children": []
+       },
+       {
+        "resourceId": "",
+        "className": "android.widget.TextView",
+        "packageName": "org.chromium.webview_shell",
+        "text": "A static page for the web-view comparison.",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 5,
+         "top": 218,
+         "right": 714,
+         "bottom": 233
+        },
+        "boundsInParent": {
+         "left": 8,
+         "top": 66,
+         "right": 973,
+         "bottom": 87
+        },
+        "isClickable": false,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": false,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": false,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 388,
+        "drawingOrder": 0,
+        "maxTextLength": -1,
+        "movementGranularities": 15,
+        "childCount": 0,
+        "actionCount": 7,
+        "extras": {
+         "AccessibilityNodeInfo.unclippedRight": 714,
+         "AccessibilityNodeInfo.unclippedWidth": 709,
+         "AccessibilityNodeInfo.unclippedBottom": 233,
+         "AccessibilityNodeInfo.unclippedLeft": 5,
+         "AccessibilityNodeInfo.unclippedHeight": 15,
+         "AccessibilityNodeInfo.hint": "",
+         "AccessibilityNodeInfo.cssDisplay": "block",
+         "AccessibilityNodeInfo.chromeRole": "paragraph",
+         "AccessibilityNodeInfo.unclippedTop": 218
+        },
+        "actionList": [
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 1024,
+          "label": "",
+          "name": "UNKNOWN_1024"
+         },
+         {
+          "id": 2048,
+          "label": "",
+          "name": "UNKNOWN_2048"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         },
+         {
+          "id": 16908348,
+          "label": "",
+          "name": "UNKNOWN_16908348"
+         }
+        ],
+        "uniqueId": "16",
+        "children": []
+       },
+       {
+        "resourceId": "",
+        "className": "android.view.View",
+        "packageName": "org.chromium.webview_shell",
+        "text": "",
+        "contentDescription": "First link",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 5,
+         "top": 244,
+         "right": 50,
+         "bottom": 259
+        },
+        "boundsInParent": {
+         "left": 8,
+         "top": 102,
+         "right": 69,
+         "bottom": 122
+        },
+        "isClickable": true,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": false,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 388,
+        "drawingOrder": 0,
+        "maxTextLength": -1,
+        "movementGranularities": 15,
+        "childCount": 1,
+        "actionCount": 9,
+        "extras": {
+         "AccessibilityNodeInfo.unclippedRight": 50,
+         "AccessibilityNodeInfo.unclippedWidth": 45,
+         "AccessibilityNodeInfo.unclippedBottom": 259,
+         "AccessibilityNodeInfo.targetUrl": "data:text/html,%3Chtml%3E%3Chead%3E%3Ctitle%3EProbe%20page%3C/title%3E%3C/head%3E%3Cbody%3E%3Ch1%3EProbe%20page%3C/h1%3E%3Cp%3EA%20static%20page%20for%20the%20web-view%20comparison.%3C/p%3E%3Ca%20href%3D%27%23a%27%3EFirst%20link%3C/a%3E%20%3Cbutton%3EPress%20me%3C/button%3E%3Cform%3E%3Cinput%20name%3D%27q%27%20placeholder%3D%27Type%20here%27%3E%3C/form%3E%3C/body%3E%3C/html%3E#a",
+         "AccessibilityNodeInfo.unclippedLeft": 5,
+         "AccessibilityNodeInfo.unclippedHeight": 15,
+         "AccessibilityNodeInfo.roleDescription": "link",
+         "AccessibilityNodeInfo.hint": "",
+         "AccessibilityNodeInfo.clickableScore": 300,
+         "AccessibilityNodeInfo.cssDisplay": "inline",
+         "AccessibilityNodeInfo.chromeRole": "link",
+         "AccessibilityNodeInfo.unclippedTop": 244
+        },
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 1024,
+          "label": "",
+          "name": "UNKNOWN_1024"
+         },
+         {
+          "id": 2048,
+          "label": "",
+          "name": "UNKNOWN_2048"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         },
+         {
+          "id": 16908348,
+          "label": "",
+          "name": "UNKNOWN_16908348"
+         }
+        ],
+        "uniqueId": "6",
+        "children": [
+         {
+          "resourceId": "",
+          "className": "android.widget.TextView",
+          "packageName": "org.chromium.webview_shell",
+          "text": "First link",
+          "contentDescription": "",
+          "hint": "",
+          "stateDescription": "",
+          "tooltipText": "",
+          "paneTitle": "",
+          "error": "",
+          "boundsInScreen": {
+           "left": 5,
+           "top": 244,
+           "right": 50,
+           "bottom": 259
+          },
+          "boundsInParent": {
+           "left": 0,
+           "top": 0,
+           "right": 61,
+           "bottom": 20
+          },
+          "isClickable": false,
+          "isLongClickable": false,
+          "isContextClickable": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isAccessibilityFocused": false,
+          "isSelected": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": true,
+          "isVisibleToUser": true,
+          "isEditable": false,
+          "isPassword": false,
+          "isShowingHintText": false,
+          "isScrollable": false,
+          "isDismissable": false,
+          "isMultiLine": false,
+          "isImportantForAccessibility": false,
+          "isScreenReaderFocusable": false,
+          "isHeading": false,
+          "isTextSelectable": false,
+          "textSelectionStart": -1,
+          "textSelectionEnd": -1,
+          "inputType": 0,
+          "liveRegion": 0,
+          "windowId": 388,
+          "drawingOrder": 0,
+          "maxTextLength": -1,
+          "movementGranularities": 15,
+          "childCount": 0,
+          "actionCount": 7,
+          "extras": {
+           "AccessibilityNodeInfo.unclippedRight": 50,
+           "AccessibilityNodeInfo.unclippedWidth": 45,
+           "AccessibilityNodeInfo.unclippedBottom": 259,
+           "AccessibilityNodeInfo.unclippedLeft": 5,
+           "AccessibilityNodeInfo.unclippedHeight": 15,
+           "AccessibilityNodeInfo.hint": "",
+           "AccessibilityNodeInfo.clickableScore": 100,
+           "AccessibilityNodeInfo.chromeRole": "staticText",
+           "AccessibilityNodeInfo.unclippedTop": 244
+          },
+          "actionList": [
+           {
+            "id": 64,
+            "label": "",
+            "name": "UNKNOWN_64"
+           },
+           {
+            "id": 256,
+            "label": "",
+            "name": "UNKNOWN_256"
+           },
+           {
+            "id": 512,
+            "label": "",
+            "name": "UNKNOWN_512"
+           },
+           {
+            "id": 1024,
+            "label": "",
+            "name": "UNKNOWN_1024"
+           },
+           {
+            "id": 2048,
+            "label": "",
+            "name": "UNKNOWN_2048"
+           },
+           {
+            "id": 16908342,
+            "label": "",
+            "name": "UNKNOWN_16908342"
+           },
+           {
+            "id": 16908348,
+            "label": "",
+            "name": "UNKNOWN_16908348"
+           }
+          ],
+          "uniqueId": "7",
+          "children": []
+         }
+        ]
+       },
+       {
+        "resourceId": "",
+        "className": "android.widget.Button",
+        "packageName": "org.chromium.webview_shell",
+        "text": "Press me",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 52,
+         "top": 244,
+         "right": 105,
+         "bottom": 261
+        },
+        "boundsInParent": {
+         "left": 72,
+         "top": 101,
+         "right": 144,
+         "bottom": 125
+        },
+        "isClickable": true,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": true,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": false,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 388,
+        "drawingOrder": 0,
+        "maxTextLength": -1,
+        "movementGranularities": 15,
+        "childCount": 0,
+        "actionCount": 9,
+        "extras": {
+         "AccessibilityNodeInfo.unclippedRight": 105,
+         "AccessibilityNodeInfo.unclippedWidth": 53,
+         "AccessibilityNodeInfo.unclippedBottom": 261,
+         "AccessibilityNodeInfo.unclippedLeft": 52,
+         "AccessibilityNodeInfo.unclippedHeight": 17,
+         "AccessibilityNodeInfo.hint": "",
+         "AccessibilityNodeInfo.clickableScore": 300,
+         "AccessibilityNodeInfo.cssDisplay": "inline-block",
+         "AccessibilityNodeInfo.chromeRole": "button",
+         "AccessibilityNodeInfo.unclippedTop": 244
+        },
+        "actionList": [
+         {
+          "id": 1,
+          "label": "",
+          "name": "FOCUS"
+         },
+         {
+          "id": 16,
+          "label": "",
+          "name": "CLICK"
+         },
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 256,
+          "label": "",
+          "name": "UNKNOWN_256"
+         },
+         {
+          "id": 512,
+          "label": "",
+          "name": "UNKNOWN_512"
+         },
+         {
+          "id": 1024,
+          "label": "",
+          "name": "UNKNOWN_1024"
+         },
+         {
+          "id": 2048,
+          "label": "",
+          "name": "UNKNOWN_2048"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         },
+         {
+          "id": 16908348,
+          "label": "",
+          "name": "UNKNOWN_16908348"
+         }
+        ],
+        "uniqueId": "14",
+        "children": []
+       },
+       {
+        "resourceId": "",
+        "className": "android.view.View",
+        "packageName": "org.chromium.webview_shell",
+        "text": "",
+        "contentDescription": "",
+        "hint": "",
+        "stateDescription": "",
+        "tooltipText": "",
+        "paneTitle": "",
+        "error": "",
+        "boundsInScreen": {
+         "left": 5,
+         "top": 260,
+         "right": 714,
+         "bottom": 277
+        },
+        "boundsInParent": {
+         "left": 8,
+         "top": 123,
+         "right": 973,
+         "bottom": 146
+        },
+        "isClickable": false,
+        "isLongClickable": false,
+        "isContextClickable": false,
+        "isFocusable": false,
+        "isFocused": false,
+        "isAccessibilityFocused": false,
+        "isSelected": false,
+        "isCheckable": false,
+        "isChecked": false,
+        "isEnabled": true,
+        "isVisibleToUser": true,
+        "isEditable": false,
+        "isPassword": false,
+        "isShowingHintText": false,
+        "isScrollable": false,
+        "isDismissable": false,
+        "isMultiLine": false,
+        "isImportantForAccessibility": false,
+        "isScreenReaderFocusable": false,
+        "isHeading": false,
+        "isTextSelectable": false,
+        "textSelectionStart": -1,
+        "textSelectionEnd": -1,
+        "inputType": 0,
+        "liveRegion": 0,
+        "windowId": 388,
+        "drawingOrder": 0,
+        "maxTextLength": -1,
+        "movementGranularities": 15,
+        "childCount": 1,
+        "actionCount": 5,
+        "extras": {
+         "AccessibilityNodeInfo.unclippedRight": 714,
+         "AccessibilityNodeInfo.unclippedWidth": 709,
+         "AccessibilityNodeInfo.unclippedBottom": 277,
+         "AccessibilityNodeInfo.unclippedLeft": 5,
+         "AccessibilityNodeInfo.unclippedHeight": 17,
+         "AccessibilityNodeInfo.hint": "",
+         "AccessibilityNodeInfo.cssDisplay": "block",
+         "AccessibilityNodeInfo.chromeRole": "form",
+         "AccessibilityNodeInfo.unclippedTop": 260
+        },
+        "actionList": [
+         {
+          "id": 64,
+          "label": "",
+          "name": "UNKNOWN_64"
+         },
+         {
+          "id": 1024,
+          "label": "",
+          "name": "UNKNOWN_1024"
+         },
+         {
+          "id": 2048,
+          "label": "",
+          "name": "UNKNOWN_2048"
+         },
+         {
+          "id": 16908342,
+          "label": "",
+          "name": "UNKNOWN_16908342"
+         },
+         {
+          "id": 16908348,
+          "label": "",
+          "name": "UNKNOWN_16908348"
+         }
+        ],
+        "uniqueId": "11",
+        "children": [
+         {
+          "resourceId": "",
+          "className": "android.widget.EditText",
+          "packageName": "org.chromium.webview_shell",
+          "text": "",
+          "contentDescription": "",
+          "hint": "Type here",
+          "stateDescription": "",
+          "tooltipText": "",
+          "paneTitle": "",
+          "error": "",
+          "boundsInScreen": {
+           "left": 5,
+           "top": 260,
+           "right": 146,
+           "bottom": 277
+          },
+          "boundsInParent": {
+           "left": 0,
+           "top": 0,
+           "right": 191,
+           "bottom": 23
+          },
+          "isClickable": true,
+          "isLongClickable": false,
+          "isContextClickable": false,
+          "isFocusable": true,
+          "isFocused": false,
+          "isAccessibilityFocused": false,
+          "isSelected": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": true,
+          "isVisibleToUser": true,
+          "isEditable": true,
+          "isPassword": false,
+          "isShowingHintText": false,
+          "isScrollable": false,
+          "isDismissable": false,
+          "isMultiLine": false,
+          "isImportantForAccessibility": false,
+          "isScreenReaderFocusable": false,
+          "isHeading": false,
+          "isTextSelectable": false,
+          "textSelectionStart": 0,
+          "textSelectionEnd": 0,
+          "inputType": 1,
+          "liveRegion": 0,
+          "windowId": 388,
+          "drawingOrder": 0,
+          "maxTextLength": -1,
+          "movementGranularities": 15,
+          "childCount": 0,
+          "actionCount": 10,
+          "extras": {
+           "AccessibilityNodeInfo.unclippedRight": 146,
+           "AccessibilityNodeInfo.unclippedWidth": 141,
+           "AccessibilityNodeInfo.unclippedBottom": 277,
+           "AccessibilityNodeInfo.unclippedLeft": 5,
+           "AccessibilityNodeInfo.unclippedHeight": 17,
+           "AccessibilityNodeInfo.hint": "Type here",
+           "AccessibilityNodeInfo.clickableScore": 300,
+           "AccessibilityNodeInfo.cssDisplay": "inline-block",
+           "AccessibilityNodeInfo.chromeRole": "textField",
+           "AccessibilityNodeInfo.unclippedTop": 260
+          },
+          "actionList": [
+           {
+            "id": 1,
+            "label": "",
+            "name": "FOCUS"
+           },
+           {
+            "id": 16,
+            "label": "",
+            "name": "CLICK"
+           },
+           {
+            "id": 64,
+            "label": "",
+            "name": "UNKNOWN_64"
+           },
+           {
+            "id": 1024,
+            "label": "",
+            "name": "UNKNOWN_1024"
+           },
+           {
+            "id": 2048,
+            "label": "",
+            "name": "UNKNOWN_2048"
+           },
+           {
+            "id": 32768,
+            "label": "",
+            "name": "PASTE"
+           },
+           {
+            "id": 2097152,
+            "label": "",
+            "name": "SET_TEXT"
+           },
+           {
+            "id": 16908342,
+            "label": "",
+            "name": "UNKNOWN_16908342"
+           },
+           {
+            "id": 16908348,
+            "label": "",
+            "name": "UNKNOWN_16908348"
+           },
+           {
+            "id": 16908372,
+            "label": "",
+            "name": "UNKNOWN_16908372"
+           }
+          ],
+          "uniqueId": "2",
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "phone_state": {
+  "currentApp": "WebView Shell",
+  "packageName": "org.chromium.webview_shell",
+  "activityName": "",
+  "keyboardVisible": false,
+  "isEditable": false,
+  "focusedElement": {
+   "text": "Probe page",
+   "className": "android.webkit.WebView",
+   "resourceId": ""
+  }
+ },
+ "device_context": {
+  "screen_bounds": {
+   "width": 720,
+   "height": 1348
+  },
+  "filtering_params": {
+   "min_element_size": 5,
+   "overlay_offset": 0
+  },
+  "display_metrics": {
+   "density": 1.75,
+   "densityDpi": 280,
+   "scaledDensity": 1.75,
+   "widthPixels": 720,
+   "heightPixels": 1264
+  }
+ }
+}

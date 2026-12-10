@@ -19,6 +19,17 @@ SRC = ROOT / "src" / "neuroscifi"
 T0 = 1_800_000_000.0
 
 
+def test_the_phone_organs_are_an_optional_pinned_extra():
+    """NERVOUS N4m: the phone organs join no core dependency; Mobilerun's device layer only, never `mobilerun`."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert project["optional-dependencies"]["nervous-mobile"] == ["mobilerun-core-local==0.7.3",
+                                                                  "Appium-Python-Client==6.7.3"]
+    core = " ".join(project["dependencies"]).lower()
+    assert "mobilerun" not in core and "appium" not in core
+    every = [r.lower() for group in project["optional-dependencies"].values() for r in group]
+    assert not any(r.split("==")[0] == "mobilerun" for r in every)
+
+
 def test_package_data_covers_every_asset_directory_on_disk():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"]
     for web in sorted(SRC.glob("*/web")):

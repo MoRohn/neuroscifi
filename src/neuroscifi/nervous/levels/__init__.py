@@ -38,7 +38,8 @@ EFFECT_ERRORS = ("timeout", "not_found", "detached", "exit_nonzero", "refused_by
 MAX_CHORD = 3
 PROVIDER_MODULES: tuple[str, ...] = ("levels.cli", "levels.api_mcp", "levels.api_http",
                                      "levels.structure_web", "levels.input_web", "levels.structure_atspi",
-                                     "levels.structure_ax", "levels.input_wlr", "levels.input_mac")
+                                     "levels.structure_ax", "levels.input_wlr", "levels.input_mac",
+                                     "levels.mobile", "organs.mobilerun", "organs.appium")
 _HEX12 = re.compile(r"[0-9a-f]{12}")
 _NAME = re.compile(r"[A-Za-z0-9_.\-]{1,64}")
 MAX_TEXT_VALUE = 2000
@@ -179,6 +180,12 @@ def providers() -> list:
     modules.append(_input_wlr)
     from . import input_mac as _input_mac
     modules.append(_input_mac)
+    from . import mobile as _mobile
+    modules.append(_mobile)
+    from ..organs import mobilerun as _mobilerun
+    modules.append(_mobilerun)
+    from ..organs import appium as _appium
+    modules.append(_appium)
     found = []
     for module in modules:
         found.extend(module.PROVIDERS)
