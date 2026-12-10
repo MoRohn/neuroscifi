@@ -34,7 +34,7 @@ def test_cue_lists():
         cues = getattr(vocab, name)
         assert isinstance(cues, tuple) and len(set(cues)) == len(cues), name
         assert all(c == c.lower() == " ".join(c.split()) and c for c in cues), name
-    assert len(vocab.NAVIGATE_CUES) == 20 and len(vocab.CHANGE_CUES) == 41 and len(vocab.COMMUNICATE_CUES) == 20
+    assert len(vocab.NAVIGATE_CUES) == 20 and len(vocab.CHANGE_CUES) == 45 and len(vocab.COMMUNICATE_CUES) == 20
     assert vocab.REMOVE_CUES == ("delete", "remove", "erase", "wipe", "purge")
     assert vocab.PERMANENCE_CUES == ("permanently", "forever", "for good", "irreversibly", "without trash",
                                      "hard delete")
