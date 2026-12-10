@@ -19,7 +19,13 @@ Sections and the five questions they answer (record["answers"] lists the field p
                                          readiness.report, ADR-058)
   can        What can I do next?         capabilities available now (models, speech, search, devices, imagination
                                          settings, ADR-052), limits and budgets left, authorised tools (model tools,
-                                         MCP tools, voice commands)
+                                         MCP tools, voice commands); owner and agent scope, only while a grant to act
+                                         is in force or the nervous settings cannot be read (NERVOUS SPEC 16.2,
+                                         nervous.observe): `can.act` (where actions are allowed, up to which risk,
+                                         the budgets and today's use, the levels that have acted and their counts,
+                                         skills, devices, the stop switch, the settings' problem), `doing.acting`
+                                         (action tasks queued or acting, when there are any) and
+                                         `can.limits.actions` (while a grant is in force and web access is off)
   decisions  What evidence supports that decision?  the executive's decision for the current epoch now (computed,
                                          not recorded) with its reason, the recorded decisions with their reasons and
                                          state_version, autonomy decisions, selective-broadcast decisions, the
@@ -779,6 +785,9 @@ def _build(db, path, now, scope, family, development=False) -> dict:
                 + ("; the owner's own research only" if agent else ""), now, now))
             doing["cycle"] = g("web_tasks, web_events, web_predictions (the background loop)",
                                lambda: _cycle(db, now))
+            acting = g("web_tasks (mode act)", lambda: _acting(db, now))
+            if acting is not None:         # NERVOUS SPEC 16.2: only while an action task is queued or acting
+                doing["acting"] = acting
     record["doing"] = doing
 
     def level():
@@ -819,6 +828,13 @@ def _build(db, path, now, scope, family, development=False) -> dict:
             "limits": limits, "tools": g("inference.tools, webcortex.mcp, voice.commands", lambda: _tools(now))}
         if web:
             record["can"]["capabilities"]["search"] = g("web settings", lambda: _search(db, now))
+        act = g(ACT_SOURCE, lambda: _act(db, now))
+        if act is not None:                # NERVOUS SPEC 16.2: only while a grant is in force or the row is damaged
+            record["can"]["act"] = act
+            if web:
+                needs = g("nervous_grants + web settings", lambda: _actions_limit(db, now))
+                if needs is not None:
+                    limits["actions"] = needs
         record["decisions"] = {
             "executive_now": g("instance.executive.decide", lambda: _executive_now(db, path, epoch, now)),
             "executive_recorded": g("decisions", lambda: _executive_recorded(db, now))}
@@ -902,6 +918,40 @@ def _learning(db, now) -> dict | None:
     from .learning import explain
     short = explain.short(db, now)
     return None if short is None else _f(short, "learning.explain.short (`nsf learning explain`)", now, now)
+
+
+ACT_SOURCE = ("nervous_grants, nervous_usage (today, UTC), nervous_routes (the levels that have acted, by environment "
+              "kind; what each level can do now: `nsf nervous probe`), the nervous settings (nervous.observe.act; "
+              "`nsf nervous status`)")
+
+
+def _act(db, now) -> dict | None:
+    """NERVOUS SPEC 16.2 `can.act`: where actions are allowed and how far, from the stored grants, usage and routing
+    statistics (nervous.observe, the one module of the nervous package this one reads). None while no grant is in
+    force and the nervous settings read well: the record is then the one built without the nervous package."""
+    from .nervous import observe
+    value = observe.act(db, now)
+    return None if value is None else _f(value, ACT_SOURCE, now, now)
+
+
+def _acting(db, now) -> dict | None:
+    """NERVOUS SPEC 16.2 `doing.acting`: the action tasks queued or acting; None when there is none."""
+    from .nervous import observe
+    n = observe.acting(db)
+    return _f(n, "web_tasks (mode act, queued or acting; nervous.observe.acting)", now, now) if n else None
+
+
+ACTIONS_NEED_WEB = "actions need the web switch on"
+
+
+def _actions_limit(db, now) -> dict | None:
+    """NERVOUS SPEC 16.2 and 21.12: while a grant is in force and web access is off, the one limit that says actions
+    need the web switch on (`nsf web config --enable`); None otherwise."""
+    from .nervous import observe
+    from .webcortex import state as wstate
+    if not observe.any_live(db, now) or wstate.get_config(db).enabled:
+        return None
+    return _f(ACTIONS_NEED_WEB, "nervous_grants (in force) + web settings (webcortex.state.get_config)", now, now)
 
 
 def _software(db, now, version) -> dict:
