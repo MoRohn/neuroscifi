@@ -116,7 +116,8 @@ demonstration yet. 6 was done by lane N17 (R2).
    `self.narratives = reflection.narratives(self.db, self.env.kind, self.verbs(), k=2)`, and the step prompt's
    content gains `"narratives": self.narratives` (untrusted data, as the worked examples are).
 3. Grounding agreement (`organs/grounding.py`): in `Loop.attempt`, after `op = self.s.providers[level].ground(...)`
-   when `op.level == "input"` and `op.args` holds `x` and `y` (a vision point):
+   when `op.level == "input"` and `op.args["located_by"] == "vision"` (a vision point; a phone's tap at a control
+   of its own structure also carries `x` and `y` and is not one):
    `op, word = grounding.confirm(op, structure_percept)`, `structure_percept` being the latest structure-level
    percept of the same environment. `disagreed` (op None) continues the routing loop as a refusal at that level;
    `vision_only` is proposed to act only when the operation's risk class is `observe` or `reversible`

@@ -940,8 +940,8 @@ class Loop:
                 if op is not None and op.kind == "locate":
                     self.guard()                # review 2 finding 7: no screenshot, no model call once it must stop
                     op = self.located(op, it, value)
-                if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
-                    op = self.agreed(op)
+                if op is not None and op.level == "input" and op.args.get("located_by") == "vision":
+                    op = self.agreed(op)        # only a vision point: a phone tap at its own structure carries x, y
                 if op is not None and op.kind == "remove_path" and op.args.get("permanent") is not True \
                         and intent.asks_permanence(self.objective):
                     op = replace(op, args=dict(op.args, permanent=True))     # N18: for good, as asked, or refused
