@@ -3,7 +3,7 @@ fixed, unpressured memory sample unless a test replaces it (tests/test_resources
 (~/.config/neuroscifi/search) must not either: NSF_SEARCH_KEY_DIR points at an empty location for every test but
 the live ones, so no test builds a keyed provider or spends a paid query unless it stores a key of its own. Pocket
 bridges started by tests put their `nsf pocket invite` control sockets under a per-session XDG_RUNTIME_DIR, never
-the owner's."""
+the owner's. Nor the owner's setup record and the individual it names: XDG_CONFIG_HOME points at an empty folder."""
 import http.server
 import os
 from pathlib import Path
@@ -105,6 +105,20 @@ def no_real_stack(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(start_cli, "_spawn_tick", no_spawn)
     monkeypatch.setattr(weights, "_open", no_network)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path_factory.getbasetemp() / "state-home"))
+
+
+@pytest.fixture(autouse=True)
+def no_owner_setup_record(request, monkeypatch, tmp_path_factory):
+    """The setup record (~/.config/neuroscifi/setup.json) names the owner's individual, which every `nsf` command
+    uses when neither --db nor $NSF_DB names one (store.default_db_path), and `nsf start` runs the commands in it.
+    Its place follows XDG_CONFIG_HOME (setup_cli.setup_record_path), so every test, and every process a test starts
+    with this environment, sees an empty folder of the test run instead; a test that writes a record sets its own.
+    A live test keeps the owner's search keys, which also follow XDG_CONFIG_HOME, through NSF_SEARCH_KEY_DIR.
+    tests/test_default_individual.py fails if the owner's record would be read."""
+    if "live" in request.keywords and not os.environ.get("NSF_SEARCH_KEY_DIR"):
+        from neuroscifi.webcortex.providers import keys
+        monkeypatch.setenv("NSF_SEARCH_KEY_DIR", str(keys.key_dir()))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.getbasetemp() / "no-setup-record"))
 
 
 @pytest.fixture(autouse=True)

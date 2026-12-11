@@ -254,12 +254,29 @@ def _row_limit(value):
 
 
 def default_db_path():
-    return Path(os.environ.get(DEFAULT_DB_ENV, DEFAULT_DB))
+    """The individual a command uses when --db names none: $NSF_DB, else the one `nsf setup` made (the database its
+    record names, when there is a record), else ./neuroscifi.sqlite in the current folder."""
+    if os.environ.get(DEFAULT_DB_ENV):
+        return Path(os.environ[DEFAULT_DB_ENV])
+    return setup_record_db() or Path(DEFAULT_DB)
+
+
+def setup_record_db() -> Path | None:
+    """The individual's database the setup record names (setup_cli.read_setup_record: a file of this account that
+    others cannot write), else None: no record, or one that is not used or names none."""
+    from ..setup_cli import RecordRefused, read_setup_record, setup_record_path
+    try:
+        record = read_setup_record(setup_record_path())
+    except (RecordRefused, OSError, ValueError):
+        return None
+    db = record.get("db") if isinstance(record, dict) and record.get("version") in (1, 2) else None
+    return Path(db).expanduser() if isinstance(db, str) and db else None
 
 
 def add_db_argument(parser):
     parser.add_argument("--db", type=Path, default=None,
-                        help=f"instance database (default ${DEFAULT_DB_ENV} or ./{DEFAULT_DB})")
+                        help=f"the individual's database (default ${DEFAULT_DB_ENV}, else the one nsf setup made, "
+                             f"else ./{DEFAULT_DB})")
 
 
 def resolve_db(args):
