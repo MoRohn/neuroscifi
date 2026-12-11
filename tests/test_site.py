@@ -219,7 +219,7 @@ def _visible_text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).replace("&nbsp;", " ")
 
 
-DOWNLOADS = {"NeuroSF-Installer-Linux.zip": "Install NeuroSF.sh", "NeuroSF-Installer-Mac.zip": "Install NeuroSF.command"}
+DOWNLOADS = {"NeuroSF-Installer-Linux.zip": "Install-NeuroSF.sh", "NeuroSF-Installer-Mac.zip": "Install-NeuroSF.command"}
 
 
 def test_site_build_serves_the_installer_and_prints_its_sha256_on_the_guided_page(built):
@@ -296,7 +296,7 @@ def test_mac_workflow_unzips_the_mac_download_as_archive_utility_does_and_runs_i
     workflow = (ROOT / ".github" / "workflows" / "mac-install.yml").read_text(encoding="utf-8")
     assert "scripts/site/build_site.py" in workflow and "shasum -a 256 -c NeuroSF-Installer-Mac.zip.sha256" in workflow
     assert 'ditto -x -k "$RUNNER_TEMP/site/NeuroSF-Installer-Mac.zip"' in workflow
-    assert 'installer="$RUNNER_TEMP/dl/Install NeuroSF.command"' in workflow and 'test -x "$installer"' in workflow
+    assert 'installer="$RUNNER_TEMP/dl/Install-NeuroSF.command"' in workflow and 'test -x "$installer"' in workflow
     assert '"$installer" --source "$PWD" --yes --no-start < /dev/null' in workflow    # its own #!/bin/sh, no `sh`
 
 

@@ -59,6 +59,7 @@
 .js[data-os="linux"] .for-linux, .js[data-os="mac"] .for-mac, .js[data-os="windows"] .for-windows { display: revert; }
 .js[data-os="windows"] .g-steps { display: none; }
 html:not(.js) .dl > div + div { margin-top: 24px; }
+html:not(.js) .os-switch { display: none; }   /* without script every download already shows */
 
 /* ---- the steps ---- */
 .g-steps, .g-adv { width: min(100%, var(--col)); margin: 0 auto; }

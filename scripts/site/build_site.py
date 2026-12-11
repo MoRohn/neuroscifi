@@ -13,7 +13,7 @@ drift apart:
 - the screenshots: the README's own pictures from docs/assets/screenshots (taken from the real console and Pocket);
 - the installer: scripts/install/install.sh, served at the site root as install.sh beside install.sh.sha256 (the
   terminal way), and as the two downloads the guided page (get/) offers: NeuroSF-Installer-Linux.zip holding
-  "Install NeuroSF.sh" and NeuroSF-Installer-Mac.zip holding "Install NeuroSF.command". Each is install.sh with one
+  "Install-NeuroSF.sh" and NeuroSF-Installer-Mac.zip holding "Install-NeuroSF.command". Each is install.sh with one
   line changed, FROM_DOWNLOAD=0 to FROM_DOWNLOAD=1 (opened with a double-click, it finds itself a terminal window).
   The zips are byte-reproducible (fixed date, stored, mode 0755 recorded for Unix so Archive Utility and GNOME's
   extractor keep the file runnable), each with a <zip>.sha256 beside it. The guided page gets every sha256 and the
@@ -57,8 +57,8 @@ BRAND_FILES = {
 SHOT_NAMES = ("hero", "console-research", "voice", "pocket-phone", "pocket-tablet", "setup-console",
               "console-sleep-report", "omnimind-chart")
 # The downloads: (zip, the file inside it). One line of install.sh differs in each.
-DOWNLOADS = {"LINUX": ("NeuroSF-Installer-Linux.zip", "Install NeuroSF.sh"),
-             "MAC": ("NeuroSF-Installer-Mac.zip", "Install NeuroSF.command")}
+DOWNLOADS = {"LINUX": ("NeuroSF-Installer-Linux.zip", "Install-NeuroSF.sh"),
+             "MAC": ("NeuroSF-Installer-Mac.zip", "Install-NeuroSF.command")}
 MARKER, MARKER_ON = b"\nFROM_DOWNLOAD=0\n", b"\nFROM_DOWNLOAD=1\n"
 IMPORT = re.compile(r"""^\s*(?:import|export)\s[^;]*?\sfrom\s+['"](\./[^'"]+)['"]""", re.M)
 
