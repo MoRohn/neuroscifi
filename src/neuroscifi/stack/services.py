@@ -1,11 +1,13 @@
-"""The four stack services, the optional on-demand vision model, and how to tell, start, stop and wait for them.
+"""The four stack services, the on-demand vision model, and how to tell, start, stop and wait for them.
 
   search  the search engine (SearXNG)              resources.idle's `searxng`
   model   the local model (vLLM)                   resources.idle's `vllm`
   memory  memory by meaning (embedding + reranker) resources.idle's `embed` and `rerank` (one container by default)
   voice   voice (speech recognition + synthesis)   resources.idle's `asr` and `tts`
   vision  the vision model (Holo-3.1-9B on vLLM)   resources.idle's `vision`: ON_DEMAND, not in NAMES (never in a
-                                                   setup record's stack); started by the call that needs it
+                                                   setup record's stack, never started by `nsf setup` or `nsf
+                                                   start`); `nsf setup` installs and configures it (its record's
+                                                   "on_demand"); started by the call that needs it
 
 The commands are resources.idle's table (`_build_services`): its start, stop and wait commands, containers and units,
 and its memory need per service. This module adds what a first install needs: whether the service can run here
@@ -75,9 +77,10 @@ STACK = {
     "vision": Stack("vision", "the vision model", "a step on a screen with nothing to read but its picture can find "
                     "a control by its look", ("vision",), True),
 }
-# Optional, on-demand services: named only when asked for (`nsf services fetch vision`, `nsf services status
-# vision`), never part of a setup record's stack, `nsf setup` or `nsf start`; resources.idle starts one when a call
-# needs it and stops it once idle.
+# On-demand services: never part of a setup record's stack and never started by `nsf setup` or `nsf start`;
+# resources.idle starts one when a call needs it and stops it once idle. `nsf setup` installs and configures them as
+# part of the standard install (setup_cli._vision; the record's "on_demand", which `nsf services` lists), and they can
+# be named (`nsf services fetch vision`, `nsf services status vision`).
 ON_DEMAND = ("vision",)
 NAMES = tuple(name for name in STACK if name not in ON_DEMAND)
 
@@ -163,8 +166,8 @@ class Host:
         """The one command that fetches what `name` lacks without a question: `nsf setup --yes` where setup has run
         (its record keeps the parts the owner left out), else `nsf services fetch NAME --yes` (a system install
         has no setup record)."""
-        if name in ON_DEMAND:       # setup never fetches an on-demand service: only the owner's own fetch does
-            return f"nsf services fetch {name} --yes"
+        if name in ON_DEMAND:       # fetches it whether or not the setup record left it out (`nsf setup --yes`
+            return f"nsf services fetch {name} --yes"     # fetches it only where it is included)
         return SETUP_FIX if self.has_record else f"nsf services fetch {name} --yes"
 
     def models_root(self) -> Path:
@@ -574,6 +577,40 @@ def preflight(name, host=None, *, db=None, running=None, reserved=0, run=None) -
     return {"ok": True, "code": "ok", "detail": f"{STACK[name].label} can run here", "fix": None, "checks": checks}
 
 
+def on_demand_preflight(name, host=None, *, db=None) -> dict:
+    """Can the on-demand service `name` run on your machine at all, whenever a step asks for it? Nothing is started
+    now, so the memory it takes while it runs is weighed against the machine's whole memory (what is free when it
+    starts is resources.idle's check then, which refuses with the reason). {"ok", "code", "detail", "fix", "checks"};
+    code: ok | no_docker | docker_denied | docker_down | no_gpu | low_memory."""
+    host = host or Host()
+    label = STACK[name].label
+    checks = []
+    docker = host.docker()
+    checks.append({"check": "docker", "ok": docker["code"] == "ok", "detail": docker["detail"]})
+    if docker["code"] != "ok":
+        return _verdict(name, host, docker["code"], docker["detail"], checks)
+    if STACK[name].gpu:
+        gpu = host.gpu()
+        checks.append({"check": "gpu", "ok": gpu["ok"], "detail": gpu["detail"], "how": gpu["how"]})
+        if not gpu["ok"]:
+            return _verdict(name, host, "no_gpu", gpu["detail"], checks)
+    need = _need_memory(name, host, db, set())
+    total = None
+    try:
+        total = (host.read_memory() or {}).get("total_bytes")
+    except Exception:                 # a measurement must never stop the report
+        pass
+    if need and total:
+        floor = monitor.thresholds(total)["critical_below_bytes"]
+        ok = total - floor >= need
+        detail = (f"your machine has {_gb(total)} of memory; {label} needs about {_gb(need)} while it runs, and "
+                  f"{_gb(floor)} must stay free")
+        checks.append({"check": "memory", "ok": ok, "detail": detail, "need_bytes": need, "total_bytes": total})
+        if not ok:
+            return _verdict(name, host, "low_memory", f"not enough memory: {detail}", checks)
+    return {"ok": True, "code": "ok", "detail": f"{label} can run here", "fix": None, "checks": checks}
+
+
 def _verdict(name, host, code, detail, checks) -> dict:
     if code == "docker_denied":
         fix = "sudo usermod -aG docker $USER   (then log out and in again)"
@@ -977,14 +1014,17 @@ def lacking(name, host=None) -> dict:
             else [], "docker": None if ok or not images(name, host) else docker}
 
 
-def fetch(name, host=None, *, progress=None) -> dict:
+def fetch(name, host=None, *, progress=None, images=True) -> dict:
     """`nsf services fetch`: download the missing weights and get the missing images of `name`, and nothing else
     (no start, no individual). The caller has the owner's yes. The weights are downloaded whether or not the service
     can run here yet (no NVIDIA GPU, no Docker); an image needs Docker, so without it the image needs attention once
-    the weights are here. The free disk is checked per disk the downloads land on."""
+    the weights are here. The free disk is checked per disk the downloads land on. `images` False: the weights only
+    (`nsf setup`'s vision step: its image is the local model's, never pulled for it alone)."""
     host = host or Host()
     label = STACK[name].label
     found = lacking(name, host)
+    if not images:
+        found = {**found, "images": [], "docker": None}
     if found["unsure"]:
         return _result(name, "needs attention", f"nothing was fetched for {label}: {found['unsure']}", None)
     docker = found["docker"]
@@ -993,11 +1033,14 @@ def fetch(name, host=None, *, progress=None) -> dict:
         verdict = _verdict(name, host, docker["code"], docker["detail"], [])
         no_docker = _result(name, "needs attention", f"the container image of {label} needs Docker: "
                             f"{docker['detail']}", verdict["fix"], reason=docker["code"])
+    everything = f"{label} has everything it needs on this computer" if images else \
+        f"the files of {label} are on this computer"
     if not found["weights"] and not found["images"]:
         if no_docker is not None:
             return {**no_docker, "detail": f"nothing was fetched for {label}: {docker['detail']}", "fetched_bytes": 0}
-        return _result(name, "already done", f"{label} has everything it needs on this computer", fetched_bytes=0)
-    for entry in _by_device(_disk_need(name, host, images=docker is None)).values():
+        return _result(name, "already done", everything, fetched_bytes=0)
+    pulls = images and docker is None
+    for entry in _by_device(_disk_need(name, host, images=pulls)).values():
         try:
             free = host.disk(entry["path"])
         except OSError:
@@ -1005,7 +1048,7 @@ def fetch(name, host=None, *, progress=None) -> dict:
         if free - entry["bytes"] < DISK_MARGIN:
             return _result(name, "needs attention", f"not enough free disk for {label}: {' and '.join(entry['what'])}"
                            f" need about {_gb(entry['bytes'])}; {_gb(free)} is free", None, reason="low_disk")
-    got = _fetch(name, host, progress, images=docker is None)
+    got = _fetch(name, host, progress, images=pulls)
     if got is not None and got.get("status"):
         return {**got, "fix": f"nsf services fetch {name}"}
     fetched = (got or {}).get("fetched_bytes", 0)
@@ -1013,8 +1056,8 @@ def fetch(name, host=None, *, progress=None) -> dict:
         return {**no_docker, "detail": f"the weights of {label} are on this computer"
                 + (f" (downloaded {_gb(fetched)})" if fetched else "") + f"; {no_docker['detail']}",
                 "fetched_bytes": fetched}
-    return _result(name, "done", f"{label} has everything it needs on this computer"
-                   + (f" (downloaded {_gb(fetched)})" if fetched else ""), fetched_bytes=fetched)
+    return _result(name, "done", everything + (f" (downloaded {_gb(fetched)})" if fetched else ""),
+                   fetched_bytes=fetched)
 
 
 def unverified(name, host=None) -> int:

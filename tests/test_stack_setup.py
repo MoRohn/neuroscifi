@@ -58,12 +58,13 @@ def home(tmp_path, monkeypatch):
 class Computer:
     """The computer setup sees: a fake docker, the weights folder and the Host `setup_cli.stack_host` returns."""
 
-    def __init__(self, tmp_path, containers, *, weights_of=("model", "memory", "voice"), images=None, docker=True,
-                 after_start="healthy"):
+    def __init__(self, tmp_path, containers, *, weights_of=("model", "memory", "voice", "vision"), images=None,
+                 docker=True, after_start="healthy"):
         self.models = tmp_path / "models"
         install(self.models, *weights_of)
         self.fake = FakeDocker(containers, images=self.all_images(tmp_path) if images is None else images,
                                after_start=after_start)
+        self.fake.key_dir = tmp_path / "home" / ".config" / "neuroscifi" / "inference"     # vision.env's folder
         self.docker = docker
         self.tmp_path = tmp_path
         self.verified, self.damaged = [], {}
@@ -150,12 +151,14 @@ def test_everything_already_running_is_already_done_and_nothing_is_restarted(cap
     assert {name: statuses(report)[name] for name in services.NAMES} == {
         "search": "done", "model": "already done", "memory": "already done", "voice": "already done"}
     assert [s["step"] for s in report["steps"]] == ["individual", "web", "pocket_tls", "ca_export", "search", "model",
-                                                    "memory", "voice", "brave", "push", "autonomy", "files"]
+                                                    "memory", "voice", "vision", "brave", "push", "autonomy", "files"]
+    assert statuses(report)["vision"] == "done" and "it starts when a step needs it" in step(report, "vision")["detail"]
     assert statuses(report)["files"] == "done"
     assert not pc.fake.changed_anything(), pc.fake.calls
     assert configured == ["model", "memory"]
     saved = record(home)
     assert saved["version"] == 2 and saved["profile"] == "full" and saved["stack"] == list(services.NAMES)
+    assert saved["on_demand"] == ["vision"] and report["on_demand"] == ["vision"]
     assert [s["name"] for s in saved["services"]] == ["research", "console", "pocket"]
     assert saved["db"] == str(home / "ind.sqlite")
 
@@ -258,7 +261,7 @@ def test_missing_weights_without_a_yes_need_attention_and_nothing_is_fetched(cap
 
 def test_with_yes_the_weights_are_downloaded_and_the_service_started(capsys, home, computer, configured, monkeypatch):
     pc = computer({k: v for k, v in everything_running().items() if k != "neuroscifi-vllm"},
-                  weights_of=("memory", "voice"))
+                  weights_of=("memory", "voice", "vision"))
     fetched = []
 
     def download(folder, root=None, *, progress=None, opener=None, base=None):
@@ -303,8 +306,11 @@ def test_without_docker_four_parts_need_attention_and_the_core_is_usable(capsys,
     summary = text.split("These parts need attention:")[1].split("Next:")[0]
     assert "NeuroSciFi is set up, and you can start it now." in text
     # one reason of this computer stops all four: one fix, and the core install as the alternative
+    assert re.search(r"^ +\d+\. vision +needs attention +the vision model cannot run here: Docker is not installed",
+                     text, re.M), text
     assert summary.splitlines()[1:] == [
-        "  The search engine, the local model, memory by meaning and voice: Docker is not installed on this computer.",
+        "  The search engine, the local model, memory by meaning, voice and the vision model: Docker is not installed "
+        "on this computer.",
         "            Install Docker, then run: nsf setup",
         "            Or set NeuroSciFi up without them: nsf setup --core"]
     assert "--without" not in summary
@@ -401,7 +407,7 @@ class Wizard:
 
 def test_the_wizard_shows_the_plan_and_no_changes_nothing(capsys, home, computer, monkeypatch):
     pc = computer({k: v for k, v in everything_running().items() if k != "neuroscifi-vllm"},
-                  weights_of=("memory", "voice"))
+                  weights_of=("memory", "voice", "vision"))
     wizard = Wizard(monkeypatch, "", "n")
     assert cli.main(["setup"]) == 0
     out = capsys.readouterr().out
@@ -418,7 +424,7 @@ def test_the_wizard_shows_the_plan_and_no_changes_nothing(capsys, home, computer
 
 def test_the_wizards_yes_allows_the_download_and_enter_skips_brave(capsys, home, computer, configured, monkeypatch):
     pc = computer({k: v for k, v in everything_running().items() if k != "neuroscifi-vllm"},
-                  weights_of=("memory", "voice"))
+                  weights_of=("memory", "voice", "vision"))
     monkeypatch.setattr(weights, "download", lambda folder, root=None, **kw: install(pc.models, "model")
                         or {"fetched_bytes": 1, "folder": folder, "files": []})
     wizard = Wizard(monkeypatch, "", "", "")       # Enter for the usual place, Enter for yes, Enter skips the folder
@@ -426,9 +432,9 @@ def test_the_wizards_yes_allows_the_download_and_enter_skips_brave(capsys, home,
     out = capsys.readouterr().out
     assert wizard.prompts[2].startswith("Paste it and press Enter (it is not shown), or just press Enter to skip")
     assert wizard.prompts[3] == "Type a folder to allow, or just press Enter to skip: "
-    assert re.search(r"^ +13\. actions +skipped", out, re.M)
+    assert re.search(r"^ +14\. actions +skipped", out, re.M)
     assert (home / "data" / "neuroscifi" / "individual.sqlite").is_file()
-    assert re.search(r"^ +6\. model +done", out, re.M) and re.search(r"^ +9\. brave +skipped", out, re.M)
+    assert re.search(r"^ +6\. model +done", out, re.M) and re.search(r"^ +10\. brave +skipped", out, re.M)
     assert keys.key_state("brave")["key"] == "missing" and pc.fake.commands("vllm/run.sh", "start")
 
 
@@ -439,7 +445,7 @@ def test_a_key_pasted_into_the_wizard_is_stored_and_never_shown(capsys, home, co
     out = capsys.readouterr().out
     assert len(wizard.prompts) == 3 and wizard.prompts[0] == "Continue? [Y/n] "
     assert keys.read_key("brave") == FAKE_KEY and FAKE_KEY not in out
-    assert re.search(r"^ +9\. brave +done", out, re.M)
+    assert re.search(r"^ +10\. brave +done", out, re.M)
     Wizard(monkeypatch, "y", "")                                      # a key is stored: no question
     assert cli.main(["setup"]) == 0                                   # the record names the individual
     assert "Paste it" not in capsys.readouterr().out

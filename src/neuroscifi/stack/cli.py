@@ -16,9 +16,11 @@
                                             --out writes the JSON report to a new file
 
 NAME is search, model, memory or voice; none means every service of the setup record's stack (all four without a
-record; none for a core install or a record of an earlier version). NAME may also be vision, the optional vision
-model, which is never part of the stack: named only (`nsf services fetch vision` downloads it after your yes); a
-vision step starts it and the idle pass stops it (resources/idle.py); probe has no rows for it. The individual's
+record; none for a core install or a record of an earlier version). NAME may also be vision, the vision model: `nsf
+setup` installs it as part of the standard install, but it is never part of the stack and never started by `nsf
+start` or by `nsf services start` without its name: a step that needs it starts it and the idle pass stops it once
+idle (resources/idle.py). When the setup record includes it, status, stop, fetch and verify with no NAME take it too
+(its usual state is "stopped; it starts when a step needs it"); probe has no rows for it. The individual's
 database (--db, else the setup record's, else $NSF_DB) is needed only to start the search engine and to tell a service
 the idle policy unloaded. NAME may also be phone, the practice phone (a virtual phone on your machine for phone
 tasks), which is never part of the stack, `nsf start` or setup: named only, and only with status, start and stop;
@@ -41,14 +43,17 @@ OLD_RECORD = ("this setup is from an earlier version, without the search engine,
 
 
 def read_record(path) -> dict:
-    """{"stack", "db", "record", "version", "profile", "without", "problem"?}: what a setup record chose. Version 2:
-    its profile, its stack and the parts the owner left out ("without"). Version 1 (written before the stack services
-    were part of setup) is a core install that chose nothing ("without" None), as `nsf start` reads it. No record, or
-    one that cannot be read or is not used (setup_cli.read_setup_record: `nsf start`'s own check, a file of this
-    account others cannot write): all four services, nothing chosen, and "problem" says why in one line."""
+    """{"stack", "on_demand", "db", "record", "version", "profile", "without", "problem"?}: what a setup record
+    chose. Version 2: its profile, its stack, the on-demand services it installed ("on_demand": the vision model,
+    listed but never started by `nsf start`) and the parts the owner left out ("without"). Version 1 (written before
+    the stack services were part of setup) is a core install that chose nothing ("without" None), as `nsf start`
+    reads it. No record, or one that cannot be read or is not used (setup_cli.read_setup_record: `nsf start`'s own
+    check, a file of this account others cannot write): all four services, no on-demand one, nothing chosen, and
+    "problem" says why in one line."""
     from ..setup_cli import RecordRefused, read_setup_record
-    from .services import NAMES
-    out = {"stack": list(NAMES), "db": None, "record": None, "version": None, "profile": None, "without": None}
+    from .services import NAMES, ON_DEMAND
+    out = {"stack": list(NAMES), "on_demand": [], "db": None, "record": None, "version": None, "profile": None,
+           "without": None}
     try:
         data = read_setup_record(path)
     except FileNotFoundError:
@@ -68,6 +73,9 @@ def read_record(path) -> dict:
     stack = data.get("stack")
     if isinstance(stack, list):
         out["stack"] = [name for name in NAMES if name in stack]
+    on_demand = data.get("on_demand")
+    if isinstance(on_demand, list):
+        out["on_demand"] = [name for name in ON_DEMAND if name in on_demand]
     out["profile"] = "core" if data.get("profile") == "core" else "full"
     without = data.get("without")
     out["without"] = [str(name) for name in without if isinstance(name, str)] if isinstance(without, list) else []
@@ -242,7 +250,10 @@ def _main(a):
         print("nsf services: probe takes no --yes, --timeout or --db", file=sys.stderr)
         return 2
     found = read_record(a.record or setup_record_path())
-    names = a.names or found["stack"]
+    # the on-demand services the record installed (the vision model) are listed, stopped, fetched and checked with
+    # the stack, but never started or waited for without their name: a step starts one when it needs it
+    names = a.names or found["stack"] + (found["on_demand"] if a.action in ("status", "stop", "fetch", "verify")
+                                         else [])
     if not names and not probing:
         print(f"nsf services: {OLD_RECORD}" if found["version"] == 1 else "nsf services: this is a core install, "
               "without the stack services (nsf setup --full adds them; nsf services status NAME shows one)",
@@ -300,9 +311,11 @@ def register(sub):
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action", nargs="?", default="status", choices=ACTIONS, help="status (default), start, stop, "
                                                                                "restart, wait, fetch, verify or probe")
-    p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack), "
-                                                            "or vision (the optional vision model, named only), or "
-                                                            "phone (the practice phone: status, start, stop)")
+    p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack, and "
+                                                            "for status, stop, fetch and verify the vision model when "
+                                                            "setup installed it), or vision (the vision model: a step "
+                                                            "that needs it starts it), or phone (the practice phone: "
+                                                            "status, start, stop)")
     p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB)")
     p.add_argument("--record", type=Path, help="the setup record (default ~/.config/neuroscifi/setup.json)")
     p.add_argument("--timeout", type=float, metavar="S", help="start, restart, wait: seconds to wait for each "
