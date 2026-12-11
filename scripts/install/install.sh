@@ -44,6 +44,8 @@ Usage: sh install.sh [options]        (or: curl -fsSL https://morohn.github.io/n
   --json             with --check: print one JSON object instead of the text
   --core             the core install: NeuroSciFi without the search engine, the local model, memory by meaning and
                      voice (passed to nsf setup --core)
+  --standard         the standard install even where it is not recommended (passed to nsf setup as --full); Prepare
+                     still lists every reason it is not recommended, and the go-ahead says so
   --without NAME     leave one part out: search, model, memory, voice, autonomy or files (repeatable; passed to
                      nsf setup)
   --yes              go ahead without asking, nsf setup's downloads included (nsf setup --yes)
@@ -56,8 +58,9 @@ Usage: sh install.sh [options]        (or: curl -fsSL https://morohn.github.io/n
   -h, --help         this text
 
 Run from inside a NeuroSciFi folder (sh scripts/install/install.sh), it uses that folder as it is.
-Without --core the install is the one recommended for this computer: the standard install where it can run the
-services, else the core install, with the reason.
+Without --core or --standard the install is the one recommended for this computer: the standard install on an
+NVIDIA DGX Spark that can run its services (the only machine it is run and measured on), else the core install, with
+the reason.
 
 Exit codes: 0 ready; 3 installed and set up, but a part needs attention; 2 an error (the message names the stage, the
 reason, the fix and the log); 4 this computer cannot run NeuroSciFi yet (nothing was changed); 130 interrupted
@@ -361,6 +364,7 @@ parse_args() {
             --check) CHECK=1 ;;
             --json) JSON=1 ;;
             --core) CORE=1 ;;
+            --standard) WANT_STANDARD=1 ;;
             --yes|-y) YES=1 ;;
             --no-start) NO_START=1 ;;
             --dry-run) DRY_RUN=1 ;;
@@ -614,13 +618,15 @@ recommend() {
             "$STD_DISK_GB GB free at $(short "$STD_DISK_AT"): the standard install needs about $STANDARD_DISK_GB GB free (a 94 GB download and room to work)"
         STANDARD=0
     fi
+    # the standard install is recommended only where it is run and measured: on the DGX Spark. Elsewhere it can be
+    # asked for (--standard); nothing here checks a discrete GPU's own memory, which the local model alone needs ~44 GiB of
+    if [ "$MACHINE" = linux-nvidia ]; then
+        lines_add REASONS "the standard install is run and measured only on the NVIDIA DGX Spark; to try it here: --standard"
+        STANDARD=0
+    fi
     if [ "$STANDARD" = 1 ]; then
         RECOMMEND=standard
-        if [ "$DGX" = 1 ]; then
-            lines_add REASONS "the reference machine: every service is run and measured on it"
-        else
-            lines_add REASONS "not a reference machine: setup checks each service and says if one cannot run"
-        fi
+        lines_add REASONS "the reference machine: every service is run and measured on it"
         if [ "$NET_HF" = 0 ]; then
             lines_add REASONS "huggingface.co does not answer: the model downloads need it"
             lines_add FIXES "check that this computer can reach huggingface.co (a proxy needs HTTPS_PROXY set)"
@@ -778,6 +784,9 @@ ask_go_ahead() {    # the plan, then one question (or --yes); no terminal and no
     out "    - set up its Python 3.12 environment in $(short "$APP/.venv") and its packages (about 150 MB)"
     out "    - make the nsf command available in $(short "$BIN_DIR")"
     out "    - then run nsf setup, which shows its own plan and asks before it downloads anything"
+    if [ "$WANT_STANDARD" = 1 ] && [ "$RECOMMEND" != standard ]; then
+        out "      (with --full: the standard install you asked for, which is not recommended on this computer)"
+    fi
     [ "$DRY_RUN" = 1 ] && return 0
     if [ "$YES" = 1 ]; then
         out "  Going ahead (--yes)."
@@ -1110,8 +1119,9 @@ link_nsf() {
 
 run_setup() {
     set -- setup
-    # after an earlier setup, no profile is passed unless --core was typed: setup keeps the install it recorded
+    # after an earlier setup, no profile is passed unless --core or --standard was typed: setup keeps what it recorded
     if [ "$CORE" = 1 ] || { [ "$KEEP_RECORD" != 1 ] && [ "$PROFILE" = core ]; }; then set -- "$@" --core; fi
+    [ "$WANT_STANDARD" = 1 ] && set -- "$@" --full
     for RS_NAME in $WITHOUT; do set -- "$@" --without "$RS_NAME"; done
     [ "$YES" = 1 ] && set -- "$@" --yes
     # one question fewer: the individual's usual place, when nothing names one yet
@@ -1198,10 +1208,14 @@ main() {
     shift
     NL='
 '
-    CHECK=0 JSON=0 CORE=0 YES=0 NO_START=0 DRY_RUN=0 QUIET=0 ATTENTION=0 KEEP_RECORD=0 INDEX_DOWN_OK=0
+    CHECK=0 JSON=0 CORE=0 WANT_STANDARD=0 YES=0 NO_START=0 DRY_RUN=0 QUIET=0 ATTENTION=0 KEEP_RECORD=0 INDEX_DOWN_OK=0
     DIR_ARG='' SOURCE='' REPO=$DEFAULT_REPO REF=main WITHOUT='' STAGE=Prepare STAGE_STARTED='' LOG_OPEN='' LOG_TRIED=''
     TMP='' PARTIAL='' UV='' UV_VERSION='' APP_VERSION='' PY_VERSION='' DONE='' NSF='' NSF_SAY=nsf
     parse_args "$@" || exit 2
+    if [ "$CORE" = 1 ] && [ "$WANT_STANDARD" = 1 ]; then
+        printf 'install.sh: --core and --standard ask for two different installs: choose one\n' >&2
+        exit 2
+    fi
     REPO_SAFE=$(safe_url "$REPO")
     ARGS_SHOWN=$(shown "$@")
     ARGS_LOGGED=$(shown_safe "$@")
@@ -1274,6 +1288,7 @@ main() {
     # is passed); else the recommended one
     KEEP_RECORD=0
     if [ "$CORE" = 1 ]; then PROFILE=core
+    elif [ "$WANT_STANDARD" = 1 ]; then PROFILE=standard
     elif [ -n "$RECORD_PROFILE" ]; then
         KEEP_RECORD=1
         if [ "$RECORD_PROFILE" = core ]; then PROFILE=core; else PROFILE=standard; fi
@@ -1303,6 +1318,7 @@ EOF
         out ""
         CK_FLAGS=
         [ "$CORE" = 1 ] && CK_FLAGS=" --core"
+        [ "$WANT_STANDARD" = 1 ] && CK_FLAGS=" --standard"
         for CK_NAME in $WITHOUT; do CK_FLAGS="$CK_FLAGS --without $CK_NAME"; done
         out "  This was a check only: nothing was changed. To install:"
         out "    $PAGE_COMMAND${CK_FLAGS:+ -s --$CK_FLAGS}"
@@ -1320,6 +1336,10 @@ EOF
     fi
     stage Install
     if [ "$CORE" = 1 ]; then row "Installing" "the core install (you chose --core)"
+    elif [ "$WANT_STANDARD" = 1 ] && [ "$RECOMMEND" = standard ]; then row "Installing" "the standard install (you chose --standard)"
+    elif [ "$WANT_STANDARD" = 1 ]; then
+        row "Installing" "the standard install, as you chose with --standard, although it is not recommended here:"
+        more "the reasons are under Recommended above"
     elif [ "$KEEP_RECORD" = 1 ] && [ "$PROFILE" = core ]; then row "Installing" "the core install you set up before"
     elif [ "$KEEP_RECORD" = 1 ]; then row "Installing" "the standard install you set up before"
     elif [ "$PROFILE" = core ]; then row "Installing" "the core install (recommended)"

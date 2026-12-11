@@ -122,7 +122,7 @@ case $1 in
   setup) if [ "$FAKE_SETUP_RECORD" != 0 ]; then
            profile=core
            [ "$FAKE_SETUP_RECORD" = full ] && profile=full
-           case " $* " in *" --core "*) profile=core ;; esac
+           case " $* " in *" --core "*) profile=core ;; *" --full "*) profile=full ;; esac
            mkdir -p "$HOME/.config/neuroscifi"
            printf '{\\n  "db": "%s",\\n  "profile": "%s",\\n  "version": 2\\n}\\n' \\
              "$HOME/.local/share/neuroscifi/individual.sqlite" "$profile" > "$HOME/.config/neuroscifi/setup.json"
@@ -258,6 +258,13 @@ def nvidia(m, name="NVIDIA RTX 6000 Ada Generation"):
     m.env["FAKE_GPU"] = name
 
 
+def spark(m):
+    """the reference machine: a DGX Spark's GB10 on aarch64 (the reasons for a core install are tested on it, where
+    nothing else stands in the standard install's way)"""
+    nvidia(m, "NVIDIA GB10")
+    m.env["FAKE_ARCH"] = "aarch64"
+
+
 def tree(root: Path) -> dict:
     return {str(p.relative_to(root)): p.stat().st_mode for p in sorted(root.rglob("*"))}
 
@@ -285,14 +292,59 @@ def test_dgx_release_alone_names_the_spark(machine):
     assert machine.check()[1]["machine"] == "dgx-spark"
 
 
-def test_linux_with_nvidia_docker_and_64_gib_gets_the_standard_install_but_not_as_a_reference(machine):
-    nvidia(machine)
+def test_a_spark_with_64_gib_still_gets_the_standard_install(machine):
+    spark(machine)
     machine.env.update(FAKE_DOCKER="usable")
     machine.memory(62.6)                 # what a computer sold with 64 GiB shows
+    assert machine.check()[1]["recommend"] == "standard"
+
+
+NOT_MEASURED = "the standard install is run and measured only on the NVIDIA DGX Spark; to try it here: --standard"
+
+
+def test_another_linux_computer_with_nvidia_gets_the_core_install_and_the_way_to_try_the_standard(machine):
+    nvidia(machine)
+    machine.env.update(FAKE_DOCKER="usable")
+    machine.memory(128)
     code, report = machine.check()
-    assert code == 0 and report["machine"] == "linux-nvidia" and report["recommend"] == "standard"
-    assert report["reasons"] == ["not a reference machine: setup checks each service and says if one cannot run"]
+    assert code == 0 and report["machine"] == "linux-nvidia" and report["recommend"] == "core"
+    assert report["reasons"] == [NOT_MEASURED] and report["fixes"] == []
     assert report["docker"] == "usable" and report["gpu"]["name"] == "NVIDIA RTX 6000 Ada Generation"
+    code, text = machine.run("--check")
+    assert code == 0 and "the core install: NeuroSciFi without its four services, because" in text
+    assert f"- {NOT_MEASURED}" in text and text.rstrip().endswith("install.sh | sh")
+    code, text = machine.run("--check", "--standard")
+    assert code == 0 and text.rstrip().endswith("| sh -s -- --standard")
+
+
+def test_standard_asks_for_the_standard_install_where_it_is_not_recommended_and_says_why(machine):
+    nvidia(machine)
+    machine.env.update(FAKE_DOCKER="not-running")
+    machine.memory(128)
+    code, text = machine.install("--standard")
+    assert code == 0, text
+    assert setup_call(machine).startswith("nsf setup --full --yes")
+    assert "Recommended     the core install: NeuroSciFi without its four services, because" in text
+    assert f"- {NOT_MEASURED}" in text and "- Docker is installed, but it is not running" in text
+    assert "Installing      the standard install, as you chose with --standard, although it is not recommended " \
+           "here:" in text and "the reasons are under Recommended above" in text
+    assert "(with --full: the standard install you asked for, which is not recommended on this computer)" in text
+
+
+def test_standard_on_the_spark_is_the_recommended_install_said_as_chosen(machine):
+    standard_machine(machine)
+    code, text = machine.install("--standard")
+    assert code == 0, text
+    assert "Installing      the standard install (you chose --standard)" in text
+    assert setup_call(machine).startswith("nsf setup --full --yes")
+
+
+def test_core_and_standard_together_are_refused_and_nothing_changes(machine):
+    standard_machine(machine)
+    for args in (("--core", "--standard"), ("--standard", "--core"), ("--check", "--standard", "--core")):
+        code, text = machine.install(*args)
+        assert code == 2 and "--core and --standard ask for two different installs: choose one" in text
+    assert not machine.app.exists() and not machine.state.exists()
 
 
 def test_linux_without_a_gpu_gets_the_core_install_with_the_reason(machine):
@@ -306,7 +358,7 @@ def test_linux_without_a_gpu_gets_the_core_install_with_the_reason(machine):
 
 
 def test_docker_closed_to_the_account_gives_the_core_install_and_the_usermod_fix(machine):
-    nvidia(machine)
+    spark(machine)
     machine.env.update(FAKE_DOCKER="no-permission")
     machine.memory(128)
     code, report = machine.check()
@@ -319,7 +371,7 @@ def test_docker_closed_to_the_account_gives_the_core_install_and_the_usermod_fix
 
 
 def test_docker_without_the_gpu_device_gives_the_core_install_and_the_cdi_fix(machine):
-    nvidia(machine)
+    spark(machine)
     machine.env.update(FAKE_DOCKER="usable", FAKE_CDI="0")
     machine.memory(128)
     report = machine.check()[1]
@@ -328,7 +380,7 @@ def test_docker_without_the_gpu_device_gives_the_core_install_and_the_cdi_fix(ma
 
 
 def test_low_memory_gives_the_core_install_with_the_number(machine):
-    nvidia(machine)
+    spark(machine)
     machine.env.update(FAKE_DOCKER="usable")
     machine.memory(32)
     report = machine.check()[1]
@@ -344,7 +396,7 @@ def test_low_disk_is_refused_with_the_number_and_nothing_is_installed(machine):
     assert "the core install needs about 3 GB" in text and "Fix" in text and "install.log" in text
     assert not machine.app.exists() and not (machine.state / "install.json").exists()
     machine.env["FAKE_DISK_KB"] = str(60 * 10 ** 9 // 1024)
-    nvidia(machine)
+    spark(machine)
     machine.env.update(FAKE_DOCKER="usable")
     machine.memory(128)
     report = machine.check()[1]
@@ -393,7 +445,7 @@ def test_no_network_stops_in_prepare_with_an_actionable_message(machine):
 
 
 def test_huggingface_unreachable_is_said_for_the_standard_install(machine):
-    nvidia(machine)
+    spark(machine)
     machine.env.update(FAKE_DOCKER="usable", FAKE_NET="nohf")
     machine.memory(128)
     code, report = machine.check()
@@ -622,7 +674,7 @@ def test_bad_options_are_refused_and_help_lists_them(machine):
     assert machine.run("--dir")[0] == 2
     code, text = machine.run("--help")
     assert code == 0
-    for option in ("--check", "--json", "--core", "--without NAME", "--yes", "--dir DIR", "--source DIR", "--ref REF",
+    for option in ("--check", "--json", "--core", "--standard", "--without NAME", "--yes", "--dir DIR", "--source DIR", "--ref REF",
                    "--no-start", "--dry-run", "130 interrupted"):
         assert option in text
 
@@ -639,7 +691,7 @@ def test_the_page_command_is_the_contract(machine):
 # ---- after the reviews: re-runs, a clone of yours, the log, downloads, the machine's facts ------------------------
 
 def standard_machine(m):
-    nvidia(m)
+    spark(m)
     m.env.update(FAKE_DOCKER="usable")
     m.memory(128)
 
