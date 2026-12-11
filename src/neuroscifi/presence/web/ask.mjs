@@ -796,14 +796,18 @@ export function mountAsk(root, options = {}) {
   // scroll padding holds the dock, the header and that bar. A region taller than half the screen is left as it is.
   // It never moves the page under a person who put it there (fix round 2, M3): it acts only for a control that shows the
   // keyboard's focus (:focus-visible), only while the page stands where it stood when that control took the focus (a
-  // scroll this rule made does not count), and only where the control is really covered: at a point of the control's
+  // scroll this rule made does not count) or has moved without the person's hand (no wheel, touch, scroll key or pointer
+  // since: the browser's scroll anchoring as a row is inserted above, E2), and only where the control is really covered: at a point of the control's
   // box inside the dock's, the header's or the bar's, what lies on top (elementFromPoint) is neither the control, nor a
   // part of it, nor something that holds it (the entity's open panel over the dock, a dialog, a sheet).
   let keeping = 0, held = null;
   const scroller = () => doc.scrollingElement || html;
   const spot = () => [scroller()?.scrollTop, scroller()?.scrollLeft];
-  const hold = (e, fresh = false) => { held = { e, at: spot(), fresh }; };
+  const hold = (e, fresh = false) => { held = { e, at: spot(), fresh, person: false }; };
+  const SCROLL_KEY = /^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End| )$/;   // the keys that scroll a page
+  const personMoves = (ev) => { if (held && (ev.type !== 'keydown' || SCROLL_KEY.test(ev.key ?? ''))) held.person = true; };
   if (typeof doc.addEventListener === 'function') {
+    for (const type of ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']) on(doc, type, personMoves);
     on(doc, 'focusin', (ev) => {
       hold(ev.target, true);
       // a browser brings a control reached by Tab into view after its focus event: where the page then stands is kept;
@@ -825,7 +829,8 @@ export function mountAsk(root, options = {}) {
     if (!e || e === doc.body || e === html || form.contains(e) || typeof e.getBoundingClientRect !== 'function') return;
     if (held && held.e === e && held.fresh) hold(e);
     const at = spot();
-    if (!keyboardFocus(e) || !held || held.e !== e || held.at[0] !== at[0] || held.at[1] !== at[1]) return;
+    if (!keyboardFocus(e) || !held || held.e !== e) return;
+    if (held.at[0] !== at[0] || held.at[1] !== at[1]) { if (held.person) return; hold(e); }
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.height > win.innerHeight / 2) return;
     let extra = [];

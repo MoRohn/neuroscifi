@@ -2098,6 +2098,7 @@ function keeper() {
   k.frame = () => { for (const f of frames.splice(0)) f(); };
   k.laid = () => observers.find((o) => o.nodes.includes(main));
   k.relayout = () => { k.laid().fn(); };
+  k.person = (type = 'wheel', key) => { for (const f of heard.get(type) ?? []) f({ type, key }); };
   return k;
 }
 {
@@ -2160,10 +2161,25 @@ function keeper() {
   eq(k.moved.length, 1, 'and the same control with the keyboard\'s focus is brought clear');
   const s = keeper();
   s.focus(s.control);
+  s.person('wheel');
   s.html.scrollTop += 240;                       // the person scrolls (the wheel), after the focus
   s.relayout();
   s.frame();
   eq([s.moved.length, s.html.scrollTop], [0, 240], 'M3: scrolled by the person since the focus: the page stays where they put it');
+  const sk = keeper();
+  sk.focus(sk.control);
+  sk.person('keydown', 'PageDown');
+  sk.html.scrollTop += 240;                      // the person scrolls with a key
+  sk.relayout();
+  sk.frame();
+  eq([sk.moved.length, sk.html.scrollTop], [0, 240], 'M3: scrolled by the person\'s key since the focus: the page stays');
+  const an = keeper();
+  an.focus(an.control);
+  an.person('keydown', 'Tab');                   // Tab is not a scroll key
+  an.html.scrollTop += 68;                       // the browser's scroll anchoring as a row is inserted above (E2)
+  an.relayout();
+  an.frame();
+  eq(an.moved.length, 1, 'E2: the page moved without the person\'s hand: the covered control is brought clear');
   const t = keeper();
   t.focus(t.control, 50);                        // Tab: the browser brings the control into view after its focus event
   t.relayout();

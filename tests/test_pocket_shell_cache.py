@@ -30,6 +30,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-50", "33bdbf06e57529744990aba732e49bb1022b1699b631e8730cc5a1df149090c7"),   # LIVING L2b
     ("neuroscifi-pocket-shell-51", "78c5adc0043b8f341a256af99cf248044b9ad18aed585c3b59b299fcd656ac66"),
     ("neuroscifi-pocket-shell-52", "4033ad87ddb21db9f198fc51670b3e0941b70d5169277eae85f90954457dcad3"),   # NERVOUS (research-ui.mjs: the act statuses)
+    ("neuroscifi-pocket-shell-53", "4bc81e7705837760af243450623db3ad44b954887385cb9219be9ac4ac0c623c"),   # E2 (ask.mjs: the focused control is brought clear after a page move the person did not make)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
