@@ -284,6 +284,7 @@ shows). The installer's own fixes are in `docs/install/VALIDATION.md#the-downloa
 | `ruff check scripts tests src` | clean |
 | `shellcheck -s sh scripts/install/install.sh` (`koalaman/shellcheck:stable`) | clean |
 | `pytest -q tests/test_site.py tests/test_install_script.py tests/test_check_cli.py tests/test_unique_test_names.py` | 135 passed in 118 s (28 + 92 + 13 + 2) |
+| the same after the second review (the mark in the arguments; step 2 names the log) | 138 passed in 122 s (28 + 95 + 13 + 2) |
 | `pytest -q tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 39 passed in 62 s (Chromium) |
 | `node tests/js/*.mjs` (each) | all passed |
 | `python scripts/site/build_site.py` | 57 files; `unzip -Z`: `-rwxr-xr-x unx stor Install-NeuroSF.sh` |

@@ -273,7 +273,11 @@ window that opens after that stops at once and changes nothing (whoever deletes 
 list gained `xdg-terminal-exec` (first), `alacritty`, `kitty`, `foot`, `wezterm` and `ghostty`, with
 `x-terminal-emulator` last (qterminal, xfce4-terminal and terminator, behind it, can split a path again); the files in
 the zips lost their space (`Install-NeuroSF.sh`, `Install-NeuroSF.command`); the pause after an error no longer waits
-with `--yes` or over SSH; the desktop message points to the terminal way on the page.
+with `--yes` or over SSH; the desktop message points to the terminal way on the page. After the second review: the mark travels as a
+hidden first argument (`--nsf-window-mark FILE`, taken only by a download and only for a file named `nsf-window.*`,
+not in `--help`), since a terminal that hands the command to an instance already running may not pass the
+environment on; the old code gave such a terminal a second installer after 20 seconds (the new test, a fake that runs
+the window with `env -i`, failed on it). A `mktemp` that fails is said in the log and the message, with exit 2.
 
 What was checked:
 
