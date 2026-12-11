@@ -185,6 +185,7 @@ class Result:
     lost: bool = False                 # the lease went to another worker: nothing more is written
     paused: bool = False                # quiet: the task waits, still acting, for a later claim
     question: int | None = None
+    skill: str | None = None             # the skill whose steps carried this task (reflex), for the report
 
 
 @dataclass
@@ -1720,7 +1721,7 @@ class Loop:
         """The Result for a stop word; the episode finished (when one was written)."""
         result = Result(None, episode=self.episode_id, steps=self.n, performed=self.performed,
                         levels=sorted(self.levels_used, key=vocab.LEVELS.index), undo=list(self.undo),
-                        question=self.question)
+                        question=self.question, skill=self.skill_id)
         if word == "lost_lease":
             result.lost = True
             return result

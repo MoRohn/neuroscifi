@@ -202,6 +202,7 @@ def test_an_active_content_skill_carries_the_task_with_no_model_call_for_its_ste
     assert checker(ws, src, out, word)
     ep = record.episode(db, action["episode"])
     assert (ep["reflex"], ep["skill_id"], ep["outcome"]) == (1, skill_id, "verified")
+    assert (action["reflex"], action["skill"]) == (True, skill_id)     # the owner's report names the skill
     steps = record.steps(db, ep["id"])
     assert [s["op"] for s in steps] == ["read_file", "write_file"]
     assert steps[-1]["args"]["value"] == {"source": "derived", "ref": f"counted:{word}"}
@@ -249,6 +250,7 @@ def test_a_skill_never_runs_for_a_goal_its_post_does_not_state(active):
     run(db, path, task_id, gateway, clock=clock)
     action = state.task(db, task_id)["result"]["action"]
     assert record.episode(db, action["episode"])["reflex"] == 0 and len(model_steps(gateway)) == 3
+    assert (action["reflex"], action["skill"]) == (False, None)
     assert action["outcome"] == "verified"
     assert (ws / out).read_text() == "".join(sorted(set(source_text(word).splitlines(True))))
 
