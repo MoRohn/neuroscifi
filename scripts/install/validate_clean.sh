@@ -86,8 +86,9 @@ resume_run() {
     # inside the container, as soon as uv is installing the packages (a fast network needs only seconds for them):
     # one second in, Ctrl-C to the installer's process group, as a terminal sends it
     docker exec "$name" sh -c 'n=0; until pgrep -f "[u]v pip install" >/dev/null; do sleep 0.05; n=$((n + 1)); [ $n -lt 12000 ] || exit 1; done
-        pg=$(ps -o pgid= -p "$(pgrep -f "[u]v pip install" | head -n 1)" | tr -d " ")
-        sleep 1; ps -eo pid,pgid,args > /tmp/ps-at-interrupt.txt; kill -INT -- "-$pg"'
+        pid=$(pgrep -f "[u]v pip install" | head -n 1); pg=$(ps -o pgid= -p "$pid" | tr -d " ")
+        echo "package install (uv): pid $pid, process group $pg" > /tmp/matched.txt
+        sleep 1; ps -eo pid,pgid,args > /tmp/ps-at-interrupt.txt; /bin/kill -INT -- "-$pg"'
     until docker exec "$name" test -f /tmp/first.exit; do sleep 1; done
     first=$(docker exec "$name" cat /tmp/first.exit)
     {
@@ -95,7 +96,7 @@ resume_run() {
         docker exec "$name" cat /tmp/first.txt
         echo "exit $first"
         echo "---- processes when Ctrl-C was sent ----"
-        docker exec "$name" cat /tmp/ps-at-interrupt.txt
+        docker exec "$name" cat /tmp/matched.txt /tmp/ps-at-interrupt.txt
         echo "---- install.json after the interruption ----"
         docker exec "$name" cat /home/person/.local/state/neuroscifi/install.json
         echo "---- second run ----"
