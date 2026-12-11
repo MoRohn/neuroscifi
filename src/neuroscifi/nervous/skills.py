@@ -660,13 +660,26 @@ def matching(db, environment: str, percept, plan: dict, *, states=("active",)) -
         try:
             pre = bind_all(body["pre"], bound)
             bind_steps(body, bound)
+            promised = {pr.dumps(q) for q in bind_all(body["post"], bound)}
         except pr.PredicateError:
             continue
         if any(verify.evaluate(p, None, percept) != "pass" for p in pre):
             continue
+        # N22: a relation of the plan's goal is what the owner asked the result to be (a count, a sorted list, a
+        # setting): a skill applies only when its post states each one, bound alike; one class of verbs and roles
+        # holds several such results (sorting a file and setting a value in it are both a read and a write)
+        if not all(_literal(g) in promised for g in plan.get("goal") or () if g.get("p") in pr.RELATIONS):
+            continue
         out.append((row, body, bound))
     out.sort(key=lambda t: (-(t[0]["lower"] or 0.0), t[0]["state"] != "active", -t[0]["created_at"]))
     return out
+
+
+def _literal(pred) -> str | None:
+    try:
+        return pr.dumps(pr.parse(pred, literal=True))
+    except (pr.PredicateError, TypeError):
+        return None
 
 
 def applicable(db, environment: str, percept, plan: dict):

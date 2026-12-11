@@ -230,6 +230,29 @@ def test_the_reflex_post_is_never_read_outside_authority(active, monkeypatch):
     assert record.skill(db, skill_id)["live_passed"] == 0
 
 
+def test_a_skill_never_runs_for_a_goal_its_post_does_not_state(active):
+    """Found by the N22 arms run: a skill of one class of verbs and roles (a read, then a write) ran for a task of the
+    same class whose goal was another result, and rewrote its file. The counting skill binds every parameter of this
+    sorting task, yet its post states no `sorted_unique`: it is not applied, and the model's own steps do the task."""
+    (db, path, ws, clock), _skill_id = active
+    src, out, word = "fruit.txt", "sorted.txt", "apple"
+    lay_out(ws, LAYOUT, src)
+    (ws / src).write_text(source_text(word))
+    clock.advance(60)
+    task_id = act_task(db, f"Write the sorted unique lines of {src}, the {word} list, into {out}")
+    plan = count_plan(src, out, word)
+    plan["goal"] = [{"p": "sorted_unique", "path": out, "source": src}]
+    turns = [lambda m: [act(0, "read", handle(m, src))],
+             lambda m: [act(1, "write", handle(m, src), {"derived": "sorted_unique"})],
+             [call("finish", summary="done")]]
+    gateway = Scripted(plan, turns)
+    run(db, path, task_id, gateway, clock=clock)
+    action = state.task(db, task_id)["result"]["action"]
+    assert record.episode(db, action["episode"])["reflex"] == 0 and len(model_steps(gateway)) == 3
+    assert action["outcome"] == "verified"
+    assert (ws / out).read_text() == "".join(sorted(set(source_text(word).splitlines(True))))
+
+
 @pytest.mark.parametrize("stopper", ["halt", "revoke"])
 def test_a_halt_or_a_revoked_grant_stops_a_reflex_between_its_steps(active, monkeypatch, stopper):
     (db, path, ws, clock), skill_id = active
