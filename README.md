@@ -110,26 +110,40 @@ Each row is one dimension of the same individual, checked against the code; the 
 
 ## Get started
 
+**[Get NeuroSF](https://morohn.github.io/neuroscifi/get/)** walks you through it: it helps you pick the install for your machine, answers the usual questions, and gives you one command to run on your machine:
+
+```sh
+curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh
+```
+
+The installer looks at your machine first and says what it will do before it changes anything. Then it installs NeuroSciFi, runs `nsf setup` (which shows what it will download, about 94 GB for the standard install, and asks first), checks that your Neuro agent really answers (`nsf check`), and opens the console (`nsf start`). Running it again is safe: it continues where it stopped and keeps what you have. To look before anything changes, add `-s -- --check`; to read the script first, download it with `curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh` and run it with `sh install.sh`.
+
+Then, in the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet. Setup installs everything your Neuro agent uses on your machine, the vision model included; the vision model starts only when a step needs it. Every step, the installer's options, the manual path from a clone, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.
+
+<details>
+<summary><b>From a clone, by hand</b></summary>
+
 ```sh
 git clone https://github.com/MoRohn/neuroscifi.git && cd neuroscifi
 uv venv .venv -p 3.12 && uv pip install -e '.[web,crypto]' && . .venv/bin/activate
 nsf setup     # once; it says what it will download before it starts
+nsf check     # is it ready for its first question?
 nsf start     # the console opens in your browser
 ```
 
-Setup installs everything your Neuro agent uses on your machine, the vision model included; the vision model starts only when a step needs it. Then, in the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet. Every step, what the codes contain, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.
+</details>
 
 ## Supported environments
 
 | Machine | Today |
 |---|---|
 | **NVIDIA DGX Spark** (GB10, Linux aarch64) | **Supported.** The reference machine: built, measured and tested on it. Runs the standard install: NeuroSciFi, with its four services (search, the local model, memory by meaning, voice) in Docker with NVIDIA CDI. |
-| **Apple Mac Studio** (Apple Silicon) | **Being built; not yet run on one.** Probes and an informational macOS workflow are in the tree; what installs the services on a Mac is not. Nothing here is a guarantee for it. |
-| **Any Linux computer with Python 3.12** | The core install, `nsf setup --core`: the individual, the console, Pocket and text research, with each service's labelled fallback; no GPU, no Docker. |
+| **Apple Mac Studio** (Apple Silicon) | **Being built; not yet run on one.** Probes and an informational macOS workflow are in the tree; what installs the services on a Mac is not, so the installer says so on a Mac and changes nothing. Nothing here is a guarantee for it. |
+| **Any Linux computer** | The core install (the installer recommends it, or `--core`): the individual, the console, Pocket and text research, with each service's labelled fallback; no GPU, no Docker. The installer brings Python 3.12 itself (through `uv`); it was run from scratch on Ubuntu 24.04 and Debian 12 ([what was tested](docs/install/VALIDATION.md)). |
 
 <!-- The Mac Studio row states a fact as of 2026-12-11 (re-checked with the capability register, docs/CAPABILITIES.md): the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, checks that refuse where macOS cannot give Linux's protection, nervous macOS levels as stubs); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Maintainer note: when the code that installs and runs the services on macOS is in the tree, change the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
 
-The standard install holds about 54 GiB of memory while all four services run and downloads about 75 GB the first time (DGX Spark figures). Pocket needs a phone on the same network; the browser tests run in Chromium. Every figure: **[Requirements](docs/guide/REQUIREMENTS.md)** and **[Included services](docs/guide/SERVICES.md)**.
+The standard install holds about 54 GiB of memory while all four services run and downloads about 94 GB the first time, the vision model included (DGX Spark figures). Pocket needs a phone on the same network; the browser tests run in Chromium. Every figure: **[Requirements](docs/guide/REQUIREMENTS.md)** and **[Included services](docs/guide/SERVICES.md)**.
 
 ## Architecture
 

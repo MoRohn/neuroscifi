@@ -4,6 +4,38 @@
 
 **At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 94 GB on a DGX Spark with the vision model, 75 GB before it was included (*changed 2026-12-11*), roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](REQUIREMENTS.md#requirements) (the DGX Spark is the only machine it is run and measured on) or any Linux host with Python 3.12 for the core install, `uv`, and a phone on the same Wi-Fi or LAN.
 
+## The one-command install (*added 2026-12-11*)
+
+The [guided page](https://morohn.github.io/neuroscifi/get/) asks where your Neuro agent will live and which install you want, then gives you this command, with the options your choices need:
+
+```sh
+curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh
+```
+
+It runs in four stages, named the same on the page and in your terminal:
+
+1. **Prepare.** It looks at your machine (system, processor, memory, free disk, NVIDIA GPU, Docker and whether your account may use it, the GPU device Docker gives containers, the network to GitHub, PyPI and Hugging Face) and recommends an install: the standard install where the services can run (a DGX Spark, or Linux with an NVIDIA GPU, Docker your account may use, at least 62 GiB of memory and 110 GB free disk), else the core install, with each reason in plain words and the fix (for example `sudo usermod -aG docker $USER`). It shows what it found already installed, says it will be kept, and asks once: **Go ahead? [Y/n]**. On a Mac or under Windows it says that NeuroSciFi does not install there yet, and changes nothing.
+2. **Install.** It gets `uv` (astral's installer, into `~/.local/bin`, only when missing), puts NeuroSciFi in `~/.local/share/neuroscifi/app` (a shallow `git clone`, or a download when git is missing), creates its Python 3.12 environment, installs the package, and links `nsf` into `~/.local/bin`. A folder that is already there is brought up to date only when that is a plain fast-forward; one with changes of yours is used as it is.
+3. **Initialize.** It runs `nsf setup` with your choices (above: its plan screen, the download's size and your yes). When nothing names the individual yet, it uses the usual place, so setup does not ask.
+4. **Awaken.** It runs `nsf check`, which says whether each part is ready and asks your Neuro agent a first question through the local model, then `nsf start`, which opens the console.
+
+Running it again is always safe: it re-checks every stage, says "Resuming" when an earlier run stopped, and keeps your individual, your settings, your keys and the models. To look without changing anything: `curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --check`. To read the script first: `curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh`, then `less install.sh` and `sh install.sh`; the guided page shows the file's sha256.
+
+| Option | Use it to |
+|---|---|
+| `--check` (`--json`) | look at this machine and recommend an install; change nothing (exit 0: it can install, 2: something blocks it, 4: not this kind of computer yet) |
+| `--core` | the core install, whatever the recommendation |
+| `--without NAME` | leave out `search`, `model`, `memory`, `voice`, `autonomy` or `files` (repeatable; passed to `nsf setup`) |
+| `--yes` | go ahead without asking, setup's downloads included |
+| `--dir DIR`, `--source DIR`, `--repo URL`, `--ref REF` | put the app elsewhere; use a NeuroSciFi folder you already have as it is (from inside a clone, `sh scripts/install/install.sh` does that); get it from another repository or branch |
+| `--no-start`, `--dry-run` | stop after the readiness check; print every action and change nothing |
+
+Exit codes: 0 ready; 3 set up, but a part needs attention (with `--no-start`; otherwise the console opens and says which); 2 an error, with the stage, the reason in plain words, the fix and the log; 4 this computer cannot run NeuroSciFi yet, nothing changed; 130 interrupted, and the same command continues. What it records: `~/.local/state/neuroscifi/install.json` (the stages done) and `install.log` (every command's output, for when something goes wrong), both readable by you alone. It never uses `sudo`: where a fix needs it, it prints the command. What was run in clean environments, and what was not: [the installer's validation](../install/VALIDATION.md).
+
+**Is it ready? (`nsf check`)** One line each for the setup, the individual, the console, Pocket, each service and the first answer: `ready`, `needs attention` (with the one command that fixes it) or `left out`. With a local model it prints your Neuro agent's first words; with the core install it says that answers are extractive until a model is configured. It starts, stops and downloads nothing. Exit code 0 ready, 3 ready with a part that needs attention, 2 not ready.
+
+The steps below are the same install by hand.
+
 ## Step 1: Install
 
 ```sh
