@@ -26,9 +26,9 @@ cp "$ROOT/scripts/install/install.sh" "$OUT/install.sh"
 [ -f "$OUT/results.tsv" ] || printf 'run\timage\tinstaller exit\tseconds\tnsf check exit\tcommit\n' >"$OUT/results.tsv"
 
 image() {    # image NAME BASE [PLATFORM]: the stock image plus curl, ca-certificates, git, procps and a uid-1000 account
-    platform=${3:+--platform $3}
+    img_platform=${3:+--platform $3}
     # shellcheck disable=SC2086
-    docker build -q $platform -t "$1" - >/dev/null <<EOF
+    docker build -q $img_platform -t "$1" - >/dev/null <<EOF
 FROM $2
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
       curl ca-certificates git procps >/dev/null && rm -rf /var/lib/apt/lists/* \
@@ -85,9 +85,9 @@ resume_run() {
     docker exec -d "$name" sh -c "setsid sh -c 'cat /tmp/install.sh | sh -s -- $FLAGS' >/tmp/first.txt 2>&1; echo \$? >/tmp/first.exit"
     # inside the container, as soon as uv is installing the packages (a fast network needs only seconds for them):
     # one second in, Ctrl-C to the installer's process group, as a terminal sends it
-    docker exec "$name" sh -c 'n=0; until pgrep -f "uv pip install" >/dev/null; do sleep 0.05; n=$((n + 1)); [ $n -lt 12000 ] || exit 1; done
+    docker exec "$name" sh -c 'n=0; until pgrep -f "[u]v pip install" >/dev/null; do sleep 0.05; n=$((n + 1)); [ $n -lt 12000 ] || exit 1; done
         sleep 1; ps -eo pid,pgid,args > /tmp/ps-at-interrupt.txt
-        pg=$(ps -o pgid= -p "$(pgrep -f "uv pip install" | head -n 1)" | tr -d " "); kill -INT -- "-$pg"'
+        pg=$(ps -o pgid= -p "$(pgrep -f "[u]v pip install" | head -n 1)" | tr -d " "); kill -INT -- "-$pg"'
     until docker exec "$name" test -f /tmp/first.exit; do sleep 1; done
     first=$(docker exec "$name" cat /tmp/first.exit)
     {
