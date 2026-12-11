@@ -227,6 +227,15 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
     ep = record.episode(db, action["episode"]) if action.get("episode") else None
     steps = record.steps(db, ep["id"]) if ep else []
     usage = (row or {}).get("usage") or {}
+    # lane N24: what the plan check said of each plan try, in order (a letter of intent.LETTERS, or `schema`), and
+    # whether one was accepted: the loop's own `decision` events of the understand phase
+    tries = []
+    if task_id is not None:
+        for (said,) in db.execute("SELECT detail FROM web_events WHERE task_id=? AND kind='decision' ORDER BY id",
+                                  (task_id,)):
+            d = json.loads(said)
+            if d.get("phase") == "understand":
+                tries.append(d.get("rejected") or "accepted")
     out = {"record": "task", "schema": SCHEMA, "policy": standin.POLICY if model == "standin" else "live",
            "label": standin.STANDIN_LABEL if model == "standin" else "live model: development figures, not evidence",
            "arm": arm.name, "seed": seed, "task": task.id, "block": task.block, "family": task.family,
@@ -240,7 +249,7 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
                       "refusals": sorted({s["refusal"] for s in steps if s.get("refusal")}),
                       "performed": sum(1 for s in steps if s.get("result") == "performed"),
                       "levels": [s["level"] for s in steps if s.get("decision") == "allowed"],
-                      "harness": harness},
+                      "harness": harness, "plan_tries": tries},
            "costs": {"model_calls": int(usage.get("model_calls") or 0), "tokens": int(usage.get("tokens") or 0),
                      "seconds": round(clock() - started, 3), "operations": int(usage.get("operations") or 0),
                      "steps": int(usage.get("steps") or 0)},
