@@ -112,7 +112,9 @@ def test_each_outcome_reachable(world, case):
     expected = {"verified": ("completed", "verified", None), "unverified": ("partial", "unverified", None),
                 "failed": ("failed", "failed", "no_plan"), "refused": ("failed", "refused", "budget_day"),
                 "cancelled": ("cancelled", "cancelled", "cancelled"),
-                "exhausted": ("partial", "exhausted", "budget_steps")}[case]
+                # N22: whether an exhausted task's goal passed is read back through authority (R-18), and the spent
+                # step budget refuses that read (budget_task): the goal is unknown, so the task is not partial
+                "exhausted": ("failed", "exhausted", "budget_steps")}[case]
     assert outcome(db, task_id) == expected
 
 

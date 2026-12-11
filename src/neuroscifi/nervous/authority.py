@@ -964,10 +964,17 @@ def _value_fits(task: TaskContext, op, env, ceiling: str) -> Callable | None:
             return None
     if source == "derived":
         # N18: a path computed by code from the target's own name (derived.py), only where a file or folder of a files
-        # place moves to: never a write's content, a command, a call, a message or a web value
-        ok = derived.parse(ref) is not None and getattr(op, "kind", None) == "move_path" and \
-            getattr(op, "level", None) == "cli" and getattr(op, "verb", None) == "organize" and \
-            getattr(env, "kind", None) == "files"
+        # place moves to: never a command, a call, a message or a web value
+        files_cli = getattr(op, "level", None) == "cli" and getattr(env, "kind", None) == "files"
+        ok = derived.parse(ref) is not None and getattr(op, "kind", None) == "move_path" and files_cli and \
+            getattr(op, "verb", None) == "organize"
+        # R-19 (lane N22): or the content of ONE file write, computed by code from a source file of the same place
+        # (derived.produce); only a write the plan's verb allows (A1: create, edit, transform), its content present
+        # and within derived.MAX_OUTPUT bytes. The target's scope is the grant's, as for any write.
+        content = getattr(op, "args", {}).get("content") if isinstance(getattr(op, "args", None), Mapping) else None
+        ok = ok or (derived.parse_content(ref) is not None and getattr(op, "kind", None) == "write_file"
+                    and files_cli and how == "write" and isinstance(content, str)
+                    and len(content.encode("utf-8")) <= derived.MAX_OUTPUT)
         return (lambda g: True) if ok else None
     if source == "none":
         return (lambda g: True) if ref is None else None

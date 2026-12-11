@@ -6,7 +6,8 @@
 - `observe`, arguments `{}`: a fresh perceive by the current level; the model summary.
 - `act`, arguments `{"intention": 0..11, "how": HOW, "target": handle or null, "value": exactly one of
   {"param"}, {"secret"}, {"entity"}, {"key"}, {"text"}, {"origin"}, {"derived"} (lane N18: where the target file or
-  folder moves to, computed by code, derived.py) or null, "expect": up to 8 predicates}`: the
+  folder moves to, computed by code, derived.py; ruling R-19, lane N22: or what a write puts in a file, computed by
+  code from the target file as its source) or null, "expect": up to 8 predicates}`: the
   operation the `before` hook decided (route, ground, authority, predict) runs; the `after` hook observes, verifies
   and adapts, and its answer is the call's `verification`.
 - `finish`, arguments `{"summary": up to 300 characters}`: the goal predicates on a fresh percept, `{"goal": verdict}`.
@@ -25,7 +26,7 @@ operation is known. Each refusal here is counted toward the three refusals in a 
 from __future__ import annotations
 
 from ..inference.tools import Scoped, Tool, ToolRegistry
-from .vocab import DERIVED_TAKES_WORD, DERIVED_TRANSFORMS, HOW
+from .vocab import DERIVED_CONTENT, DERIVED_CONTENT_ARGS, DERIVED_TAKES_WORD, DERIVED_TRANSFORMS, HOW
 
 PERMISSION = "act_in_environment"
 VALUE_KEYS = ("param", "secret", "entity", "key", "text", "origin", "derived")
@@ -46,7 +47,12 @@ ACT_SCHEMA = {
                                  "derived (moving the target file or folder: where it goes, computed by code from its "
                                  "name, one of " + ", ".join(t + (":WORD" if t in DERIVED_TAKES_WORD else "")
                                                              for t in DERIVED_TRANSFORMS) +
-                                 "; WORD copied from the request)",
+                                 "; WORD copied from the request; or writing a file: its content computed by code "
+                                 "from the target file, the source, one of " +
+                                 ", ".join(":".join((t,) + tuple(a.upper() for a in DERIVED_CONTENT_ARGS.get(t, ())))
+                                           for t in DERIVED_CONTENT) +
+                                 ", each word copied from the request; cheaper and exact compared with composing the "
+                                 "text)",
                   "properties": {k: {"type": "string", "minLength": 1, "maxLength": MAX_VALUE} for k in VALUE_KEYS}},
         "expect": {"type": "array", "maxItems": 8, "items": {"type": "object"},
                    "description": "predicates that should hold after the action"}}}
