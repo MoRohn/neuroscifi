@@ -201,8 +201,9 @@ login shell (`su - pat`, so Ubuntu's umask 002 applies), against GitHub and the 
 | main 3836d60a | 2 | 13 | 2 | `nsf setup` refused `~/.config/neuroscifi`: `mkdir(parents=True)` had made it 0775 under umask 002. The containers above used `docker exec` with umask 022 and did not show it |
 | main 3a677fd3 (fix: setup and the installer tighten the umask; a folder of ours left group-writable is tightened) | 0 | 14 | 0 | the core install from the live site, ready for its first question |
 
-<a id="mac-beta"></a>
-## The Mac beta on GitHub's Apple-silicon runner (2026-12-11, branch `mac-beta`)
+## Mac beta
+
+On GitHub's Apple-silicon runner, 2026-12-11, branch `mac-beta`.
 
 **Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee.** The runner is a virtual
 Mac (`VirtualMac2,1`, "Apple M1 (Virtual)", 7 GB of memory, macOS 26.7.2, `/bin/sh` = GNU bash 3.2.57), not a Mac
