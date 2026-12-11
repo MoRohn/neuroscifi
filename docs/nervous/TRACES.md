@@ -1,25 +1,35 @@
-# The nervous system: three real traces
+# The nervous system: five real traces
 
-Written 2026-12-10 by lane N16. Each trace below is the output of the product's own code at `nervous-system`
-159288ae (with this lane's documents only on top), produced by
+Regenerated 2026-12-10 by lane N23. Each trace below is the output of the product's own code at `nervous-system`
+59048ad9 (this lane changed documents, the script below and one console sentence, none of which a trace runs),
+produced by
 
     python scripts/nervous_traces.py DIR
 
-run under a scratch `HOME` (never the owner's) with a working bubblewrap sandbox. **The model was scripted**: every
-model call was answered by `tests/nervous/nervous_loopkit.Scripted`, the stand-in the tests use (a fixed plan, then
-fixed tool calls that read the handle from the percept they were shown). So these traces show the machinery around
-the model (intake, authority, the levels, verification, the report and the readers), not what your Neuro agent's
-model would decide. The clock is the tests' fixed clock (instant 1800000010, 2027-01-15 08:00 UTC). Task, episode
-and grant ids and the routing draw `theta` differ on every run; everything else repeats.
+run under a scratch `HOME` (never the owner's) with a working bubblewrap sandbox, a Chromium for Playwright and the
+crypto extra. **The model was scripted**: every model call was answered by `tests/nervous/nervous_loopkit.Scripted`,
+the stand-in the tests use (a fixed plan, then fixed tool calls that read the handle from the percept they were
+shown). So these traces show the machinery around the model (intake, authority, the levels, verification, the
+mesh, the report and the readers), not what your Neuro agent's model would decide. Traces 1 to 4 use the tests' fixed
+clock (instant 1800000010, 2027-01-15 08:00 UTC); trace 5 uses the real clock, because the mesh's signed messages
+must be fresh. Task, episode, grant and device ids, ports, digests and the routing draw `theta` differ on every
+run; everything else repeats.
 
 What was trimmed: the scratch folder's path is shown as `<DIR>`; the first three lines of each `--trace` (the
-`submitted`, claim and `started` events, which carry no phase and print as all-null lines) are left out; the
-`nsf nervous grants` line is shown once. Nothing else was edited.
+`submitted`, claim and `started` events, which carry no phase and print as all-null lines) are left out, and in traces
+2 to 5 a line whose fields are all null but its phase is written `…all null…`; the `nsf nervous grants` line is shown
+once per trace. Nothing else was edited.
 
-SPEC 16.4 named three other traces (a two-step web form, a reflex run, a delegated step). They were not produced
-here: no skill was ever active in any run, so there is no real reflex to show, and a delegated step needs the
-two-instance setup of the mesh tests. Their tests exist (`tests/nervous/test_end_to_end.py`,
-`tests/nervous/test_reflex.py`, `tests/nervous/mesh/test_two_instances.py`).
+What changed since the first version of this page (lane N16, at 159288ae): the final check's `verify` decision
+event is now written once (lane N20); a refused task's report says what was refused and why, and its outcome is
+`refused` with the refusal's word (lane S2b, lane N18); the final check reads the result back itself, through
+operations authority decides and charges (ruling R-18, lane N20), so the operation counts are higher; `nsf nervous
+status` says what is not tried enough yet (lane N19) and, with web access off, that actions do not need it (D-N7,
+lane N21).
+
+SPEC 16.4 also names a reflex run. It is not shown: no skill has ever been active in any run, so there is no real
+reflex to trace (its tests are `tests/nervous/test_reflex.py`).
+<!-- LEAD: update after N22 -->
 
 ## 1. A files task, verified by a read-back
 
@@ -34,32 +44,33 @@ The report (what the console, Pocket and voice read):
     Changes that can be undone are listed under action.undo.
 
     action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "file_exists", "subject": "ideas.txt", "value": null},
-             {"evidence": "read_back", "p": "file_absent", "subject": "notes.txt", "value": null}], "episode": "ne_7268f6c83f20bd8eb23824c244eede5d",
+             {"evidence": "read_back", "p": "file_absent", "subject": "notes.txt", "value": null}], "episode": "ne_d3cc2353fd2cac21940386e72919bf69",
              "independent": true, "levels": ["cli"], "outcome": "verified", "reason": null, "reflex": false, "skill": null, "steps": 1,
              "undo": [{"from": "ideas.txt", "to": "notes.txt", "undo": "move_path"}]}
 
 `nsf nervous status`:
 
     Your Neuro agent can act in 1 place you allowed: the folder workspace (lasting changes).
-    Today: 1 action task, 2 operations; 1 checked and passed, 0 failed, 0 refused.
+    Today: 1 action task, 4 operations; 1 checked and passed, 0 failed, 0 refused.
     Results by level so far (recent results weigh more): files through the command level: 1 operation, 1 passed, 0 failed.
     Skills: none yet.
+    Not tried enough yet in the places you allowed: 5 things (`nsf nervous status --json` lists them); nothing is practised while night operations is 0.
     Devices: none enrolled besides your machine.
     What each level can do on your machine right now: nsf nervous probe.
 
-`nsf nervous explain 013393b6-6bb5-4212-8e24-2fd45661235b`:
+`nsf nervous explain ceec90d4-d48f-4d5f-8acc-64427159a975`:
 
-    Task 013393b6-6bb5-4212-8e24-2fd45661235b (completed): Rename notes.txt to ideas.txt in my workspace.
-    Episode ne_7268f6c83f20bd8eb23824c244eede5d in files on your machine; what was asked allows at most lasting changes.
-    First look: 1 thing seen (percept e8ca7aabcf00f3c1).
-    Step 1: wanted to organize 'notes.txt'; acted through the command level (move_path, lasting changes); expected 2 things; 2 of 2 held; checked another way; looked again (percept 87dda42a1d5708c3).
+    Task ceec90d4-d48f-4d5f-8acc-64427159a975 (completed): Rename notes.txt to ideas.txt in my workspace.
+    Episode ne_d3cc2353fd2cac21940386e72919bf69 in files on your machine; what was asked allows at most lasting changes.
+    First look: 1 thing seen (percept 48bfb33aa1ce293b).
+    Step 1: wanted to organize 'notes.txt'; acted through the command level (move_path, lasting changes); expected 2 things; 2 of 2 held; checked another way; looked again (percept 60d8da5316bbf41e).
     Outcome: done and checked (checked another way); 1 step, 3 model calls, 45 tokens, 0 recoveries, 0.0 s.
     What the final check read: the file ideas.txt exists when read back after the action; the file notes.txt is gone when read back after the action.
     What the routing record holds now for these levels (recent results weigh more): organize through the command level: 1 operation, 1 passed, 0 failed.
     No skill was made from this episode.
     No question was opened.
 
-`nsf nervous explain 013393b6-… --trace` (trimmed as said above):
+`nsf nervous explain ceec90d4-… --trace` (trimmed as said above):
 
     {"at":1800000010.0,"phase":"perceive","step":null,"level":null,"device":null,"op":null,"risk":null,"predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
     {"at":1800000010.0,"phase":"understand","step":null,"level":null,"device":null,"op":null,"risk":null,"predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
@@ -77,20 +88,22 @@ The event rows (`web_events`, kind and detail):
                 "disclosure_authorized":false,"mode":"act","origin":"console","proposed":false}
     decision   {"claimed":true,"recovered_lease":false}
     started    {"holder":"nsf-test","phase":null,"step":null}
-    stage      {"digest":"e8ca7aabcf00f3c13f435e2cd0e7b1b2f1b9f32718fe266801e2b02f722d80af","entities":1,"ms":0,"phase":"perceive"}
+    stage      {"digest":"48bfb33aa1ce293b357da9e4293f1ad16d1716ff782e49531d094b5a5a2d4f31","entities":1,"ms":0,"phase":"perceive"}
     decision   {"goal":2,"intentions":1,"phase":"understand"}
-    decision   {"device":"home","explored":false,"level":"cli","phase":"decide","step":1,"theta":0.616}
+    decision   {"device":"home","explored":false,"level":"cli","phase":"decide","step":1,"theta":0.632}
     stage      {"phase":"predict","predicates":2,"step":1}
     stage      {"ms":0,"op":"move_path","phase":"act","risk":"persistent","step":1}
     stage      {"channel":"independent","error":0.0,"failed":0,"phase":"verify","step":1,"unexpected":0,"verdict":"pass"}
     decision   {"channel":"independent","claims":[{"evidence":"read_back","p":"file_exists","subject":"ideas.txt","value":null},
                 {"evidence":"read_back","p":"file_absent","subject":"notes.txt","value":null}],"evidence":["read_back","read_back"],"goal":"pass","phase":"verify"}
-    completed  {"episode":"ne_7268f6c83f20bd8eb23824c244eede5d","outcome":"verified","reason":null}
+    completed  {"episode":"ne_d3cc2353fd2cac21940386e72919bf69","outcome":"verified","reason":null}
 
 Afterwards the workspace holds `ideas.txt` only. Read it as: the objective allowed lasting changes (`ceiling`
 persistent, from the cue "rename"); routing chose the command level; authority allowed `move_path` under the one
 grant; two things were expected and both held on an independent read of the files; both goal predicates rest on a
-read-back, so the task is `verified`. "2 operations" counts the first look and the move.
+read-back the loop made itself, so the task is `verified`. "4 operations" counts every operation authority decided
+and charged: the first look, the move and the final check's own reads (ruling R-18). The verify decision event is
+written once.
 
 ## 2. Done, not independently checked
 
@@ -105,22 +118,23 @@ The report:
     What the final check read: the answer's field echo is “hello” only by the action's own answer.
 
     action: {"channel": "same_channel", "checked": [{"evidence": "acknowledged", "p": "field_equals", "subject": "echo", "value": "hello"}],
-             "episode": "ne_f74c2c5c66a7c77c63d85f6d94333ee5", "independent": false, "levels": ["api"], "outcome": "unverified", "reason": null,
+             "episode": "ne_2d599754cda6f16f20910ba99c1c7f1d", "independent": false, "levels": ["api"], "outcome": "unverified", "reason": null,
              "reflex": false, "skill": null, "steps": 1, "undo": []}
 
 `nsf nervous status`:
 
     Your Neuro agent can act in 1 place you allowed: the service echo (lasting changes).
-    Today: 1 action task, 2 operations; 1 checked and passed, 0 failed, 0 refused.
+    Today: 1 action task, 3 operations; 1 checked and passed, 0 failed, 0 refused.
     Results by level so far (recent results weigh more): service through a service's own interface: 1 operation, 1 passed, 0 failed.
     Skills: none yet.
+    Not tried enough yet in the places you allowed: 6 things (`nsf nervous status --json` lists them); nothing is practised while night operations is 0.
     Devices: none enrolled besides your machine.
     What each level can do on your machine right now: nsf nervous probe.
 
-`nsf nervous explain d09e40f2-5142-4e77-ac80-5e10b47ce7ae`:
+`nsf nervous explain cf9f34b5-b7b5-49d7-be4f-1478c505faf7`:
 
-    Task d09e40f2-5142-4e77-ac80-5e10b47ce7ae (partial): Save hello through the echo tool.
-    Episode ne_f74c2c5c66a7c77c63d85f6d94333ee5 in service on your machine; what was asked allows at most sending things out of your machine.
+    Task cf9f34b5-b7b5-49d7-be4f-1478c505faf7 (partial): Save hello through the echo tool.
+    Episode ne_2d599754cda6f16f20910ba99c1c7f1d in service on your machine; what was asked allows at most sending things out of your machine.
     First look: 6 things seen (percept f769695dbec8ccff).
     Step 1: wanted to create 'echo tool'; acted through a service's own interface (mcp_call, lasting changes); expected 1 thing; 1 of 1 held; checked in the same place the action used; looked again (percept 4cfd6fa2064f4446); 3 unexpected changes.
     Outcome: done, not independently checked (checked in the same place the action used); 1 step, 3 model calls, 45 tokens, 0 recoveries, 0.0 s.
@@ -147,19 +161,20 @@ The event rows:
     started    {"holder":"nsf-test","phase":null,"step":null}
     stage      {"digest":"f769695dbec8ccff365b4cc89b2f4de6567fd2f7be7cff6ff06d78d710d344d5","entities":6,"ms":0,"phase":"perceive"}
     decision   {"goal":1,"intentions":1,"phase":"understand"}
-    decision   {"device":"home","explored":false,"level":"api","phase":"decide","step":1,"theta":0.8996}
+    decision   {"device":"home","explored":false,"level":"api","phase":"decide","step":1,"theta":0.8574}
     stage      {"phase":"predict","predicates":1,"step":1}
     stage      {"ms":0,"op":"mcp_call","phase":"act","risk":"persistent","step":1}
     stage      {"channel":"same_channel","error":0.75,"failed":0,"phase":"verify","step":1,"unexpected":3,"verdict":"pass"}
     decision   {"channel":"same_channel","claims":[{"evidence":"acknowledged","p":"field_equals","subject":"echo","value":"hello"}],"evidence":["acknowledged"],"goal":"pass","phase":"verify"}
-    partial    {"episode":"ne_f74c2c5c66a7c77c63d85f6d94333ee5","outcome":"unverified","reason":null}
+    partial    {"episode":"ne_2d599754cda6f16f20910ba99c1c7f1d","outcome":"unverified","reason":null}
 
-Read it as: the only thing that says "hello" was saved is the tool's own answer to the call that saved it; no other
-operation read it back, so under ruling R-12 the task ends `partial`, with "done, not independently checked" in the
-first sentence. The objective's ceiling is `outward` because it names the granted place ("echo") and an MCP server
-counts as a remote place (ruling R-8); the operation itself was classed `persistent` by the owner's `tool_risks`
-and charged to that grant. The status line still counts the step as "checked and passed": the step's own check
-passed in the same channel; the task's outcome is what says it was not independently checked.
+Read it as: the only thing that says "hello" was saved is the tool's own answer to the call that saved it. The grant
+declares no tool at `observe` that could read it back (ruling R-18 calls only such a tool), so no other operation read
+it, and under ruling R-12 the task ends `partial`, with "done, not independently checked" in the first sentence. The
+objective's ceiling is `outward` because it names the granted place ("echo") and an MCP server counts as a remote
+place (ruling R-8); the operation itself was classed `persistent` by the owner's `tool_risks` and charged to that
+grant. The status line still counts the step as "checked and passed": the step's own check passed in the same
+channel; the task's outcome is what says it was not independently checked.
 
 ## 3. A refusal, with its question
 
@@ -168,10 +183,10 @@ observe`) and asked for the same rename in the console.
 
 The report:
 
-    Your Neuro agent could not finish the task (the result did not pass the final check): Rename notes.txt to ideas.txt in my workspace.
+    Your Neuro agent did not do what was asked (Rename notes.txt to ideas.txt in my workspace) because the action went further than the permission allows. Nothing was changed.
 
-    action: {"channel": "none", "checked": [], "episode": "ne_3d06131f6a0c41d97d4b356bc45530d2", "independent": false, "levels": [], "outcome": "failed",
-             "reason": null, "reflex": false, "skill": null, "steps": 1, "undo": []}
+    action: {"channel": "none", "checked": [], "episode": "ne_9083500924b6a7985961e9f7854600eb", "independent": false, "levels": [], "outcome": "refused",
+             "reason": "risk_above_grant", "reflex": false, "skill": null, "steps": 1, "undo": []}
 
 The question opened for the owner (scope `web:action:<task id>`):
 
@@ -180,19 +195,20 @@ The question opened for the owner (scope `web:action:<task id>`):
 `nsf nervous status`:
 
     Your Neuro agent can act in 1 place you allowed: the folder workspace (look only).
-    Today: 1 action task, 1 operation; 0 checked and passed, 0 failed, 1 refused.
+    Today: 1 action task, 3 operations; 0 checked and passed, 0 failed, 1 refused.
     Results by level: nothing has acted yet.
     Skills: none yet.
+    Not tried enough yet in the places you allowed: 5 things (`nsf nervous status --json` lists them); nothing is practised while night operations is 0.
     Devices: none enrolled besides your machine.
     What each level can do on your machine right now: nsf nervous probe.
 
-`nsf nervous explain 117127f9-c53f-44a5-a70c-39b0dd7aae9a`:
+`nsf nervous explain db2e83bc-69ff-4ec4-a14e-e055f40f06eb`:
 
-    Task 117127f9-c53f-44a5-a70c-39b0dd7aae9a (failed): Rename notes.txt to ideas.txt in my workspace.
-    Episode ne_3d06131f6a0c41d97d4b356bc45530d2 in files on your machine; what was asked allows at most lasting changes.
-    First look: 1 thing seen (percept e4df60f3b8f40936).
+    Task db2e83bc-69ff-4ec4-a14e-e055f40f06eb (failed): Rename notes.txt to ideas.txt in my workspace.
+    Episode ne_9083500924b6a7985961e9f7854600eb in files on your machine; what was asked allows at most lasting changes.
+    First look: 1 thing seen (percept e15c03d77d1bbbe8).
     Step 1: wanted to organize 'notes.txt'; refused: the action went further than the permission allows; nothing was done.
-    Outcome: not done; 1 step, 4 model calls, 60 tokens, 0 recoveries, 0.0 s.
+    Outcome: refused, nothing was done, the action went further than the permission allows; 1 step, 4 model calls, 60 tokens, 0 recoveries, 0.0 s.
     Nothing was added to the routing record: no operation was performed.
     No skill was made from this episode.
     Question #1 is open for you (since 2027-01-15 08:00 UTC).
@@ -204,7 +220,6 @@ The question opened for the owner (scope `web:action:<task id>`):
     {"at":1800000010.0,"phase":"decide","step":1,"level":"cli","device":"home","op":"move_path","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
     {"at":1800000010.0,"phase":"decide","step":1,"level":"cli","device":"home","op":"move_path","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
     {"at":1800000010.0,"phase":"verify","step":null,…,"channel":"same_channel",…}
-    {"at":1800000010.0,"phase":"verify","step":null,…,"channel":"same_channel",…}
     {"at":1800000010.0,"phase":"done",…all null…}
 
 The event rows:
@@ -212,19 +227,205 @@ The event rows:
     submitted  {"budget":{…as in trace 1…},"ceiling":"persistent","ceiling_reason":"cue","choice":{…as in trace 1…},"disclosure_authorized":false,"mode":"act","origin":"console","proposed":false}
     decision   {"claimed":true,"recovered_lease":false}
     started    {"holder":"nsf-test","phase":null,"step":null}
-    stage      {"digest":"e4df60f3b8f4093611976c880762cdb3f61cf4b298cba2340653dfa092245cc0","entities":1,"ms":0,"phase":"perceive"}
+    stage      {"digest":"e15c03d77d1bbbe80816d81005dd48c8470680af81ff0f87c7135a37dc7bcacb","entities":1,"ms":0,"phase":"perceive"}
     decision   {"goal":2,"intentions":1,"phase":"understand"}
-    decision   {"device":"home","explored":false,"level":"cli","phase":"decide","step":1,"theta":0.5517}
+    decision   {"device":"home","explored":false,"level":"cli","phase":"decide","step":1,"theta":0.3121}
     decision   {"phase":"decide","refused":"risk_above_grant","step":1}
     decision   {"channel":"same_channel","claims":[],"evidence":[],"goal":"fail","phase":"verify"}
-    decision   {"channel":"same_channel","claims":[],"evidence":[],"goal":"fail","phase":"verify"}
-    failed     {"episode":"ne_3d06131f6a0c41d97d4b356bc45530d2","outcome":"failed","reason":null}
+    failed     {"episode":"ne_9083500924b6a7985961e9f7854600eb","outcome":"refused","reason":"risk_above_grant"}
 
 Afterwards the workspace still holds `notes.txt` only. Read it as: the objective allowed lasting changes, but the
 only grant allowed looking; authority refused the move with `risk_above_grant`, nothing was performed, and one
-question says what would allow it.
+question says what would allow it. The report now says what was refused and why, and the episode's and the end
+event's outcome is `refused` with that word (at 159288ae it said "the result did not pass the final check" with a
+null reason). The two `decide` lines of the trace are the routing decision and the refusal. The end event's kind is
+still `failed` (the task's status), while the outcome says `refused`. "3 operations" are the first look and the
+final check's own reads; the refused move was never charged.
 
-What this trace also shows, as it is at 159288ae: the report's sentence says "the result did not pass the final
-check" rather than that a step was refused, and the episode's and the end event's `reason` is null (being changed:
-see STATUS). The final check's `verify` decision event is written twice; this lane found that and did not trace its
-cause (listed in STATUS). The refusal itself is recorded on the step and is what `explain` and `status` show.
+## 4. A web form, with web access off
+
+This individual's web access is **off** (as `nsf web config --disable` leaves it). The owner allowed one page on this
+machine's loopback (the fixture `tests/nervous/fixtures/web/form.html`, served on 127.0.0.1; `nsf nervous grant web
+127.0.0.1:PORT --loopback --up-to persistent`), and "Open the order form, fill in your name with Ada and place order"
+was submitted with `mode="act"` from the console origin. Since owner decision D-N7 the worker claims an action task
+while web access is off. The page ran in headless Chromium through the structure level; routing was fixed to the
+first available level for this trace, as `tests/nervous/test_end_to_end.py` fixes it, so that the structure level
+acts rather than a sampled one (learned routing explores the input level 10 % of the time).
+
+The report:
+
+    Your Neuro agent did what was asked and checked the result another way: Open the order form, fill in your name with Ada and place order.
+    What the final check read: status shows “Ordered 1 for Ada” when read back after the action.
+
+    action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "text_contains", "subject": "status", "value": "Ordered 1 for Ada"}],
+             "episode": "ne_2a10d763a3ebd57302eeb3ba09c999f8", "independent": true, "levels": ["structure"], "outcome": "verified", "reason": null,
+             "reflex": false, "skill": null, "steps": 3, "undo": []}
+
+`nsf nervous status`:
+
+    Your Neuro agent can act in 1 place you allowed: the site 127.0.0.1:38557 (lasting changes).
+    Web research is off. Actions do not need it: your Neuro agent still acts in the places you allowed (a site you allowed included), and an action never searches the web.
+    Today: 1 action task, 5 operations; 3 checked and passed, 0 failed, 0 refused.
+    Results by level so far (recent results weigh more): web through the page or window structure: 3 operations, 3 passed, 0 failed.
+    Skills: none yet.
+    Not tried enough yet in the places you allowed: 15 things (`nsf nervous status --json` lists them); nothing is practised while night operations is 0.
+    Devices: none enrolled besides your machine.
+    What each level can do on your machine right now: nsf nervous probe.
+
+`nsf nervous explain 8b445a4e-d402-41e9-9347-833ab4660e85`:
+
+    Task 8b445a4e-d402-41e9-9347-833ab4660e85 (completed): Open the order form, fill in your name with Ada and place order.
+    Episode ne_2a10d763a3ebd57302eeb3ba09c999f8 in web on your machine; what was asked allows at most lasting changes.
+    First look: 0 things seen (percept 5c64ee6f81f80880).
+    Step 1: wanted to navigate 'order form'; acted through the page or window structure (navigate, changes that can be undone); expected 1 thing; 1 of 1 held; checked another way; looked again (percept f2e70564d8542d8f); 17 unexpected changes.
+    Step 2: wanted to edit 'your name'; acted through the page or window structure (fill, changes that can be undone); expected 1 thing; 1 of 1 held; checked another way; looked again (percept 5f71f7cc8e3271a8).
+    Step 3: wanted to create 'place order'; acted through the page or window structure (click, lasting changes); expected 1 thing; 1 of 1 held; checked another way; looked again (percept f436732295e4894e); 1 unexpected change.
+    Outcome: done and checked (checked another way); 3 steps, 5 model calls, 75 tokens, 0 recoveries, 0.0 s.
+    What the final check read: status shows “Ordered 1 for Ada” when read back after the action.
+    What the routing record holds now for these levels (recent results weigh more): navigate through the page or window structure: 1 operation, 1 passed, 0 failed; edit through the page or window structure: 1 operation, 1 passed, 0 failed; create through the page or window structure: 1 operation, 1 passed, 0 failed.
+    No skill was made from this episode.
+    No question was opened.
+
+`--trace` (trimmed):
+
+    {"at":1800000010.0,"phase":"perceive",…all null…}
+    {"at":1800000010.0,"phase":"understand",…all null…}
+    {"at":1800000010.0,"phase":"decide","step":1,"level":"structure","device":"home","op":"navigate","risk":"reversible","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"predict","step":1,"level":"structure","device":"home","op":"navigate","risk":"reversible","predicates":1,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"act","step":1,"level":"structure","device":"home","op":"navigate","risk":"reversible","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"verify","step":1,"level":"structure","device":"home","op":"navigate","risk":"reversible","predicates":null,"verdict":"pass","channel":"independent","failed":0,"unexpected":17,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"decide","step":2,"level":"structure","device":"home","op":"fill","risk":"reversible","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"predict","step":2,"level":"structure","device":"home","op":"fill","risk":"reversible","predicates":1,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"act","step":2,"level":"structure","device":"home","op":"fill","risk":"reversible","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"verify","step":2,"level":"structure","device":"home","op":"fill","risk":"reversible","predicates":null,"verdict":"pass","channel":"independent","failed":0,"unexpected":0,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"decide","step":3,"level":"structure","device":"home","op":"click","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"predict","step":3,"level":"structure","device":"home","op":"click","risk":"persistent","predicates":1,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"act","step":3,"level":"structure","device":"home","op":"click","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"verify","step":3,"level":"structure","device":"home","op":"click","risk":"persistent","predicates":null,"verdict":"pass","channel":"independent","failed":0,"unexpected":1,"error":null,"rung":null}
+    {"at":1800000010.0,"phase":"verify","step":null,…,"channel":"independent",…}
+    {"at":1800000010.0,"phase":"done",…all null…}
+
+The event rows:
+
+    submitted  {"budget":{…as in trace 1…},"ceiling":"persistent","ceiling_reason":"cue","disclosure_authorized":false,"mode":"act","origin":"console","proposed":false}
+    decision   {"claimed":true,"recovered_lease":false}
+    started    {"holder":"nsf-test","phase":null,"step":null}
+    stage      {"digest":"5c64ee6f81f80880c3e0c8ef884f6687f5a228907b390ed11c299459f486e79a","entities":0,"ms":13,"phase":"perceive"}
+    decision   {"goal":1,"intentions":3,"phase":"understand"}
+    decision   {"device":"home","explored":false,"level":"structure","phase":"decide","step":1,"theta":null}
+    stage      {"phase":"predict","predicates":1,"step":1}
+    stage      {"ms":211,"op":"navigate","phase":"act","risk":"reversible","step":1}
+    stage      {"channel":"independent","error":0.9444,"failed":0,"phase":"verify","step":1,"unexpected":17,"verdict":"pass"}
+    decision   {"device":"home","explored":false,"level":"structure","phase":"decide","step":2,"theta":null}
+    stage      {"phase":"predict","predicates":1,"step":2}
+    stage      {"ms":319,"op":"fill","phase":"act","risk":"reversible","step":2}
+    stage      {"channel":"independent","error":0.0,"failed":0,"phase":"verify","step":2,"unexpected":0,"verdict":"pass"}
+    decision   {"device":"home","explored":false,"level":"structure","phase":"decide","step":3,"theta":null}
+    stage      {"phase":"predict","predicates":1,"step":3}
+    stage      {"ms":287,"op":"click","phase":"act","risk":"persistent","step":3}
+    stage      {"channel":"independent","error":0.5,"failed":0,"phase":"verify","step":3,"unexpected":1,"verdict":"pass"}
+    decision   {"channel":"independent","claims":[{"evidence":"read_back","p":"text_contains","subject":"status","value":"Ordered 1 for Ada"}],"evidence":["read_back"],"goal":"pass","phase":"verify"}
+    completed  {"episode":"ne_2a10d763a3ebd57302eeb3ba09c999f8","outcome":"verified","reason":null}
+
+Read it as: with web access off, the action ran in the one place the owner allowed, a page on this machine's
+loopback; the status page says research is off and that actions do not need it. Three steps through the page's
+structure (go to it, fill the name field with the parameter "Ada" from the owner's words, press "Place order"), each
+looked at again after acting; the goal predicate (the status line reads "Ordered 1 for Ada") rests on a fresh look,
+so the task is `verified`. The first look saw nothing (no page was open yet); the navigate step's 17 unexpected
+changes are the form's controls appearing. `theta` is null because routing was fixed for this trace. The submission
+has no `choice` field: it was submitted with `mode="act"`, not through kind choice. A remote site was not tried: no
+test or trace drives one.
+
+## 5. A step on a device, routed by the owner's words
+
+Two scratch individuals on this machine: A, the home, with its mesh listener on 127.0.0.1, and B, a device that
+embodies A's agent through its own key and file (`tests/nervous/mesh/mesh_testkit.make_pair`, as
+`tests/nervous/mesh/test_two_instances.py` builds them). Web access is off on A (a new individual's default). B
+asked to enrol with the suggested name "my-pc" (the script calls the device's enrolment directly, as `nsf nervous
+enrol LINE --label my-pc` on B would); the owner approved it under the name he chose:
+
+    $ nsf nervous approve FINGERPRINT --label laptop
+    laptop (it asked as my-pc): enrolled, key 941F-42F9-BFE1-D00A-3F2C-C956-4423-4CC9, asked 2026-12-11 01:41 UTC, last in touch never
+    Approved. Your Neuro agent may now act on that device, within the grants you give that device.
+    A grant names the device by its label; until one does, nothing is sent there.
+
+B's own owner allowed its folder `<DIR>/five/b/work` up to lasting changes at the command level (the device's own
+allow-list; the script calls the store function `nsf nervous mesh allow` writes through), B sent its advert, and
+the owner granted that folder on the laptop:
+
+    $ nsf nervous grant files <DIR>/five/b/work --up-to persistent --device laptop
+    ng_ecbbb33b1bb4b57a5c7c880dc1c5dd53
+    ng_ecbbb33b1bb4b57a5c7c880dc1c5dd53 the folder <DIR>/five/b/work (files), up to lasting changes, from console, cli, voice, pocket, pocket-voice, owner; 0 of 1000 operations today; no expiry
+
+B then polled its home in a thread, and "Write hello from home into out.txt in the work folder on the laptop" was
+submitted with `mode="act"` from the console origin. The objective names both the device's name ("laptop") and a
+place of its live grant ("work"), so ruling R-14 routes it there. The home's request rows afterwards, in order:
+`perceive` (the first look), `perform` (the write), `perceive`, `perceive` (the look after the act and the final
+check's read), all `done`; `out.txt` on B holds "hello from home".
+
+The report:
+
+    Your Neuro agent did what was asked and checked the result another way: Write hello from home into out.txt in the work folder on the laptop.
+    What the final check read: the file out.txt exists when read back after the action.
+    Changes that can be undone are listed under action.undo.
+
+    action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "file_exists", "subject": "out.txt", "value": null}],
+             "episode": "ne_bd1d51aaebbd0a147991747ac453ced4", "independent": true, "levels": ["cli"], "outcome": "verified", "reason": null,
+             "reflex": false, "skill": null, "steps": 1, "undo": [{"path": "out.txt", "undo": "remove_path"}]}
+
+`nsf nervous status` (at home):
+
+    Your Neuro agent can act in 1 place you allowed: the folder work (lasting changes).
+    Web research is off. Actions do not need it: your Neuro agent still acts in the places you allowed (a site you allowed included), and an action never searches the web.
+    Today: 1 action task, 3 operations; 1 checked and passed, 0 failed, 0 refused.
+    Results by level: nothing has acted yet.
+    Skills: none yet.
+    Devices: 1 enrolled besides your machine.
+    What each level can do on your machine right now: nsf nervous probe.
+
+`nsf nervous explain fa0e939b-dd24-4a02-b6f5-1c112c56fe35`:
+
+    Task fa0e939b-dd24-4a02-b6f5-1c112c56fe35 (completed): Write hello from home into out.txt in the work folder on the laptop.
+    Episode ne_bd1d51aaebbd0a147991747ac453ced4 in files on device c665c16a51d96ca4; what was asked allows at most sending things out of your machine.
+    First look: 0 things seen (percept af22ac2bbfc3c9d4).
+    Step 1: wanted to create 'out.txt'; acted through the command level (write_file, lasting changes); expected 1 thing; 1 of 1 held; checked another way; looked again (percept 9f76c6cf1e95f04e).
+    Outcome: done and checked (checked another way); 1 step, 3 model calls, 45 tokens, 0 recoveries, 0.3 s.
+    What the final check read: the file out.txt exists when read back after the action.
+    What the routing record holds now for these levels (recent results weigh more): create through the command level: 1 operation, 1 passed, 0 failed.
+    No skill was made from this episode.
+    No question was opened.
+
+`--trace` (trimmed; the real clock):
+
+    {"at":1796953283.8762138,"phase":"perceive",…all null…}
+    {"at":1796953283.8791778,"phase":"understand",…all null…}
+    {"at":1796953283.8820767,"phase":"decide","step":1,"level":"cli","device":"c665c16a51d96ca4","op":"write_file","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1796953283.8857288,"phase":"predict","step":1,"level":"cli","device":"c665c16a51d96ca4","op":"write_file","risk":"persistent","predicates":1,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1796953283.9400105,"phase":"act","step":1,"level":"cli","device":"c665c16a51d96ca4","op":"write_file","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
+    {"at":1796953284.0483303,"phase":"verify","step":1,"level":"cli","device":"c665c16a51d96ca4","op":"write_file","risk":"persistent","predicates":null,"verdict":"pass","channel":"independent","failed":0,"unexpected":0,"error":null,"rung":null}
+    {"at":1796953284.157227,"phase":"verify","step":null,…,"channel":"independent",…}
+    {"at":1796953284.1641312,"phase":"done",…all null…}
+
+The event rows:
+
+    submitted  {"budget":{…as in trace 1…},"ceiling":"outward","ceiling_reason":"cue_and_granted_place","disclosure_authorized":false,"mode":"act","origin":"console","proposed":false}
+    decision   {"claimed":true,"recovered_lease":false}
+    started    {"holder":"nsf-test","phase":null,"step":null}
+    stage      {"digest":"af22ac2bbfc3c9d40039425f3a7891d2d8a54c24590c9bd5010a64f0eae30b1f","entities":0,"ms":0,"phase":"perceive"}
+    decision   {"goal":1,"intentions":1,"phase":"understand"}
+    decision   {"device":"c665c16a51d96ca4","explored":false,"level":"cli","phase":"decide","step":1,"theta":0.7039}
+    stage      {"phase":"predict","predicates":1,"step":1}
+    stage      {"ms":51,"op":"write_file","phase":"act","risk":"persistent","step":1}
+    stage      {"channel":"independent","error":0.0,"failed":0,"phase":"verify","step":1,"unexpected":0,"verdict":"pass"}
+    decision   {"channel":"independent","claims":[{"evidence":"read_back","p":"file_exists","subject":"out.txt","value":null}],"evidence":["read_back"],"goal":"pass","phase":"verify"}
+    completed  {"episode":"ne_bd1d51aaebbd0a147991747ac453ced4","outcome":"verified","reason":null}
+
+Read it as: the home decided every operation (`authority.decide` at A) and sent one perform request; B checked the
+home's signature, its grant copy and its own allow-list and wrote the file; the final check is a separate read through
+B, so the task is `verified`. At home the device is "laptop", the owner's name, with its own suggestion beside it
+("it asked as my-pc"); only the owner's name routes (migration 33). The device itself still shows the name it asked
+with (lane S2b's open item). The objective's ceiling is `outward` because a device's place counts as
+a remote one (ruling R-8). Two things this trace also shows, as built at 59048ad9: `nsf nervous status` counts results
+by level for your machine only, so it says "nothing has acted yet" while `explain` shows the routing record's row for
+the laptop; and `explain` names the device by its id, not its name. Both machines were this one, on loopback; no
+second machine, no transport but loopback, no TLS.

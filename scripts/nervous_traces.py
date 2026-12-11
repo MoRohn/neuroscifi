@@ -1,37 +1,52 @@
-"""The three traces of docs/nervous/TRACES.md: three action tasks through the product's own entry points on scratch
+"""The five traces of docs/nervous/TRACES.md: five action tasks through the product's own entry points on scratch
 individuals, with the scripted answer model the tests use (tests/nervous/nervous_loopkit.Scripted in place of
-`loop.gateway_for`; no model server is called) and the tests' fixed clock.
+`loop.gateway_for`; no model server is called) and the tests' fixed clock (the fifth uses the real clock: the mesh's
+signed messages must be fresh).
 
     python scripts/nervous_traces.py DIR
 
-DIR must not exist; it is made and holds the three individuals and their workspaces (delete it after). Each task is
+DIR must not exist; it is made and holds the individuals and their workspaces (delete it after). Each task is
 submitted as the console submits it (or through orchestrator.submit), claimed by the scheduler and run by
-orchestrator.run -> nervous.runner.run with the real providers (the files level needs a working bubblewrap sandbox).
-For each task it prints the report, `nsf nervous status`, `nsf nervous explain TASK`, `explain TASK --trace`,
-`nsf nervous grants`, the task's event rows and its open question; DIR's path is printed as <DIR>.
+orchestrator.run -> nervous.runner.run with the real providers (the files level needs a working bubblewrap sandbox,
+the web level a Chromium for Playwright, the mesh the crypto extra). For each task it prints the report, `nsf nervous
+status`, `nsf nervous explain TASK`, `explain TASK --trace`, `nsf nervous grants`, the task's event rows and its open
+question; DIR's path is printed as <DIR>.
 
 1. files: "Rename notes.txt to ideas.txt in my workspace" under a folder grant up to lasting changes
    (verified: the files are read back after the move);
 2. service: "Save hello through the echo tool" under an MCP grant (the fixture echo server): the goal rests on the
    tool's own answer only, so the task ends "done, not independently checked" (ruling R-12);
-3. files: the same rename under a folder grant that allows looking only: refused, with its question."""
+3. files: the same rename under a folder grant that allows looking only: refused, with its question;
+4. web, with web access OFF (owner decision D-N7): "Open the order form, fill in your name with Ada and place order"
+   on a loopback page (tests/nervous/fixtures/web/form.html, served on 127.0.0.1) under a web grant with
+   `--loopback`, through the structure level in headless Chromium; routing is fixed to the first available level
+   (as tests/nervous/test_end_to_end.py fixes it), so the structure level acts rather than a sampled one;
+5. a device: two scratch individuals on this machine, A the home with its mesh listener on 127.0.0.1 and B a device
+   embodying it (tests/nervous/mesh/mesh_testkit.make_pair, as tests/nervous/mesh/test_two_instances.py does); B asks
+   to enrol as "my-pc", the owner approves it as "laptop" (`nsf nervous approve FINGERPRINT --label laptop`), B's
+   owner allows its folder `work`, the owner grants that folder on the laptop (`nsf nervous grant ... --device
+   laptop`), and "Write hello from home into out.txt in the work folder on the laptop" names both the device's name
+   and the place (ruling R-14), so the step is performed on B and the final check reads it back."""
 import argparse
 import contextlib
 import io
 import json
 import shutil
 import sys
+import time
 import types
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE / "tests" / "nervous"))
+sys.path.insert(0, str(BASE / "tests" / "nervous" / "mesh"))
 from nervous_loopkit import T0, Clock, Scripted, Services, act, call, handle  # noqa: E402
 
 from neuroscifi import cli  # noqa: E402
 from neuroscifi.console import server  # noqa: E402
 from neuroscifi.instance import store  # noqa: E402
 from neuroscifi.nervous import cli as nervous_cli, environments, loop  # noqa: E402
+from neuroscifi.nervous.policy import Policy  # noqa: E402
 from neuroscifi.webcortex import orchestrator, scheduler, state  # noqa: E402
 
 RENAME = "Rename notes.txt to ideas.txt in my workspace"
@@ -40,19 +55,28 @@ PLAN = {"intentions": [{"verb": "organize", "object": "notes.txt", "expect": [],
         "goal": [{"p": "file_exists", "path": "ideas.txt"}, {"p": "file_absent", "path": "notes.txt"}]}
 ECHO_PLAN = {"intentions": [{"verb": "create", "object": "echo tool", "expect": [], "parameters": {"text": "hello"}}],
              "goal": [{"p": "field_equals", "path": "echo", "value": "hello"}]}
+FORM = "Open the order form, fill in your name with Ada and place order"
+FORM_PLAN = {"intentions": [{"verb": "navigate", "object": "order form", "expect": [], "parameters": {}},
+                            {"verb": "edit", "object": "your name", "expect": [], "parameters": {"name": "Ada"}},
+                            {"verb": "create", "object": "place order", "expect": [], "parameters": {}}],
+             "goal": [{"p": "text_contains", "target": {"role": "status"}, "text": "Ordered 1 for Ada"}]}
+WRITE = "Write hello from home into out.txt in the work folder on the laptop"
+WRITE_PLAN = {"intentions": [{"verb": "create", "object": "out.txt", "expect": [],
+                              "parameters": {"path": "out.txt", "text": "hello from home"}}],
+              "goal": [{"p": "file_exists", "path": "out.txt"}]}
 
 
 class Product:
-    """One scratch individual with web access on, a workspace holding notes.txt, and the scripted model."""
+    """One scratch individual with web access on (or off), a workspace holding notes.txt, and the scripted model."""
 
-    def __init__(self, root, name):
+    def __init__(self, root, name, web=True):
         base = root / name
         base.mkdir(parents=True)
         self.root = root
         self.clock = Clock(T0 + 10)
         self.path = base / "i.sqlite"
         self.db = store.create(self.path, T0)
-        state.set_config(self.db, {"enabled": True, "kind_choice": False}, T0)
+        state.set_config(self.db, {"enabled": web, "kind_choice": False}, T0)
         self.ws = base / "workspace"
         self.ws.mkdir()
         (self.ws / "notes.txt").write_text("hello")
@@ -80,7 +104,7 @@ class Product:
         task_id, _ = scheduler.claim_next(self.db, self.services.holder, self.clock())
         return orchestrator.run(self.db, task_id, self.services)
 
-    def show(self, title, task_id, out):
+    def show(self, title, task_id, out, workspace=True):
         print(f"\n######## {title}")
         print("task status:", out["status"])
         print("report answer:", out["result"]["answer"][0]["text"])
@@ -97,8 +121,27 @@ class Product:
             print(f"  {kind:<10} {self.shown(detail)}")
         for (text,) in self.db.execute("SELECT question FROM pending WHERE scope=?", (f"web:action:{task_id}",)):
             print("pending question:", self.shown(text))
-        print("in the workspace now:", sorted(p.name for p in self.ws.iterdir()))
-        self.db.close()
+        if workspace:
+            print("in the workspace now:", sorted(p.name for p in self.ws.iterdir()))
+
+
+class Home(Product):
+    """The home of the two-instance mesh (mesh_testkit.make_pair: A under <DIR>/five/a, B under <DIR>/five/b), read
+    and commanded as a Product, on the real clock (signed messages must be fresh). Web access as a new individual
+    has it (off)."""
+
+    def __init__(self, root, pair):
+        self.root, self.pair = root, pair
+        self.clock = time.time
+        self.path, self.db, self.ws = pair.home_path, pair.db, pair.workspace
+        self.services = Services(self.path, self.clock)
+        self.model = None
+        nervous_cli._now = self.clock
+        loop.gateway_for = lambda db, db_path, task_id: self.model
+
+
+def web_access(db):
+    return "on" if state.get_config(db).enabled else "off"
 
 
 def main(argv=None):
@@ -115,6 +158,7 @@ def main(argv=None):
     out = p.work(Scripted(PLAN, [lambda m: [act(0, "move", handle(m, "notes.txt"))],
                                  [call("finish", summary="renamed")]]))
     p.show("1 files: a rename, verified by a read-back", task_id, out)
+    p.db.close()
 
     p = Product(root, "two")
     workspace = environments.workspace(p.path)
@@ -129,6 +173,7 @@ def main(argv=None):
                                                      {"text": '{"text": "hello"}'}, expect)],
                                       [call("finish", summary="saved")]]))
     p.show("2 service: the tool's own answer only", task_id, out)
+    p.db.close()
 
     p = Product(root, "three")
     assert p.nsf("grant", "files", str(p.ws), "--up-to", "observe")[0] == 0
@@ -136,6 +181,54 @@ def main(argv=None):
     out = p.work(Scripted(PLAN, [lambda m: [act(0, "move", handle(m, "notes.txt"))],
                                  [call("finish", summary="could not")]]))
     p.show("3 files: refused, with its question", task_id, out)
+    p.db.close()
+
+    from test_runner import FormServer
+    p = Product(root, "four", web=False)
+    print("\nweb access of the fourth individual:", web_access(p.db))
+    site = FormServer()
+    loop.DEFAULT_POLICY = Policy(routing="fixed")
+    try:
+        assert p.nsf("grant", "web", f"127.0.0.1:{site.port}", "--loopback", "--up-to", "persistent")[0] == 0
+        task_id = orchestrator.submit(p.db, FORM, p.clock(), mode="act", origin="console")["id"]
+        out = p.work(Scripted(FORM_PLAN, [
+            [act(0, "go_to", None, {"origin": "127.0.0.1"})],
+            lambda m: [act(1, "enter_text", handle(m, "Your name"), {"param": "name"})],
+            lambda m: [act(2, "activate", handle(m, "Place order", "button"), None,
+                           [{"p": "text_contains", "target": {"role": "status"}, "text": "Ordered 1"}])],
+            [call("finish", summary="ordered")]]))
+        p.show(f"4 web, with web access {web_access(p.db)}: a loopback form", task_id, out, workspace=False)
+    finally:
+        site.close()
+        p.db.close()
+    loop.DEFAULT_POLICY = Policy()
+
+    from mesh_testkit import close_pair, make_pair
+    (root / "five").mkdir()
+    pair = make_pair(root / "five")
+    try:
+        p = Home(root, pair)
+        print("\nweb access of the home:", web_access(p.db))
+        asked = pair.device.enrol(pair.invite(), "my-pc")
+        code, text = p.nsf("approve", asked["fingerprint"], "--label", "laptop")
+        print(f"\n$ nsf nervous approve FINGERPRINT --label laptop   (exit {code})\n{p.shown(text.rstrip())}")
+        pair.allow("persistent")
+        assert pair.device.send_advert() == {"ok": True}
+        code, text = p.nsf("grant", "files", str(pair.workspace), "--up-to", "persistent", "--device", "laptop")
+        print(f"\n$ nsf nervous grant files <DIR>/five/b/work --up-to persistent --device laptop   (exit {code})")
+        print(p.shown(text.rstrip()))
+        code, text = p.nsf("devices")
+        print(f"\n$ nsf nervous devices   (exit {code})\n{p.shown(text.rstrip())}")
+        pair.run_device(wait=0.5)
+        task_id = orchestrator.submit(p.db, WRITE, p.clock(), mode="act", origin="console")["id"]
+        out = p.work(Scripted(WRITE_PLAN, [[act(0, "write", None, {"param": "text"})],
+                                           [call("finish", summary="written")]]))
+        print("\nrequests at home (kind, state):", [tuple(r) for r in pair.db.execute(
+            "SELECT kind, state FROM nervous_requests ORDER BY created_at, id")])
+        print("out.txt on B:", repr((pair.workspace / "out.txt").read_text()))
+        p.show("5 a device: the step performed on the laptop", task_id, out)
+    finally:
+        close_pair(pair)
     return 0
 
 
