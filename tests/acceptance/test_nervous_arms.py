@@ -12,7 +12,14 @@ from neuroscifi.nervous import experience
 
 def test_the_five_arms_switch_what_they_say():
     a = arms.arms()
-    assert tuple(a) == arms.ARM_NAMES == ("learning_off", "examples_only", "routing_only", "skills_validated", "full")
+    assert tuple(a) == arms.ARM_NAMES == ("learning_off", "examples_only", "routing_only", "skills_validated", "full",
+                                          "full_owner_yes")                  # N22: full_owner_yes added
+    yes = a["full_owner_yes"]
+    assert (yes.promotion, yes.owner_promotes, yes.policy, yes.examples, yes.consolidate) == \
+        ("owner", True, a["full"].policy, True, True)
+    assert [n for n, arm in a.items() if arm.owner_promotes] == ["full_owner_yes"]
+    assert all(arm.describe()["promotion_means"] for arm in a.values())
+    assert "nobody promotes" in a["full"].promotion_means() and "acting as the owner" in yes.promotion_means()
     off = a["learning_off"]
     assert (off.policy.routing, off.policy.skills, off.policy.learning, off.examples, off.consolidate) == \
         ("fixed", False, False, False, False)
@@ -45,6 +52,41 @@ def test_setup_writes_the_arms_settings_through_the_owners_command(individual):
     shown = common.owner(["nervous", "config", "show"], individual)
     text = repr(shown)
     assert "validated" in text and "500" in text
+
+
+def test_owner_promote_adopts_each_eligible_skill_through_the_owners_command(individual, monkeypatch):
+    """N22: the full_owner_yes arm's step after a pass runs `nsf nervous promote ID` for each eligible skill (and only
+    those), as the owner would; nothing is promoted on an individual without one."""
+    db = store.open_existing(individual)
+    try:
+        assert arms.owner_promote(db, individual) == []
+    finally:
+        db.close()
+
+    class Listed:                       # an individual whose skill table lists two eligible skills
+        def __init__(self):
+            self.asked = []
+
+        def commit(self):
+            pass
+
+        def execute(self, sql, *args):
+            self.asked.append(sql)
+            return [("nk_a",), ("nk_b",)]
+    said = []
+
+    def owner(argv, path):
+        said.append(argv)
+        if argv[-1] == "nk_b":
+            raise RuntimeError("refused: not eligible")
+        return {}
+    monkeypatch.setattr(common, "owner", owner)
+    listed = Listed()
+    assert arms.owner_promote(listed, individual) == [{"skill": "nk_a", "promoted": True},
+                                                      {"skill": "nk_b", "promoted": False,
+                                                       "why": "refused: not eligible"}]
+    assert said == [["nervous", "promote", "nk_a"], ["nervous", "promote", "nk_b"]]
+    assert "state='eligible'" in listed.asked[0]
 
 
 def test_the_pass_between_blocks_is_the_products_own(individual):
