@@ -309,6 +309,69 @@ def download(folder, root=None, *, progress=None, opener=None, base=None) -> dic
     return {"folder": folder, "fetched_bytes": total - before, "files": [item["path"] for item in todo]}
 
 
+# ---- a copy put elsewhere before: moved into place (adopt) ---------------------------------------------------------
+
+def _same_disk(a, b) -> bool:
+    return os.stat(a).st_dev == os.stat(b).st_dev
+
+
+def adopt(folder, old, *, base, progress=None) -> dict:
+    """Move a complete copy of `folder` found at `old` (where it was put before setup could install it) to `base`,
+    where the server reads it. On one disk, with nothing at `base` yet: one rename of the whole folder. Otherwise file
+    by file, the files already in place at `base` kept: on one disk each is renamed; across disks each is copied beside
+    its place (`.part`, 0600), checked against the catalog's sha256 while it is copied, and only then put in place and
+    remembered as checked; the old copies are removed once every file is in place. The caller checks the moved files
+    (verify) and the free disk of a copy. Returns {"folder", "moved_bytes", "copied"}; raises WeightsError, OSError."""
+    old, base = Path(old), Path(base)
+    entry = catalog()[folder]
+    with _locked(base.parent, folder):
+        todo = missing(folder, base=base)
+        total = sum(item["size"] for item in todo)
+        if not todo:
+            return {"folder": folder, "moved_bytes": 0, "copied": False}
+        same = _same_disk(old, base.parent)
+        if same and not os.path.lexists(base):
+            os.rename(old, base)               # what `mv` does on one disk: the folder itself, nothing copied
+            return {"folder": folder, "moved_bytes": total, "copied": False}
+        done = 0
+        for item in todo:
+            source, target = old / item["path"], base / item["path"]
+            part = base / (item["path"] + PART)
+            _make_folders(target.parent, 0o755)
+            _ours(target.parent)
+            if same:
+                os.replace(source, target)
+            else:
+                digest = hashlib.sha256()
+                with open(source, "rb") as src, \
+                        os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600),
+                                  "wb") as out:
+                    for chunk in iter(lambda: src.read(CHUNK), b""):
+                        out.write(chunk)
+                        digest.update(chunk)
+                    out.flush()
+                    os.fsync(out.fileno())
+                if digest.hexdigest() != item["sha256"]:
+                    part.unlink(missing_ok=True)
+                    raise WeightsError(f"{item['path']} of {entry['repo']} in the old folder does not match the pinned "
+                                       "sha256; it was not copied, and the old folder was left as it is")
+                os.replace(part, target)
+                _remember(target, item["sha256"])
+            part.unlink(missing_ok=True)       # a partial download of it is no longer needed
+            done += item["size"]
+            if progress is not None:
+                progress({"stage": "move", "file": item["path"], "done_bytes": done, "total_bytes": total})
+        if not same:
+            for item in todo:
+                (old / item["path"]).unlink(missing_ok=True)
+    for folder_now, _, _ in sorted(os.walk(old), key=lambda w: -len(w[0])):     # the folders left empty, deepest first
+        try:
+            os.rmdir(folder_now)
+        except OSError:
+            pass
+    return {"folder": folder, "moved_bytes": total, "copied": not same}
+
+
 # ---- the files in place: checked once (verify) ---------------------------------------------------------------------
 
 def stamp_path() -> Path:

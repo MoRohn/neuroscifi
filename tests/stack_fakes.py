@@ -29,6 +29,7 @@ class FakeDocker:
         # docker's own health check runs every 30 s: a container the deploy's wait command found answering still
         # reads "starting" for this many more looks
         self.health_lag = health_lag
+        self.key_dir = None               # deploy/vision/run.sh key: the folder of its key file (a test sets it)
 
     def __call__(self, argv, timeout):
         argv = [str(a) for a in argv]
@@ -122,6 +123,15 @@ class FakeDocker:
                         self.boxes[box]["health"] = "healthy"
         elif action == "build":
             self.images.update({"neuroscifi-voice-asr:0.7.0", "neuroscifi-voice-tts:0.7.0"})
+        elif action == "key":                # as run.sh: made 0600 when missing; the path is printed, never the key
+            if self.key_dir is None:
+                return done(1, "", "run.sh: the fake has no key folder")
+            path = self.key_dir / "vision_api_key"
+            if not path.exists():
+                self.key_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+                path.write_text("nsf-fake-vision-key\n")
+                path.chmod(0o600)
+            return done(0, f"{path}\n")
         return done(0, "ok")
 
     def commands(self, *words):

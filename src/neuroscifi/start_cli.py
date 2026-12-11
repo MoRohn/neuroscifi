@@ -4,7 +4,9 @@ nsf start       run everything `nsf setup` configured (research worker, owner co
                 setup page) in one terminal, open the console in the browser, and stop all of it with Ctrl-C. The stack
                 services setup included (the search engine, the local model, memory by meaning, voice) are started
                 when they are not running, beside the three, and keep running after Ctrl-C (`nsf services stop`
-                stops them). While it runs it also does what two systemd timers do for an installed deployment: the
+                stops them). The vision model, which setup also installs, is named but never started here: a step
+                that needs it starts it, and the idle pass stops it once idle. While it runs it also does what two
+                systemd timers do for an installed deployment: the
                 research timer pass (`nsf web tick --queue`, every 15 minutes) and, while an idle timeout is set, the
                 idle-unloading pass (`nsf resources tick`, every minute); and always the sleep pass (`nsf sleep
                 tick`, every 15 minutes), which reads the sleep setting each time and does nothing while it is off
@@ -48,7 +50,7 @@ class StartError(Exception):
 def load_record(path=None) -> dict:
     """The setup record. `nsf start` runs the commands in it, so it must be a file of this user that others cannot
     write."""
-    from .setup_cli import RecordRefused, read_setup_record, setup_record_path
+    from .setup_record import RecordRefused, read_setup_record, setup_record_path
     path = Path(path) if path else setup_record_path()
     try:
         record = read_setup_record(path)
@@ -69,6 +71,17 @@ def stack_of(record) -> list[str]:
     from .stack import NAMES
     stack = record.get("stack") if record.get("version") == 2 else None
     return [name for name in NAMES if isinstance(stack, list) and name in stack]
+
+
+def on_demand_of(record) -> list[str]:
+    """The on-demand services a record installed (its "on_demand", version 2: the vision model). `nsf start` names
+    them and never starts them: a step that needs one starts it, and the idle pass stops it once idle."""
+    from .stack.services import ON_DEMAND
+    listed = record.get("on_demand") if record.get("version") == 2 else None
+    return [name for name in ON_DEMAND if isinstance(listed, list) and name in listed]
+
+
+ON_DEMAND_LINE = "{label} is not started now: it starts when a step needs it, and stops once idle"
 
 
 def _and(words) -> str:
@@ -402,6 +415,7 @@ def _start(a):
         print(f"nsf start: {OLD_RECORD}", file=sys.stderr)
     services = [s for s in record["services"] if s.get("name") in SERVICES and isinstance(s.get("argv"), list)]
     names = stack_of(record)
+    on_demand = on_demand_of(record)
     lock = threading.Lock()
 
     def say(name, text):
@@ -415,9 +429,16 @@ def _start(a):
             print(f"{s['name']}: nsf {shlex.join(s['argv'])}")
         for name in names:
             print(f"{name}: {STACK[name].label}, started when it is not running (nsf services start {name})")
+        for name in on_demand:
+            print(f"{name}: " + ON_DEMAND_LINE.format(label=STACK[name].label))
         for line in ticks.lines():
             print(line)
         return 0
+    if on_demand:
+        from .stack import STACK
+        for name in on_demand:
+            line = ON_DEMAND_LINE.format(label=STACK[name].label)
+            say(name, line[:1].upper() + line[1:])
     url_file = Path(record["console_url_file"])
     procs, opener = [], None
     started = time.time()

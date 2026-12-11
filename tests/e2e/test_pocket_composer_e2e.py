@@ -636,9 +636,27 @@ UNDER = """() => { const e = document.activeElement, form = document.getElementB
 # later; a control counts as covered when both reads find it so. A read inside a frame callback alone can see the
 # dock already taller while the bar above it still stands on the dock's last height: ask.mjs writes --ask-h from its
 # ResizeObserver, which runs later in that frame, before it paints (measured frame by frame at 390x844: the dock
-# 187 -> 211 px, --ask-h 187 -> 211 one callback later, the bar never painted over the dock)
-PAINTED = f"""() => {{ const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-    return frame().then(frame).then(frame).then(() => {{ const a = ({UNDER})(); return frame().then(() => a && ({UNDER})()); }}); }}"""
+# 187 -> 211 px, --ask-h 187 -> 211 one callback later, the bar never painted over the dock).
+# Both reads must also find the same layout (the dock's and the bar's boxes, the page's scroll): while the dock grows
+# in frames one after another (the reply's "Queued", then the task opening), the second read can fall in the frame of
+# the next growth, before the rule's frame after it (caught on CI 2026-12-11: the dock 187 -> 285 -> 307 px in two
+# frames, the rule clearing the control at each, the read between them). Then the reads go on frame by frame, up to
+# 30, until two in a row see one layout: a control counts as covered only when it stays covered once the layout holds.
+PAINTED = """() => { const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    const under = (""" + UNDER + """);
+    const layout = () => { const f = document.getElementById('researchform').getBoundingClientRect();
+      const m = document.getElementById('messagebar'), b = m ? m.getBoundingClientRect() : { top: 0, height: 0 };
+      return [f.top, f.height, b.top, b.height, scrollY].map(Math.round).join(); };
+    return frame().then(frame).then(frame).then(async () => {
+      let a = under(), was = layout();
+      for (let i = 0; i < 30; i++) {
+        await frame();
+        const b = under(), now = layout();
+        if (!a || !b) return null;
+        if (now === was) return b;
+        a = b; was = now;
+      }
+      return a; }); }"""
 # the CI runner's wider fallback font, as NSF_E2E_FONT_ADJUST=0.60 draws it, set by the test itself
 WIDER = """(() => { const set = () => { const e = document.documentElement; if (!e) return false;
     e.style.fontSizeAdjust = '0.6'; return true; };

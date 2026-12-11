@@ -126,9 +126,9 @@ def test_a_second_run_says_already_done_and_writes_nothing(capsys, home):
 
 def test_the_human_report_has_one_plain_line(capsys, home):
     code, text, _ = setup(capsys, home, json_out=False)
-    assert code == 0 and re.search(r"^ +12\. files +done +" + re.escape(DONE) + "$", text, re.M), text
+    assert code == 0 and re.search(r"^ +13\. files +done +" + re.escape(DONE) + "$", text, re.M), text
     code, text, _ = setup(capsys, home, json_out=False)
-    assert re.search(r"^ +12\. files +already done +" + re.escape(DONE) + "$", text, re.M), text
+    assert re.search(r"^ +13\. files +already done +" + re.escape(DONE) + "$", text, re.M), text
 
 
 def test_upload_turned_off_by_hand_stays_off(capsys, home):
@@ -210,7 +210,7 @@ def test_without_files_leaves_both_off_and_later_runs_remember_it(capsys, home):
 def test_with_files_or_full_brings_it_back(capsys, home, back):
     setup(capsys, home, "--without", "files")
     code, report, _ = setup(capsys, home, *back, "--without", "search", "--without", "model", "--without", "memory",
-                            "--without", "voice")
+                            "--without", "voice", "--without", "vision")
     assert code == 0 and step(report, "files")["status"] == "done", step(report, "files")
     assert "files" not in record(home)["without"]
     assert settings(home)["upload"] is True and settings(home)["learning"] == "record"
@@ -486,7 +486,7 @@ def test_a_decline_never_overrides_a_change_made_by_hand_and_full_brings_it_back
     files = step(setup(capsys, home)[1], "files")
     assert files["status"] == "skipped" and settings(home)["upload"] is False
     code, report, _ = setup(capsys, home, "--full", "--without", "search", "--without", "model", "--without",
-                            "memory", "--without", "voice")
+                            "memory", "--without", "voice", "--without", "vision")
     files = step(report, "files")
     assert files["status"] == "done" and files["kept"] == ["form_learning"]
     assert settings(home)["upload"] is True and settings(home)["learning"] == "apply"
@@ -569,7 +569,8 @@ def test_with_the_view_off_a_hand_set_upload_is_listed_as_kept_too(capsys, home)
 
 
 def test_core_then_full_keeps_what_the_owner_set(capsys, home):
-    full = ("--full", "--without", "search", "--without", "model", "--without", "memory", "--without", "voice")
+    full = ("--full", "--without", "search", "--without", "model", "--without", "memory", "--without", "voice",
+            "--without", "vision")
     setup(capsys, home)
     files = step(setup(capsys, home, *full)[1], "files")
     assert files["status"] == "already done" and files["detail"] == DONE

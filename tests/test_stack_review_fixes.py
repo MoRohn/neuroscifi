@@ -315,7 +315,7 @@ def test_a_core_install_is_kept_and_one_service_can_be_added_to_it(capsys, home,
     assert step(report, "search")["detail"].startswith("not part of the core install you chose (nsf setup --full")
     code, report, _ = setup(capsys, home, "--with", "model")
     assert report["profile"] == "full" and report["stack"] == ["model"]
-    assert record(home)["without"] == ["search", "memory", "voice"]
+    assert record(home)["without"] == ["search", "memory", "voice", "vision"]
 
 
 def test_a_version_1_record_is_core_for_services_and_start_and_setup_brings_the_stack(capsys, home, computer,
@@ -626,7 +626,7 @@ def test_setup_checks_the_weights_first_and_a_damaged_file_needs_attention(capsy
     assert code == 3 and voice["status"] == "needs attention" and "does not match the pinned sha256" in voice["detail"]
     assert str(pc.models / "kokoro-82m") in voice["detail"] and voice["fix"] == "nsf services fetch voice"
     assert not pc.fake.commands("voice/run.sh", "start")                # not started on a damaged file
-    assert set(pc.verified) == {f for name in ("model", "memory", "voice") for f in weights.folders(name)}
+    assert set(pc.verified) == {f for name in ("model", "memory", "voice", "vision") for f in weights.folders(name)}
 
 
 def test_nsf_services_verify_checks_on_demand(tmp_path, monkeypatch, capsys):
@@ -781,15 +781,17 @@ def test_ctrl_c_during_a_download_keeps_the_partial_file(capsys, home, computer,
 # ---- M, N and the plan screen --------------------------------------------------------------------------------------
 def test_the_plan_screen_counts_the_one_vllm_image_once(capsys, home, computer, monkeypatch):
     """The docs lane's M: the model, the memory models and the voice base are one image; it was counted three
-    times (about 153 GB, about 2 hours, instead of about 75 GB)."""
+    times (about 153 GB, about 2 hours, instead of about 75 GB). The vision model uses it too, and adds its weights
+    only (about 94 GB in all)."""
     computer({}, weights_of=(), images=set())
     Wizard(monkeypatch, "n")
     assert cli.main(["setup", "--db", str(home / "ind.sqlite")]) == 0
     out = capsys.readouterr().out
-    weights_total = sum(weights.total_bytes(f) for name in ("model", "memory", "voice") for f in weights.folders(name))
+    weights_total = sum(weights.total_bytes(f) for name in ("model", "memory", "voice", "vision")
+                        for f in weights.folders(name))
     images_total = sum(services.IMAGE_BYTES.values())
     assert f"To download: about {round((weights_total + images_total) / 1e9)} GB from the internet." in out
-    assert "To download: about 75 GB" in out and "Time: about an hour" in out
+    assert "To download: about 94 GB" in out and "Time: about an hour" in out
     assert "Now: not installed (missing the weights and the image)." in out
 
 
