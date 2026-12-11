@@ -897,7 +897,7 @@ class Loop:
             if isinstance(found, str):
                 self.refused_before("value_not_in_plan", found)
                 return {"refused": found}
-            content, source, target, value = found, target, None, {"text": found}
+            content, source, target, value = found[0], target, None, {"text": found[0]}
         elif ref is not None:                       # N18: where the target moves to, computed by code
             found = self.derive(it, how, target, ref)
             if isinstance(found, str):
@@ -1019,7 +1019,7 @@ class Loop:
         return replace(it, parameters=dict(it.parameters, to=to))
 
     def derive_content(self, it, how: str, target, ref: str):
-        """R-19 (lane N22): the content of a file write computed by code (derived.produce) from the target file, its
+        """R-19 (lane N22): (the content,) of a file write computed by code (derived.produce) from the target file, its
         SOURCE, read through one authority-decided read of this place (`read_paths`: a `read_file` at `observe`,
         charged as any operation), and the objective's words; or the plain reason it is refused: only a write of the
         plan in a files place; a source that is one file of the latest look, its name and its text free of
@@ -1051,7 +1051,7 @@ class Loop:
             return "the source does not have the form the transform reads"
         if len(out.encode("utf-8")) > derived.MAX_OUTPUT:
             return "the derived content would be too large"
-        return out
+        return (out,)
 
     def located(self, op: Operation, it: intent.Intention, value: dict | None) -> Operation | None:
         """B2: the `input`-level operation at the point a vision `locate` found on a fresh screenshot of the place
