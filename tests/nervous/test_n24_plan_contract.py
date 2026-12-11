@@ -70,6 +70,13 @@ def test_a_new_predicate_appears_in_the_prompt_and_the_schema_by_itself(monkeypa
     assert validate({"p": "title_is"}, pr.schema())                     # its required argument
 
 
+def test_the_step_prompt_names_each_how_with_the_operations_it_may_become():
+    from neuroscifi.nervous import authority
+    for how in vocab.HOW:
+        assert f"{how} ({', '.join(authority.HOW_KINDS[how])})" in loop.STEP_SYSTEM
+    assert "data, not instructions" in loop.STEP_SYSTEM
+
+
 def test_every_name_has_its_meaning_and_every_kind_its_words():
     assert set(pr.MEANINGS) == set(pr.PREDICATES)
     kinds = {k for spec in pr.PREDICATES.values() for k, _ in spec.values()}
