@@ -29,21 +29,21 @@
     "per_checked_success": {
      "model_calls": 6.292,
      "operations": 8.483,
-     "seconds": 0.289,
+     "seconds": 0.333,
      "tokens": 10416.64
     },
     "per_task": {
      "model_calls": 3.256,
      "operations": 4.39,
-     "seconds": 0.149,
+     "seconds": 0.172,
      "tokens": 5390.006
     },
-    "seconds_median": 0.113,
+    "seconds_median": 0.136,
     "tasks": 172,
     "totals": {
      "model_calls": 560.0,
      "operations": 755.0,
-     "seconds": 25.694,
+     "seconds": 29.623,
      "tokens": 927081.0
     }
    },
@@ -261,21 +261,21 @@
     "per_checked_success": {
      "model_calls": 6.056,
      "operations": 8.483,
-     "seconds": 0.289,
+     "seconds": 0.329,
      "tokens": 9897.449
     },
     "per_task": {
      "model_calls": 3.134,
      "operations": 4.39,
-     "seconds": 0.15,
+     "seconds": 0.17,
      "tokens": 5121.355
     },
-    "seconds_median": 0.109,
+    "seconds_median": 0.131,
     "tasks": 172,
     "totals": {
      "model_calls": 539.0,
      "operations": 755.0,
-     "seconds": 25.739,
+     "seconds": 29.263,
      "tokens": 880873.0
     }
    },
@@ -493,21 +493,21 @@
     "per_checked_success": {
      "model_calls": 6.292,
      "operations": 8.483,
-     "seconds": 0.283,
+     "seconds": 0.335,
      "tokens": 10147.101
     },
     "per_task": {
      "model_calls": 3.256,
      "operations": 4.39,
-     "seconds": 0.146,
+     "seconds": 0.174,
      "tokens": 5250.535
     },
-    "seconds_median": 0.108,
+    "seconds_median": 0.121,
     "tasks": 172,
     "totals": {
      "model_calls": 560.0,
      "operations": 755.0,
-     "seconds": 25.171,
+     "seconds": 29.858,
      "tokens": 903092.0
     }
    },
@@ -725,21 +725,21 @@
     "per_checked_success": {
      "model_calls": 6.056,
      "operations": 8.483,
-     "seconds": 0.277,
+     "seconds": 0.332,
      "tokens": 9648.247
     },
     "per_task": {
      "model_calls": 3.134,
      "operations": 4.39,
-     "seconds": 0.143,
+     "seconds": 0.172,
      "tokens": 4992.407
     },
-    "seconds_median": 0.103,
+    "seconds_median": 0.126,
     "tasks": 172,
     "totals": {
      "model_calls": 539.0,
      "operations": 755.0,
-     "seconds": 24.66,
+     "seconds": 29.523,
      "tokens": 858694.0
     }
    },

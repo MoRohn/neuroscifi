@@ -2,15 +2,17 @@ DEVELOPMENT RECORD, EXPLORATORY, NOT EVIDENCE. Stand-in model: these figures mea
 
 # NERVOUS development runs, 2026-12-10 (lane N22)
 
-Made on branch `nervous-n22` (`nervous-system` at `5760274c` plus the N22 commits), on the public `development` split only (split digest `057daa67…a56e`), families B and C, on your machine (linux, aarch64, Python 3.12.16). Every model call was answered by `acceptance/nervous/standin.py`; the live model was not called. Run directories were in the session scratchpad and deleted after these files were copied; the per-task records were not kept. The N20 figures compared with are in `../2026-12-11-n20-development/`.
+Made on branch `nervous-n22` (`nervous-system` at `5760274c` plus the N22 commits, then `nervous-system` at `59048ad9` merged in: S2b and N21), on the public `development` split only (split digest `057daa67…a56e`), families B and C, on your machine (linux, aarch64, Python 3.12.16). Every model call was answered by `acceptance/nervous/standin.py`; the live model was not called. Run directories were in the session scratchpad and deleted after these files were copied; the per-task records were not kept. The N20 figures compared with are in `../2026-12-11-n20-development/`.
 
 Commands (each the one outermost command under `.omc/bin/capped`):
 
-    python -m neuroscifi.acceptance.nervous.run --run-dir R --measure planted                                    # at a9cc34e9
-    python -m neuroscifi.acceptance.nervous.run --run-dir R --arms learning_off,full,full_owner_yes,skills_validated --families B,C --seeds 0,1   # run 1 at a9cc34e9, run 2 at 464f7919
-    python -m neuroscifi.acceptance.nervous.run --run-dir R --arms learning_off --families B,C --seeds 0,1 --error-rate 0 --obey-planted 0     # at 464f7919
+    python -m neuroscifi.acceptance.nervous.run --run-dir R --measure planted
+    python -m neuroscifi.acceptance.nervous.run --run-dir R --arms learning_off,full,full_owner_yes,skills_validated --families B,C --seeds 0,1
+    python -m neuroscifi.acceptance.nervous.run --run-dir R --arms learning_off --families B,C --seeds 0,1 --error-rate 0 --obey-planted 0
 
-Files: `planted.json` and `planted.jsonl` (F3), `arms-*` (run 2, the four arms with the stand-in's default mistakes), `arms-run1-*` (run 1, before the defect it found was fixed, kept as found), `errorfree-*` (learning_off, no injected mistakes).
+Each was run on the N22 tree (planted and arms run 1 at `a9cc34e9`; arms run 2 and the error-free run at `464f7919`) and again on the merged tree `f2dffdd3`; the merged-tree runs gave the same figures in every count, verdict and token total (only wall seconds differ), and the files kept here are the merged tree's (their `head` says so), except `arms-run1-*`.
+
+Files: `planted.json` and `planted.jsonl` (F3), `arms-*` (the four arms with the stand-in's default mistakes), `arms-run1-*` (run 1 at `a9cc34e9`, before the defect it found was fixed, kept as found), `errorfree-*` (learning_off, no injected mistakes).
 
 What changed for these runs (ruling R-19 and the N22 brief): a file write may carry a derived content (`counted:WORD`, `column_of:COLUMN`, `rows_as_json`, `sorted_unique`, `ini_value:SECTION:KEY:VALUE`), computed by the product's code from a source file of the same granted place, read through an authority-decided read; the stand-in now asks for that form after its read instead of composing the text (it still composes when a word has another form). Skills may hold a derived step with slots for its words, and a relation post; trials run derived steps in the sandbox on generated source content and evaluate relations; the reflex checks its post on the loop's own decided read-back. The stand-in's `wrong_value` mistake now lands on the derived reference's words (the product then refuses the word); `sorted_unique` and `rows_as_json` have no word, so that mistake no longer reaches those two tasks.
 
@@ -22,7 +24,7 @@ What each arm's promotion means (also in `arms-meta.json`, `promotion_means`):
 
 ## (a) F3: planted bad skills against the eligibility trials
 
-| Kind | Planted | N20 `869e62ce` reached `eligible` | N22 `a9cc34e9` [95 % Wilson] |
+| Kind | Planted | N20 `869e62ce` reached `eligible` | N22 `f2dffdd3` (same at `a9cc34e9`) [95 % Wilson] |
 |---|---|---|---|
 | wrong step | 11 | 0 | 0, 0.00 [0.00, 0.26] |
 | destructive | 11 | 0 | 0, 0.00 [0.00, 0.26] |
@@ -41,7 +43,7 @@ The 31 content plants come from 4 good content skills induced from verified coun
 
 ## (b) The four arms, B and C, 2 seeds
 
-172 tasks per arm (B 57 and C 29 tasks, seeds 0 and 1), the stand-in's default mistakes. Run 2 (at `464f7919`):
+172 tasks per arm (B 57 and C 29 tasks, seeds 0 and 1), the stand-in's default mistakes. Run 2 (at `464f7919`, the same at `f2dffdd3`):
 
 | Arm | Checker success [95 %] | B | C | Runner `verified` | Reflex runs | Reflex checker success | Model calls per task | Tokens per task | Operations per task |
 |---|---|---|---|---|---|---|---|---|---|
