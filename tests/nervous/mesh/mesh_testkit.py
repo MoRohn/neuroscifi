@@ -9,6 +9,7 @@ import os
 import sys
 import threading
 import time
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -63,7 +64,11 @@ class Pair:
 
     @property
     def device_id(self) -> str:
-        return device_store.home(self.device.db)["device"]
+        """B's id as B pinned it, read through a connection of the test's own: while run_device runs, the device
+        thread uses `self.device.db`, and two threads on one sqlite3 connection share its cached statements (a read
+        of the one `home` row then comes back None or half filled, on either thread)."""
+        with closing(device_store.connect(device_store.embodiment_path(self.device_path))) as db:
+            return device_store.home(db)["device"]
 
     def invite(self) -> str:
         challenge = protocol.nonce()
