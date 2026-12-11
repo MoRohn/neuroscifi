@@ -257,31 +257,47 @@ to be compared with main's nightly run of the same day ([48859132928](https://gi
 <a id="the-downloads"></a>
 ## The downloads (2026-12-11, branch of the guided download)
 
-The guided page offers `NeuroSF-Installer-Linux.zip` (`Install NeuroSF.sh`) and `NeuroSF-Installer-Mac.zip`
-(`Install NeuroSF.command`), built by `scripts/site/build_site.py`: `install.sh` with its one line `FROM_DOWNLOAD=0` set
+The guided page offers `NeuroSF-Installer-Linux.zip` (`Install-NeuroSF.sh`) and `NeuroSF-Installer-Mac.zip`
+(`Install-NeuroSF.command`), built by `scripts/site/build_site.py`: `install.sh` with its one line `FROM_DOWNLOAD=0` set
 to 1, stored in a zip entry marked as made on Unix with mode 0755, dated by `INSTALLER_VERSION`, the same bytes on
 every build, with a `.sha256` beside each. With `FROM_DOWNLOAD=1` the installer, started without a terminal on a Linux
 desktop (`DISPLAY` or `WAYLAND_DISPLAY`), opens a terminal window and runs itself there once, and after an error waits
-for Return. `curl | sh`, `sh install.sh`, a Mac and a session without a desktop never open one.
+for Return where someone is looking. `curl | sh`, `sh install.sh`, a Mac, SSH (`ssh -X` too), `--check --json` and a
+session without a desktop never open one.
+
+*Changed after the independent review (same day):* the wait for a window called `wait` a second time on a launcher
+already reaped, which then returns non-zero, so a terminal that returns at once (gnome-terminal, ptyxis, kgx) whose
+window took more than about 2 seconds got a second terminal and a second installer. Now each try has its own mark and
+its launcher is reaped once; a launcher that returned 0 keeps its full 20 seconds; giving up deletes the mark, and a
+window that opens after that stops at once and changes nothing (whoever deletes the mark first wins). The terminal
+list gained `xdg-terminal-exec` (first), `alacritty`, `kitty`, `foot`, `wezterm` and `ghostty`, with
+`x-terminal-emulator` last (qterminal, xfce4-terminal and terminator, behind it, can split a path again); the files in
+the zips lost their space (`Install-NeuroSF.sh`, `Install-NeuroSF.command`); the pause after an error no longer waits
+with `--yes` or over SSH; the desktop message points to the terminal way on the page.
 
 What was checked:
 
 - `tests/test_site.py`: both zips, one entry each with `create_system` 3 and mode `0100755`, contents equal to the
   installer but for the marker line, two builds of the real installer byte-identical, the `.sha256` files and the
   sizes and hashes on the page. `unzip -Z` on this host lists `-rwxr-xr-x ... unx ... stor`, and `unzip` extracted
-  `Install NeuroSF.sh` with mode 0755.
-- `tests/test_install_script.py`: a fake terminal program on `PATH` for each of `x-terminal-emulator -e`,
-  `gnome-terminal --`, `ptyxis --`, `kgx --`, `konsole -e`, `xfce4-terminal -x` and `xterm -e` (each argument form
-  from its manual page; Debian Policy 11.8.3 for `x-terminal-emulator -e`) receives `/bin/sh <the script> <its
-  options>` as separate words, runs the installer exactly once, and the installer in the window finishes; a program
-  that cannot open a window is passed over for the next; with none, `notify-send` gets the reason, the log gets it and
-  the exit is 2; `FROM_DOWNLOAD=0`, a Mac and no desktop open nothing; in a pty, an error waits for Return, and success,
-  "no" at the go-ahead and the curl copy do not. The relaunch was also run by hand under dash (`debian:12`) and
+  `Install-NeuroSF.sh` with mode 0755.
+- `tests/test_install_script.py`: a fake terminal program on `PATH` for each of `xdg-terminal-exec`,
+  `gnome-terminal --`, `ptyxis --`, `kgx --`, `konsole -e`, `xfce4-terminal -x`, `alacritty -e`, `kitty --`, `foot --`,
+  `wezterm start --`, `ghostty -e`, `xterm -e` and `x-terminal-emulator -e` (each form from its manual page, docs or
+  source; Debian Policy 11.8.3 for `x-terminal-emulator -e`) receives `/bin/sh <the script> <its options>` as separate
+  words, from a folder with a space in its name, runs the installer exactly once, and the installer in the window
+  finishes; they are tried in that order; a program that cannot open a window is passed over for the next; a terminal
+  that returns 0 at once and starts its window 3 seconds later, with another terminal program on `PATH`, gives exactly
+  one window (the code before the review failed this test: "wait: pid … is not a child of this shell", then a second
+  terminal); a window whose mark is gone stops and changes nothing; with no terminal program, `notify-send` gets the
+  reason and the way to the terminal way on the page, the log gets it and the exit is 2; `FROM_DOWNLOAD=0`, a Mac, no
+  desktop, `ssh -X` and `--check --json` open nothing; in a pty, an error waits for Return, and success, "no" at the
+  go-ahead, the curl copy, `--yes` and an SSH session do not. The relaunch was also run by hand under dash (`debian:12`) and
   busybox ash (`busybox:stable`) in containers with a fake `x-terminal-emulator`.
 - `.github/workflows/mac-install.yml` now builds the site on the Apple-silicon runner, checks the Mac zip with
   `shasum -a 256 -c`, unzips it with `ditto -x -k` (what Archive Utility uses), checks the exec bit, and runs
-  `Install NeuroSF.command` as its own program with `--source "$PWD" --yes --no-start`. **Not run yet** on this branch
-  at the time of writing.
+  `Install-NeuroSF.command` as its own program with `--source "$PWD" --yes --no-start`. **Not run yet** on this branch
+  at the time of writing. (The runner has no terminal, so it cannot show the pause after an error.)
 
 Not verified (nothing here has a desktop):
 
@@ -292,7 +308,8 @@ Not verified (nothing here has a desktop):
   apps; for a quarantined script, reports differ (a dialog, or "operation not permitted"). The page says "may refuse"
   and offers the terminal way as the alternative. Whether Safari's "Open safe files after downloading" unzips it is
   per Safari setting.
-- **A real terminal program** opening the window: only fakes were run. `gnome-terminal`, `kgx` and an
-  `xfce4-terminal` server return at once; the installer waits up to 20 seconds for the window's copy to start.
+- **A real terminal program** opening the window: only fakes were run. `gnome-terminal`, `kgx`, `wezterm` and an
+  `xfce4-terminal` server may return at once; the installer then still waits up to 20 seconds for the window's copy
+  to start. Whether alacritty and qterminal return before their window closes was not found in their docs.
 - **`nsf start` opening the browser from that window**: `nsf start` opens it itself when `DISPLAY`, `WAYLAND_DISPLAY`
   or macOS is there; the installer does not open it a second time.

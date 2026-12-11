@@ -273,6 +273,22 @@ motion, no horizontal overflow at 390 and 1440 px for each computer (and the dow
 axe (light 1440 Linux, dark 390 Mac, light 390 Windows, every `<details>` open): 0 serious or critical. The deployment's
 smoke script was run against a local server: it passes and fetches both zips and their `.sha256` files.
 
+*After the independent review (same day):* the files in the zips are now `Install-NeuroSF.sh` and
+`Install-NeuroSF.command` (no space); step 2 says a terminal window opens and, if none can, a message says what to do;
+Begin says "your machine" and, like step 4, that the window shows the first answer and then the console opens; the
+download area is `aria-live="polite"`; without script the "Not this computer?" switch is hidden (every download
+shows). The installer's own fixes are in `docs/install/VALIDATION.md#the-downloads`. Rerun:
+
+| Command | Result |
+|---|---|
+| `ruff check scripts tests src` | clean |
+| `shellcheck -s sh scripts/install/install.sh` (`koalaman/shellcheck:stable`) | clean |
+| `pytest -q tests/test_site.py tests/test_install_script.py tests/test_check_cli.py tests/test_unique_test_names.py` | 135 passed in 118 s (28 + 92 + 13 + 2) |
+| `pytest -q tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 39 passed in 62 s (Chromium) |
+| `node tests/js/*.mjs` (each) | all passed |
+| `python scripts/site/build_site.py` | 57 files; `unzip -Z`: `-rwxr-xr-x unx stor Install-NeuroSF.sh` |
+| relaunch by hand, `debian:12` (dash) and `busybox:stable` | a failing terminal passed over in about 2 s; one that returns 0 and opens 3 s later: one window |
+
 **Screenshots** (`get/` at 1440 × 900 for Linux, a Mac in dark and Windows, and at 390 × 844; Begin at 1440 and 390)
 were captured and looked at.
 

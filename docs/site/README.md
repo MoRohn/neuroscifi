@@ -57,8 +57,8 @@ product at build time, unchanged:
 - the brain emblem, favicons and social card from `docs/assets/brand/` into `brand/`;
 - the README's screenshots from `docs/assets/screenshots/` into `img/`;
 - the installer `scripts/install/install.sh` to the site root as `install.sh`, with `install.sh.sha256`, and as the
-  two downloads: `NeuroSF-Installer-Linux.zip` holding `Install NeuroSF.sh` and `NeuroSF-Installer-Mac.zip` holding
-  `Install NeuroSF.command`, each the installer with its one line `FROM_DOWNLOAD=0` set to 1, with a `.sha256` beside
+  two downloads: `NeuroSF-Installer-Linux.zip` holding `Install-NeuroSF.sh` and `NeuroSF-Installer-Mac.zip` holding
+  `Install-NeuroSF.command`, each the installer with its one line `FROM_DOWNLOAD=0` set to 1, with a `.sha256` beside
   it. The zips are byte-reproducible: stored, dated by the installer's `INSTALLER_VERSION`, mode 0755 recorded for Unix
   (`create_system` 3) so Archive Utility and GNOME's extractor keep the file runnable. `get/` gets the sha256 of each
   file (`{{INSTALL_SHA256}}`, `{{LINUX_ZIP_SHA256}}`, `{{MAC_ZIP_SHA256}}`) and the zips' sizes (`{{LINUX_ZIP_SIZE}}`,
