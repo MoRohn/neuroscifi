@@ -80,7 +80,7 @@ Everything runs on one host, your machine. Figures are from the NVIDIA DGX Spark
 | Browser: a headless Chromium of its own per grant (page structure, accessibility snapshot, mouse and keyboard), never your own browser | On, once you allow a place | `levels/structure_web.py`, `input_web.py` |
 | Services: MCP servers (inside bwrap) and HTTP APIs (DNS-pinned) | On, once you allow a place | tested against fixtures and loopback |
 | Android phones over adb (layout dump, input); proven on a virtual practice phone, 5 of 5 | On, once you allow a place | `levels/mobile.py`; no iOS |
-| A local vision model (locate and describe) for web and phone screens: 98.3 % of 60 targets | Off until you deploy it (not one of the four setup services) | `levels/vision.py`; `deploy/vision/` |
+| A local vision model (locate and describe) for web and phone screens: 98.3 % of 60 targets | On, once you allow a place: installed by `nsf setup` (standard install), started only when a step needs it and stopped once idle (*changed 2026-12-11*: it was off until you deployed it by hand) | `levels/vision.py`; `deploy/vision/`; setup's `vision` step |
 | Desktop applications (AT-SPI, Wayland keyboard), a containerised desktop, macOS accessibility | Groundwork | recorded trees and fixtures only; no desktop screen capture |
 | Speech in and out (Whisper, Kokoro), barge-in, a Voice check | On (standard install) | `voice/`; no wake word |
 | Files in, results out: what a file is and what can be read, in a guarded child process; results in the form that fits, checked by an independent reader | On | `artifacts/`; [files](guide/FILES.md): 629 right, 6 wrong of 652 unseen files; hostile files not supported |

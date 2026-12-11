@@ -43,7 +43,7 @@ Copied from `--help`.
 
 | Variable | Read by | Meaning |
 |---|---|---|
-| `NSF_DB` | every instance command | Instance database path when `--db` is absent. Default `./neuroscifi.sqlite` in the current folder. The `--db` flag wins over it. `nsf setup` and `nsf services` read it only when no setup record names the individual, and `nsf setup`'s own default is under `XDG_DATA_HOME` (below). |
+| `NSF_DB` | every instance command | Instance database path when `--db` is absent. The `--db` flag wins over it. Unset (or empty), a command uses the individual the setup record names (`${XDG_CONFIG_HOME:-~/.config}/neuroscifi/setup.json`, the one `nsf setup` made), else `./neuroscifi.sqlite` in the current folder (*changed 2026-12-11*: the setup record was not read). `nsf setup` and `nsf services` read it only when no setup record names the individual, and `nsf setup`'s own default is under `XDG_DATA_HOME` (below). |
 | `NSF_CHROMIUM` | `scripts/e2e.sh` tests only | Path of a system Chromium for the browser tests. |
 | `PYTHON` | `scripts/check.sh`, `scripts/e2e.sh` | Interpreter for the checks (default `.venv/bin/python`). |
 | `NSF_INFERENCE_KEY_FILE` | the inference gateway (`nsf llm`, the research worker, `nsf setup`) | The answer model's API key file when `nsf llm config --key-file` names none. Then the default `~/.config/neuroscifi/inference/api_key`. A memory model never falls back to either: it uses only the key file set for it. |
@@ -65,7 +65,7 @@ Copied from `--help`.
 | `NSF_SEARXNG_SETTINGS` | `nsf web searxng` | The SearXNG settings template when the package was installed without the source tree. |
 | `NSF_POCKET_CA_DIR` | `nsf pocket tls`, `nsf setup` | The private CA's key folder (default `~/.config/neuroscifi/pocket-ca`). |
 | `NSF_POCKET_CONTROL_DIR` | `nsf pocket serve`, `nsf pocket invite`, `nsf add-phone` | The folder of the bridge's control socket (the unit sets `/run/neuroscifi`; else `$XDG_RUNTIME_DIR/neuroscifi`). |
-| `XDG_CONFIG_HOME` | `nsf setup`, `nsf start`, `nsf add-phone`, `nsf services` | Where the setup record `neuroscifi/setup.json` and the Pocket files are kept (default `~/.config`). |
+| `XDG_CONFIG_HOME` | `nsf setup`, `nsf start`, `nsf add-phone`, `nsf services`; every instance command without `--db` or `NSF_DB` | Where the setup record `neuroscifi/setup.json` and the Pocket files are kept (default `~/.config`). The test suites point it at a folder of the test run (`tests/conftest.py`), so no test reads the owner's setup record (*added 2026-12-11*). |
 | `XDG_DATA_HOME` | `nsf setup` | Where a new individual is kept when neither `--db`, an earlier setup record nor `NSF_DB` names one: `neuroscifi/individual.sqlite` (default `~/.local/share`). The model weights stay in `~/.local/share/neuroscifi/models`, where the deploy scripts look for them. |
 | `XDG_STATE_HOME` | `nsf setup`, `nsf services` | Where the memory of the weights check is kept: `neuroscifi/weights-verified.json` (default `~/.local/state`). A weights file that matched its pinned sha256 and has not been replaced or changed since is not read again; a stamp or weights folder that others could have written is not believed. |
 

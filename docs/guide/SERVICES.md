@@ -2,7 +2,7 @@
 
 > Part of the [NeuroSciFi guide](README.md). This text was the README's section of the same name until 2026-12-11, when the README became a shorter introduction; its words are unchanged except where marked.
 
-The search engine, the local model, memory by meaning and voice are part of the standard install. `nsf setup` downloads, starts and checks them (`nsf services fetch` downloads and nothing else), `nsf start` starts any that is not running, and `nsf services` shows and controls them. When one is missing or down, NeuroSciFi says so and degrades with a label, as before: discovery falls back to open-webSearch and the structured APIs, answers to the extractive summary, memory to its word ranking, and voice to text. A host that cannot run them uses the core install (`nsf setup --core`). The services as this section describes them, their container images (the model, memory and voice images are built on vLLM for NVIDIA GPUs), their commands and every figure, are those of the DGX Spark, where they were built and measured.
+The search engine, the local model, memory by meaning and voice are part of the standard install. `nsf setup` downloads, starts and checks them (`nsf services fetch` downloads and nothing else), `nsf start` starts any that is not running, and `nsf services` shows and controls them. When one is missing or down, NeuroSciFi says so and degrades with a label, as before: discovery falls back to open-webSearch and the structured APIs, answers to the extractive summary, memory to its word ranking, and voice to text. A host that cannot run them uses the core install (`nsf setup --core`). *(Added 2026-12-11.)* The vision model is part of the standard install too, but it is not one of the four: setup installs it and never starts it, and neither do `nsf start` and `nsf services start` without its name; a step that needs it starts it, and it stops once idle ([below](#the-vision-model-holo-31-9b)). The services as this section describes them, their container images (the model, memory and voice images are built on vLLM for NVIDIA GPUs), their commands and every figure, are those of the DGX Spark, where they were built and measured.
 
 ```sh
 nsf services                     # one line per service: what it is now and what it gives NeuroSciFi
@@ -27,7 +27,7 @@ On the DGX Spark, with the memory models stopped:
 <details>
 <summary><b>States, names and exit codes</b></summary>
 
-A service is **ready**, **starting**, **stopped**, **unloaded while idle** (idle unloading stopped it; it starts again when it is used), **not answering** (its container keeps restarting or fails its health check), **not installed** (what is missing: the weights, the image) or **cannot run here** (why). NAME is `search`, `model`, `memory` or `voice`; none means every service setup included (all four without a setup record). `--db` names the individual (default: the setup record's, else `$NSF_DB`); it is needed only to start the search engine and to tell a service that idle unloading stopped. `--json` prints the detail. Exit code 0: all done; 3: one needs attention; 2: an error; 130: stopped with Ctrl-C (a download continues where it stopped when you run it again).
+A service is **ready**, **starting**, **stopped**, **unloaded while idle** (idle unloading stopped it; it starts again when it is used), **not answering** (its container keeps restarting or fails its health check), **not installed** (what is missing: the weights, the image) or **cannot run here** (why). NAME is `search`, `model`, `memory`, `voice` or `vision`; none means every service setup included (all four without a setup record). *(Added 2026-12-11.)* With no NAME, `nsf services`, `stop`, `fetch` and `verify` include the vision model when setup installed it, and `start`, `restart`, `wait` and `probe` leave it out: its usual state is "stopped; it starts when a step needs it". `--db` names the individual (default: the setup record's, else `$NSF_DB`); it is needed only to start the search engine and to tell a service that idle unloading stopped. `--json` prints the detail. Exit code 0: all done; 3: one needs attention; 2: an error; 130: stopped with Ctrl-C (a download continues where it stopped when you run it again).
 
 `nsf services fetch` decides from what is actually missing, not from whether the service can run here: the weights are downloaded even where Docker is missing or cannot see the GPU yet, and the line then says the image needs Docker. Its disk check counts the weights and the image together when they are on one disk. It asks once ("Download about N GB from the internet now? [Y/n]") or takes `--yes`, downloads the missing weights, pulls or builds the missing images, starts nothing and needs no individual. Without a terminal and without `--yes` it fetches nothing and says which command would. It puts the weights in the home of the account that runs it: a service that runs as another account (`--memory-user`, `--voice-user` of the installer) looks in that account's home, so run `fetch` as that account.
 
@@ -102,6 +102,18 @@ nsf voice health                          # engine states + a real round trip
 ```
 
 Use the **Voice** view in the console or Pocket and run the [Voice check](../voice/VOICE_VALIDATION.md#6-owner-device-self-test-voice-check) once on your own hardware. Modes: **A** voice and text, **B** voice in and text out, **C** text only. `nsf voice settings|transcripts|forget|sweep` manage settings and data. Pocket voice needs HTTPS, which `nsf setup` sets up.
+
+## The vision model (Holo-3.1-9B)
+
+*(Added 2026-12-11.)* Where a screen has nothing to read but its picture, your Neuro agent can find a control by its look ([Acting in places you allow](ACTING.md)). Setup installs the weights (18.8 GB) into `~/.local/share/neuroscifi/models/holo-3.1-9b` (after your yes, or moved from `~/.cache/neuroscifi/nervous/vision/holo-3.1-9b` where an earlier hand install put them, and checked once against their pinned sha256), makes its key file with `deploy/vision/run.sh key` (0600, never shown) and points your individual's vision settings at `http://127.0.0.1:8826/v1`, keeping any vision setting you made yourself. Its image is the local model's, so it is never pulled for it alone. It is not started by setup or `nsf start`: the first step that needs it starts it, when enough memory is free (about 24 GiB while it runs), and idle unloading stops it after 10 minutes unused ([resource scheduling](../architecture/RESOURCE_SCHEDULING.md)). `nsf setup --without vision` leaves it out. By hand:
+
+```sh
+nsf services fetch vision                 # the weights, after a yes (and the image, when the local model's is missing)
+bash deploy/vision/run.sh key             # its key file; prints the path, never the key
+nsf llm config --provider vision --url http://127.0.0.1:8826/v1 --model holo-3.1-9b \
+  --key-file ~/.config/neuroscifi/inference/vision_api_key
+nsf services status vision                # stopped; it starts when a step needs it and stops once idle
+```
 
 ## Research on its own, nodes and resources
 
