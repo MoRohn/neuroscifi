@@ -91,9 +91,9 @@ says what each lane built.
   file): their episodes do not align (`not_aligned`), so in N22's runs the counting, column, JSON and setting tasks
   gave no skill. A skill applies only when its `post` states each relation of the plan's goal (fixed in N22 after a
   sorting skill ran for a setting task in its first run; the loop's read-back found that task's goal false).
-- **The report's action block** says `"reflex": false, "skill": null` even for a task a skill carried (the runner
-  does not pass them to `report.build`); `nsf nervous explain` and the event rows say it ([TRACES.md](TRACES.md)
-  trace 6).
+- **The report's action block** of a task a skill carried said `"reflex": false, "skill": null` in trace 6 (produced
+  at 184632c5); fixed after it (ea60d5ce): the runner now passes the skill to `report.build`, and the cycle test
+  checks the report names it.
 - **A refused task** ends with outcome `refused`, and its report says what was refused, in the request's words, and
   why (lane S2b); the task's end event is still of kind `failed` ([TRACES.md](TRACES.md) trace 3).
 - **The trial variants** move the other files of a place since lane N18 (renamed or not, one left out, files added

@@ -436,6 +436,9 @@ second machine, no transport but loopback, no TLS.
 
 ## 6. A task done by reflex
 
+(Produced at 184632c5. Its report block below still says `"reflex": false, "skill": null`; that was a defect, fixed
+after this trace was made (ea60d5ce): the report of a task a skill carried now says `"reflex": true` and names the skill.)
+
 One folder allowed up to lasting changes, as in trace 1. Three counting tasks were submitted with `mode="act"` from
 the console origin, each "Count the lines that contain W in SRC and write the number into OUT" (W apple, pear,
 plum), the source holding five lines of which three contain W. In each the scripted model planned, read the source,

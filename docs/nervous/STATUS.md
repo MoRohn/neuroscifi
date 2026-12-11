@@ -153,8 +153,8 @@ model, families B and C, two seeds, 172 tasks per arm; V1 and N24 used your own 
 
 1. A refused task ends with outcome `refused` and the right report, but its end event is still of kind `failed`
    ([TRACES.md](TRACES.md) trace 3).
-2. The report's action block says `"reflex": false, "skill": null` for a task a skill carried: the runner does not
-   pass them to `report.build` ([TRACES.md](TRACES.md) trace 6).
+2. Fixed after 184632c5 (ea60d5ce): the report's action block of a task a skill carried now says `"reflex": true`
+   and names the skill (it said `false` and `null` in [TRACES.md](TRACES.md) trace 6, produced before the fix).
 3. `nsf nervous status` counts results by level for your machine only, and `explain` names a device by its id
    ([TRACES.md](TRACES.md) trace 5).
 4. Grounding's `not_before` (a structure older than the screenshot) is not passed by the loop; a device still shows
