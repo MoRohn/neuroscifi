@@ -437,7 +437,8 @@ def _start(a):
     if on_demand:
         from .stack import STACK
         for name in on_demand:
-            say(name, ON_DEMAND_LINE.format(label=STACK[name].label).capitalize())
+            line = ON_DEMAND_LINE.format(label=STACK[name].label)
+            say(name, line[:1].upper() + line[1:])
     url_file = Path(record["console_url_file"])
     procs, opener = [], None
     started = time.time()
