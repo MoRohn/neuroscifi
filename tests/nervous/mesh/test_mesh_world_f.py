@@ -47,6 +47,8 @@ def test_the_export_task_of_family_f_passes_through_the_mesh(pair, theme):
         assert provider.perform(op, env, stop=lambda: False).facts["device_verdict"] == "pass"
         provider.close()
         assert cross_check.check(world.state(), draft["check"]) == ("pass", {"check": "devices"})
+        pair.stop.set()                     # the device thread's connection is read once that thread has ended
+        pair.threads[-1].join(10)
         assert device_store.queued(pair.device.db) == []
     finally:
         world.stop()
