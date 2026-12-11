@@ -1072,3 +1072,142 @@ def test_at_a_terminal_no_means_nothing_changes_and_yes_goes_on_with_the_termina
     assert code == 0, text
     assert "nsf start ran" in text and "start has a terminal" in text
     assert "nsf setup --core --db" in "\n".join(machine.calls())     # no --yes: setup asks its own questions
+
+
+# ---- the downloads (FROM_DOWNLOAD=1): a double-click, a window of its own, a pause after an error --------------------
+
+# a terminal program: records how it was called, then runs the rest of its arguments as the window would (without a
+# terminal: the test's session has none) and records how that ended. FAKE_TERM_FAIL names one that cannot open a window.
+TERMINAL = """#!/bin/sh
+me=$(basename "$0")
+echo "term $me $*" >> "$FAKE_LOG"
+[ "${FAKE_TERM_FAIL:-}" = "$me" ] && exit 1
+shift
+"$@" > "$FAKE_TERM_OUT" 2>&1
+echo "window ended $?" >> "$FAKE_LOG"
+"""
+NOTIFY = """#!/bin/sh
+echo "notify $*" >> "$FAKE_LOG"
+"""
+TERMINALS = {"x-terminal-emulator": "-e", "gnome-terminal": "--", "ptyxis": "--", "kgx": "--", "konsole": "-e",
+             "xfce4-terminal": "-x", "xterm": "-e"}
+
+
+def downloaded(m, name="Install NeuroSF.sh"):
+    """The machine's installer as the site's download carries it: the one marker line set to 1, under its own name."""
+    text = m.script.read_text()
+    assert text.count("\nFROM_DOWNLOAD=0\n") == 1
+    copy = m.base / name
+    _write(copy, text.replace("\nFROM_DOWNLOAD=0\n", "\nFROM_DOWNLOAD=1\n"))
+    m.script = copy
+    return copy
+
+
+def the_window_ends(m, timeout=30):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        ended = [c for c in m.calls() if c.startswith("window ended")]
+        if ended:
+            return ended
+        time.sleep(0.2)
+    raise AssertionError(f"the window's installer never ended: {m.calls()}")
+
+
+def test_a_double_clicked_download_opens_a_terminal_window_and_runs_there_once(machine):
+    machine.with_uv()
+    script = downloaded(machine)
+    _write(machine.shims / "x-terminal-emulator", TERMINAL)
+    out = machine.base / "window.txt"
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--no-start", "--core", DISPLAY=":0",
+                             FAKE_TERM_OUT=out, TMPDIR=machine.base)
+    assert code == 0 and text == "", text            # this copy only opened the window
+    assert the_window_ends(machine) == ["window ended 0"]
+    terms = [c for c in machine.calls() if c.startswith("term ")]
+    assert terms == [f"term x-terminal-emulator -e /bin/sh {script} --repo {machine.repo} --yes --no-start --core"]
+    shown = out.read_text()
+    assert "NeuroSciFi installer" in shown and "Your Neuro agent: Hello." in shown
+    assert list(machine.base.glob("nsf-window.*")) == []          # the window's copy deleted the mark as it started
+
+
+@pytest.mark.parametrize("terminal", sorted(TERMINALS))
+def test_each_terminal_program_gets_its_own_way_to_run_a_command(machine, terminal):
+    script = downloaded(machine)
+    _write(machine.shims / terminal, TERMINAL)
+    code, _ = machine.run("--check", DISPLAY=":0", FAKE_TERM_OUT=machine.base / "w.txt")
+    assert code == 0
+    the_window_ends(machine)
+    assert [c for c in machine.calls() if c.startswith("term ")] == [f"term {terminal} {TERMINALS[terminal]} /bin/sh {script} --check"]
+
+
+def test_a_terminal_that_cannot_open_a_window_is_passed_over_for_the_next(machine):
+    downloaded(machine)
+    for name in ("x-terminal-emulator", "xterm"):
+        _write(machine.shims / name, TERMINAL)
+    code, _ = machine.run("--check", WAYLAND_DISPLAY="wayland-0", FAKE_TERM_FAIL="x-terminal-emulator",
+                          FAKE_TERM_OUT=machine.base / "w.txt")
+    assert code == 0
+    the_window_ends(machine)
+    assert [c.split()[1] for c in machine.calls() if c.startswith("term ")] == ["x-terminal-emulator", "xterm"]
+
+
+def test_without_any_terminal_program_it_says_why_on_the_desktop_and_in_the_log_and_exits_2(machine):
+    script = downloaded(machine)
+    _write(machine.shims / "notify-send", NOTIFY)
+    before = tree(machine.home / ".local") if (machine.home / ".local").exists() else {}
+    code, text = machine.run("--yes", DISPLAY=":0")
+    assert code == 2
+    said = "NeuroSciFi could not start: no terminal program was found to show it in."
+    assert said in text and f"sh '{script}'" in text and "Details: ~/.local/state/neuroscifi/install.log" in text
+    notes = [c for c in machine.calls() if c.startswith("notify ")]
+    assert len(notes) == 1 and said in notes[0]
+    log = (machine.state / "install.log").read_text()
+    assert "(opened without a terminal)" in log and said in log
+    assert stat.S_IMODE((machine.state / "install.log").stat().st_mode) == 0o600
+    assert not (machine.home / ".local" / "bin").exists() and before == {}          # nothing else was made
+
+
+@pytest.mark.parametrize("case", ["curl-sh", "mac", "no-desktop"])
+def test_only_a_linux_download_on_a_desktop_ever_opens_a_window(machine, case):
+    """curl | sh and sh install.sh (FROM_DOWNLOAD=0) never open one, CI included; a Mac's .command is opened in Terminal
+    by the Mac itself; without a desktop (SSH, a service) the download runs as before."""
+    if case == "mac":
+        downloaded(machine, "Install NeuroSF.command")
+        machine.env.update(FAKE_OS="Darwin", FAKE_ARCH="arm64", FAKE_MODEL_NAME="Mac Studio")
+    elif case == "no-desktop":
+        downloaded(machine)
+    _write(machine.shims / "x-terminal-emulator", TERMINAL)
+    _write(machine.shims / "notify-send", NOTIFY)
+    display = {} if case == "no-desktop" else {"DISPLAY": ":0"}
+    code, text = machine.run("--repo", str(machine.repo), "--core", **display)
+    assert code == 2 and "Nothing was changed: there is no terminal to ask for your go-ahead in." in text
+    assert f"sh {machine.script} --yes" in text or f"sh '{machine.script}' --yes" in text
+    assert not any(c.startswith(("term ", "notify ")) for c in machine.calls())
+
+
+def test_a_download_that_stops_with_an_error_keeps_its_window_open_until_return(machine):
+    downloaded(machine)
+    machine.env["FAKE_NET"] = "down"
+    code, text = _pty_run(machine, [("Press Return to close this window.", "\n")], "--repo", str(machine.repo), "--core")
+    assert code == 2 and "Press Return to close this window." in text
+    assert text.index("stopped:") < text.index("Press Return")
+
+
+def test_the_terminal_way_and_a_download_that_succeeds_or_is_stopped_never_wait_for_return(machine):
+    machine.env["FAKE_NET"] = "down"                       # the same error, from curl | sh's copy: no pause
+    code, text = _pty_run(machine, [], "--repo", str(machine.repo), "--core")
+    assert code == 2 and "Press Return" not in text
+    machine.env["FAKE_NET"] = "up"
+    machine.with_uv()
+    downloaded(machine)
+    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "\n")], "--repo", str(machine.repo), "--core")
+    assert code == 0 and "nsf start ran" in text and "Press Return" not in text
+    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo), "--core")
+    assert code == 0 and "Stopped. Nothing was changed." in text and "Press Return" not in text
+
+
+def test_the_installer_says_that_closing_its_window_stops_your_neuro_agent(machine):
+    machine.with_uv()
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--core")
+    assert code == 0 and "nsf start ran" in text
+    assert "Keep this window open while you use it: closing it, or Ctrl-C here, stops your Neuro agent." in text
+    assert text.index("closing it") < text.index("nsf start ran")

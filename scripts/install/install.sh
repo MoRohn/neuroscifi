@@ -21,6 +21,10 @@
 # so a download cut short runs nothing (not even main without your options).
 
 INSTALLER_VERSION=2026-12-11
+# 1 only in the copies the site hands out as downloads (scripts/site/build_site.py changes this one line): "Install
+# NeuroSF.sh" for Linux and "Install NeuroSF.command" for a Mac, opened with a double-click. Then the installer finds
+# itself a terminal window when it has none, and keeps the window open after an error. curl | sh and sh install.sh: 0.
+FROM_DOWNLOAD=0
 DEFAULT_REPO=https://github.com/MoRohn/neuroscifi.git
 PAGE_COMMAND="curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"
 # uv: astral's installer for one uv version, checked against its sha256 before it runs (that installer then checks the
@@ -339,6 +343,85 @@ on_interrupt() {
 cleanup() {
     [ -n "$TMP" ] && rm -rf "$TMP" 2>/dev/null
     [ -n "$PARTIAL" ] && rm -rf "$PARTIAL" 2>/dev/null
+    return 0
+}
+
+# ---- opened with a double-click (FROM_DOWNLOAD=1) --------------------------------------------------------------------
+
+# A double-click on Linux (GNOME Files' "Run as a Program", Dolphin's "Execute") starts the installer without a
+# terminal to show anything in: it opens a terminal window and runs itself again there. Only once: the copy in the window
+# has a terminal, and NSF_INSTALLER_RELAUNCHED names a file that copy deletes as it starts, which is how this one knows
+# the window opened. A Mac opens a .command file in Terminal itself; with no desktop (SSH, a service) nothing is opened
+# and the installer goes on as before (without a terminal it asks for --yes).
+in_a_window() {
+    [ "$FROM_DOWNLOAD" = 1 ] || return 0
+    if [ -n "${NSF_INSTALLER_RELAUNCHED:-}" ]; then
+        case $NSF_INSTALLER_RELAUNCHED in */nsf-window.*) rm -f "$NSF_INSTALLER_RELAUNCHED" 2>/dev/null ;; esac
+        return 0
+    fi
+    [ "$(uname -s 2>/dev/null)" = Linux ] || return 0
+    has_tty && return 0
+    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 0
+    IW_SELF=$0
+    case $IW_SELF in /*) ;; *) IW_SELF=$(pwd)/$IW_SELF ;; esac
+    IW_MARK=$(mktemp "${TMPDIR:-/tmp}/nsf-window.XXXXXX" 2>/dev/null) || IW_MARK=
+    NSF_INSTALLER_RELAUNCHED=${IW_MARK:-none}
+    export NSF_INSTALLER_RELAUNCHED
+    IW_TRIED=
+    # each terminal's own way to run a program with its arguments in a new window (the arguments stay separate words,
+    # so a path with a space in it arrives whole)
+    for IW_TERM in x-terminal-emulator gnome-terminal ptyxis kgx konsole xfce4-terminal xterm; do
+        have "$IW_TERM" || continue
+        case $IW_TERM in
+            gnome-terminal|ptyxis|kgx) IW_FLAG=-- ;;
+            xfce4-terminal) IW_FLAG=-x ;;
+            *) IW_FLAG=-e ;;
+        esac
+        IW_TRIED="${IW_TRIED}${IW_TRIED:+, }$IW_TERM"
+        "$IW_TERM" "$IW_FLAG" /bin/sh "$IW_SELF" "$@" </dev/null >/dev/null 2>&1 &
+        IW_PID=$!
+        [ -n "$IW_MARK" ] || exit 0          # no way to know whether it opened: the first terminal found is trusted
+        # some terminals hand the window to a server and return at once, others stay until the window closes: either
+        # way the window's copy deletes the mark as it starts
+        IW_WAITED=0
+        while [ -e "$IW_MARK" ] && [ "$IW_WAITED" -lt 20 ]; do
+            if ! kill -0 "$IW_PID" 2>/dev/null; then
+                wait "$IW_PID" || break      # it could not open a window: the next terminal
+            fi
+            sleep 1
+            IW_WAITED=$((IW_WAITED + 1))
+        done
+        [ -e "$IW_MARK" ] || exit 0
+        kill "$IW_PID" 2>/dev/null
+    done
+    rm -f "$IW_MARK" 2>/dev/null
+    if [ -n "$IW_TRIED" ]; then IW_WHY="none of these terminal programs opened a window: $IW_TRIED"
+    else IW_WHY="no terminal program was found to show it in"; fi
+    IW_SAY="NeuroSciFi could not start: $IW_WHY. Open a terminal and run: sh $(shown "$IW_SELF")"
+    if state_dir && { { [ ! -e "$LOG" ] && [ ! -L "$LOG" ]; } || { [ -f "$LOG" ] && mine "$LOG"; }; }; then
+        (umask 077 && printf '\n==== %s  NeuroSciFi installer %s  (opened without a terminal)\nerror: %s\n' \
+            "$(date '+%Y-%m-%d %H:%M:%S')" "$INSTALLER_VERSION" "$IW_SAY" >>"$LOG") 2>/dev/null
+        IW_SAY="$IW_SAY
+Details: $(short "$LOG")"
+    fi
+    if have zenity; then zenity --error --title="NeuroSciFi installer" --text="$IW_SAY" >/dev/null 2>&1
+    elif have kdialog; then kdialog --title "NeuroSciFi installer" --error "$IW_SAY" >/dev/null 2>&1
+    elif have notify-send; then notify-send "NeuroSciFi installer" "$IW_SAY" >/dev/null 2>&1
+    fi
+    printf '%s\n' "$IW_SAY" >&2
+    exit 2
+}
+
+# When the installer stops with an error in a window it opened itself, the window would close before anyone could read
+# why: it waits for Return first (downloads only; not after Ctrl-C, and never while nsf start runs your Neuro agent).
+# shellcheck disable=SC2329  # the EXIT trap's
+at_exit() {
+    AE_RC=$?
+    cleanup
+    if [ "$FROM_DOWNLOAD" = 1 ] && [ "$AE_RC" != 0 ] && [ "$AE_RC" != 130 ] && [ "$QUIET" != 1 ] && has_tty; then
+        printf '\n  Press Return to close this window. ' >/dev/tty 2>/dev/null
+        IFS= read -r _ </dev/tty 2>/dev/null || :
+    fi
     return 0
 }
 
@@ -829,8 +912,8 @@ ask_go_ahead() {    # the plan, then one question (or --yes); no terminal and no
         out ""
         out "  Nothing was changed: there is no terminal to ask for your go-ahead in."
         out "  Run the installer in a terminal, or give the go-ahead with --yes:"
-        case $0 in
-            */install.sh|install.sh) out "    sh $(shown "$0") --yes${ARGS_SHOWN:+ $ARGS_SHOWN}" ;;
+        case $FROM_DOWNLOAD:$0 in
+            1:*|*/install.sh|*:install.sh) out "    sh $(shown "$0") --yes${ARGS_SHOWN:+ $ARGS_SHOWN}" ;;
             *) out "    $PAGE_COMMAND -s -- --yes${ARGS_SHOWN:+ $ARGS_SHOWN}" ;;
         esac
         exit 2
@@ -1216,11 +1299,12 @@ awaken() {
     out "  Starting NeuroSciFi ($NSF_SAY start). The owner console opens in your browser:"
     out "    1. Ask your Neuro agent a first question in the console."
     out "    2. To add a phone: in the console's menu choose \"Add a phone\" and scan its two codes."
-    out "    3. To stop: press Ctrl-C here. To start again later: $NSF_SAY start"
+    out "    3. Keep this window open while you use it: closing it, or Ctrl-C here, stops your Neuro agent."
+    out "       To start it again later: $NSF_SAY start"
     [ "$DRY_RUN" = 1 ] && { more "(would run: nsf start)"; return 0; }
     out ""
-    trap - EXIT
     cleanup
+    TMP='' PARTIAL=''
     # Ctrl-C is nsf start's to handle (it stops NeuroSciFi); the installer only waits for it, then exits with 3 when a
     # part needed attention and start ended as asked (0 or Ctrl-C), else with start's own code
     trap ':' INT TERM
@@ -1239,6 +1323,8 @@ main() {
         exit 2
     fi
     shift
+    QUIET=0 TMP='' PARTIAL=''
+    trap at_exit EXIT
     # Nothing made here is writable by others, whatever the account's umask (Ubuntu gives a login shell 002).
     umask "$(printf '%03o' $(( 0$(umask) | 022 )))"
     NL='
@@ -1274,6 +1360,7 @@ main() {
     RECORD=$CONFIG_HOME/neuroscifi/setup.json
     DEFAULT_DB=$DATA_HOME/neuroscifi/individual.sqlite
     STARTED_AT=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    in_a_window "$@"
 
     # where the app is: --source, else the folder this script sits in (scripts/install/ of a NeuroSciFi folder), else
     # --dir, else the usual place
@@ -1389,7 +1476,6 @@ EOF
     TTY=0; has_tty && TTY=1
     ask_go_ahead
     trap on_interrupt INT TERM
-    trap cleanup EXIT
     if [ "$DRY_RUN" != 1 ]; then
         STAGE_STARTED=1
         open_log
