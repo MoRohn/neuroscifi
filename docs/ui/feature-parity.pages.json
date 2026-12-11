@@ -355,7 +355,7 @@
    "Which experience supports each belief",
    "Which populations coactivate, and at what lag, in a stored dataset.",
    "Who your Neuro agent is, what is remembered and whether new evidence may be accepted.",
-   "Without web access, your Neuro agent does not contact the network.",
+   "Without web access, your Neuro agent does not contact the network, except to act in a place you allowed.",
    "Works once, for 5 minutes.",
    "World",
    "Writes",

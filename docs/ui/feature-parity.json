@@ -214,6 +214,17 @@
         "console.autonomy.web-off",
         "pocket.research.view"
       ]
+    },
+    {
+      "id": "NERVOUS-D-N7",
+      "date": "2026-12-10",
+      "summary": "The owner's words of 2026-12-10, verbatim, in the NERVOUS state log (.omc/handoffs/nervous.md): \"Continue with verification, evals work. Once completed and validate, answer standing questions with the ai recommended answers to complete the nervous-system work. Once validated then proceed with merge into main and push\". Among the standing questions is D-N7 (NERVOUS SPEC 20.2, docs/nervous/STATUS.md): \"Uncouple actions from the web-research switch?\", recommended \"Uncouple in the second landing\". So D-N7 is answered yes; lane N21 built it (webcortex/orchestrator.py actions_open, nervous/intake.py actions_open): with web access off an action still runs in a place the owner allowed, a granted site or service included, while research stays off. The console's sentence beside Turn on web access (row console.disclose.web-off) said \"Without web access, {agent} does not contact the network\", which that answer made untrue. The words that replace it are lane N23's, not the owner's: one clause is added, \"except to act in a place you allowed\", and nothing else of the sentence changes. So this may excuse only the words of console.disclose.web-off, and only the value the test pins (D_N7_NOW); never when it shows, a control, an address, who may use it, its privacy, or another row.",
+      "fields": [
+        "words"
+      ],
+      "rows": [
+        "console.disclose.web-off"
+      ]
     }
   ],
   "pages": {
@@ -224,8 +235,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "8a2a49831c7b230ec77f0ae479837eb862cbc42ee3a55a68f674067ba6c335c9",
-      "words": 2011
+      "words_sha256": "f069d11f6cbc76611cdab0e71e732782791a1ac8685e02f70bc4ea989509f45d",
+      "words": 2019
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
@@ -672,14 +683,6 @@
       "field": "scripted",
       "item": "Your Spark finished a research task",
       "reason": "AGENT-NAME: the notification the page builds is named 'Your Neuro agent finished a research task' instead of 'Your Spark finished a research task'; the agent's words, shown as 'your Neuro agent' until a name is chosen.",
-      "decision": "AGENT-NAME",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
-      "row": "console.disclose.web-off",
-      "field": "words",
-      "item": null,
-      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
       "decision": "AGENT-NAME",
       "approved_by_owner_on": "2026-12-05"
     },
@@ -1210,6 +1213,14 @@
       "reason": "LIVING-ANSWERS 2: the sentence names the link's new words, \"Privacy and web → Web settings\"; what a person is told and can do (turn web access on from there) is unchanged.",
       "decision": "LIVING-ANSWERS",
       "approved_by_owner_on": "2026-12-08"
+    },
+    {
+      "row": "console.disclose.web-off",
+      "field": "words",
+      "item": null,
+      "reason": "NERVOUS-D-N7: since actions no longer need web access (D-N7, lane N21), \"does not contact the network\" was untrue: an action in a place the owner allowed may reach it with web access off. The sentence keeps package W's words (AGENT-NAME, 2026-12-05: the one you talk to through the agent's token, 'web access' for 'it') and gains one clause, \"except to act in a place you allowed\"; what turning web access on does, and where to turn it off, is unchanged.",
+      "decision": "NERVOUS-D-N7",
+      "approved_by_owner_on": "2026-12-10"
     }
   ],
   "structural_ids": {
@@ -10468,7 +10479,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Without web access, {agent} does not contact the network. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn web access off again under Web settings.",
+      "words": "Without web access, {agent} does not contact the network, except to act in a place you allowed. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn web access off again under Web settings.",
       "beside": {
         "id": "webEnable"
       },
