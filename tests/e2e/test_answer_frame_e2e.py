@@ -12,7 +12,7 @@ import sys
 import time
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import Error as PlaywrightError, expect
 
 import nav
 from conftest import AXE, pair
@@ -421,7 +421,10 @@ def test_an_answer_in_the_shape_before_s2b1_opens_and_its_saved_copy_too(spark, 
     page = pocket(spark, new_page)
 
     def old(route):
-        body = route.fetch().json()
+        try:
+            body = route.fetch().json()      # a poll still in flight when the test's page closes: dropped
+        except PlaywrightError:
+            return
         spark.fulfill_signed(route, {**body, "report": OLD_POCKET_SHAPE})
     page.route("**/api/research_get", old)
     page.get_by_role("button", name="Open: " + QUESTION).click()
