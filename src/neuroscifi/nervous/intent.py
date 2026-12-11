@@ -51,7 +51,7 @@ import re
 
 from . import predicates
 from .vocab import (CHANGE_CUES, CLAUSE_BREAKS, CLAUSE_WORDS, COMMUNICATE_CUES, ENVIRONMENT_KINDS, LEAD_ADVERBS,
-                    LEAD_INS, NAVIGATE_CUES, PERMANENCE_CUES, QUOTE_LEAD_INS, REMOVE_CUES, VERBS)
+                    LEAD_INS, NAVIGATE_CUES, PERMANENCE_CUES, QUOTE_LEAD_INS, REMOVE_CUES, VERB_HOWS, VERBS)
 
 MAX_INTENTIONS = 12
 MAX_OBJECT = 200
@@ -205,7 +205,8 @@ def check_plan(plan, objective: str) -> str | None:
 # Lane N24: what each letter enforces, as plain instructions to the model, made from the same constants the checks use
 # (the plan prompt states them; a refused plan's retry repeats the broken ones with the model's own fragment)
 RULES = {
-    "a": f"Give 1 to {MAX_INTENTIONS} intentions; each intention's verb is one of: {', '.join(VERBS)}.",
+    "a": f"Give 1 to {MAX_INTENTIONS} intentions; each intention's verb is one of these, with the only ways an act "
+         f"may carry it out: " + "; ".join(f"{v} ({', '.join(VERB_HOWS[v])})" for v in VERBS) + ".",
     "b": f"An intention's object is at most {MAX_OBJECT} characters of the request's own words: every word of it with "
          f"3 or more letters must occur in the request (small words such as the, and, with do not count); a role "
          f"word ({', '.join(ROLE_WORDS)}) may stand for the thing instead. Add no word of your own.",
@@ -217,7 +218,13 @@ RULES = {
     "e": f"Every check in an intention's expect (at most {MAX_EXPECT}) and in the goal (at most {MAX_GOAL}) is one "
          f"predicate of the grammar below, with its own arguments and no other key.",
 }
-FRAGMENT_CHARS = 160                    # the model's own text shown back on a retry, per fault
+# what to do about each letter's refusal, said after the refused fragments on a retry
+FIXES = {"a": "Use one of the verbs above for each intention.",
+         "b": "Write each refused object with the request's own words only, or a role word.",
+         "c": "Drop each refused parameter, or give it a value written word for word in the request.",
+         "d": "Use another verb: nothing is to be sent.",
+         "e": "Replace each refused check by a predicate of the grammar with exactly its arguments, or drop it."}
+FRAGMENT_CHARS = 160                   # the model's own text shown back on a retry, per fault
 MAX_FAULTS = 6                          # faults shown back on a retry
 
 
@@ -240,7 +247,7 @@ def refusal_note(found) -> str:
         mine = [f for k, f in shown if k == letter]
         if mine:
             lines.append(f"({letter}) {RULES[letter]}")
-            lines += [f"  refused: {f}" for f in mine]
+            lines += [f"  refused: {f}" for f in mine] + [f"  fix: {FIXES[letter]}"]
     if len(found) > len(shown):
         lines.append(f"  and {len(found) - len(shown)} more")
     return "\n".join(lines)
@@ -375,6 +382,6 @@ def intent_class(environment: str, verbs, roles) -> str:
 
 
 __all__ = ["ACT_OPENERS", "FRAGMENT_CHARS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_FAULTS", "MAX_INTENTIONS",
-           "NOT_OPENERS", "POLITE_PREFIXES", "RETRY_NOTE", "ROLE_WORDS", "RULES", "STOP_WORDS", "act_cue", "bind",
+           "FIXES", "NOT_OPENERS", "POLITE_PREFIXES", "RETRY_NOTE", "ROLE_WORDS", "RULES", "STOP_WORDS", "act_cue", "bind",
            "ceiling", "check_plan", "content_tokens", "cues_in", "faults", "fragment", "intent_class", "intentions",
            "refusal_note", "tokens", "unquoted", "verb_cues_in"]

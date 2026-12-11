@@ -50,6 +50,8 @@ def test_every_predicate_and_argument_is_in_the_prompt_and_the_schema():
         assert f"- {kind}: {pr.ARGUMENT_WORDS[kind]}" in loop.PLAN_SYSTEM
     for letter in intent.LETTERS:
         assert f"({letter}) {intent.RULES[letter]}" in loop.PLAN_SYSTEM
+    for verb in vocab.VERBS:                                          # each verb with the hows authority allows it
+        assert f"{verb} ({', '.join(vocab.VERB_HOWS[verb])})" in intent.RULES["a"]
     items = loop.PLAN_SCHEMA["properties"]["intentions"]["items"]["properties"]
     assert items["expect"]["items"] is loop._PREDICATE and loop.PLAN_SCHEMA["properties"]["goal"]["items"] is \
         loop._PREDICATE
@@ -131,6 +133,7 @@ def test_each_letter_has_its_rule_and_the_models_own_fragment(letter, plan, mine
     assert mine in found[0][1]
     note = intent.refusal_note(found)
     assert note.startswith(intent.RETRY_NOTE) and f"({letter}) {intent.RULES[letter]}" in note and mine in note
+    assert note.endswith(f"  fix: {intent.FIXES[letter]}")
     assert intent.check_plan(plan_with(), OBJECTIVE) is None
 
 
