@@ -350,7 +350,9 @@ cleanup() {
 
 # A double-click on Linux (GNOME Files' "Run as a Program", Dolphin's "Launch") can start the installer without a
 # terminal to show anything in: it then opens a terminal window and runs itself again there, once. Each try gets a mark,
-# a file the window's copy deletes as it starts: deleted, the window is open and this copy is done (exit 0; the
+# a file named in the window's first arguments (--nsf-window-mark FILE: arguments reach a terminal that hands the
+# command to a running instance, the environment may not), which the window's copy deletes as it starts: deleted,
+# the window is open and this copy is done (exit 0; the
 # window's result is the window's). A try that does not delete it within 20 seconds is given up: this copy deletes the
 # mark itself, so a window that opens after that finds its mark gone and stops at once, and only then is the next
 # terminal program tried. Whoever deletes the mark first wins, so two installers never run. With no window at all it
@@ -358,15 +360,11 @@ cleanup() {
 # --check --json, or without a desktop: then the installer goes on as before (without a terminal it asks for --yes).
 in_a_window() {
     [ "$FROM_DOWNLOAD" = 1 ] || return 0
-    if [ -n "${NSF_INSTALLER_RELAUNCHED:-}" ]; then
-        case $NSF_INSTALLER_RELAUNCHED in
-            */nsf-window.*)
-                if ! rm "$NSF_INSTALLER_RELAUNCHED" 2>/dev/null; then
-                    printf '%s\n' "This window opened too late: the installer went on without it. Nothing was changed here."
-                    exit 0
-                fi ;;
-        esac
-        unset NSF_INSTALLER_RELAUNCHED
+    if [ -n "$WINDOW_MARK" ]; then
+        if ! rm "$WINDOW_MARK" 2>/dev/null; then
+            printf '%s\n' "This window opened too late: the installer went on without it. Nothing was changed here."
+            exit 0
+        fi
         IN_WINDOW=1
         return 0
     fi
@@ -377,18 +375,18 @@ in_a_window() {
     [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 0
     IW_SELF=$0
     case $IW_SELF in /*) ;; *) IW_SELF=$(pwd)/$IW_SELF ;; esac
-    IW_TRIED=
+    IW_TRIED='' IW_WHY=''
     # the named terminals before x-terminal-emulator: some programs behind that alternative split -e's words again
     for IW_TERM in xdg-terminal-exec gnome-terminal ptyxis kgx konsole xfce4-terminal alacritty kitty foot wezterm \
             ghostty xterm x-terminal-emulator; do
         have "$IW_TERM" || continue
+        if ! IW_MARK=$(mktemp "${TMPDIR:-/tmp}/nsf-window.XXXXXX" 2>/dev/null) || [ -z "$IW_MARK" ]; then
+            IW_WHY="it could not make a file in ${TMPDIR:-/tmp} to tell when a terminal window has opened"
+            break
+        fi
         IW_TRIED="${IW_TRIED}${IW_TRIED:+, }$IW_TERM"
-        IW_MARK=$(mktemp "${TMPDIR:-/tmp}/nsf-window.XXXXXX" 2>/dev/null) || IW_MARK=
-        NSF_INSTALLER_RELAUNCHED=${IW_MARK:-none}
-        export NSF_INSTALLER_RELAUNCHED
-        in_terminal "$IW_TERM" /bin/sh "$IW_SELF" "$@" </dev/null >/dev/null 2>&1 &
+        in_terminal "$IW_TERM" /bin/sh "$IW_SELF" --nsf-window-mark "$IW_MARK" "$@" </dev/null >/dev/null 2>&1 &
         IW_PID=$!
-        [ -n "$IW_MARK" ] || exit 0          # no mark could be made: the first terminal found is trusted
         # Some terminals hand the window to a server and return at once, others stay until the window closes. The
         # launcher is reaped once: one that failed is passed over at once, one that returned 0 has its 20 seconds.
         IW_ALIVE=1 IW_FAILED=0 IW_WAITED=0
@@ -403,8 +401,8 @@ in_a_window() {
         rm "$IW_MARK" 2>/dev/null || exit 0  # the window's copy took its mark: it runs there
         [ "$IW_ALIVE" = 1 ] && [ "$IW_FAILED" = 0 ] && kill "$IW_PID" 2>/dev/null
     done
-    unset NSF_INSTALLER_RELAUNCHED
-    if [ -n "$IW_TRIED" ]; then IW_WHY="none of these terminal programs opened a window: $IW_TRIED"
+    if [ -n "$IW_WHY" ]; then :
+    elif [ -n "$IW_TRIED" ]; then IW_WHY="none of these terminal programs opened a window: $IW_TRIED"
     else IW_WHY="no terminal program was found to show it in"; fi
     IW_SAY="NeuroSciFi could not start: $IW_WHY. Nothing was changed. Open a terminal and run: sh $(shown "$IW_SELF")
 Or follow \"Prefer a terminal\" on https://morohn.github.io/neuroscifi/get/ (one command to paste)."
@@ -1351,7 +1349,11 @@ main() {
         exit 2
     fi
     shift
-    QUIET=0 TMP='' PARTIAL='' YES=0 IN_WINDOW=0
+    QUIET=0 TMP='' PARTIAL='' YES=0 IN_WINDOW=0 WINDOW_MARK=''
+    # the window a download opened for itself (in_a_window): a hidden first argument, never shown in --help or the log
+    if [ "$FROM_DOWNLOAD" = 1 ] && [ "${1:-}" = --nsf-window-mark ] && [ $# -ge 2 ]; then
+        case $2 in */nsf-window.*) WINDOW_MARK=$2; shift 2 ;; esac
+    fi
     trap at_exit EXIT
     # Nothing made here is writable by others, whatever the account's umask (Ubuntu gives a login shell 002).
     umask "$(printf '%03o' $(( 0$(umask) | 022 )))"
