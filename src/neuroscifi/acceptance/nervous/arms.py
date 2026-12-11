@@ -88,7 +88,8 @@ def get(name: str) -> Arm:
 
 def setup(arm: Arm, path) -> None:
     """The arm's settings on its scratch individual, through the owner's own command path: the daily task limit
-    raised to its maximum, the promotion policy, and the web switch on (action tasks need it, SPEC 21.12)."""
+    raised to its maximum, the promotion policy, and the web switch on (action tasks no longer need it since owner
+    decision D-N7; kept on so every arm runs as the earlier development records did)."""
     from neuroscifi.instance import store
     from neuroscifi.webcortex import state
     common.owner(["nervous", "config", "set", "daily_tasks", str(DAILY_TASKS)], path)

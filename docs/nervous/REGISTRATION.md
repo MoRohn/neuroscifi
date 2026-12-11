@@ -26,6 +26,10 @@ Built in `src/neuroscifi/acceptance/nervous/arms.py`. Notes the owner should wei
 - `full` is the product as it ships, so promotion is `owner`: no skill becomes active without the owner's word, and with nobody to answer during a run, `full` never runs a skill. Only `skills_validated` lets skills become active by their trials (the `validated` gate). If the question is about skills, the comparison is `skills_validated` against `learning_off`; if it is about the product as shipped, `full` against `learning_off`.
 - `learning=False` is recorded on each episode; no product code reads it. `learning_off` switches learning off through what it does switch: no examples, fixed routing, no skills and no pass.
 - SPEC 17.3 also names `no_verify`, `lowest_level` and `cold`. They are not built: `cold` is what every arm here is (a fresh individual), and `no_verify` and `lowest_level` answer other questions. The owner may add them before freezing.
+- Every arm's setup turns web access on (`arms.setup`). Since owner decision D-N7 actions do not need it; it stays on so that every arm runs as the earlier development records did.
+- Since ruling R-15 (lane N20) an episode is a source of skills and worked examples only when every passed goal claim was read back by the loop itself or is unchanged, and at least one was read back; the arms differ only in what they do with such episodes.
+- An arm in which the harness, acting as the owner, promotes eligible skills through the owner's own command (`full_owner_yes`) is lane N22's and is not in the code at 59048ad9. <!-- LEAD: update after N22 -->
+- The owner answered on 2026-12-10 (D-N11) not to freeze this registration yet: there is no registered run.
 
 ## 3. Families, splits and seeds
 

@@ -1,9 +1,9 @@
 # The nervous system: how your Neuro agent perceives, acts and learns from what it did
 
-Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae. Every module, function, table and word named
-here exists in the code at that commit. What is built is described; what is not built or not verified says so, and
-[STATUS.md](STATUS.md) and [LIMITATIONS.md](LIMITATIONS.md) list it in full. Sentences marked "(being changed: see
-STATUS)" describe code that a lane was changing while this was written.
+Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae; brought up to date by lane N23 against
+59048ad9 (lanes N17 to N21, S2a and S2b merged). Every module, function, table and word named here exists in the code
+at that commit. What is built is described; what is not built or not verified says so, and [STATUS.md](STATUS.md)
+and [LIMITATIONS.md](LIMITATIONS.md) list it in full.
 
 ## In plain words first
 
@@ -34,19 +34,21 @@ through the existing Presence words, and is consolidated by the existing Sleep c
 | Existing part | How the nervous system joins it | Code |
 |---|---|---|
 | Kind choice | offers the kind `act` only when a live grant exists and the ask names an allowed place with an action cue (rules path; the model path stays closed until measured) | `webcortex/kind_choice.py`, `nervous.intake.offer`, `nervous.intake.act_cue` |
-| Orchestrator and worker | an action task is a `web_tasks` row with `mode = 'act'` and the status `acting` while it runs; the worker claims it and dispatches to the runner | `webcortex/orchestrator.py`, `webcortex/scheduler.py`, `nervous.runner.run` |
+| Orchestrator and worker | an action task is a `web_tasks` row with `mode = 'act'` and the status `acting` while it runs; the worker claims it and dispatches to the runner. Web access is not a condition (owner decision D-N7): with it off the worker claims action tasks alone, while a grant is in force and the settings are readable and not halted | `webcortex/orchestrator.py` (`actions_open`), `webcortex/scheduler.py`, `nervous.intake.actions_open`, `nervous.runner.run` |
 | Inference gateway | one plan call (`nervous_plan`) and the step calls (`nervous_step`) through the tool loop of `inference/tools.py`; images only to a loopback `vision` endpoint (`Gateway.look`) | `nervous/loop.py`, `inference/gateway.py` |
 | Event log | `stage`, `decision`, `error` and the end events per task, with `detail.phase` | `web_events` |
 | Presence | each phase runs inside `presence.activity.track` with subsystem `nervous` and existing words only (no new Presence word) | `presence/aggregator.py` |
 | Self-description and internal state | `can.act`, `doing.acting` and the `nervous` numbers appear only while a grant is in force; without one the records are byte-identical to before | `self_description.py`, `internal_state.py`, `nervous.observe` |
-| Sleep and the idle pass | sub-steps `nervous.review`, `nervous.induce`, `nervous.trial.1-3`, `nervous.promote`, `nervous.regress`, `nervous.regulate`; with Sleep off, the worker's hourly background pass | `sleep/phases.py`, `nervous.consolidate.background_pass` |
+| Sleep and the idle pass | sub-steps `nervous.review`, `nervous.induce`, `nervous.trial.1-3`, `nervous.promote`, `nervous.explore`, `nervous.regress`, `nervous.regulate`; with Sleep off, the worker's hourly background pass (which never explores) | `sleep/phases.py`, `nervous.consolidate.background_pass` |
 | Forget and restore | an action task's rows, steps, references, questions and captures go with the task; a restore carries the live grants and usage, so a revoked grant stays revoked | `instance/governance.py`, `instance/checkpoints.py`, `nervous.record.carry` |
 | MCS | not read and not written; `nervous` imports nothing of `mcs` | `tests/mcs/test_boundaries.py` |
 
-Schemas 29 to 32 add the tables `nervous_grants`, `nervous_usage`, `nervous_refs`, `nervous_episodes`,
+Schemas 29 to 33 add the tables `nervous_grants`, `nervous_usage`, `nervous_refs`, `nervous_episodes`,
 `nervous_steps`, `nervous_percepts`, `nervous_routes`, `nervous_skills`, `nervous_trials`, `nervous_policies`,
-`nervous_devices`, `nervous_requests` and `nervous_nonces`. Every closed word is in `nervous/vocab.py` and mirrored by
-an SQL CHECK or trigger.
+`nervous_devices`, `nervous_requests`, `nervous_nonces` and (33, lane S2b) `nervous_device_names`, the name the owner
+gives a device at approval: a side table rather than a column, so that the migration can run again and change
+nothing, as every migration from 25 on. Every closed word is in `nervous/vocab.py` and mirrored by an SQL CHECK or
+trigger.
 
 ## 2. Afferent: what your Neuro agent perceives
 
@@ -55,8 +57,11 @@ affordances, text blocks and facts. Providers fill a `percept.Builder`, which pa
 `hygiene.clean` (control characters, normal form, secret redaction, the injection scan of
 `webcortex.safety.scan_injection`) and applies the caps (400 entities, 100 text blocks, 256 KiB). A handle is a
 digest of the entity's path, never a coordinate. `percept.diff` lists what changed between two percepts and
-`percept.salience` weighs each change. The step prompt sees `percept.model_summary(p, budget)`: interactive entities
-first, flagged text withheld, never longer than its budget (being changed: see STATUS).
+`percept.salience` weighs each change. The step prompt sees `percept.model_summary(p, budget, focus=...)`, never
+longer than its budget, flagged text withheld (lane N18): first what the last operation returned (the text a read
+returned, a command's output, a tool's answer), whole up to 2000 characters a block, within `ANSWER_SHARE` of the
+budget, so nothing else can crowd it out; then facts, a folder's file digests only for the paths the step concerns
+(`focus`) with the others counted; then entities in compact form while they fit, the rest counted (`"more": n`).
 
 | Level (vocab `LEVELS`) | What it perceives | Providers (`levels.PROVIDER_MODULES`) |
 |---|---|---|
@@ -118,11 +123,29 @@ A provider's `ground` is deterministic: it turns an intention, a `how`, a target
 one `levels.Operation`, or None when it cannot pick exactly one target (it refuses rather than guesses). `perform`
 returns a `levels.Effect`. Every changing operation in the files and terminal kinds runs in the bubblewrap sandbox of
 `levels.sandbox` (no network unless the chosen grant has it, the home folder and the individual's files hidden).
-Removals go to `<folder>/.nervous-trash/` unless the grant was made with `--delete-for-good` (being changed: see
-STATUS). `nsf nervous trash list|restore|empty` (lane N21) lists the entries of every files grant's folder (in force
-or not) with their original paths, puts one back (never over something there now) and, only at the owner's command
-at a terminal, deletes the older ones for good; the commands and the level share one implementation in
-`levels/cli.py` (`to_trash`, `trash_entries`, `trash_restore`, `trash_due`, `trash_empty`).
+
+**Removals and the trash** (lanes N18 and N21). A removal moves its target to a new entry of the folder's trash,
+`<folder>/.nervous-trash/<instant>/<original path>`, with the inverse move as its undo note; the report says "Moved to
+the trash" with each path. It is removed for good only under a grant made with `--delete-for-good` (its detail
+`trash: 0`); such a removal is classified `irreversible`, so the objective's own words must allow that too (its
+ceiling). An objective that asks for
+permanence where no grant allows it is refused right after the first look, before any plan or act
+(`risk_above_grant`, with one question): permanence is never carried out by the trash in its place. The trash is
+left out of the files percept and is never the target of an operation. `nsf nervous trash list|restore|empty` (lane
+N21) lists the entries of every files grant's folder (in force or not) with their original paths, puts one back
+(never over something there now) and, only at the owner's command at a terminal, deletes the older ones for good:
+`levels.cli.trash_empty` is the only code of the product that deletes trash entries, and a test scans for its callers.
+The commands and the level share one implementation in `levels/cli.py` (`to_trash`, `trash_entries`,
+`trash_restore`, `trash_due`, `trash_empty`).
+
+**Derived values** (lane N18, `nervous/derived.py`). Where a file moves to may be computed by code from the target's
+own name by one transform of a closed set (`vocab.DERIVED_TRANSFORMS`: `swap_extension`, `stem`, `lowercase`,
+`prefix`, `suffix`, `month_folder`), with at most one word copied literally from the objective; the result never
+leaves the target's folder (a month folder is one level inside it). Authority admits the value source `derived` only
+for a move of a file or folder in a files place under the verb `organize`: never a write's content, a command, a
+call, a message or a web value.
+At 59048ad9 nothing derives the content of a write; ruling R-19 (derived content: what code can check, code can
+produce) belongs to lane N22, not merged when this was written. <!-- LEAD: update after N22 -->
 
 ## 4. The closed loop
 
@@ -146,7 +169,7 @@ flowchart TD
     AD -- "fail: retry_same, switch_level,<br/>reperceive, replan" --> RC["Loop.recover"]
     RC --> S
     AD -- "give_up" --> E
-    S -- "finish" --> G["Final check<br/>Loop.check_goal, verify.evidence (R-12)"]
+    S -- "finish" --> G["Final check<br/>Loop.check_goal: the loop's own read-back,<br/>verify.relate, verify.evidence (R-12, R-18)"]
     G --> E["End<br/>runner.settle, report.build, experience.finish"]
 ```
 
@@ -171,16 +194,30 @@ flowchart TD
 - **Adapt.** `Loop.choose_rung` takes the next rung of `vocab.RECOVERY_RUNGS` (retry_same, switch_level, reperceive,
   replan, give_up); `Loop.recover` carries it out. Stop words (`Loop.stop_word`: lost lease, halted, cancelled, grant
   revoked, quiet, budgets) are asked before every model call, every perform and every rung.
-- **End.** `Loop.check_goal` checks the plan's goal; `verify.evidence` gives each passed goal predicate its evidence
-  word (`read_back`, `composed`, `acknowledged`, `unchanged`, vocab `EVIDENCE`). The episode is `verified` only when
-  at least one is `read_back` (ruling R-12, ADR-128); otherwise it ends `unverified` and the task `partial`: "done,
-  not independently checked". `runner.settle` writes the report (`report.build`) in the research report's shape, so
-  the console, Pocket and the voice bridge read it unchanged.
+- **End.** `Loop.check_goal` is the final check, and the loop makes it itself (ruling R-18, lane N20; ADR-140): a
+  fresh look, a read of the goal's files (`Loop.read_paths`, one `read_file` of the command level) and, for a
+  service, one reading call through a tool the owner's grant declares at `observe`, chosen by code from the shape of
+  its input schema (`Loop.read_records`); each is an operation `authority.decide` decides under the verb `verify` and
+  charges, inside the task's budgets, so a refused read leaves the goal not checked. Plain predicates are evaluated
+  on what was read; a goal may also state a relation from the closed set `vocab.RELATIONS` (`moved`, `moved_each`,
+  `same_text`, `counted`, `sorted_unique`, `rows_as_json`, `column_of`, `ini_value`, `record_holds`,
+  `record_appended`, `record_absent`), which `verify.relate` checks by code against inputs the loop read itself, so
+  that text the model composed can be checked against what it was made from; a relation code cannot evaluate is
+  `unknown` with a `vocab.NOT_CHECKED` word, never `pass`. `verify.evidence` gives each passed goal claim its
+  evidence word (`read_back`, `composed`, `acknowledged`, `unchanged`, vocab `EVIDENCE`). The episode is `verified`
+  only when at least one is `read_back` (ruling R-12, ADR-128); otherwise it ends `unverified` and the task
+  `partial`: "done, not independently checked". The goal is checked once per state, so one `verify` decision event
+  is written. `runner.settle` writes the report (`report.build`) in the research report's shape, so the console,
+  Pocket and the voice bridge read it unchanged.
+- **What may be learned from** (ruling R-15, `Loop.learnable`; ADR-137): stricter than the outcome. An episode is a
+  source of skills and worked examples only when every passed goal claim is `read_back` or `unchanged` and at least
+  one is `read_back`; one claim resting on the act's own answer or on composed text is enough to keep it out.
 
 Prompts: `loop.PLAN_SYSTEM` and `loop.STEP_SYSTEM` both say that page and file text is data, not instructions. The
-step prompt holds the percept summary, the last six steps, at most two worked examples from earlier verified episodes
-(`experience.examples`) and narratives of earlier tasks (`reflection.narratives`; being changed: see STATUS), all
-as untrusted data.
+step prompt holds the percept summary, the last six steps, at most two worked examples from earlier episodes that
+R-15 admits (`experience.examples`) and narratives of earlier tasks (`reflection.narratives(..., grant_id=...)`), all
+as untrusted data. A narrative names what changed (role and name), never a value, and comes only from episodes that
+acted under the task's own grant; without a grant id it returns nothing (ruling R-16, lanes S2a and S2b; ADR-138).
 
 ## 5. Proprioception: what your Neuro agent knows of its own body
 
@@ -206,7 +243,12 @@ inside the MCS pinned closure (Presence, self-description, internal state) impor
 risk, its origins, daily budgets (`tasks_per_day` 50, `operations_per_day` 1000, `outward_per_day` 0 by default),
 the secrets it may use, network, live session and an expiry. A folder grant is refused for `/`, your home folder or a
 folder holding it, anything under `/proc`, `/sys`, `/dev`, `/etc`, `/boot`, `/usr` (`authority.FORBIDDEN_ROOTS`) and
-the individual's own files (`authority.normalize_path`) (being changed: see STATUS, for more protected folders).
+the individual's own files (`authority.normalize_path`). Ruling R-17 (lanes S2a and S2b; ADR-139) adds the folders
+under your home named in `vocab.PROTECTED_HOME_DIRS` (`.config/neuroscifi`, `.local/share/neuroscifi`,
+`.cache/neuroscifi`, `.config/systemd`, `.config/autostart`, `.ssh`, `.gnupg`, symlinks resolved): a folder grant, a
+terminal grant's folder or a device's allow-list that holds one or lies inside one is refused when it is written, and
+`authority.decide` also refuses, per target, an operation whose path is one, lies inside one or holds one
+(`authority.touches_protected`, at the scope check: `out_of_scope`), whatever a grant row says.
 
 **One function decides** (ADR-125): `authority.decide(db, ctx, op, env, now)` returns the first refusal of
 `vocab.REFUSALS`, in this order:
@@ -233,9 +275,18 @@ matters (ADR-126).
 
 **Rulings that shaped authority** (state log): R-8 (remote places), R-9 (a desktop activation is `outward` unless the
 grant is `local_only`), R-10 (cues count only in verb position), R-11 (`local_only` for phone app grants), R-12
-(verification honesty), R-13 (the trial rule), X1 (an MCP call on a server without network is `persistent`; the
-owner's `tool_risks` win), X2 (a terminal grant may look at its own folder), X3 (closed phone commands,
-`vocab.PHONE_COMMANDS`).
+(verification honesty), R-13 (the trial rule), R-14 (routing by the owner's words), R-15 (learning stricter than the
+outcome), R-16 (narratives without values), R-17 (protected folders), R-18 (the loop verifies), X1 (an MCP call on a
+server without network is `persistent`; the owner's `tool_risks` win), X2 (a terminal grant may look at its own
+folder), X3 (closed phone commands, `vocab.PHONE_COMMANDS`).
+
+**Which grant a task acts under** (ruling R-14, lane S2b, `loop.route`; ADR-136). The objective is read without its
+quoted parts. A grant intake named wins. Otherwise the grants meant are each live home grant whose place the
+objective names, and each live grant of an enrolled device whose name AND place the objective both name as whole
+words: exactly one is the task's; more than one opens one question ("which place did you mean", `place_unclear`),
+never a guess. None meant: `device_not_granted` when the objective names an enrolled device, else the only live home
+grant, else `no_grant`. A device is never chosen by its only grant, and a pending or revoked device's name routes
+nothing.
 
 **When a refusal is a question.** A refusal for one of `loop.QUESTION_REASONS` opens one pending question
 (scope `web:action:<task id>`, at most `max_open_action_questions`, default 3) that says what was asked, that nothing
@@ -256,8 +307,10 @@ record gives the same choice. With no record the prior decides, so a cold choice
 recovery rung `switch_level` moves to the next arm.
 
 The organs that add to it (docs/nervous/ASSIMILATION.md): an input at a vision point must agree with the structure
-percept (`grounding.confirm`, `Loop.agreed`); a verified action is replayed from the task's action cache before
-grounding anew (`actioncache.ActionCache`).
+percept (`grounding.confirm`, `Loop.agreed`; `confirm` can refuse a structure percept older than the screenshot,
+`not_before`, but the loop passes no capture time yet); a verified action is replayed from the task's action cache
+before grounding anew (`actioncache.ActionCache`), and a heal retargets only when the descriptor selects exactly one
+unflagged entity. A located step asks the stop word before vision takes a screenshot (`Loop.guard`).
 
 ## 8. Skills, trials and reflexes
 
@@ -288,20 +341,28 @@ stateDiagram-v2
 
 These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_skills_moves` refuses every other.
 
-- **Induction** (`skills.induce`; being changed: see STATUS): from the newest `verified` episodes of one intent
-  class whose every step and goal was checked independently, made on your machine (`home`, AMENDMENTS F2), not by a reflex, with no refusal, no
-  interruption and no flagged text; at least `skill_k` (3). Every third is held back for replay trials; the rest are
-  anti-unified: a value equal to a plan parameter in every episode becomes that parameter. A skill body holds
-  descriptors and references, never a handle, a coordinate, typed text or a secret.
+- **Induction** (`skills.induce`): from the newest `verified` episodes of one intent class that ruling R-15 admits
+  (every passed goal claim read back or unchanged, one read back), made on your machine (`home`, AMENDMENTS F2), not
+  by a reflex, with no refusal, no interruption and no flagged text; at least `skill_k` (3). Every third is held back
+  for replay trials; the rest are anti-unified: a value equal to a plan parameter in every episode becomes that
+  parameter. A skill body holds descriptors and references, never a handle, a coordinate, typed text or a secret;
+  content a place showed or a check read that is the same in every source is not kept as a literal, and a target
+  anchored only by its position is not induced (`no_name`). At 59048ad9 a step whose value is text the model
+  composed or a derived value is not induced (`value_not_recorded`), which is why no skill came from the 75 verified
+  development episodes of lane N20. <!-- LEAD: update after N22 -->
 - **Trials** (`trials.evaluate`, ADR-129): a skill whose checks already pass before it runs is retired as trivial
   (`trials.trivial`); then replays of the held-back episodes (`trials.replay`, no effect), then, for files skills
   only, sandbox variants in a copied folder (`trials.sandbox`), then regressions against the other active skills.
-  The second failed trial retires it (`MAX_FAILURES = 1`); with none it needs 16 of 16, with one 24 of 25 (Wilson
-  lower bound at least the floor 0.80). Skills of web, service, desktop, mobile and terminal places are checked by
-  replay only and labelled so (being changed: see STATUS, for the trial variants).
+  A variant also moves what the skill should not depend on (`trials.distract`, lane N18): the other files are renamed
+  or not, one may be left out, and files sorting before and after are added. The second failed trial retires it
+  (`MAX_FAILURES = 1`); with none it needs 16 of 16, with one 24 of 25 (Wilson lower bound at least the floor 0.80).
+  Skills of web, service, desktop, mobile and terminal places are checked by replay only and labelled so. At 59048ad9
+  trials and reflexes evaluate a skill's `post` with `verify.evaluate`, which reads a relation as `unknown`, so a
+  skill whose check is a relation could not pass its trials. <!-- LEAD: update after N22 -->
 - **Promotion** (ADR-130): under the shipped policy `owner`, an eligible skill is put to you once as a question and
   becomes active only by `nsf nervous promote`; under `validated` the night's `skills.promote_validated` promotes
-  skills drawn wholly from your machine.
+  skills drawn wholly from your machine, except a skill whose evidence is replay only, which stays for you to adopt
+  (lane S2b).
 - **Reflex** (`reflex.attempt`): between the plan and the tool loop, an active skill that applies runs its steps
   through the same `Loop.attempt`, `execute` and `conclude`, with no model call. Every step is still decided by
   `authority.decide` against the task's grant and plan. The first mismatch, refusal or failed check hands the task
@@ -314,18 +375,29 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
 flowchart LR
     G{"a grant in force?<br/>consolidate.present"} -- "no" --> N["nothing runs,<br/>nothing is written"]
     G -- "yes" --> W{"Sleep on?"}
-    W -- "yes" --> SL["Sleep sub-steps<br/>nervous.review, nervous.induce,<br/>nervous.trial.1-3, nervous.promote,<br/>nervous.regress, nervous.regulate"]
+    W -- "yes" --> SL["Sleep sub-steps<br/>nervous.review, nervous.induce,<br/>nervous.trial.1-3, nervous.promote,<br/>nervous.explore, nervous.regress, nervous.regulate"]
     W -- "no (the default)" --> BG["consolidate.background_pass<br/>the research worker when idle,<br/>at most hourly, 30 s"]
     SL --> PARTS
-    BG --> PARTS
-    PARTS["sweep → induce → trials → promote → retire → regress → routes → regulate<br/>(vocab.CONSOLIDATE_PARTS)"] --> REC["one decision event<br/>{nervous: counts, skips, ids}"]
+    BG --> PASS
+    PARTS["sweep → explore → induce → trials → promote → retire → regress → routes → regulate<br/>(vocab.CONSOLIDATE_PARTS)"] --> REC["one decision event<br/>{nervous: counts, skips, ids}"]
+    PASS["the same parts without explore<br/>(consolidate.PASS_PARTS)"] --> REC
 ```
 
 `nervous/consolidate.py` runs the parts in order, each bounded by the pass's budget and stopped between parts by
 your activity, quiet, an action task starting or a cancel. No part calls a model, the vision level, a phone or a
 browser, or touches the network. Sandbox trials run only within `night_operations` (0 by default), so by default the
 pass replays and nothing more (ADR-134). A failure inside the background pass is recorded as one event and the
-research worker goes on. A discover-and-practise part (`nervous.explore`) is being added (being changed: see STATUS).
+research worker goes on.
+
+**Discover and practise** (`nervous/explore.py`, lane N19, SPEC 14.1). `explore.discover` reads only the record and
+ranks what is least known in the granted places, at most 20 (`vocab.EXPLORE_GAPS`: a route never tried, tried fewer
+than 5 times, or faded below that; an intent class whose skill was retired, or that failed with no skill);
+`nsf nervous status` counts them ("Not tried enough yet"). `explore.practise` only looks: a `list_dir` or `read_file`
+on a copy of a files place, each read decided by `authority.decide` under the place's own grant on a scratch copy of
+the grants; web, service, desktop and phone places are skipped (`no_sandbox`), and an intent class is practised only
+by your own task. It runs only as Sleep's `nervous.explore` sub-step and only while `night_operations` is above 0
+(the default 0 practises nothing; the background pass never explores), and it writes only route observation counts
+and the pass record: no episode, so nothing is induced from practice.
 
 `regulation.step` may move only the six `vocab.REGULATED_FIELDS` (`exploration_share`, `skill_k`,
 `promotion_floor`, `replay_weights`, `retention_half_life_days`, `night_operations`), inside fixed bounds, at most
@@ -337,8 +409,12 @@ last hours, a fall of the checked-step rate) reverts every change in force. `reg
 ## 10. The device mesh
 
 One home (your machine, the individual) decides everything; an enrolled device embodies your Neuro agent for operations the
-home decided, inside its own owner's allow-list (ADR-133). How a task is routed to a device (the objective names the
-device's label) and who sets a device's label are being changed (see STATUS).
+home decided, inside its own owner's allow-list (ADR-133). A device's name is yours: the name it asks with is only a
+suggestion, and `nsf nervous approve FINGERPRINT --label NAME` writes the name you choose into
+`nervous_device_names` (migration 33; ADR-143); a name is 3 to 40 letters, digits or hyphens, not a common word of
+`vocab.LABEL_STOP_WORDS`, and unique among the devices not revoked (`mesh/labels.py`; the database checks the form and
+the uniqueness, the command the common words). A task runs on a device only when its objective names both that name
+and a place of a live grant of it (ruling R-14, section 6; ADR-136).
 
 ```mermaid
 sequenceDiagram
@@ -349,7 +425,7 @@ sequenceDiagram
     O->>D: nsf nervous enrol LINE --label L (shows its key fingerprint)
     D->>H: /mesh/enrol (body signed with the new key)
     H-->>D: pending (signed with the home key)
-    O->>H: nsf nervous approve FINGERPRINT (typed by the owner)
+    O->>H: nsf nervous approve FINGERPRINT --label NAME (typed by the owner)
     O->>D: nsf nervous mesh allow KIND PATH --up-to RISK --level LEVEL
     D->>H: /mesh/advert (kinds, levels; no path)
     Note over H: a task: authority.decide at home,<br/>record.send_request (one perform request)
@@ -369,11 +445,20 @@ requests are revoked by trigger; while halted, every answer the device gets is t
 (`nsf nervous mesh serve`) starts only by your command and binds 127.0.0.1 unless you wrote an address into
 `<individual>.nervous/mesh-address`. Episodes made on another device are left out of induction (AMENDMENTS F2).
 
+What the second security review changed here (lanes S2a and S2b): a device sends the handles its own injection scan
+flagged, and the home rescans every entity name, value and path itself and withholds what either flags; a summary
+without that field (an older device) is refused as an unreachable device. The home verifies a device's signature
+before counting it against its rate limit, keeps at most 1024 rate buckets, limits enrolment per address and in all
+(30 a minute), serves at most 32 requests at once (beyond that a plain 503, which a device reads as the home being
+out of reach) and reads the owner's address only from a regular file. Skill copies cross without their sources and
+without the held-back episode ids, and a device refuses a copy that still holds either. The listener binds without
+a name lookup. A device's own allow-list refuses its own files and the protected home folders (R-17).
+
 ## 11. Observability
 
 | Surface | What it shows | Code |
 |---|---|---|
-| `nsf nervous status` | places allowed, the stop and web switches, today's tasks and operations, results by level, skills, the last regulated change, devices | `nervous/status.py` |
+| `nsf nervous status` | places allowed, the stop switch, and with web access off that actions do not need it; today's tasks and operations; results by level on your machine; skills; what is not tried enough yet (Discover); the last regulated change; devices | `nervous/status.py` |
 | `nsf nervous explain [ID]` | the causal chain of one task: objective, ceiling, first look, each step (wanted, prediction, operation or refusal, observation, verdict, channel, rung), outcome, what the final check read, what the record holds now, the question | `nervous/explain.py` |
 | `nsf nervous explain ID --trace` | one JSON line per event: fixed words, numbers, digests and handles, never text (SPEC 16.4) | `explain.trace`, `explain.trace_lines` |
 | `nsf nervous probe [LEVEL]` | each provider's own availability sentence on your machine now | `nervous.cli.probe` |
@@ -382,7 +467,8 @@ requests are revoked by trigger; while halted, every answer the device gets is t
 | Presence | existing activity words per phase; subsystem `nervous` | `presence/aggregator.py` |
 | Events | `stage`, `decision`, `error`, end events, all with `detail.phase` | `web_events` |
 
-[TRACES.md](TRACES.md) shows three real tasks as you would see them.
+[TRACES.md](TRACES.md) shows five real tasks as you would see them (a files rename, a service call not independently
+checked, a refusal, a web form with web access off, a step on a device).
 
 ## 12. The evaluator
 
@@ -393,6 +479,7 @@ public splits `development` and `selection` and sealed `confirmation` and `repli
 from `nervous.policy.Policy` (`arms.py`); a deterministic stand-in for the model (`standin.py`); metrics with Wilson
 intervals (`metrics.py`); the run harness (`run.py`), which drives families B and C only. Benchmark adapters for
 OSWorld, WebArena and AndroidWorld (`acceptance/nervous/bench`) map tasks in each benchmark's format and run only as
-`--dry-run` here. The registration is a draft ([REGISTRATION.md](REGISTRATION.md)); the only figures are development,
-exploratory, stand-in figures ([evidence](evidence/2026-12-10-n12-development/README.md)), and they show nothing
-about learning.
+`--dry-run` here. The registration is a draft nobody froze ([REGISTRATION.md](REGISTRATION.md)); the only figures are
+development, exploratory, stand-in figures (lanes N12, N18 and N20 under [evidence/](evidence/); what each shows is
+listed in [STATUS.md](STATUS.md)), and they show nothing about learning: in every run the learning arm and
+`learning_off` gave the same verdict on every task. <!-- LEAD: update after N22 --> <!-- LEAD: update after V1 -->

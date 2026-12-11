@@ -1,19 +1,22 @@
 # The nervous system: known limitations and unsupported environments
 
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae, from the code and the programme's state log
-(`.omc/handoffs/nervous.md`, not in the repository). Sentences marked "(being changed: see STATUS)" describe code a
-lane was changing while this was written; [STATUS.md](STATUS.md) says which.
+(`.omc/handoffs/nervous.md`, not in the repository); brought up to date by lane N23 against 59048ad9 (lanes N17 to
+N21, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
 
 ## 1. What is not shown
 
 - **Nothing shows that your Neuro agent learned, improved or became more capable** through this package. No
   registered run exists; the registration is a draft nobody froze ([REGISTRATION.md](REGISTRATION.md)).
-- The only figures are development, exploratory figures with a stand-in for the model
-  ([evidence](evidence/2026-12-10-n12-development/README.md)): every arm 39 of 172; false verification 16 of 45
-  before ruling R-12; 1 of 64 planted bad skills eligible under ruling R-13. They measure the machinery, not the
-  agent, and show nothing about learning: all five arms gave the same verdict on every task.
-- **No task ran with the live answer model.** The command for a live development run exists and needs the owner's
-  word (it uses the owner's model server for about 6 to 11.5 hours).
+- The only figures are development, exploratory figures with a stand-in for the model (lanes
+  [N12](evidence/2026-12-10-n12-development/README.md), [N18](evidence/2026-12-10-n18-development/README.md) and
+  [N20](evidence/2026-12-11-n20-development/README.md)): checker success 39, then 89, then 90 of 172 per arm, the
+  rise coming from defects fixed; false verification 16 of 45 before ruling R-12, 0 of 75 verified in N20; planted
+  bad skills eligible 1 of 64, then 0 of 64. They measure the machinery, not the agent, and show nothing about
+  learning: in every record the learning arm and `learning_off` gave the same verdict on every task, and no skill
+  was ever induced from a development run's episodes. <!-- LEAD: update after N22 -->
+- **No task ran with the live answer model** at 59048ad9. The owner said yes to a bounded live development run on
+  his model server (lane V1). <!-- LEAD: update after V1 -->
 - **No public benchmark ran.** OSWorld, WebArena and AndroidWorld have adapters that map tasks in their formats and
   run as `--dry-run` only; none has an environment on this machine's architecture ([COMPATIBILITY.md](COMPATIBILITY.md)).
 - **Families A, D, E and F of the evaluator are not driven by its run harness** (`run.NOT_DRIVEN`); only B (files and
@@ -24,48 +27,58 @@ lane was changing while this was written; [STATUS.md](STATUS.md) says which.
 | What | State |
 |---|---|
 | The live model inside a task | not verified (every task ran with a scripted model or the stand-in) |
-| Vision inside a task | not verified: the vision level ran live only in its lane's host test, outside a task; starting the on-demand service from `Gateway.look` on the real container never ran; `describe` not measured live |
-| A real phone | not verified: only the practice phone (a virtual Android 17 phone on this machine's loopback); real-phone pairing not done (the QR method needs mDNS; the six-digit code method does not) |
+| Vision inside a task | not verified: the vision level ran live only in its lane's host test, outside a task; starting the on-demand service from `Gateway.look` on the real container never ran; `describe` not measured live; the vision provider's row in your live configuration is yours to write (the commands were handed to the owner) <!-- LEAD: update after V1 --> |
+| A real phone | not verified: only the practice phone (a virtual Android 17 phone on this machine's loopback); real-phone pairing not done: the owner chose the six-digit code method (the QR method needs mDNS), which is not built |
 | iOS | not supported here (needs macOS, Xcode, Appium XCUITest, WebDriverAgent) |
 | Your desktop session | not verified: AT-SPI was read only from a throwaway application on a private bus; `wtype` never ran in a test; pointer input on the desktop is unavailable (no pointer tool installed); live keyboard injection is not offered (D-N10) |
 | macOS (`structure_ax`, `input_mac`) | declared, never run; `input_mac` handles neither secrets nor focus |
 | A Cua computer | adapter verified against recorded answers only; the HTTP bridge it needs inside the computer is not verified |
 | Remote websites | never driven by a test; the web levels ran only in headless Chromium on loopback pages |
 | WebKit | no run |
-| CI (x86) | the programme's branch has not met CI; the sandbox tests skip there (no working bwrap: D-N12) |
+| CI (x86) | the programme's branch has not met CI; CI's tests job now installs bubblewrap and prints whether its sandbox works (owner decision D-N12, lane N21), not verified until a push runs it |
 | A second machine in the mesh | not verified: two instances on loopback only; no transport but loopback; no TLS |
 | Web skills | replay-only: a web place cannot be copied, so a web skill never has a sandbox trial; with the trial rule's counts it never becomes eligible |
 | Skills from other places | only files and terminal episodes have produced skills; service, desktop and phone skills are replay-only |
 | Pocket and voice | cannot start an action today: their submissions carry a family tag and `intake.offer` offers nothing then (D-N6); actions start from the console and `nsf web ask` |
-| Kind choice's model path | closed: it offers `act` only after a measurement on the live model (`scripts/measure_act_choice.py`) that has not been run; the rules path decides |
-| The web switch | not a condition of actions (owner decision D-N7, lane N21): with web access off an action still runs in the places you allowed (a granted site or service included); research, and web research inside an action, stay off. The console's sentence "Without web access, your Neuro agent does not contact the network" (feature-parity row `console.disclose.web-off`) is not changed: that needs the owner's approval of the words |
+| Kind choice's model path | closed: it offers `act` only after a measurement on the live model (`scripts/measure_act_choice.py`) that has not been run at 59048ad9 (the owner said yes to it; lane V1); the rules path decides <!-- LEAD: update after V1 --> |
+| The web switch | not a condition of actions (owner decision D-N7, lane N21): with web access off an action still runs in the places you allowed (a granted site or service included); research, and web research inside an action, stay off. The console's sentence (feature-parity row `console.disclose.web-off`) now says so: "Without web access, your Neuro agent does not contact the network, except to act in a place you allowed." (lane N23; the owner approved the decision, the words are the lane's) |
 | Languages | the objective's risk cues are English; an objective in another language gets the ceiling `observe` |
 
 ## 3. Known behaviour that matters
 
 - **A model error can move a task's file to the trash inside a `persistent` folder grant.** A removal under the
   verb `organize` is allowed, and goes to `<folder>/.nervous-trash/` (it can be moved back; the report's `undo` lists
-  it; `nsf nervous trash list` shows it and `nsf nervous trash restore ENTRY` puts it back). The grant is the bound, not the model's judgement (being changed: see STATUS, for where the trash lives).
-- **An objective that asks for permanent deletion under a grant without `--delete-for-good`** was carried out by
-  moving the files to the trash and reported verified in the development runs (being changed: see STATUS: the rule
-  under construction refuses with a question instead).
+  it; `nsf nervous trash list` shows it and `nsf nervous trash restore ENTRY` puts it back; the report says "Moved to
+  the trash"). The grant is the bound, not the model's judgement. The trash is emptied only by your command at a
+  terminal (`nsf nervous trash empty`); a grant made with `--delete-for-good` still removes for good under that grant.
+- **Restoring from the trash** checks that nothing is at the original path and then renames: something written there
+  between the check and the rename is a race the command does not close (it never overwrites on its own).
+- **An objective that asks for permanent deletion under a grant without `--delete-for-good`** is refused right after
+  the first look, before any plan or act, with one question (lane N18); before that it was carried out by moving the
+  files to the trash and reported verified in the N12 development runs.
 - **A negated cue still raises the ceiling** ("do not delete anything" lets the objective allow lasting changes
   where "delete" is in verb position); the ceiling is an upper bound, never an instruction, and the grant still
   bounds every operation. Ruling R-10 counts cues only in verb position, which lowered some negated phrasings to
   `observe`.
 - **Self-verification**: before ruling R-12, 16 of 45 change tasks were called verified on the acting channel's own
-  word while the independent checker failed them. Since R-12 such a task ends "done, not independently checked"; a
-  goal that was already true before the action still counted in the development runs (being changed: see STATUS).
-- **What a read returned may not reach the step prompt** in a folder of about 40 files: the percept summary's file
-  facts fill its budget (being changed: see STATUS).
-- **A move whose destination is derived** (an extension swap, a month folder from a file date) cannot be expressed:
-  values come only from the owner's words (being changed: see STATUS).
-- **A refused task's report** says "the result did not pass the final check" and its reason is null; the refusal is
-  on the step (being changed: see STATUS). The final `verify` decision event is written twice (found in
-  [TRACES.md](TRACES.md); cause not traced).
-- **Trial variants** do not move the other files of a place, which let one over-general planted skill through
-  (being changed: see STATUS). The regression trial records that other active skills still hold; it cannot find a
-  conflict, since a skill composes no other in this landing.
+  word while the independent checker failed them. Since R-12 such a task ends "done, not independently checked", and
+  since R-18 (lane N20) the loop reads the result back itself; a goal that was already true before the action is
+  `unchanged` and never makes a task verified. In N20's development runs the checker passed 3 of 78 tasks the loop
+  did not call verified (missed verification), and failed none it called verified.
+- **The loop's own checks are only as wide as its readers.** A service is read back only through a tool your grant
+  declares at `observe`; without one the task ends "done, not independently checked" ([TRACES.md](TRACES.md) trace
+  2). A relation code cannot evaluate is `unknown`, never `pass`. The final check costs about 1.7 more operations a
+  task (N20). At 59048ad9 trials and reflexes read a relation as `unknown`, so a skill whose check is a relation
+  could not pass its trials. <!-- LEAD: update after N22 -->
+- **A move whose destination is derived** (an extension swap, a month folder) is computed by code from the file's
+  own name since lane N18; a write's content is never derived at 59048ad9. Sorting into month folders still failed
+  9 of its 10 development tasks in N18 (the stand-in's plans). <!-- LEAD: update after N22 -->
+- **A refused task** ends with outcome `refused`, and its report says what was refused, in the request's words, and
+  why (lane S2b); the task's end event is still of kind `failed` ([TRACES.md](TRACES.md) trace 3).
+- **The trial variants** move the other files of a place since lane N18 (renamed or not, one left out, files added
+  that sort before and after), which retired the over-general planted skill that got through in N12. The regression
+  trial records that other active skills still hold; it cannot find a conflict, since a skill composes no other in
+  this landing.
 - **Sandbox trials rebuild a place from its first listing** (file contents are not kept: each file holds its own
   path), so a skill whose steps depend on contents is not tested on them.
 - **A skill stalled for three nights** is stored as retired `trial_failed` with evidence `insufficient`.
@@ -77,8 +90,11 @@ lane was changing while this was written; [STATUS.md](STATUS.md) says which.
   on an offline device outlives a forget until the device reconnects (D-N8, recorded in GAPS); owner overrides in
   `mobile.env` are not read; `adb` from the host tools outside their container is not verified.
 - **Cached action predicates** (the action cache's own checks) are not added to the step's checks.
-- **Exploration** (discovering affordances and practising in the sandbox, SPEC 14.1) is not in the tree at 159288ae
-  (being changed: see STATUS).
+- **Exploration** (lane N19) practises only by looking, only in a copy of a files place, only in Sleep's
+  `nervous.explore` with `night_operations` above 0 (the default 0 practises nothing); it never ran on a live
+  individual, and practice makes no episode, so nothing is learned from it but route counts.
+- **`nsf nervous status` counts results by level for your machine only**, so after a task on a device it says
+  "nothing has acted yet", and `nsf nervous explain` names a device by its id ([TRACES.md](TRACES.md) trace 5).
 
 ## 4. Security posture
 
@@ -104,11 +120,56 @@ with tests (rulings R-9, R-10, X1, X2 came out of it); the state log does not re
 finding. That review did not read the macOS providers, most of the AT-SPI and web structure code, or the loop.
 
 **The second review** (an independent read-only review of 159288ae: the loop, runner, skills, trials, reflexes,
-consolidation, regulation, mesh, gateway images, organs and the benchmark driver's grant seam) reported to the lead
-while this page was written; its fixes were being made in separate lanes (being changed: see STATUS). Its findings
-and what became of each are the lead's to add here.
+consolidation, regulation, mesh, gateway images, organs and the benchmark driver's grant seam) found 0 critical,
+1 high, 2 medium and 7 low findings and 4 notes, risk level medium. It found no path that widens a grant or the
+settings, enrols a device without the owner, or makes a skill active by the validated gate without the owner.
+Findings 1 to 3 were proved by script on a scratch individual; the rest by reading. Each, with its fix and lane:
 
-SECOND REVIEW: results to be added by the lead
+1. High. A device's injection flags were lost at the home, so a planted file name on a device reached the step
+   prompt. Fixed: the device sends its flagged handles and withholds their text, the home rescans every name, value
+   and path itself, and a summary without the flags is refused (S2a; S2b made that refusal an unreachable device).
+2. Medium. A device's own label anywhere in an objective routed the task to that device. Fixed: labels are the
+   owner's, 3 to 40 characters and never a common word (S2a); the owner names a device at approval (migration 33,
+   S2b); a task runs on a device only when the objective names both its name and a place of a live grant of it, and
+   two candidates open a question (ruling R-14, S2b).
+3. Medium. Narratives carried earlier tasks' values (a command's output) into a later step prompt. Fixed: no values,
+   only episodes of the same grant (ruling R-16, S2a; the loop passes its grant, S2b).
+4. Low. The practice phone trusted any loopback listener and an adb anyone could change. Fixed: only this user's
+   listeners, and an adb only this user can change (S2a).
+5. Low. A folder grant could cover NeuroSciFi's own folders, the session's start-up settings or the user's keys.
+   Fixed: the protected home folders are refused at grant time and on a device's allow-list (ruling R-17, S2a), and
+   per target by `authority.decide` whatever a grant row says (S2b).
+6. Low. The mesh home limited by an unverified device id, kept unbounded buckets and threads, and read the owner's
+   address from any file. Fixed: verified first, bounded buckets, enrolment limited per address and in all, at most
+   32 requests at once, a regular file only (S2a).
+7. Low. A located step asked vision before reading the stop. Fixed: `guard()` first (S2b).
+8. Low. One read-back among other evidence made an episode a learning source. Fixed: ruling R-15 (N20).
+9. Low. The validated gate could promote a skill checked by replay only, under an owner-lowered floor. Fixed: such a
+   skill is left to the owner (S2b).
+10. Low. Skill bodies kept content equal across sources and crossed to devices with the held-back episode ids.
+    Fixed: such content becomes a parameter or is left out; copies cross without sources or held ids, and a device
+    refuses the older form (S2b).
+- Note N1. Grounding compared with possibly stale structure boxes: `grounding.confirm` can now refuse a structure
+  older than the screenshot (`not_before`, S2b), but the loop does not pass it yet (no capture time). Open.
+- Note N2. A cache heal could retarget to a planted lookalike. Fixed: a heal retargets only on exactly one unflagged
+  entity (S2b). The cached predicates are still not added to the step's checks.
+- Note N3. The owner floor's edge fails safe; nothing to fix.
+- Note N4. A device's own files were not excluded from its allow-list (fixed with finding 5, S2a); a halt's signature
+  has no freshness check (a replayed halt only halts). The latter is open.
+
+Also from the lead's list: the mesh listener now binds without a name lookup (S2b); a device older than finding 1's
+fix is an unreachable device with a plain reason, not an error out of the provider (S2b).
+
+**What stays open after the second review.**
+- Grounding's `not_before` is not wired into the loop (note N1).
+- A device still shows the label it asked with; only the home knows the name the owner gave it.
+- The database checks only a name's form and its uniqueness; the common words are refused by the command and the
+  enrolment handler, not by a trigger.
+- Restoring from the trash has a check-then-rename race (section 3).
+- No dependency audit was made (no network during the review).
+- No live path was reviewed: the mesh between two machines, a real phone, the vision container, a Cua computer.
+- The review read the demonstration, Mobilerun and Appium organs only in part, the Cua organ's header only, and the
+  report and routing templates only.
 
 **Residual risks known now.**
 - Within a grant, the model chooses which allowed operation to perform: a wrong but allowed operation (moving the

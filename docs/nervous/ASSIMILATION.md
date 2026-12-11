@@ -24,7 +24,8 @@ agent loop. Three of its mechanisms are rebuilt. S3's per-step "what changed" fa
 situation (as expected, no effect, unexpected effects, expectation failed, not performed, unverified) with the
 recovery rung it points to; no model is called. S2's narrative memory becomes `reflection.narratives`: whole
 finished episodes of the same environment and plan verbs, told from the stored step rows, a success to follow and a
-failure to avoid with its lesson. Its mixture of grounders becomes `grounding.confirm`: a point the vision level
+failure to avoid with its lesson; since the second security review (ruling R-16) a narrative names what changed but
+never a value, and comes only from episodes of the same grant. Its mixture of grounders becomes `grounding.confirm`: a point the vision level
 located acts only when it falls inside exactly one interactive element of the structure percept (`agreed`), or on a
 drawing surface and nothing else (`vision_only`, which the caller restricts); otherwise it is refused (`disagreed`).
 Best-of-N rollouts are not taken: they need N copies of the starting state, which the owner's live machine is not.
@@ -34,8 +35,10 @@ levels inside a Cua computer, through the driver's MCP tools over Streamable HTT
 0.73.1 (the organ checks the version the driver reports). It is verified against recorded answers only; no Cua
 computer has run here. Three limits: the driver's own transports are stdio MCP, a CLI over its daemon and an
 in-process SDK, so the HTTP route needs a stdio-to-Streamable-HTTP bridge inside the computer (whether Cua ships one
-is not verified); a Cua computer cannot be granted yet (`grants.DETAIL_KEYS["application"]` has no `cua` key); and
-the driver's telemetry must be switched off in the computer's image. Cua Spaces (FSL-1.1-MIT), `cua-som` and
+is not verified); and the driver's telemetry must be switched off in the computer's image. Since lane N17 an
+application grant may carry a Cua computer (`grants.DETAIL_KEYS["application"]` has `cua`, the computer's loopback
+MCP URL, and `cua_secret`, the name of its bearer token in the owner's secret store; `nsf nervous grant application
+... --cua URL --cua-secret NAME`), and the OSWorld adapter grants its computer that way. Cua Spaces (FSL-1.1-MIT), `cua-som` and
 `cua-perception` (AGPL, OmniParser's old detector) are never installed.
 
 **OpenAdapt** (MIT [tech 3]). Its recorder captures mouse, keyboard and video system-wide, and on Linux only under
@@ -107,7 +110,9 @@ Wired by lane N17: 1 to 4 are in `nervous/loop.py` (the history and the step's t
 `situation`; the narratives are bounded by `loop.NARRATIVE_ROOM`; with no structure percept at all a point counts as
 `vision_only`; a cached entry's own predicates are not added to the step's, since they hold the value of the step
 that stored them). 5 is reachable as `experience.demonstrated(record)`; nothing in the product records a
-demonstration yet. 6 was done by lane N17 (R2).
+demonstration yet. 6 was done by lane N17 (R2). Since then the second security review changed 2 (the loop passes
+`grant_id=`, ruling R-16) and 4 (a heal retargets only on exactly one unflagged entity); `grounding.confirm` gained
+`not_before`, which the loop does not pass yet.
 
 1. Reflection after each action (`organs/reflection.py`): in `Loop.conclude`, after `verify.verify`:
    `note = reflection.reflect(pending.before, after, verdict.verdict, effect.result, verdict.unexpected)`, and the
@@ -131,6 +136,6 @@ demonstration yet. 6 was done by lane N17 (R2).
    record made by `WebRecorder(provider, env).start()` ... `.stop(objective, verb)` or
    `WorkspaceRecorder(env, context).do(...)` ... `.stop(objective, verb)`; the steps go beside verified episodes in
    the alignment of SPEC 11.2.1, marked `source: demonstration`, `provided_by: owner`.
-6. Cua grants, for the grants lane: `grants.DETAIL_KEYS["application"]` gains `cua` (the computer's loopback MCP URL)
-   and `cua_secret` (the name of its bearer token in the owner's secret store), so that `organs/cua.py` can be
-   granted; until then OSWorld's adapter reports every task as blocked for that reason.
+6. Cua grants: built by lane N17. `grants.DETAIL_KEYS["application"]` has `cua` (the computer's loopback MCP URL)
+   and `cua_secret` (the name of its bearer token in the owner's secret store), so `organs/cua.py` can be granted,
+   and OSWorld's adapter no longer reports its tasks as blocked for that reason.
