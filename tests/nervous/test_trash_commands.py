@@ -22,7 +22,7 @@ from neuroscifi import cli
 from neuroscifi.agent_words import words
 from neuroscifi.console import server
 from neuroscifi.instance import store
-from neuroscifi.nervous import authority, channels, cli as nervous_cli, loop, vocab
+from neuroscifi.nervous import authority, channels, cli as nervous_cli, hygiene, loop, vocab
 from neuroscifi.nervous.environments import Environment
 from neuroscifi.nervous.levels import Operation, cli as cli_level
 from neuroscifi.webcortex import scheduler, state
@@ -131,10 +131,15 @@ def test_round_trip_remove_list_restore_is_byte_identical(owner):
     assert code == 0 and "is empty" in out
 
 
-def test_a_removal_by_a_task_is_listed_with_its_task_and_put_back(owner):
+@pytest.mark.parametrize("token", [None, "7311d8"])
+def test_a_removal_by_a_task_is_listed_with_its_task_and_put_back(owner, monkeypatch, token):
     """The whole path: an action task removes notes.txt (to the trash), the owner lists it (the task's record names
-    the original path) and restores it, byte for byte."""
+    the original path) and restores it, byte for byte. `7311d8` pins the entry's random part to a name whose digits
+    pass a card number's Luhn check at the test's clock (about one name in ten does): the loop redacts the task's
+    undo note, never the entry's name, so the removal stays linked to its task (CI run 48830110424)."""
     o = owner
+    if token is not None:
+        monkeypatch.setattr(cli_level, "_secrets", types.SimpleNamespace(token_hex=lambda n: token))
     (o.ws / "notes.txt").write_text("hello\n")
     held = digest(o.ws / "notes.txt")
     o.grant()
@@ -150,7 +155,12 @@ def test_a_removal_by_a_task_is_listed_with_its_task_and_put_back(owner):
     assert done["status"] == "completed" and not (o.ws / "notes.txt").exists()
     (listed,) = o.json("trash", "list")
     (entry,) = listed["entries"]
+    if token is not None:                    # the case is the one meant: the name alone is redacted as a card number
+        assert entry["entry"] == f"{int(o.clock() * 1000)}-{token}"
+        assert hygiene.clean(entry["entry"])[0] == "[redacted:card]d8"
     assert (entry["path"], entry["recorded"], entry["task"]) == ("notes.txt", True, task_id)
+    (undo,) = done["result"]["action"]["undo"]
+    assert undo["from"] == f"{cli_level.TRASH}/{entry['entry']}/notes.txt"        # the report names the real place
     code, out, _ = o.nsf("trash", "list")
     assert words(nervous_cli.TRASH_BY_TASK).replace("TASK", task_id) in out
     assert "{" not in out and "your Neuro agent" in out

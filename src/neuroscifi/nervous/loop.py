@@ -71,7 +71,8 @@ settings, cancellation, budget and percept, in a transaction rolled back so noth
 says how the operation will run (`network`); the TaskContext reads the task row's budget and usage and the current
 percept's flags, and `level_reason` asks the provider now; the model's target is rebound by `intent.bind`, and a
 flagged handle is never a target; a `secret:` inside a parameter is never typed; every event detail and undo note is
-redacted; a provider is not touched (`guard`) once the task is halted, cancelled or its grant gone; an unresolved
+redacted (the trash entry a removal made, `.nervous-trash/<instant>-<hex>/`, is kept as the level named it:
+`redact_undo`); a provider is not touched (`guard`) once the task is halted, cancelled or its grant gone; an unresolved
 lasting operation ends the task on every claim (D3).
 """
 
@@ -91,6 +92,7 @@ from . import (authority, channels, config, derived, environments, experience, h
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
+from .levels.cli import TRASH, TRASH_ENTRY
 from .organs import actioncache, grounding, reflection
 from .policy import DEFAULT as DEFAULT_POLICY
 
@@ -519,6 +521,17 @@ class Loop:
         if isinstance(value, dict):
             return {k: self.redact(v) for k, v in value.items()}
         return value
+
+    def redact_undo(self, note):
+        """An undo note, redacted (`redact`) except the name of the trash entry the cli level made for a removal
+        (`.nervous-trash/<instant>-<hex>/<path>`): a name of the product's own, holding nothing of the owner's, whose
+        digits a card number's Luhn check passes about one time in ten. Redacted, the note no longer names the entry,
+        so `nsf nervous trash list` could not link the removal to its task and the report named no real place."""
+        frm = note.get("from") if isinstance(note, dict) else None
+        parts = frm.split("/", 2) if isinstance(frm, str) else []
+        if len(parts) == 3 and parts[0] == TRASH and TRASH_ENTRY.fullmatch(parts[1]):
+            return dict(self.redact(note), **{"from": f"{TRASH}/{parts[1]}/{self.redact(parts[2])}"})
+        return self.redact(note)
 
     def event(self, kind: str, detail: dict) -> None:
         with record.transaction(self.db):
@@ -1238,7 +1251,7 @@ class Loop:
             self.levels_used.add(op.level)
             self.last_paths = tuple(v for k in ("path", "to") if isinstance(v := op.args.get(k), str))
             if effect.undo:
-                self.undo.append(self.redact(effect.undo))
+                self.undo.append(self.redact_undo(effect.undo))
             self.remember_answer(op, env)
         self.event("stage", {"phase": "act", "step": pending.n, "op": op.kind, "risk": pending.risk,
                              "ms": effect.ms})

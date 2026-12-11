@@ -172,7 +172,8 @@ def test_the_plan_screen_says_search_is_left_as_it_is_while_web_access_is_off(ca
     out = capsys.readouterr().out
     assert "      Now: not installed (missing the image). Setup: leaves it as it is (web access is off, as you " \
            "chose)." in out
-    total = sum(weights.total_bytes(f) for name in ("model", "memory", "voice") for f in weights.folders(name)) + \
+    total = sum(weights.total_bytes(f) for name in ("model", "memory", "voice", "vision")
+                for f in weights.folders(name)) + \
         sum(size for ref, size in services.IMAGE_BYTES.items() if ref != "searxng")
     assert f"To download: about {round(total / 1e9)} GB" in out                # the search engine's image is not
 
@@ -448,7 +449,7 @@ def test_a_core_install_after_with_search_configures_the_model_and_memory(capsys
     computer()
     setup(capsys, home, "--core")
     setup(capsys, home, "--with", "search")
-    assert record(home)["without"] == ["model", "memory", "voice"]
+    assert record(home)["without"] == ["model", "memory", "voice", "vision"]
     configured.clear()
     code, report, _ = setup(capsys, home, "--core")
     assert configured == ["model", "memory"]
@@ -464,7 +465,7 @@ def test_the_plan_says_it_checks_the_model_files_already_here_once(capsys, home,
     Wizard(monkeypatch, "", "n")
     assert cli.main(["setup"]) == 0
     assert "  Time: about a minute; it also checks the model files already here, once." in capsys.readouterr().out
-    for name in ("model", "memory", "voice"):                          # checked: remembered
+    for name in ("model", "memory", "voice", "vision"):                # checked: remembered
         for folder in weights.folders(name):
             for item in weights.catalog()[folder]["files"]:
                 weights._remember(pc.models / folder / item["path"], item["sha256"])
