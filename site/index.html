@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F4F3">
+<title>NeuroSciFi · Meet your Neuro agent</title>
+<meta name="description" content="NeuroSciFi is a local-first AI agent built around one developing artificial connectome. It lives on your own machine, researches with cited evidence, acts only where you allow it, checks its own work and shows you what it is really doing.">
+<link rel="canonical" href="{{BASE_URL}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NeuroSciFi">
+<meta property="og:title" content="NeuroSciFi · Meet your Neuro agent">
+<meta property="og:description" content="One developing artificial connectome that lives on your machine: it researches with cited evidence, acts where you allow it, checks its own work and learns only what you accept.">
+<meta property="og:url" content="{{BASE_URL}}">
+<meta property="og:image" content="{{BASE_URL}}brand/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The NeuroSciFi brain emblem beside the NeuroSF wordmark">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NeuroSciFi · Meet your Neuro agent">
+<meta name="twitter:description" content="A local-first AI agent built around one developing artificial connectome.">
+<meta name="twitter:image" content="{{BASE_URL}}brand/social-preview.png">
+<link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon-180.png">
+<script src="app/theme-boot.js"></script>
+<link rel="stylesheet" href="app/ui.css">
+<link rel="stylesheet" href="app/theme.css">
+<link rel="stylesheet" href="site.css">
+<link rel="modulepreload" href="app/planner.mjs">
+<link rel="modulepreload" href="app/motion.mjs">
+<link rel="modulepreload" href="app/renderer.mjs">
+<script type="module" src="site.mjs"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NeuroSciFi","applicationCategory":"DeveloperApplication","operatingSystem":"Linux","license":"https://www.gnu.org/licenses/agpl-3.0.html","url":"{{BASE_URL}}","codeRepository":"https://github.com/MoRohn/neuroscifi","description":"A local-first AI agent built around one developing artificial connectome.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top" id="top" data-theme="dark">
+  <a class="top-mark" href="#hero" aria-label="NeuroSciFi, back to the top"><img src="brand/emblem-light.svg" class="mark-light" width="32" height="32" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="32" height="32" alt=""></a>
+  <nav class="top-nav" aria-label="Site">
+    <a href="#beyond">Connectome</a>
+    <a href="#action">Nervous system</a>
+    <a href="#evolves">Learning</a>
+    <a href="#experience">See it</a>
+    <a class="top-gh" href="https://github.com/MoRohn/neuroscifi">GitHub</a>
+    <a class="top-begin" href="#begin">Begin</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<!-- 0. The connectome: the central visual -->
+<section class="hero" id="hero" aria-labelledby="hero-h" data-theme="dark">
+  <picture class="hero-media">
+    <source type="image/webp" srcset="img/connectome-768.webp 768w, img/connectome-1280.webp 1280w, img/connectome-1920.webp 1920w" sizes="100vw">
+    <img src="img/connectome-1280.webp" width="1920" height="1080" alt="" fetchpriority="high" decoding="async" id="hero-img">
+  </picture>
+  <div class="hero-text">
+    <p class="eyebrow">NeuroSciFi</p>
+    <h1 id="hero-h">One developing artificial&nbsp;connectome.</h1>
+    <p class="hero-lead">A local-first AI agent that lives on your own machine, and says how sure it is of everything it&nbsp;keeps.</p>
+    <p class="cta">
+      <a class="btn btn-primary" href="#meet">Meet your Neuro agent</a>
+      <a class="btn" href="https://github.com/MoRohn/neuroscifi">View on GitHub</a>
+    </p>
+  </div>
+</section>
+
+<!-- 1. Meet your Neuro agent -->
+<section class="meet" id="meet" aria-labelledby="meet-h">
+  <p class="eyebrow">Meet your Neuro agent</p>
+  <h2 id="meet-h" class="display">It lives here, and it shows you what it is&nbsp;doing.</h2>
+  <figure class="hero-figure" aria-labelledby="hero-state-word">
+    <div class="entity entity-hero" id="hero-entity" data-concept="present" role="img" aria-label="The Presence entity, your Neuro agent's figure, shown present"></div>
+    <figcaption>
+      <span class="state-word" id="hero-state-word" aria-live="polite">Present</span>
+      <span class="state-line" id="hero-state-line">Aware of you, and quiet until there is something to do.</span>
+    </figcaption>
+  </figure>
+  <p class="lead">The Presence entity is your Neuro agent's figure on every screen. Its light, shape and motion follow what it is really doing: listening, reading sources, acting, resting. Never an invented mood, never a face pretending to&nbsp;feel.</p>
+  <div class="states" role="group" aria-label="Show the entity in one of its states">
+    <div class="state-buttons" id="hero-states"></div>
+    <button type="button" class="state-pause" id="hero-pause" aria-pressed="false">Pause</button>
+  </div>
+  <p class="honest">An illustration: these are the app's own planner, motion engine and renderer, driven by this page. In NeuroSciFi the figure moves only for what your Neuro agent is really doing.</p>
+</section>
+
+<!-- 2. Beyond the assistant -->
+<section class="beyond" id="beyond" aria-labelledby="beyond-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Beyond the assistant</p>
+    <h2 id="beyond-h">Not a model behind a text box. One individual, in one loop.</h2>
+    <p class="body-l">Your Neuro agent is kept in one file on your machine: its beliefs, evidence, knowledge, skills and history. Thinking, acting, sensing and learning are not separate tools bolted together; they are one loop through the same individual, and every turn of it leaves a record you can read.</p>
+  </div>
+  <div class="cycle-wrap wrap">
+    <div class="cycle" id="cycle">
+      <svg class="cycle-ring" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+        <circle class="ring-base" cx="200" cy="200" r="150"></circle>
+        <circle class="ring-run" cx="200" cy="200" r="150" pathLength="600"></circle>
+      </svg>
+      <p class="cycle-core">One developing<br>artificial connectome</p>
+      <ol class="cycle-stages">
+        <li data-i="0"><b>Cognition</b><span>It decides, predicts and plans from evidence it has checked.</span></li>
+        <li data-i="1"><b>Action</b><span>It acts in the places you grant, and nowhere else.</span></li>
+        <li data-i="2"><b>Experience</b><span>It reads back what really happened, not what it expected.</span></li>
+        <li data-i="3"><b>Learning</b><span>Only verified outcomes become skills and knowledge.</span></li>
+        <li data-i="4"><b>Consolidation</b><span>Sleep, once you turn it on: a night window to look back, tidy and report.</span></li>
+        <li data-i="5"><b>Evolution</b><span>New capabilities arrive as proposals you accept.</span></li>
+      </ol>
+    </div>
+  </div>
+  <ul class="tenets wrap" aria-label="What holds it together">
+    <li><b>Local-first.</b> It runs on your machine. What goes out: screened searches, page fetches, empty pushes, and what you let it do in places you grant.</li>
+    <li><b>Evidence before eloquence.</b> A guard checks every sentence's citations and numbers before you see it.</li>
+    <li><b>Nothing learned without your yes.</b> Knowledge and skills are proposed; you adopt them.</li>
+    <li><b>Honest about itself.</b> What is unproven is labelled unproven, here and in the product.</li>
+  </ul>
+</section>
+
+<!-- 3. Intelligence in action -->
+<section class="action" id="action" aria-labelledby="action-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Intelligence in action</p>
+    <h2 id="action-h">A nervous system, so thought can reach the world.</h2>
+    <p class="body-l">The artificial nervous system extends the same individual beyond reasoning: it perceives a place you allowed, acts in it, and checks the result before it believes it.</p>
+  </div>
+  <div class="scrolly wrap">
+    <div class="scrolly-stage" aria-hidden="true">
+      <div class="entity entity-stage" id="action-entity" data-concept="listening"></div>
+      <span class="state-word" id="action-word">Listening</span>
+    </div>
+    <ol class="steps" id="action-steps">
+      <li class="step" data-concept="listening" data-word="Sensing">
+        <h3>It senses</h3>
+        <p>It reads a place through the most structured channel it has: a folder, a service's interface, a web page's structure, an Android phone's layout. Where structure is not enough, an optional local vision model looks at the screen.</p>
+      </li>
+      <li class="step" data-concept="asking" data-word="Asking">
+        <h3>It asks before it acts</h3>
+        <p>Every action needs a grant you gave: this folder, this site, this phone app, up to this level of risk, within a daily budget. Without one it does nothing; one command stops everything.</p>
+      </li>
+      <li class="step" data-concept="execution" data-word="Acting">
+        <h3>It acts, one checked step at a time</h3>
+        <p>Files, commands, services, pages and taps are one vocabulary of actions. Each plan is checked by code before it runs, and when a step fails it retries, switches channel, looks again or gives up.</p>
+      </li>
+      <li class="step" data-concept="experiment" data-word="Verifying">
+        <h3>It checks its own work</h3>
+        <p>"Done" means the result was read back through an independent channel. The model's own word never counts, and what it cannot confirm is reported as not checked.</p>
+      </li>
+      <li class="step" data-concept="construction" data-word="Learning how">
+        <h3>It remembers how</h3>
+        <p>Several verified episodes of the same task can become a skill. It is tried again in trials, and runs without a model call only after you promote it.</p>
+      </li>
+      <li class="step" data-concept="exploration" data-word="Reaching out">
+        <h3>It reaches across your devices</h3>
+        <p>Your phone and tablet ask, follow and cancel the same questions, and a question written offline is sent once your machine is back. A signed device mesh for acting through other devices is groundwork: today it runs within one machine.</p>
+      </li>
+    </ol>
+  </div>
+  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> In the longest run, on the DGX&nbsp;Spark with the owner's own local model, 344 practice tasks: 12 to 14&nbsp;% succeeded, and not one was reported as checked when it was not. Learning from those runs has not yet shown a gain. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/STATUS.md">Read the measurements</a>.</p>
+</section>
+
+<!-- 4. Intelligence that evolves -->
+<section class="evolves" id="evolves" aria-labelledby="evolves-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Intelligence that evolves</p>
+    <h2 id="evolves-h">It remembers what it verified, and sleeps on the rest.</h2>
+  </div>
+  <div class="day wrap" id="day">
+    <div class="day-track" aria-hidden="true">
+      <div class="entity entity-small" data-concept="researching"></div>
+      <div class="entity entity-small" data-concept="resting"></div>
+      <div class="entity entity-small" data-concept="growth"></div>
+    </div>
+    <ol class="day-phases">
+      <li>
+        <p class="phase">By day</p>
+        <h3>Research that leaves evidence</h3>
+        <p>Questions are answered from sources it found, read and checked against each other. What survives becomes dated, cited memory, and knowledge only once you accept it.</p>
+        <p class="tag tag-on">On in the standard install</p>
+      </li>
+      <li>
+        <p class="phase">By night</p>
+        <h3>Sleep</h3>
+        <p>In a window you choose it looks back over the day, tidies its records, follows up within a fixed budget and leaves you a morning report. Nothing it finds is applied by itself.</p>
+        <p class="tag tag-off">Off until you turn it on</p>
+      </li>
+      <li>
+        <p class="phase">Over time</p>
+        <h3>Learning that has to prove itself</h3>
+        <p>A learning cycle that diagnoses its own failures, and a metaplastic system that would tune how much each reading moves a belief: built, and kept off. The learning cycle was measured against criteria set beforehand; neither has shown a gain yet.</p>
+        <p class="tag tag-exp">Experimental</p>
+      </li>
+    </ol>
+  </div>
+  <p class="aside wrap narrow">And it forgets on request: forgetting cascades through every derived record, so a forgotten thing does not come back.</p>
+</section>
+
+<!-- 5. Experience NeuroSciFi -->
+<section class="experience" id="experience" aria-labelledby="experience-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Experience NeuroSciFi</p>
+    <h2 id="experience-h">One entity on every screen. One place to ask.</h2>
+    <p class="body-l">The console on your machine, Pocket on your phone and tablet, and voice all reach the same individual. These are screenshots of the real interface.</p>
+  </div>
+  <div class="viewer wrap" id="viewer">
+    <div class="tabs" role="tablist" aria-label="Screens of NeuroSciFi">
+      <button type="button" role="tab" id="tab-devices" aria-controls="panel-devices" aria-selected="true">Every device</button>
+      <button type="button" role="tab" id="tab-research" aria-controls="panel-research" aria-selected="false" tabindex="-1">Research</button>
+      <button type="button" role="tab" id="tab-voice" aria-controls="panel-voice" aria-selected="false" tabindex="-1">Voice</button>
+      <button type="button" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1">Phone</button>
+      <button type="button" role="tab" id="tab-sleep" aria-controls="panel-sleep" aria-selected="false" tabindex="-1">Morning report</button>
+    </div>
+    <figure class="panel" role="tabpanel" id="panel-devices" aria-labelledby="tab-devices" tabindex="0">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.webp"><img src="img/hero-light.webp" width="1600" height="867" loading="lazy" decoding="async" class="shot" data-themed alt="NeuroSciFi on a desktop console, a tablet and a phone: the entity resting on the console before anything is asked, reading sources on the tablet, and finished on the phone; each screen ends in the same ask box."></picture>
+      <figcaption>The console, a tablet and a phone at three moments: resting, reading sources, finished.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research" tabindex="0" hidden>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: the entity reading beside a finished report whose model-written answer carries citations and each claim's verification state."></picture>
+      <figcaption>A finished report: the answer with its citations and how far to trust it, the entity beside the work.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-voice" aria-labelledby="tab-voice" tabindex="0" hidden>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/voice-dark.webp"><img src="img/voice-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Voice page: the entity large in the middle of a voice session, with the session controls under it."></picture>
+      <figcaption>Voice: speak or type; the same research path answers, and every reply says how it was made.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" tabindex="0" hidden>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/pocket-phone-dark.webp"><img src="img/pocket-phone-light.webp" width="390" height="844" loading="lazy" decoding="async" class="shot shot-phone" data-themed alt="Pocket on a phone: the entity large in the middle, reading, above the ask box and the line that follows the question."></picture>
+      <figcaption>Pocket on a phone: the entity above the ask box, in thumb reach, while your machine reads.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-sleep" aria-labelledby="tab-sleep" tabindex="0" hidden>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-report-dark.webp"><img src="img/console-sleep-report-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Sleep page with a morning report of what was looked at, tidied and followed up during the night."></picture>
+      <figcaption>The morning report: what sleep looked at, tidied and left for you to decide.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 6. Begin -->
+<section class="begin" id="begin" aria-labelledby="begin-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Begin</p>
+    <h2 id="begin-h">Three commands, then your phone.</h2>
+    <div class="term">
+      <pre id="install-cmds" tabindex="0"><code><span class="c"># get it</span>
+git clone https://github.com/MoRohn/neuroscifi.git &amp;&amp; cd neuroscifi
+uv venv .venv -p 3.12 &amp;&amp; uv pip install -e '.[web,crypto]' &amp;&amp; . .venv/bin/activate
+<span class="c"># set up once, then start</span>
+nsf setup
+nsf start</code></pre>
+      <button type="button" class="copy" id="copy-cmds" data-copy="install-cmds">Copy</button>
+      <p class="copy-status" id="copy-status" role="status"></p>
+    </div>
+    <p class="body-m">Then open the console's menu, choose <b>Add a phone</b> and scan two codes. Setup tells you what it will download before it starts.</p>
+    <dl class="needs">
+      <div><dt>Standard install</dt><dd>Linux, Python 3.12, and Docker with an NVIDIA GPU for the four services: the local model, search, memory by meaning and voice. Built and measured on an NVIDIA DGX&nbsp;Spark, where they hold about 54&nbsp;GiB of memory.</dd></div>
+      <div><dt>Core install</dt><dd><code>nsf setup --core</code> on any Linux computer with Python 3.12: no GPU, no Docker, each service's labelled fallback.</dd></div>
+      <div><dt>Apple Mac Studio</dt><dd>Being built as the second reference machine. Not yet run on one.</dd></div>
+    </dl>
+    <ul class="links" aria-label="Go further">
+      <li><a href="https://github.com/MoRohn/neuroscifi#get-started">The full guide</a></li>
+      <li><a href="https://github.com/MoRohn/neuroscifi">The repository</a></li>
+      <li><a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/README.md">Documentation</a></li>
+      <li><a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/architecture/SYSTEM_ARCHITECTURE.md">Architecture</a></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="foot-mark"><img src="brand/emblem-light.svg" class="mark-light" width="28" height="28" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="28" height="28" alt=""><span>NeuroSciFi · free software under the <a href="https://github.com/MoRohn/neuroscifi/blob/main/LICENSE">AGPL-3.0-or-later</a></span></p>
+    <p class="foot-note">Every figure of the entity on this page is drawn live by the product's own code; the states it shows here are illustrations. The brain picture at the top is an illustration too. Screenshots are of the real console and Pocket on test instances.</p>
+    <p class="foot-theme"><label for="theme-pref">Theme</label> <select id="theme-pref"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></p>
+  </div>
+</footer>
+</body>
+</html>

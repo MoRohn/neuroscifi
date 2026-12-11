@@ -1,0 +1,249 @@
+/* NeuroSciFi product site. Layout and composition only: colours, type, controls and the entity come from the
+   product's own design system (app/ui.css, app/theme.css), copied unchanged by scripts/site/build_site.py.
+   Grayscale surfaces; the only hue on the page is the entity's own flairs. */
+
+:root {
+  --wrap: 1120px;
+  --narrow: 720px;
+  --section-y: clamp(88px, 8vw + 48px, 168px);
+  --display: clamp(2.25rem, 1.2rem + 3.6vw, 4.25rem);
+  --display-2: clamp(1.75rem, 1.1rem + 2.2vw, 2.875rem);
+  --ease-soft: cubic-bezier(.22, .61, .36, 1);
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { overflow-x: hidden; }
+
+.wrap { width: min(100% - 2 * var(--gutter), var(--wrap)); margin-inline: auto; }
+.narrow { width: min(100% - 2 * var(--gutter), var(--narrow)); }
+.skip { position: absolute; left: 12px; top: 12px; z-index: 50; padding: 10px 14px; border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink); }
+
+/* type: the serif the product uses for what the individual knows (claims, evidence) sets the page's voice */
+h1, h2, h3, .display { overflow-wrap: normal; hyphens: manual; }
+h1, h2, .display { font-family: var(--font-serif); font-weight: 500; letter-spacing: -.018em; line-height: 1.08; }
+h1 { font-size: var(--display); margin: 0 0 20px; }
+h2 { font-size: var(--display-2); margin: 0 0 20px; }
+h3 { font-size: 1.125rem; margin: 0 0 6px; letter-spacing: -.005em; }
+.eyebrow, .state-word, .phase { font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ink-muted); margin: 0 0 18px; }
+.body-l { font-size: clamp(1.0625rem, 1rem + .3vw, 1.1875rem); color: var(--ink-muted); line-height: 1.6; margin: 0; }
+.body-m { color: var(--ink-muted); margin: 18px 0 0; }
+section { position: relative; }
+
+/* buttons: the product's graphite primary and quiet secondary, as links */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h); padding: 10px 20px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--ink); text-decoration: none;
+  font-weight: 600; font-size: .95rem; transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.btn:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); text-decoration: none; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 0; }
+
+/* ---- header: the brain emblem alone, the product's rule; a quiet text nav on wide screens ---- */
+.top { position: absolute; inset: 0 0 auto 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: max(14px, var(--safe-t)) max(var(--gutter), var(--safe-r)) 14px max(var(--gutter), var(--safe-l));
+  color: var(--ink); }
+.top-mark { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; }
+.top-mark img { width: 32px; height: 32px; }
+.top-nav { display: flex; align-items: center; gap: 4px; }
+.top-nav a { display: none; min-height: 44px; align-items: center; padding: 0 12px; color: var(--ink-muted);
+  text-decoration: none; font-size: .9rem; border-radius: var(--r-pill); }
+.top-nav a:hover { color: var(--ink); }
+.top-nav .top-gh, .top-nav .top-begin { display: inline-flex; }
+.top-nav .top-begin { color: var(--ink); border: 1px solid var(--line-strong); padding: 0 16px; margin-left: 4px; }
+@media (min-width: 900px) { .top-nav a { display: inline-flex; } }
+.mark-dark { display: none; }
+[data-theme="dark"] .mark-light, [data-theme="dark"].mark-light { display: none; }
+[data-theme="dark"] .mark-dark { display: inline; }
+
+/* ---- hero: the connectome image, alive (hero-gl.mjs draws it in WebGL over the still picture) ---- */
+.hero { min-height: 92vh; min-height: 92svh; display: grid; align-items: end; overflow: hidden; isolation: isolate;
+  background: #050505; color: var(--ink); }
+.hero-media, .hero-media img, .hero-gl { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-media img { object-fit: cover; object-position: 55% 40%; }
+.hero-gl { opacity: 0; transition: opacity 1.2s var(--ease-soft); }
+/* portrait: the picture is a band sized to hold the whole brain, faded into the ground, with the words beneath */
+@media (max-aspect-ratio: 1/1) {
+  .hero-media, .hero-gl { top: max(56px, 7vh); bottom: auto; height: min(118vw, 62vh);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 72%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 72%, transparent); }
+  .hero-text { padding-top: calc(max(56px, 7vh) + min(118vw, 62vh) * .78); }
+  .hero::after { display: none; }
+}
+.hero.gl-on .hero-gl { opacity: 1; }
+.hero.gl-on .hero-media { visibility: hidden; transition: visibility 0s 1.2s; }
+/* no WebGL: the picture itself breathes and drifts, slowly and never in step with itself */
+.hero.gl-off .hero-media img { animation: drift 31s ease-in-out infinite alternate, breathe 13s ease-in-out infinite; transform-origin: 55% 45%; }
+@keyframes drift { 0% { translate: 0 0; } 33% { translate: -1.2% .6%; } 66% { translate: .8% -.5%; } 100% { translate: -.4% .9%; } }
+@keyframes breathe { 0%, 100% { scale: 1.03; } 50% { scale: 1.065; } }
+@media (prefers-reduced-motion: reduce) { .hero.gl-off .hero-media img { animation: none; } }
+/* type sits on the dark lower edge; a scrim keeps it at contrast over any frame */
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 58%; z-index: 0; pointer-events: none;
+  background: linear-gradient(to top, rgba(5, 5, 5, .92), rgba(5, 5, 5, .55) 55%, rgba(5, 5, 5, 0)); }
+.hero-text { position: relative; z-index: 1; width: min(100% - 2 * var(--gutter), var(--wrap)); margin: 0 auto;
+  padding: 52vh 0 clamp(40px, 6vh, 80px); }
+@media (max-height: 640px) and (min-aspect-ratio: 1/1) { .hero-text { padding-top: 38vh; } }
+.hero-text h1 { max-width: 19ch; font-size: clamp(2.125rem, 1.1rem + 3vw, 3.75rem); color: #F4F0F1; }
+.hero-lead { max-width: 40ch; margin: 0; font-size: clamp(1.0625rem, 1rem + .45vw, 1.3125rem); color: #CFC7CA; line-height: 1.55; }
+.hero .eyebrow { color: #B5ABAF; }
+
+/* ---- 1. meet: the entity is the protagonist ---- */
+.meet { padding: var(--section-y) var(--gutter) calc(var(--section-y) * .75); text-align: center; }
+.meet .display { font-size: var(--display-2); max-width: 24ch; margin: 0 auto; }
+.hero-figure { margin: clamp(24px, 4vw, 48px) auto 0; }
+.entity svg { width: 100%; height: 100%; }
+.entity-hero .pc-halo { display: inline; }
+.entity-hero { width: clamp(220px, 34vw, 380px); aspect-ratio: 1; margin: 0 auto; }
+.hero-figure figcaption { display: grid; gap: 8px; justify-items: center; min-height: 5.2em; margin-top: 8px; }
+.hero-figure .state-word { margin: 0; color: var(--ink); }
+.state-line { color: var(--ink-muted); max-width: 42ch; text-wrap: balance; }
+.meet .lead { max-width: 52ch; margin: 28px auto 0; color: var(--ink-muted); font-size: 1.0625rem; }
+.states { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 16px; margin: 36px auto 0; max-width: 760px; }
+.state-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.state-buttons button, .state-pause { min-height: 44px; padding: 6px 14px; border-radius: var(--r-pill); font-size: .85rem;
+  font-weight: 500; border: 1px solid var(--line); background: transparent; color: var(--ink-muted); box-shadow: none; }
+.state-buttons button[aria-pressed="true"] { color: var(--ink); border-color: var(--line-strong); background: var(--surface); }
+.state-pause { border-style: dashed; }
+.honest { max-width: 60ch; margin: 22px auto 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+
+/* ---- 2. beyond: the owner's cycle of one connectome, drawn as a ring ---- */
+.beyond { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+.cycle-wrap { margin-top: clamp(48px, 6vw, 88px); }
+.cycle { position: relative; }
+.cycle-ring { display: none; }
+.cycle-core { display: none; }
+.cycle-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: st; border-top: 1px solid var(--line); }
+.cycle-stages li { display: grid; grid-template-columns: 2.5em 9.5em 1fr; gap: 12px; align-items: baseline; padding: 18px 0;
+  border-bottom: 1px solid var(--line); counter-increment: st; }
+.cycle-stages li::before { content: counter(st, decimal-leading-zero); font-family: var(--font-mono); font-size: .8rem; color: var(--ink-muted); }
+.cycle-stages b { font-family: var(--font-serif); font-weight: 500; font-size: 1.25rem; }
+.cycle-stages span { color: var(--ink-muted); }
+@media (max-width: 640px) { .cycle-stages li { grid-template-columns: 2.2em 1fr; } .cycle-stages span { grid-column: 2; } }
+/* wide: a ring of six around its centre */
+@media (min-width: 960px) {
+  .cycle { width: min(100%, 880px); aspect-ratio: 1; margin: 0 auto; max-height: 880px; }
+  .cycle-ring { display: block; position: absolute; inset: 11%; width: 78%; height: 78%; overflow: visible; }
+  .ring-base { fill: none; stroke: var(--line); stroke-width: 1; }
+  .ring-run { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 34 566; stroke-linecap: round; opacity: .7;
+    transform-origin: 200px 200px; rotate: -90deg; }
+  .cycle.in .ring-run { animation: run 14s linear infinite; }
+  @keyframes run { to { stroke-dashoffset: -600; } }
+  .cycle-core { display: block; position: absolute; inset: 0; margin: auto; height: fit-content; width: 12em; text-align: center;
+    font-family: var(--font-serif); font-size: 1.5rem; line-height: 1.25; }
+  .cycle-stages { position: absolute; inset: 0; border: 0; display: block; }
+  .cycle-stages li { position: absolute; width: 15em; display: block; padding: 0; border: 0; text-align: center;
+    left: calc(50% + 39% * var(--x) - 7.5em); top: calc(50% + 39% * var(--y) - 2.6em);
+    background: var(--bg); padding: 8px 6px; border-radius: var(--r-md); }
+  .cycle-stages li::before { display: block; margin-bottom: 2px; }
+  .cycle-stages b { display: block; }
+  .cycle-stages span { display: block; font-size: .92rem; line-height: 1.45; margin-top: 4px; }
+  .cycle-stages li[data-i="0"] { --x: 0; --y: -1; }
+  .cycle-stages li[data-i="1"] { --x: .866; --y: -.5; }
+  .cycle-stages li[data-i="2"] { --x: .866; --y: .5; }
+  .cycle-stages li[data-i="3"] { --x: 0; --y: 1; }
+  .cycle-stages li[data-i="4"] { --x: -.866; --y: .5; }
+  .cycle-stages li[data-i="5"] { --x: -.866; --y: -.5; }
+  .cycle-stages li { transition: opacity .6s var(--ease-soft); }
+  .cycle.in .cycle-stages li.lit b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+}
+@media (prefers-reduced-motion: reduce) { .cycle.in .ring-run { animation: none; } }
+.tenets { list-style: none; padding: 0; margin: clamp(48px, 6vw, 80px) auto 0; display: grid; gap: 20px 40px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); color: var(--ink-muted); font-size: .95rem; }
+.tenets b { display: block; color: var(--ink); font-weight: 650; margin-bottom: 4px; }
+
+/* ---- 3. action: a sticky entity beside steps that change it ---- */
+.action { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+.scrolly { display: grid; gap: 24px; margin-top: clamp(40px, 5vw, 72px); }
+.scrolly-stage { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 14px; padding: 10px 0;
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+.entity-stage { width: 72px; height: 72px; }
+.scrolly-stage .state-word { margin: 0; color: var(--ink); }
+.steps { list-style: none; margin: 0; padding: 0; }
+.step { padding: 28px 0; border-bottom: 1px solid var(--line); }
+.step h3 { color: var(--ink-muted); transition: color .5s var(--ease-soft); }
+.step.on h3 { color: var(--ink); }
+.step p { margin: 0; color: var(--ink-muted); max-width: 54ch; }
+@media (min-width: 900px) {
+  .scrolly { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: start; }
+  .scrolly-stage { top: 12vh; height: 76vh; flex-direction: column; justify-content: center; border: 0; background: none; }
+  .entity-stage { width: min(100%, 300px); height: auto; aspect-ratio: 1; }
+  .step { min-height: 46vh; display: flex; flex-direction: column; justify-content: center; border: 0; padding: 0; }
+  .step h3 { font-family: var(--font-serif); font-weight: 500; font-size: 1.75rem; margin-bottom: 12px; }
+  .step p { font-size: 1.0625rem; }
+}
+@media (prefers-reduced-motion: reduce) { .step h3 { transition: none; } }
+.status-note { margin-top: clamp(40px, 5vw, 64px); color: var(--ink-muted); font-size: .95rem; }
+
+/* status tags: shape and words carry the meaning, never colour alone */
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: .78rem; font-weight: 600; letter-spacing: .02em;
+  color: var(--ink); margin: 14px 0 0; }
+.tag::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.tag-on::before { background: currentColor; }
+.tag-off::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.tag-exp::before { border-style: dashed; }
+.status-note .tag { margin: 0 8px 0 0; }
+
+/* ---- 4. evolves: by day, by night, over time ---- */
+.evolves { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+.day { margin-top: clamp(40px, 5vw, 72px); }
+.day-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.entity-small { width: clamp(76px, 12vw, 132px); aspect-ratio: 1; }
+.day-phases { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 36px; }
+.day-phases h3 { font-family: var(--font-serif); font-weight: 500; font-size: 1.5rem; }
+.day-phases p { margin: 0; color: var(--ink-muted); }
+.day-phases .phase { margin-bottom: 10px; }
+.day-phases .tag { color: var(--ink); }
+@media (min-width: 760px) { .day-phases { grid-template-columns: repeat(3, 1fr); gap: 24px; } }
+@media (max-width: 759px) { .day-track { display: none; } }
+.aside { margin-top: clamp(40px, 5vw, 64px); color: var(--ink-muted); }
+
+/* ---- 5. experience: real screens, one at a time ---- */
+.experience { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+.viewer { margin-top: clamp(32px, 4vw, 56px); }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin-bottom: 20px; }
+.tabs button { flex: none; min-height: 44px; padding: 6px 16px; border-radius: var(--r-pill); border: 1px solid transparent;
+  background: transparent; color: var(--ink-muted); font-weight: 500; box-shadow: none; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--line-strong); background: var(--surface); }
+.panel { margin: 0; }
+.panel[hidden] { display: none; }
+.panel:focus-visible { outline-offset: 6px; border-radius: var(--r-md); }
+.shot { display: block; width: 100%; height: auto; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); }
+.shot-phone { width: min(100%, 360px); margin: 0 auto; }
+.panel figcaption { margin-top: 14px; color: var(--ink-muted); font-size: var(--fs-sm); text-align: center; }
+
+/* ---- 6. begin ---- */
+.begin { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+.term { position: relative; margin-top: 28px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.term pre { margin: 0; padding: 22px 22px 22px; overflow-x: auto; font-size: .88rem; line-height: 1.75; }
+.term .c { color: var(--ink-muted); }
+.term pre:focus-visible { outline-offset: -3px; border-radius: var(--r-lg); }   /* focusable: it scrolls sideways on narrow screens */
+.copy { position: absolute; top: 10px; right: 10px; min-height: 36px; padding: 4px 14px; font-size: .82rem; border-radius: var(--r-pill); }
+.copy-status { position: absolute; right: 14px; bottom: 6px; margin: 0; font-size: .78rem; color: var(--ink-muted); }
+.needs { margin: 36px 0 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.needs > div { display: grid; grid-template-columns: 11em 1fr; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.needs dt { font-weight: 650; }
+.needs dd { margin: 0; color: var(--ink-muted); }
+@media (max-width: 560px) { .needs > div { grid-template-columns: 1fr; gap: 4px; } }
+.links { list-style: none; padding: 0; margin: 36px 0 0; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.links a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
+
+/* ---- footer ---- */
+.foot { border-top: 1px solid var(--line); padding: 40px 0 max(40px, var(--safe-b)); font-size: var(--fs-sm); color: var(--ink-muted); }
+.foot-in { display: grid; gap: 14px; }
+.foot-mark { display: flex; align-items: center; gap: 12px; margin: 0; }
+.foot-mark img { width: 28px; height: 28px; }
+.foot-note { margin: 0; max-width: 72ch; }
+.foot-theme { margin: 0; display: flex; align-items: center; gap: 10px; }
+.foot-theme select { width: auto; min-width: 12em; }
+
+/* ---- reveal: content is visible without script; with it, sections rise once into view ---- */
+.js .reveal { opacity: 0; translate: 0 18px; transition: opacity .9s var(--ease-soft), translate .9s var(--ease-soft); }
+.js .reveal.in { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; translate: none; transition: none; } }
+
+@media (forced-colors: active) { .hero::after { display: none; } .hero-text h1, .hero-lead { color: CanvasText; } }
+
+/* ---- 404 ---- */
+.lost { width: min(100% - 2 * var(--gutter), var(--narrow)); margin: 0 auto; padding: 22vh 0 12vh; }

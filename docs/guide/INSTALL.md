@@ -1,0 +1,283 @@
+# Quick start
+
+> Part of the [NeuroSciFi guide](README.md). This text was the README's section of the same name until 2026-12-11, when the README became a shorter introduction; its words are unchanged except where marked.
+
+**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB on a DGX Spark, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](REQUIREMENTS.md#requirements) (the DGX Spark is the only machine it is run and measured on) or any Linux host with Python 3.12 for the core install, `uv`, and a phone on the same Wi-Fi or LAN.
+
+## Step 1: Install
+
+```sh
+git clone https://github.com/MoRohn/neuroscifi.git && cd neuroscifi
+uv venv .venv -p 3.12 && uv pip install -e '.[web,crypto]'   # add dev for the test suite
+. .venv/bin/activate
+```
+
+## Step 2: Set up once (`nsf setup`)
+
+```sh
+nsf setup
+```
+
+Run it on your machine while it is on the network your phone will use. It asks at most four things:
+
+1. **Where to keep your individual**, the one file that holds everything your Neuro agent learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
+2. **Whether to go ahead.** First a screen says what setup will do for each part, how much it will download, how much memory they hold and how much setup needs now, and about how long it takes. Enter means yes. Nothing is downloaded without this yes.
+3. **A Brave Search API key**, only when none is stored. Paste it (it is not shown), or press Enter to skip.
+4. **A folder your Neuro agent may act in**, optional, and only while no place is allowed. Type one folder, and your Neuro agent may change files inside it when you ask, up to lasting changes ([Acting in places you allow](ACTING.md#acting-in-places-you-allow-the-nervous-system)). Press Enter to skip: nothing is allowed. Your home folder and system folders are refused, with the reason.
+
+The run below was recorded on 2026-11-29, before the fourth question existed.
+
+Then it does each step and says how it went. This is a real run on the DGX Spark, with the weights already on disk, so nothing was downloaded (measured on the DGX Spark, 2026-11-29). Its sentences are shown as `nsf setup` words them today. The host name and the network address are examples; the paths, numbers and results are the run's own. On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB on a DGX Spark, and asks first.
+
+```text
+$ nsf setup
+Everything your Neuro agent learns and remembers is kept in one file, called your individual.
+Where should it be kept? Press Enter for the usual place (~/.local/share/neuroscifi/individual.sqlite), or type another:
+
+This is what setup will do:
+
+  NeuroSciFi itself: your individual, the owner console and Pocket for your phones.
+      Setup: will set it up.
+  The search engine: research looks things up on the web through your own search engine.
+      Now: ready. Setup: nothing to do.
+  The local model: answers and research are written on this computer.
+      Now: ready. Setup: nothing to do.
+  Memory by meaning: memory finds a fact asked in other words.
+      Now: stopped. Setup: will start it.
+  Voice: you can talk to your Neuro agent and hear the answers.
+      Now: ready. Setup: nothing to do.
+  Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.
+      Setup: will turn it on (you can turn it off at any time).
+  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust.
+      Setup: will turn it on (you can turn it off at any time).
+
+  Nothing to download.
+  Memory: all of them together hold about 58 GB. What setup starts now needs about 5 GB; 48 GB is free.
+  Time: a few minutes; it also checks the model files already here, once.
+
+Continue? [Y/n]
+
+Optional: a Brave Search API key lets research also search with Brave.
+Paste it and press Enter (it is not shown), or just press Enter to skip:
+
+  model   already done: the local model runs and answers
+  memory  done: memory by meaning is ready
+  voice   already done: voice runs and answers
+nsf setup: ~/.local/share/neuroscifi/individual.sqlite
+   1. individual  done            created ~/.local/share/neuroscifi/individual.sqlite
+   2. web         done            web access and Pocket research are on
+   3. pocket_tls  done            created the CA and issued a certificate for mymachine, mymachine.local, localhost, 192.168.1.20, 127.0.0.1 (valid until 2028-01-01)
+   4. ca_export   done            CA for phones: ~/.config/neuroscifi/pocket/neuroscifi-ca.crt (Android) and …-ca.pem; SHA-256 E8:5C:0B:…:4A:A9
+   5. search      done            the search engine runs and answers; research now uses it
+   6. model       done            configured http://127.0.0.1:8811/v1 with model qwen3-30b-a3b-instruct-2507-fp8; background research is sent with priority 10, behind your questions
+   7. memory      done            memory by meaning is ready; memory now finds a fact asked in other words, and leaves out what is not about the question (embedding model and reranker on this computer)
+   8. voice       already done    voice runs and answers
+   9. brave       skipped         key missing (optional: nsf setup --brave-key-stdin, or nsf web provider set-key brave --stdin)
+  10. push        skipped         optional: nsf setup --push
+  11. autonomy    done            research on its own is on: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day. To stop this: nsf web autonomy disable
+  12. files       done            you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust. To stop this: nsf config --console-artifact-upload off
+
+NeuroSciFi is set up. Next:
+  1. Start it:     nsf start
+                   (runs the research worker, the owner console and Pocket, and opens the console)
+  2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
+                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;
+                   code 2 pairs it. No typing, no files to copy.
+```
+
+On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the DGX Spark, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
+
+Each step says `done`, `already done`, `skipped` or `needs attention`, and the command is safe to run again: it never restarts a service that runs and answers, and never fetches again what is already there. **Needs attention** means that part is not working yet. The line says why in plain words and names the one command that fixes it; NeuroSciFi starts and works without that part (**Troubleshooting**, at the end of the quick start, lists each reason).
+
+<details>
+<summary><b>What setup does, its options, and where files go</b></summary>
+
+In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](SERVICES.md#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; turns on handing files over from the console page and remembering which results you keep; allows the one folder you typed at the fourth question, if you typed one (step `actions`, in a terminal only); with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off, as you chose"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
+
+**Bringing a service up.** One that runs and answers is left alone ("already done"); a stopped one is started; one whose weights or image are missing gets them (after your yes), then starts; one left unloaded by idle unloading stays so until it is used. One that cannot run here (no Docker, Docker not usable by your account, no NVIDIA GPU, not enough free memory or disk) or does not answer needs attention, with the reason. One service failing never stops the others or the rest of setup. A service whose deploy settings cannot be read for certain (a line in a deploy `.env` override that uses a shell substitution, for example) shows as "not installed (missing a setting it can read)", names the line, and nothing is fetched or started for it until the line is written plainly, as `NAME=value`. The exception is memory by meaning when its containers already run: it shows "ready" with the same note, and is not started, stopped or fetched until the line is fixed.
+
+**Weights already on disk are checked once.** Before it starts a service, setup checks the sha256 of every weights file that it did not download itself against the pinned catalog, once: the result is remembered under `${XDG_STATE_HOME:-~/.local/state}/neuroscifi/weights-verified.json` and a file that has not changed since is not read again (a replaced file is checked again, and a stamp or weights folder that others could have written is not believed). A file that does not match makes that service "needs attention" and it is not started. On the DGX Spark the 35.6 GB check took under a minute (measured, 2026-11-29). `nsf services verify` runs the same check on demand.
+
+**Downloads need your yes.** Whatever comes from the internet (model weights from huggingface.co, container images) is fetched only after the plan screen's yes, or with `--yes`. A run without a terminal and without `--yes` (a script, CI) fetches nothing: that part needs attention, with its size and the command `nsf setup --yes` (`nsf services fetch NAME --yes` when there is no setup record, as on a system install). To download and nothing else, use `nsf services fetch` (below). Container images are pulled only when pinned by digest, and only by `docker pull` (what `nsf setup` and `nsf services fetch` run): `deploy/vllm/run.sh`, `deploy/memory/run.sh` and `nsf web searxng start` run their image with `--pull=never` and, when it is missing, stop with the exact `docker pull …` line (or `nsf services fetch NAME`). `deploy/voice/run.sh start` and `foreground` pass `--pull=never` too. Only `deploy/voice/run.sh build` pulls its base image, once, when it is absent: that is the path `nsf setup` and `nsf services fetch` take after your yes, and by hand it is your own command. The plan screen counts an image that several services run once. The weights are pinned per Hugging Face revision in a catalog in the package (`src/neuroscifi/stack/catalog.json`); every file is checked against its size and sha256 before it is used, a file that does not match is deleted, and an interrupted download resumes on the next run, also after Ctrl-C (one plain line, exit code 130; Ctrl-C ends an image download or the voice image build, while a start that has begun runs to its end). The downloader uses HTTPS to huggingface.co only, no token and no telemetry.
+
+**What you leave out stays out.** `--core` and `--without NAME` leave parts out, and setup records them (`"profile"` and `"without"` in the setup record): a later plain `nsf setup` keeps the profile and the parts left out ("left out as you chose", and the plan screen lists them with how to bring one back), so the fix commands that `nsf services` and `nsf start` print never bring back a part you left out. `--with NAME` brings one back; `--full` brings everything back.
+
+**What you turned off by hand stays off.** Web access and Pocket research: "web access is kept off, as you chose (to turn web access on: nsf web config --enable)". Setup says "as you chose" only where the turn-off is recorded as yours: after a restore that turned web access off it gives the restore's reason, and where the record names no one it says only that web access is kept off and how to turn it on. Research on its own is never turned on while web access is off, and every explicit turn-off (`nsf web autonomy disable`, `nsf web config --no-autonomous`, the console switch) is recorded, so a later `nsf setup` keeps it off. The search step is skipped while web access is off ("to turn web access on: nsf web config --enable, then nsf setup"), and when you emptied the search address by hand and the container is stopped ("research does not use the search engine, as you chose, so setup does not start it (use it: nsf web searxng start)"); neither stops a setup from counting as complete (exit code 0). Otherwise it points the individual's research at the search engine, only when the `neuroscifi-searxng` container publishes that address ("the search engine runs and answers; research now uses it"); an address the individual already has is kept, and so is an empty one you set by hand. If the container publishes another port, the step needs attention ("the search engine runs on another port; research is not pointed at it"; fix `nsf services restart search`). `nsf start` likewise does not start the search engine while web access is off, or when you emptied the search address and it is stopped, and says so in one line, with the same reason as setup. Files: upload from the console, remembering which results you keep and the "Made and kept" view are each left exactly as you set them by hand, and the `files` line says so with the one command that changes it ("handing files to your Neuro agent from the console is kept off, as you chose (to turn this on: nsf config --console-artifact-upload on)").
+
+| Option | Use it to |
+|---|---|
+| `--yes` | accept every default without asking, downloads included |
+| `--core` | set up NeuroSciFi without the four services: nothing is started or downloaded; a model or memory server that already answers is still configured, even if an earlier run left it out (only `--without model`, `--without memory`, `--no-model` or `--no-memory` in the same run skips that) |
+| `--without NAME`, `--with NAME`, `--full` | leave out one part (`search`, `model`, `memory`, `voice`, `autonomy` or `files`; repeatable), bring one back, bring everything back |
+| `--no-autonomy` | keep research on its own off (the same as `--without autonomy`) |
+| `--idle` | also unload the model servers when they are not used, with the suggested timeouts (the local model after 30 minutes, memory by meaning and voice after 15) |
+| `--db PATH` | name the individual's file (default: the one an earlier setup recorded, else `$NSF_DB`, else `${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite`) |
+| `--brave-key-stdin`, `--brave-key-file PATH`, `--brave-daily-cap N` | store a Brave key; set its daily cap (default 30; 0 turns Brave off) |
+| `--push` | create the push (VAPID) key |
+| `--no-model`, `--no-memory`, `--model-url URL` | the same as `--without model` or `--without memory`; probe another loopback endpoint for the model |
+| `--name HOST`, `--ip ADDR` | put these names or addresses on the certificate (repeatable) |
+| `--bind ADDR`, `--port N`, `--setup-port N` | the bridge's address (default: the first LAN address), port (8765) and phone setup page port (8764; 0 turns it off) |
+| `--dry-run`, `--json` | show what would change; print the report as JSON (with `"profile"`: `full` or `core`, and `"complete"`) |
+
+Exit code 0: everything included is done. 3: NeuroSciFi is set up and can be started, but a part needs attention. 2: an error; the message names the step.
+
+| File | Where |
+|---|---|
+| The individual | `--db` (default above) |
+| Pocket pairings, console URL (0600, removed when the console stops) | next to it: `NAME.pocket.sqlite`, `NAME.console.url` |
+| CA key (0600, never read by a service) | `~/.config/neuroscifi/pocket-ca` |
+| Server certificate, exported CA, push key | `~/.config/neuroscifi/pocket` |
+| Brave key (0600) | `~/.config/neuroscifi/search/brave.key` |
+| Model weights | `~/.local/share/neuroscifi/models`, one folder per model |
+| What setup chose (0600) | `~/.config/neuroscifi/setup.json` |
+
+The CA vouches only for the names and addresses it was created for. If your machine gets a new LAN address, `nsf setup` keeps the CA and warns, with the command for a new one.
+
+</details>
+
+## Step 3: Start (`nsf start`)
+
+```sh
+nsf start
+```
+
+One terminal runs the research worker, the owner console and Pocket, and opens the console in your browser. It also starts any of the four services that is not running (never one that idle unloading put to rest, and it never downloads), without waiting for it: each says in this terminal when it is ready, for example `[model] the local model is ready: answers and research are written on this computer`, or what is wrong and the command that fixes it. While it runs it does what two system timers do for an installed system: the research timer pass (`nsf web tick --queue`) every 15 minutes, the first after 2 minutes, and, while an idle timeout is set, the idle-unloading pass (`nsf resources tick`) every minute. It also always runs the [sleep](SLEEP.md#sleep) pass (`nsf sleep tick`) every 15 minutes, which does nothing while sleep is off. `nsf start --dry-run` lists all of it.
+
+Ctrl-C stops the worker, the console and Pocket; paired devices stay paired. The four services keep running, because a cold start of the local model takes minutes; the last line says so, and `nsf services stop` stops them. The console listens on your machine only: from another machine, use `ssh -L 8766:127.0.0.1:8766 HOST` and open the link in `NAME.console.url`. To run as system services, see [Run as system services](SERVICES.md#run-as-system-services).
+
+## Step 4: Add your phone (scan two codes)
+
+In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone** (or run `nsf add-phone`). Then, on the phone:
+
+<table>
+<tr>
+<td width="64%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/setup-console-dark.png">
+  <img src="../assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your machine and code 2 Pair this phone, side by side, waiting for the phone">
+</picture>
+<br><sub><b>Console · Add a phone.</b> Two codes; the page says by itself when the phone has paired.</sub>
+</td>
+<td width="36%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/setup-phone-dark.png">
+  <img src="../assets/screenshots/setup-phone-light.png" alt="Phone setup page on an iPhone: download the certificate, install it, switch on trust, then pair">
+</picture>
+<br><sub><b>Code 1 on an iPhone.</b> The steps for this phone; it notices by itself when trust is on.</sub>
+</td>
+</tr>
+</table>
+
+1. **Scan code 1** with the camera. A page opens with the steps for your phone (once per phone, about a minute):
+   - **iPhone or iPad:** **Download certificate** → **Allow**. **Settings** → **Profile Downloaded** → **Install**. Then **Settings → General → About → Certificate Trust Settings** → switch on **NeuroSciFi**.
+   - **Android:** **Download certificate**. **Settings**, search **CA certificate** → **Install a certificate → CA certificate → Install anyway** → pick `neuroscifi-ca.crt`.
+
+   The page says **This phone trusts your machine** when it works.
+2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with your machine**, the console **Your phone is paired**.
+
+Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon), and keep the pairing across tab closes: menu → **Memory** → **Keep episodes on this device** → a passphrase of at least 12 characters → **Keep pairing in this vault for 24 hours**.
+
+<details>
+<summary><b>Why the certificate, what the codes contain, and if you can't scan</b></summary>
+
+- **Why:** Pocket talks to your machine over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your machine's names and addresses.
+- **Code 1** opens a plain-HTTP page that offers only that certificate, for 15 minutes. **Code 2** is Pocket's HTTPS address with a one-use pairing code (5 minutes) in the part of the link a browser never sends; Pocket removes it at once.
+- **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your machine** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](../operations/TLS.md)).
+- **Can't scan:** "Can't scan the codes?" in the console lists both addresses and the code to type.
+- **Remove the certificate:** Android, Settings → Trusted credentials → User; iPhone, Settings → General → VPN & Device Management. Design: ADR-043 in [Architectural decisions](../architecture/ARCHITECTURAL_DECISIONS.md).
+
+</details>
+
+## Step 5: Add a tablet or another person
+
+Every new device does code 1 once. Then:
+
+| To add | How |
+|---|---|
+| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Your machine** → **Link my phone or tablet**. On the tablet: menu → **Your machine**, enter the code → **Pair** (5 minutes) |
+| **Another person** (their own family: they see none of your questions) | Console → **Add a phone** again; they scan both codes |
+
+A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf pocket erase-pairing LABEL [--family]` removes one or a whole family.
+
+## Step 6: Ask across devices
+
+1. **Phone:** on Presence (or menu → **Research**) type a question in the ask box and tap the arrow at its right end. It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
+2. **Tablet:** menu → **Research**: the question appears within 10 seconds. **Open** follows it.
+3. **The report:** the model-written answer first (with a model configured), each sentence with its [n] citations and claim states; then the extractive summary with quoted evidence and dated sources.
+
+Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits on the phone, the line above the ask box says **Waiting to send** with the question, and it goes out by itself, once, when your machine can be reached again (or tap **Send now**). A family may send 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
+
+## Just exploring? (no phone)
+
+```sh
+export NSF_DB=$PWD/individual.sqlite
+nsf init && nsf web config --enable
+nsf web ask "When was Python first released?"    # a cited report; "template" until a model is configured
+nsf console                                      # prints a URL with a session token made at each start
+nsf services                                     # which of the four services run here; this path starts none
+```
+
+This path changes nothing outside the new file: it starts no service and turns on no research on its own. A model already running here is used after `nsf llm config --url http://127.0.0.1:8811/v1 --model qwen3-30b-a3b-instruct-2507-fp8`.
+
+<details>
+<summary><b>Manual setup (what <code>nsf setup</code> does, one command at a time)</b></summary>
+
+Replace `mymachine` and `192.168.1.20` with your machine's name and LAN address (`ip -o addr show scope global`).
+
+```sh
+export NSF_DB=/secure/nsf/individual.sqlite
+nsf init                                      # refuses to overwrite an existing file
+nsf web config --enable --pocket-research     # both switches
+
+P=~/.config/neuroscifi/pocket
+nsf pocket tls init --out $P/tls --name mymachine --name mymachine.local --name localhost \
+  --name 192.168.1.20 --name 127.0.0.1
+nsf pocket tls export-ca --file $P/neuroscifi-ca.crt --der   # Android
+nsf pocket tls export-ca --file $P/neuroscifi-ca.pem         # iPhone and iPad accept either
+nsf pocket tls status --out $P/tls
+
+nsf services fetch                            # downloads the missing weights and images, after a yes; starts nothing
+nsf services start                            # the four services (never downloads)
+nsf llm config --url http://127.0.0.1:8811/v1 --model qwen3-30b-a3b-instruct-2507-fp8   # once the model answers
+nsf web autonomy enable                       # research on its own, recorded as your enable
+```
+
+`nsf services start` never downloads and says so when something is missing. The weights go into `~/.local/share/neuroscifi/models`, one folder per model, at the revisions and with the files and sha256 sums listed in `src/neuroscifi/stack/catalog.json`; the by-hand commands of each service are under [Included services](SERVICES.md#included-services). Memory by meaning has several settings of its own; `nsf setup` sets them once both memory models answer (`nsf web memory` shows them). Then start `nsf web work`, `nsf console` and `nsf pocket serve` with `--db "$NSF_DB"` and the certificate paths (`nsf setup --json` lists the exact commands). For push, add `--push-key ~/.config/neuroscifi/pocket/vapid.pem` to `nsf pocket serve`. The server certificate lasts 397 days; run `nsf setup` again to renew it.
+
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+| Symptom | Fix |
+|---|---|
+| A setup step **needs attention**: "Docker is not installed on this computer" | Setup gives one fix for all four services and, after it, "Or set NeuroSciFi up without them: `nsf setup --core`". The fix: install Docker and run `nsf setup` again |
+| … "Docker is installed, but this account may not use it" | `sudo usermod -aG docker $USER`, log out and in again, then `nsf setup` (or `nsf setup --core`) |
+| … "Docker is installed, but it is not running" | `sudo systemctl start docker`, then `nsf setup` (or `nsf setup --core`) |
+| … "Docker has no NVIDIA GPU device to give a container (CDI nvidia.com/gpu=all)" | With the NVIDIA Container Toolkit installed: `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`, then `nsf setup`. A host without an NVIDIA GPU: leave out the three services that need one, `nsf setup --without model --without memory --without voice` |
+| … "not enough free memory: …" or "not enough free disk: …" | The line says how much is free and how much the service needs. Free some (`nsf resources` shows what holds memory), or leave that service out: `nsf setup --without NAME` |
+| … "… is not installed: it needs a download of about N GB from the internet, which needs your yes" | Setup ran without a terminal: `nsf setup --yes` downloads it and starts it (with no setup record, the line names `nsf services fetch NAME --yes`); `nsf services fetch` downloads and starts nothing |
+| … "the download of … did not finish" | `nsf services fetch` (or `nsf setup --yes`) again: it resumes where it stopped and checks every file |
+| … "the search engine runs on another port; research is not pointed at it" | Another container or setting moved it: `nsf services restart search`, then `nsf setup` |
+| `search` **skipped**: "web access is off …" | Not a fault: the line says why (your own setting, a restore or a damaged setting) and how to turn it on (`nsf web config --enable`, or the repair it names), then `nsf setup`. `nsf start` says the same in one line |
+| `search` **skipped**: "research does not use the search engine, as you chose …" | You emptied the search address: `nsf web searxng start` points research at it again. `nsf start` leaves it stopped for the same reason |
+| "the setup record is not used: PATH must belong to this user and be writable only by it" | `chmod 600` the file (`nsf services`, `nsf setup` and `nsf start` all refuse a record that another user owns or could write) |
+| … "… does not match the pinned sha256 (it is damaged or was changed)" | Setup did not start that service. Delete the file it names, then `nsf services fetch NAME`; `nsf services verify` checks every file again |
+| … "the container image … is not on this computer; get it with: docker pull …" | Run the `docker pull` line it prints, or `nsf services fetch NAME` (the deploy scripts and `nsf web searxng start` never pull) |
+| A service shows "not installed (missing a setting it can read)" | A line in a deploy `.env` override (`~/.config/neuroscifi/…`) uses a shell substitution or something else that cannot be read for certain. The message names it: write it plainly, as `NAME=value`. Nothing is fetched or started meanwhile |
+| `nsf setup` or `nsf services` stopped with Ctrl-C (exit code 130) | What was done is kept; run it again and a partial download continues where it stopped |
+| … "… runs but does not answer; see: docker logs …" | Look at the log it names, then `nsf services restart NAME` |
+| `nsf services` shows a service **stopped** | `nsf services start NAME` (or `nsf start`, which starts it too) |
+| A question stays **Queued** ("no research worker running") | Start `nsf web work`; `nsf web status` shows `worker.running` |
+| No Research panel on the device | Run `nsf setup` again and start the bridge with the printed command (it needs `--instance-db`) |
+| Certificate warning or `ERR_CERT_AUTHORITY_INVALID` | Step 4; on iOS, Certificate Trust Settings is the required second step |
+| `ERR_CERT_COMMON_NAME_INVALID`, or setup warns "… not on the certificate" | Use a URL the bridge printed, or run the `--new-ca` command in the warning and reinstall the CA on every device |
+| "That code was not accepted…" | The code expired, was used or was replaced: `nsf pocket invite --db …` |
+| After a reload, Pocket shows "Not paired" | The pairing lived in tab memory: pair again and keep it in the vault |
+| The console tab shows no session after a reload | Open the URL in the URL file again |
+| `Address already in use` | Stop the other process, or `nsf setup --port N` |
+| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); your machine retries. On iOS, use the Home Screen app |
+| A node's session action answers `reenrol` | Enrol the node again from its Research panel |
+| Brave: `"key": "missing"`, `"insecure"`, `off` or `rate_limited` | Store the key as the worker's user; `chmod 600` it; raise `daily_provider_queries.brave` from 0; or wait for the next UTC day |
+
+</details>
