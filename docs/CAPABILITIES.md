@@ -133,10 +133,18 @@ an executable connectome of learned graphs behind an immutable-rule promotion ga
 (`nsf epoch`); verified archives and checkpoints (`nsf archive`, `nsf checkpoint`); eight deterministic research
 analyses reproducible against `evidence/` (`scripts/reproduce.py`). See the [guide](guide/README.md).
 
+## Getting it
+
+| Capability | Status | Where |
+|---|---|---|
+| A guided page, **Get NeuroSF**: where your Neuro agent will live, which install, the usual questions answered, then one personalised command | On (website) | `site/get/`; <https://morohn.github.io/neuroscifi/get/> |
+| A one-command installer: looks at the machine and recommends the standard install on a DGX Spark that can run it and the core install elsewhere, with reasons (`--standard` tries the standard one anyway; `--core` asks for core), installs, runs `nsf setup`, checks, opens the console; resumes after an interruption, keeps what is there, never uses `sudo`, gets `uv` at a pinned version checked by sha256, changes nothing on a Mac or Windows | On | `scripts/install/install.sh`; run from scratch in Ubuntu 24.04 and Debian 12 containers (core install), not on x86 or a Mac ([validation](install/VALIDATION.md)) |
+| A readiness check that asks your Neuro agent a first question (`nsf check`) | On | `check_cli.py` |
+
 ## Machines
 
 | Machine | Status |
 |---|---|
 | NVIDIA DGX Spark | The reference machine: built, measured and tested on it |
 | Apple Mac Studio | Groundwork: probes and an informational macOS workflow on GitHub's machines; nothing installs the services on macOS yet; never run on a Mac Studio |
-| Any Linux computer with Python 3.12 | The core install (`nsf setup --core`) |
+| Another 64-bit Linux computer (x86_64 or aarch64) | The core install (the installer's recommendation, or `--core`); with an NVIDIA GPU, `--standard` tries the standard install, not run or measured there; the installer brings Python 3.12 through `uv` |

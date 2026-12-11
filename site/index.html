@@ -64,7 +64,7 @@
     <h1 id="hero-h">One developing artificial connectome.</h1>
     <p class="hero-lead">A local-first AI agent that lives on your own machine, and says how sure it is of everything it&nbsp;keeps.</p>
     <p class="cta">
-      <a class="btn btn-primary" href="#meet">Meet your Neuro agent</a>
+      <a class="btn btn-primary" href="get/">Get NeuroSF</a>
       <a class="btn" href="https://github.com/MoRohn/neuroscifi">View on GitHub</a>
     </p>
   </div>
@@ -241,21 +241,17 @@
 <section class="begin" id="begin" aria-labelledby="begin-h">
   <div class="wrap narrow">
     <p class="eyebrow">Begin</p>
-    <h2 id="begin-h">Three commands, then your phone.</h2>
+    <h2 id="begin-h">One command, then your phone.</h2>
     <div class="term">
-      <pre id="install-cmds" tabindex="0"><code><span class="c"># get it</span>
-git clone https://github.com/MoRohn/neuroscifi.git &amp;&amp; cd neuroscifi
-uv venv .venv -p 3.12 &amp;&amp; uv pip install -e '.[web,crypto]' &amp;&amp; . .venv/bin/activate
-<span class="c"># set up once, then start</span>
-nsf setup
-nsf start</code></pre>
+      <pre id="install-cmds" tabindex="0"><code>curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh</code></pre>
       <button type="button" class="copy" id="copy-cmds" data-copy="install-cmds">Copy</button>
       <p class="copy-status" id="copy-status" role="status"></p>
     </div>
-    <p class="body-m">Then open the console's menu, choose <b>Add a phone</b> and scan two codes. Setup tells you what it will download before it starts.</p>
+    <p class="body-m">Run it on your machine. It checks the computer, asks before it changes anything, and tells you what it will download. Then open the console's menu, choose <b>Add a phone</b> and scan two codes.</p>
+    <p class="cta"><a class="btn btn-primary" href="get/">Guided setup</a></p>
     <dl class="needs">
-      <div><dt>Standard install</dt><dd>Linux, Python 3.12, and Docker with an NVIDIA GPU for the four services: the local model, search, memory by meaning and voice. Built and measured on an NVIDIA DGX&nbsp;Spark, where they hold about 54&nbsp;GiB of memory.</dd></div>
-      <div><dt>Core install</dt><dd><code>nsf setup --core</code> on any Linux computer with Python 3.12: no GPU, no Docker, each service's labelled fallback.</dd></div>
+      <div><dt>Standard install</dt><dd>Linux, and Docker with an NVIDIA GPU for the services: the local model, search, memory by meaning, voice, and a vision model that starts only when a step needs it. Recommended on the NVIDIA DGX&nbsp;Spark, the one machine it is run and measured on: the four services that keep running hold about 54&nbsp;GiB of memory, and the installer looks for 62&nbsp;GiB. Elsewhere, <code>--standard</code> tries it.</dd></div>
+      <div><dt>Core install</dt><dd>A 64-bit Linux computer (x86_64 or aarch64): no GPU, no Docker, each service's labelled fallback. The installer chooses it, and says why, on every computer but a DGX&nbsp;Spark that can run the services; <code>--core</code> asks for it.</dd></div>
       <div><dt>Apple Mac Studio</dt><dd>Being built as the second reference machine. Not yet run on one.</dd></div>
     </dl>
     <ul class="links" aria-label="Go further">

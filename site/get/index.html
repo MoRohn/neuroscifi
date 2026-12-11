@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F4F3">
+<title>Get NeuroSF · Guided setup</title>
+<meta name="description" content="Set up NeuroSciFi, your own local-first AI agent, on your machine: choose where your Neuro agent will live, check your computer, then run one command. The terminal shows the real progress.">
+<link rel="canonical" href="{{BASE_URL}}get/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NeuroSciFi">
+<meta property="og:title" content="Get NeuroSF · Guided setup">
+<meta property="og:description" content="Two choices, one command: your Neuro agent on your own machine.">
+<meta property="og:url" content="{{BASE_URL}}get/">
+<meta property="og:image" content="{{BASE_URL}}brand/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The NeuroSciFi brain emblem beside the NeuroSF wordmark">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../brand/apple-touch-icon-180.png">
+<script src="../app/theme-boot.js"></script>
+<script src="get-boot.js"></script>
+<link rel="stylesheet" href="../app/ui.css">
+<link rel="stylesheet" href="../app/theme.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="get.css">
+<link rel="modulepreload" href="../app/planner.mjs">
+<link rel="modulepreload" href="../app/motion.mjs">
+<link rel="modulepreload" href="../app/renderer.mjs">
+<link rel="modulepreload" href="../app/behavior.mjs">
+<script type="module" src="get.mjs"></script>
+</head>
+<body class="get" data-stage="discover">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="g-top">
+  <a class="top-mark" href="../" aria-label="NeuroSciFi, the product page"><img src="../brand/emblem-light.svg" class="mark-light" width="32" height="32" alt=""><img src="../brand/emblem-dark.svg" class="mark-dark" width="32" height="32" alt=""></a>
+  <nav class="rail" aria-label="Setup stages">
+    <ol>
+      <li data-i="0"><a href="#discover"><span class="rail-dot" aria-hidden="true"></span><span class="rail-name">Discover</span></a></li>
+      <li data-i="1"><a href="#personalize"><span class="rail-dot" aria-hidden="true"></span><span class="rail-name">Personalize</span></a></li>
+      <li data-i="2"><a href="#prepare"><span class="rail-dot" aria-hidden="true"></span><span class="rail-name">Prepare</span></a></li>
+      <li data-i="3"><a href="#install"><span class="rail-dot" aria-hidden="true"></span><span class="rail-name">Install</span></a></li>
+      <li data-i="4"><a href="#initialize"><span class="rail-dot" aria-hidden="true"></span><span class="rail-name">Initialize</span></a></li>
+      <li data-i="5"><a href="#awaken"><span class="rail-dot" aria-hidden="true"></span><span class="rail-name">Awaken</span></a></li>
+    </ol>
+  </nav>
+  <button type="button" class="g-over" id="start-over" hidden>Start over</button>
+</header>
+
+<main id="main" class="g-main">
+  <h1 class="vh">Get NeuroSF: a guided setup</h1>
+
+  <div class="g-presence">
+    <div class="g-entity" id="g-entity" role="img" aria-label="Your Neuro agent's figure, an illustration of this step"></div>
+    <p class="g-word" id="g-word" aria-hidden="true">Not yet at home</p>
+  </div>
+
+  <div class="g-flow" id="flow">
+
+  <!-- 1. Discover -->
+  <section class="stage" id="discover" aria-labelledby="discover-h">
+    <div class="welcome" id="welcome" role="region" aria-labelledby="welcome-h" hidden>
+      <p class="welcome-h" id="welcome-h">Welcome back.</p>
+      <p class="welcome-t" id="welcome-t">Continue where you left off.</p>
+      <p class="welcome-act"><a class="btn btn-primary" id="welcome-go" href="#install">Continue where you left off</a> <button type="button" class="btn-quiet" id="welcome-over">Start over</button></p>
+    </div>
+    <p class="eyebrow"><span class="step-n">1 of 6</span> Discover</p>
+    <h2 id="discover-h" tabindex="-1">Your own AI agent, living on your machine.</h2>
+    <p class="lead">NeuroSF is a local-first AI agent. It researches with cited evidence, checks the citations of every sentence before you see it, and keeps everything it learns in one file on your computer. This page prepares one command for your machine; the terminal does the rest and shows you what it is doing.</p>
+    <dl class="glance">
+      <div><dt>Your time</dt><dd>About ten minutes. The first standard install also downloads about 94&nbsp;GB on a DGX&nbsp;Spark; the installer tells you the exact size before anything downloads.</dd></div>
+      <div><dt>What you need</dt><dd>A 64-bit Linux computer (x86_64 or aarch64) runs the core install. The standard install adds Docker and an NVIDIA GPU, and is recommended on the NVIDIA DGX&nbsp;Spark, where it is run and measured.</dd></div>
+      <div><dt>What it costs</dt><dd>Nothing. Free software, no account, no subscription and no API key.</dd></div>
+      <div><dt>Where it lives</dt><dd>On your machine: your Neuro agent, its memory and its models. Your phone can join later.</dd></div>
+    </dl>
+    <div class="g-next">
+      <a class="btn btn-primary" href="#personalize" data-next>Begin</a>
+    </div>
+  </section>
+
+  <!-- 2. Personalize -->
+  <section class="stage" id="personalize" aria-labelledby="personalize-h">
+    <p class="eyebrow"><span class="step-n">2 of 6</span> Personalize</p>
+    <h2 id="personalize-h" tabindex="-1">Two choices, and the command is yours.</h2>
+
+    <fieldset class="choice" id="machine-set">
+      <legend>Where will your Neuro agent live?</legend>
+      <p class="guess" id="guess" hidden></p>
+      <div class="opts opts-machine">
+        <div class="opt"><input type="radio" name="machine" id="m-dgx-spark" value="dgx-spark"><label for="m-dgx-spark"><span class="opt-t">NVIDIA DGX Spark</span><span class="opt-d">The reference machine: built, run and measured on it.</span></label></div>
+        <div class="opt"><input type="radio" name="machine" id="m-linux-nvidia" value="linux-nvidia"><label for="m-linux-nvidia"><span class="opt-t">Another Linux computer with an NVIDIA&nbsp;GPU</span><span class="opt-d">The core install is recommended; the standard install can be tried. Not a reference machine.</span></label></div>
+        <div class="opt"><input type="radio" name="machine" id="m-linux" value="linux"><label for="m-linux"><span class="opt-t">Another Linux computer</span><span class="opt-d">The core install: no GPU and no Docker needed.</span></label></div>
+        <div class="opt opt-half"><input type="radio" name="machine" id="m-mac" value="mac"><label for="m-mac"><span class="opt-t">A Mac</span><span class="opt-d">Not yet</span></label></div>
+        <div class="opt opt-half"><input type="radio" name="machine" id="m-windows" value="windows"><label for="m-windows"><span class="opt-t">Windows</span><span class="opt-d">Not yet</span></label></div>
+      </div>
+    </fieldset>
+
+    <div class="notyet" id="notyet" hidden>
+      <p class="notyet-h" id="notyet-h">Not on a Mac yet.</p>
+      <p id="notyet-mac">NeuroSciFi does not install on a Mac today. The Apple Mac Studio is being built as the second reference machine, in the same codebase; it has not yet run on one, so there is nothing to install and no command to give you.</p>
+      <p id="notyet-windows" hidden>NeuroSciFi installs on Linux. Nothing installs on Windows today, so there is no command to give you.</p>
+      <p>Meanwhile: if you have a Linux computer, choose it above. To hear when more machines arrive, watch the repository's <a href="https://github.com/MoRohn/neuroscifi/releases">releases</a>.</p>
+    </div>
+
+    <fieldset class="choice" id="install-set">
+      <legend>Which install?</legend>
+      <div class="opts opts-install">
+        <div class="opt opt-rich"><input type="radio" name="install" id="i-standard" value="standard"><label for="i-standard"><span class="opt-t">Standard <span class="badge rec" id="rec-standard">Recommended</span></span><span class="opt-d">Everything on your machine: the local model, your own search engine, memory by meaning, voice, and a vision model that starts only when a step needs it. Private, and no API key.</span><span class="opt-f">About 94&nbsp;GB to download · about 54&nbsp;GiB of memory held</span><span class="opt-why" id="why-standard" hidden>Needs an NVIDIA GPU and Docker.</span><span class="opt-why" id="try-standard" hidden>Worth trying: not run or measured on this kind of machine; the local model alone needs about 44&nbsp;GiB of the GPU's memory.</span></label>
+          <button type="button" class="q" aria-expanded="false" aria-controls="help-standard" aria-label="About the standard install"><span aria-hidden="true">?</span></button>
+          <div class="help" id="help-standard" hidden><p>The four services run in Docker on your machine and listen only to it. Setup shows what it will download and how much memory each part holds, and asks before it starts. Measured on the DGX&nbsp;Spark: 54.4&nbsp;GB of model weights and about 40&nbsp;GB of container images; the vision model holds about 24&nbsp;GiB more, only while a step uses it. It is run and measured only on the DGX&nbsp;Spark; on another computer the local model alone needs about 44&nbsp;GiB of the GPU's memory.</p></div>
+        </div>
+        <div class="opt opt-rich"><input type="radio" name="install" id="i-core" value="core"><label for="i-core"><span class="opt-t">Core <span class="badge rec" id="rec-core" hidden>Recommended</span></span><span class="opt-d">A 64-bit Linux computer (x86_64 or aarch64): no GPU, no Docker. Each missing service is replaced by a fallback that says what it is.</span><span class="opt-f">No large downloads · add the services later</span></label>
+          <button type="button" class="q" aria-expanded="false" aria-controls="help-core" aria-label="About the core install"><span aria-hidden="true">?</span></button>
+          <div class="help" id="help-core" hidden><p>Without the local model, answers are an extractive summary of the checked evidence, labelled as such. Without your own search engine, research uses open search fallbacks and structured sources such as arXiv and Wikipedia. Memory ranks by words instead of meaning, and voice becomes text. Your individual, the console and Pocket work the same.</p></div>
+        </div>
+      </div>
+      <dl class="compare" id="compare">
+        <div><dt>Answers</dt><dd><b>Standard</b> written by the local model from checked evidence</dd><dd><b>Core</b> an extractive summary, labelled</dd></div>
+        <div><dt>Memory</dt><dd><b>Standard</b> finds a fact asked in other words</dd><dd><b>Core</b> ranks by the words you use</dd></div>
+        <div><dt>Voice</dt><dd><b>Standard</b> talk and listen</dd><dd><b>Core</b> text</dd></div>
+        <div><dt>Both</dt><dd class="both">No subscription. Your individual, keys and models stay on your machine; searches leave it privacy-screened, and <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/PRIVACY.md">the privacy page</a> lists everything that goes out. An optional Brave Search key improves web search.</dd></div>
+      </dl>
+
+      <details class="adv" id="adv">
+        <summary>More options</summary>
+        <div class="adv-in">
+          <fieldset class="adv-leave">
+            <legend>Leave out</legend>
+            <label class="check" id="w-voice-row"><input type="checkbox" name="without" value="voice"> <span><b>Voice</b> talking and listening</span></label>
+            <label class="check"><input type="checkbox" name="without" value="autonomy"> <span><b>Research on its own</b> when idle, it looks into open questions from your own records, at most 20 searches a day</span></label>
+            <label class="check"><input type="checkbox" name="without" value="files"> <span><b>Files</b> handing files to your Neuro agent from the console</span></label>
+          </fieldset>
+          <div class="adv-dir">
+            <label for="dir">Install folder <span class="opt-note">(optional)</span></label>
+            <input type="text" id="dir" name="dir" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="~/.local/share/neuroscifi/app" aria-describedby="dir-hint dir-err">
+            <p class="hint" id="dir-hint">Where the app goes. Your individual and models keep their usual places.</p>
+            <p class="dir-err" id="dir-err" role="status"></p>
+          </div>
+          <label class="check"><input type="checkbox" id="yes" name="yes"> <span><b>Accept everything without asking</b> the installer and setup go ahead with the defaults, downloads included</span></label>
+        </div>
+      </details>
+    </fieldset>
+
+    <div class="g-next">
+      <a class="btn" href="#discover">Back</a>
+      <a class="btn btn-primary" href="#prepare" data-next id="personalize-next">Continue</a>
+      <p class="next-hint" id="personalize-hint" hidden>Choose a computer to continue.</p>
+    </div>
+  </section>
+
+  <!-- 3. Prepare -->
+  <section class="stage" id="prepare" aria-labelledby="prepare-h">
+    <p class="eyebrow"><span class="step-n">3 of 6</span> Prepare</p>
+    <h2 id="prepare-h" tabindex="-1">Check your computer first.</h2>
+    <div class="unsupported-note"><p>There is nothing to check on <span data-bind="machine-label">this computer</span> yet. <a href="#personalize">Choose another computer</a>.</p></div>
+    <div class="supported-only">
+      <p class="lead">Run this on the computer your Neuro agent will live on. It looks, tells you what it found and which install fits, and changes nothing.</p>
+      <div class="cmd cmd-bar">
+        <p class="cmd-where" aria-hidden="true">In a terminal · changes nothing</p>
+        <button type="button" class="copy" data-copy="cmd-check" aria-label="Copy the check command">Copy</button>
+        <pre id="cmd-check" tabindex="0"><code data-bind="check">curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --check</code></pre>
+      </div>
+      <p class="copy-status" role="status"></p>
+      <div class="cols">
+        <div>
+          <h3>What it looks at</h3>
+          <ul class="plain">
+            <li>The system, its processor, memory and free disk</li>
+            <li>An NVIDIA GPU, and Docker: is it there, running, and yours to use</li>
+            <li>The network to GitHub, PyPI and Hugging Face</li>
+            <li>Whether NeuroSciFi is already here</li>
+          </ul>
+        </div>
+        <div>
+          <h3>How to read its answer</h3>
+          <p class="body-s">It ends with a recommendation: <b>standard</b>, <b>core</b>, or <b>not yet</b> on this computer. Each reason is one plain line, and where you can fix something, the line gives the command. The standard install is recommended only on a DGX&nbsp;Spark with Docker, the GPU device for containers, 62&nbsp;GiB of memory and the disk space; for Docker and the GPU device the line also says how to add the services afterwards. On any other computer it recommends the core install, and says how to try the standard one anyway: <code class="nowrap">--standard</code>.</p>
+        </div>
+      </div>
+      <h3 class="list-h">For the <span data-bind="install-word">standard</span> install</h3>
+      <ul class="needs-list" id="needs">
+        <li class="by-us"><span class="who">Done for you</span> <span class="what">uv and Python&nbsp;3.12 for your account only: no <code>sudo</code>, no system packages</span></li>
+        <li class="by-us"><span class="who">Done for you</span> <span class="what">the app and its <code>nsf</code> command</span></li>
+        <li class="by-us std-only"><span class="who">Done for you</span> <span class="what">the models and the services: setup shows their sizes and asks first</span></li>
+        <li class="by-you std-only"><span class="who">Yours</span> <span class="what">Docker that your account may use. If <code>docker info</code> needs <code>sudo</code>: <code class="nowrap">sudo usermod -aG docker $USER</code>, then log out and in</span></li>
+        <li class="by-you std-only"><span class="who">Yours</span> <span class="what">the NVIDIA Container Toolkit, with its device list: <code>sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml</code></span></li>
+        <li class="by-you std-only not-spark"><span class="who">Yours</span> <span class="what">at least 62&nbsp;GiB of memory: the services hold about 54&nbsp;GiB</span></li>
+        <li class="by-you std-only not-spark"><span class="who">Yours</span> <span class="what">about 44&nbsp;GiB of the GPU's own memory for the local model; the installer does not check it</span></li>
+        <li class="by-you std-only"><span class="who">Yours</span> <span class="what">at least 110&nbsp;GB of free disk</span></li>
+        <li class="by-you core-only"><span class="who">Yours</span> <span class="what">at least 3&nbsp;GB of free disk, and <code>curl</code> or <code>wget</code> with <code>tar</code></span></li>
+        <li class="by-you"><span class="who">Yours</span> <span class="what">a network connection to GitHub, astral.sh (for uv) and PyPI<span class="std-only">, and to Hugging Face and Docker Hub for the first download</span></span></li>
+      </ul>
+    </div>
+    <div class="g-next">
+      <a class="btn" href="#personalize">Back</a>
+      <a class="btn btn-primary" href="#install" data-next>Continue</a>
+    </div>
+  </section>
+
+  <!-- 4. Install -->
+  <section class="stage" id="install" aria-labelledby="install-h">
+    <p class="eyebrow"><span class="step-n">4 of 6</span> Install</p>
+    <h2 id="install-h" tabindex="-1">Your command.</h2>
+    <div class="unsupported-note"><p>No command for <span data-bind="machine-label">this computer</span> yet. <a href="#personalize">Choose another computer</a>.</p></div>
+    <div class="supported-only">
+      <p class="summary"><span data-bind="summary">For an NVIDIA DGX Spark · Standard install</span> <a href="#personalize" class="change">Change</a></p>
+      <div class="cmd cmd-bar cmd-hero">
+        <p class="cmd-where" aria-hidden="true">In a terminal on your machine</p>
+        <button type="button" class="copy" data-copy="cmd-install" aria-label="Copy the install command">Copy</button>
+        <pre id="cmd-install" tabindex="0"><code data-bind="command">curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh</code></pre>
+      </div>
+      <p class="copy-status" role="status"></p>
+      <p class="lead">Paste it into a terminal on your machine. The terminal shows the real progress; this page cannot see your machine, on purpose.</p>
+
+      <details class="review">
+        <summary>Rather read it before you run it?</summary>
+        <ol class="review-steps">
+          <li><span>Download it</span><code id="cmd-dl" data-bind="download">curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh</code></li>
+          <li><span>Read it</span><code>less install.sh</code></li>
+          <li><span>Run it</span><code data-bind="run">sh install.sh</code></li>
+        </ol>
+        <div class="verify" id="verify" {{INSTALL_SHA_HIDDEN}}>
+          <p>To check that it is the file this page describes, <code>sha256sum install.sh</code> prints:</p>
+          <p class="sha"><code id="sha">{{INSTALL_SHA256}}</code></p>
+        </div>
+      </details>
+
+      <h3 class="list-h">What happens next</h3>
+      <ol class="next-steps" id="next-steps">
+        <li class="ask"><b>It says what it will do and asks for your go-ahead.</b> Nothing changes before your yes; answer no and nothing is changed.</li>
+        <li><b>It gets NeuroSciFi</b> and its own Python, for your account only.</li>
+        <li class="ask std-only"><b>Setup shows its plan:</b> each part, the download and memory sizes, and about how long. Nothing downloads without your yes.</li>
+        <li class="ask"><b>Two optional questions:</b> a Brave Search key, and a folder your Neuro agent may work in. Enter skips either.</li>
+        <li><b>It checks that your Neuro agent is ready</b> and opens the console.</li>
+      </ol>
+      <p class="body-s yes-note" hidden>You chose to accept everything: it goes ahead without stopping to ask.</p>
+      <p class="body-s"><span class="std-only">About ten minutes of your time, then the download: about 94&nbsp;GB on a DGX&nbsp;Spark. Setup tells you the exact size, and about how long, before anything downloads.</span><span class="core-only">A few minutes: the core install downloads uv and Python&nbsp;3.12 (about 30&nbsp;MB, when they are not here yet), the app and its Python packages (about 150&nbsp;MB).</span></p>
+    </div>
+    <div class="g-next">
+      <a class="btn" href="#prepare">Back</a>
+      <a class="btn btn-primary" href="#initialize" data-next>I ran it</a>
+    </div>
+  </section>
+
+  <!-- 5. Initialize -->
+  <section class="stage" id="initialize" aria-labelledby="initialize-h">
+    <p class="eyebrow"><span class="step-n">5 of 6</span> Initialize</p>
+    <h2 id="initialize-h" tabindex="-1">While it sets itself up.</h2>
+    <div class="unsupported-note"><p>Nothing sets itself up on <span data-bind="machine-label">this computer</span> yet. <a href="#personalize">Choose another computer</a>.</p></div>
+    <div class="supported-only">
+    <p class="lead">Setup creates your individual, the one file that holds everything your Neuro agent learns. Then it makes the certificate your phone will trust and brings up each part, one line each.</p>
+    <dl class="lines">
+      <div><dt><span class="st st-done">done</span></dt><dd>Set up just now.</dd></div>
+      <div><dt><span class="st st-already">already done</span></dt><dd>It was already in place; nothing changed.</dd></div>
+      <div><dt><span class="st st-skipped">skipped</span></dt><dd>Optional, or left out as you chose. The line says how to add it.</dd></div>
+      <div><dt><span class="st st-attn">needs attention</span></dt><dd>That part is not working yet. The line says why and names the one command that fixes it. Everything else works without it.</dd></div>
+    </dl>
+
+    <details class="fixes">
+      <summary>When a line needs attention</summary>
+      <dl class="fix-list">
+        <div><dt>“Docker is not installed on this computer”</dt><dd>Install Docker, then run <code>nsf setup</code> again. Or set up without the services: <code>nsf setup --core</code>.</dd></div>
+        <div><dt>“Docker is installed, but this account may not use it”</dt><dd><code>sudo usermod -aG docker $USER</code>, log out and in, then <code>nsf setup</code>.</dd></div>
+        <div><dt>“Docker is installed, but it is not running”</dt><dd><code>sudo systemctl start docker</code>, then <code>nsf setup</code>.</dd></div>
+        <div><dt>“Docker has no NVIDIA GPU device to give a container”</dt><dd><code>sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml</code>, then <code>nsf setup</code>. No NVIDIA GPU at all: <code>nsf setup --core</code>.</dd></div>
+        <div><dt>“not enough free memory” or “not enough free disk”</dt><dd>The line says how much is free and how much is needed. Free some (<code>nsf resources</code> shows what holds memory), or leave that part out: <code>nsf setup --without NAME</code>.</dd></div>
+        <div><dt>“the download of … did not finish”</dt><dd><code>nsf setup --yes</code> again: it continues where it stopped and checks every file.</dd></div>
+      </dl>
+      <p class="body-s">Every other reason, with its fix: <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/INSTALL.md">the install guide</a>.</p>
+    </details>
+
+    <h3 class="list-h">How the installer ends</h3>
+    <dl class="codes">
+      <div><dt><code>0</code></dt><dd>Ready. Also when you answered no at the go-ahead: then nothing was changed.</dd></div>
+      <div><dt><code>3</code></dt><dd>Installed and set up, but a part needs attention. The console still opens; the lines before it say which part and the fix, and the installer gives this code when the console is closed.</dd></div>
+      <div><dt><code>2</code></dt><dd>Stopped by an error. The message names the stage, the reason, the fix and the log. Run without a terminal to ask in, it changes nothing and prints the command with <code class="nowrap">--yes</code>.</dd></div>
+      <div><dt><code>4</code></dt><dd>This computer cannot run NeuroSciFi yet. Nothing was changed.</dd></div>
+      <div><dt><code>130</code></dt><dd>You stopped it with Ctrl-C. Run the same command again: it picks up where it stopped.</dd></div>
+      <div><dt>any other</dt><dd><code>nsf start</code>'s own code: the installer's last step stopped with it, and its message says why.</dd></div>
+    </dl>
+    <p class="reassure"><b>Running it again is always safe.</b> It says where it stopped and continues from there, keeps what is done, never downloads again what is already there, and never changes a choice you made. The full record is in <code>~/.local/state/neuroscifi/install.log</code>.</p>
+    </div>
+    <div class="g-next">
+      <a class="btn" href="#install">Back</a>
+      <a class="btn btn-primary" href="#awaken" data-next>It is set up</a>
+    </div>
+  </section>
+
+  <!-- 6. Awaken -->
+  <section class="stage" id="awaken" aria-labelledby="awaken-h">
+    <p class="eyebrow"><span class="step-n">6 of 6</span> Awaken</p>
+    <h2 id="awaken-h" tabindex="-1">Say hello to your Neuro agent.</h2>
+    <div class="unsupported-note"><p>Your Neuro agent cannot live on <span data-bind="machine-label">this computer</span> yet. <a href="#personalize">Choose another computer</a>.</p></div>
+    <div class="supported-only">
+    <ol class="wake">
+      <li>
+        <h3>Its first words</h3>
+        <div class="cmd cmd-small"><pre id="cmd-nsfcheck" tabindex="0"><code>nsf check</code></pre><button type="button" class="copy" data-copy="cmd-nsfcheck" aria-label="Copy nsf check">Copy</button></div>
+        <p class="copy-status" role="status"></p>
+        <p>Checks each part, from your individual and the console to each service: ready, needs attention (with the fix) or left out. Then it asks your Neuro agent a short first question. Its reply appears as <q>Your Neuro agent: …</q>.<span class="core-only"> With the core install there is no model yet, so it says that answers are extractive until one is configured.</span></p>
+      </li>
+      <li>
+        <h3>The console</h3>
+        <div class="cmd cmd-small"><pre id="cmd-start" tabindex="0"><code>nsf start</code></pre><button type="button" class="copy" data-copy="cmd-start" aria-label="Copy nsf start">Copy</button></div>
+        <p class="copy-status" role="status"></p>
+        <p>The installer ends by opening it for you. Next time, this starts your Neuro agent and opens the console in your browser.</p>
+      </li>
+      <li>
+        <h3>Ask it something</h3>
+        <p>Type into the ask box, for example <q class="ask-eg">When was Python first released?</q> It finds sources, reads them, and answers with its citations and how far to trust each claim.</p>
+      </li>
+      <li>
+        <h3>Add your phone</h3>
+        <p>In the console's menu, choose <b>Add a phone</b> and scan two codes with the phone's camera: the first makes the phone trust your machine, once; the second pairs it. No typing.</p>
+      </li>
+    </ol>
+    <div class="private">
+      <h3>What stays on your machine</h3>
+      <p>Your individual and everything in it: memory, transcripts, audio, keys and model weights. What goes out while web access is on: privacy-screened searches and the pages it reads, a news page with what that page loads. Besides: an action, only in a place you allow; an empty notification, if you turn push on; prompts to a model off your machine, only if you set one up. Your phone talks only to your machine, over HTTPS with your own certificate.</p>
+    </div>
+    </div>
+    <div class="g-next">
+      <a class="btn" href="#initialize">Back</a>
+      <a class="btn btn-primary" href="../">Back to NeuroSF</a>
+    </div>
+  </section>
+
+  </div>
+</main>
+
+<section class="g-faq" id="questions" aria-labelledby="faq-h">
+  <div class="faq-in">
+    <p class="eyebrow">Questions</p>
+    <h2 id="faq-h">Before you begin, and after.</h2>
+    <div class="faq">
+      <details><summary>What exactly am I installing?</summary><p>NeuroSciFi, NeuroSF for short: the app and its <code>nsf</code> command, the console in your browser, Pocket for your phone, and one file, your individual, that holds what your Neuro agent learns. The standard install adds services on your machine: the local model, a search engine, memory by meaning, voice, and a vision model that starts only when needed. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/OVERVIEW.md">Overview</a></p></details>
+      <details><summary>Can my computer run NeuroSF?</summary><p>If it is a 64-bit Linux computer (x86_64 or aarch64), the core install will. The standard install needs Docker, an NVIDIA GPU, 62&nbsp;GiB of memory (the services hold about 54&nbsp;GiB) and 110&nbsp;GB of free disk; it is run and measured only on the NVIDIA DGX&nbsp;Spark. Nothing installs on a Mac or on Windows yet. The check command on this page tells you for your computer. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
+      <details><summary>Which configuration is best for my computer?</summary><p>A DGX&nbsp;Spark: standard, everything included, once Docker and the NVIDIA Container Toolkit's GPU device for containers are in place (the check gives both commands). Another Linux computer with an NVIDIA GPU: core is recommended; standard is worth trying with <code class="nowrap">--standard</code>, but it is not run or measured on that kind of machine, and the local model alone needs about 44&nbsp;GiB of the GPU's memory. Any other 64-bit Linux computer: core. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
+      <details><summary>Does it work without a cloud AI provider?</summary><p>Yes. With the standard install, answers are written by a local model on your machine. Without a model, as in the core install, they are an extractive summary of the checked evidence, labelled as such. A model elsewhere is used only if you set one up yourself. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md">Included services</a></p></details>
+      <details><summary>Do I need an API key or a paid subscription?</summary><p>No. NeuroSciFi is free software, with no account and no subscription. An optional Brave Search API key improves general web searches; Brave's plan includes $5 of credit a month, and the default cap of 30 searches a day stays inside it. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md#brave-search-api-key">Brave key</a></p></details>
+      <details><summary>What stays private, on my machine?</summary><p>Your individual and everything it learns and remembers, transcripts, audio, keys and model weights. What goes out: privacy-screened search queries and page reads while web access is on (a news page with what that page loads), actions only in places you allow, an empty notification if you turn push on, and prompts to a model off your machine only if you set one up. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/PRIVACY.md">Privacy</a></p></details>
+      <details><summary>What resources will it use?</summary><p>The standard install, on the DGX Spark: about 54&nbsp;GiB of memory while its four always-on services run, about 24&nbsp;GiB more only while the vision model works, 54.4&nbsp;GB of model weights and about 40&nbsp;GB of container images. The core install: a few gigabytes of disk and no GPU. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
+      <details><summary>What works straight away?</summary><p>The console and its ask box, cited web research, memory, voice with the standard install, handing files over from the console, research on its own (at most 20 searches a day), and your phone once paired. Off until you turn it on: sleep and push. Acting in a folder or a site waits until you allow that place. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md">Capabilities</a></p></details>
+      <details><summary>Can I change my choices or add devices later?</summary><p>Yes. <code>nsf setup --with NAME</code> brings a part back, <code>--without NAME</code> leaves one out, <code>--full</code> brings everything; setup remembers what you chose. Add a phone or tablet whenever you like from the console's menu; a family holds up to six devices. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/INSTALL.md">Install guide</a></p></details>
+      <details><summary>What if something goes wrong?</summary><p>A line that needs attention says why and names the one command that fixes it, and nothing else stops. Run the same command again at any time: it says where it stopped, keeps what is done and continues. The installer's log is <code>~/.local/state/neuroscifi/install.log</code>. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/INSTALL.md">Troubleshooting</a></p></details>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="foot-mark"><img src="../brand/emblem-light.svg" class="mark-light" width="28" height="28" alt=""><img src="../brand/emblem-dark.svg" class="mark-dark" width="28" height="28" alt=""><span>NeuroSciFi · free software under the <a href="https://github.com/MoRohn/neuroscifi/blob/main/LICENSE"><span class="nowrap">AGPL-3.0-or-later</span></a></span></p>
+    <p class="foot-note">The figure on this page is drawn live by NeuroSciFi's own code. Here it only follows your steps through this page: it cannot see your machine, and nothing on this page is sent anywhere. Your choices are kept in this browser only.</p>
+    <p class="foot-theme"><label for="theme-pref">Theme</label> <select id="theme-pref"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></p>
+  </div>
+</footer>
+</body>
+</html>

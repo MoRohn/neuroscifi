@@ -2,7 +2,8 @@
 
 Start with the [README](../README.md), then the [guide](guide/README.md) for installing and using NeuroSciFi, and
 [Capabilities and their status](CAPABILITIES.md) for what is built, what is on, and what is not shown. The product
-website is at <https://morohn.github.io/neuroscifi/> (its source: [`site/`](../site), [how it is built](site/README.md)).
+website is at <https://morohn.github.io/neuroscifi/> (its source: [`site/`](../site), [how it is built](site/README.md)). To get it, the guided page <https://morohn.github.io/neuroscifi/get/>
+hands you one command for the installer ([`scripts/install/install.sh`](../scripts/install/install.sh), [what was tested](install/VALIDATION.md)).
 
 | Area | Documents |
 |---|---|

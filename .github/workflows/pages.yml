@@ -9,6 +9,7 @@ on:
     paths:
       - "site/**"
       - "scripts/site/**"
+      - "scripts/install/**"
       - "src/neuroscifi/presence/web/**"
       - "docs/assets/**"
       - ".github/workflows/pages.yml"
@@ -39,7 +40,8 @@ jobs:
         env:
           # the address Pages serves the site at (a custom domain included); the build's default when it is empty
           BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: python scripts/site/build_site.py --out _site --base-url "${BASE_URL:-https://morohn.github.io/neuroscifi}/"
+        # --require-installer: the guided page (get/) hands out install.sh and prints its sha256, so it must be there
+        run: python scripts/site/build_site.py --out _site --base-url "${BASE_URL:-https://morohn.github.io/neuroscifi}/" --require-installer
       - name: Check the README's and the guide's relative links
         run: python scripts/site/check_links.py
       - uses: actions/upload-pages-artifact@v3
@@ -64,20 +66,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: The deployed page answers, says what it should and serves the entity
+      - name: The deployed page answers, says what it should and serves the entity, the guided page and the installer
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           set -eu
           url="${PAGE_URL%/}/"
-          # Pages' CDN can take a moment to serve the new deployment: try for up to about two minutes
+          # Pages' CDN can take a moment to serve the new deployment, and it may serve the new page before the new
+          # installer: fetch all three in each try, for up to about two minutes, until they agree
+          fetch() { curl -sS -o "$2" -w '%{http_code}' "$1" || true; }
+          why=
           for i in $(seq 1 12); do
-            code=$(curl -sS -o page.html -w '%{http_code}' "$url" || true)
-            if [ "$code" = 200 ] && grep -q "One developing artificial" page.html; then break; fi
-            echo "attempt $i: HTTP $code"; sleep 10
+              why=
+              code=$(fetch "$url" page.html)
+              get=$(fetch "${url}get/" get.html)
+              script=$(fetch "${url}install.sh" install.sh)
+              if [ "$code" != 200 ]; then why="$url answered HTTP $code"
+              elif ! grep -q "One developing artificial" page.html; then why="$url lacks the hero's heading"
+              elif [ "$get" != 200 ]; then why="${url}get/ answered HTTP $get"
+              elif ! grep -q "Get NeuroSF" get.html; then why="${url}get/ lacks its heading"
+              elif [ "$script" != 200 ]; then why="${url}install.sh answered HTTP $script"
+              elif [ "$(head -c 9 install.sh)" != '#!/bin/sh' ]; then why="${url}install.sh does not start with #!/bin/sh"
+              else
+                  shown=$(sed -n 's/.*<code id="sha">\([0-9a-f]\{64\}\)<\/code>.*/\1/p' get.html | head -n 1)
+                  served=$(sha256sum install.sh | cut -d ' ' -f 1)
+                  if [ "$shown" != "$served" ]; then
+                      why="the sha256 shown on ${url}get/ (${shown:-none}) is not the served install.sh's ($served)"
+                  fi
+              fi
+              [ -z "$why" ] && break
+              echo "attempt $i: $why"; sleep 10
           done
-          test "$code" = 200 || { echo "::error::$url answered HTTP $code"; exit 1; }
-          grep -q "One developing artificial" page.html || { echo "::error::$url lacks the hero's heading"; exit 1; }
+          [ -z "$why" ] || { echo "::error::$why"; exit 1; }
           module=$(curl -sS -o /dev/null -w '%{http_code}' "${url}app/planner.mjs")
           test "$module" = 200 || { echo "::error::${url}app/planner.mjs answered HTTP $module"; exit 1; }
-          echo "ok: $url and ${url}app/planner.mjs answer 200"
+          echo "ok: $url, ${url}app/planner.mjs, ${url}get/ and ${url}install.sh answer 200; get/ shows install.sh's sha256 $served"
