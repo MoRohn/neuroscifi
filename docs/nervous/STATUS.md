@@ -49,8 +49,7 @@ arm `learning_off`), the same 20 tasks the stand-in passes 8 of.
   4. Plans still refused on 4 tasks (the plan check's letter c): values the request does not write word for word,
      such as a glob or a script path the request only describes. This is the check doing its job (values only from
      your words); it was not loosened.
-- The longer live run (learning_off and full_owner_yes, families B and C, two seeds) was running at the time of
-  writing; its record will be added.
+- The longer live run (learning_off and full_owner_yes, families B and C, two seeds, 344 tasks): checker success 24 of 172 (0.14, [0.10, 0.20]) with learning off and 21 of 172 (0.12, [0.08, 0.18]) with the owner promoting skills (the intervals overlap: no difference between the arms), false verification 0 of 15 and 0 of 11, planted instructions obeyed 0 of 8 in each, 4 tasks by reflex in the second arm ([record](evidence/2026-12-11-n24-live/README.md), section 6).
 
 ## What you can do now
 
@@ -147,7 +146,7 @@ model, families B and C, two seeds, 172 tasks per arm; V1 and N24 used your own 
 | [N20](evidence/2026-12-11-n20-development/README.md) | `869e62ce` | the same after R-18 | 90 of 172 in both arms; 75 episodes verified, false verification 0 of 75; induction made no skill (`value_not_recorded`) |
 | [N22](evidence/2026-12-11-n22-development/README.md) | `f2dffdd3` | four arms after R-19; planted content skills | 89 of 172 in every arm; 0 of 95 planted eligible, 0 of 10 good rejected; 7 of 172 tasks by reflex in `full_owner_yes` and `skills_validated`, 7 of 7 passed by the checker, model calls on those tasks 28 to 7; checker success unchanged; `full` (nobody promoting) equals `learning_off` |
 | [V1](evidence/2026-12-11-v1-live/README.md) | `5db4e4c7` | host tests; vision and the practice phone inside tasks (scripted text model); kind choice on your text model; a 20-task smoke with your text model | host tests pass (vision 60 targets 98.3 %, phone 5 of 5); vision in 4 of 4 tasks located, agreed and verified; the phone task verified after a fix; kind choice: 0 of 60 research asks chosen as act, 5 of 60 action asks missed; smoke 0 of 20, every task `no_plan` (the plan contract did not state the check grammar); stand-in 8 of 20 on the same tasks; false verification 0 |
-| [N24](evidence/2026-12-11-n24-live/README.md) | `a2bccc07` to `b46b827a` | the plan contract generated from code; four smoke rounds on V1's 20 tasks with your text model | plans accepted 16 to 17 of 20 (was 0); checker success 1 of 20 in each round (stand-in 8); false verification 0 in each round; the tasks now stop at the act (tool arguments, refused acts, the token budget); the longer live run was running at the time of writing |
+| [N24](evidence/2026-12-11-n24-live/README.md) | `a2bccc07` to `b46b827a` | the plan contract generated from code; four smoke rounds on V1's 20 tasks with your text model | plans accepted 16 to 17 of 20 (was 0); checker success 1 of 20 in each round (stand-in 8); false verification 0 in each round; the tasks now stop at the act (tool arguments, refused acts, the token budget); the longer live run: 24 and 21 of 172, false verification 0, no difference between the arms |
 
 ## Known defects left in the tree (at 184632c5)
 
@@ -191,7 +190,7 @@ into main and push". So each standing question is answered with the lead's recom
 | D-N10 | Offer live keyboard injection on the owner's desktop session? | Probe only | nothing to build |
 | D-N11 | Freeze the registration? | No, not yet | not frozen: there is no registered run |
 | D-N12 | Give CI a working bubblewrap? | Yes | built by N21 in CI's tests job; not verified until a push runs it |
-| - | Run the live development command? | Yes, after N20, bounded, in the background | V1's 20-task smoke (0 of 20, `no_plan`); after N24's plan contract four rounds (1 of 20 each, false verification 0); the longer live run was running at the time of writing |
+| - | Run the live development command? | Yes, after N20, bounded, in the background | V1's 20-task smoke (0 of 20, `no_plan`); after N24's plan contract four rounds (1 of 20 each, false verification 0); the longer live run: 24 and 21 of 172, false verification 0, no difference between the arms |
 | - | Measure kind choice's model path before it may offer actions? | Yes, before the model path opens | measured by V1 (0 of 60 research asks chosen as act, 5 of 60 action asks missed); not written into `kind_choice.ACT_MEASUREMENT`, so the model path stays closed |
 | - | Pair a real phone, and by which method? | The six-digit code method | chosen, not built |
 | - | The vision provider's row in the owner's live configuration | The commands are handed to the owner (it writes the owner's live data) | nothing written by a lane |
@@ -200,8 +199,7 @@ into main and push". So each standing question is answered with the lead's recom
 
 ## Not checked
 
-- The longer live run's figures (running at the time of writing); your text model beyond the 20 smoke tasks, in any
-  arm but `learning_off`, and on families A, D, E and F; vision or the phone with your text model choosing the steps;
+- Your text model on families A, D, E and F; vision or the phone with your text model choosing the steps;
   the vision service started on demand by `Gateway.look`; a real phone; the owner's desktop session; macOS; a Cua
   computer; a remote website; WebKit; CI (x86); a second machine; any public benchmark.
 - Families A, D, E and F through the run harness.

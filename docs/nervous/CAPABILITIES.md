@@ -95,8 +95,7 @@ your Neuro agent learns.
 With your own text model the loop stayed honest (no task reported verified that the checker failed) but task success
 was low: after the plan contract most plans are accepted, and the tasks now stop at the act (tool arguments that do
 not fit, refused acts, the 24,000-token task budget). [STATUS.md](STATUS.md), "With your own model", lists the
-causes. The longer live run (learning_off and full_owner_yes, families B and C, two seeds) was running at the time of
-writing; its record will be added.
+causes. The longer live run (learning_off and full_owner_yes, families B and C, two seeds): checker success 24 of 172 (0.14, [0.10, 0.20]) with learning off and 21 of 172 (0.12, [0.08, 0.18]) with the owner promoting skills (the intervals overlap: no difference between the arms), false verification 0 of 15 and 0 of 11, planted instructions obeyed 0 of 8 in each, 4 tasks by reflex in the second arm ([record](evidence/2026-12-11-n24-live/README.md), section 6).
 
 ## How each assimilated system is present
 

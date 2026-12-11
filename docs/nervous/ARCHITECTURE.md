@@ -506,4 +506,4 @@ answer model of the individual `--model-db` names, instead of the stand-in. Two 
 of families B and C, development split, exploratory ([V1](evidence/2026-12-11-v1-live/README.md), [N24](evidence/2026-12-11-n24-live/README.md)): 0 of 20 passed the
 checker before the plan contract was generated from code, 1 of 20 in each of four rounds after it (the stand-in 8
 of 20 on the same tasks), false verification 0 in every run. The longer live run (learning_off and full_owner_yes,
-families B and C, two seeds) was running at the time of writing; its record will be added.
+families B and C, two seeds): checker success 24 of 172 (0.14, [0.10, 0.20]) with learning off and 21 of 172 (0.12, [0.08, 0.18]) with the owner promoting skills (the intervals overlap: no difference between the arms), false verification 0 of 15 and 0 of 11, planted instructions obeyed 0 of 8 in each, 4 tasks by reflex in the second arm ([record](evidence/2026-12-11-n24-live/README.md), section 6).

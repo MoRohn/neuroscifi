@@ -28,7 +28,7 @@ says what each lane built.
   plan check's letter c, doing its job), service calls whose arguments do not fit the tool's input schema, acts
   refused (`how_not_in_verb`, `out_of_scope`, `value_not_in_plan`; three in a row end the task), and the
   24,000-token task budget reached in 7 to 10 tasks a round. The longer live run (learning_off and full_owner_yes,
-  families B and C, two seeds) was running at the time of writing; its record will be added. Development split,
+  families B and C, two seeds): checker success 24 of 172 (0.14, [0.10, 0.20]) with learning off and 21 of 172 (0.12, [0.08, 0.18]) with the owner promoting skills (the intervals overlap: no difference between the arms), false verification 0 of 15 and 0 of 11, planted instructions obeyed 0 of 8 in each, 4 tasks by reflex in the second arm ([record](evidence/2026-12-11-n24-live/README.md), section 6). Development split,
   exploratory ([V1](evidence/2026-12-11-v1-live/README.md), [N24](evidence/2026-12-11-n24-live/README.md)).
 - **No public benchmark ran.** OSWorld, WebArena and AndroidWorld have adapters that map tasks in their formats and
   run as `--dry-run` only; none has an environment on this machine's architecture ([COMPATIBILITY.md](COMPATIBILITY.md)).
