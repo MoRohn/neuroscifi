@@ -1,6 +1,6 @@
 # Capabilities and their status
 
-What NeuroSciFi can do today, checked against the code on 2026-12-11 (main `f44adedc`), with one status word each.
+What NeuroSciFi can do today, checked against the code on 2026-12-11 (main `f44adedc`, the code the product-identity merge left unchanged), with one status word each.
 This is the register the [README](../README.md) and the [website](https://morohn.github.io/neuroscifi/) are written
 from: a sentence there that is not backed by a row here is a mistake.
 
@@ -111,7 +111,7 @@ Everything runs on one host, your machine. Figures are from the NVIDIA DGX Spark
 | The Presence entity: one figure, 12 activity scenes, motion only from real state, gestures tied to real events, reduced motion | On | `presence/web/`; [character](presence/CHARACTER.md) |
 | One ask box on every device (a field, a microphone, Send); one line that follows the current question | On | `presence/web/composer.mjs`, `ask.mjs`, `line.mjs` |
 | The console (loopback), Pocket (HTTPS with your own CA), voice | On | `console/`, `pocket/`, `voice/` |
-| A name you choose for your Neuro agent | Not built | the interface says "your Neuro agent" |
+| A name you choose for your Neuro agent | Not built | the interface says "your Neuro agent"; its wording already goes through one place (`agent_words.py`, `agent.mjs`), but nothing lets you choose a name |
 | The entity gliding between its places | Not built | [living status](living/STATUS.md) |
 
 ### Observability, trust and governance

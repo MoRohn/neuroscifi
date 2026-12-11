@@ -178,6 +178,9 @@ if (tablist) {
       t.tabIndex = on ? 0 : -1;
       document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
     }
+    // on a narrow screen the strip scrolls: bring the chosen tab fully into it, never moving the page
+    const l = tab.offsetLeft - tablist.offsetLeft, r = l + tab.offsetWidth;
+    if (l < tablist.scrollLeft || r > tablist.scrollLeft + tablist.clientWidth) tablist.scrollLeft = Math.max(0, l - 24);
     if (focus) tab.focus();
   };
   tabs.forEach((t) => t.addEventListener('click', () => select(t, false)));

@@ -134,6 +134,47 @@ hero; the phone light "Begin" section.
 
 The other captures were not reviewed one by one.
 
+## Production, after the first deploy (2026-12-11)
+
+The site was deployed by `pages.yml` (run 48784886943, smoke job included) and checked again on
+`https://morohn.github.io/neuroscifi/`.
+
+**Lighthouse 13 on production** (Playwright's Chromium, headless, default throttling):
+
+| Preset | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|
+| mobile | 100 | 100 | 100 | 100 | 1.2 s | 50 ms | 0 |
+| desktop | 100 | 100 | 100 | 100 | 0.4 s | 0 ms | 0 |
+
+The audits left below 0.9 are the cache lifetime that GitHub Pages sets (10 minutes), unminified CSS and JavaScript
+(about 21 KiB, kept readable on purpose: the product's own modules are copied unchanged), and the render-blocking head
+resources described above.
+
+**An independent design review** of the live site at 1440, 820, 390 and 360 px, light and dark, found two visible
+defects and a set of polish items. All were fixed in the follow-up commit:
+
+- **The hyphens and slashes in commands.** A visitor with a programming font such as JetBrains Mono, Fira Code or
+  Cascadia Code saw `--core` as one long dash and `//` joined. Code is now set without ligatures.
+- **The headline at 360 px.** A non-breaking space held "artificial connectome." on one line, and the hero clipped
+  the full stop. It now wraps.
+- **The phone hero.** The band now holds the whole brain, centred on it. The shader uses the same framing.
+- **Tablets.** At 760 px and up, "Intelligence in action" uses the two-column layout with the sticky figure. Below
+  the ring, the stage list and the four tenets share the text column, two by two.
+- **Polish.** Headings are balanced. The step headings use the serif at every width. The nine state buttons sit
+  together, with Pause on its own line. The status tags line up across "Intelligence that evolves". The tab strip
+  fades at the edge on a phone, and a chosen tab is scrolled into it. The links sit in a 2 × 2 grid on a phone, and
+  the 404 page carries the emblem.
+
+After the fixes there was no horizontal overflow at any width, no console error, and the site tests (15) and browser
+tests (15, with the three axe scans) passed.
+
+**The README on GitHub** was captured in light and dark. Every image loaded, and the picture of each theme was the
+right one. Three things were changed:
+
+- The four screenshots now pair the two wide ones and the two tall ones.
+- The dimension table says each status in words. `◐` and `◌` were hard to tell apart in GitHub's font.
+- The install comments no longer run past the code block.
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site
@@ -142,9 +183,5 @@ The other captures were not reviewed one by one.
 - **The WebGL shader on a real GPU**: its frame rate and its cost on battery-powered devices.
 - **Screen readers** (VoiceOver, TalkBack, NVDA, Orca): not tried. axe-core and Lighthouse check the markup, not
   how the page is spoken.
-- **Production GitHub Pages**: nothing is deployed yet. The workflow has not run, and its smoke job, the real HTTPS
-  headers, caching and compression, and the absolute 404 addresses on `morohn.github.io` are untested.
-  `pages.yml` was checked only by parsing it as YAML and checking the smoke script's shell syntax (`bash -n`).
-- **Lighthouse on the deployed site and on PageSpeed Insights**: not run. Their scores will differ from these local
-  ones.
+- **PageSpeed Insights**: not run; its field data needs real visitors.
 - **Firefox**: not run.
