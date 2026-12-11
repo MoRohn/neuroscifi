@@ -60,7 +60,9 @@ Usage: sh install.sh [options]        (or: curl -fsSL https://morohn.github.io/n
 Run from inside a NeuroSciFi folder (sh scripts/install/install.sh), it uses that folder as it is.
 Without --core or --standard the install is the one recommended for this computer: the standard install on an
 NVIDIA DGX Spark that can run its services (the only machine it is run and measured on), else the core install, with
-the reason.
+the reason. A Mac with Apple silicon gets the core install, beta: "Beta only on Mac Studio" (built for it, not yet
+verified on a real Mac Studio, no guarantee); nsf setup there uses a local model server you already run (Ollama or
+LM Studio) and installs none.
 
 Exit codes: 0 ready; 3 installed and set up, but a part needs attention; 2 an error (the message names the stage, the
 reason, the fix and the log); 4 this computer cannot run NeuroSciFi yet (nothing was changed); 130 interrupted
@@ -445,7 +447,9 @@ detect() {
     STD_DISK_GB=$FG_GB STD_DISK_AT=$FG_AT
 
     GPU_NVIDIA=0 GPU_NAME='' DGX=0 DOCKER=missing DOCKER_INFO='' DOCKER_KIND=docker CDI=0
+    MAC_STUDIO=0 MAC_MODEL=''
     [ "$OS" = linux ] && detect_linux
+    [ "$OS" = macos ] && [ "$ARCH" = aarch64 ] && detect_mac
 
     UV_BIN=
     if have uv; then UV_BIN=$(command -v uv); elif [ -x "$BIN_DIR/uv" ]; then UV_BIN=$BIN_DIR/uv; fi
@@ -543,12 +547,33 @@ detect_linux() {    # the GPU, the DGX Spark and Docker: looked for on Linux onl
     fi
 }
 
+# A Mac with Apple silicon: the core install, beta. Mac Studio by its model name (system_profiler), else by its model
+# identifier (sysctl hw.model: Mac13,1 Mac13,2 M1; Mac14,13 Mac14,14 M2; Mac15,14 M3 Ultra; Mac16,9 M4 Max). A local
+# model server the person already runs is looked for on its usual loopback port; nothing is installed for it.
+detect_mac() {
+    DM_NAME=$(with_timeout 10 system_profiler SPHardwareDataType 2>/dev/null | sed -n 's/^ *Model Name: *//p' | head -n 1)
+    DM_ID=$(sysctl -n hw.model 2>/dev/null)
+    case $DM_NAME in
+        "Mac Studio"*) MAC_STUDIO=1 ;;
+        '') case $DM_ID in Mac13,1|Mac13,2|Mac14,13|Mac14,14|Mac15,14|Mac16,9) MAC_STUDIO=1 ;; esac ;;
+    esac
+    if reachable http://127.0.0.1:11434/v1/models; then MAC_MODEL="Ollama (127.0.0.1:11434)"
+    elif reachable http://127.0.0.1:1234/v1/models; then MAC_MODEL="LM Studio (127.0.0.1:1234)"; fi
+}
+
 recommend() {
     REASONS='' FIXES='' BLOCKS='' BLOCK_FIX='' STANDARD=0 INDEX_DOWN_OK=0
     case $OS in
         macos)
-            MACHINE=mac MACHINE_LABEL="a Mac" RECOMMEND=unsupported
-            lines_add REASONS "NeuroSciFi does not install on a Mac yet. The Apple Mac Studio is being built as the second reference machine."
+            if [ "$ARCH" != aarch64 ]; then
+                MACHINE=mac MACHINE_LABEL="a Mac with an Intel processor" RECOMMEND=unsupported
+                lines_add REASONS "NeuroSciFi does not install on a Mac with an Intel processor. On a Mac it needs Apple silicon (beta, built for the Mac Studio)."
+                return
+            fi
+            MACHINE=mac RECOMMEND=core
+            if [ "$MAC_STUDIO" = 1 ]; then MACHINE_LABEL="Mac Studio"; else MACHINE_LABEL="a Mac with Apple silicon"; fi
+            lines_add REASONS "the four services and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have"
+            needs
             return ;;
         windows)
             MACHINE=other MACHINE_LABEL="a Windows computer" RECOMMEND=unsupported
@@ -634,8 +659,10 @@ recommend() {
     else
         RECOMMEND=core
     fi
+    needs
+}
 
-    # what every install needs: things this computer must have before anything is changed
+needs() {    # what every install needs: things this computer must have before anything is changed
     if [ "$DISK_GB" -lt "$CORE_DISK_GB" ]; then
         lines_add BLOCKS "only $DISK_GB GB of disk is free at $(short "$DISK_AT"); the core install needs about $CORE_DISK_GB GB"
         BLOCK_FIX="free some disk space, or choose another place with --dir DIR"
@@ -694,8 +721,14 @@ prepare_report() {
         out "  $REASONS"
         return 0
     fi
-    if [ "$GPU_NVIDIA" = 1 ]; then row "GPU" "$GPU_NAME"; else row "GPU" "no NVIDIA GPU found"; fi
-    case $DOCKER in
+    if [ "$MACHINE" = mac ]; then
+        row "Beta" "Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee"
+        [ "$MAC_STUDIO" = 1 ] || more "(this Mac is not a Mac Studio: untested beyond the Mac Studio it is built for)"
+        if [ -n "$MAC_MODEL" ]; then row "Local model" "$MAC_MODEL answers: setup uses it to write answers"
+        else row "Local model" "none running (an Ollama or LM Studio you already run is used; nothing is installed for it)"; fi
+    fi
+    [ "$OS" = linux ] && if [ "$GPU_NVIDIA" = 1 ]; then row "GPU" "$GPU_NAME"; else row "GPU" "no NVIDIA GPU found"; fi
+    [ "$OS" = linux ] && case $DOCKER in
         usable) if [ "$CDI" = 1 ]; then row "Docker" "usable, and it can give the GPU to a container"
                 else row "Docker" "usable"; fi ;;
         no-permission) row "Docker" "installed, but your account may not use it yet" ;;
@@ -1297,6 +1330,12 @@ main() {
     elif [ "$RECOMMEND" = core ]; then PROFILE=core
     else PROFILE=standard; fi
     prepare_report
+    if [ "$MACHINE" = mac ] && [ "$WANT_STANDARD" = 1 ] && [ "$RECOMMEND" != unsupported ]; then
+        out ""
+        out "  --standard: the standard install's services run in Docker with an NVIDIA GPU, which a Mac does not have."
+        out "  On a Mac: the core install (leave out --standard). Nothing was changed."
+        exit 2
+    fi
     if [ "$RECOMMEND" = unsupported ]; then
         out ""
         out "  Nothing was changed."

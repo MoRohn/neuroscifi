@@ -90,7 +90,12 @@ echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
 echo "/dev/fake 999999999 1 $kb 1% /"
 """
 SYSCTL = """#!/bin/sh
-echo 68719476736
+case $2 in hw.model) echo "${FAKE_HW_MODEL:-Mac14,13}" ;; *) echo 68719476736 ;; esac
+"""
+# a Mac's model name (FAKE_MODEL_NAME), or a system_profiler that says nothing
+SYSTEM_PROFILER = """#!/bin/sh
+[ -n "$FAKE_MODEL_NAME" ] || exit 1
+printf 'Hardware:\\n\\n    Hardware Overview:\\n\\n      Model Name: %s\\n      Chip: Apple M3 Ultra\\n' "$FAKE_MODEL_NAME"
 """
 # reachability (-w) answers by FAKE_NET; downloads: the uv installer and GitHub's archive of the app
 CURL = """#!/bin/sh
@@ -103,6 +108,10 @@ echo "curl $url" >> "$FAKE_LOG"
 if [ "$FAKE_NET" = down ]; then [ $probe = 1 ] && printf 000; exit 6; fi
 if [ $probe = 1 ]; then
   case "$FAKE_NET:$url" in nohf:*huggingface*|noindex:*/simple*) printf 000; exit 6 ;; esac
+  case "${FAKE_LOCAL_MODEL:-none}:$url" in
+    ollama:*127.0.0.1:11434*|lmstudio:*127.0.0.1:1234/*) printf 200; exit 0 ;;
+    *:*127.0.0.1*) printf 000; exit 7 ;;
+  esac
   printf 200; exit 0
 fi
 case $url in
@@ -208,7 +217,7 @@ class Machine:
         _write(self.impl / "uv", UV)
         _write(self.impl / "nsf", NSF)
         for name, text in (("uname", UNAME), ("docker", DOCKER), ("df", DF), ("curl", CURL), ("sysctl", SYSCTL),
-                           ("nvidia-smi", NVIDIA_SMI)):
+                           ("nvidia-smi", NVIDIA_SMI), ("system_profiler", SYSTEM_PROFILER)):
             _write(self.shims / name, text)
         self.env = {"FAKE_OS": "Linux", "FAKE_ARCH": "x86_64", "FAKE_GPU": "", "FAKE_DOCKER": "missing",
                     "FAKE_CDI": "1", "FAKE_DISK_KB": str(500 * 1000 ** 2), "FAKE_NET": "up"}
@@ -420,24 +429,81 @@ def test_low_disk_is_refused_with_the_number_and_nothing_is_installed(machine):
         ": the standard install needs about 110 GB free (a 94 GB download and room to work)")
 
 
-@pytest.mark.parametrize("arch", ["arm64", "x86_64"])
-def test_a_mac_is_told_not_yet_with_exit_4_and_nothing_changes(machine, arch):
-    machine.env.update(FAKE_OS="Darwin", FAKE_ARCH=arch)
-    (machine.sysroot / "proc" / "meminfo").unlink()
+def mac(m, name="Mac Studio", hw_model="Mac15,14", arch="arm64"):
+    m.env.update(FAKE_OS="Darwin", FAKE_ARCH=arch, FAKE_MODEL_NAME=name, FAKE_HW_MODEL=hw_model)
+    (m.sysroot / "proc" / "meminfo").unlink()
+
+
+BETA = "Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee"
+
+
+def test_a_mac_studio_gets_the_core_install_as_a_beta_without_docker_or_the_gpu_looked_for(machine):
+    mac(machine)
+    _write(machine.shims / "nvidia-smi", NVIDIA_SMI)
+    machine.env.update(FAKE_DOCKER="usable", FAKE_GPU="NVIDIA GB10")
+    code, report = machine.check()
+    assert code == 0 and set(report) == SCHEMA
+    assert report["os"] == "macos" and report["arch"] == "aarch64" and report["memory_gib"] == 64
+    assert report["machine"] == "mac" and report["machine_label"] == "Mac Studio" and report["recommend"] == "core"
+    assert report["reasons"] == ["the four services and the vision model run in Docker with an NVIDIA GPU, which a "
+                                 "Mac does not have"]
+    assert report["gpu"]["nvidia"] is False and report["docker"] == "missing"      # not looked for on a Mac
+    assert not any(c.startswith("docker") for c in machine.calls())
+    code, text = machine.run("--check")
+    assert code == 0 and "Mac Studio (Darwin arm64, 64 GiB memory" in text and text.count(BETA) == 1
+    assert "not a Mac Studio" not in text and "GPU" not in text.split("Recommended")[0]
+    assert "Docker" not in text.split("Recommended")[0]
+    assert "Local model     none running (an Ollama or LM Studio you already run is used" in text
+    code, text = machine.install()
+    assert code == 0, text
+    assert "the core install (recommended)" in text and text.count(BETA) == 1
+    setup = next(c for c in machine.calls() if c.startswith("nsf setup"))
+    assert setup.startswith("nsf setup --core --yes --db ") and "nsf check" in machine.calls()
+
+
+@pytest.mark.parametrize("server, said", [("ollama", "Ollama (127.0.0.1:11434) answers"),
+                                          ("lmstudio", "LM Studio (127.0.0.1:1234) answers")])
+def test_a_model_server_already_running_on_the_mac_is_named_and_left_to_setup(machine, server, said):
+    mac(machine)
+    code, text = machine.run("--check", FAKE_LOCAL_MODEL=server)
+    assert code == 0 and f"Local model     {said}: setup uses it to write answers" in text
+    assert not any("ollama" in c.lower() and "install" in c for c in machine.calls())
+
+
+def test_another_apple_silicon_mac_is_the_same_beta_said_as_untested_beyond_the_mac_studio(machine):
+    mac(machine, name="MacBook Pro", hw_model="Mac15,3")
+    code, report = machine.check()
+    assert code == 0 and report["machine"] == "mac" and report["machine_label"] == "a Mac with Apple silicon"
+    assert report["recommend"] == "core"
+    code, text = machine.run("--check")
+    assert BETA in text and "(this Mac is not a Mac Studio: untested beyond the Mac Studio it is built for)" in text
+
+
+def test_without_a_model_name_the_model_identifier_names_a_mac_studio(machine):
+    mac(machine, name="", hw_model="Mac16,9")
+    assert machine.check()[1]["machine_label"] == "Mac Studio"
+    machine.env.update(FAKE_HW_MODEL="Mac14,2")
+    assert machine.check()[1]["machine_label"] == "a Mac with Apple silicon"
+
+
+def test_an_intel_mac_is_told_no_with_exit_4_and_nothing_changes(machine):
+    mac(machine, name="Mac Pro", hw_model="MacPro7,1", arch="x86_64")
     before = tree(machine.home)
     code, report = machine.check()
     assert code == 4 and report["machine"] == "mac" and report["recommend"] == "unsupported"
-    assert report["os"] == "macos" and report["memory_gib"] == 64
-    assert report["reasons"] == ["NeuroSciFi does not install on a Mac yet. The Apple Mac Studio is being built as "
-                                 "the second reference machine."]
+    assert report["reasons"] == ["NeuroSciFi does not install on a Mac with an Intel processor. On a Mac it needs "
+                                 "Apple silicon (beta, built for the Mac Studio)."]
     code, text = machine.install()
-    assert code == 4 and "does not install on a Mac yet" in text and "Nothing was changed." in text
+    assert code == 4 and "Intel processor" in text and "Nothing was changed." in text
     assert tree(machine.home) == before
-    _write(machine.shims / "nvidia-smi", NVIDIA_SMI)
-    machine.env.update(FAKE_DOCKER="usable", FAKE_GPU="NVIDIA GB10")
-    report = machine.check()[1]
-    assert report["gpu"]["nvidia"] is False and report["docker"] == "missing"      # not looked for off Linux
-    assert not any(c.startswith("docker") for c in machine.calls())
+
+
+def test_standard_on_a_mac_is_refused_and_nothing_changes(machine):
+    mac(machine)
+    before = tree(machine.home)
+    code, text = machine.install("--standard")
+    assert code == 2 and "a Mac does not have" in text and "Nothing was changed." in text
+    assert tree(machine.home) == before
 
 
 def test_windows_and_other_architectures_are_unsupported(machine):

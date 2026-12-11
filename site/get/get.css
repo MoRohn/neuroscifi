@@ -330,3 +330,11 @@ button.q[aria-expanded="true"] { background: var(--ink); border-color: var(--ink
 .faq summary { min-height: 60px; padding: 8px 0; font-weight: 600; }
 .faq details p { margin: 0 0 20px; padding-left: 22px; color: var(--ink-muted); max-width: 60ch; }
 .faq details p a { white-space: nowrap; font-weight: 600; color: var(--ink); }
+
+/* ---- a Mac (beta): what only a Mac reads, and what it does not ---- */
+.mac-only { display: none; }
+.get[data-machine="mac"] .mac-only { display: revert; }
+.get[data-machine="mac"] .needs-list li.mac-only, .get[data-machine="mac"] .lines > div.mac-only { display: grid; }
+.get[data-machine="mac"] .not-mac { display: none; }
+.badge.beta { font-weight: 600; letter-spacing: .02em; color: var(--ink-muted); border-color: var(--line-strong); }
+.beta-note { margin: 14px 0 0; font-size: .85rem; color: var(--ink-muted); }

@@ -77,6 +77,12 @@ from .setup_record import setup_record_path
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
 DEFAULT_PORT = 8765
 MODEL_PROBE_SECONDS = 2.0
+# On a Mac (beta) no model server is bundled: setup uses one the person already runs, on its usual loopback address,
+# when --model-url is not given. Nothing is downloaded or installed for it.
+MAC_MODEL_SERVERS = (("Ollama", "http://127.0.0.1:11434/v1"), ("LM Studio", "http://127.0.0.1:1234/v1"))
+MAC_NO_MODEL = ("no local model server runs on this Mac (Ollama at 127.0.0.1:11434, LM Studio at 127.0.0.1:1234), "
+                "so your Neuro agent's answers quote your own sources (extractive) meanwhile; an Ollama or LM Studio "
+                "you start later is picked up by running nsf setup again")
 BACKGROUND_PRIORITY = 10       # the `priority` of autonomous model calls on a vLLM server (lower is served first)
 MEMORY_PROBE_SECONDS = 5.0     # one real request per memory model (its first one after a start is the slowest)
 MEMORY_SETUP_KEY = "semantic_setup"     # meta: what this command wrote, so a later run can tell the owner's edits
@@ -409,26 +415,37 @@ def _model(report, a, db):
         _unreadable(report, "model", "answer model settings", "nsf llm status",
                     "set them again with nsf llm config --url URL (that starts them again), then nsf setup")
         return
+    mac = sys.platform == "darwin" and a.model_url == DEFAULT_MODEL_URL
     current = iconfig.get_config(db) if db is not None else None
     if current is not None and current.configured:
-        same = current.base_url == a.model_url.rstrip("/")
+        same = current.base_url in ([u for _, u in MAC_MODEL_SERVERS] if mac else [a.model_url.rstrip("/")])
         _step(report, "model", "already done", f"configured: {current.base_url}"
               + ("" if same else " (kept; change it with nsf llm config --url URL)"), model=current.model or None)
         return
-    try:
-        cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", a.model_url), max_retries=0,
-                                      connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)
-        served = Gateway(cfg, key=iconfig.read_key(cfg)).models(retries=0)
-    except InferenceError as err:
-        hint = ("; put the endpoint's API key in ~/.config/neuroscifi/inference/api_key (0600) and run setup "
-                "again") if err.code == "unauthorised" else ""
-        _step(report, "model", "skipped", f"no model answered at {a.model_url} ({err.code}){hint}; answers stay "
-              "extractive until `nsf llm config --url URL`")
-        return
-    if not served:
-        _step(report, "model", "skipped", f"{a.model_url} serves no model")
+    for url in [u for _, u in MAC_MODEL_SERVERS] if mac else [a.model_url]:
+        try:
+            cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
+                                          connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)
+            served = Gateway(cfg, key=iconfig.read_key(cfg)).models(retries=0)
+        except InferenceError as err:
+            if mac:
+                continue
+            hint = ("; put the endpoint's API key in ~/.config/neuroscifi/inference/api_key (0600) and run setup "
+                    "again") if err.code == "unauthorised" else ""
+            _step(report, "model", "skipped", f"no model answered at {url} ({err.code}){hint}; answers stay "
+                  "extractive until `nsf llm config --url URL`")
+            return
+        if served:
+            break
+        if not mac:
+            _step(report, "model", "skipped", f"{url} serves no model")
+            return
+    else:
+        _step(report, "model", "skipped", MAC_NO_MODEL)
         return
     model = served[0]["id"]
+    if mac:    # Ollama lists its embedding models beside the chat models: one of those cannot write an answer
+        model = next((m["id"] for m in served if "embed" not in str(m.get("id", "")).lower()), model)
     if a.dry_run:
         _step(report, "model", "would do", f"configure {cfg.base_url} with model {model}", model=model)
         return
@@ -725,7 +742,8 @@ def _memory_step(report, a, db, where):
             _step(report, "memory", "already done", "memory is ranked by the embedding model alone")
         else:
             _step(report, "memory", "skipped", "memory is ranked by its words: the memory models are not installed "
-                                               f"here ({hint})")
+                  + ("here (they do not run on a Mac: they need Docker with an NVIDIA GPU)" if sys.platform == "darwin"
+                     else f"here ({hint})"))
         return
     found = {}
     for provider in (("rerank",) if ours else ("embed", "rerank")):
@@ -1830,7 +1848,8 @@ def _context(a) -> dict:
     vision = None if VISION in why else "core" if core else "full"
     if core:                       # the model and memory are still configured when they answer
         said = "--core: not part of the core install" if flag_core else "not part of the core install you chose"
-        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})"
+        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})" if sys.platform != "darwin"
+                    else f"{said}: it does not run on a Mac (it needs Docker with an NVIDIA GPU)"
                     for name in ("search", "voice", VISION) if name not in why})
     included = [] if core else [name for name in stack.NAMES if name not in why]
     host = stack_host() if included or vision == "full" else None

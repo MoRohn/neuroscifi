@@ -96,16 +96,15 @@
         <div class="opt"><input type="radio" name="machine" id="m-dgx-spark" value="dgx-spark"><label for="m-dgx-spark"><span class="opt-t">NVIDIA DGX Spark</span><span class="opt-d">The reference machine: built, run and measured on it.</span></label></div>
         <div class="opt"><input type="radio" name="machine" id="m-linux-nvidia" value="linux-nvidia"><label for="m-linux-nvidia"><span class="opt-t">Another Linux computer with an NVIDIA&nbsp;GPU</span><span class="opt-d">The core install is recommended; the standard install can be tried. Not a reference machine.</span></label></div>
         <div class="opt"><input type="radio" name="machine" id="m-linux" value="linux"><label for="m-linux"><span class="opt-t">Another Linux computer</span><span class="opt-d">The core install: no GPU and no Docker needed.</span></label></div>
-        <div class="opt opt-half"><input type="radio" name="machine" id="m-mac" value="mac"><label for="m-mac"><span class="opt-t">A Mac</span><span class="opt-d">Not yet</span></label></div>
+        <div class="opt opt-half"><input type="radio" name="machine" id="m-mac" value="mac"><label for="m-mac"><span class="opt-t">Mac Studio <span class="badge beta">Beta</span></span><span class="opt-d">Beta only on Mac Studio (Apple silicon)</span></label></div>
         <div class="opt opt-half"><input type="radio" name="machine" id="m-windows" value="windows"><label for="m-windows"><span class="opt-t">Windows</span><span class="opt-d">Not yet</span></label></div>
       </div>
     </fieldset>
 
     <div class="notyet" id="notyet" hidden>
-      <p class="notyet-h" id="notyet-h">Not on a Mac yet.</p>
-      <p id="notyet-mac">NeuroSciFi does not install on a Mac today. The Apple Mac Studio is being built as the second reference machine, in the same codebase; it has not yet run on one, so there is nothing to install and no command to give you.</p>
-      <p id="notyet-windows" hidden>NeuroSciFi installs on Linux. Nothing installs on Windows today, so there is no command to give you.</p>
-      <p>Meanwhile: if you have a Linux computer, choose it above. To hear when more machines arrive, watch the repository's <a href="https://github.com/MoRohn/neuroscifi/releases">releases</a>.</p>
+      <p class="notyet-h" id="notyet-h">Not on Windows yet.</p>
+      <p id="notyet-windows">NeuroSciFi installs on Linux, and as a beta on a Mac with Apple silicon. Nothing installs on Windows today, so there is no command to give you.</p>
+      <p>Meanwhile: if you have a Linux computer, or a Mac Studio for the beta, choose it above. To hear when more machines arrive, watch the repository's <a href="https://github.com/MoRohn/neuroscifi/releases">releases</a>.</p>
     </div>
 
     <fieldset class="choice" id="install-set">
@@ -115,13 +114,13 @@
           <button type="button" class="q" aria-expanded="false" aria-controls="help-standard" aria-label="About the standard install"><span aria-hidden="true">?</span></button>
           <div class="help" id="help-standard" hidden><p>The four services run in Docker on your machine and listen only to it. Setup shows what it will download and how much memory each part holds, and asks before it starts. Measured on the DGX&nbsp;Spark: 54.4&nbsp;GB of model weights and about 40&nbsp;GB of container images; the vision model holds about 24&nbsp;GiB more, only while a step uses it. It is run and measured only on the DGX&nbsp;Spark; on another computer the local model alone needs about 44&nbsp;GiB of the GPU's memory.</p></div>
         </div>
-        <div class="opt opt-rich"><input type="radio" name="install" id="i-core" value="core"><label for="i-core"><span class="opt-t">Core <span class="badge rec" id="rec-core" hidden>Recommended</span></span><span class="opt-d">A 64-bit Linux computer (x86_64 or aarch64): no GPU, no Docker. Each missing service is replaced by a fallback that says what it is.</span><span class="opt-f">No large downloads · add the services later</span></label>
+        <div class="opt opt-rich"><input type="radio" name="install" id="i-core" value="core"><label for="i-core"><span class="opt-t">Core <span class="badge rec" id="rec-core" hidden>Recommended</span></span><span class="opt-d"><span class="not-mac">A 64-bit Linux computer (x86_64 or aarch64): no GPU, no Docker.</span><span class="mac-only">On a Mac with Apple silicon: no Docker. A model server you already run (Ollama or LM&nbsp;Studio) writes the answers.</span> Each missing service is replaced by a fallback that says what it is.</span><span class="opt-f">No large downloads · add the services later</span></label>
           <button type="button" class="q" aria-expanded="false" aria-controls="help-core" aria-label="About the core install"><span aria-hidden="true">?</span></button>
           <div class="help" id="help-core" hidden><p>Without the local model, answers are an extractive summary of the checked evidence, labelled as such. Without your own search engine, research uses open search fallbacks and structured sources such as arXiv and Wikipedia. Memory ranks by words instead of meaning, and voice becomes text. Your individual, the console and Pocket work the same.</p></div>
         </div>
       </div>
       <dl class="compare" id="compare">
-        <div><dt>Answers</dt><dd><b>Standard</b> written by the local model from checked evidence</dd><dd><b>Core</b> an extractive summary, labelled</dd></div>
+        <div><dt>Answers</dt><dd><b>Standard</b> written by the local model from checked evidence</dd><dd><b>Core</b> an extractive summary, labelled<span class="mac-only">; on a Mac (beta), written by a model server you already run, when one runs</span></dd></div>
         <div><dt>Memory</dt><dd><b>Standard</b> finds a fact asked in other words</dd><dd><b>Core</b> ranks by the words you use</dd></div>
         <div><dt>Voice</dt><dd><b>Standard</b> talk and listen</dd><dd><b>Core</b> text</dd></div>
         <div><dt>Both</dt><dd class="both">No subscription. Your individual, keys and models stay on your machine; searches leave it privacy-screened, and <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/PRIVACY.md">the privacy page</a> lists everything that goes out. An optional Brave Search key improves web search.</dd></div>
@@ -172,14 +171,15 @@
           <h3>What it looks at</h3>
           <ul class="plain">
             <li>The system, its processor, memory and free disk</li>
-            <li>An NVIDIA GPU, and Docker: is it there, running, and yours to use</li>
+            <li class="not-mac">An NVIDIA GPU, and Docker: is it there, running, and yours to use</li>
+            <li class="mac-only">On a Mac (beta): Apple silicon, whether it is a Mac Studio, and an Ollama or LM&nbsp;Studio already running</li>
             <li>The network to GitHub, PyPI and Hugging Face</li>
             <li>Whether NeuroSciFi is already here</li>
           </ul>
         </div>
         <div>
           <h3>How to read its answer</h3>
-          <p class="body-s">It ends with a recommendation: <b>standard</b>, <b>core</b>, or <b>not yet</b> on this computer. Each reason is one plain line, and where you can fix something, the line gives the command. The standard install is recommended only on a DGX&nbsp;Spark with Docker, the GPU device for containers, 62&nbsp;GiB of memory and the disk space; for Docker and the GPU device the line also says how to add the services afterwards. On any other computer it recommends the core install, and says how to try the standard one anyway: <code class="nowrap">--standard</code>.</p>
+          <p class="body-s">It ends with a recommendation: <b>standard</b>, <b>core</b>, or <b>not yet</b> on this computer. Each reason is one plain line, and where you can fix something, the line gives the command. The standard install is recommended only on a DGX&nbsp;Spark with Docker, the GPU device for containers, 62&nbsp;GiB of memory and the disk space; for Docker and the GPU device the line also says how to add the services afterwards. On any other Linux computer it recommends the core install, and says how to try the standard one anyway: <code class="nowrap">--standard</code>. On a Mac with Apple silicon it recommends the core install, as a beta.</p>
         </div>
       </div>
       <h3 class="list-h">For the <span data-bind="install-word">standard</span> install</h3>
@@ -193,8 +193,10 @@
         <li class="by-you std-only not-spark"><span class="who">Yours</span> <span class="what">about 44&nbsp;GiB of the GPU's own memory for the local model; the installer does not check it</span></li>
         <li class="by-you std-only"><span class="who">Yours</span> <span class="what">at least 110&nbsp;GB of free disk</span></li>
         <li class="by-you core-only"><span class="who">Yours</span> <span class="what">at least 3&nbsp;GB of free disk, and <code>curl</code> or <code>wget</code> with <code>tar</code></span></li>
+        <li class="by-you mac-only"><span class="who">Yours</span> <span class="what">optional: Ollama or LM&nbsp;Studio, already running with a model. Setup finds it and lets it write the answers; nothing is installed for it. Without one, answers quote your own sources.</span></li>
         <li class="by-you"><span class="who">Yours</span> <span class="what">a network connection to GitHub, astral.sh (for uv) and PyPI<span class="std-only">, and to Hugging Face and Docker Hub for the first download</span></span></li>
       </ul>
+      <p class="beta-note mac-only">Beta only on Mac Studio: built for it, not yet verified on a real Mac&nbsp;Studio, no guarantee. On another Mac with Apple silicon it is not tested.</p>
     </div>
     <div class="g-next">
       <a class="btn" href="#personalize">Back</a>
@@ -264,10 +266,11 @@
     <details class="fixes">
       <summary>When a line needs attention</summary>
       <dl class="fix-list">
-        <div><dt>“Docker is not installed on this computer”</dt><dd>Install Docker, then run <code>nsf setup</code> again. Or set up without the services: <code>nsf setup --core</code>.</dd></div>
-        <div><dt>“Docker is installed, but this account may not use it”</dt><dd><code>sudo usermod -aG docker $USER</code>, log out and in, then <code>nsf setup</code>.</dd></div>
-        <div><dt>“Docker is installed, but it is not running”</dt><dd><code>sudo systemctl start docker</code>, then <code>nsf setup</code>.</dd></div>
-        <div><dt>“Docker has no NVIDIA GPU device to give a container”</dt><dd><code>sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml</code>, then <code>nsf setup</code>. No NVIDIA GPU at all: <code>nsf setup --core</code>.</dd></div>
+        <div class="not-mac"><dt>“Docker is not installed on this computer”</dt><dd>Install Docker, then run <code>nsf setup</code> again. Or set up without the services: <code>nsf setup --core</code>.</dd></div>
+        <div class="not-mac"><dt>“Docker is installed, but this account may not use it”</dt><dd><code>sudo usermod -aG docker $USER</code>, log out and in, then <code>nsf setup</code>.</dd></div>
+        <div class="not-mac"><dt>“Docker is installed, but it is not running”</dt><dd><code>sudo systemctl start docker</code>, then <code>nsf setup</code>.</dd></div>
+        <div class="not-mac"><dt>“Docker has no NVIDIA GPU device to give a container”</dt><dd><code>sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml</code>, then <code>nsf setup</code>. No NVIDIA GPU at all: <code>nsf setup --core</code>.</dd></div>
+        <div class="mac-only"><dt>“no local model server answers on this Mac”</dt><dd>Start Ollama or LM&nbsp;Studio with a model, then <code>nsf setup</code> again: it finds it. Meanwhile your Neuro agent's answers quote your own sources.</dd></div>
         <div><dt>“not enough free memory” or “not enough free disk”</dt><dd>The line says how much is free and how much is needed. Free some (<code>nsf resources</code> shows what holds memory), or leave that part out: <code>nsf setup --without NAME</code>.</dd></div>
         <div><dt>“the download of … did not finish”</dt><dd><code>nsf setup --yes</code> again: it continues where it stopped and checks every file.</dd></div>
       </dl>
@@ -339,9 +342,9 @@
     <h2 id="faq-h">Before you begin, and after.</h2>
     <div class="faq">
       <details><summary>What exactly am I installing?</summary><p>NeuroSciFi, NeuroSF for short: the app and its <code>nsf</code> command, the console in your browser, Pocket for your phone, and one file, your individual, that holds what your Neuro agent learns. The standard install adds services on your machine: the local model, a search engine, memory by meaning, voice, and a vision model that starts only when needed. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/OVERVIEW.md">Overview</a></p></details>
-      <details><summary>Can my computer run NeuroSF?</summary><p>If it is a 64-bit Linux computer (x86_64 or aarch64), the core install will. The standard install needs Docker, an NVIDIA GPU, 62&nbsp;GiB of memory (the services hold about 54&nbsp;GiB) and 110&nbsp;GB of free disk; it is run and measured only on the NVIDIA DGX&nbsp;Spark. Nothing installs on a Mac or on Windows yet. The check command on this page tells you for your computer. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
-      <details><summary>Which configuration is best for my computer?</summary><p>A DGX&nbsp;Spark: standard, everything included, once Docker and the NVIDIA Container Toolkit's GPU device for containers are in place (the check gives both commands). Another Linux computer with an NVIDIA GPU: core is recommended; standard is worth trying with <code class="nowrap">--standard</code>, but it is not run or measured on that kind of machine, and the local model alone needs about 44&nbsp;GiB of the GPU's memory. Any other 64-bit Linux computer: core. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
-      <details><summary>Does it work without a cloud AI provider?</summary><p>Yes. With the standard install, answers are written by a local model on your machine. Without a model, as in the core install, they are an extractive summary of the checked evidence, labelled as such. A model elsewhere is used only if you set one up yourself. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md">Included services</a></p></details>
+      <details><summary>Can my computer run NeuroSF?</summary><p>If it is a 64-bit Linux computer (x86_64 or aarch64), the core install will. The standard install needs Docker, an NVIDIA GPU, 62&nbsp;GiB of memory (the services hold about 54&nbsp;GiB) and 110&nbsp;GB of free disk; it is run and measured only on the NVIDIA DGX&nbsp;Spark. On a Mac with Apple silicon the core install runs as a beta: built for the Mac&nbsp;Studio, not yet verified on a real one, no guarantee; the services do not run on a Mac. Nothing installs on Windows or on a Mac with an Intel processor. The check command on this page tells you for your computer. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
+      <details><summary>Which configuration is best for my computer?</summary><p>A DGX&nbsp;Spark: standard, everything included, once Docker and the NVIDIA Container Toolkit's GPU device for containers are in place (the check gives both commands). Another Linux computer with an NVIDIA GPU: core is recommended; standard is worth trying with <code class="nowrap">--standard</code>, but it is not run or measured on that kind of machine, and the local model alone needs about 44&nbsp;GiB of the GPU's memory. Any other 64-bit Linux computer: core. A Mac with Apple silicon: core, beta only on Mac&nbsp;Studio, with a model server you already run (Ollama or LM&nbsp;Studio) writing the answers. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>
+      <details><summary>Does it work without a cloud AI provider?</summary><p>Yes. With the standard install, answers are written by a local model on your machine. On a Mac (beta), a model server you already run (Ollama or LM&nbsp;Studio) writes them. Without a model, as in the core install, they are an extractive summary of the checked evidence, labelled as such. A model elsewhere is used only if you set one up yourself. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md">Included services</a></p></details>
       <details><summary>Do I need an API key or a paid subscription?</summary><p>No. NeuroSciFi is free software, with no account and no subscription. An optional Brave Search API key improves general web searches; Brave's plan includes $5 of credit a month, and the default cap of 30 searches a day stays inside it. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md#brave-search-api-key">Brave key</a></p></details>
       <details><summary>What stays private, on my machine?</summary><p>Your individual and everything it learns and remembers, transcripts, audio, keys and model weights. What goes out: privacy-screened search queries and page reads while web access is on (a news page with what that page loads), actions only in places you allow, an empty notification if you turn push on, and prompts to a model off your machine only if you set one up. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/PRIVACY.md">Privacy</a></p></details>
       <details><summary>What resources will it use?</summary><p>The standard install, on the DGX Spark: about 54&nbsp;GiB of memory while its four always-on services run, about 24&nbsp;GiB more only while the vision model works, 54.4&nbsp;GB of model weights and about 40&nbsp;GB of container images. The core install: a few gigabytes of disk and no GPU. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md">Requirements</a></p></details>

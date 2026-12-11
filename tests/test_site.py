@@ -278,16 +278,18 @@ def test_site_guided_page_stages_and_their_addresses(built):
 
 @pytest.mark.parametrize("name", ["index.html", "get/index.html"])
 def test_site_pages_claim_nothing_outside_the_capability_register(built, name):
-    """docs/CAPABILITIES.md: the DGX Spark is the one machine run and measured; nothing installs on a Mac or on Windows
-    yet; any other Linux computer is not a reference machine. A sentence that says otherwise is a mistake."""
+    """docs/CAPABILITIES.md: the DGX Spark is the one machine run and measured; a Mac with Apple silicon takes the core
+    install as a beta only ("Beta only on Mac Studio": not yet verified on a real Mac Studio, no guarantee); nothing
+    installs on Windows yet; any other Linux computer is not a reference machine. A sentence that says otherwise is a
+    mistake."""
     text = _visible_text((built / name).read_text(encoding="utf-8"))
     sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
     for sentence in sentences:
         if re.search(r"\bMac\b|Mac Studio|Windows", sentence):
             assert not re.search(r"\bsupported\b|\bruns on\b|\bworks on\b|\bcompatible\b", sentence, re.I), sentence
-            assert re.search(r"\bnot\b|\bnothing\b|being built|\bno\b", sentence, re.I), sentence
+            assert re.search(r"\bnot\b|\bnothing\b|being built|\bno\b|\bbeta\b", sentence, re.I), sentence
     assert not re.search(r"\byour Spark\b", text), "the owner's rule: 'your machine', never 'your Spark'"
-    assert not re.search(r"\bguarantee", text, re.I)
+    assert not re.search(r"(?<!\bno )\bguarantee", text, re.I)      # only the beta's "no guarantee"
     # sizes follow the guide (docs/guide/REQUIREMENTS.md, the vision model included since 2026-12-11)
     if name == "get/index.html":
         assert "94 GB" in text and "75 GB" not in text
