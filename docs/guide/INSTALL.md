@@ -2,7 +2,7 @@
 
 > Part of the [NeuroSciFi guide](README.md). This text was the README's section of the same name until 2026-12-11, when the README became a shorter introduction; its words are unchanged except where marked.
 
-**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 94 GB on a DGX Spark with the vision model, 75 GB before it was included (*changed 2026-12-11*), roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](REQUIREMENTS.md#requirements) (the DGX Spark is the only machine it is run and measured on) or any Linux host with Python 3.12 for the core install, `uv`, and a phone on the same Wi-Fi or LAN.
+**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 94 GB on a DGX Spark with the vision model, 75 GB before it was included (*changed 2026-12-11*), roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](REQUIREMENTS.md#requirements) (the DGX Spark is the only machine it is run and measured on) or a 64-bit Linux computer (x86_64 or aarch64) for the core install (the installer brings Python 3.12 through `uv`), `uv`, and a phone on the same Wi-Fi or LAN.
 
 ## The one-command install (*added 2026-12-11*)
 
@@ -19,13 +19,13 @@ It runs in four stages, named the same on the page and in your terminal:
 3. **Initialize.** It runs `nsf setup` with your choices (above: its plan screen, the download's size and your yes). When nothing names the individual yet, it uses the usual place, so setup does not ask.
 4. **Awaken.** It runs `nsf check`, which says whether each part is ready and asks your Neuro agent a first question through the local model, then `nsf start`, which opens the console.
 
-Running it again is always safe: it re-checks every stage, says "Resuming" when an earlier run into the same folder stopped, and keeps your individual, your settings, your keys, the models and the install you set up (core or standard), unless you type `--core`. To look without changing anything: `curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --check`. To read the script first: `curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh`, then `less install.sh` and `sh install.sh`; the guided page shows the file's sha256.
+Running it again is always safe: it re-checks every stage, says "Resuming" when an earlier run into the same folder stopped, and keeps your individual, your settings, your keys, the models and the install you set up (core or standard), unless you type `--core` or `--standard`. To look without changing anything: `curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --check`. To read the script first: `curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh`, then `less install.sh` and `sh install.sh`; the guided page shows the file's sha256.
 
 | Option | Use it to |
 |---|---|
 | `--check` (`--json`) | look at this machine and recommend an install; change nothing (exit 0: it can install, 2: something blocks it, 4: not this kind of computer yet) |
 | `--core` | the core install, whatever the recommendation |
-| `--standard` | the standard install where it is not recommended (passed to `nsf setup` as `--full`); Prepare still lists every reason, and setup checks each service |
+| `--standard` | the standard install where it is not recommended (passed to `nsf setup` as `--full`); Prepare still lists every reason, and the go-ahead says it is not recommended here |
 | `--without NAME` | leave out `search`, `model`, `memory`, `voice`, `autonomy` or `files` (repeatable; passed to `nsf setup`) |
 | `--yes` | go ahead without asking, setup's downloads included |
 | `--dir DIR`, `--source DIR`, `--repo URL`, `--ref REF` | put the app elsewhere (in a folder of yours); use a NeuroSciFi folder you already have as it is (from inside a clone, `sh scripts/install/install.sh` does that); get it from another repository (an `https://`, `ssh://` or `git@` address, or a folder) or branch. A value that starts with `-` is refused |

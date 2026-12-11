@@ -137,13 +137,13 @@ nsf start     # the console opens in your browser
 
 | Machine | Today |
 |---|---|
-| **NVIDIA DGX Spark** (GB10, Linux aarch64) | **Supported.** The reference machine: built, measured and tested on it. Runs the standard install: NeuroSciFi, with its four services (search, the local model, memory by meaning, voice) in Docker with NVIDIA CDI. |
+| **NVIDIA DGX Spark** (GB10, Linux aarch64) | **Supported.** The reference machine: built, measured and tested on it. The only machine the installer recommends the standard install on: NeuroSciFi, with its four services (search, the local model, memory by meaning, voice) in Docker with NVIDIA CDI. |
 | **Apple Mac Studio** (Apple Silicon) | **Being built; not yet run on one.** Probes and an informational macOS workflow are in the tree; what installs the services on a Mac is not, so the installer says so on a Mac and changes nothing. Nothing here is a guarantee for it. |
-| **Any Linux computer** | The core install (the installer recommends it, or `--core`): the individual, the console, Pocket and text research, with each service's labelled fallback; no GPU, no Docker. The installer brings Python 3.12 itself (through `uv`); it was run from scratch on Ubuntu 24.04 and Debian 12 ([what was tested](docs/install/VALIDATION.md)). |
+| **Another 64-bit Linux computer** (x86_64 or aarch64) | The core install (the installer recommends it on every computer but a DGX Spark that can run the services; `--core` asks for it): the individual, the console, Pocket and text research, with each service's labelled fallback; no GPU, no Docker. The installer brings Python 3.12 itself (through `uv`); it was run from scratch on Ubuntu 24.04 and Debian 12 ([what was tested](docs/install/VALIDATION.md)). With an NVIDIA GPU, `--standard` tries the standard install: not run or measured there; the local model alone needs about 44 GiB of the GPU's memory. |
 
 <!-- The Mac Studio row states a fact as of 2026-12-11 (re-checked with the capability register, docs/CAPABILITIES.md): the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, checks that refuse where macOS cannot give Linux's protection, nervous macOS levels as stubs); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Maintainer note: when the code that installs and runs the services on macOS is in the tree, change the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
 
-The standard install holds about 54 GiB of memory while all four services run and downloads about 94 GB the first time, the vision model included (DGX Spark figures). Pocket needs a phone on the same network; the browser tests run in Chromium. Every figure: **[Requirements](docs/guide/REQUIREMENTS.md)** and **[Included services](docs/guide/SERVICES.md)**.
+The standard install holds about 54 GiB of memory (the installer looks for 62 GiB) while all four services run and downloads about 94 GB the first time, the vision model included (DGX Spark figures). Pocket needs a phone on the same network; the browser tests run in Chromium. Every figure: **[Requirements](docs/guide/REQUIREMENTS.md)** and **[Included services](docs/guide/SERVICES.md)**.
 
 ## Architecture
 
