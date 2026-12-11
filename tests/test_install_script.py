@@ -449,6 +449,17 @@ def test_setup_needing_attention_exits_3_and_an_error_exits_2(machine):
     assert code == 2 and "Awaken stopped: NeuroSciFi is installed, but it is not ready yet" in text
 
 
+def test_a_uv_that_does_not_run_is_said_and_stops_the_install(machine):
+    _write(machine.impl / "uv", "#!/bin/sh\nkill -SEGV $$\n")          # what uv did under qemu (VALIDATION.md)
+    code, text = machine.install("--core")
+    assert code == 2 and "Install stopped: uv was installed, but it does not run on this computer" in text
+    assert "Segmentation" not in text and not machine.app.exists()
+    machine.with_uv()
+    _write(machine.shims / "uv", "#!/bin/sh\nexit 1\n")
+    code, text = machine.install("--core")
+    assert code == 2 and "uv is here, but it does not run on this computer" in text and "Fix             remove it" in text
+
+
 def test_a_failed_package_install_names_the_stage_the_fix_and_the_log(machine):
     code, text = machine.install("--core", FAKE_PIP="fail")
     assert code == 2 and "Install stopped: NeuroSciFi's Python packages could not be installed" in text

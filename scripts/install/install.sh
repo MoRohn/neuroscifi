@@ -662,10 +662,16 @@ ask_go_ahead() {    # the plan, then one question (or --yes); no terminal and no
     exit 0
 }
 
+uv_version() {    # UV_VERSION: what `uv --version` says, or nothing when uv does not run (a crash said in the log, not here)
+    UV_VERSION=$( { "$UV" --version 2>>"${LOG_OPEN:+$LOG}${LOG_OPEN:-/dev/null}" | awk '{ print $2 }'; } 2>/dev/null )
+}
+
 install_uv() {
     if [ -n "$UV_BIN" ]; then
         UV=$UV_BIN
-        UV_VERSION=$("$UV" --version 2>/dev/null | awk '{ print $2 }')
+        uv_version
+        [ -n "$UV_VERSION" ] || fail "$(short "$UV") is here, but it does not run on this computer" \
+            "remove it (rm $(short "$UV")) so the installer puts a working one in its place, then run the same command again"
         row "uv" "present ($UV_VERSION)"
         return 0
     fi
@@ -681,7 +687,8 @@ install_uv() {
         || { finish "not done"; fail "uv's installer did not finish" "run the same command again; if it stops again, the log says why"; }
     UV=$BIN_DIR/uv
     [ -x "$UV" ] || { finish "not done"; fail "uv's installer ran, but $(short "$UV") is not there" "run the same command again"; }
-    UV_VERSION=$("$UV" --version 2>/dev/null | awk '{ print $2 }')
+    uv_version
+    [ -n "$UV_VERSION" ] || { finish "not done"; fail "uv was installed, but it does not run on this computer" "the log says how it stopped; uv's own page lists the computers it runs on: https://docs.astral.sh/uv/"; }
     finish "done: uv $UV_VERSION"
     done_add uv
 }
