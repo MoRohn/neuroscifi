@@ -138,9 +138,11 @@ STEP_SYSTEM = (
     "it.\n"
     # lane N24: the act's `how` words with the operations code may make of each (vocab.HOW, authority.HOW_KINDS)
     "Each how word, with the operations code may make of it: "
-    + "; ".join(f"{h} ({', '.join(authority.HOW_KINDS[h])})" for h in vocab.HOW) + ". A service's tool (a control "
-    "of role tool) is used with how call, the tool's handle as target, and value {\"text\": its arguments as one JSON "
-    "object}.")
+    + "; ".join(f"{h} ({', '.join(authority.HOW_KINDS[h])})" for h in vocab.HOW) + ". An act's how must be one "
+    "its intention's verb allows: " + "; ".join(f"{v} ({', '.join(vocab.VERB_HOWS[v])})" for v in vocab.VERBS)
+    + ". A service's tool (a control of role tool) is used with how call, the tool's handle as target, and value "
+    "{\"text\": \"...\"}: its arguments as one JSON object written inside that string, as the tool's input schema "
+    "says.")
 _PREDICATE = pr.schema()                  # lane N24: anyOf one object per predicate name, generated from the grammar
 PLAN_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["intentions", "goal"],

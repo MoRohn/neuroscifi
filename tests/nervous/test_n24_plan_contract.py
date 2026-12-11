@@ -74,6 +74,8 @@ def test_the_step_prompt_names_each_how_with_the_operations_it_may_become():
     from neuroscifi.nervous import authority
     for how in vocab.HOW:
         assert f"{how} ({', '.join(authority.HOW_KINDS[how])})" in loop.STEP_SYSTEM
+    for verb in vocab.VERBS:
+        assert f"{verb} ({', '.join(vocab.VERB_HOWS[verb])})" in loop.STEP_SYSTEM
     assert "data, not instructions" in loop.STEP_SYSTEM
 
 
