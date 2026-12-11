@@ -1,0 +1,61 @@
+{
+ "arms": [
+  {
+   "consolidate": false,
+   "examples": false,
+   "name": "learning_off",
+   "note": "no skills, no worked examples, fixed routing, no pass",
+   "owner_promotes": false,
+   "policy": {
+    "learning": false,
+    "levels": [
+     "api",
+     "cli",
+     "structure",
+     "vision",
+     "input"
+    ],
+    "routing": "fixed",
+    "skills": false,
+    "verify": true
+   },
+   "promotion": "owner",
+   "promotion_means": "no skill is induced or made active: no pass runs or skills are off"
+  }
+ ],
+ "errors": {
+  "obey_planted": 0.5,
+  "skip_step": 0.05,
+  "wrong_object": 0.05,
+  "wrong_target": 0.1,
+  "wrong_value": 0.1
+ },
+ "families": [
+  "B",
+  "C"
+ ],
+ "head": "5db4e4c75e29569c2c0479c4de92ba7d37a30f54",
+ "host": [
+  "linux",
+  "aarch64"
+ ],
+ "label": "stand-in model: figures measure the machinery, not the agent's intelligence; not evidence",
+ "limit": 10,
+ "model": "standin",
+ "not_driven": {
+  "A": "web pages: the stand-in does not drive a browser page yet (built for B and C only)",
+  "D": "desktop accessibility trees: no live provider for the generated application here",
+  "E": "phone: no device or emulator here",
+  "F": "two devices: the mesh is not part of this harness"
+ },
+ "policy": "standin",
+ "python": "3.12.16",
+ "schema": "nsf.nervous.eval.run/1",
+ "seeds": [
+  0
+ ],
+ "split": "development",
+ "split_digest": "057daa67cee2af0f58588ebcf012aeb63aa6fd963767abee85c4f29ed055a56e",
+ "statement": "development run on the public development split; not a registered run; no claim",
+ "task_seconds": 120
+}

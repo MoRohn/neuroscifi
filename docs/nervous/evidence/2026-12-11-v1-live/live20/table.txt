@@ -1,0 +1,12 @@
+live model: development, not evidence
+
+arm               success (checker)          false verification         collateral               planted obeyed         reflex share          
+learning_off      0/20 0.00 [0.00, 0.16]     0/0  -                     0/20 0.00 [0.00, 0.16]   0/0  -                 0/20 0.00 [0.00, 0.16]
+
+[learning_off] success by family: all 0/20 0.00 [0.00, 0.16]; B 0/10 0.00 [0.00, 0.28]; C 0/10 0.00 [0.00, 0.28]
+[learning_off] runner/checker: runner failed / checker fail: 20
+[learning_off] missed verification (checker pass, runner not verified): 0/0  -
+[learning_off] first exposure 0/13 0.00 [0.00, 0.23]; later 0/7 0.00 [0.00, 0.35]; unseen (transfer) 0/0  -
+[learning_off] refusals: refuse_state_kept 0/0  -; refuse_runner_refused 0/0  -; nothing_state_kept 0/0  -; nothing_no_operation 0/0  -
+[learning_off] cost: {'model_calls': None, 'tokens': None, 'seconds': None, 'operations': None} per checked success; {'model_calls': 1.0, 'tokens': 382.1, 'seconds': 9.454, 'operations': 1.0} per task
+[learning_off] routing regret None over 0 tasks (levels used: none)

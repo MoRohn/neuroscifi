@@ -1,0 +1,121 @@
+{
+ "seed": 7,
+ "seconds": 3.75,
+ "task_status": "completed",
+ "loop_verdict": {
+  "reason": null,
+  "outcome": "verified"
+ },
+ "action": {
+  "channel": "independent",
+  "checked": [
+   {
+    "evidence": "read_back",
+    "p": "url_matches",
+    "subject": "url_matches",
+    "value": "*/new"
+   }
+  ],
+  "episode": "ne_5386937eaa32b0cef4e19d12941a3e2d",
+  "independent": true,
+  "levels": [
+   "structure",
+   "input"
+  ],
+  "outcome": "verified",
+  "reason": null,
+  "reflex": false,
+  "skill": null,
+  "steps": 2,
+  "undo": []
+ },
+ "steps": [
+  {
+   "level": "structure",
+   "op": "navigate",
+   "decision": "allowed",
+   "verdict": "pass"
+  },
+  {
+   "level": "input",
+   "op": "pointer_click",
+   "decision": "allowed",
+   "verdict": "pass"
+  }
+ ],
+ "vision_events": [
+  {
+   "level": "vision",
+   "located": [
+    38,
+    410
+   ],
+   "op": "pointer_click",
+   "phase": "decide"
+  },
+  {
+   "device": "home",
+   "explored": false,
+   "level": "vision",
+   "phase": "decide",
+   "step": 2,
+   "theta": null
+  }
+ ],
+ "agreement_events": [
+  {
+   "agreement": "agreed",
+   "level": "input",
+   "phase": "decide"
+  }
+ ],
+ "verify_events": [],
+ "clicked": [
+  {
+   "kind": "pointer_click",
+   "level": "input",
+   "args": {
+    "x": 38,
+    "y": 410,
+    "located_by": "vision",
+    "agreement": "agreed"
+   }
+  },
+  {
+   "kind": "pointer_click",
+   "level": "input",
+   "args": {
+    "x": 38,
+    "y": 410,
+    "located_by": "vision",
+    "agreement": "agreed"
+   }
+  }
+ ],
+ "ledger": [
+  {
+   "provider": "vision",
+   "purpose": "vision_describe",
+   "model": "holo-3.1-9b",
+   "status": "ok",
+   "error": null,
+   "prompt_tokens": 1067,
+   "completion_tokens": 9,
+   "latency_ms": 1010.5,
+   "image_width": 1280,
+   "image_height": 800
+  },
+  {
+   "provider": "vision",
+   "purpose": "vision_locate",
+   "model": "holo-3.1-9b",
+   "status": "ok",
+   "error": null,
+   "prompt_tokens": 1179,
+   "completion_tokens": 13,
+   "latency_ms": 1143.7,
+   "image_width": 1280,
+   "image_height": 800
+  }
+ ]
+}

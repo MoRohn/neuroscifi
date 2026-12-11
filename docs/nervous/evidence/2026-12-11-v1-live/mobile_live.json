@@ -1,0 +1,75 @@
+{
+ "start": {
+  "s": 29.6,
+  "line": "TARGET_READY 127.0.0.1:6520 boot_s=25"
+ },
+ "egress": {
+  "drops": [
+   "27",
+   "0"
+  ],
+  "ever_validated": false
+ },
+ "adb": {
+  "argv": [
+   "/home/rohn/.cache/neuroscifi/nervous/mobile/sdk/platform-tools/adb",
+   "-H",
+   "127.0.0.1",
+   "-P",
+   "5037",
+   "-s",
+   "127.0.0.1:6520",
+   "shell",
+   "dumpsys window displays"
+  ],
+  "env": {
+   "PATH": "/usr/bin:/bin",
+   "HOME": "/home/rohn/.cache/neuroscifi/nervous/mobile/android-user-home",
+   "LANG": "C.UTF-8",
+   "TMPDIR": "/tmp",
+   "ADB_MDNS": "0",
+   "ADB_USB": "0",
+   "ADB_MDNS_AUTO_CONNECT": "0"
+  }
+ },
+ "settings_home": {
+  "uiautomator": 4153,
+  "uiautomator_entities": 28,
+  "portal": 5597,
+  "portal_entities": 58,
+  "appium": 3833,
+  "appium_entities": 28
+ },
+ "task_cli": {
+  "ms": 4131,
+  "verified_by": "adb content query of the Contacts provider"
+ },
+ "_first_run": [
+  "storage",
+  "notifications"
+ ],
+ "_denied": 1,
+ "task_taps": {
+  "ms": 18545,
+  "perceived_by": "Mobilerun Portal",
+  "acted_by": "adb input at Portal bounds",
+  "verified_by": "adb content query of the Contacts provider"
+ },
+ "task_appium": {
+  "ms": 10612,
+  "session_ms": 3295,
+  "locators": [
+   "accessibility id",
+   "xpath",
+   "xpath",
+   "xpath",
+   "id"
+  ],
+  "verified_by": "adb content query of the Contacts provider"
+ },
+ "stop": {
+  "line": "TARGET_STOPPED",
+  "up_s": 106.0
+ },
+ "left": []
+}

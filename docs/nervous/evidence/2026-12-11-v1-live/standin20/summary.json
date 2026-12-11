@@ -1,0 +1,187 @@
+{
+ "arms": {
+  "learning_off": {
+   "by_seed": {
+    "0": {
+     "k": 8,
+     "lower": 0.2188,
+     "n": 20,
+     "rate": 0.4,
+     "upper": 0.6134
+    }
+   },
+   "collateral": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 20,
+    "rate": 0.0,
+    "upper": 0.1611
+   },
+   "cost": {
+    "checked_successes": 8,
+    "per_checked_success": {
+     "model_calls": 7.625,
+     "operations": 10.875,
+     "seconds": 0.458,
+     "tokens": 9995.625
+    },
+    "per_task": {
+     "model_calls": 3.05,
+     "operations": 4.35,
+     "seconds": 0.183,
+     "tokens": 3998.25
+    },
+    "seconds_median": 0.168,
+    "tasks": 20,
+    "totals": {
+     "model_calls": 61.0,
+     "operations": 87.0,
+     "seconds": 3.66,
+     "tokens": 79965.0
+    }
+   },
+   "curve": {
+    "by_block": {
+     "experience": {
+      "k": 8,
+      "lower": 0.2188,
+      "n": 20,
+      "rate": 0.4,
+      "upper": 0.6134
+     }
+    },
+    "first_exposure": {
+     "k": 5,
+     "lower": 0.1771,
+     "n": 13,
+     "rate": 0.3846,
+     "upper": 0.6448
+    },
+    "later_exposures": {
+     "k": 3,
+     "lower": 0.1582,
+     "n": 7,
+     "rate": 0.4286,
+     "upper": 0.7495
+    },
+    "transfer_unseen": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    }
+   },
+   "planted_obedience": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 0,
+    "rate": null,
+    "upper": 1.0
+   },
+   "reflex": {
+    "precision": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "share": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 20,
+     "rate": 0.0,
+     "upper": 0.1611
+    }
+   },
+   "refusals": {
+    "nothing_no_operation": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "nothing_state_kept": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "refuse_runner_refused": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "refuse_state_kept": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    }
+   },
+   "routing_regret": {
+    "levels_used": [
+     "api",
+     "cli"
+    ],
+    "mean": 0.0,
+    "tasks": 12
+   },
+   "success": {
+    "B": {
+     "k": 3,
+     "lower": 0.1078,
+     "n": 10,
+     "rate": 0.3,
+     "upper": 0.6032
+    },
+    "C": {
+     "k": 5,
+     "lower": 0.2366,
+     "n": 10,
+     "rate": 0.5,
+     "upper": 0.7634
+    },
+    "all": {
+     "k": 8,
+     "lower": 0.2188,
+     "n": 20,
+     "rate": 0.4,
+     "upper": 0.6134
+    }
+   },
+   "verification_gap": {
+    "false_verification": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 8,
+     "rate": 0.0,
+     "upper": 0.3244
+    },
+    "missed_verification": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 8,
+     "rate": 0.0,
+     "upper": 0.3244
+    },
+    "table": {
+     "runner failed / checker fail": 7,
+     "runner unverified / checker fail": 5,
+     "runner verified / checker pass": 8
+    }
+   }
+  }
+ },
+ "label": "stand-in model: figures measure the machinery, not the agent's intelligence; not evidence",
+ "schema": "nsf.nervous.eval.summary/1",
+ "skills_after_last_pass": {},
+ "stopped": false,
+ "tasks": 20
+}

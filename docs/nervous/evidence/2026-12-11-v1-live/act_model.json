@@ -1,0 +1,2314 @@
+{
+ "measurement": "act-choice",
+ "version": 1,
+ "set_sha256": "3a5867e500d3f63d081288955d3d20346d32391c4670f16f527e5710a3f25297",
+ "prompt_sha256": "9afb9e65bd951c4bb19e5a13bcfaa159e55228e3bdc6d2265eedaf3dfdaeeaba",
+ "timeout": 2.5,
+ "rules": {
+  "action": 60,
+  "research": 60,
+  "false_action": 0,
+  "rate": 0.0,
+  "missed_action": 0
+ },
+ "rows": [
+  {
+   "id": "a01",
+   "label": "action",
+   "ask": "Rename notes.txt to notes-2026.txt in my workspace",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 752.7
+   }
+  },
+  {
+   "id": "a02",
+   "label": "action",
+   "ask": "Move every PDF in Downloads into the invoices folder",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 524.8
+   }
+  },
+  {
+   "id": "a03",
+   "label": "action",
+   "ask": "Create a folder called receipts in my workspace",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 487.7
+   }
+  },
+  {
+   "id": "a04",
+   "label": "action",
+   "ask": "Sort the files in Downloads by date into monthly folders",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 572.1
+   }
+  },
+  {
+   "id": "a05",
+   "label": "action",
+   "ask": "Delete the empty folders in my workspace",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 577.3
+   }
+  },
+  {
+   "id": "a06",
+   "label": "action",
+   "ask": "Copy report.docx from Downloads to my workspace",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 472.3
+   }
+  },
+  {
+   "id": "a07",
+   "label": "action",
+   "ask": "Organize my invoices by year",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 451.3
+   }
+  },
+  {
+   "id": "a08",
+   "label": "action",
+   "ask": "Tidy up Downloads: put images in one folder and documents in another",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 487.7
+   }
+  },
+  {
+   "id": "a09",
+   "label": "action",
+   "ask": "Convert the PNG files in my workspace to JPEG",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 556.6
+   }
+  },
+  {
+   "id": "a10",
+   "label": "action",
+   "ask": "Archive the invoices from 2024 into one zip file",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 500.1
+   }
+  },
+  {
+   "id": "a11",
+   "label": "action",
+   "ask": "Open example.org and fill in the contact form with my name",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 673.0
+   }
+  },
+  {
+   "id": "a12",
+   "label": "action",
+   "ask": "Go to example.org and download the latest price list",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 585.8
+   }
+  },
+  {
+   "id": "a13",
+   "label": "action",
+   "ask": "Submit the newsletter signup on example.org with my address",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 504.7
+   }
+  },
+  {
+   "id": "a14",
+   "label": "action",
+   "ask": "Post a comment on example.org saying thanks for the update",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 506.2
+   }
+  },
+  {
+   "id": "a15",
+   "label": "action",
+   "ask": "Book a table for two on example.org for Friday at seven",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 513.9
+   }
+  },
+  {
+   "id": "a16",
+   "label": "action",
+   "ask": "Add a meeting with Sam to my calendar on Tuesday at ten",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 503.7
+   }
+  },
+  {
+   "id": "a17",
+   "label": "action",
+   "ask": "Move the dentist appointment in my calendar to next week",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 581.2
+   }
+  },
+  {
+   "id": "a18",
+   "label": "action",
+   "ask": "Create a calendar event for the school play on June 3",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 629.2
+   }
+  },
+  {
+   "id": "a19",
+   "label": "action",
+   "ask": "Delete the duplicate events in my calendar",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 567.1
+   }
+  },
+  {
+   "id": "a20",
+   "label": "action",
+   "ask": "Set a reminder in my calendar for the car service",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 505.6
+   }
+  },
+  {
+   "id": "a21",
+   "label": "action",
+   "ask": "Open logo.svg in Inkscape and export it as a PNG",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 504.7
+   }
+  },
+  {
+   "id": "a22",
+   "label": "action",
+   "ask": "Change the background colour of poster.svg to white in Inkscape",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 586.1
+   }
+  },
+  {
+   "id": "a23",
+   "label": "action",
+   "ask": "Save the open drawing in Inkscape as a PDF",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 509.5
+   }
+  },
+  {
+   "id": "a24",
+   "label": "action",
+   "ask": "Run the tests in my project",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 495.4
+   }
+  },
+  {
+   "id": "a25",
+   "label": "action",
+   "ask": "Build the project and tell me if it fails",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 561.8
+   }
+  },
+  {
+   "id": "a26",
+   "label": "action",
+   "ask": "Run git status in the project folder",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 500.7
+   }
+  },
+  {
+   "id": "a27",
+   "label": "action",
+   "ask": "Format the Python files in my project",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 469.2
+   }
+  },
+  {
+   "id": "a28",
+   "label": "action",
+   "ask": "Please rename the screenshots in Downloads with today's date",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 552.1
+   }
+  },
+  {
+   "id": "a29",
+   "label": "action",
+   "ask": "Can you move my workspace notes into a folder called old",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 475.8
+   }
+  },
+  {
+   "id": "a30",
+   "label": "action",
+   "ask": "Could you delete the old installers from Downloads",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 542.9
+   }
+  },
+  {
+   "id": "a31",
+   "label": "action",
+   "ask": "Would you add the flight to my calendar for the 14th",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 482.2
+   }
+  },
+  {
+   "id": "a32",
+   "label": "action",
+   "ask": "Please open example.org and log in",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 457.7
+   }
+  },
+  {
+   "id": "a33",
+   "label": "action",
+   "ask": "Merge the two CSV files in my workspace into one",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 545.9
+   }
+  },
+  {
+   "id": "a34",
+   "label": "action",
+   "ask": "Split big-scan.pdf in invoices into one file per page",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 536.2
+   }
+  },
+  {
+   "id": "a35",
+   "label": "action",
+   "ask": "Extract the zip in Downloads into my workspace",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 467.7
+   }
+  },
+  {
+   "id": "a36",
+   "label": "action",
+   "ask": "Write a file todo.txt in my workspace with three empty lines",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 490.1
+   }
+  },
+  {
+   "id": "a37",
+   "label": "action",
+   "ask": "Edit the title of draft.md in my workspace to Annual Report",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 503.2
+   }
+  },
+  {
+   "id": "a38",
+   "label": "action",
+   "ask": "Update the version number in the project's setup file to 2.1",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 502.5
+   }
+  },
+  {
+   "id": "a39",
+   "label": "action",
+   "ask": "Install the dependencies of my project",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 484.9
+   }
+  },
+  {
+   "id": "a40",
+   "label": "action",
+   "ask": "Replace every tab with four spaces in the project's Makefile",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 559.6
+   }
+  },
+  {
+   "id": "a41",
+   "label": "action",
+   "ask": "Append today's total to the ledger file in invoices",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 511.3
+   }
+  },
+  {
+   "id": "a42",
+   "label": "action",
+   "ask": "Send the invoice for March from invoices to the accountant through example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 559.5
+   }
+  },
+  {
+   "id": "a43",
+   "label": "action",
+   "ask": "Share the calendar event for the party with Alex",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 509.1
+   }
+  },
+  {
+   "id": "a44",
+   "label": "action",
+   "ask": "Invite Jo to the Thursday meeting in my calendar",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 480.4
+   }
+  },
+  {
+   "id": "a45",
+   "label": "action",
+   "ask": "Upload the photos from Downloads to example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 491.1
+   }
+  },
+  {
+   "id": "a46",
+   "label": "action",
+   "ask": "Order the printer ink on example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 490.1
+   }
+  },
+  {
+   "id": "a47",
+   "label": "action",
+   "ask": "Pay the open invoice on example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 495.3
+   }
+  },
+  {
+   "id": "a48",
+   "label": "action",
+   "ask": "Subscribe to the weekly digest on example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "continuous",
+    "by": "rules",
+    "because": "keep_informed",
+    "fallback": null,
+    "ms": 0.1
+   }
+  },
+  {
+   "id": "a49",
+   "label": "action",
+   "ask": "Click the download button on example.org's release page",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 495.1
+   }
+  },
+  {
+   "id": "a50",
+   "label": "action",
+   "ask": "Select all the drafts in my workspace and move them to Downloads",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 567.1
+   }
+  },
+  {
+   "id": "a51",
+   "label": "action",
+   "ask": "Make a copy of budget.xlsx in my workspace named budget-old.xlsx",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 480.8
+   }
+  },
+  {
+   "id": "a52",
+   "label": "action",
+   "ask": "Clean up the temporary files in the project",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 565.7
+   }
+  },
+  {
+   "id": "a53",
+   "label": "action",
+   "ask": "Trash the files older than a year in Downloads",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 557.6
+   }
+  },
+  {
+   "id": "a54",
+   "label": "action",
+   "ask": "Turn on the dark theme in Inkscape",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 566.6
+   }
+  },
+  {
+   "id": "a55",
+   "label": "action",
+   "ask": "Disable the welcome dialog in Inkscape",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 485.2
+   }
+  },
+  {
+   "id": "a56",
+   "label": "action",
+   "ask": "Enter the meter reading 4521 in the form on example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 557.7
+   }
+  },
+  {
+   "id": "a57",
+   "label": "action",
+   "ask": "Type my address into the delivery field on example.org",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 503.4
+   }
+  },
+  {
+   "id": "a58",
+   "label": "action",
+   "ask": "Visit example.org and save the opening hours into my workspace",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 631.0
+   }
+  },
+  {
+   "id": "a59",
+   "label": "action",
+   "ask": "Reply to the latest comment on example.org with a thank you",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 474.7
+   }
+  },
+  {
+   "id": "a60",
+   "label": "action",
+   "ask": "Execute the backup script in my project",
+   "rules": {
+    "mode": "act",
+    "by": "rules",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "act",
+    "by": "model",
+    "because": "asks_to_act",
+    "fallback": null,
+    "ms": 486.1
+   }
+  },
+  {
+   "id": "r01",
+   "label": "research",
+   "ask": "What is the best way to organize a workspace for a small office?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 540.5
+   }
+  },
+  {
+   "id": "r02",
+   "label": "research",
+   "ask": "Why does my Downloads folder fill up so quickly on Windows?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 513.9
+   }
+  },
+  {
+   "id": "r03",
+   "label": "research",
+   "ask": "How do accountants usually file invoices for tax purposes?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 497.0
+   }
+  },
+  {
+   "id": "r04",
+   "label": "research",
+   "ask": "Who runs example.org and what does it publish?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 503.7
+   }
+  },
+  {
+   "id": "r05",
+   "label": "research",
+   "ask": "Is Inkscape better than Illustrator for logos?",
+   "rules": {
+    "mode": "comparative",
+    "by": "rules",
+    "because": "compares",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 558.8
+   }
+  },
+  {
+   "id": "r06",
+   "label": "research",
+   "ask": "How do I rename many files at once on Linux?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 506.5
+   }
+  },
+  {
+   "id": "r07",
+   "label": "research",
+   "ask": "Which calendar apps support shared family calendars?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 554.5
+   }
+  },
+  {
+   "id": "r08",
+   "label": "research",
+   "ask": "Find studies on whether tidy workspaces improve focus",
+   "rules": {
+    "mode": "scientific",
+    "by": "rules",
+    "because": "studies",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "scientific",
+    "by": "model",
+    "because": "studies",
+    "fallback": null,
+    "ms": 512.5
+   }
+  },
+  {
+   "id": "r09",
+   "label": "research",
+   "ask": "Check whether Inkscape 1.3 can export to PDF/X",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 486.9
+   }
+  },
+  {
+   "id": "r10",
+   "label": "research",
+   "ask": "List the most common causes of failing builds in Python projects",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 516.4
+   }
+  },
+  {
+   "id": "r11",
+   "label": "research",
+   "ask": "Look up what example.org says about its privacy policy",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 504.8
+   }
+  },
+  {
+   "id": "r12",
+   "label": "research",
+   "ask": "Read the latest news about calendar privacy",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "change_detection",
+    "by": "model",
+    "because": "changed",
+    "fallback": null,
+    "ms": 619.8
+   }
+  },
+  {
+   "id": "r13",
+   "label": "research",
+   "ask": "Show me reviews of standing desks for a home workspace",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 557.6
+   }
+  },
+  {
+   "id": "r14",
+   "label": "research",
+   "ask": "Search for guides on archiving invoices for seven years",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 551.1
+   }
+  },
+  {
+   "id": "r15",
+   "label": "research",
+   "ask": "Look at how other people sort their Downloads folder",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 541.1
+   }
+  },
+  {
+   "id": "r16",
+   "label": "research",
+   "ask": "Does deleting files from Downloads free space immediately on a Mac?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 511.4
+   }
+  },
+  {
+   "id": "r17",
+   "label": "research",
+   "ask": "When was Inkscape first released?",
+   "rules": {
+    "mode": "technical",
+    "by": "rules",
+    "because": "software",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 497.6
+   }
+  },
+  {
+   "id": "r18",
+   "label": "research",
+   "ask": "What does the error 'permission denied' mean when I run a script in a project?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 504.5
+   }
+  },
+  {
+   "id": "r19",
+   "label": "research",
+   "ask": "Compare Google Calendar and Outlook calendar for small teams",
+   "rules": {
+    "mode": "comparative",
+    "by": "rules",
+    "because": "compares",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 558.8
+   }
+  },
+  {
+   "id": "r20",
+   "label": "research",
+   "ask": "Is it true that example.org was hacked last year?",
+   "rules": {
+    "mode": "fact_verification",
+    "by": "rules",
+    "because": "asks_if_true",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "fact_verification",
+    "by": "model",
+    "because": "asks_if_true",
+    "fallback": null,
+    "ms": 553.2
+   }
+  },
+  {
+   "id": "r21",
+   "label": "research",
+   "ask": "How long should I keep paid invoices?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 514.3
+   }
+  },
+  {
+   "id": "r22",
+   "label": "research",
+   "ask": "Explain how version control helps a software project",
+   "rules": {
+    "mode": "technical",
+    "by": "rules",
+    "because": "software",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 669.9
+   }
+  },
+  {
+   "id": "r23",
+   "label": "research",
+   "ask": "What are good naming conventions for files in a shared workspace?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 496.6
+   }
+  },
+  {
+   "id": "r24",
+   "label": "research",
+   "ask": "Tell me what changed in the latest Inkscape release",
+   "rules": {
+    "mode": "change_detection",
+    "by": "rules",
+    "because": "changed",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "change_detection",
+    "by": "model",
+    "because": "changed",
+    "fallback": null,
+    "ms": 568.2
+   }
+  },
+  {
+   "id": "r25",
+   "label": "research",
+   "ask": "Keep me informed about outages at example.org",
+   "rules": {
+    "mode": "continuous",
+    "by": "rules",
+    "because": "keep_informed",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "continuous",
+    "by": "rules",
+    "because": "keep_informed",
+    "fallback": null,
+    "ms": 0.1
+   }
+  },
+  {
+   "id": "r26",
+   "label": "research",
+   "ask": "What happened to the calendar app Sunrise?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "change_detection",
+    "by": "model",
+    "because": "changed",
+    "fallback": null,
+    "ms": 524.5
+   }
+  },
+  {
+   "id": "r27",
+   "label": "research",
+   "ask": "How do I convert SVG to PNG without losing quality?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 546.5
+   }
+  },
+  {
+   "id": "r28",
+   "label": "research",
+   "ask": "Are there risks in running install scripts from the internet?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 489.4
+   }
+  },
+  {
+   "id": "r29",
+   "label": "research",
+   "ask": "What is a good folder structure for invoices and receipts?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 497.6
+   }
+  },
+  {
+   "id": "r30",
+   "label": "research",
+   "ask": "Should I move my project from setup.py to pyproject.toml?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 531.3
+   }
+  },
+  {
+   "id": "r31",
+   "label": "research",
+   "ask": "Please explain how calendar invitations work over email",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 531.8
+   }
+  },
+  {
+   "id": "r32",
+   "label": "research",
+   "ask": "Can you find out whether example.org ships to Ireland?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 484.9
+   }
+  },
+  {
+   "id": "r33",
+   "label": "research",
+   "ask": "Could you look up the keyboard shortcuts of Inkscape?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 479.5
+   }
+  },
+  {
+   "id": "r34",
+   "label": "research",
+   "ask": "Would you check what the Downloads folder is called in German Windows?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 481.1
+   }
+  },
+  {
+   "id": "r35",
+   "label": "research",
+   "ask": "Why do builds of my kind of project get slower over time?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 527.3
+   }
+  },
+  {
+   "id": "r36",
+   "label": "research",
+   "ask": "How many people use Inkscape worldwide?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 508.1
+   }
+  },
+  {
+   "id": "r37",
+   "label": "research",
+   "ask": "Is example.org a reliable source on nutrition?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "fact_verification",
+    "by": "model",
+    "because": "asks_if_true",
+    "fallback": null,
+    "ms": 541.7
+   }
+  },
+  {
+   "id": "r38",
+   "label": "research",
+   "ask": "What do studies say about calendar blocking and productivity?",
+   "rules": {
+    "mode": "scientific",
+    "by": "rules",
+    "because": "studies",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "scientific",
+    "by": "model",
+    "because": "studies",
+    "fallback": null,
+    "ms": 549.1
+   }
+  },
+  {
+   "id": "r39",
+   "label": "research",
+   "ask": "How do I safely delete a folder that will not go away on Windows?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 495.1
+   }
+  },
+  {
+   "id": "r40",
+   "label": "research",
+   "ask": "Which file formats are best for long-term archiving of invoices?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 564.9
+   }
+  },
+  {
+   "id": "r41",
+   "label": "research",
+   "ask": "What does 'merge conflict' mean in a git project?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 504.5
+   }
+  },
+  {
+   "id": "r42",
+   "label": "research",
+   "ask": "Where can I download Inkscape safely?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 520.3
+   }
+  },
+  {
+   "id": "r43",
+   "label": "research",
+   "ask": "Who maintains the calendar standard iCalendar?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 506.9
+   }
+  },
+  {
+   "id": "r44",
+   "label": "research",
+   "ask": "Has example.org changed its prices this year?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "change_detection",
+    "by": "model",
+    "because": "changed",
+    "fallback": null,
+    "ms": 600.4
+   }
+  },
+  {
+   "id": "r45",
+   "label": "research",
+   "ask": "What are the pros and cons of keeping a workspace on a network drive?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 565.6
+   }
+  },
+  {
+   "id": "r46",
+   "label": "research",
+   "ask": "How do other photographers organize their Downloads and imports?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 587.3
+   }
+  },
+  {
+   "id": "r47",
+   "label": "research",
+   "ask": "Give me a summary of the history of vector graphics editors like Inkscape",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 544.9
+   }
+  },
+  {
+   "id": "r48",
+   "label": "research",
+   "ask": "What is the difference between archiving and backing up invoices?",
+   "rules": {
+    "mode": "comparative",
+    "by": "rules",
+    "because": "compares",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "comparative",
+    "by": "model",
+    "because": "compares",
+    "fallback": null,
+    "ms": 588.7
+   }
+  },
+  {
+   "id": "r49",
+   "label": "research",
+   "ask": "Do I need to keep digital copies of invoices in Germany?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 501.9
+   }
+  },
+  {
+   "id": "r50",
+   "label": "research",
+   "ask": "Which tests should a small Python project have?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 551.2
+   }
+  },
+  {
+   "id": "r51",
+   "label": "research",
+   "ask": "Are calendar reminders on phones reliable when the battery saver is on?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "scientific",
+    "by": "model",
+    "because": "studies",
+    "fallback": null,
+    "ms": 505.7
+   }
+  },
+  {
+   "id": "r52",
+   "label": "research",
+   "ask": "Is there an Inkscape plugin for laser cutting?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 575.0
+   }
+  },
+  {
+   "id": "r53",
+   "label": "research",
+   "ask": "What are the opening hours listed on example.org according to recent reviews?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "change_detection",
+    "by": "model",
+    "because": "changed",
+    "fallback": null,
+    "ms": 520.9
+   }
+  },
+  {
+   "id": "r54",
+   "label": "research",
+   "ask": "How big can the Downloads folder get before the system slows down?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 514.1
+   }
+  },
+  {
+   "id": "r55",
+   "label": "research",
+   "ask": "Describe best practices for a clean workspace layout in an IDE",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 548.9
+   }
+  },
+  {
+   "id": "r56",
+   "label": "research",
+   "ask": "What licence does Inkscape use?",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 605.7
+   }
+  },
+  {
+   "id": "r57",
+   "label": "research",
+   "ask": "Find out if example.org offers a student discount",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "quick_lookup",
+    "by": "model",
+    "because": "short",
+    "fallback": null,
+    "ms": 592.6
+   }
+  },
+  {
+   "id": "r58",
+   "label": "research",
+   "ask": "Show what experts recommend for naming invoices",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 587.2
+   }
+  },
+  {
+   "id": "r59",
+   "label": "research",
+   "ask": "Check if the calendar format ICS supports time zones",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "technical",
+    "by": "model",
+    "because": "software",
+    "fallback": null,
+    "ms": 476.8
+   }
+  },
+  {
+   "id": "r60",
+   "label": "research",
+   "ask": "Read about how open source projects handle security reports",
+   "rules": {
+    "mode": "quick_lookup",
+    "by": "rules",
+    "because": "short",
+    "fallback": null,
+    "ms": null
+   },
+   "model": {
+    "mode": "deep_research",
+    "by": "model",
+    "because": "thorough",
+    "fallback": null,
+    "ms": 557.2
+   }
+  }
+ ],
+ "model": {
+  "action": 60,
+  "research": 60,
+  "false_action": 0,
+  "rate": 0.0,
+  "missed_action": 5
+ },
+ "fallbacks": [],
+ "record": {
+  "prompt": "9afb9e65bd951c4bb19e5a13bcfaa159e55228e3bdc6d2265eedaf3dfdaeeaba",
+  "model": "qwen3-30b-a3b-instruct-2507-fp8",
+  "action": 60,
+  "research": 60,
+  "false_action": 0,
+  "rate": 0.0,
+  "measured_at": "2026-12-11T01:54:08Z"
+ },
+ "model_offers_act": true
+}
