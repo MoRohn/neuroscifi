@@ -1,7 +1,7 @@
 """The guided setup page (site/get/) in a real browser: a fresh build served under /neuroscifi/ as GitHub Pages serves
 it, with a stand-in installer (tests/data/site/install.sh) so its sha256 is printed. The journey Discover ->
 Personalize -> Prepare -> Install -> Initialize -> Awaken by mouse and by keyboard; the command built from the choices
-(the installer's interface contract); the Mac path without a command; state kept across a reload; back and forward;
+(the installer's interface contract); the Mac Studio beta and the Windows path without a command; state kept across a reload; back and forward;
 Copy; reduced motion; phone and desktop layouts; axe on every stage. tests/test_site.py checks the build itself."""
 import functools
 import http.server
@@ -204,6 +204,7 @@ SUMMARIES = {
     ("linux", None): "Core install, as recommended here: the installer says why",
     ("linux-nvidia", "standard"): "Standard install, as you chose: not run or measured on this kind of machine",
     ("dgx-spark", "core"): "Core install, as you chose",
+    ("mac", None): "Core install, as recommended here: the installer says why",
 }
 
 
@@ -354,31 +355,57 @@ def test_get_pointer_moves_do_not_measure_the_figure_each_time(new_page, site):
     assert page.problems == []
 
 
-def test_get_mac_path_gives_no_command(new_page, site):
+def test_get_mac_studio_is_the_core_install_as_a_beta_with_the_disclaimer_once(new_page, site):
     page = opened(new_page, site, hash_="#personalize")
     choose_machine(page, "mac")
+    expect(page.locator("label[for='m-mac']")).to_contain_text("Mac Studio")
+    expect(page.locator("label[for='m-mac'] .badge.beta")).to_have_text("Beta")
+    expect(page.locator("label[for='m-mac']")).to_contain_text("Beta only on Mac Studio (Apple silicon)")
+    expect(page.locator("#notyet")).to_be_hidden()
+    expect(page.locator("#install-set")).to_be_visible()
+    expect(page.locator("#i-standard")).to_be_disabled()            # the services need Docker and an NVIDIA GPU
+    expect(page.locator("#i-core")).to_be_checked()
+    expect(page.locator("#rec-core")).to_be_visible()
+    expect(page.locator("label[for='i-core'] .mac-only")).to_be_visible()
+    expect(page.locator("label[for='i-core'] .not-mac")).to_be_hidden()
+    expect(page.locator("#personalize-next")).to_be_visible()
+    page.locator("#personalize-next").click()
+    at(page, "prepare")
+    for gone in ("Docker that your account may use", "NVIDIA Container Toolkit", "An NVIDIA GPU, and Docker"):
+        expect(page.locator("#prepare").get_by_text(gone)).to_be_hidden()
+    expect(page.locator("#prepare").get_by_text("Ollama or LM Studio, already running with a model")).to_be_visible()
+    disclaimer = "Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee."
+    expect(page.locator("#prepare .beta-note")).to_be_visible()
+    assert page.locator(".beta-note").count() == 1 and disclaimer in page.locator(".beta-note").inner_text().replace("\xa0", " ")
+    assert page.evaluate("t => document.body.innerText.split(t).length - 1", "no guarantee") == 1
+    page.evaluate("location.hash = 'install'")
+    at(page, "install")
+    assert command(page) == f"curl -fsSL {site}install.sh | sh"     # the installer recommends the core install there
+    expect(page.locator("#install .summary")).to_contain_text("For a Mac Studio (beta) · Core install, as recommended")
+    page.evaluate("location.hash = 'initialize'")
+    at(page, "initialize")
+    page.locator("#initialize details.fixes summary").click()
+    expect(page.locator("#initialize").get_by_text("Docker is not installed on this computer")).to_be_hidden()
+    expect(page.locator("#initialize").get_by_text("no local model server answers on this Mac")).to_be_visible()
+    page.evaluate("location.hash = 'personalize'")
+    at(page, "personalize")
+    choose_machine(page, "windows")                           # Windows stays "Not yet", without a command
     expect(page.locator("#notyet")).to_be_visible()
-    expect(page.locator("#notyet")).to_contain_text("The Apple Mac Studio is being built")
+    expect(page.locator("#notyet-h")).to_have_text("Not on Windows yet.")
     expect(page.locator("#install-set")).to_be_hidden()
     expect(page.locator("#personalize-next")).to_be_hidden()
     assert page.locator(".rail li[data-i='2'] a").get_attribute("href") is None    # nothing ahead to visit
-    page.evaluate("location.hash = 'install'")                # even by address: no command for a Mac
+    page.evaluate("location.hash = 'install'")
     at(page, "install")
     expect(page.locator("#cmd-install")).to_be_hidden()
-    expect(page.locator("#install .unsupported-note")).to_contain_text("No command for a Mac yet")
-    for later in ("initialize", "awaken"):                    # nor the commands of the later stages
+    expect(page.locator("#install .unsupported-note")).to_contain_text("No command for Windows yet")
+    for later in ("initialize", "awaken"):
         page.evaluate("n => location.hash = n", later)
         at(page, later)
         expect(page.locator(f"#{later} .unsupported-note")).to_be_visible()
         expect(page.locator(f"#{later} .supported-only")).to_be_hidden()
-        for link in page.locator(f"#{later} [data-next]").all():   # no way on to a stage with nothing to do
+        for link in page.locator(f"#{later} [data-next]").all():
             expect(link).to_be_hidden()
-    expect(page.locator("#cmd-nsfcheck")).to_be_hidden()
-    expect(page.locator("#cmd-start")).to_be_hidden()
-    page.evaluate("location.hash = 'personalize'")
-    at(page, "personalize")
-    choose_machine(page, "windows")
-    expect(page.locator("#notyet-h")).to_have_text("Not on Windows yet.")
     assert page.problems == []
 
 
@@ -390,8 +417,9 @@ def test_get_guess_says_it_is_a_guess(new_page, site):
     page.wait_for_function("() => document.documentElement.dataset.ready === 'true'")
     expect(page.locator("#guess")).to_contain_text("This looks like a Mac.")
     expect(page.locator("#guess")).to_contain_text("A guess from this browser")
-    expect(page.locator("#m-mac")).to_be_checked()
-    expect(page.locator("#notyet")).to_be_visible()
+    expect(page.locator("#m-mac")).to_be_checked()                # the Mac Studio card, the beta
+    expect(page.locator("#notyet")).to_be_hidden()
+    assert command(page) == f"curl -fsSL {site}install.sh | sh"
     assert page.problems == []
 
 

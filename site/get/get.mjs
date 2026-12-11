@@ -21,12 +21,13 @@ const PARTS = Object.freeze(['voice', 'autonomy', 'files']);
 
 // What each machine can take (docs/guide/REQUIREMENTS.md; the installer's recommendation rules in the onboarding spec):
 // the standard install is recommended only on the DGX Spark, the one machine it is run and measured on. On another
-// Linux computer with an NVIDIA GPU it can still be tried (install.sh --standard).
+// Linux computer with an NVIDIA GPU it can still be tried (install.sh --standard). A Mac with Apple silicon takes the
+// core install, beta ("Beta only on Mac Studio"): the installer recommends it there, so its command has no flag.
 export const MACHINES = Object.freeze({
   'dgx-spark': { label: 'an NVIDIA DGX Spark', short: 'NVIDIA DGX Spark', supported: true, standard: true, recommend: 'standard' },
   'linux-nvidia': { label: 'a Linux computer with an NVIDIA GPU', short: 'Linux with an NVIDIA GPU', supported: true, standard: true, recommend: 'core' },
   linux: { label: 'a Linux computer', short: 'Linux', supported: true, standard: false, recommend: 'core' },
-  mac: { label: 'a Mac', short: 'Mac', supported: false },
+  mac: { label: 'a Mac Studio', short: 'Mac Studio', supported: true, standard: false, recommend: 'core', beta: true },
   windows: { label: 'Windows', short: 'Windows', supported: false },
 });
 
@@ -145,7 +146,7 @@ export async function guessMachine(nav = navigator) {
   } catch { /* the browser declined: the platform string is enough */ }
   const p = `${platform} ${nav.platform || ''}`.toLowerCase(), ua = String(nav.userAgent || '').toLowerCase();
   if (/android|iphone|ipad|ios/.test(`${p} ${ua}`) || (/mac/.test(p) && nav.maxTouchPoints > 1)) return 'phone';
-  if (/mac/.test(p)) return 'mac';
+  if (/mac/.test(p)) return 'mac';   // the Mac Studio card (beta); the installer tells an Intel Mac it cannot install
   if (/win/.test(p)) return 'windows';
   if (/cros/.test(`${p} ${ua}`)) return null;
   if (/linux|x11/.test(`${p} ${ua}`)) {
@@ -265,9 +266,6 @@ function render() {
   const notyet = $('#notyet');
   notyet.hidden = !(m && !m.supported);
   if (m && !m.supported) {
-    $('#notyet-h').textContent = state.machine === 'mac' ? 'Not on a Mac yet.' : 'Not on Windows yet.';
-    $('#notyet-mac').hidden = state.machine !== 'mac';
-    $('#notyet-windows').hidden = state.machine !== 'windows';
   }
   for (const c of $$('input[name="without"]')) c.checked = state.without.includes(c.value);
   const voice = $('input[name="without"][value="voice"]');
@@ -293,7 +291,7 @@ function render() {
   }
   for (const el of $$('[data-bind="machine-label"]')) el.textContent = m ? m.label : 'this computer';
   for (const el of $$('[data-bind="install-word"]')) el.textContent = install;
-  const parts = [m ? `For ${m.label}` : 'For your machine', installWords(m)];
+  const parts = [m ? `For ${m.label}${m.beta ? ' (beta)' : ''}` : 'For your machine', installWords(m)];
   const left = state.without.filter((p) => !(p === 'voice' && install === 'core'))
     .map((p) => ({ voice: 'voice', autonomy: 'research on its own', files: 'files' }[p]));
   if (left.length) parts.push(`without ${left.join(', ')}`);
