@@ -28,6 +28,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(tls, "lan_addresses", lambda: [LAN])
     monkeypatch.setattr(socket, "gethostname", lambda: "spark")
     monkeypatch.setattr(check_cli, "port_users", lambda port: set())
+    monkeypatch.setattr(check_cli, "answers_as_neuroscifi", lambda host, port, tls=False: False)
     return tmp_path
 
 
@@ -55,18 +56,20 @@ class Model(BaseHTTPRequestHandler):
     def do_GET(self):
         self._send({"object": "list", "data": [{"id": "tiny-model", "object": "model", "owned_by": "test"}]})
 
+    answer = "Hello, owner. I am ready."
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         Model.asked.append(body)
         self._send({"id": "c1", "object": "chat.completion", "model": "tiny-model",
                     "choices": [{"index": 0, "finish_reason": "stop",
-                                 "message": {"role": "assistant", "content": "Hello, owner. I am ready."}}],
+                                 "message": {"role": "assistant", "content": Model.answer}}],
                     "usage": {"prompt_tokens": 20, "completion_tokens": 7, "total_tokens": 27}})
 
 
 @pytest.fixture
 def model():
-    Model.asked = []
+    Model.asked, Model.answer = [], "Hello, owner. I am ready."
     server = ThreadingHTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server, f"http://127.0.0.1:{server.server_address[1]}/v1"
@@ -162,7 +165,14 @@ def test_a_port_held_by_another_account_needs_attention(capsys, home, monkeypatc
     import os
     monkeypatch.setattr(check_cli, "port_users", lambda port: {os.getuid()})
     code, report = check(capsys, json_out=True)
-    assert code == 0 and "already in use under your account" in report["checks"][2]["detail"]
+    console = next(c for c in report["checks"] if c["check"] == "console")
+    assert code == 3 and console["status"] == "needs attention"
+    assert console["detail"] == "port 8766, which the owner console listens on, is in use by a program of yours " \
+                                "(NeuroSciFi?)"
+    monkeypatch.setattr(check_cli, "answers_as_neuroscifi", lambda host, port, tls=False: True)
+    code, report = check(capsys, json_out=True)
+    console = next(c for c in report["checks"] if c["check"] == "console")
+    assert code == 0 and "NeuroSciFi already answers on port 8766" in console["detail"]
 
 
 def test_pocket_set_up_for_an_address_this_machine_no_longer_has(capsys, home):
@@ -186,9 +196,64 @@ def test_db_without_a_setup_record_checks_that_individual(capsys, home):
     assert cli.main(["init", "--db", str(db)]) == 0
     capsys.readouterr()
     code, report = check(capsys, "--db", str(db), json_out=True)
-    assert code == 3 and report["db"] == str(db)
-    got = statuses(report)
-    assert got["setup"] == "needs attention" and got["individual"] == "ready" and got["pocket"] == "needs attention"
+    assert code == 2 and report["db"] == str(db) and report["status"] == "not ready"
+    assert statuses(report) == {"setup": "needs attention", "individual": "ready"}
+    code, text = check(capsys, "--db", str(db))
+    assert code == 2 and "left out as you chose" not in text and "Run: nsf setup" in text
+
+
+def test_a_setup_record_others_may_write_is_refused_with_the_chmod_fix(capsys, home):
+    setup(capsys, home)
+    path = setup_cli.setup_record_path()
+    path.chmod(0o666)
+    code, report = check(capsys, json_out=True)
+    line = report["checks"][0]
+    assert code == 2 and line["status"] == "needs attention" and line["fix"] == "chmod 600 ~/config/neuroscifi/setup.json"
+
+
+def test_control_characters_from_the_model_are_not_printed(capsys, home, model):
+    server, url = model
+    setup(capsys, home, model_url=url)
+    Model.answer = "\x1b[31mHi\u202e there\x07, owner \U0001f31f"
+    code, text = check(capsys)
+    assert code == 0, text
+    assert "Your Neuro agent: [31mHi there, owner \U0001f31f" in text
+    assert not any(ch in text for ch in "\x1b\u202e\x07")
+
+
+def test_looking_at_the_model_leaves_no_wake_request(capsys, home, model, monkeypatch):
+    server, url = model
+    setup(capsys, home, model_url=url)
+    from neuroscifi.inference.gateway import Gateway
+    seen, health = [], Gateway.health
+    monkeypatch.setattr(Gateway, "health", lambda self, **kw: seen.append(self.wake) or health(self, **kw))
+    assert check(capsys)[0] == 0 and seen == [False]
+
+
+def test_only_a_program_that_answers_as_neuroscifi_counts_as_neuroscifi(model):
+    from http.server import BaseHTTPRequestHandler as Base
+
+    class Console(Base):
+        def version_string(self):
+            return "nsf-console"
+
+        def log_message(self, *args):
+            pass
+
+        def do_HEAD(self):
+            self.send_response(403)
+            self.end_headers()
+
+    console = ThreadingHTTPServer(("127.0.0.1", 0), Console)
+    threading.Thread(target=console.serve_forever, daemon=True).start()
+    try:
+        assert check_cli.answers_as_neuroscifi("127.0.0.1", console.server_address[1]) is True
+    finally:
+        console.shutdown()
+        console.server_close()
+    server, url = model
+    assert check_cli.answers_as_neuroscifi("127.0.0.1", server.server_address[1]) is False
+    assert check_cli.answers_as_neuroscifi("127.0.0.1", int(closed_url().split(":")[2].split("/")[0])) is False
 
 
 def test_a_standard_install_whose_services_cannot_run_says_why(capsys, home, monkeypatch):

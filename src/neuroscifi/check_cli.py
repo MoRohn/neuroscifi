@@ -5,7 +5,8 @@ Reads what `nsf setup` recorded (~/.config/neuroscifi/setup.json) and looks at e
 
   setup         the setup record: which install (standard or core) and the parts left out
   individual    the individual opens and is kept safe (the checks of `nsf doctor --db`, read only)
-  console       the owner console can start: its parts load and its port is free (or already NeuroSciFi's)
+  console       the owner console can start: its parts load and its port is free (or NeuroSciFi's console already
+                answers on it)
   pocket        Pocket can start: its parts load, its certificate is present, unexpired and valid for the address
                 it listens on, that address is still this machine's, and its ports are free
   search, model, memory, voice
@@ -15,8 +16,9 @@ Reads what `nsf setup` recorded (~/.config/neuroscifi/setup.json) and looks at e
                 until a model is configured
 
 It never starts, stops or downloads anything, and writes nothing but the token ledger's row of that one question
-(--no-ask leaves the question out). Without --db the individual is the setup record's. Exit code 0: ready; 3: ready,
-but a part needs attention; 2: not ready (no setup yet, or the individual cannot be opened).
+(--no-ask leaves the question out); a port held by a program of yours is asked who it is (one HEAD request). Without
+--db the individual is the setup record's. Exit code 0: ready; 3: ready, but a part needs attention; 2: not ready (no
+setup yet, or the individual cannot be opened).
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ from pathlib import Path
 import socket
 import sqlite3
 import sys
+import unicodedata
 
 from .agent_words import words
 
@@ -49,8 +52,16 @@ def register(sub):
     p.set_defaults(handler=_main)
 
 
+def _plain(text) -> str:
+    """Text from elsewhere (a model's answer, an error) without control or format characters: printed as it is, an
+    escape sequence could move the cursor or recolour the terminal, and a bidi override could reorder the line."""
+    return "".join(" " if ch in "\t\n\r" else ch for ch in str(text)
+                   if ch in "\t\n\r" or unicodedata.category(ch)[0] != "C")
+
+
 def _item(name, status, detail, fix=None, **extra) -> dict:
-    return {"check": name, "status": status, "detail": detail, "fix": fix, **extra}
+    return {"check": name, "status": status, "detail": _plain(detail), "fix": None if fix is None else _plain(fix),
+            **extra}
 
 
 def _short(path) -> str:
@@ -64,15 +75,40 @@ def port_users(port) -> set | None:
     return monitor.listener_uids(port)
 
 
-def _port(port, what) -> tuple[str, str]:
-    """(status, words) for one port a part listens on: free, already this account's (NeuroSciFi running), or taken."""
+def answers_as_neuroscifi(host, port, tls=False) -> bool:
+    """Whether the program on host:port says it is NeuroSciFi's console or Pocket (the Server header of one HEAD
+    request, a certificate not checked: only the name is read). Tests replace it."""
+    import http.client
+    import ssl
+    try:
+        if tls:
+            context = ssl.create_default_context()
+            context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+            conn = http.client.HTTPSConnection(host, port, timeout=3, context=context)
+        else:
+            conn = http.client.HTTPConnection(host, port, timeout=3)
+        try:
+            conn.request("HEAD", "/")
+            server = conn.getresponse().getheader("Server") or ""
+        finally:
+            conn.close()
+    except (OSError, http.client.HTTPException, ValueError):
+        return False
+    return server.startswith(("nsf-console", "NeuroSciFi"))
+
+
+def _port(port, what, host="127.0.0.1", tls=False) -> tuple[str, str]:
+    """(status, words) for one port a part listens on: free, NeuroSciFi's own already (it answers as NeuroSciFi),
+    held by another program of this account, or by another account's."""
     users = port_users(port)
     if users is None:
         return READY, f"port {port} could not be checked"
     if not users:
         return READY, f"port {port} is free"
     if users == {os.getuid()}:
-        return READY, f"port {port} is already in use under your account (NeuroSciFi running?)"
+        if answers_as_neuroscifi({"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host), port, tls):
+            return READY, f"NeuroSciFi already answers on port {port}"
+        return ATTENTION, f"port {port}, which {what} listens on, is in use by a program of yours (NeuroSciFi?)"
     return ATTENTION, f"port {port}, which {what} listens on, is in use by another account's program"
 
 
@@ -128,7 +164,7 @@ def _console(services) -> dict:
                      REINSTALL)
     argv = services.get("console") or []
     port = int(_flag(argv, "--port", server.DEFAULT_PORT))
-    status, said = _port(port, "the owner console")
+    status, said = _port(port, "the owner console", _flag(argv, "--bind", "127.0.0.1"))
     return _item("console", status, f"the owner console can start ({said})" if status == READY else said,
                  None if status == READY else f"stop the program on port {port}")
 
@@ -179,12 +215,16 @@ def _pocket(services) -> dict:
     if not _bindable(bind):
         return _item("pocket", ATTENTION, f"this machine no longer has the address {bind} Pocket was set up for "
                      "(the network may have given it another one)", "nsf setup")
-    said = []
+    said, running = [], False
     for port in (int(_flag(argv, "--port", 0)), int(_flag(argv, "--setup-port", 0))):
         if port:
-            status, text = _port(port, "Pocket")
+            if running and port_users(port) == {os.getuid()}:
+                said.append(f"its setup page already listens on port {port}")    # the same Pocket's own page
+                continue
+            status, text = _port(port, "Pocket", bind, tls=True)
             if status != READY:
                 return _item("pocket", status, text, f"stop the program on port {port}")
+            running = text.startswith("NeuroSciFi already answers")
             said.append(text)
     return _item("pocket", READY, f"Pocket can start on {bind} (certificate valid for {server['expires_in_days']} more "
                  f"days; {', '.join(said) or 'its ports are free'})")
@@ -242,6 +282,7 @@ def _first_answer(db_path, found, ask) -> tuple[dict, str | None]:
             return _item("first answer", LEFT_OUT, EXTRACTIVE + " (nsf llm config --url URL)", extractive=True), None
         fix = "nsf services start model" if wanted else "nsf llm status"
         gw = Gateway.from_db(conn, Path(db_path))
+        gw.wake = False            # looking leaves no wake request behind, not even when the model refuses
         health = gw.health()
         if health.get("idle_unloaded"):
             return _item("first answer", READY, f"{health['reason']}"), None
@@ -263,11 +304,11 @@ def _first_answer(db_path, found, ask) -> tuple[dict, str | None]:
         except InferenceError as error:
             return _item("first answer", ATTENTION, f"the model did not answer the first question ({error.code}: "
                          f"{error})", fix), None
-        text = " ".join((result.text or "").split())[:400]
+        text = " ".join(_plain(result.text or "").split())[:400]
         if not text:
             return _item("first answer", ATTENTION, "the model answered with nothing", fix), None
         return _item("first answer", READY, f"{result.model} answered in {result.latency_ms / 1000:.1f} s",
-                     model=result.model, latency_ms=result.latency_ms), text
+                     model=_plain(result.model), latency_ms=result.latency_ms), text
     finally:
         conn.close()
 
@@ -285,10 +326,13 @@ def run(a) -> dict:
     db = a.db or (Path(found["db"]) if found["db"] else None)
     if found["record"] is None:
         why = found.get("problem") or f"NeuroSciFi is not set up yet (no setup record at {_short(record_path)})"
-        checks.append(_item("setup", ATTENTION, why, "nsf setup"))
-        if db is None:
-            return report
-        found = {**found, "stack": [], "profile": None, "without": []}
+        refused = str(found.get("problem") or "").startswith("the setup record is not used")
+        checks.append(_item("setup", ATTENTION, why, f"chmod 600 {_short(record_path)}" if refused else "nsf setup"))
+        if db is not None:          # --db: that individual is still looked at; without a setup, nothing more is
+            db = Path(db).expanduser().absolute()
+            report["db"] = str(db)
+            checks.append(_individual(db)[0])
+        return report
     elif found["version"] == 1:
         checks.append(_item("setup", ATTENTION, "this setup is from an earlier version", "nsf setup"))
     else:

@@ -6,6 +6,7 @@ short list of the host's basic tools, so each case decides what the computer loo
 local repository that stands in for NeuroSciFi. Every case runs under `sh`, and under dash and busybox ash when they
 are on PATH (Debian's and Alpine's /bin/sh). Each run gets a new session, so it has no terminal unless the case gives
 it one (a pty)."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install" / "install.sh"
 TOOLS = ("awk", "sed", "grep", "cat", "mkdir", "rm", "mv", "ln", "chmod", "date", "tr", "head", "tail", "dirname",
-         "basename", "id", "tar", "gzip", "mktemp", "cp", "touch", "readlink", "env", "ls", "sleep", "sh", "git")
+         "basename", "id", "tar", "gzip", "mktemp", "cp", "touch", "readlink", "env", "ls", "sleep", "sh", "git",
+         "sha256sum")
 GIB_KB = 1024 * 1024
 SCHEMA = {"os", "arch", "machine", "machine_label", "memory_gib", "disk_free_gb", "gpu", "docker", "cdi", "python312",
           "uv", "git", "network", "recommend", "reasons", "fixes", "existing"}
@@ -45,19 +47,32 @@ case $1 in -s) echo "$FAKE_OS" ;; -m) echo "$FAKE_ARCH" ;; *) echo "$FAKE_OS" ;;
 """
 NVIDIA_SMI = """#!/bin/sh
 echo "$FAKE_GPU"
+exit "${FAKE_GPU_EXIT:-0}"
 """
+# FAKE_DOCKER_KIND=podman: podman-docker's docker; rootless: a rootless daemon's socket; FAKE_DOCKER_ROOT: its folder
 DOCKER = """#!/bin/sh
+echo "docker $*" >> "$FAKE_LOG"
+if [ "$1" = --version ]; then
+  if [ "$FAKE_DOCKER_KIND" = podman ]; then echo 'podman version 5.2.2'; else echo 'Docker version 28.3.0'; fi
+  exit 0
+fi
+sock=unix:///var/run/docker.sock
+[ "$FAKE_DOCKER_KIND" = rootless ] && sock=unix:///run/user/1000/docker.sock
 case $FAKE_DOCKER in
-  usable) if [ "$FAKE_CDI" = 1 ]; then
-            echo '{"ServerVersion":"28.3.0","DiscoveredDevices":[{"Source":"cdi","ID":"nvidia.com/gpu=all"}]}'
-          else echo '{"ServerVersion":"28.3.0","DiscoveredDevices":[]}'; fi ;;
+  usable) dev='[]'
+          [ "$FAKE_CDI" = 1 ] && dev='[{"Source":"cdi","ID":"nvidia.com/gpu=all"}]'
+          echo "{\\"ServerVersion\\":\\"28.3.0\\",\\"DockerRootDir\\":\\"${FAKE_DOCKER_ROOT:-/var/lib/docker}\\",\\"DiscoveredDevices\\":$dev}" ;;
   no-permission) echo 'permission denied while trying to connect to the Docker daemon socket' >&2; exit 1 ;;
-  *) echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock' >&2; exit 1 ;;
+  *) echo "Cannot connect to the Docker daemon at $sock. Is the docker daemon running?" >&2; exit 1 ;;
 esac
 """
+# free disk: FAKE_DISK_KB, or FAKE_DOCKER_DISK_KB for Docker's own folder (a path with "docker-root" in it)
 DF = """#!/bin/sh
+for a in "$@"; do at=$a; done
+kb=$FAKE_DISK_KB
+case $at in *docker-root*) kb=${FAKE_DOCKER_DISK_KB:-$FAKE_DISK_KB} ;; esac
 echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
-echo "/dev/fake 999999999 1 $FAKE_DISK_KB 1% /"
+echo "/dev/fake 999999999 1 $kb 1% /"
 """
 SYSCTL = """#!/bin/sh
 echo 68719476736
@@ -72,13 +87,11 @@ done
 echo "curl $url" >> "$FAKE_LOG"
 if [ "$FAKE_NET" = down ]; then [ $probe = 1 ] && printf 000; exit 6; fi
 if [ $probe = 1 ]; then
-  case "$FAKE_NET:$url" in nohf:*huggingface*) printf 000; exit 6 ;; esac
+  case "$FAKE_NET:$url" in nohf:*huggingface*|noindex:*/simple*) printf 000; exit 6 ;; esac
   printf 200; exit 0
 fi
 case $url in
-  https://astral.sh/uv/install.sh)
-    printf '#!/bin/sh\\nmkdir -p "$UV_INSTALL_DIR" && cp "%s" "$UV_INSTALL_DIR/uv" && chmod +x "$UV_INSTALL_DIR/uv"\\n' \\
-      "$FAKE_UV" > "$out" ;;
+  https://astral.sh/uv/*/install.sh) cp "$FAKE_UV_INSTALLER" "$out" ;;
   https://codeload.github.com/*) cp "$FAKE_TARBALL" "$out" ;;
   *) exit 22 ;;
 esac
@@ -107,14 +120,17 @@ echo "nsf $*" >> "$FAKE_LOG"
 case $1 in
   --version) echo "nsf 0.7.0" ;;
   setup) if [ "$FAKE_SETUP_RECORD" != 0 ]; then
+           profile=core
+           [ "$FAKE_SETUP_RECORD" = full ] && profile=full
+           case " $* " in *" --core "*) profile=core ;; esac
            mkdir -p "$HOME/.config/neuroscifi"
-           printf '{\\n  "db": "%s",\\n  "profile": "core",\\n  "version": 2\\n}\\n' \\
-             "$HOME/.local/share/neuroscifi/individual.sqlite" > "$HOME/.config/neuroscifi/setup.json"
+           printf '{\\n  "db": "%s",\\n  "profile": "%s",\\n  "version": 2\\n}\\n' \\
+             "$HOME/.local/share/neuroscifi/individual.sqlite" "$profile" > "$HOME/.config/neuroscifi/setup.json"
          fi
          echo "nsf setup ran"; exit "${FAKE_SETUP_EXIT:-0}" ;;
   check) echo "NeuroSciFi check: is it ready for its first question?"; echo "Your Neuro agent: Hello."
          exit "${FAKE_CHECK_EXIT:-0}" ;;
-  start) echo "nsf start ran"; [ -t 0 ] && echo "start has a terminal"; exit 0 ;;
+  start) echo "nsf start ran"; [ -t 0 ] && echo "start has a terminal"; exit "${FAKE_START_EXIT:-0}" ;;
 esac
 """
 
@@ -129,6 +145,15 @@ def _git(*args, cwd=None):
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@example.org"}
     return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _script_for(path: Path, uv_installer: Path):
+    """A copy of the installer whose pinned sha256 is that of the test's own uv installer (the one change)."""
+    text = SCRIPT.read_text()
+    pinned = next(line for line in text.splitlines() if line.startswith("UV_INSTALLER_SHA256="))
+    digest = hashlib.sha256(uv_installer.read_bytes()).hexdigest()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text.replace(pinned, f"UV_INSTALLER_SHA256={digest}"))
 
 
 def _app_tree(where: Path, version="1"):
@@ -155,14 +180,16 @@ class Machine:
         _git("init", "-q", "-b", "main", str(self.repo))
         _git("add", "-A", cwd=self.repo)
         _git("commit", "-q", "-m", "one", cwd=self.repo)
+        self.impl = base / "impl"
+        _write(self.impl / "uv-install.sh", '#!/bin/sh\nmkdir -p "$UV_INSTALL_DIR" && cp "$FAKE_UV" "$UV_INSTALL_DIR/uv" '
+               '&& chmod +x "$UV_INSTALL_DIR/uv"\n')
         self.script = base / "install.sh"         # outside any NeuroSciFi folder, as a downloaded script is
-        shutil.copy(SCRIPT, self.script)
+        _script_for(self.script, self.impl / "uv-install.sh")
         for name in TOOLS:
             found = shutil.which(name)
             if found:
                 (self.shims / name).parent.mkdir(parents=True, exist_ok=True)
                 (self.shims / name).symlink_to(found)
-        self.impl = base / "impl"
         _write(self.impl / "uv", UV)
         _write(self.impl / "nsf", NSF)
         for name, text in (("uname", UNAME), ("docker", DOCKER), ("df", DF), ("curl", CURL), ("sysctl", SYSCTL),
@@ -190,6 +217,7 @@ class Machine:
             _write(docker, DOCKER)
         env = {"HOME": str(self.home), "PATH": str(self.shims), "LANG": "C", "NSF_INSTALL_SYSROOT": str(self.sysroot),
                "FAKE_LOG": str(self.log), "FAKE_UV": str(self.impl / "uv"), "FAKE_NSF": str(self.impl / "nsf"),
+               "FAKE_UV_INSTALLER": str(self.impl / "uv-install.sh"),
                **self.env}
         env.update({k: str(v) for k, v in extra.items()})
         return env
@@ -320,8 +348,9 @@ def test_low_disk_is_refused_with_the_number_and_nothing_is_installed(machine):
     machine.env.update(FAKE_DOCKER="usable")
     machine.memory(128)
     report = machine.check()[1]
-    assert report["recommend"] == "core" and "60 GB free disk: the services' download needs about 94 GB" in \
-        report["reasons"]
+    reason = next(r for r in report["reasons"] if r.startswith("60 GB free at ~"))
+    assert report["recommend"] == "core" and reason.endswith(
+        ": the standard install needs about 110 GB free (a 94 GB download and room to work)")
 
 
 @pytest.mark.parametrize("arch", ["arm64", "x86_64"])
@@ -337,6 +366,11 @@ def test_a_mac_is_told_not_yet_with_exit_4_and_nothing_changes(machine, arch):
     code, text = machine.install()
     assert code == 4 and "does not install on a Mac yet" in text and "Nothing was changed." in text
     assert tree(machine.home) == before
+    _write(machine.shims / "nvidia-smi", NVIDIA_SMI)
+    machine.env.update(FAKE_DOCKER="usable", FAKE_GPU="NVIDIA GB10")
+    report = machine.check()[1]
+    assert report["gpu"]["nvidia"] is False and report["docker"] == "missing"      # not looked for off Linux
+    assert not any(c.startswith("docker") for c in machine.calls())
 
 
 def test_windows_and_other_architectures_are_unsupported(machine):
@@ -387,7 +421,7 @@ def test_check_and_dry_run_change_nothing(machine):
     assert machine.run("--check")[0] == 0
     code, text = machine.run("--dry-run", "--repo", str(machine.repo), "--core")
     assert code == 0 and tree(machine.home) == before
-    for said in ("would install uv from https://astral.sh/uv/install.sh", "would get NeuroSciFi (main)",
+    for said in ("would install uv 0.13.14 from https://astral.sh/uv/0.13.14/install.sh", "would get NeuroSciFi (main)",
                  "would create a Python 3.12 environment", "would link ~/.local/bin/nsf",
                  "nsf setup --core --db ~/.local/share/neuroscifi/individual.sqlite", "would run: nsf check",
                  "Dry run: nothing was changed."):
@@ -434,7 +468,7 @@ def test_an_existing_individual_or_record_is_not_named_again(machine):
     (machine.home / ".local" / "share" / "neuroscifi").mkdir(parents=True)
     (machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite").write_text("x")
     code, text = machine.install("--core")
-    assert code == 0 and "Already here    your individual: kept as they are" in text
+    assert code == 0 and "Already here    your individual (kept as it is)" in text
     assert "nsf setup --core --yes" in machine.calls()
 
 
@@ -508,18 +542,24 @@ def test_an_interrupted_install_resumes_and_finishes(machine):
     assert json.loads((machine.state / "install.json").read_text())["complete"] is True
 
 
-def test_an_interrupted_clone_leaves_no_half_folder(machine):
+def test_an_interrupted_clone_leaves_no_half_folder_and_a_folder_of_yours_is_not_touched(machine):
     (machine.app.parent).mkdir(parents=True)
-    (machine.app.parent / "app.partial").mkdir()              # what an interrupted clone leaves
+    left = machine.app.parent / ".neuroscifi-app.Ab12Cd"          # what a clone stopped by SIGKILL leaves: marked
+    (left / "app").mkdir(parents=True)
+    (left / ".neuroscifi-staging").write_text("")
+    yours = machine.app.parent / "app.partial"                      # a name the installer once used, now not its own
+    yours.mkdir()
+    (yours / "notes.txt").write_text("mine")
     code, text = machine.install("--core")
-    assert code == 0 and not (machine.app.parent / "app.partial").exists() and machine.app.is_dir()
+    assert code == 0 and machine.app.is_dir() and not left.exists() and (yours / "notes.txt").exists()
+    assert not list(machine.app.parent.glob(".neuroscifi-app.*"))
 
 
 def test_without_a_terminal_and_without_yes_nothing_is_assumed(machine):
     before = tree(machine.home)
     code, text = machine.run("--repo", str(machine.repo), "--core")
     assert code == 2 and "Nothing was changed: there is no terminal to ask for your go-ahead in." in text
-    assert "| sh -s -- --yes --repo" in text and "--core" in text
+    assert f"sh {machine.script} --yes --repo" in text and "--core" in text
     assert tree(machine.home) == before and not any(c.startswith(("uv", "nsf")) for c in machine.calls())
 
 
@@ -563,7 +603,7 @@ def test_the_script_inside_a_clone_uses_that_clone(machine):
     clone = machine.base / "clone"
     _app_tree(clone)
     (clone / "scripts" / "install").mkdir(parents=True)
-    shutil.copy(SCRIPT, clone / "scripts" / "install" / "install.sh")
+    _script_for(clone / "scripts" / "install" / "install.sh", machine.impl / "uv-install.sh")
     machine.script = clone / "scripts" / "install" / "install.sh"
     code, text = machine.install("--core")
     assert code == 0 and f"{clone}, used as it is" in text and not machine.app.exists()
@@ -590,10 +630,276 @@ def test_bad_options_are_refused_and_help_lists_them(machine):
 def test_the_page_command_is_the_contract(machine):
     text = SCRIPT.read_text()
     assert 'PAGE_COMMAND="curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"' in text
-    assert text.rstrip().endswith('main "$@"')           # nothing runs before the last line
+    assert text.rstrip().endswith('main __nsf_installer_complete__ "$@"')     # nothing runs before the last line
     # sudo is only ever said (a fix line, the package command), never run
     run = [line.strip() for line in text.splitlines() if line.strip().startswith(("sudo", "exec sudo", "logged sudo"))]
     assert run == []
+
+
+# ---- after the reviews: re-runs, a clone of yours, the log, downloads, the machine's facts ------------------------
+
+def standard_machine(m):
+    nvidia(m)
+    m.env.update(FAKE_DOCKER="usable")
+    m.memory(128)
+
+
+def setup_call(m):
+    return [c for c in m.calls() if c.startswith("nsf setup")][-1]
+
+
+def test_a_rerun_keeps_the_install_setup_recorded_and_the_recommendation_is_only_shown(machine):
+    standard_machine(machine)
+    code, text = machine.install(FAKE_SETUP_RECORD="full")
+    assert code == 0, text
+    assert "the standard install (recommended)" in text and "--core" not in setup_call(machine)
+    machine.env.update(FAKE_DOCKER="not-running", FAKE_DISK_KB=str(60 * 10 ** 9 // 1024))   # now: core recommended
+    code, text = machine.install(FAKE_SETUP_RECORD="full")
+    assert code == 0, text
+    assert "Installing      the standard install you set up before" in text
+    assert "your setup choices: the standard install (setup keeps it)" in text
+    assert "(for reference only: setup keeps the install it recorded)" in text
+    assert setup_call(machine) == "nsf setup --yes" and "GB free at" not in text    # its download is in place
+    code, text = machine.install("--core", FAKE_SETUP_RECORD="full")
+    assert code == 0 and setup_call(machine) == "nsf setup --core --yes"
+    assert "(--core changes it to the core install)" not in text or "you chose --core" in text
+
+
+def test_a_core_install_set_up_before_stays_core_on_a_machine_that_could_run_more(machine):
+    assert machine.install("--core")[0] == 0
+    standard_machine(machine)
+    code, text = machine.install()
+    assert code == 0, text
+    assert "Installing      the core install you set up before" in text and setup_call(machine) == "nsf setup --yes"
+    assert "(nsf setup --full adds the services to it)" in text and "Recommended     the standard install" in text
+
+
+def full_clone(m, where):
+    _git("clone", "-q", str(m.repo), str(where))
+    return _git("rev-parse", "HEAD", cwd=where)
+
+
+def upstream_commit(m, version):
+    _app_tree(m.repo, version=version)
+    _git("commit", "-qam", f"v{version}", cwd=m.repo)
+    return _git("rev-parse", "HEAD", cwd=m.repo)
+
+
+def test_a_full_clone_of_yours_is_fast_forwarded_and_stays_a_full_clone(machine):
+    mine = machine.base / "mine"
+    full_clone(machine, mine)
+    new = upstream_commit(machine, "2")
+    code, text = machine.install("--core", "--dir", str(mine))
+    assert code == 0, text
+    assert _git("rev-parse", "HEAD", cwd=mine) == new
+    assert _git("rev-parse", "--is-shallow-repository", cwd=mine) == "false"
+    assert _git("rev-list", "--count", "HEAD", cwd=mine) == "2"
+    assert not (mine / ".git" / "neuroscifi-installed").exists()       # no mark in a clone of yours
+
+
+def test_a_full_clone_with_commits_of_yours_or_another_branch_or_origin_is_kept(machine):
+    mine = machine.base / "mine"
+    full_clone(machine, mine)
+    (mine / "notes.md").write_text("mine\n")
+    _git("add", "notes.md", cwd=mine)
+    _git("commit", "-qm", "mine", cwd=mine)
+    ahead = _git("rev-parse", "HEAD", cwd=mine)
+    code, text = machine.install("--core", "--dir", str(mine))
+    assert code == 0 and "it has commits of yours that main does not have yet" in text
+    upstream_commit(machine, "2")
+    code, text = machine.install("--core", "--dir", str(mine))
+    assert code == 0 and "it and main have each moved on" in text and "commits of yours" not in text
+    assert _git("rev-parse", "HEAD", cwd=mine) == ahead
+    _git("checkout", "-qb", "feature", cwd=mine)
+    code, text = machine.install("--core", "--dir", str(mine))
+    assert code == 0 and "kept as it is: it is on the branch feature, not main" in text
+    _git("checkout", "-q", "main", cwd=mine)
+    other = machine.base / "other-repo"
+    shutil.copytree(machine.repo, other)
+    code, text = machine.install("--core", "--dir", str(mine), "--repo", str(other))
+    assert code == 0 and f"kept as it is: it comes from {machine.repo}, not {other}" in text
+    assert not any("fetch" in c for c in machine.calls())
+    assert _git("rev-parse", "HEAD", cwd=mine) == ahead
+
+
+def test_an_app_folder_git_cannot_read_is_kept(machine):
+    assert machine.install("--core")[0] == 0
+    shutil.rmtree(machine.app / ".git")
+    (machine.app / ".git").write_text("gitdir: /nonexistent/neuroscifi\n")
+    code, text = machine.install("--core")
+    assert code == 0 and "kept as it is (git cannot read it here)" in text
+
+
+def test_a_log_that_is_a_link_or_not_yours_is_left_alone(machine):
+    machine.state.mkdir(parents=True)
+    target = machine.base / "elsewhere.txt"
+    target.write_text("someone's file\n")
+    target.chmod(0o644)
+    (machine.state / "install.log").symlink_to(target)
+    code, text = machine.install("--core", FAKE_PIP="fail")
+    assert code == 2 and "Install stopped: NeuroSciFi's Python packages could not be installed" in text
+    assert "Details" not in text
+    assert target.read_text() == "someone's file\n" and stat.S_IMODE(target.stat().st_mode) == 0o644
+
+
+def test_downloads_are_https_only_and_uv_is_pinned_and_checked(machine):
+    text = SCRIPT.read_text()
+    assert "curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2" in text
+    assert "--speed-limit 1024 --speed-time 60" in text and "wget -q --https-only" in text
+    assert "GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60" in text
+    assert "UV_INSTALLER=https://astral.sh/uv/$UV_PIN/install.sh" in text
+    _write(machine.impl / "uv-install.sh", "#!/bin/sh\necho tampered\n")           # not the installer pinned
+    code, text = machine.install("--core")
+    assert code == 2 and "its sha256 differs), so it was not run" in text
+    assert not (machine.home / ".local" / "bin" / "uv").exists() and not machine.app.exists()
+    assert "tampered" not in (machine.state / "install.log").read_text()
+
+
+def test_attention_with_nsf_start_exits_3_after_start_and_starts_own_code_otherwise(machine):
+    machine.with_uv()
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--core", FAKE_SETUP_EXIT=3)
+    assert code == 3 and "nsf start ran" in text
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--core", FAKE_START_EXIT=1)
+    assert code == 1 and "nsf start ran" in text
+
+
+def test_the_standard_install_measures_the_disk_where_its_download_lands(machine):
+    standard_machine(machine)
+    root = machine.base / "docker-root"
+    root.mkdir()
+    machine.env.update(FAKE_DOCKER_ROOT=str(root), FAKE_DOCKER_DISK_KB=str(50 * 10 ** 9 // 1024))
+    code, report = machine.check()
+    assert report["recommend"] == "core" and report["disk_free_gb"] == 512
+    assert f"50 GB free at {root}: the standard install needs about 110 GB free (a 94 GB download and room to " \
+           "work)" in report["reasons"]
+    machine.env.update(FAKE_DOCKER_DISK_KB=str(200 * 10 ** 9 // 1024))
+    assert machine.check()[1]["recommend"] == "standard"
+
+
+def test_an_nvidia_smi_without_a_working_gpu_is_no_gpu(machine):
+    nvidia(machine, "NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver.")
+    machine.env["FAKE_GPU_EXIT"] = "9"
+    assert machine.check()[1]["gpu"] == {"nvidia": False, "name": None}
+    machine.env.update(FAKE_GPU="No devices were found", FAKE_GPU_EXIT="0")
+    assert machine.check()[1]["gpu"] == {"nvidia": False, "name": None}
+
+
+def test_a_dgx_that_is_not_a_spark_is_not_named_one(machine):
+    nvidia(machine, "NVIDIA H100 80GB HBM3")
+    machine.env.update(FAKE_ARCH="aarch64", FAKE_DOCKER="usable")
+    _write(machine.sysroot / "etc" / "dgx-release", 'DGX_NAME="DGX Server"\n', 0o644)
+    machine.memory(128)
+    assert machine.check()[1]["machine"] == "linux-nvidia"
+
+
+def test_podman_and_rootless_docker_get_their_own_fixes(machine):
+    standard_machine(machine)
+    machine.env.update(FAKE_DOCKER_KIND="podman")
+    report = machine.check()[1]
+    assert report["recommend"] == "core" and any("Podman's" in r for r in report["reasons"])
+    assert not any("systemctl" in f for f in report["fixes"])
+    machine.env.update(FAKE_DOCKER_KIND="rootless", FAKE_DOCKER="not-running")
+    report = machine.check()[1]
+    assert any(f.startswith("systemctl --user start docker") for f in report["fixes"])
+    assert not any("sudo systemctl" in f for f in report["fixes"])
+
+
+def test_a_stale_nsf_link_is_replaced_and_another_programs_is_not(machine):
+    link = machine.home / ".local" / "bin" / "nsf"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(machine.base / "gone" / ".venv" / "bin" / "nsf")
+    code, text = machine.install("--core")
+    assert code == 0 and "now points to this install" in text
+    assert os.readlink(link) == str(machine.app / ".venv" / "bin" / "nsf")
+    old = machine.base / "old"                                        # another NeuroSciFi of this account
+    _app_tree(old)
+    _write(old / ".venv" / "bin" / "nsf", "#!/bin/sh\n")
+    link.unlink()
+    link.symlink_to(old / ".venv" / "bin" / "nsf")
+    code, text = machine.install("--core")
+    assert code == 0 and os.readlink(link) == str(machine.app / ".venv" / "bin" / "nsf")
+    _write(machine.base / "tool", "#!/bin/sh\n")
+    link.unlink()
+    link.symlink_to(machine.base / "tool")
+    code, text = machine.install("--core")
+    assert code == 0 and "is another program's, so it is left as it is" in text
+    assert os.readlink(link) == str(machine.base / "tool")
+
+
+def test_options_that_look_like_options_and_odd_addresses_are_refused(machine):
+    assert machine.run("--ref", "--upload-pack=touch x")[0] == 2
+    assert machine.run("--ref=-x")[0] == 2
+    code, text = machine.run("--repo=-oProxyCommand=x")
+    assert code == 2 and "--repo takes an https://, ssh:// or git@ address, or a folder" in text
+    assert machine.run("--repo", "ftp://example.org/x.git")[0] == 2
+    assert machine.run("--repo", "ext::sh -c x")[0] == 2
+
+
+def test_a_dir_in_a_folder_of_another_account_is_refused(machine):
+    code, text = machine.install("--core", "--dir", "/proc/neuroscifi-app")
+    assert code == 2 and "is not a folder of your account" in text
+
+
+def test_only_an_environment_the_installer_made_is_replaced(machine):
+    assert machine.install("--core")[0] == 0
+    python = machine.app / ".venv" / "bin" / "python"
+    _write(python, "#!/bin/sh\nexit 1\n")                              # broken, but the installer's (it is marked)
+    code, text = machine.install("--core")
+    assert code == 0 and "done: Python 3.12.9" in text
+    (machine.app / ".venv" / ".neuroscifi-installer").unlink()
+    _write(python, "#!/bin/sh\nexit 1\n")
+    code, text = machine.install("--core")
+    assert code == 2 and "is not a Python 3.12 environment, and the installer did not make it" in text
+    assert python.read_text() == "#!/bin/sh\nexit 1\n"
+
+
+def test_a_home_of_another_account_is_refused_and_nothing_is_written_there(machine):
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--core", HOME="/")
+    assert code == 2 and "HOME (/) is not a folder of your account" in text and "Details" not in text
+
+
+def test_a_package_index_that_does_not_answer_blocks_a_first_install_but_not_a_kept_one(machine):
+    machine.env.update(FAKE_NET="noindex", UV_DEFAULT_INDEX="https://mirror.example.org/simple/")
+    code, text = machine.install("--core")
+    assert code == 2 and "cannot reach mirror.example.org" in text
+    machine.env.update(FAKE_NET="up")
+    assert machine.install("--core")[0] == 0
+    machine.env.update(FAKE_NET="noindex")
+    before = len(machine.calls())
+    code, text = machine.install("--core")
+    assert code == 0, text
+    assert "kept as they are: mirror.example.org does not answer" in text
+    assert not any(c.startswith("uv pip") for c in machine.calls()[before:])
+
+
+def test_a_cut_short_download_runs_nothing(machine):
+    text = machine.script.read_text().rstrip()
+    machine.script.write_text(text[:text.rindex("\n")] + "\nmain\n")     # the last line cut to its first word
+    code, out = machine.install("--core")
+    assert code == 2 and "incomplete" in out and not machine.app.exists() and not machine.state.exists()
+
+
+def test_a_password_in_the_repository_address_is_not_logged_or_kept(machine):
+    machine.without("git")
+    code, text = machine.install("--core", "--repo", "https://someone:s3cret@example.org/x/neuroscifi.git")
+    assert code == 2 and "git is needed to get NeuroSciFi from https://example.org/x/neuroscifi.git" in text
+    for name in ("install.log", "install.json"):
+        assert "s3cret" not in (machine.state / name).read_text()
+
+
+def test_an_earlier_run_is_only_named_for_the_same_app_folder(machine):
+    assert machine.install("--core")[0] == 0
+    other = machine.base / "elsewhere" / "app"
+    code, text = machine.install("--core", "--dir", str(other))
+    assert code == 0 and "installed here before" not in text and "Resuming" not in text
+    code, text = machine.install("--core", "--dir", str(other))
+    assert "NeuroSciFi was installed here before" in text
+
+
+def test_the_path_hint_is_a_line_to_add_and_no_dotfile_is_touched(machine):
+    code, text = machine.install("--core")
+    assert code == 0 and 'export PATH="$HOME/.local/bin:$PATH"' in text and ">> ~/.profile" not in text
+    assert not (machine.home / ".profile").exists() and not (machine.home / ".bashrc").exists()
 
 
 # ---- a person at a terminal (a pty) ---------------------------------------------------------------------------------
