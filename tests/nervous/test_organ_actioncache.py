@@ -3,7 +3,8 @@ natively), on page variants in tests/nervous/fixtures/organs/actioncache served 
 web structure level in headless Chromium:
 - v1: the page the action was first verified on;
 - v2: the button moved into a toolbar (its handle is gone; one Save remains): healed;
-- v3: the button inside a new form, and a second Save in another section: healed by the anchors;
+- v3: the button inside a new form, and a second Save in another section: a miss (lane S2b: never healed by the
+  anchors when the role and name appear twice);
 - v4: the button renamed: a miss (inference grounds again);
 - v5: the button is there but does nothing: the replay's predicates fail and the entry is evicted."""
 from __future__ import annotations
@@ -117,12 +118,9 @@ def test_hit_heal_anchor_heal_miss_and_eviction(site):
     assert verify.evaluate(SAVED, p, after) == "pass"
     cache.confirm(healed.key, "pass")
 
-    p = visit("v3.html")                                                      # two Saves: the anchors choose
+    p = visit("v3.html")                     # two Saves: a miss, inference grounds (lane S2b, review 2 note N2)
     assert len([e for e in p.entities if e.role == "button" and e.name == "Save"]) == 2
-    healed = cache.replay(origin, SAVE, "activate", p)
-    assert healed.word == "healed" and healed.handle == save_button(p, "Profile").h
-    after = click(healed.handle, p)
-    assert verify.evaluate(SAVED, p, after) == "pass"                         # not "Saved billing"
+    assert cache.replay(origin, SAVE, "activate", p) is None
 
     assert cache.replay(origin, SAVE, "activate", visit("v4.html")) is None   # renamed: a miss
     assert cache.replay("http://127.0.0.1:9", SAVE, "activate", p) is None   # another origin

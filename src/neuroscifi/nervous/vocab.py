@@ -334,3 +334,11 @@ VERB_HOWS = {**VERB_HOWS, "verify": VERB_HOWS["verify"] + ("call",)}
 # for the transforms that take words, the arguments of the mirrored relation the words fill, in order.
 DERIVED_CONTENT = ("sorted_unique", "column_of", "rows_as_json", "counted", "ini_value")
 DERIVED_CONTENT_ARGS = {"column_of": ("column",), "counted": ("word",), "ini_value": ("section", "key", "value")}
+# --- S2b ---
+# Ruling R-14 (routing, nervous/loop.py `route`): words after which the rest of a sentence is data, not the owner's
+# naming of a place or a device ("the subject says report final"); text in quotation marks is data as well
+# (intent.unquoted). "named" and "called" are not here: "the folder called docs" names a place.
+QUOTE_LEAD_INS = ("says", "said", "saying", "reads", "quote", "quoting", "titled", "entitled")
+# Why an action task asked a question instead of acting, before any episode (the runner, nervous/loop.py `route`):
+# the request names more than one place it could act in (two devices, or a device and this machine)
+OTHER_REASONS = OTHER_REASONS + ("place_unclear",)

@@ -10,7 +10,7 @@ The body (`nervous_skills.body`, schema SCHEMA):
                 "target": {"role", "name"?: template, "nth"?} | null,      # a descriptor, never a handle
                 "value": {"param": the intention's parameter name} | {"secret": NAME} | {"key": KEY} |
                          {"derived": "<transform>[:<word or {pN}>...]"} (lane N22: a move or a content transform of
-                         derived.py, its words slots of the plan's parameters or the same word in every source) | null,
+                         derived.py, its words slots of the plan's parameters, never literals) | null,
                 "expect": [template predicates]}],
      "post": [template predicates],  "recovery": {"on_fail": "escalate"},  "uses": [],
      "sources": [the episodes it was induced from], "held": [the held-back episodes its replay trials use]}
@@ -27,7 +27,9 @@ secret's value: a value is a reference the authority checks against the plan (`v
   are anti-unified: their verified steps must align (same intention, verb, how, level, operation, target role at each
   position); a name, path, text, value or pattern that equals a plan parameter in every episode (or holds one inside
   a literal) is that parameter, so a skill always acts on what the plan names; otherwise one equal in every episode
-  is a literal, and one that differs is `unbound_parameter` (an expectation that does not unify is left out; a
+  is a literal, except a CONTENT field (a `text` or `value`: what a place showed or a check read, such as a
+  recipient), which is a parameter or nothing (review 2 finding 10), and one that differs is `unbound_parameter`
+  (an expectation that does not unify is left out; a
   target that does not stops the induction; a target with no name, anchored only by its role and position `nth`, is
   `no_name`: never a general step, lane N18). A step's value is a parameter's, secret's or key's name equal in
   every episode, or (lane N22, ruling R-19) a derived value, a move or a content transform the same in every episode,
@@ -70,6 +72,10 @@ TEMPLATED = ("name", "name_contains", "path", "text", "value", "pattern")    # t
 # N22: and the relations' arguments (predicates.RELATIONS), so a relation goal becomes the skill's `post` with slots
 TEMPLATED += ("source", "word", "column", "section", "key", "folder", "from", "to", "transform", "ending", "record",
               "field")
+# review 2 finding 10: the fields that hold what a place showed or a check read (a recipient, a cell, a line of
+# output), not where to act: a literal there that is the same in every source is never kept (it is a parameter of
+# the plan, or the check is left out and a target holding it stops the induction)
+CONTENT = ("text", "value")
 SOURCE_CHANNEL = "independent"
 DEMOTE_STREAK = 2
 DEMOTE_USES = 5
@@ -390,15 +396,18 @@ class _Slots:
             self.names[key] = f"p{len(self.names) + 1}"
         return self.names[key]
 
-    def text(self, values) -> str:
+    def text(self, values, field=None) -> str:
         """The template of one string field across the episodes: a plan parameter whose values it equals in every
-        episode, else one it holds around a literal, else the literal all share; NoSkill `unbound_parameter`."""
+        episode, else one it holds around a literal, else the literal all share; NoSkill `unbound_parameter`. A
+        CONTENT field is a parameter exactly, or nothing (an empty string stays)."""
         values = list(values)
         if any(pr.PLACEHOLDER.search(v) for v in values):
             raise NoSkill("unbound_parameter")              # braces a placeholder would be confused with
         for key, vector in self.vectors.items():
             if tuple(values) == vector:
                 return "{" + self.name(key) + "}"
+        if field in CONTENT and any(values):
+            raise NoSkill("unbound_parameter")              # what the sources read is not the skill's to keep
         for key, vector in sorted(self.vectors.items(), key=lambda kv: -min(len(v) for v in kv[1])):
             if all(len(v) >= MIN_INFIX and v in s for v, s in zip(vector, values)):
                 shapes = {s.replace(v, "\x00") for v, s in zip(vector, values)}
@@ -416,7 +425,7 @@ class _Slots:
             if not all(isinstance(v, str) for v in values):
                 raise NoSkill("unbound_parameter")
             if key in TEMPLATED:
-                return self.text(values)
+                return self.text(values, key)
             if len(set(values)) != 1:
                 raise NoSkill("unbound_parameter")
             return first
@@ -551,7 +560,7 @@ def _value_template(values, slots: _Slots) -> dict | None:
     """The value of one aligned step across the episodes (each a recorded {"source", "ref"}): none everywhere, or one
     reference equal everywhere (a parameter's name, a secret's name, a key), or a derived value (lane N22: a move or
     a content transform) whose transform is the same everywhere and each of whose words is a slot of the plan's
-    parameters or the same word everywhere. Text the model composed and a copied entity's value are never skill
+    parameters (never a literal, as a CONTENT field). Text the model composed and a copied entity's value are never skill
     material (`value_not_recorded`)."""
     sources = {v.get("source") for v in values}
     if sources & {"text", "entity"}:
@@ -578,7 +587,9 @@ def _value_template(values, slots: _Slots) -> dict | None:
         parts = [(m[0],) if m[1] is None else (m[0], r.partition(":")[2]) for m, r in zip(moves, refs)]
     if len({p[0] for p in parts}) != 1 or len({len(p) for p in parts}) != 1:
         raise NoSkill("not_aligned")
-    words = [slots.text([p[n] for p in parts]) for n in range(1, len(parts[0]))]
+    # each word is held as a CONTENT field (S2b, review 2 finding 10): a slot of the plan's parameters, or no skill;
+    # a word the same in every source is never kept as a literal (it would be a memorised request)
+    words = [slots.text([p[n] for p in parts], "value") for n in range(1, len(parts[0]))]
     return {"derived": ":".join([parts[0][0], *words])}
 
 
@@ -740,13 +751,15 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner") -> dict:
 
 def promote_validated(db, now: float, cfg=None) -> list[str]:
     """The gate (Sleep's `nervous.promote`): every eligible skill drawn wholly from `home` becomes active, only when
-    the settings' promotion policy is `validated`. Returns the ids promoted."""
+    the settings' promotion policy is `validated`, except one whose evidence is replay only (`evidence.replay_only`:
+    no sandbox trial ran; 6 replays of 6 reach an owner-lowered floor of 0.60), which waits for the owner (review 2
+    finding 9). Returns the ids promoted."""
     cfg = config.load(db).config if cfg is None else cfg
     if cfg.promotion != "validated":
         return []
     done = []
     for row in sorted(record.skills(db, state="eligible"), key=lambda r: r["created_at"]):
-        if home_only(db, row):
+        if home_only(db, row) and not (row.get("evidence") or {}).get("replay_only"):
             try:
                 promote(db, row["id"], now, by="validated")
             except Conflict:

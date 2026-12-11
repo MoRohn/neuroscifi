@@ -327,8 +327,9 @@ class Embodiment:
                 raise Refused("out_of_scope")
             if op.value_source == "secret":
                 raise Refused("secret_stays_home")
-            if not authority.matches(grant, op, env):
-                raise Refused("out_of_scope")
+            if not authority.matches(grant, op, env) or authority.touches_protected(grant, op,
+                                                                                   store.protected(self.db)):
+                raise Refused("out_of_scope")       # lane S2b: never this device's own files, whatever the rows say
             if authority.rank(authority.classify(op, env, grant)) > authority.rank(grant.risk_max):
                 raise Refused("risk_above_grant")
             level = op.level

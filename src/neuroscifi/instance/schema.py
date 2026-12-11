@@ -2619,6 +2619,49 @@ _MIGRATION_NERVOUS_W5 = """
       WHEN NEW.state = 'active' AND OLD.state = 'eligible' AND NEW.reason <> 'owner' AND OLD.origin_device <> 'home'
       """ + _lrefuse("a skill from a device is made active by the owner only") + ";"
 
+
+def _nlabel(column):
+    """SQL: `column` has the form of a device label (nervous/mesh/labels.py LABEL): 3 to 40 ASCII letters, digits or
+    hyphens, starting and ending with a letter or digit. The common words labels.label_reason also refuses are the
+    owner's command's to check (the routing reads only labels that pass it, labels.enrolled_labels)."""
+    return (_txt(column) + f" AND length({column}) BETWEEN 3 AND 40 AND {column} NOT GLOB '*[^A-Za-z0-9-]*'"
+            f" AND {column} GLOB '[A-Za-z0-9]*[A-Za-z0-9]'")
+
+
+# Lane S2b (ruling R-14, second security review finding 2): the owner names a device when approving it. A device's
+# `label` stays what it asked with (a suggestion, never trusted); nervous_device_names holds the name the owner gave it,
+# the one a task is routed by (nervous/mesh/labels.py). A table of its own rather than a column, so that the migration
+# can run again and change nothing, as every migration from 25 on (tests/mcs/test_schema_25.py). The migration names
+# each enrolled device whose label already has the form after that label (nothing else is written). A name is written
+# once (never rewritten or replaced); a device moves from pending to enrolled only once it has one; and a name is
+# unique, case-folded, among the devices that are not revoked, their suggestions counted. A restore carries the rows
+# as the live file holds them (nervous/record.carry), after the devices they name.
+NERVOUS_S2B_TABLES = ("nervous_device_names",)
+NERVOUS_TABLES = NERVOUS_TABLES + NERVOUS_S2B_TABLES
+_NDEVICE_NAME = "coalesce((SELECT n.name FROM nervous_device_names n WHERE n.device = d.id), d.label)"
+_MIGRATION_33 = """
+    CREATE TABLE IF NOT EXISTS nervous_device_names(
+      device TEXT PRIMARY KEY CHECK(""" + _digest4("device") + """),
+      name TEXT NOT NULL CHECK(""" + _nlabel("name") + """),
+      named_at REAL NOT NULL CHECK(""" + _instant("named_at") + """));
+    INSERT INTO nervous_device_names(device, name, named_at)
+      SELECT id, label, enrolled_at FROM nervous_devices WHERE state = 'enrolled' AND """ + _nlabel("label") + """
+        AND id NOT IN (SELECT device FROM nervous_device_names);
+    CREATE TRIGGER IF NOT EXISTS nervous_device_names_of_a_device BEFORE INSERT ON nervous_device_names
+      WHEN NOT EXISTS (SELECT 1 FROM nervous_devices WHERE id = NEW.device)
+      """ + _lrefuse("a name is given to a device that asked") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_device_names_free BEFORE INSERT ON nervous_device_names
+      WHEN EXISTS (SELECT 1 FROM nervous_devices d WHERE d.id <> NEW.device AND d.state <> 'revoked'
+        AND lower(""" + _NDEVICE_NAME + """) = lower(NEW.name))
+      """ + _lrefuse("another device is called that already") + """;
+    CREATE TRIGGER IF NOT EXISTS nervous_device_names_fixed BEFORE UPDATE ON nervous_device_names
+      """ + _lrefuse("a device's name is never rewritten") + """;
+    """ + _sleep_never_replaced("nervous_device_names", ("device",), "the name of a device") + """
+    CREATE TRIGGER IF NOT EXISTS nervous_devices_approved_named BEFORE UPDATE OF state ON nervous_devices
+      WHEN OLD.state = 'pending' AND NEW.state = 'enrolled'
+        AND NOT EXISTS (SELECT 1 FROM nervous_device_names WHERE device = NEW.id)
+      """ + _lrefuse("the owner names a device when approving it") + ";"
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3685,6 +3728,8 @@ MIGRATIONS = [
     _MIGRATION_NERVOUS_W3,
     # ---- version 32 (NERVOUS W5, SPEC 4.5: devices, delegated requests, nonces) ----------------------------------
     _MIGRATION_NERVOUS_W5,
+    # ---- version 33 (NERVOUS S2b, ruling R-14: the name the owner gives a device at approval) ------------------
+    _MIGRATION_33,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

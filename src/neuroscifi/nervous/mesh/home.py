@@ -43,6 +43,7 @@ import time
 
 from ...instance import store
 from ...instance.errors import Conflict, ValidationError
+from ...localserver import NoLookupBind
 from ...webcortex import nodes, signing
 from .. import config, environments, record, vocab
 from . import labels, protocol, sync
@@ -347,8 +348,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 BUSY = protocol.dumps({"busy": True})
 
 
-class Server(http.server.ThreadingHTTPServer):
-    """The listener: one thread per request, at most protocol.MAX_CONCURRENT at once. Past that a connection gets a
+class Server(NoLookupBind, http.server.ThreadingHTTPServer):
+    """The listener (bound without a name lookup: localserver.NoLookupBind): one thread per request, at most
+    protocol.MAX_CONCURRENT at once. Past that a connection gets a
     plain 503 (unsigned: nothing was read; the device takes it as the home being out of reach) from the accepting
     thread, and is closed; `busy` counts them."""
     daemon_threads = True

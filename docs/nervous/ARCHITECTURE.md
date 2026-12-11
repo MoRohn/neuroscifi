@@ -119,7 +119,10 @@ one `levels.Operation`, or None when it cannot pick exactly one target (it refus
 returns a `levels.Effect`. Every changing operation in the files and terminal kinds runs in the bubblewrap sandbox of
 `levels.sandbox` (no network unless the chosen grant has it, the home folder and the individual's files hidden).
 Removals go to `<folder>/.nervous-trash/` unless the grant was made with `--delete-for-good` (being changed: see
-STATUS).
+STATUS). `nsf nervous trash list|restore|empty` (lane N21) lists the entries of every files grant's folder (in force
+or not) with their original paths, puts one back (never over something there now) and, only at the owner's command
+at a terminal, deletes the older ones for good; the commands and the level share one implementation in
+`levels/cli.py` (`to_trash`, `trash_entries`, `trash_restore`, `trash_due`, `trash_empty`).
 
 ## 4. The closed loop
 
@@ -190,7 +193,7 @@ as untrusted data.
 | Results by level (decayed counts) | `nervous_routes` (`observe.reliability`) | `nsf nervous status` |
 | Skills by state, devices enrolled | `nervous_skills`, `nervous_devices` | `nsf nervous status`, `nsf nervous skills`, `nsf nervous devices` |
 | The last change regulation made to a setting | `nervous_policies` (`regulation.last_change`) | `nsf nervous status` |
-| The web switch | actions need web access on (decision D-N7) | `nsf nervous status`, `self_description` limits |
+| The web switch | not a condition of actions (decision D-N7): with it off the worker claims action tasks alone, while a grant is in force and the settings are readable and not halted (`intake.actions_open`) | `nsf nervous status`, the console's `/api/web/status` `actions` |
 
 `nervous.observe` reads stored rows only, never writes, never probes a level, and is the one module the three seams
 inside the MCS pinned closure (Presence, self-description, internal state) import.
@@ -374,6 +377,7 @@ requests are revoked by trigger; while halted, every answer the device gets is t
 | `nsf nervous explain [ID]` | the causal chain of one task: objective, ceiling, first look, each step (wanted, prediction, operation or refusal, observation, verdict, channel, rung), outcome, what the final check read, what the record holds now, the question | `nervous/explain.py` |
 | `nsf nervous explain ID --trace` | one JSON line per event: fixed words, numbers, digests and handles, never text (SPEC 16.4) | `explain.trace`, `explain.trace_lines` |
 | `nsf nervous probe [LEVEL]` | each provider's own availability sentence on your machine now | `nervous.cli.probe` |
+| `nsf nervous trash list [PLACE]` | each entry of the trash of the folders you allowed, its original path and when it went there | `nervous.cli._cmd_trash`, `levels/cli.py` |
 | The report | the research report's shape with `action` (episode, outcome, channel, steps, levels, reflex, skill, reason, undo, checked) and limitation sentences | `nervous/report.py`, `nervous/words.py` |
 | Presence | existing activity words per phase; subsystem `nervous` | `presence/aggregator.py` |
 | Events | `stage`, `decision`, `error`, end events, all with `detail.phase` | `web_events` |

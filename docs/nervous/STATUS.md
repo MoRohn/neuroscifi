@@ -89,12 +89,12 @@ Each with the lead's recommendation (SPEC 20.2 and the log).
 | D-N4 | Install phone tooling? | Answered by the owner: yes (installed, practice phone). |
 | D-N5 | On which machine do benchmarks run? | The Mac Studio for OSWorld and AndroidWorld subsets; WebArena needs x86. |
 | D-N6 | May family members or MCP clients start actions? | MCP never; family members later, with per-member grants. Pocket and voice carry the family tag today, so they cannot start actions; deciding this decides whether they can. |
-| D-N7 | Should actions stop needing the web switch on? | Yes, in the second landing. |
+| D-N7 | Should actions stop needing the web switch on? | Answered by the owner: yes. Built by lane N21 (branch `nervous-n21`): an action needs a live grant and readable, not-halted settings, not web research. |
 | D-N8 | A forget does not reach a skill copy on an offline device until it reconnects: accept? | Accept the gap (recorded in GAPS). |
 | D-N9 | Should the mesh listener start by itself? | No: manual until a real second machine is in use. |
 | D-N10 | Offer live keyboard injection on the owner's desktop session? | Not beyond `nsf nervous probe`. |
 | D-N11 | Freeze the registration? | Only after the owner has read the development record. |
-| D-N12 | Give CI a working bubblewrap? | Yes. |
+| D-N12 | Give CI a working bubblewrap? | Answered by the owner: yes. Lane N21 added the install and a probe step to CI's tests job; not verified until a push runs it. |
 | New | Push `nervous-system` (and `ci-fix-470a70f7`)? | The owner's word. |
 | New | Run the live development command (about 344 tasks, 3.4 to 8.3 M tokens, 6 to 11.5 hours on the owner's model server)? | The owner's word; after N18's fixes. |
 | New | Pair a real phone, and by which method? | The six-digit code method (the QR method needs mDNS). |

@@ -94,7 +94,9 @@ def test_the_rendered_words_name_the_agent_and_claim_nothing(individual):
     text = "\n".join(said)
     assert not CLAIMS.search(text) and "{" not in text
     assert said[0] == "Your Neuro agent can act in 1 place you allowed: the folder Notes (lasting changes)."
-    assert said[1] == status.WEB_OFF
+    assert said[1] == words(status.WEB_OFF) == ("Web research is off. Actions do not need it: your Neuro agent still "
+                                                "acts in the places you allowed (a site you allowed included), and an "
+                                                "action never searches the web.")       # owner decision D-N7
     assert "your machine" in text
 
 
