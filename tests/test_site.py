@@ -1,12 +1,13 @@
 """The product website (site/, built by scripts/site/build_site.py, deployed by .github/workflows/pages.yml): a build
 is complete, works under the repository's /neuroscifi/ path, keeps its strict CSP and reuses the product's entity
-modules unchanged; the guided page (get/) is built with the installer's sha256 and claims nothing outside the
-capability register. No browser here: tests/e2e/test_site_e2e.py and test_get_e2e.py drive the built pages."""
+modules unchanged; the guided page (get/) offers the two downloads made from the installer, with every sha256, and
+claims nothing outside the capability register. No browser here: tests/e2e/test_site_e2e.py and test_get_e2e.py drive the built pages."""
 import hashlib
 import importlib.util
 import re
 import subprocess
 import sys
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -218,62 +219,117 @@ def _visible_text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).replace("&nbsp;", " ")
 
 
+DOWNLOADS = {"NeuroSF-Installer-Linux.zip": "Install NeuroSF.sh", "NeuroSF-Installer-Mac.zip": "Install NeuroSF.command"}
+
+
 def test_site_build_serves_the_installer_and_prints_its_sha256_on_the_guided_page(built):
     script = INSTALLER.read_bytes()
     sha = hashlib.sha256(script).hexdigest()
     assert (built / "install.sh").read_bytes() == script
     assert (built / "install.sh.sha256").read_text(encoding="utf-8") == f"{sha}  install.sh\n"   # sha256sum -c
-    page = Page((built / "get" / "index.html").read_text(encoding="utf-8"))
-    verify = [a for t, a in page.tags if a.get("id") == "verify"]
-    assert verify and "hidden" not in verify[0], "the checksum line is hidden although the installer is there"
-    assert sha in (built / "get" / "index.html").read_text(encoding="utf-8")
+    assert f'<code id="sha">{sha}</code>' in (built / "get" / "index.html").read_text(encoding="utf-8")
 
 
-def test_site_build_without_the_installer_hides_the_checksum_line(tmp_path):
-    out = tmp_path / "neuroscifi"
-    files = _load_build_module().build(out, BASE, installer=tmp_path / "no-such-install.sh")
-    assert "install.sh" not in files and not (out / "install.sh").exists()
-    text = (out / "get" / "index.html").read_text(encoding="utf-8")
-    assert "{{" not in text
-    verify = [a for t, a in Page(text).tags if a.get("id") == "verify"]
-    assert verify and "hidden" in verify[0]
+@pytest.mark.parametrize("zip_name", sorted(DOWNLOADS))
+def test_site_build_makes_each_download_from_the_installer_with_only_its_marker_changed(built, zip_name):
+    data = (built / zip_name).read_bytes()
+    with zipfile.ZipFile(built / zip_name) as z:
+        (info,) = z.infolist()
+        inner = z.read(info)
+    assert info.filename == DOWNLOADS[zip_name]
+    assert info.create_system == 3 and (info.external_attr >> 16) == 0o100755   # a regular file, 0755, for Unix
+    script = INSTALLER.read_bytes()
+    assert script.count(b"\nFROM_DOWNLOAD=0\n") == 1
+    assert inner == script.replace(b"\nFROM_DOWNLOAD=0\n", b"\nFROM_DOWNLOAD=1\n")
+    assert [a for a, b in zip(inner.splitlines(), script.splitlines()) if a != b] == [b"FROM_DOWNLOAD=1"]
+    sha = hashlib.sha256(data).hexdigest()
+    assert (built / f"{zip_name}.sha256").read_text(encoding="utf-8") == f"{sha}  {zip_name}\n"
+    page = (built / "get" / "index.html").read_text(encoding="utf-8")
+    key = "mac" if "Mac" in zip_name else "linux"
+    assert f'<code id="sha-{key}">{sha}</code>' in page
+    assert f"{-(-len(data) // 1000)} kB" in page                         # the size beside the button
 
 
-def test_site_build_fails_without_the_installer_when_it_is_required(tmp_path):
-    with pytest.raises(SystemExit, match="missing.sh is missing .--require-installer"):
-        _load_build_module().build(tmp_path / "out", BASE, installer=tmp_path / "missing.sh", require_installer=True)
+def test_site_build_makes_the_real_installers_downloads_byte_for_byte_the_same_twice(tmp_path):
+    build = _load_build_module().build
+    version = re.search(r"^INSTALLER_VERSION=(\S+)$", (ROOT / "scripts" / "install" / "install.sh").read_text(), re.M)[1]
+    one, two = build(tmp_path / "a", BASE), build(tmp_path / "b", BASE)    # the real scripts/install/install.sh
+    assert one == two
+    for zip_name, inner in DOWNLOADS.items():
+        assert (tmp_path / "a" / zip_name).read_bytes() == (tmp_path / "b" / zip_name).read_bytes(), zip_name
+        with zipfile.ZipFile(tmp_path / "a" / zip_name) as z:
+            info = z.getinfo(inner)
+            text = z.read(info).decode()
+        assert "-".join(f"{n:02d}" for n in info.date_time[:3]) == version and info.date_time[3:] == (0, 0, 0)
+        assert "\nFROM_DOWNLOAD=1\n" in text and text.rstrip().endswith('main __nsf_installer_complete__ "$@"')
 
 
-def test_site_deployment_requires_the_installer_and_smoke_checks_the_guided_page():
+def test_site_build_fails_without_the_installer_or_its_marker(tmp_path):
+    with pytest.raises(SystemExit, match="missing.sh is missing"):
+        _load_build_module().build(tmp_path / "out", BASE, installer=tmp_path / "missing.sh")
+    unmarked = tmp_path / "install.sh"
+    unmarked.write_text("#!/bin/sh\necho no marker\n")
+    with pytest.raises(SystemExit, match="exactly one line FROM_DOWNLOAD=0"):
+        _load_build_module().build(tmp_path / "out", BASE, installer=unmarked)
+
+
+def test_site_deployment_smoke_checks_the_guided_page_the_installer_and_both_downloads():
     workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     assert '"scripts/install/**"' in workflow
-    assert "--require-installer" in workflow
     assert '"${url}get/"' in workflow and "Get NeuroSF" in workflow
     assert '"${url}install.sh"' in workflow and "#!/bin/sh" in workflow
     assert "Get NeuroSF" in (ROOT / "site" / "get" / "index.html").read_text(encoding="utf-8")
-    # all three are fetched inside the retry loop (the CDN may serve a new page before the new installer), and the
-    # sha256 the guided page shows must be the served installer's
+    # every file is fetched inside the retry loop (the CDN may serve a new page before the new files), and the sha256
+    # the guided page shows must be the served file's
     loop = workflow[workflow.index("for i in $(seq"):workflow.index("done", workflow.index("for i in $(seq"))]
     for fetched in ('"$url" page.html', '"${url}get/" get.html', '"${url}install.sh" install.sh'):
         assert fetched in loop, fetched
-    assert 'sha256sum install.sh' in loop and '<code id="sha">' in loop and '"$shown" != "$served"' in loop
+    for zip_name, key in (("NeuroSF-Installer-Linux.zip", "linux"), ("NeuroSF-Installer-Mac.zip", "mac")):
+        assert f'"${{url}}{zip_name}"' in loop and f'"${{url}}{zip_name}.sha256"' in loop, zip_name
+        assert f'<code id="sha-{key}">{{{{{key.upper()}_ZIP_SHA256}}}}</code>' in (
+            ROOT / "site" / "get" / "index.html").read_text(encoding="utf-8")
+    assert "sha256sum -c" in loop and 'id=\\"sha-$key\\"' in loop
     assert '<code id="sha">{{INSTALL_SHA256}}</code>' in (ROOT / "site" / "get" / "index.html").read_text(encoding="utf-8")
 
 
 def test_site_hero_and_begin_lead_to_the_guided_page(built):
-    page = Page((built / "index.html").read_text(encoding="utf-8"))
+    html = (built / "index.html").read_text(encoding="utf-8")
+    page = Page(html)
     primary = [a for t, a in page.tags if t == "a" and "btn-primary" in a.get("class", "").split()]
-    assert primary and primary[0]["href"] == "get/", primary
-    assert "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh" in (built / "index.html").read_text(encoding="utf-8")
+    assert [a["href"] for a in primary] == ["get/", "get/"], primary            # the hero's and Begin's, nothing else
+    start = html.index('<section class="begin" id="begin"')
+    begin = html[start:html.index("</section>", start)]
+    words = _visible_text(begin)
+    assert "<pre" not in begin and "curl" not in begin and "install.sh" not in begin, "Begin shows no command"
+    assert not re.search(r"--(core|standard|yes|check)\b", begin), "and no flag"
+    assert "<dl" not in begin and "<table" not in begin                             # no three-row table either
+    assert begin.count("btn-primary") == 1 and ">Get NeuroSF</a>" in begin
+    assert "Beta only on Mac Studio" in words and "64-bit Linux computer" in words
+    assert '<ul class="links" aria-label="Go further">' in begin
 
 
-def test_site_guided_page_stages_and_their_addresses(built):
-    page = Page((built / "get" / "index.html").read_text(encoding="utf-8"))
-    stages = ["discover", "personalize", "prepare", "install", "initialize", "awaken"]
-    sections = [a["id"] for t, a in page.tags if t == "section" and "stage" in a.get("class", "").split()]
-    assert sections == stages
-    rail = [a["href"] for t, a in page.tags if t == "a" and a.get("href", "").startswith("#") and a["href"][1:] in stages]
-    assert [f"#{s}" for s in stages] == rail[:6]
+def test_site_guided_page_is_one_screen_with_two_downloads_steps_the_terminal_way_and_the_questions(built):
+    html = (built / "get" / "index.html").read_text(encoding="utf-8")
+    page = Page(html)
+    links = {a.get("id"): a["href"] for t, a in page.tags if t == "a" and "btn-dl" in a.get("class", "").split()}
+    assert links == {"dl-linux": "../NeuroSF-Installer-Linux.zip", "dl-mac": "../NeuroSF-Installer-Mac.zip"}
+    assert all("download" in a for t, a in page.tags if t == "a" and "btn-dl" in a.get("class", "").split())
+    assert not [a for t, a in page.tags if "stage" in a.get("class", "").split()], "no wizard stages are left"
+    radios = [a["value"] for t, a in page.tags if t == "input" and a.get("name") == "os"]
+    assert radios == ["linux", "mac", "windows"]
+    steps = html[html.index('<ol class="steps-list">'):html.index("</ol>", html.index('<ol class="steps-list">'))]
+    assert [h for h in re.findall(r"<h3>(.*?)</h3>", steps)] == [
+        "Download", "Open it", "The window sets everything up", "Say hello", "Add your phone"]
+    assert "Run as a Program" in steps and "Open Anyway" in steps and "Add a phone" in steps
+    assert "<pre" not in steps and "curl" not in steps, "the steps hold no command"
+    adv = html[html.index('<details class="adv"'):html.index("</details>", html.index('<details class="adv"'))]
+    assert "Prefer a terminal, or setting up over SSH?" in adv
+    for option in ("--core", "--standard", "--without NAME", "--dir DIR", "--yes", "--check", "nsf check"):
+        assert f"<code>{option}</code>" in adv, option
+    assert "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh" in adv
+    assert html.index('<details class="adv"') > html.index('<ol class="steps-list">')
+    questions = re.findall(r"<details><summary>(.*?)</summary>", html[html.index('id="questions"'):])
+    assert len(questions) == 10, questions
 
 
 @pytest.mark.parametrize("name", ["index.html", "get/index.html"])
@@ -283,6 +339,7 @@ def test_site_pages_claim_nothing_outside_the_capability_register(built, name):
     installs on Windows yet; any other Linux computer is not a reference machine. A sentence that says otherwise is a
     mistake."""
     text = _visible_text((built / name).read_text(encoding="utf-8"))
+    text = re.sub(r"NeuroSF-Installer-(?:Linux|Mac)\.zip", "the download", text)    # a file's name is not a claim
     sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
     for sentence in sentences:
         if re.search(r"\bMac\b|Mac Studio|Windows", sentence):
