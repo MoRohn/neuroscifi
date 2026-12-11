@@ -277,7 +277,8 @@ function render() {
   rail();
 }
 
-// A command, drawn so that a line breaks only between its words, or after a slash of the address: never inside a flag
+// A command, drawn so that a line breaks only between its words, or after a slash of an address or a folder: never
+// inside a flag
 // such as --core. The text (what Copy takes) is exactly the command.
 function setCommand(el, text) {
   if (el.dataset.text === text) return;
@@ -295,7 +296,7 @@ function setCommand(el, text) {
     if (i) parts.push(' ');
     const tok = document.createElement('span');
     tok.className = 'tok';
-    if (/^https?:\/\//.test(word)) {
+    if (word.includes('/')) {   // an address or a folder: it may break after a slash
       word.split(/(?<=\/)/).forEach((piece, k) => { if (k) tok.append(document.createElement('wbr')); tok.append(piece); });
     } else tok.textContent = word;
     parts.push(tok);
@@ -345,7 +346,7 @@ function fromHash() {
   return i;
 }
 addEventListener('hashchange', () => {
-  const i = fromHash();
+  const i = location.hash === '' ? 0 : fromHash();   // back to the page's own address: the first stage
   if (i >= 0 && i !== current) go(i, { user: true });
 });
 

@@ -203,6 +203,8 @@ button.q[aria-expanded="true"] { background: var(--ink); border-color: var(--ink
 .cmd { position: relative; margin-top: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .cmd pre { margin: 0; padding: 16px 20px; white-space: pre-wrap; overflow-wrap: normal; font-size: .9rem; line-height: 1.65; }
 .cmd .tok { white-space: nowrap; }
+.cmd pre { overflow-x: auto; }   /* the last resort for one very long word; focusable (tabindex) for the keyboard */
+.cmd pre:focus-visible { outline-offset: -3px; border-radius: var(--r-lg); }
 .cmd pre::before { content: "$ "; color: var(--ink-muted); user-select: none; -webkit-user-select: none; }
 .cmd-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; }
 .cmd-bar .cmd-where { margin: 0; padding: 8px 0 0 20px; font-size: .74rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;

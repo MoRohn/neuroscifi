@@ -164,7 +164,7 @@
       <div class="cmd cmd-bar">
         <p class="cmd-where" aria-hidden="true">In a terminal · changes nothing</p>
         <button type="button" class="copy" data-copy="cmd-check" aria-label="Copy the check command">Copy</button>
-        <pre id="cmd-check"><code data-bind="check">curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --check</code></pre>
+        <pre id="cmd-check" tabindex="0"><code data-bind="check">curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --check</code></pre>
       </div>
       <p class="copy-status" role="status"></p>
       <div class="cols">
@@ -211,7 +211,7 @@
       <div class="cmd cmd-bar cmd-hero">
         <p class="cmd-where" aria-hidden="true">In a terminal on your machine</p>
         <button type="button" class="copy" data-copy="cmd-install" aria-label="Copy the install command">Copy</button>
-        <pre id="cmd-install"><code data-bind="command">curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh</code></pre>
+        <pre id="cmd-install" tabindex="0"><code data-bind="command">curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh</code></pre>
       </div>
       <p class="copy-status" role="status"></p>
       <p class="lead">Paste it into a terminal on your machine. The terminal shows the real progress; this page cannot see your machine, on purpose.</p>
@@ -293,13 +293,13 @@
     <ol class="wake">
       <li>
         <h3>Its first words</h3>
-        <div class="cmd cmd-small"><pre id="cmd-nsfcheck"><code>nsf check</code></pre><button type="button" class="copy" data-copy="cmd-nsfcheck" aria-label="Copy nsf check">Copy</button></div>
+        <div class="cmd cmd-small"><pre id="cmd-nsfcheck" tabindex="0"><code>nsf check</code></pre><button type="button" class="copy" data-copy="cmd-nsfcheck" aria-label="Copy nsf check">Copy</button></div>
         <p class="copy-status" role="status"></p>
         <p>Checks each part, from your individual and the console to each service: ready, needs attention (with the fix) or left out. Then it asks your Neuro agent a short first question. Its reply appears as <q>Your Neuro agent: …</q>.<span class="core-only"> With the core install there is no model yet, so it says that answers are extractive until one is configured.</span></p>
       </li>
       <li>
         <h3>The console</h3>
-        <div class="cmd cmd-small"><pre id="cmd-start"><code>nsf start</code></pre><button type="button" class="copy" data-copy="cmd-start" aria-label="Copy nsf start">Copy</button></div>
+        <div class="cmd cmd-small"><pre id="cmd-start" tabindex="0"><code>nsf start</code></pre><button type="button" class="copy" data-copy="cmd-start" aria-label="Copy nsf start">Copy</button></div>
         <p class="copy-status" role="status"></p>
         <p>The installer ends by opening it for you. Next time, this starts your Neuro agent and opens the console in your browser.</p>
       </li>
