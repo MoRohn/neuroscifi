@@ -1,21 +1,21 @@
 # The product website
 
 NeuroSciFi's public page at <https://morohn.github.io/neuroscifi/>: one static page that introduces your Neuro agent,
-the guided setup page at [`get/`](https://morohn.github.io/neuroscifi/get/), the installer it hands out
-(`install.sh`), and a 404 page. It is served by GitHub Pages from this repository. Its measured results are in
+the guided setup page at [`get/`](https://morohn.github.io/neuroscifi/get/), the downloads it hands out (two zips
+made from the installer) and the installer itself (`install.sh`), and a 404 page. It is served by GitHub Pages from this repository. Its measured results are in
 [VALIDATION.md](VALIDATION.md).
 
 ## Where the source is
 
 | Path | What it is |
 |---|---|
-| [`site/index.html`](../../site/index.html) | the page: hero, then the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` |
+| [`site/index.html`](../../site/index.html) | the page: hero, then the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` ("Download, open, say hello.": one Get NeuroSF button to `get/`, where it runs, no command) |
 | [`site/site.css`](../../site/site.css) | layout and composition only; colours, type and controls come from the product's design files |
 | [`site/site.mjs`](../../site/site.mjs) | the choreography: the entity figures, the hero tour, the tabs, the theme choice |
 | [`site/hero-gl.mjs`](../../site/hero-gl.mjs) | the hero's brain picture, kept moving by a small WebGL shader |
-| [`site/get/index.html`](../../site/get/index.html) | the guided setup page: the six stages `#discover`, `#personalize`, `#prepare`, `#install`, `#initialize`, `#awaken`, and the questions |
-| [`site/get/get.mjs`](../../site/get/get.mjs), [`get.css`](../../site/get/get.css), [`get-boot.js`](../../site/get/get-boot.js) | its journey, state, command and figure; its layout; the stage shown before first paint |
-| [`scripts/install/install.sh`](../../scripts/install/install.sh) | the installer, served at the site root as `install.sh` with `install.sh.sha256` (built by the installer lane) |
+| [`site/get/index.html`](../../site/get/index.html) | the guided setup page: one download, five steps (`#steps`), the terminal way folded away (`#adv`), and the questions (`#questions`) |
+| [`site/get/get.mjs`](../../site/get/get.mjs), [`get.css`](../../site/get/get.css), [`get-boot.js`](../../site/get/get-boot.js) | the switch, Copy and the figure; the layout; the download picked before first paint |
+| [`scripts/install/install.sh`](../../scripts/install/install.sh) | the installer, served at the site root as `install.sh` with `install.sh.sha256`, and the source of the two downloads |
 | [`site/404.html`](../../site/404.html), [`robots.txt`](../../site/robots.txt), [`sitemap.xml`](../../site/sitemap.xml) | the rest of what Pages serves |
 | [`site/img/`](../../site/img) | the hero picture, in three widths |
 | [`scripts/site/build_site.py`](../../scripts/site/build_site.py) | the build |
@@ -24,33 +24,27 @@ the guided setup page at [`get/`](https://morohn.github.io/neuroscifi/get/), the
 
 ## The guided page (`get/`)
 
-One journey on one page, not six pages: **Discover → Personalize → Prepare → Install → Initialize → Awaken**. Each
-stage has its own address (`get/#install`), so back, forward and shared links work; `get-boot.js` shows the stage
-the address names before first paint, and without script every stage shows, one after another.
+One screen, no stages (the owner, 2026-12-11: "a single guided setup process with a download button and not
+commands"). The six-stage wizard it replaced, with its two choices and personalised command, is gone; the installer
+itself recommends the install and asks for it.
 
-- **Two choices** build the command. Where your Neuro agent will live (preselected from a guess the page calls a
-  guess: `navigator.userAgentData`, `getHighEntropyValues`, the WebGL renderer's name) and the install
-  (preselected to the installer's recommendation: standard only on the NVIDIA DGX Spark, core elsewhere; on another
-  Linux computer with an NVIDIA GPU, Standard stays selectable, marked "worth trying"). The recommendation adds no
-  flag, since the installer decides on the machine itself: `--core` appears only when the person picks the Core card,
-  `--standard` only when they pick Standard where it is not the recommendation, and a guess never adds one. "More
-  options" adds `--without NAME`, `--dir` (a full path; not `/` or the home folder itself, `~` only at the start)
-  and `--yes`. A Mac or Windows gets an honest "not yet" and no command anywhere on the page, Initialize and Awaken
-  included.
-- **The command** follows the installer's interface contract: `curl -fsSL BASE/install.sh | sh`, with
-  `-s -- FLAGS` when the choices add flags. BASE is the page's own site address (a fork or a local preview hands out
-  its own script, when its address holds only plain characters; otherwise, and from a file, the canonical address). Install also gives the review path (download, read, run) and
-  the script's sha256, which the build writes in. The page never talks to the machine: the terminal is the
-  truthful progress surface, and Initialize and Awaken say what it will show.
-- **State** stays in this browser only (`localStorage` key `nsf.get`): the choices, the furthest stage reached and
-  the last one seen. A returning visitor at `get/` sees "Welcome back" with a way to continue where they left off;
-  Start over (shown once there is something of the person's own to forget) forgets everything. A stage not reached
-  yet cannot be chosen from the rail, but its address works, and an address that jumps ahead marks nothing before it
-  done. Another address (`#questions`) is left as it is.
-- **The figure** is the product's own planner, motion engine, renderer and gestures (`behavior.mjs`). It is dormant
-  at Discover (resting, dim), then asking, researching, construction and execution, and fully present at Awaken.
-  Its size, light and vigour grow with each stage. It nods when a choice is taken on, lifts at each new stage, and
-  wakes at Awaken. Under reduced motion it is drawn once and nothing moves.
+- **The download.** `get-boot.js` picks it before first paint from what the browser says (`userAgentData.platform`,
+  else `navigator.platform`): a Mac gets **Download for Mac (beta)** with "Beta only on Mac Studio" under it, Windows
+  gets "Windows: not yet" and nothing to download, anything else **Download for Linux**; a phone or tablet gets the
+  Linux download and a note to download on the computer instead. Each button names its file and size. "Not this
+  computer?" (three radios) chooses another; nothing is kept between visits. Without script both downloads and both
+  ways of opening them show.
+- **Five steps** in plain words, each following the computer chosen: Download; Open it (GNOME's "Run as a Program",
+  Dolphin's "Launch"; on a Mac, a double-click, and "Open Anyway" if macOS refuses it); the window sets everything
+  up (what it asks, how long, about 94 GB only for the standard install); Say hello (keep the window open: closing it
+  stops your Neuro agent); Add your phone.
+- **The terminal way**, one closed `<details>` ("Prefer a terminal, or setting up over SSH?"): the curl command with
+  Copy, the options `--check`, `--core`, `--standard`, `--without NAME`, `--dir DIR`, `--yes`, the exit codes, the
+  review path, the sha256 of `install.sh` and of both zips, and `nsf check`, `nsf start`, `nsf add-phone`.
+- **The questions**: the same ten, closed.
+- **The figure** is the product's own planner, motion engine, renderer and gestures (`behavior.mjs`), present, as an
+  illustration: it nods when another computer is chosen and lifts when a download is clicked. The page never talks
+  to the machine and shows no progress: the installer's window does. Under reduced motion it is drawn once.
 
 ## How it reuses the product
 
@@ -62,9 +56,13 @@ product at build time, unchanged:
 - the design files `ui.css`, `theme.css` and `theme-boot.js` into `app/`;
 - the brain emblem, favicons and social card from `docs/assets/brand/` into `brand/`;
 - the README's screenshots from `docs/assets/screenshots/` into `img/`;
-- the installer `scripts/install/install.sh` to the site root as `install.sh`, with `install.sh.sha256`. Its sha256
-  replaces `{{INSTALL_SHA256}}` in `get/`. Without the script, the page is built with its checksum line hidden;
-  `--require-installer`, which the deployment passes, makes a missing script an error.
+- the installer `scripts/install/install.sh` to the site root as `install.sh`, with `install.sh.sha256`, and as the
+  two downloads: `NeuroSF-Installer-Linux.zip` holding `Install NeuroSF.sh` and `NeuroSF-Installer-Mac.zip` holding
+  `Install NeuroSF.command`, each the installer with its one line `FROM_DOWNLOAD=0` set to 1, with a `.sha256` beside
+  it. The zips are byte-reproducible: stored, dated by the installer's `INSTALLER_VERSION`, mode 0755 recorded for Unix
+  (`create_system` 3) so Archive Utility and GNOME's extractor keep the file runnable. `get/` gets the sha256 of each
+  file (`{{INSTALL_SHA256}}`, `{{LINUX_ZIP_SHA256}}`, `{{MAC_ZIP_SHA256}}`) and the zips' sizes (`{{LINUX_ZIP_SIZE}}`,
+  `{{MAC_ZIP_SIZE}}`). Without the script, or without its marker line, the build fails.
 
 So a change to the entity or to the design system reaches the site on the next deployment. `tests/test_site.py`
 fails if a copied module differs from its source by one byte.
@@ -97,13 +95,13 @@ python scripts/site/check_links.py               # README.md, docs/README.md, do
 `src/neuroscifi/presence/web/**`, `docs/assets/**` or the workflow itself. It can also be started by hand
 (`workflow_dispatch`). It has three jobs:
 
-1. **build**: builds into `_site` with the address Pages reports and `--require-installer`, checks the links, and
-   uploads the Pages artifact.
+1. **build**: builds into `_site` with the address Pages reports, checks the links, and uploads the Pages artifact.
 2. **deploy**: publishes the artifact to the `github-pages` environment.
 3. **smoke**: in each try, for up to about two minutes (the CDN may serve a new page before the new installer), it
-   fetches the page, `get/` and `install.sh`, and checks for HTTP 200, the hero's heading ("One developing
-   artificial"), "Get NeuroSF", an installer that starts with `#!/bin/sh`, and that the sha256 `get/` shows is the
-   `sha256sum` of the `install.sh` served. Then it checks that `app/planner.mjs` answers 200.
+   fetches the page, `get/`, `install.sh` and both zips with their `.sha256` files, and checks for HTTP 200, the hero's
+   heading ("One developing artificial"), "Get NeuroSF", an installer that starts with `#!/bin/sh`, that the sha256
+   `get/` shows for each file is the `sha256sum` of the file served, and that each zip passes `sha256sum -c` against
+   its `.sha256`. Then it checks that `app/planner.mjs` answers 200.
 
 One deployment runs at a time, and a running one is never cancelled. The repository's Pages source must be set to
 "GitHub Actions".
