@@ -50,8 +50,12 @@ clean_run() {    # clean_run RUN BASE [PLATFORM] [LIMIT]
     tag=nsf-validate-$run
     image "$tag" "$base" "$platform" || { record "$run" "$base" build-failed 0 -; return; }
     name=nsf-val-$run-$$
-    docker run -d --name "$name" --memory 6g ${platform:+--platform "$platform"} -v "$OUT/src.git:/src:ro" "$tag" \
-        sleep infinity >/dev/null
+    if [ -n "$platform" ]; then
+        docker run -d --name "$name" --memory 6g --platform "$platform" -v "$OUT/src.git:/src:ro" "$tag" sleep infinity \
+            >/dev/null
+    else
+        docker run -d --name "$name" --memory 6g -v "$OUT/src.git:/src:ro" "$tag" sleep infinity >/dev/null
+    fi
     docker cp "$OUT/install.sh" "$name:/tmp/install.sh" >/dev/null
     start=$(date +%s)
     if [ "$limit" -gt 0 ]; then
@@ -79,14 +83,11 @@ resume_run() {
     docker cp "$OUT/install.sh" "$name:/tmp/install.sh" >/dev/null
     start=$(date +%s)
     docker exec -d "$name" sh -c "setsid sh -c 'cat /tmp/install.sh | sh -s -- $FLAGS' >/tmp/first.txt 2>&1; echo \$? >/tmp/first.exit"
-    waited=0
-    until docker exec "$name" grep -q 'uv pip install' /home/person/.local/state/neuroscifi/install.log 2>/dev/null; do
-        sleep 1
-        waited=$((waited + 1))
-        [ "$waited" -lt 600 ] || break
-    done
-    sleep 3
-    docker exec "$name" sh -c 'ps -eo pid,pgid,args > /tmp/ps-before.txt; pg=$(ps -eo pgid,args | awk "/sh -s -- --repo/ && !/awk/ { print \$1; exit }"); kill -INT -- "-$pg"'
+    # inside the container, as soon as uv is installing the packages (a fast network needs only seconds for them):
+    # one second in, Ctrl-C to the installer's process group, as a terminal sends it
+    docker exec "$name" sh -c 'n=0; until pgrep -f "uv pip install" >/dev/null; do sleep 0.05; n=$((n + 1)); [ $n -lt 12000 ] || exit 1; done
+        sleep 1; ps -eo pid,pgid,args > /tmp/ps-at-interrupt.txt
+        pg=$(ps -o pgid= -p "$(pgrep -f "uv pip install" | head -n 1)" | tr -d " "); kill -INT -- "-$pg"'
     until docker exec "$name" test -f /tmp/first.exit; do sleep 1; done
     first=$(docker exec "$name" cat /tmp/first.exit)
     {

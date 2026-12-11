@@ -721,11 +721,11 @@ get_app() {
     rm -rf "$PARTIAL"
     if [ "$GIT" = 1 ]; then
         begin "App folder" "getting NeuroSciFi ($REF) from $REPO, the latest version only ..."
-        if ! GIT_TERMINAL_PROMPT=0 logged git clone -q --depth 1 --branch "$REF" "$REPO" "$PARTIAL"; then
+        if ! logged git clone -q --depth 1 --branch "$REF" "$REPO" "$PARTIAL"; then
             rm -rf "$PARTIAL"
             # a commit rather than a branch or a tag: fetch just that one
             { logged git init -q "$PARTIAL" && logged git -C "$PARTIAL" remote add origin "$REPO" \
-                && GIT_TERMINAL_PROMPT=0 logged git -C "$PARTIAL" fetch -q --depth 1 origin "$REF" \
+                && logged git -C "$PARTIAL" fetch -q --depth 1 origin "$REF" \
                 && logged git -C "$PARTIAL" checkout -q FETCH_HEAD; } \
                 || { finish "not done"; fail "NeuroSciFi could not be fetched from $REPO ($REF)" "check the address and the network, then run the same command again"; }
         fi
@@ -766,7 +766,7 @@ update_app() {
     fi
     begin "App folder" "bringing $(short "$APP") up to date ..."
     UA_BEFORE=$(git -C "$APP" rev-parse HEAD 2>/dev/null)
-    if ! GIT_TERMINAL_PROMPT=0 logged git -C "$APP" fetch -q --depth 1 origin "$REF"; then
+    if ! logged git -C "$APP" fetch -q --depth 1 origin "$REF"; then
         finish "not done"
         warn "" "it could not be fetched (kept as it is; the log says why)"
         return 0
@@ -959,6 +959,8 @@ main() {
     ARGS_SHOWN=$(shown "$@")
     [ "$JSON" = 1 ] && QUIET=1
     colours
+    GIT_TERMINAL_PROMPT=0       # git never asks for a password: a repository that needs one is an error, said plainly
+    export GIT_TERMINAL_PROMPT
 
     if [ -z "${HOME:-}" ] || [ ! -d "$HOME" ]; then
         printf 'install.sh: HOME is not set to a folder; NeuroSciFi installs for one account, in its home folder\n' >&2
@@ -1041,6 +1043,7 @@ EOF
         out ""
         CK_FLAGS=
         [ "$CORE" = 1 ] && CK_FLAGS=" --core"
+        for CK_NAME in $WITHOUT; do CK_FLAGS="$CK_FLAGS --without $CK_NAME"; done
         out "  This was a check only: nothing was changed. To install:"
         out "    $PAGE_COMMAND${CK_FLAGS:+ -s --$CK_FLAGS}"
         exit 0
