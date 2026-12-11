@@ -1206,6 +1206,8 @@ main() {
         exit 2
     fi
     shift
+    # Nothing made here is writable by others, whatever the account's umask (Ubuntu gives a login shell 002).
+    umask "$(printf '%03o' $(( 0$(umask) | 022 )))"
     NL='
 '
     CHECK=0 JSON=0 CORE=0 WANT_STANDARD=0 YES=0 NO_START=0 DRY_RUN=0 QUIET=0 ATTENTION=0 KEEP_RECORD=0 INDEX_DOWN_OK=0

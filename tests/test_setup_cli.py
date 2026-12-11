@@ -6,6 +6,7 @@ they answer), which is what setup did for them before the full install; tests/te
 install with a fake docker."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
+import os
 import json
 import logging
 import shlex
@@ -526,3 +527,25 @@ def test_setup_does_not_send_the_memory_key_to_a_port_held_by_another_account(ca
     monkeypatch.setattr(monitor, "listeners", lambda port, folder="/proc/net": [("127.0.0.53", 4242)])
     step = memory_step(setup(capsys, home, *memory_models["args"])[1])
     assert step["status"] == "done" and memory_models["seen"] and memory_of(home)[1].configured
+
+
+def test_a_umask_of_002_as_on_ubuntu_still_sets_up(capsys, home):
+    """Ubuntu gives a login shell umask 002: the folders mkdir(parents=True) makes were group-writable and the
+    record's own check refused ~/.config/neuroscifi (found by the first install from the live site, 2026-12-11)."""
+    old = os.umask(0o002)
+    try:
+        code, report, _ = setup(capsys, home)
+    finally:
+        os.umask(old)
+    assert code == 0 and report["ok"]
+    folder = home / "config" / "neuroscifi"
+    assert not stat.S_IMODE(folder.stat().st_mode) & 0o022
+
+
+def test_a_group_writable_folder_of_ours_from_an_earlier_run_is_tightened(capsys, home):
+    folder = home / "config" / "neuroscifi"
+    folder.mkdir(parents=True)
+    folder.chmod(0o775)
+    code, report, _ = setup(capsys, home)
+    assert code == 0 and report["ok"]
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o755
