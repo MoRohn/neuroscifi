@@ -529,6 +529,10 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
         value = _value_template([r["args"].get("value") or {"source": "none", "ref": None} for r in rows], slots)
         expect = _common([[q for q in (_plain(p, b, a) for p in r["predicates"]) if q is not None]
                           for r, b, a in zip(rows, befores, afters)], slots)
+        if value is not None and derived.parse_content(value.get("derived"), template=True) is not None:
+            # N22: what a derived write holds is the source's to decide; the digest or text it had in the sources is
+            # a memorised output, never an expectation of the skill (the post relation checks the content)
+            expect = [q for q in expect if q["p"] not in ("file_digest", "file_contains")]
         steps.append({"i": i, "verb": verb, "how": how, "level": level, "op": op, "target": target, "value": value,
                       "expect": expect})
     goals = [list(e["plan"].get("goal") or []) for e in episodes]

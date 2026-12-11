@@ -58,7 +58,7 @@ import shutil
 import time
 
 from ..instance.errors import Conflict, NotFound
-from . import config, derived, environments, hygiene, record, skills, verify
+from . import config, derived, environments, hygiene, record, skills, verify, vocab
 from . import predicates as pr
 from .intent import Intention
 from .levels import cli as cli_level
@@ -285,10 +285,18 @@ def _derived_refs(body: dict) -> list:
             and isinstance(s["value"].get("derived"), str)]
 
 
+def _content_post(body: dict) -> list:
+    """The post relations a derived content mirrors (counted, column_of, ...: the transforms' own names)."""
+    return [q for q in body.get("post") or () if q.get("p") in vocab.DERIVED_CONTENT]
+
+
 def _word_params(body: dict) -> list:
-    """The text and number parameters a derived value's words are slots of: past the sources, a variant gives each
-    another word (`variant`), so a skill that kept the training word as a literal writes the wrong thing."""
+    """The text and number parameters a derived value's words, or the arguments of the post relation it mirrors, are
+    slots of: past the sources, a variant gives each another word (`variant`), so a skill that kept the training word
+    as a literal writes the wrong thing."""
     used = {name for ref in _derived_refs(body) for name in pr.PLACEHOLDER.findall(ref)}
+    used |= {name for q in _content_post(body) for k, v in q.items() if k != "p" and isinstance(v, str)
+             for name in pr.PLACEHOLDER.findall(v)}
     return [p for p in body.get("params") or () if p["name"] in used and p["type"] in ("text", "number")]
 
 
@@ -307,10 +315,19 @@ def contents(body: dict, plan: dict, files: dict, seed: str) -> dict:
     generated from `seed` and the file's name in the form the transform reads (lines with duplicates in no order, a
     CSV whose wanted column sits among other columns, an INI file with the setting at another value or absent), so
     a skill that memorised an output, reads another file or picks its source by position writes the wrong thing.
-    Empty for any other skill (each file then holds its own path, as before)."""
+    Empty for any other skill (each file then holds its own path, as before). The form and the words come from the
+    post relation the content mirrors when the skill states one (what it is checked against, not what its own step
+    says), else from the step's derived value."""
     bound = skills.bindings(body, plan)
     found = None
-    for ref in _derived_refs(body):
+    for q in _content_post(body):
+        try:
+            q = pr.bind(q, bound or {})
+        except pr.PredicateError:
+            continue
+        found = (q["p"], tuple(q.get(a) for a in vocab.DERIVED_CONTENT_ARGS.get(q["p"], ())))
+        break
+    for ref in _derived_refs(body) if found is None else ():
         try:
             found = derived.parse_content(skills._fill(ref, bound or {}))
         except pr.PredicateError:
