@@ -1082,22 +1082,34 @@ TERMINAL = """#!/bin/sh
 me=$(basename "$0")
 echo "term $me $*" >> "$FAKE_LOG"
 [ "${FAKE_TERM_FAIL:-}" = "$me" ] && exit 1
-shift
+while [ $# -gt 0 ]; do case $1 in -e|-x|--|start) shift ;; *) break ;; esac; done
 "$@" > "$FAKE_TERM_OUT" 2>&1
 echo "window ended $?" >> "$FAKE_LOG"
+"""
+# a terminal that hands the window to a server: it returns 0 at once, and the window starts its program later
+SERVER_TERMINAL = """#!/bin/sh
+echo "term $(basename "$0") $*" >> "$FAKE_LOG"
+shift
+( sleep "${FAKE_TERM_DELAY:-3}"; "$@" > "$FAKE_TERM_OUT" 2>&1; echo "window ended $?" >> "$FAKE_LOG" ) \
+    </dev/null >/dev/null 2>&1 &
+exit 0
 """
 NOTIFY = """#!/bin/sh
 echo "notify $*" >> "$FAKE_LOG"
 """
-TERMINALS = {"x-terminal-emulator": "-e", "gnome-terminal": "--", "ptyxis": "--", "kgx": "--", "konsole": "-e",
-             "xfce4-terminal": "-x", "xterm": "-e"}
+# each program's way to run a command with its arguments in a new window (its manual; Debian Policy 11.8.3 for
+# x-terminal-emulator; xdg-terminal-exec takes the command itself)
+TERMINALS = {"xdg-terminal-exec": "", "gnome-terminal": "-- ", "ptyxis": "-- ", "kgx": "-- ", "konsole": "-e ",
+             "xfce4-terminal": "-x ", "alacritty": "-e ", "kitty": "-- ", "foot": "-- ", "wezterm": "start -- ",
+             "ghostty": "-e ", "xterm": "-e ", "x-terminal-emulator": "-e "}
+ORDER = list(TERMINALS)
 
 
-def downloaded(m, name="Install NeuroSF.sh"):
+def downloaded(m, name="Install-NeuroSF.sh"):
     """The machine's installer as the site's download carries it: the one marker line set to 1, under its own name."""
     text = m.script.read_text()
     assert text.count("\nFROM_DOWNLOAD=0\n") == 1
-    copy = m.base / name
+    copy = m.base / "My Downloads" / name          # a folder with a space: the path must still arrive whole
     _write(copy, text.replace("\nFROM_DOWNLOAD=0\n", "\nFROM_DOWNLOAD=1\n"))
     m.script = copy
     return copy
@@ -1136,18 +1148,57 @@ def test_each_terminal_program_gets_its_own_way_to_run_a_command(machine, termin
     code, _ = machine.run("--check", DISPLAY=":0", FAKE_TERM_OUT=machine.base / "w.txt")
     assert code == 0
     the_window_ends(machine)
-    assert [c for c in machine.calls() if c.startswith("term ")] == [f"term {terminal} {TERMINALS[terminal]} /bin/sh {script} --check"]
+    assert [c for c in machine.calls() if c.startswith("term ")] == [f"term {terminal} {TERMINALS[terminal]}/bin/sh {script} --check"]
 
 
 def test_a_terminal_that_cannot_open_a_window_is_passed_over_for_the_next(machine):
     downloaded(machine)
-    for name in ("x-terminal-emulator", "xterm"):
+    for name in ("xterm", "x-terminal-emulator"):
         _write(machine.shims / name, TERMINAL)
-    code, _ = machine.run("--check", WAYLAND_DISPLAY="wayland-0", FAKE_TERM_FAIL="x-terminal-emulator",
+    code, _ = machine.run("--check", WAYLAND_DISPLAY="wayland-0", FAKE_TERM_FAIL="xterm",
                           FAKE_TERM_OUT=machine.base / "w.txt")
     assert code == 0
     the_window_ends(machine)
-    assert [c.split()[1] for c in machine.calls() if c.startswith("term ")] == ["x-terminal-emulator", "xterm"]
+    assert [c.split()[1] for c in machine.calls() if c.startswith("term ")] == ["xterm", "x-terminal-emulator"]
+
+
+def test_named_terminals_come_before_x_terminal_emulator_and_xdg_terminal_exec_first(machine):
+    downloaded(machine)
+    for name in ORDER:
+        _write(machine.shims / name, TERMINAL)
+    for expected in ORDER:
+        machine.log.write_text("")
+        code, _ = machine.run("--check", DISPLAY=":0", FAKE_TERM_OUT=machine.base / "w.txt")
+        assert code == 0
+        the_window_ends(machine)
+        assert [c.split()[1] for c in machine.calls() if c.startswith("term ")] == [expected]
+        (machine.shims / expected).unlink()             # then the next in the order
+
+
+def test_a_terminal_that_returns_at_once_and_opens_its_window_later_gets_one_window(machine):
+    """gnome-terminal, ptyxis and kgx return 0 at once and start the window from a server: a window that takes 3 s to
+    start is still the only one, though another terminal program is there to try."""
+    downloaded(machine)
+    _write(machine.shims / "gnome-terminal", SERVER_TERMINAL)
+    _write(machine.shims / "xterm", TERMINAL)
+    start = time.monotonic()
+    code, text = machine.run("--check", DISPLAY=":0", FAKE_TERM_OUT=machine.base / "w.txt", TMPDIR=machine.base)
+    assert code == 0 and text == "" and time.monotonic() - start >= 3
+    assert the_window_ends(machine) == ["window ended 0"]
+    time.sleep(1)
+    assert [c.split()[1] for c in machine.calls() if c.startswith("term ")] == ["gnome-terminal"]
+    assert "opened too late" not in (machine.base / "w.txt").read_text()
+    assert list(machine.base.glob("nsf-window.*")) == []
+
+
+def test_a_window_that_opens_after_the_installer_gave_up_on_it_stops_and_changes_nothing(machine):
+    script = downloaded(machine)
+    before = tree(machine.home)
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--core",
+                             NSF_INSTALLER_RELAUNCHED=str(machine.base / "nsf-window.gone"))
+    assert code == 0 and "This window opened too late: the installer went on without it." in text
+    assert tree(machine.home) == before and not any(c.startswith(("uv", "nsf")) for c in machine.calls())
+    assert script.is_file()
 
 
 def test_without_any_terminal_program_it_says_why_on_the_desktop_and_in_the_log_and_exits_2(machine):
@@ -1156,8 +1207,9 @@ def test_without_any_terminal_program_it_says_why_on_the_desktop_and_in_the_log_
     before = tree(machine.home / ".local") if (machine.home / ".local").exists() else {}
     code, text = machine.run("--yes", DISPLAY=":0")
     assert code == 2
-    said = "NeuroSciFi could not start: no terminal program was found to show it in."
+    said = "NeuroSciFi could not start: no terminal program was found to show it in. Nothing was changed."
     assert said in text and f"sh '{script}'" in text and "Details: ~/.local/state/neuroscifi/install.log" in text
+    assert 'Or follow "Prefer a terminal" on https://morohn.github.io/neuroscifi/get/' in text
     notes = [c for c in machine.calls() if c.startswith("notify ")]
     assert len(notes) == 1 and said in notes[0]
     log = (machine.state / "install.log").read_text()
@@ -1166,22 +1218,33 @@ def test_without_any_terminal_program_it_says_why_on_the_desktop_and_in_the_log_
     assert not (machine.home / ".local" / "bin").exists() and before == {}          # nothing else was made
 
 
-@pytest.mark.parametrize("case", ["curl-sh", "mac", "no-desktop"])
+@pytest.mark.parametrize("case", ["curl-sh", "mac", "no-desktop", "ssh-x"])
 def test_only_a_linux_download_on_a_desktop_ever_opens_a_window(machine, case):
     """curl | sh and sh install.sh (FROM_DOWNLOAD=0) never open one, CI included; a Mac's .command is opened in Terminal
-    by the Mac itself; without a desktop (SSH, a service) the download runs as before."""
+    by the Mac itself; without a desktop (a service), or over SSH even with a forwarded display (ssh -X), the download
+    runs as before."""
     if case == "mac":
-        downloaded(machine, "Install NeuroSF.command")
+        downloaded(machine, "Install-NeuroSF.command")
         machine.env.update(FAKE_OS="Darwin", FAKE_ARCH="arm64", FAKE_MODEL_NAME="Mac Studio")
-    elif case == "no-desktop":
+    elif case in ("no-desktop", "ssh-x"):
         downloaded(machine)
     _write(machine.shims / "x-terminal-emulator", TERMINAL)
     _write(machine.shims / "notify-send", NOTIFY)
-    display = {} if case == "no-desktop" else {"DISPLAY": ":0"}
-    code, text = machine.run("--repo", str(machine.repo), "--core", **display)
+    extra = {} if case == "no-desktop" else {"DISPLAY": ":0"}
+    if case == "ssh-x":
+        extra["SSH_CONNECTION"] = "192.0.2.1 50000 192.0.2.2 22"
+    code, text = machine.run("--repo", str(machine.repo), "--core", **extra)
     assert code == 2 and "Nothing was changed: there is no terminal to ask for your go-ahead in." in text
     assert f"sh {machine.script} --yes" in text or f"sh '{machine.script}' --yes" in text
     assert not any(c.startswith(("term ", "notify ")) for c in machine.calls())
+
+
+def test_check_json_from_a_download_never_opens_a_window(machine):
+    downloaded(machine)
+    _write(machine.shims / "x-terminal-emulator", TERMINAL)
+    code, report = machine.check(DISPLAY=":0")
+    assert code == 0 and report["os"] == "linux"
+    assert not any(c.startswith("term ") for c in machine.calls())
 
 
 def test_a_download_that_stops_with_an_error_keeps_its_window_open_until_return(machine):
@@ -1203,6 +1266,20 @@ def test_the_terminal_way_and_a_download_that_succeeds_or_is_stopped_never_wait_
     assert code == 0 and "nsf start ran" in text and "Press Return" not in text
     code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo), "--core")
     assert code == 0 and "Stopped. Nothing was changed." in text and "Press Return" not in text
+
+
+@pytest.mark.parametrize("how", ["--yes", "ssh -t"])
+def test_a_download_with_a_terminal_and_maybe_nobody_there_never_waits_for_return(machine, how):
+    """--yes (expect, tmux, a script) or a session over SSH: a terminal, but perhaps nobody at it."""
+    downloaded(machine)
+    machine.env["FAKE_NET"] = "down"
+    args = ["--repo", str(machine.repo), "--core"]
+    if how == "--yes":
+        args.append("--yes")
+    else:
+        machine.env["SSH_TTY"] = "/dev/pts/9"
+    code, text = _pty_run(machine, [], *args, timeout=30)
+    assert code == 2 and "stopped:" in text and "Press Return" not in text
 
 
 def test_the_installer_says_that_closing_its_window_stops_your_neuro_agent(machine):
