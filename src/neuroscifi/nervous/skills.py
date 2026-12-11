@@ -8,7 +8,9 @@ The body (`nervous_skills.body`, schema SCHEMA):
      "pre": [template predicates that held on every source's first percept],
      "steps": [{"i", "verb", "how", "level", "op",
                 "target": {"role", "name"?: template, "nth"?} | null,      # a descriptor, never a handle
-                "value": {"param": the intention's parameter name} | {"secret": NAME} | {"key": KEY} | null,
+                "value": {"param": the intention's parameter name} | {"secret": NAME} | {"key": KEY} |
+                         {"derived": "<transform>[:<word or {pN}>...]"} (lane N22: a move or a content transform of
+                         derived.py, its words slots of the plan's parameters or the same word in every source) | null,
                 "expect": [template predicates]}],
      "post": [template predicates],  "recovery": {"on_fail": "escalate"},  "uses": [],
      "sources": [the episodes it was induced from], "held": [the held-back episodes its replay trials use]}
@@ -27,7 +29,10 @@ secret's value: a value is a reference the authority checks against the plan (`v
   a literal) is that parameter, so a skill always acts on what the plan names; otherwise one equal in every episode
   is a literal, and one that differs is `unbound_parameter` (an expectation that does not unify is left out; a
   target that does not stops the induction; a target with no name, anchored only by its role and position `nth`, is
-  `no_name`: never a general step, lane N18). When the full window does not
+  `no_name`: never a general step, lane N18). A step's value is a parameter's, secret's or key's name equal in
+  every episode, or (lane N22, ruling R-19) a derived value, a move or a content transform the same in every episode,
+  its words slots of the plan's parameters (`_value_template`); a value the model composed (`text`) or copied from an
+  entity is `value_not_recorded`. A relation goal becomes the `post` with the same slots. When the full window does not
   align, the oldest episodes are dropped one at a time (the newest ones describe the place as it is now: an interface
   change). The lineage is sha256(environment + intent_class + env_class)[:16]; a body equal to an existing version's
   inserts nothing; otherwise the next version, `proposed`.
@@ -52,7 +57,7 @@ import re
 from urllib.parse import urlsplit
 
 from ..instance.errors import Conflict, NotFound, ValidationError
-from . import config, hygiene, intent, record, verify, vocab
+from . import config, derived, hygiene, intent, record, verify, vocab
 from . import percept as pc
 from . import predicates as pr
 
@@ -62,13 +67,16 @@ MAX_PARAMS = 16
 MIN_SOURCES = 2
 MIN_INFIX = 3                   # a parameter value is templated inside a longer string from 3 characters
 TEMPLATED = ("name", "name_contains", "path", "text", "value", "pattern")    # the strings a parameter may fill
+# N22: and the relations' arguments (predicates.RELATIONS), so a relation goal becomes the skill's `post` with slots
+TEMPLATED += ("source", "word", "column", "section", "key", "folder", "from", "to", "transform", "ending", "record",
+              "field")
 SOURCE_CHANNEL = "independent"
 DEMOTE_STREAK = 2
 DEMOTE_USES = 5
 WORDS = ("not_enough", "not_aligned", "unbound_parameter", "value_not_recorded", "no_name", "same_body",
          "no_plan", "induced")
 _HEX16 = re.compile(r"[0-9a-f]{16}")
-_VALUE_KINDS = ("param", "secret", "key")
+_VALUE_KINDS = ("param", "secret", "key", "derived")       # N22: a derived value (a move or a content transform)
 _BODY_KEYS = {"schema", "environment", "env_class", "intent_class", "verbs", "params", "pre", "steps", "post",
               "recovery", "uses", "sources", "held"}
 _STEP_KEYS = {"i", "verb", "how", "level", "op", "target", "value", "expect"}
@@ -153,8 +161,11 @@ def bind_steps(body: dict, params: dict) -> list[dict]:
     """The body's steps with every placeholder bound (PredicateError for an unbound or malformed one)."""
     out = []
     for step in body["steps"]:
+        value = step["value"]
+        if value is not None and "derived" in value:            # N22: the words of a derived value, bound
+            value = {"derived": _fill(value["derived"], params)}
         out.append(dict(step, target=bind_selector(step["target"], params) if step["target"] else None,
-                        expect=[pr.bind(p, params) for p in step["expect"]]))
+                        value=value, expect=[pr.bind(p, params) for p in step["expect"]]))
     return out
 
 
@@ -271,7 +282,13 @@ def check_body(body) -> dict:
         if value is not None and (not isinstance(value, dict) or len(value) != 1 or
                                   next(iter(value)) not in _VALUE_KINDS or
                                   not isinstance(next(iter(value.values())), str)):
-            raise ValidationError("a step's value is a reference: param, secret or key")
+            raise ValidationError("a step's value is a reference: param, secret, key or derived")
+        if value is not None and "derived" in value:
+            ref = value["derived"]
+            if derived.parse(ref, template=True) is None and derived.parse_content(ref, template=True) is None:
+                raise ValidationError("a step's derived value is one of the closed transforms")
+            if not set(pr.PLACEHOLDER.findall(ref)) <= names:
+                raise ValidationError("a step's derived value uses a parameter the skill does not have")
         _template(step["expect"], names, "a step's expectation")
     for key in ("pre", "post"):
         _template(body[key], names, f"a skill's {key}")
@@ -509,13 +526,7 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
             target = slots.unify(found)
             if not {"name", "name_contains"} & set(target):
                 raise NoSkill("no_name")        # N18: a position alone (`nth`) never makes a general step
-        values = [r["args"].get("value") or {"source": "none", "ref": None} for r in rows]
-        if any(v.get("source") in ("text", "entity", "derived") for v in values):    # N18: derived: no parameter
-            raise NoSkill("value_not_recorded")
-        value = slots.unify([None if v.get("source") == "none" else {v["source"]: v.get("ref")} for v in values]) \
-            if values[0].get("source") != "none" else None
-        if value is None and any(v.get("source") != "none" for v in values):
-            raise NoSkill("not_aligned")
+        value = _value_template([r["args"].get("value") or {"source": "none", "ref": None} for r in rows], slots)
         expect = _common([[q for q in (_plain(p, b, a) for p in r["predicates"]) if q is not None]
                           for r, b, a in zip(rows, befores, afters)], slots)
         steps.append({"i": i, "verb": verb, "how": how, "level": level, "op": op, "target": target, "value": value,
@@ -530,6 +541,41 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
             "recovery": {"on_fail": "escalate"}, "uses": [], "sources": [e["id"] for e in episodes],
             "held": list(held)}
     return check_body(body)
+
+
+def _value_template(values, slots: _Slots) -> dict | None:
+    """The value of one aligned step across the episodes (each a recorded {"source", "ref"}): none everywhere, or one
+    reference equal everywhere (a parameter's name, a secret's name, a key), or a derived value (lane N22: a move or
+    a content transform) whose transform is the same everywhere and each of whose words is a slot of the plan's
+    parameters or the same word everywhere. Text the model composed and a copied entity's value are never skill
+    material (`value_not_recorded`)."""
+    sources = {v.get("source") for v in values}
+    if sources & {"text", "entity"}:
+        raise NoSkill("value_not_recorded")
+    if len(sources) != 1:
+        raise NoSkill("not_aligned")
+    source = sources.pop()
+    if source == "none":
+        return None
+    refs = [v.get("ref") for v in values]
+    if not all(isinstance(r, str) and r for r in refs):
+        raise NoSkill("value_not_recorded")
+    if source != "derived":
+        if len(set(refs)) != 1:
+            raise NoSkill("unbound_parameter")
+        return {source: refs[0]}
+    content = [derived.parse_content(r) for r in refs]
+    if all(c is not None for c in content):
+        parts = [(c[0],) + c[1] for c in content]
+    else:
+        moves = [derived.parse(r) for r in refs]
+        if any(m is None for m in moves):
+            raise NoSkill("value_not_recorded")
+        parts = [(m[0],) if m[1] is None else (m[0], r.partition(":")[2]) for m, r in zip(moves, refs)]
+    if len({p[0] for p in parts}) != 1 or len({len(p) for p in parts}) != 1:
+        raise NoSkill("not_aligned")
+    words = [slots.text([p[n] for p in parts]) for n in range(1, len(parts[0]))]
+    return {"derived": ":".join([parts[0][0], *words])}
 
 
 def _preconditions(db, episodes, steps, slots: _Slots) -> list[dict]:
