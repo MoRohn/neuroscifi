@@ -170,12 +170,12 @@ function say(el, text, tone = 'ok') {
 }
 
 let toastTimer = null;
-// The floating notice only appears when the request's own status line is scrolled out of view.
+// The floating notice only appears when the request's own status line is out of view: scrolled away, or behind the ask box fixed at the bottom of the screen.
 function announce(text, tone = 'ok', anchor = null) {
   const el = $('announce');
   if (anchor?.isConnected) {
-    const box = anchor.getBoundingClientRect();
-    if (box.bottom > 0 && box.top < window.innerHeight) { el.textContent = ''; return; }
+    const box = anchor.getBoundingClientRect(), dock = $('askForm')?.getBoundingClientRect();
+    if (box.bottom > 0 && box.top < (dock?.height ? Math.min(window.innerHeight, dock.top) : window.innerHeight)) { el.textContent = ''; return; }
   }
   el.replaceChildren(...rich(text));
   el.className = `toast ${tone}`;
