@@ -190,3 +190,14 @@ answer, and no wake request while looking. shellcheck (`-s sh`, koalaman/shellch
 ```json
 {"os":"linux","arch":"aarch64","machine":"dgx-spark","machine_label":"NVIDIA DGX Spark","memory_gib":122,"disk_free_gb":3704,"gpu":{"nvidia":true,"name":"NVIDIA GB10"},"docker":"usable","cdi":true,"python312":true,"uv":true,"git":true,"network":{"github":true,"huggingface":true,"pypi":true},"recommend":"standard","reasons":["the reference machine: every service is run and measured on it"],"fixes":[],"existing":{"app":true,"individual":true,"setup_record":true}}
 ```
+
+## From the live site (2026-12-11, after the merge to main)
+
+The command the guided page gives, run in a fresh `ubuntu:24.04` container as a new ordinary account through a
+login shell (`su - pat`, so Ubuntu's umask 002 applies), against GitHub and the deployed Pages site:
+`curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --core --yes --no-start`, then `nsf check`.
+
+| Run | Installer exit | Seconds | `nsf check` exit | What it shows |
+|---|---|---|---|---|
+| main 3836d60a | 2 | 13 | 2 | `nsf setup` refused `~/.config/neuroscifi`: `mkdir(parents=True)` had made it 0775 under umask 002. The containers above used `docker exec` with umask 022 and did not show it |
+| main 3a677fd3 (fix: setup and the installer tighten the umask; a folder of ours left group-writable is tightened) | 0 | 14 | 0 | the core install from the live site, ready for its first question |
