@@ -347,11 +347,15 @@ def _finish(run_dir: Path, *, stopped: bool) -> dict:
     records = _records(run_dir / "records.jsonl")
     summary = metrics.summarize(records)
     passes = [r for r in records if r.get("record") == "pass"]
-    out = {"schema": "nsf.nervous.eval.summary/1", "label": standin.STANDIN_LABEL, "stopped": stopped,
+    try:                                 # the run's own label (meta.json): a live run is not labelled a stand-in's
+        label = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))["label"]
+    except (OSError, ValueError, KeyError, TypeError):
+        label = standin.STANDIN_LABEL
+    out = {"schema": "nsf.nervous.eval.summary/1", "label": label, "stopped": stopped,
            "tasks": len(metrics.tasks_only(records)), "arms": summary,
            "skills_after_last_pass": {f"{p['arm']}-{p['seed']}": p.get("skills") for p in passes}}
     (run_dir / "summary.json").write_text(json.dumps(out, indent=1, sort_keys=True, default=str) + "\n")
-    (run_dir / "table.txt").write_text(metrics.table(summary, standin.STANDIN_LABEL))
+    (run_dir / "table.txt").write_text(metrics.table(summary, label))
     return out
 
 

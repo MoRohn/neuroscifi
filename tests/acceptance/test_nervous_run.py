@@ -24,6 +24,21 @@ def test_only_the_development_split_and_known_arms():
     assert args.model == "standin" and set(args.errors.values()) == {0.0}
 
 
+def test_a_live_runs_summary_and_table_carry_the_live_label_not_the_stand_ins(tmp_path):
+    """Lane V1: the first live run's records and meta said "live model", but its summary.json and table.txt opened
+    with the stand-in's label. The summary takes the run's own label from meta.json."""
+    run_dir = tmp_path / "r"
+    args = run.parse(["--run-dir", str(run_dir), "--model", "live", "--model-db", "m.sqlite",
+                      "--i-have-the-owners-word"])
+    run_dir.mkdir()
+    (run_dir / "meta.json").write_text(json.dumps(run._meta(args, [], ["B"])))
+    out = run._finish(run_dir, stopped=False)
+    live = json.loads((run_dir / "meta.json").read_text())["label"]
+    assert live != standin.STANDIN_LABEL and out["label"] == live
+    assert (run_dir / "table.txt").read_text().startswith(live)
+    assert json.loads((run_dir / "summary.json").read_text())["label"] == live
+
+
 def test_the_curriculum_follows_the_blocks_and_skips_what_is_not_driven():
     order = run.curriculum(["C", "B"], 3)
     assert len(order) == 6 and all(t.partition == "development" or t.id.startswith("development/") for t in order)
