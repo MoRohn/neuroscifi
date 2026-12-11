@@ -9,6 +9,7 @@ on:
     paths:
       - "site/**"
       - "scripts/site/**"
+      - "scripts/install/**"
       - "src/neuroscifi/presence/web/**"
       - "docs/assets/**"
       - ".github/workflows/pages.yml"
@@ -39,7 +40,8 @@ jobs:
         env:
           # the address Pages serves the site at (a custom domain included); the build's default when it is empty
           BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: python scripts/site/build_site.py --out _site --base-url "${BASE_URL:-https://morohn.github.io/neuroscifi}/"
+        # --require-installer: the guided page (get/) hands out install.sh and prints its sha256, so it must be there
+        run: python scripts/site/build_site.py --out _site --base-url "${BASE_URL:-https://morohn.github.io/neuroscifi}/" --require-installer
       - name: Check the README's and the guide's relative links
         run: python scripts/site/check_links.py
       - uses: actions/upload-pages-artifact@v3
@@ -64,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: The deployed page answers, says what it should and serves the entity
+      - name: The deployed page answers, says what it should and serves the entity, the guided page and the installer
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
@@ -80,4 +82,10 @@ jobs:
           grep -q "One developing artificial" page.html || { echo "::error::$url lacks the hero's heading"; exit 1; }
           module=$(curl -sS -o /dev/null -w '%{http_code}' "${url}app/planner.mjs")
           test "$module" = 200 || { echo "::error::${url}app/planner.mjs answered HTTP $module"; exit 1; }
-          echo "ok: $url and ${url}app/planner.mjs answer 200"
+          get=$(curl -sS -o get.html -w '%{http_code}' "${url}get/")
+          test "$get" = 200 || { echo "::error::${url}get/ answered HTTP $get"; exit 1; }
+          grep -q "Get NeuroSF" get.html || { echo "::error::${url}get/ lacks its heading"; exit 1; }
+          script=$(curl -sS -o install.sh -w '%{http_code}' "${url}install.sh")
+          test "$script" = 200 || { echo "::error::${url}install.sh answered HTTP $script"; exit 1; }
+          test "$(head -c 9 install.sh)" = '#!/bin/sh' || { echo "::error::${url}install.sh does not start with #!/bin/sh"; exit 1; }
+          echo "ok: $url, ${url}app/planner.mjs, ${url}get/ and ${url}install.sh answer 200"
