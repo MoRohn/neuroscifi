@@ -668,7 +668,7 @@ OWNER_2026_12_07 = {
     "src/neuroscifi/setup_cli.py": (
         ["hand files to NeuroSciFi", "handing files to NeuroSciFi", "NeuroSciFi remembers", "NeuroSciFi does not remember",
          "when NeuroSciFi is idle", "while NeuroSciFi is idle", "everything NeuroSciFi learns"],
-        ["12 files       let you hand files to your Neuro agent from the console, and record which results you keep",
+        ["13 files       let you hand files to your Neuro agent from the console, and record which results you keep",
          'words("when idle, {agent} looks into open questions from your own records, ")',
          'FILES_UPLOAD = words("you can hand files to {agent} from the console")',
          'FILES_LEARNING_ON = words("{agent} remembers which results you keep (to stop this: nsf config --form-learning off)")',
