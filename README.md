@@ -110,18 +110,28 @@ Each row is one dimension of the same individual, checked against the code; the 
 
 ## Get started
 
-**[Get NeuroSF](https://morohn.github.io/neuroscifi/get/)** walks you through it: it helps you pick the install for your machine, answers the usual questions, and gives you one command to run on your machine:
+**[Get NeuroSF](https://morohn.github.io/neuroscifi/get/)**, download the installer for your machine, open it, and follow the window:
+
+1. **Download** the installer: Linux, or Mac (beta, "Beta only on Mac Studio"). Nothing installs on Windows yet.
+2. **Open it.** Linux: open the zip, then right-click **Install-NeuroSF** and choose **Run as a Program** (GNOME's Files; in KDE's Dolphin, double-click it and choose **Launch**). Mac: open the zip and double-click **Install-NeuroSF**; the first time, macOS may refuse an installer Apple has not notarized: **System Settings › Privacy & Security › Open Anyway**.
+3. **The window sets everything up.** It looks at your machine, recommends an install and says why, and asks before it changes anything. The core install takes a few minutes; the standard install (recommended on a DGX Spark) downloads about 94 GB, and setup shows the size and asks first.
+4. **Say hello.** The window shows your Neuro agent's first answer (`nsf check`), then the console opens in your browser (`nsf start`). Keep the window open while you use it: closing it stops your Neuro agent.
+5. **Add your phone.** In the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet.
+
+Opening the installer again is safe: it continues where it stopped and keeps what you have. Setup installs everything your Neuro agent uses on your machine, the vision model included; the vision model starts only when a step needs it. Every step, the installer's options, the manual path from a clone, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.
+
+<details>
+<summary><b>In a terminal, over SSH, or from a clone by hand</b></summary>
+
+The same installer, in one command:
 
 ```sh
 curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh
 ```
 
-The installer looks at your machine first and says what it will do before it changes anything. Then it installs NeuroSciFi, runs `nsf setup` (which shows what it will download, about 94 GB for the standard install, and asks first), checks that your Neuro agent really answers (`nsf check`), and opens the console (`nsf start`). Running it again is safe: it continues where it stopped and keeps what you have. To look before anything changes, add `-s -- --check`; to read the script first, download it with `curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh` and run it with `sh install.sh`.
+To look before anything changes, add `-s -- --check`; `--core`, `--standard`, `--without NAME`, `--dir DIR` and `--yes` work the same way. To read the script first, download it with `curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh` and run it with `sh install.sh`; the guided page shows its sha256 and the downloads'.
 
-Then, in the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet. Setup installs everything your Neuro agent uses on your machine, the vision model included; the vision model starts only when a step needs it. Every step, the installer's options, the manual path from a clone, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.
-
-<details>
-<summary><b>From a clone, by hand</b></summary>
+From a clone, by hand:
 
 ```sh
 git clone https://github.com/MoRohn/neuroscifi.git && cd neuroscifi

@@ -207,18 +207,6 @@ function themedShots() {
 themedShots();
 new MutationObserver(themedShots).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-// ---- 6: copy the commands ----
-const copy = document.getElementById('copy-cmds');
-if (copy) {
-  const status = document.getElementById('copy-status');
-  copy.addEventListener('click', async () => {
-    const text = document.getElementById(copy.dataset.copy).innerText.split('\n').filter((l) => !l.startsWith('#')).join('\n');
-    try { await navigator.clipboard.writeText(text); status.textContent = 'Copied.'; }
-    catch { status.textContent = 'Select the text to copy it.'; }
-    setTimeout(() => { status.textContent = ''; }, 2400);
-  });
-}
-
 // ---- theme choice (the product's own preference: follow system, light or dark) ----
 const pref = document.getElementById('theme-pref');
 if (pref) {

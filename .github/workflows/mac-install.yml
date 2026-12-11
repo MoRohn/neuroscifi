@@ -9,6 +9,10 @@ name: mac install (beta, informational)
 #   transcript shows the extractive answers instead; the question step is then skipped.
 # - The installer: sh scripts/install/install.sh --source "$PWD" --yes --no-start (no terminal; --yes is the go-ahead),
 #   twice (the second run checks every step again and keeps what is in place).
+# - The Mac download the site hands out: built by scripts/site/build_site.py, unzipped with ditto as Archive Utility
+#   does, its exec bit checked, then "Install-NeuroSF.command" run as its own program (its #!/bin/sh) with the same
+#   options: a third run over the same install. Finder, Terminal and Gatekeeper are not part of it: a runner has no
+#   desktop, so the double-click and the "Open Anyway" step are not tested here.
 # - nsf check, nsf llm ask, then nsf start --no-browser in the background: the console page answers on loopback with
 #   HTTP 200, the Pocket bridge answers over HTTPS on the address it listens on, `nsf add-phone --no-wait` gets the
 #   phone's codes from the running bridge (its control channel), then SIGTERM stops it as Ctrl-C does.
@@ -67,6 +71,18 @@ jobs:
           grep -q "Beta only on Mac Studio" "$RUNNER_TEMP/t/2-install.txt"
       - name: the install again (every step checked again)
         run: sh scripts/install/install.sh --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/3-install-again.txt"
+      - name: the Mac download (NeuroSF-Installer-Mac.zip), unzipped with ditto and run as its own program
+        run: |
+          python3 scripts/site/build_site.py --out "$RUNNER_TEMP/site" | tee "$RUNNER_TEMP/t/3b-download.txt"
+          cd "$RUNNER_TEMP/site" && shasum -a 256 -c NeuroSF-Installer-Mac.zip.sha256 | tee -a "$RUNNER_TEMP/t/3b-download.txt"
+          mkdir -p "$RUNNER_TEMP/dl" && ditto -x -k "$RUNNER_TEMP/site/NeuroSF-Installer-Mac.zip" "$RUNNER_TEMP/dl"
+          cd "$GITHUB_WORKSPACE"
+          installer="$RUNNER_TEMP/dl/Install-NeuroSF.command"
+          ls -l "$installer" | tee -a "$RUNNER_TEMP/t/3b-download.txt"
+          test -x "$installer"                                    # Archive Utility's way kept the exec bit
+          grep -qx 'FROM_DOWNLOAD=1' "$installer"
+          "$installer" --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee -a "$RUNNER_TEMP/t/3b-download.txt"
+          grep -q "Beta only on Mac Studio" "$RUNNER_TEMP/t/3b-download.txt"
       - name: nsf check
         run: ~/.local/bin/nsf check < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/4-check.txt"
       - name: one question (nsf llm ask, through the model setup found)

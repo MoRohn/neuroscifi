@@ -177,6 +177,9 @@ right one. Three things were changed:
 
 ## The guided page (get/), 2026-12-11
 
+*Replaced the same day by the one-screen guided download (below): this section records the six-stage wizard as it
+was measured.*
+
 Measured on a local build of the `onboarding` branch (after 5b0f86bf, with the recommendation policy below), built
 with `--require-installer` from the real `scripts/install/install.sh`, served under `/neuroscifi/` from `127.0.0.1`.
 The browser tests build with the stand-in `tests/data/site/install.sh`, so their sha256 does not move with the
@@ -240,6 +243,59 @@ stretched grid rows (the card is now a column with its facts line at the foot).
 computer or a DGX Spark (the Mac and Linux guesses were simulated, by overriding `navigator.platform`); a command
 from the page run end to end on a real machine (the flags were read by a real shell, and the installer's own tests
 run each flag against a simulated machine).
+
+## The guided download (get/) and Begin, 2026-12-11 (redesign)
+
+The owner: "a single guided setup process with a download button and not commands". `get/` became one screen: the
+figure, one Download button picked from the browser's platform, "Not this computer?", five steps, the terminal way in
+one closed `<details>`, the ten questions. Begin on the product page became a heading, two sentences, one Get NeuroSF
+button and where it runs. Measured on a local build (stand-in installer for the browser tests, the real one for
+`build_site.py`), served under `/neuroscifi/` from `127.0.0.1`, Chromium on this host.
+
+**Tests**
+
+| Command | Result |
+|---|---|
+| `ruff check .` | clean |
+| `shellcheck -s sh scripts/install/install.sh scripts/install/validate_clean.sh` (`koalaman/shellcheck:stable`) | clean |
+| `pytest -q tests/test_site.py tests/test_install_script.py tests/test_check_cli.py` | 120 passed in 93 s (28 + 79 + 13) |
+| `pytest -q tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 39 passed in 63 s (24 + 15, Chromium) |
+| the same with `NSF_E2E_FONT_ADJUST=0.56` | 39 passed in 62 s |
+| `node tests/js/*.mjs` (each, as `scripts/check.sh` runs them) | all passed |
+| `python scripts/site/build_site.py` | 57 files, both zips and their `.sha256` |
+
+`tests/e2e/test_get_e2e.py` was rewritten for the new page: platform detection for Linux, a Mac, Windows and a phone
+(and an iPad that says `MacIntel` with touch), the switch by mouse and keyboard, each download's address, `download`
+attribute, served size and file name, the Mac lane with "no guarantee" once, the Linux steps, Windows "not yet" with
+no download and the steps hidden, the terminal way (closed at first; Copy; every option; the three sha256 against the
+served files and `.sha256` files), the ten questions closed, nothing of the wizard or `localStorage` left, reduced
+motion, no horizontal overflow at 390 and 1440 px for each computer (and the download on a phone's first screen), and
+axe (light 1440 Linux, dark 390 Mac, light 390 Windows, every `<details>` open): 0 serious or critical. The deployment's
+smoke script was run against a local server: it passes and fetches both zips and their `.sha256` files.
+
+*After the independent review (same day):* the files in the zips are now `Install-NeuroSF.sh` and
+`Install-NeuroSF.command` (no space); step 2 says a terminal window opens and, if none can, a message says what to do;
+Begin says "your machine" and, like step 4, that the window shows the first answer and then the console opens; the
+download area is `aria-live="polite"`; without script the "Not this computer?" switch is hidden (every download
+shows). The installer's own fixes are in `docs/install/VALIDATION.md#the-downloads`. Rerun:
+
+| Command | Result |
+|---|---|
+| `ruff check scripts tests src` | clean |
+| `shellcheck -s sh scripts/install/install.sh` (`koalaman/shellcheck:stable`) | clean |
+| `pytest -q tests/test_site.py tests/test_install_script.py tests/test_check_cli.py tests/test_unique_test_names.py` | 135 passed in 118 s (28 + 92 + 13 + 2) |
+| the same after the second review (the mark in the arguments; step 2 names the log) | 138 passed in 122 s (28 + 95 + 13 + 2) |
+| `pytest -q tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 39 passed in 62 s (Chromium) |
+| `node tests/js/*.mjs` (each) | all passed |
+| `python scripts/site/build_site.py` | 57 files; `unzip -Z`: `-rwxr-xr-x unx stor Install-NeuroSF.sh` |
+| relaunch by hand, `debian:12` (dash) and `busybox:stable` | a failing terminal passed over in about 2 s; one that returns 0 and opens 3 s later: one window |
+
+**Screenshots** (`get/` at 1440 × 900 for Linux, a Mac in dark and Windows, and at 390 × 844; Begin at 1440 and 390)
+were captured and looked at.
+
+**Not validated:** Lighthouse was not re-run after the redesign; real Safari, Firefox and phones; a screen reader; the
+platform guess on a real Mac, Windows computer or DGX Spark (simulated by overriding `navigator.platform`); a real
+download opened by a double-click (see [the installer's validation](../install/VALIDATION.md#the-downloads)).
 
 ## Not validated
 
