@@ -52,33 +52,33 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 
 <table>
 <tr>
-<td width="62%" valign="top">
+<td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
   <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, reading a book, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the line Completed with that question, Details and Open">
 </picture>
 <br><b>Research.</b> The answer with its citations and each claim's verification state, how far to trust it, and the entity beside the work.
 </td>
-<td width="38%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle reading a book, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
-</picture>
-<br><b>Pocket on a phone.</b> The same ask box, in thumb reach, while your machine reads.
-</td>
-</tr>
-<tr>
-<td valign="top">
+<td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
   <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle, reading a book, with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
 </picture>
 <br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made.
 </td>
-<td valign="top">
+</tr>
+<tr>
+<td valign="top" align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle reading a book, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
+</picture>
+<br><b>Pocket on a phone.</b> The same ask box, in thumb reach, while your machine reads.
+</td>
+<td valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-tablet-dark.png">
-  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header with the words Present and ready; Refresh questions, and What your Neuro agent is doing: no research is running; the finished report of What is the latest version of the Zephyr compiler?, its answer opening with one line on how far to trust it (the evidence was not enough; 4 sources read, 3 cited) and its cautions in words, then the model-written answer with citations, Supported; at the bottom the ask box (Ask anything…, a microphone icon and Send) with the line Completed with that question, Details and Open">
+  <img src="docs/assets/screenshots/pocket-tablet-light.png" width="440" alt="Pocket on a tablet, Research: the Presence entity in a band under the header with the words Present and ready; Refresh questions, and What your Neuro agent is doing: no research is running; the finished report of What is the latest version of the Zephyr compiler?, its answer opening with one line on how far to trust it (the evidence was not enough; 4 sources read, 3 cited) and its cautions in words, then the model-written answer with citations, Supported; at the bottom the ask box (Ask anything…, a microphone icon and Send) with the line Completed with that question, Details and Open">
 </picture>
 <br><b>Pocket on a tablet.</b> A linked tablet follows the phone's questions and opens their reports.
 </td>
@@ -91,20 +91,20 @@ How the interface works, screen by screen: [the interface](docs/guide/INTERFACE.
 
 Each row is one dimension of the same individual, checked against the code; the full register, with every capability, its status and where it lives, is **[Capabilities and their status](docs/CAPABILITIES.md)**.
 
-**●** on in the standard install · **◐** on once you allow a place, or off until you turn it on · **○** experimental: built and off, no gain shown yet · **◌** groundwork
+**On**: in the standard install · **When allowed**: on once you allow a place, or off until you turn it on · **Experimental**: built and off, no gain shown yet · **Groundwork**: built, not yet in use
 
-| | Dimension | What your Neuro agent does |
-|:-:|---|---|
-| ● | **Cognition** | One executive decides whether to act, observe, ask, test or defer, and says why. Your own model picks the kind of research a typed question needs; hypotheses carry testable predictions; what-if runs on a private copy. |
-| ● | **Memory and knowledge** | One SQLite file holds beliefs, evidence, knowledge, skills and history. Claims are verified across independent sources; knowledge enters only when you accept it; memory by meaning finds a fact from a paraphrase; forgetting cascades and stays forgotten. |
-| ● | **Discovery** | It researches on its own under a daily cap, choosing what to look into by expected information gain, through a self-hosted search engine and structured scholarly and software sources. [Web Cortex](docs/guide/WEB_CORTEX.md) |
-| ◐ | **The nervous system** | Thought reaching the world: it perceives a place you granted, plans, acts, observes and verifies, with a recovery ladder when a step fails, one check on every action and one command that stops them all. [Acting in places you allow](docs/guide/ACTING.md) |
-| ◐ | **Perception and interaction** | Folders and six closed command families in a sandbox, a headless browser of its own, MCP servers and HTTP services, Android apps; an optional local vision model for web and phone screens; speech in and out; files read in a guarded process and results made in the form that fits. |
-| ◐ | **Procedural intelligence** | Several verified episodes of a task become a skill, tried in trials and promoted by you; a promoted skill runs without a model call. |
-| ● | **The entity and its devices** | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push), and voice; signed research nodes that can hand work off. |
-| ● | **Trust and observability** | An evidence guard on every answer, decision and action traces, provenance on what it keeps, a token ledger without prompt text, `nsf doctor`, loopback services and sandboxed units. [Privacy and trust](docs/guide/PRIVACY.md) |
-| ○ | **Learning that has to prove itself** | [Sleep](docs/guide/SLEEP.md) in a night window you choose, a recursive learning cycle that diagnoses its own failures, and the [Metaplastic Cognitive System](docs/mcs/README.md) that would tune how much each reading moves a belief: built and kept off. Sleep and the learning cycle were measured against criteria set beforehand; MCS's registered look has not been run. None has shown a gain yet. |
-| ◌ | **Distributed embodiment** | A signed device mesh that delegates single operations and syncs skills down to devices runs today within one machine; desktop applications (accessibility tree, keyboard) are recorded-tree groundwork. |
+| Dimension | Status | What your Neuro agent does |
+|---|---|---|
+| **Cognition** | On | One executive decides whether to act, observe, ask, test or defer, and says why. Your own model picks the kind of research a typed question needs; hypotheses carry testable predictions; what-if runs on a private copy. |
+| **Memory and knowledge** | On | One SQLite file holds beliefs, evidence, knowledge, skills and history. Claims are verified across independent sources; knowledge enters only when you accept it; memory by meaning finds a fact from a paraphrase; forgetting cascades and stays forgotten. |
+| **Discovery** | On | It researches on its own under a daily cap, choosing what to look into by expected information gain, through a self-hosted search engine and structured scholarly and software sources. [Web Cortex](docs/guide/WEB_CORTEX.md) |
+| **The nervous system** | When allowed | Thought reaching the world: it perceives a place you granted, plans, acts, observes and verifies, with a recovery ladder when a step fails, one check on every action and one command that stops them all. [Acting in places you allow](docs/guide/ACTING.md) |
+| **Perception and interaction** | When allowed | Folders and six closed command families in a sandbox, a headless browser of its own, MCP servers and HTTP services, Android apps; an optional local vision model for web and phone screens; speech in and out (on in the standard install); files read in a guarded process and results made in the form that fits. |
+| **Procedural intelligence** | When allowed | Several verified episodes of a task become a skill, tried in trials and promoted by you; a promoted skill runs without a model call. |
+| **The entity and its devices** | On | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push), and voice; signed research nodes that can hand work off. |
+| **Trust and observability** | On | An evidence guard on every answer, decision and action traces, provenance on what it keeps, a token ledger without prompt text, `nsf doctor`, loopback services and sandboxed units. [Privacy and trust](docs/guide/PRIVACY.md) |
+| **Learning that has to prove itself** | Experimental | [Sleep](docs/guide/SLEEP.md) in a night window you choose, a recursive learning cycle that diagnoses its own failures, and the [Metaplastic Cognitive System](docs/mcs/README.md) that would tune how much each reading moves a belief: built and kept off. Sleep and the learning cycle were measured against criteria set beforehand; MCS's registered look has not been run. None has shown a gain yet. |
+| **Distributed embodiment** | Groundwork | A signed device mesh that delegates single operations and syncs skills down to devices runs today within one machine; desktop applications (accessibility tree, keyboard) are recorded-tree groundwork. |
 
 **Measured, plainly.** In the longest live run of the nervous system with the owner's own model (344 practice tasks on the DGX Spark), 12 to 14 % of tasks succeeded, none was reported as checked when it was not, and learning from experience made no measurable difference ([status](docs/nervous/STATUS.md)). Not built: a name you choose for your agent, dedicated hardware nodes, collective learning, the entity gliding between its places.
 
@@ -113,8 +113,8 @@ Each row is one dimension of the same individual, checked against the code; the 
 ```sh
 git clone https://github.com/MoRohn/neuroscifi.git && cd neuroscifi
 uv venv .venv -p 3.12 && uv pip install -e '.[web,crypto]' && . .venv/bin/activate
-nsf setup     # once: the individual, HTTPS for your phone, the four services; it says what it will download first
-nsf start     # the research worker, the console and Pocket; opens the console in your browser
+nsf setup     # once; it says what it will download before it starts
+nsf start     # the console opens in your browser
 ```
 
 Then, in the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet. Every step, what the codes contain, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.

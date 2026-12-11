@@ -11,8 +11,8 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **18335 tests** in the suite (collected on 2026-12-10), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); the 26 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
-| Browser end-to-end (`tests/e2e`) | **810 tests** in Chromium, in 42 files (collected on 2026-12-09; 2 tests for WebKit only are left out), each file run alone; a test aborted by a change of the host's network is run once more and named. The two voice files use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file); the cause is not known. The same tests can run in Playwright's WebKit, in a container; that is not Safari ([Testing](../operations/TESTING.md)) |
+| Quality gate (`bash scripts/check.sh`) | **18,414 tests** in the suite (collected on 2026-12-11), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); the 26 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 14 jobs side by side |
+| Browser end-to-end (`tests/e2e`) | **825 tests** in Chromium, in 43 files (collected on 2026-12-11; 2 tests for WebKit only are left out), each file run alone; a test aborted by a change of the host's network is run once more and named. The two voice files use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file); the cause is not known. The same tests can run in Playwright's WebKit, in a container; that is not Safari ([Testing](../operations/TESTING.md)) |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](../quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |

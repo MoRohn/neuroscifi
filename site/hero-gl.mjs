@@ -38,7 +38,7 @@ void main(){
   float ca = res.x / res.y, ia = imgSize.x / imgSize.y;
   vec2 uv = v; uv.y = 1. - uv.y;
   vec2 sc = ca > ia ? vec2(1., ia / ca) : vec2(ca / ia, 1.);
-  vec2 focus = vec2(.55, .40);
+  vec2 focus = ca < 1. ? vec2(.52, .42) : vec2(.55, .40);   // the CSS object-position, portrait and landscape
   uv = (uv - .5) * sc + mix(vec2(.5), focus, 1. - sc);
 
   // breathing and drift, on periods that do not divide one another
@@ -216,7 +216,8 @@ export function startHero(section) {
     // the same cover mapping as the shader, without breathing
     const sc = ca > ia ? [1, ia / ca] : [ca / ia, 1];
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    state.ptr = [(x - .5) * sc[0] + .5 + (.55 - .5) * (1 - sc[0]), (y - .5) * sc[1] + .5 + (.40 - .5) * (1 - sc[1])];
+    const f = ca < 1 ? [.52, .42] : [.55, .40];
+    state.ptr = [(x - .5) * sc[0] + .5 + (f[0] - .5) * (1 - sc[0]), (y - .5) * sc[1] + .5 + (f[1] - .5) * (1 - sc[1])];
     state.ptrWant = e.pointerType === 'mouse' ? 1 : .6;
   }, { passive: true });
   section.addEventListener('pointerleave', () => { state.ptrWant = 0; });
