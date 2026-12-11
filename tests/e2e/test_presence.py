@@ -120,6 +120,9 @@ RECORD = """() => {
 
 def open_console(page, spark):
     page.goto(spark.url)
+    # ready once the shell has placed its first page (after the header loaded): until then the console is locked, its
+    # ask box hidden and the entity in the header, while the entity's own channel already says idle
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)
     expect(page.locator(".nsf-presence")).to_be_visible()
     expect(page.locator(".nsf-presence")).to_have_attribute("data-activity", re.compile("idle|resting"))
 
@@ -657,6 +660,7 @@ def test_reduced_motion_plays_no_gesture(idle_spark, new_page):
     page.emulate_media(reduced_motion="reduce")
     open_console(page, idle_spark)
     page.locator("#askObjective").press_sequentially("Where does the okapi live?", delay=20)
+    expect(page.locator("#askObjective")).to_have_value("Where does the okapi live?")   # every key reached the field
     page.wait_for_timeout(400)
     assert behaviour(page)["behaviour"]["posture"] == "upright" and behaviour(page)["behaviour"]["silenced"] == "reduced"
     page.locator("#askObjective").press("Enter")
