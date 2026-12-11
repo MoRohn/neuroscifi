@@ -118,6 +118,10 @@ def folds_only_what_is_said_below(page, surface):
 
 
 def axe(page, scope):
+    # contrast is read at rest: a task's frame fades in the first time it is drawn (ui.css answer-in), and read mid-fade
+    # its text is partly transparent (CI, bac96aaa: color-contrast on #answerFrame > h4 and #answerTrust)
+    page.wait_for_function("""s => document.querySelector(s).getAnimations({subtree: true})
+        .every(a => a.playState === 'finished')""", arg=scope, timeout=5000)
     page.add_script_tag(path=str(AXE))
     found = page.evaluate("""s => axe.run(document.querySelector(s), {resultTypes: ['violations']}).then(r =>
         r.violations.map(v => ({id: v.id, impact: v.impact, nodes: v.nodes.map(n => n.target.join(' '))})))""", scope)
