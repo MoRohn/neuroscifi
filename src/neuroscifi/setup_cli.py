@@ -1757,6 +1757,9 @@ def _write_record(path: Path, record: dict):
         pass
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = os.lstat(path.parent)
+    if stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) & 0o022:
+        os.chmod(path.parent, stat.S_IMODE(info.st_mode) & ~0o022)    # our own folder, left group-writable by a umask
+        info = os.lstat(path.parent)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o022:
         raise OSError(f"{path.parent} must be a folder of this user that others cannot write")
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".setup.", suffix=".tmp")   # O_EXCL, 0600
@@ -2015,6 +2018,9 @@ def _and_words(words) -> str:
 
 def _main(a):
     from . import stack
+    # What setup creates must not be writable by others, whatever the account's umask: with Ubuntu's usual 002, the
+    # folders that mkdir(parents=True) makes would be group-writable, and the record's own check would then refuse them.
+    os.umask(os.umask(0o077) | 0o022)
     try:
         ctx = _context(a)
     except SetupError as exc:
