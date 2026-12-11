@@ -213,6 +213,9 @@ open_log() {
         LOG_OPEN=1
         printf '\n==== %s  NeuroSciFi installer %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$INSTALLER_VERSION" \
             "$ARGS_SHOWN" >>"$LOG"
+        printf 'prepare: os=%s arch=%s machine=%s memory=%sGiB disk=%sGB gpu=%s docker=%s cdi=%s python312=%s uv=%s git=%s network: github=%s huggingface=%s pypi=%s recommend=%s app=%s\n' \
+            "$OS_RAW" "$ARCH_RAW" "$MACHINE" "$MEM_GIB" "$DISK_GB" "$GPU_NAME" "$DOCKER" "$CDI" "$PY312" "${UV_BIN:-none}" \
+            "$GIT" "$NET_GITHUB" "$NET_HF" "$NET_PYPI" "$RECOMMEND" "$APP" >>"$LOG"
     else
         LOG=/dev/null
     fi
@@ -536,6 +539,7 @@ recommend() {
             BLOCK_FIX="check the network connection (behind a proxy, set HTTPS_PROXY), then run the same command again"
         fi
     fi
+    REC_REASONS=$REASONS REC_FIXES=$FIXES      # the screen says a blocking reason once, as the stage's stop
     [ -n "$BLOCK_FIX" ] && lines_add FIXES "$BLOCK_FIX"
     REASONS="${REASONS}${BLOCKS:+${REASONS:+$NL}}$BLOCKS"
 }
@@ -605,16 +609,16 @@ prepare_report() {
     while IFS= read -r PR_LINE; do
         [ -n "$PR_LINE" ] && more "- $PR_LINE"
     done <<EOF
-$REASONS
+$REC_REASONS
 EOF
-    if [ -n "$FIXES" ]; then
+    if [ -n "$REC_FIXES" ]; then
         PR_FIRST=1
         while IFS= read -r PR_LINE; do
             [ -n "$PR_LINE" ] || continue
             if [ "$PR_FIRST" = 1 ]; then row "To change that" "$PR_LINE"; else more "$PR_LINE"; fi
             PR_FIRST=0
         done <<EOF
-$FIXES
+$REC_FIXES
 EOF
     fi
 }
@@ -1022,6 +1026,13 @@ main() {
         FIRST_BLOCK=$(printf '%s\n' "$BLOCKS" | head -n 1)
         [ "$CHECK" = 1 ] || fail "$FIRST_BLOCK" "$BLOCK_FIX"
         out ""
+        while IFS= read -r PR_LINE; do
+            [ -n "$PR_LINE" ] && warn "Cannot install" "$PR_LINE"
+        done <<EOF
+$BLOCKS
+EOF
+        row "Fix" "$BLOCK_FIX"
+        out ""
         out "  This was a check only: nothing was changed. NeuroSciFi cannot be installed until this is fixed."
         exit 2
     fi
@@ -1037,9 +1048,9 @@ main() {
 
     stage Install
     if [ "$PROFILE" = core ]; then
-        if [ "$CORE" = 1 ]; then row "Install" "the core install (you chose --core)"; else row "Install" "the core install (recommended)"; fi
+        if [ "$CORE" = 1 ]; then row "Installing" "the core install (you chose --core)"; else row "Installing" "the core install (recommended)"; fi
     else
-        row "Install" "the standard install (recommended)"
+        row "Installing" "the standard install (recommended)"
     fi
     [ -n "$WITHOUT" ] && row "Left out" "$WITHOUT"
     TTY=0; has_tty && TTY=1
@@ -1049,7 +1060,7 @@ main() {
     if [ "$DRY_RUN" != 1 ]; then
         STAGE_STARTED=1
         open_log
-        log "prepare: os=$OS arch=$ARCH machine=$MACHINE memory=${MEM_GIB}GiB disk=${DISK_GB}GB gpu=$GPU_NAME docker=$DOCKER cdi=$CDI recommend=$RECOMMEND profile=$PROFILE app=$APP"
+        log "profile=$PROFILE without=$WITHOUT"
         done_add prepare
         save_state running
         TMP=$(mktemp -d 2>/dev/null || mktemp -d -t neuroscifi) || fail "a temporary folder could not be made" "free some disk space, then run the same command again"
