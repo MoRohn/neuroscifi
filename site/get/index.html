@@ -72,7 +72,7 @@
     </div>
     <p class="eyebrow"><span class="step-n">1 of 6</span> Discover</p>
     <h2 id="discover-h" tabindex="-1">Your own AI agent, living on your machine.</h2>
-    <p class="lead">NeuroSF is a local-first AI agent. It researches with cited evidence, checks every answer before you see it, and keeps everything it learns in one file on your computer. This page prepares one command for your machine; the terminal does the rest and shows you what it is doing.</p>
+    <p class="lead">NeuroSF is a local-first AI agent. It researches with cited evidence, checks the citations of every sentence before you see it, and keeps everything it learns in one file on your computer. This page prepares one command for your machine; the terminal does the rest and shows you what it is doing.</p>
     <dl class="glance">
       <div><dt>Your time</dt><dd>About ten minutes. The first standard install also downloads about 94&nbsp;GB on a DGX&nbsp;Spark; the installer tells you the exact size before anything downloads.</dd></div>
       <div><dt>What you need</dt><dd>A Linux computer. The standard install adds Docker and an NVIDIA GPU, as on the NVIDIA DGX&nbsp;Spark; any Linux computer can run the core install.</dd></div>
@@ -274,7 +274,7 @@
     <h3 class="list-h">How the installer ends</h3>
     <dl class="codes">
       <div><dt><code>0</code></dt><dd>Ready. Also when you answered no at the go-ahead: then nothing was changed.</dd></div>
-      <div><dt><code>3</code></dt><dd>Installed and set up, but a part needs attention, and you asked it not to start (<code class="nowrap">--no-start</code>). Otherwise it opens the console anyway, and the lines before it say which part and the fix.</dd></div>
+      <div><dt><code>3</code></dt><dd>Installed and set up, but a part needs attention. The console still opens; the lines before it say which part and the fix, and the installer gives this code when the console is closed.</dd></div>
       <div><dt><code>2</code></dt><dd>Stopped by an error. The message names the stage, the reason, the fix and the log. Run without a terminal to ask in, it changes nothing and prints the command with <code class="nowrap">--yes</code>.</dd></div>
       <div><dt><code>4</code></dt><dd>This computer cannot run NeuroSciFi yet. Nothing was changed.</dd></div>
       <div><dt><code>130</code></dt><dd>You stopped it with Ctrl-C. Run the same command again: it picks up where it stopped.</dd></div>
