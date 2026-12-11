@@ -185,6 +185,7 @@ class Result:
     lost: bool = False                 # the lease went to another worker: nothing more is written
     paused: bool = False                # quiet: the task waits, still acting, for a later claim
     question: int | None = None
+    usage: dict | None = None           # the run's usage at its end (runner.settle writes it: no call is left out)
 
 
 @dataclass
@@ -1764,6 +1765,7 @@ class Loop:
         elif outcome in ("unverified", "exhausted") and self.channels:
             channel = verify.weakest(self.channels)
         result.outcome, result.reason, result.channel = outcome, reason, channel
+        result.usage = self._usage()
         if self.episode_id is not None:
             final = self.percept
             with record.transaction(self.db):

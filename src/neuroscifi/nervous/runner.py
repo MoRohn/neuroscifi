@@ -162,10 +162,11 @@ def settle(db, task, services, result: loop.Result) -> dict:
                        performed=result.performed, undo=result.undo, checked=result.checked,
                        unchecked=result.unchecked, not_checked=result.not_checked)
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
+    usage = {"usage": result.usage} if result.usage is not None else {}
     with store.write(db):
         try:
             state.update_task(db, task_id, now, holder=services.holder, status=status, result=rep, finished_at=now,
-                              lease_holder=None, lease_expires_at=None, error=error, stage=None)
+                              lease_holder=None, lease_expires_at=None, error=error, stage=None, **usage)
         except state.LostLease:
             return state.task(db, task_id)
         state.log_event(db, task_id, END_EVENTS[status], {"outcome": result.outcome, "episode": result.episode,
