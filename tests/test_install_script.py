@@ -8,6 +8,7 @@ are on PATH (Debian's and Alpine's /bin/sh). Each run gets a new session, so it 
 it one (a pty)."""
 import hashlib
 import json
+import re
 import os
 from pathlib import Path
 import select
@@ -1086,6 +1087,14 @@ while [ $# -gt 0 ]; do case $1 in -e|-x|--|start) shift ;; *) break ;; esac; don
 "$@" > "$FAKE_TERM_OUT" 2>&1
 echo "window ended $?" >> "$FAKE_LOG"
 """
+# a terminal that hands the command to an instance already running: the window has that instance's environment, not
+# the installer's; only the arguments arrive
+INSTANCE_TERMINAL = """#!/bin/sh
+echo "term $(basename "$0") $*" >> "$FAKE_LOG"
+shift
+env -i PATH="$PATH" HOME="$HOME" FAKE_LOG="$FAKE_LOG" "$@" > "$FAKE_TERM_OUT" 2>&1
+echo "window ended $?" >> "$FAKE_LOG"
+"""
 # a terminal that hands the window to a server: it returns 0 at once, and the window starts its program later
 SERVER_TERMINAL = """#!/bin/sh
 echo "term $(basename "$0") $*" >> "$FAKE_LOG"
@@ -1135,7 +1144,9 @@ def test_a_double_clicked_download_opens_a_terminal_window_and_runs_there_once(m
     assert code == 0 and text == "", text            # this copy only opened the window
     assert the_window_ends(machine) == ["window ended 0"]
     terms = [c for c in machine.calls() if c.startswith("term ")]
-    assert terms == [f"term x-terminal-emulator -e /bin/sh {script} --repo {machine.repo} --yes --no-start --core"]
+    assert len(terms) == 1 and re.fullmatch(
+        rf"term x-terminal-emulator -e /bin/sh {re.escape(str(script))} --nsf-window-mark {re.escape(str(machine.base))}"
+        rf"/nsf-window\.\w+ --repo {re.escape(str(machine.repo))} --yes --no-start --core", terms[0]), terms
     shown = out.read_text()
     assert "NeuroSciFi installer" in shown and "Your Neuro agent: Hello." in shown
     assert list(machine.base.glob("nsf-window.*")) == []          # the window's copy deleted the mark as it started
@@ -1148,7 +1159,9 @@ def test_each_terminal_program_gets_its_own_way_to_run_a_command(machine, termin
     code, _ = machine.run("--check", DISPLAY=":0", FAKE_TERM_OUT=machine.base / "w.txt")
     assert code == 0
     the_window_ends(machine)
-    assert [c for c in machine.calls() if c.startswith("term ")] == [f"term {terminal} {TERMINALS[terminal]}/bin/sh {script} --check"]
+    terms = [c for c in machine.calls() if c.startswith("term ")]
+    assert len(terms) == 1 and re.fullmatch(rf"term {terminal} {TERMINALS[terminal]}/bin/sh {re.escape(str(script))} "
+                                            r"--nsf-window-mark \S+/nsf-window\.\w+ --check", terms[0]), terms
 
 
 def test_a_terminal_that_cannot_open_a_window_is_passed_over_for_the_next(machine):
@@ -1191,11 +1204,51 @@ def test_a_terminal_that_returns_at_once_and_opens_its_window_later_gets_one_win
     assert list(machine.base.glob("nsf-window.*")) == []
 
 
+def test_a_terminal_that_drops_the_environment_still_gets_one_installer(machine):
+    """A terminal that hands the command to an instance already running (single-instance kitty or konsole, a
+    server) passes the arguments but not the environment: the mark travels in the arguments."""
+    downloaded(machine)
+    _write(machine.shims / "konsole", INSTANCE_TERMINAL)
+    _write(machine.shims / "xterm", TERMINAL)
+    code, text = machine.run("--check", DISPLAY=":0", FAKE_TERM_OUT=machine.base / "w.txt", TMPDIR=machine.base)
+    assert code == 0 and text == ""
+    assert len(the_window_ends(machine)) == 1       # its result is the check's, in an environment without the fakes'
+    time.sleep(1)
+    assert [c.split()[1] for c in machine.calls() if c.startswith("term ")] == ["konsole"]
+    shown = (machine.base / "w.txt").read_text()
+    assert "Check only" in shown and "opened too late" not in shown
+    assert list(machine.base.glob("nsf-window.*")) == []
+
+
+def test_the_window_mark_is_hidden_and_only_a_download_takes_it(machine):
+    code, text = machine.run("--help")
+    assert code == 0 and "nsf-window" not in text
+    mark = machine.base / "nsf-window.abc"
+    mark.write_text("")
+    code, text = machine.run("--nsf-window-mark", str(mark), "--check")     # sh install.sh: not an option
+    assert code == 2 and "--nsf-window-mark" in text and mark.exists()
+    downloaded(machine)
+    code, text = machine.run("--nsf-window-mark", str(machine.base / "elsewhere"), "--check")
+    assert code == 2 and mark.exists()
+
+
+def test_without_a_file_to_mark_the_window_it_says_so_and_exits_2(machine):
+    script = downloaded(machine)
+    _write(machine.shims / "xterm", TERMINAL)
+    _write(machine.shims / "notify-send", NOTIFY)
+    code, text = machine.run("--check", DISPLAY=":0", TMPDIR=str(machine.base / "missing"))
+    assert code == 2 and not any(c.startswith("term ") for c in machine.calls())
+    said = "NeuroSciFi could not start: it could not make a file in"
+    assert said in text and f"sh '{script}'" in text
+    assert any(c.startswith("notify ") and said in c for c in machine.calls())
+    assert said in (machine.home / ".local/state/neuroscifi/install.log").read_text()
+
+
 def test_a_window_that_opens_after_the_installer_gave_up_on_it_stops_and_changes_nothing(machine):
     script = downloaded(machine)
     before = tree(machine.home)
-    code, text = machine.run("--repo", str(machine.repo), "--yes", "--core",
-                             NSF_INSTALLER_RELAUNCHED=str(machine.base / "nsf-window.gone"))
+    code, text = machine.run("--nsf-window-mark", str(machine.base / "nsf-window.gone"), "--repo", str(machine.repo),
+                             "--yes", "--core")
     assert code == 0 and "This window opened too late: the installer went on without it." in text
     assert tree(machine.home) == before and not any(c.startswith(("uv", "nsf")) for c in machine.calls())
     assert script.is_file()
