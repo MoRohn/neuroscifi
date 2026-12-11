@@ -326,3 +326,11 @@ NOT_CHECKED = ("not_said", "not_read", "unreadable", "too_large", "no_baseline",
 # Ruling R-18: the reading call a service read-back makes is an `api` call under the verb `verify`, held to `observe`
 # by A2 (VERB_RISK_CEILING): only a tool the owner's grant declares at `observe` can be called this way.
 VERB_HOWS = {**VERB_HOWS, "verify": VERB_HOWS["verify"] + ("call",)}
+# --- S2b ---
+# Ruling R-14 (routing, nervous/loop.py `route`): words after which the rest of a sentence is data, not the owner's
+# naming of a place or a device ("the subject says report final"); text in quotation marks is data as well
+# (intent.unquoted). "named" and "called" are not here: "the folder called docs" names a place.
+QUOTE_LEAD_INS = ("says", "said", "saying", "reads", "quote", "quoting", "titled", "entitled")
+# Why an action task asked a question instead of acting, before any episode (the runner, nervous/loop.py `route`):
+# the request names more than one place it could act in (two devices, or a device and this machine)
+OTHER_REASONS = OTHER_REASONS + ("place_unclear",)

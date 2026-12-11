@@ -55,6 +55,8 @@ REASON_WORDS = {
     "not started": "the service was not started, because nothing had been decided yet",
     None: "the result did not pass the final check",
 }
+# --- S2b --- ruling R-14: the runner's word when the request names more than one place it could act in
+REASON_WORDS["place_unclear"] = "the request names more than one place, so which one was meant is not clear"
 
 
 # Ruling R-12: what the final check read, one plain sentence per passed goal predicate (report.py and explain.py).

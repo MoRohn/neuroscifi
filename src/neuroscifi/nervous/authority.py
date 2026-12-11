@@ -60,6 +60,8 @@ import ipaddress
 import json
 import math
 import os
+from pathlib import Path
+import pwd
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -67,6 +69,7 @@ from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 from urllib.parse import urlsplit
 
+from ..instance import store
 from ..instance.errors import ValidationError
 from . import config, derived, record, vocab
 
@@ -601,6 +604,46 @@ def matches(grant: Grant, op, env) -> bool:
     return all(v == value for _, v in pairs)          # mcp_server, application
 
 
+def own_files(db) -> tuple:
+    """The individual's own files: its database, its checkpoints folder and its `<stem>.nervous` folder (none for an
+    in-memory individual)."""
+    path = store.database_path(db)
+    if path is None:
+        return ()
+    path = Path(path).resolve()
+    return (str(path), str(path.parent / f"{path.stem}.checkpoints"), str(path.parent / f"{path.stem}.nervous"))
+
+
+def home_protected() -> tuple:
+    """vocab.PROTECTED_HOME_DIRS (ruling R-17) under this user's home ($HOME and the account's own home, when they
+    differ), each a real path: symlinks resolved."""
+    homes = {os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir}
+    return tuple(sorted({os.path.realpath(os.path.join(h, d)) for h in homes for d in vocab.PROTECTED_HOME_DIRS}))
+
+
+def protected(db) -> tuple:
+    """What no folder grant may hold or lie inside: the individual's own files (its database, its checkpoints and its
+    `<stem>.nervous` folder; none for an in-memory individual) and the folders of home_protected (R-17)."""
+    return own_files(db) + home_protected()
+
+
+def touches_protected(grant: Grant, op, roots) -> bool:
+    """Whether a path target of `op`, resolved as `matches` resolves it under `grant` (a path_prefix grant's folder or
+    a command family's cwd; symlinks followed), is one of `roots`, lies inside one or holds one. Defence in depth
+    (lane S2b): grants.grant refuses such a folder, and this keeps a stale or hand-edited grant row from reaching one
+    (`roots`: protected(db) at home, mesh.store.protected on a device)."""
+    base = _detail(grant).get("cwd") if grant.scope_kind == "command_family" else \
+        grant.scope_value if grant.scope_kind == "path_prefix" else None
+    if not roots or not isinstance(base, str):
+        return False
+    for kind, value in targets_of(op) or ():
+        if kind == "path" and isinstance(value, str):
+            real = _real(os.path.join(base, value))
+            if any(_under(real, root) or _under(root, real) for root in roots):
+                return True
+    return False
+
+
 _PHONE_SLOTS = {slot: re.compile(source, re.S) for slot, source in vocab.PHONE_SLOTS.items()}
 
 
@@ -1048,6 +1091,12 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         if not grants:
             return refuse("origin_not_granted")
         grants = [g for g in grants if matches(g, op, env)]
+        if grants and device == "home":
+            # lane S2b: the scope check is where a target meets the protected folders (the individual's own files,
+            # R-17's home folders), so the refusal is out_of_scope at its own place in the order; a device checks
+            # its own disk (mesh/embody.py)
+            roots = protected(db)
+            grants = [g for g in grants if not touches_protected(g, op, roots)]
         if not grants:
             return refuse("out_of_scope")
         intention, verb = getattr(op, "intention", None), getattr(op, "verb", None)
@@ -1121,5 +1170,6 @@ __all__ = ["RANK", "FORBIDDEN_ROOTS", "TARGET_KINDS", "SCOPE_OPERATIONS", "SCOPE
            "OperationLike", "EnvironmentLike", "Grant", "TaskContext", "Decision", "load", "any_grant",
            "normalize_path", "normalize_domain", "path_within", "domain_matches", "command_matches", "family_of",
            "targets_of", "argv_of", "matches", "permanence_allowed", "rank", "classify", "secrets_named", "key_chord",
+           "own_files", "home_protected", "protected", "touches_protected",
            "decide",
            "phone_command", "local_only"]

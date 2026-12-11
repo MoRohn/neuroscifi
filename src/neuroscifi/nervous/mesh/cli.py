@@ -5,8 +5,8 @@ At home (`--db` names your individual):
   approve FINGERPRINT [--label NAME]
                           the owner's approval of a pending device: the fingerprint typed here must be the one the
                           device showed (eight groups of four); nothing else approves a device. The label is the
-                          owner's (ruling R-14, labels.py): the device's suggestion is used only when it passes the
-                          rules; in this version --label must equal it (the label is written once, at enrolment)
+                          owner's (ruling R-14, labels.py): --label NAME names it (schema 33's owner_label, set
+                          once, at approval); without it the device's suggestion is used only when it passes the rules
   revoke-device LABEL     revoke a device: every later message of its key is refused, its grants and open requests are
                           revoked with it; it learns of it when it next calls
   mesh invite --url URL   a one-time enrolment line (600 s) for the address `mesh serve` printed
@@ -58,8 +58,11 @@ def _when(at) -> str:
 
 
 def _device_line(row) -> str:
-    name = labels.shown(row["label"])
-    name = f"{name} (the label it suggested)" if row["state"] == "pending" else name
+    name = labels.shown(labels.name(row))
+    if row["state"] == "pending":
+        name = f"{name} (the label it suggested)"
+    elif row["owner_label"] and row["owner_label"] != row["label"]:
+        name = f"{name} (it asked as {labels.shown(row['label'])})"
     return (f"{name}: {row['state']}, key {row['key_fingerprint']}, asked {_when(row['created_at'])}, "
             f"last in touch {_when(row['last_seen'])}")
 
@@ -69,7 +72,7 @@ def _shown(row) -> dict:
 
 
 def _by_label(db, label):
-    found = [r for r in record.devices(db) if r["label"] == label and r["state"] != "revoked"]
+    found = [r for r in record.devices(db) if labels.name(r) == label and r["state"] != "revoked"]
     if not found:
         raise _refused(f"no device called {label} (see `nsf nervous devices`)")
     return found[0]
@@ -87,11 +90,6 @@ def _label_refusal(db, row, chosen) -> str | None:
     why = labels.label_reason(chosen) or labels.taken_reason(db, chosen, row["id"])
     if why is not None:
         return f"{labels.shown(chosen)} cannot name that device: {why}"
-    if chosen != row["label"]:
-        # the label is written once with the device's row (schema 32: nervous_devices_fixed); setting another needs
-        # a schema change that is not in this version
-        return (f"in this version a device keeps the label it asked with ({labels.shown(row['label'])}); approve it "
-                "with that label, or revoke it and ask its owner to enrol it again with the label you want")
     return None
 
 
@@ -107,7 +105,7 @@ def _cmd_approve(db, args, now):
             if chosen is None:
                 why = f"the device suggested a label that cannot be used. {why[:1].upper()}{why[1:]}"
             raise _refused(why)
-    row = record.approve_device(db, fingerprint, now)
+    row = record.approve_device(db, fingerprint, now, getattr(args, "label", None))
     return {"device": _shown(row)}, [_device_line(row), words(APPROVED), APPROVED_NOTE]
 
 

@@ -187,10 +187,10 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     clock = services.clock
     cfg = config.load(db).config
     now = float(clock())
-    grant, refusal = loop.grant_for(db, task, now)
-    if grant is None:
-        pending = loop.question(db, task_id, task["objective"], loop.QUESTION, now, verb="act",
-                                target=task["objective"], reason=refusal)
+    grant, refusal, meant = loop.route(db, task, now)
+    if grant is None:                       # ruling R-14: more than one place meant is the one question, never a guess
+        pending = loop.question(db, task_id, task["objective"], loop.WHICH_PLACE if meant else loop.QUESTION, now,
+                                verb="act", target="; ".join(meant) if meant else task["objective"], reason=refusal)
         return settle(db, task, services, loop.Result("refused", reason=refusal, question=pending))
     env = places.environment(grant, services.db_path)
     word = _hold_place(db, task, services, env, now)

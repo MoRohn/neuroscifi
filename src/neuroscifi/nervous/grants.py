@@ -26,7 +26,6 @@ from urllib.parse import urlsplit
 
 import json
 import os
-import pwd
 import re
 import secrets as _random
 import stat
@@ -54,25 +53,11 @@ SPEC_KEYS = ("device", "environment", "scope_kind", "scope_value", "risk_max", "
 CUA_URL_MAX = 200
 
 
-def _own_files(db) -> tuple:
-    path = store.database_path(db)
-    if path is None:
-        return ()
-    path = Path(path).resolve()
-    return (str(path), str(path.parent / f"{path.stem}.checkpoints"), str(path.parent / f"{path.stem}.nervous"))
-
-
-def home_protected() -> tuple:
-    """vocab.PROTECTED_HOME_DIRS (ruling R-17) under this user's home ($HOME and the account's own home, when they
-    differ), each a real path: symlinks resolved."""
-    homes = {os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir}
-    return tuple(sorted({os.path.realpath(os.path.join(h, d)) for h in homes for d in vocab.PROTECTED_HOME_DIRS}))
-
-
-def protected(db) -> tuple:
-    """What no folder grant may hold or lie inside: the individual's own files (its database, its checkpoints and its
-    `<stem>.nervous` folder; none for an in-memory individual) and the folders of home_protected (R-17)."""
-    return _own_files(db) + home_protected()
+# The protected folders (ruling R-17) live in authority.py since lane S2b, which decide() reads per target; the names
+# here stay for grants' own checks and its callers.
+_own_files = authority.own_files
+home_protected = authority.home_protected
+protected = authority.protected
 
 
 def _folder(db, value, elsewhere: bool) -> str:

@@ -14,8 +14,8 @@ and page and re-runs inference when a cached selector fails).
 - `replay(origin, intention, how, p)` -> Replay(word, handle, key, predicates) or None:
   - `hit`: the one entry of (origin, intention key) whose handle still names an entity that passes the descriptor's
     `exists` predicate (role, name, nth among equals) on `p`;
-  - `healed`: the handle is gone; the descriptor's role and name select exactly one entity of `p` (ties broken by
-    the anchors: the candidates whose anchors share one with the descriptor); the entry now holds the new handle;
+  - `healed`: the handle is gone; the descriptor's role and name select exactly one entity of `p`, not flagged
+    (two or more, flagged ones counted, is a miss: lane S2b, review 2 note N2); the entry now holds the new handle;
   - None (a miss): no entry, more than one entry for the intention, or no single entity re-resolved. The caller
     grounds by inference as usual.
   The caller passes the handle as `target` to the provider's `ground` (deterministic, no model call), adds the
@@ -177,11 +177,10 @@ class ActionCache:
                 and p.entity(entry.handle).role == entry.descriptor["role"] \
                 and p.entity(entry.handle).name == entry.descriptor["name"]:
             return Replay("hit", entry.handle, key, entry.predicates)
-        candidates = [e for e in verify.select(_selector(entry.descriptor, nth=False), p) if e.h not in flagged]
-        if len(candidates) > 1:
-            wanted = {tuple(a) for a in entry.descriptor["anchors"]}
-            candidates = [e for e in candidates if wanted & {tuple(a) for a in anchors(p, e)}]
-        if len(candidates) != 1 or entry.descriptor["name"] is None:
+        # lane S2b (review 2 note N2): a heal never retargets when the role and name appear more than once, flagged
+        # entities counted (a planted lookalike sharing an anchor is never chosen by the anchors); inference grounds
+        candidates = verify.select(_selector(entry.descriptor, nth=False), p)
+        if len(candidates) != 1 or candidates[0].h in flagged or entry.descriptor["name"] is None:
             return None
         entry.handle = candidates[0].h
         entry.heals += 1

@@ -10,8 +10,13 @@ it holds, and the home answers with home-signed copies (signing.canonical_skill_
   replaces (the device drops first, then stores: a rollback to a lower version reaches it).
 
 A copy is a procedure record by reference only (SPEC 15.6): the skill body of `nsf.nervous.skill/1` without its
-`sources` (the home's episode ids stay home), its lineage, version, state, environment and verbs, and the digest of
-that body. On the device it still passes `authority` at use, against the device's grant copy and its own allow-list.
+`sources` and `held` (WIRE_DROPPED: the home's episode ids stay home; review 2 finding 10), its lineage, version,
+state, environment and verbs, and the digest of that body. Every other part of the body is what a run reads (the
+steps' target descriptors, `pre` to apply, the expectations and `post` to check), and induction keeps no recorded
+content in it (skills.CONTENT). The device's reader (`verified`) is strict on the same form: a copy whose body still
+holds `sources` or `held` (the form an earlier home sent) is refused, whatever its signature (NSF-SKILL-1 is
+unchanged); the home's next answer sends the current form. On the device it still passes `authority` at use, against
+the device's grant copy and its own allow-list.
 
 Copies of one lineage met together (one answer holding two, or a copy met again before a drop) resolve
 deterministically with `newer`: the higher version wins; at the same version a terminal state wins over a live one;
@@ -34,11 +39,12 @@ from . import protocol, store
 
 TERMINAL = ("retired", "rolled_back", "superseded")
 _RANK = {s: (1 if s in TERMINAL else 0) for s in vocab.SKILL_STATES}
+WIRE_DROPPED = ("sources", "held")
 
 
 def _body(raw) -> dict:
     body = json.loads(raw) if raw else {}
-    return {k: v for k, v in body.items() if k != "sources"}
+    return {k: v for k, v in body.items() if k not in WIRE_DROPPED}
 
 
 def body_digest(body: dict) -> str:
@@ -102,6 +108,8 @@ def copies_for(db, device_row: dict, vector: dict, home_key, now: float) -> dict
 
 def verified(home_key: bytes, copy: dict) -> bool:
     try:
+        if not isinstance(copy["body"], dict) or set(WIRE_DROPPED) & set(copy["body"]):
+            return False                    # the episode ids never cross: an older form is refused
         if body_digest(copy["body"]) != copy["body_digest"]:
             return False
         message = signing.canonical_skill_copy(copy["lineage"], copy["version"], copy["state"], copy["body_digest"])
@@ -145,4 +153,4 @@ def held_copies(db) -> list:
     return [json.loads(c) for (c,) in db.execute("SELECT copy FROM skills WHERE state='active' ORDER BY lineage")]
 
 
-__all__ = ["TERMINAL", "apply", "body_digest", "copies_for", "held_copies", "newer", "vector", "verified"]
+__all__ = ["TERMINAL", "WIRE_DROPPED", "apply", "body_digest", "copies_for", "held_copies", "newer", "vector", "verified"]

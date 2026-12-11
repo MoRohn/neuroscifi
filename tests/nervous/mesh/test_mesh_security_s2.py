@@ -129,9 +129,7 @@ def test_the_owner_sets_the_label_and_only_enrolled_labels_route(pair):
     assert labels.label_reason("laptop") is None and labels.label_reason("kitchen-laptop") is None
     asked = pair.enrol(label="laptop", approve=False)
     assert labels.enrolled_labels(pair.db) == {}                 # a pending device's label routes nothing
-    # a label other than the device's suggestion: refused with the plain reason (a schema change, reported)
-    with pytest.raises(Exception, match="keeps the label it asked with"):
-        _approve(pair, asked["fingerprint"], "study-laptop")
+    # (a label other than the suggestion is the owner's since schema 33: test_mesh_s2b.py)
     with pytest.raises(Exception, match="common word"):
         _approve(pair, asked["fingerprint"], "report")
     assert record.device(pair.db, asked["device"])["state"] == "pending"

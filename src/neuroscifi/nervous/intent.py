@@ -46,7 +46,7 @@ import re
 
 from . import predicates
 from .vocab import (CHANGE_CUES, CLAUSE_BREAKS, CLAUSE_WORDS, COMMUNICATE_CUES, ENVIRONMENT_KINDS, LEAD_ADVERBS,
-                    LEAD_INS, NAVIGATE_CUES, PERMANENCE_CUES, REMOVE_CUES, VERBS)
+                    LEAD_INS, NAVIGATE_CUES, PERMANENCE_CUES, QUOTE_LEAD_INS, REMOVE_CUES, VERBS)
 
 MAX_INTENTIONS = 12
 MAX_OBJECT = 200
@@ -277,6 +277,22 @@ def _whole_word(name: str, text: str) -> bool:
     return re.search(rf"(?<![^\W_]){re.escape(name.casefold())}(?![^\W_])", text.casefold()) is not None
 
 
+# Ruling R-14: quoted text (double, curly or back quotes, to the line's end when unclosed; single quotes only as a
+# pair that stands apart from a word, so an apostrophe is not a quote) and the rest of a sentence after a
+# QUOTE_LEAD_INS word are data
+_QUOTED = re.compile("\"[^\"\\n]*\"?|\u201c[^\u201d\\n]*\u201d?|\u2018[^\u2019\\n]*\u2019?|`[^`\\n]*`?"
+                     r"|(?<![^\W_])'(?:[^'\n]|'(?=[^\W_]))*'(?![^\W_])")
+_SAYS = re.compile(r"(?<![^\W_])(?:" + _alternatives(QUOTE_LEAD_INS) + r")(?![^\W_])[^\n]*?(?=[.!?](?:\s|$)|\n|$)",
+                   re.IGNORECASE)
+
+
+def unquoted(text: str) -> str:
+    """The owner's own words of `text`: each quoted part, and the rest of a sentence after a QUOTE_LEAD_INS word
+    ("as the page says ..."), replaced by a space. What routing reads to find the place and the device a task names
+    (ruling R-14): a name that only occurs as data routes nothing."""
+    return _SAYS.sub(" ", _QUOTED.sub(" ", text or ""))
+
+
 def act_cue(objective: str, places, *, name: str | None = None) -> bool:
     """The rule path of kind choice (AMENDMENTS E6): an act opener first, and a granted place named. `places` are
     `{"kind", "name"}` from `intake.offer`; `name` is the agent's chosen name (a polite prefix when followed by a
@@ -301,4 +317,4 @@ def intent_class(environment: str, verbs, roles) -> str:
 
 __all__ = ["ACT_OPENERS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_INTENTIONS", "NOT_OPENERS", "POLITE_PREFIXES",
            "ROLE_WORDS", "STOP_WORDS", "act_cue", "bind", "ceiling", "check_plan", "content_tokens", "cues_in",
-           "intent_class", "intentions", "tokens", "verb_cues_in"]
+           "intent_class", "intentions", "tokens", "unquoted", "verb_cues_in"]

@@ -262,31 +262,46 @@ def place_name(grant) -> str:
     return value
 
 
-def grant_for(db, task: dict, now: float):
-    """(the live grant the task acts under, None) or (None, the refusal word). At home, the default: the one intake
-    named (`budget.grant`), else the one whose place the objective names as a whole word, else the only live home
-    grant (`no_grant` otherwise). On an enrolled device: when the objective names the device's label as a whole
-    word, the one live grant of that device whose place the objective names, else that device's only live grant;
-    `device_not_granted` when the device is not enrolled or no single grant of it is meant."""
+WHICH_PLACE = ("{Agent} was asked: OBJECT. The request names more than one place where {agent} may act (TARGET), so "
+               "nothing was done. Which place did you mean? Please ask again and name only that one.")
+
+
+def route(db, task: dict, now: float):
+    """Ruling R-14: (the live grant the task acts under, None, ()) or (None, the refusal word, the places meant).
+    The objective is read without its quoted parts (intent.unquoted). The grant intake named (`budget.grant`) wins.
+    Otherwise the grants meant are each live grant of an enrolled device whose label (mesh.labels.enrolled_labels;
+    a pending or revoked device routes nothing) AND place the objective both name as whole words, and each live
+    home grant whose place it names: exactly one is the task's; more than one is `place_unclear`, the one question
+    (which place did you mean) with the places meant, never a guess. None meant: `device_not_granted` when the
+    objective names an enrolled device's label (a device is never chosen by its only grant), else the only live home
+    grant, else `no_grant`."""
+    from .mesh import labels
     every = [g for g in authority.load(db) if g.live(now)]
     named = (task.get("budget") or {}).get("grant")
     if named is not None:
         found = next((g for g in every if g.id == named), None)
-        return (found, None) if found is not None else (None, "no_grant")
-    objective = task.get("objective") or ""
-    devices = [d for d in record.devices(db) if d["state"] != "revoked" and intent._whole_word(d["label"], objective)]
+        return (found, None, ()) if found is not None else (None, "no_grant", ())
+    objective = intent.unquoted(task.get("objective") or "")
+    devices = {device: label for label, device in labels.enrolled_labels(db).items()
+               if intent._whole_word(label, objective)}
+    meant = sorted((g for g in every if (g.device == "home" or g.device in devices)
+                    and intent._whole_word(place_name(g), objective)),
+                   key=lambda g: (g.device != "home", devices.get(g.device, ""), place_name(g), g.id))
+    if len(meant) == 1:
+        return meant[0], None, ()
+    if meant:
+        return None, "place_unclear", tuple(
+            f"{place_name(g)} " + ("on your machine" if g.device == "home" else f"on {labels.shown(devices[g.device])}")
+            for g in meant)
     if devices:
-        if len(devices) != 1 or devices[0]["state"] != "enrolled":
-            return None, "device_not_granted"
-        live = [g for g in every if g.device == devices[0]["id"]]
-    else:
-        live = [g for g in every if g.device == "home"]
-    said = [g for g in live if intent._whole_word(place_name(g), objective)]
-    if len(said) == 1:
-        return said[0], None
-    if not said and len(live) == 1:
-        return live[0], None
-    return None, "device_not_granted" if devices else "no_grant"
+        return None, "device_not_granted", ()
+    home = [g for g in every if g.device == "home"]
+    return (home[0], None, ()) if len(home) == 1 else (None, "no_grant", ())
+
+
+def grant_for(db, task: dict, now: float):
+    """(the live grant the task acts under, None) or (None, the refusal word): `route` without the places meant."""
+    return route(db, task, now)[:2]
 
 
 def choose_grant(db, task: dict, now: float):
@@ -923,6 +938,7 @@ class Loop:
                 if op is None:              # D1: a level that refused the place itself says why
                     outside = getattr(self.s.providers[level], "last_refusal", None) or outside
                 if op is not None and op.kind == "locate":
+                    self.guard()                # review 2 finding 7: no screenshot, no model call once it must stop
                     op = self.located(op, it, value)
                 if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
                     op = self.agreed(op)
@@ -1600,7 +1616,8 @@ class Loop:
             self.baseline_read()                      # R-18: before any act (a resumed task has none: not checked)
         self.examples = experience.examples(self.db, None, self.percept.env_class, environment=self.env.kind,
                                             verbs=self.verbs())
-        self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2))
+        self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2,
+                                                                   grant_id=self.env.grant_id))     # ruling R-16
         self.skill_id =checkpoint.get("skill") if resume else None
         if self.skill_id is None:                     # a resumed task never runs a reflex again
             word = reflex.attempt(self)

@@ -1197,6 +1197,11 @@ INDIVIDUAL = {
         "operating system; no path and no file), the skill versions it holds, its message counter and times. Only "
         "the owner approves or revokes one (`nsf nervous approve`, `revoke-device`); a restore carries the live "
         "file's rows verbatim (nervous/record.carry), so a revoked device never comes back."),
+    # (migration 33, lane S2b: the name the owner gives a device at approval)
+    "nervous_device_names": Rule(
+        "config", "The name the owner gave each device when approving it (`nsf nervous approve FINGERPRINT --label "
+        "NAME`; the label the device asked with stays in nervous_devices): the device's digest, the name and when. "
+        "Written once; a restore carries the live file's rows verbatim (nervous/record.carry)."),
     "nervous_requests": Rule(
         "cascade", "The operations the home delegated to a device: the operation (redacted, secrets by name only), "
         "its risk, lease and state, and its result (digests and the redacted percept summary). Forgetting the action "
