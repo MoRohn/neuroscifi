@@ -25,6 +25,11 @@ environment shows. Names are matched to the plan's objects only after the plan i
   COMMUNICATE_CUES in verb position; (e) every predicate parses (at most 8 per intention, 16 in the goal). A shape
   the plan schema forbids fails the letter of its field: the intentions list (1-12) is (a), an object (at most 200
   characters) is (b), the parameters (at most 8 strings of at most 200) are (c), the expectations and goal are (e).
+- Lane N24 (the plan contract with a real model): `faults(plan, objective)` lists EVERY reason, in letter order, each
+  with the refused fragment of the plan's own text (at most FRAGMENT_CHARS); `check_plan` returns the first one's
+  letter, so the two cannot disagree. `RULES` states each letter's check as a plain instruction made from the same
+  constants (the plan prompt shows them), and `refusal_note(faults)` is what a refused plan's retry is told: the broken
+  rules and at most MAX_FAULTS refused fragments, never anything a page or file says.
 - `bind(plan, percept)`: for each intention, the one entity its object names, or None (refuse, don't guess): first
   the entities whose name equals the object (with or without its role words), then those whose content words are
   exactly the object's, then those whose name holds every content word of the object; the first tier with a match
@@ -193,51 +198,105 @@ def _names_secret(name: str, objective: str) -> bool:
 
 def check_plan(plan, objective: str) -> str | None:
     """None when the plan is accepted, otherwise the first failing letter of LETTERS (see the module docstring)."""
+    found = faults(plan, objective)
+    return found[0][0] if found else None
+
+
+# Lane N24: what each letter enforces, as plain instructions to the model, made from the same constants the checks use
+# (the plan prompt states them; a refused plan's retry repeats the broken ones with the model's own fragment)
+RULES = {
+    "a": f"Give 1 to {MAX_INTENTIONS} intentions; each intention's verb is one of: {', '.join(VERBS)}.",
+    "b": f"An intention's object is at most {MAX_OBJECT} characters of the request's own words: every word of it with "
+         f"3 or more letters must occur in the request (small words such as the, and, with do not count); a role "
+         f"word ({', '.join(ROLE_WORDS)}) may stand for the thing instead. Add no word of your own.",
+    "c": f"Parameters are at most {MAX_PARAMETERS} name-value pairs; each value is a string of at most "
+         f"{MAX_PARAMETER} characters copied exactly from the request (case and spacing aside), with no tab or line "
+         f"break. A value the request does not write is left out: no parameter is better than an invented one. A "
+         f"secret is written secret:NAME, and only when the request says NAME.",
+    "d": "The verb communicate only when the request asks to " + ", ".join(COMMUNICATE_CUES) + " something.",
+    "e": f"Every check in an intention's expect (at most {MAX_EXPECT}) and in the goal (at most {MAX_GOAL}) is one "
+         f"predicate of the grammar below, with its own arguments and no other key.",
+}
+FRAGMENT_CHARS = 160                    # the model's own text shown back on a retry, per fault
+MAX_FAULTS = 6                          # faults shown back on a retry
+
+
+RETRY_NOTE = ("Your plan was refused and nothing was done. Answer again with the whole plan, keeping every rule. "
+              "What was refused, with your own words:")
+
+
+def fragment(value, limit: int = FRAGMENT_CHARS) -> str:
+    """`value` as text (a string as it is, anything else as JSON), cut to `limit` characters."""
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    return text if len(text) <= limit else text[:limit - 1] + "\u2026"
+
+
+def refusal_note(found) -> str:
+    """The retry's message for `faults(...)`: RETRY_NOTE, then per broken letter its rule (RULES) and the refused
+    fragments, at most MAX_FAULTS of them. Only the plan's own text and code's words: the plan prompt holds nothing a
+    page or file says (A5)."""
+    lines, shown = [RETRY_NOTE], found[:MAX_FAULTS]
+    for letter in LETTERS:
+        mine = [f for k, f in shown if k == letter]
+        if mine:
+            lines.append(f"({letter}) {RULES[letter]}")
+            lines += [f"  refused: {f}" for f in mine]
+    if len(found) > len(shown):
+        lines.append(f"  and {len(found) - len(shown)} more")
+    return "\n".join(lines)
+
+
+def faults(plan, objective: str) -> list[tuple[str, str]]:
+    """Every reason `check_plan` refuses the plan, in letter order: (letter, the refused fragment of the plan's own
+    text with what is wrong with it, at most FRAGMENT_CHARS of the plan per fault). [] means accepted; the first
+    letter is check_plan's. A plan whose shape is not a list of intentions stops at that (a)."""
     if not isinstance(plan, dict):
-        return "a"
+        return [("a", "the answer is not a plan object")]
     items = plan.get("intentions")
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_INTENTIONS \
             or any(not isinstance(it, dict) for it in items):
-        return "a"
-    if any(it.get("verb") not in VERBS for it in items):
-        return "a"
+        return [("a", f"intentions: {fragment(items)}")]
+    out = [("a", f"verb {fragment(it.get('verb'))}") for it in items if it.get("verb") not in VERBS]
     objective = objective or ""
     said = set(tokens(objective))
     for it in items:
         obj = it.get("object")
         if not isinstance(obj, str) or len(obj) > MAX_OBJECT:
-            return "b"
+            out.append(("b", f"object {fragment(obj)}"))
+            continue
         words = content_tokens(obj) - set(ROLE_WORDS)
-        if not words <= said or not (words or set(tokens(obj)) & set(ROLE_WORDS)):
-            return "b"
+        if not words <= said:
+            out.append(("b", f"object {fragment(obj)}: the request does not say "
+                             + fragment(", ".join(sorted(words - said)))))
+        elif not (words or set(tokens(obj)) & set(ROLE_WORDS)):
+            out.append(("b", f"object {fragment(obj)}: no word of the request and no role word"))
     collapsed = _collapse(objective)
     for it in items:
         params = it.get("parameters", {})
         if not isinstance(params, dict) or len(params) > MAX_PARAMETERS:
-            return "c"
-        for value in params.values():
+            out.append(("c", f"parameters {fragment(params)}"))
+            continue
+        for name, value in params.items():
             if not isinstance(value, str) or len(value) > MAX_PARAMETER or _CONTROL.search(value):
-                return "c"
-            if SECRET_REFERENCE.fullmatch(value):
+                out.append(("c", f"{fragment(name)}: {fragment(value)}: not a short one-line string"))
+            elif SECRET_REFERENCE.fullmatch(value):
                 if not _names_secret(value[len("secret:"):], objective):
-                    return "c"
+                    out.append(("c", f"{fragment(name)}: {fragment(value)}: the request does not name it"))
             elif _collapse(value) not in collapsed:
-                return "c"
-    if any(it["verb"] == "communicate" for it in items) and not verb_cues_in(objective, COMMUNICATE_CUES):
-        return "d"
-    try:
-        for it in items:
-            expect = it.get("expect", [])
-            if not isinstance(expect, list) or len(expect) > MAX_EXPECT:
-                return "e"
-            predicates.validate(expect, limit=MAX_EXPECT)
-        goal = plan.get("goal", [])
-        if not isinstance(goal, list):
-            return "e"
-        predicates.validate(goal, limit=MAX_GOAL)
-    except predicates.PredicateError:
-        return "e"
-    return None
+                out.append(("c", f"{fragment(name)}: {fragment(value)}: not written in the request"))
+    if any(it.get("verb") == "communicate" for it in items) and not verb_cues_in(objective, COMMUNICATE_CUES):
+        out.append(("d", "verb communicate: the request asks for nothing to be sent"))
+    lists = [(f"intention {i} expect", it.get("expect", []), MAX_EXPECT) for i, it in enumerate(items)]
+    for where, preds, limit in lists + [("goal", plan.get("goal", []), MAX_GOAL)]:
+        if not isinstance(preds, list) or len(preds) > limit:
+            out.append(("e", f"{where}: {fragment(preds)}: not a list of at most {limit} predicates"))
+            continue
+        for pred in preds:
+            try:
+                predicates.parse(pred)
+            except predicates.PredicateError as error:
+                out.append(("e", f"{where}: {fragment(pred)}: {fragment(str(error))}"))
+    return out
 
 
 def _bind_one(obj: str, entities, flagged: set) -> str | None:
@@ -315,6 +374,7 @@ def intent_class(environment: str, verbs, roles) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-__all__ = ["ACT_OPENERS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_INTENTIONS", "NOT_OPENERS", "POLITE_PREFIXES",
-           "ROLE_WORDS", "STOP_WORDS", "act_cue", "bind", "ceiling", "check_plan", "content_tokens", "cues_in",
-           "intent_class", "intentions", "tokens", "unquoted", "verb_cues_in"]
+__all__ = ["ACT_OPENERS", "FRAGMENT_CHARS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_FAULTS", "MAX_INTENTIONS",
+           "NOT_OPENERS", "POLITE_PREFIXES", "RETRY_NOTE", "ROLE_WORDS", "RULES", "STOP_WORDS", "act_cue", "bind",
+           "ceiling", "check_plan", "content_tokens", "cues_in", "faults", "fragment", "intent_class", "intentions",
+           "refusal_note", "tokens", "unquoted", "verb_cues_in"]

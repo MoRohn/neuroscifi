@@ -2,8 +2,10 @@
 guided decoding is a convenience, never the guarantee).
 
 Supported keywords: type (string or list), properties, required, additionalProperties (bool), items, enum, const,
-minItems, maxItems, minLength, maxLength, minimum, maximum, pattern (NaN and the infinities never validate). Anything else in a schema is refused when the
-schema is checked (`check_schema`), so a schema never silently validates less than it says.
+minItems, maxItems, minLength, maxLength, minimum, maximum, pattern (NaN and the infinities never validate), anyOf
+(a list of schemas: the value is valid when one of them holds; lane N24, the plan's predicates, one schema per name).
+Anything else in a schema is refused when the schema is checked (`check_schema`), so a schema never silently validates
+less than it says.
 """
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ import math
 import re
 
 SUPPORTED = {"type", "properties", "required", "additionalProperties", "items", "enum", "const", "minItems",
-             "maxItems", "minLength", "maxLength", "minimum", "maximum", "pattern", "description", "title"}
+             "maxItems", "minLength", "maxLength", "minimum", "maximum", "pattern", "description", "title", "anyOf"}
 _TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 
 
@@ -25,6 +27,11 @@ def check_schema(schema: dict, path: str = "$") -> None:
         check_schema(sub, f"{path}.{name}")
     if "items" in schema:
         check_schema(schema["items"], f"{path}[]")
+    if "anyOf" in schema:
+        if not isinstance(schema["anyOf"], list) or not schema["anyOf"]:
+            raise ValueError(f"{path}: anyOf must be a non-empty list of schemas")
+        for i, sub in enumerate(schema["anyOf"]):
+            check_schema(sub, f"{path}|{i}")
 
 
 def _is_type(value, name: str) -> bool:
@@ -45,6 +52,12 @@ def validate(value, schema: dict, path: str = "$") -> list[str]:
     errors: list[str] = []
     if isinstance(value, float) and not math.isfinite(value):
         return [f"{path}: not a finite number"]
+    if "anyOf" in schema:
+        tried = [validate(value, sub, path) for sub in schema["anyOf"]]
+        if all(tried):
+            closest = min(tried, key=len)
+            errors.append(f"{path}: matches none of {len(tried)} alternatives (the closest: "
+                          + "; ".join(closest[:3]) + ")")
     kind = schema.get("type")
     if kind is not None:
         kinds = kind if isinstance(kind, list) else [kind]

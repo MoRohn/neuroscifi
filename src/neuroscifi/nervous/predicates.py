@@ -28,6 +28,9 @@ re-reads to check it (section 7.7).
   title, now holds `value`, in the field said when one is, and did not hold it before), `record_appended` (the field
   now ends with the quoted text, and keeps what it held before), `record_absent` (no record has the title). Their
   string arguments are words of the owner, never checked here: verify.relate refuses one the objective does not say.
+- Lane N24: `grammar()` (the plain lines the plan prompt shows) and `schema()` (the plan schema's predicate: anyOf one
+  object per name) are generated from PREDICATES, so the contract the model is shown cannot drift from what `parse`
+  accepts; MEANINGS and ARGUMENT_WORDS add a plain clause per name and per argument kind.
 """
 
 from __future__ import annotations
@@ -88,6 +91,69 @@ MAX_TRANSFORM = 64
 # the entity states of percept.ENTITY_STATES (this module imports only vocab; tests hold the two equal)
 STATES = ("checked", "disabled", "editable", "expanded", "focused", "hidden", "invalid", "required", "secret",
           "selected")
+
+# Lane N24: the plan contract shown to the model is GENERATED from PREDICATES (`grammar`, `schema`), so a new name or
+# argument appears in the plan prompt and the plan schema by itself. What each predicate means, in one plain clause
+# (a name without one is still listed); what each argument kind may be, from this module's limits; the derived
+# transforms of `moved_each` are vocab.DERIVED_TRANSFORMS (this module imports nothing; a test holds the two equal).
+MEANINGS = {
+    "exists": "the control is there", "absent": "the control is not there",
+    "value_equals": "the control holds the value", "text_contains": "the control (or the whole page) shows the text",
+    "state_has": "the control is in the state", "url_matches": "the page's address matches the pattern",
+    "file_exists": "the file or folder is there", "file_absent": "the file or folder is not there",
+    "file_digest": "the file has exactly these bytes", "file_contains": "the file holds the text",
+    "exit_status": "the command ended with this status", "count_delta": "the number of such controls changed by delta",
+    "field_equals": "the service's answer holds the value at the path",
+    "moved": "the file at `to` has the bytes `from` had, and `from` is gone",
+    "moved_each": "every file directly in the folder (of the name `ending` when given) is now where the transform "
+                  "puts it, with the same bytes",
+    "same_text": "the file holds exactly the text the request quotes",
+    "counted": "the file holds the number of lines of `source` that contain `word`",
+    "sorted_unique": "the file's lines are the sorted unique non-empty lines `source` had (path may equal source)",
+    "rows_as_json": "the file is a JSON list of one object per CSV row of `source`, keyed by its header",
+    "column_of": "the file's lines are one CSV column of `source`, in order",
+    "ini_value": "`key` under [section] of the INI file is `value`, every other setting as before",
+    "record_holds": "the record with this title now holds the value (in the field, when one is named; true or false "
+                    "for a switch turned on or off)",
+    "record_appended": "the record's field now ends with the quoted text and keeps what it held",
+    "record_absent": "no record has this title",
+}
+ARGUMENT_WORDS = {
+    "selector": f'a control: {{"role": ROLE, "name": TEXT}} (or "name_contains": TEXT, "nth": 0-{MAX_NTH}); ROLE '
+                f"is one lowercase word such as button, textbox, link, checkbox, heading",
+    "selector_or_page": 'a control as above, or the string "page"',
+    "text": f"text of 1-{MAX_TEXT} characters", "quote": f"text of 1-{MAX_VALUE} characters",
+    "transform": "how each file is renamed: swap_extension:EXT, stem, lowercase, prefix:WORD, suffix:WORD or "
+                 "month_folder",
+    "glob": f"an address pattern of 1-{MAX_PATTERN} characters, * for any part",
+    "relpath": "a path inside the place, as the request writes it (never starting with / and never ..)",
+    "bool": "true or false", "state": f"one of {', '.join(STATES)}", "hex64": "64 lowercase hex digits",
+    "exit": f"an integer -{MAX_EXIT}..{MAX_EXIT}", "delta": f"an integer -{MAX_DELTA}..{MAX_DELTA}",
+    "jsonpath": "key(.key|[int])*", "scalar": "a string, a number, true, false or null", "json": "any JSON value",
+}
+# what an argument's JSON schema is (the plan schema's anyOf branch per predicate; the parser stays the judge: a
+# schema never accepts more shapes than `parse`, except what only parse checks (a path's '..', a NUL, a JSON path))
+_ROLE_SELECTOR = {"type": "object", "additionalProperties": False, "required": ["role"], "properties": {
+    "role": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.\\-]{0,63}$"},
+    "name": {"type": "string", "maxLength": MAX_NAME},
+    "name_contains": {"type": "string", "minLength": 1, "maxLength": MAX_NAME},
+    "nth": {"type": "integer", "minimum": 0, "maximum": MAX_NTH}}}
+_ARGUMENT_SCHEMAS = {
+    "selector": _ROLE_SELECTOR,
+    "selector_or_page": {"anyOf": [{"type": "string", "enum": ["page"]}, _ROLE_SELECTOR]},
+    "text": {"type": "string", "minLength": 1, "maxLength": MAX_TEXT},
+    "quote": {"type": "string", "minLength": 1, "maxLength": MAX_VALUE},
+    "transform": {"type": "string", "minLength": 1, "maxLength": MAX_TRANSFORM},
+    "glob": {"type": "string", "minLength": 1, "maxLength": MAX_PATTERN},
+    "relpath": {"type": "string", "minLength": 1, "maxLength": MAX_PATH},
+    "bool": {"type": "boolean"}, "state": {"type": "string", "enum": list(STATES)},
+    "hex64": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "exit": {"type": "integer", "minimum": -MAX_EXIT, "maximum": MAX_EXIT},
+    "delta": {"type": "integer", "minimum": -MAX_DELTA, "maximum": MAX_DELTA},
+    "jsonpath": {"type": "string", "minLength": 1, "maxLength": MAX_PATH},
+    "scalar": {"type": ["string", "number", "boolean", "null"], "maxLength": MAX_VALUE},
+    "json": {},
+}
 
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]{0,31})\}")
 _HEX12 = re.compile(r"[0-9a-f]{12}")
@@ -322,11 +388,43 @@ def bind(pred: dict, params: dict) -> dict:
     return parse(bound, literal=True)                     # lengths and formats of the bound text
 
 
+def grammar() -> str:
+    """The predicate grammar in plain lines, generated from PREDICATES, MEANINGS and ARGUMENT_WORDS (lane N24): one
+    line per name with its arguments and their kinds (`?` optional; `*` a relation's words, which must be the
+    request's own), then what each kind used may be."""
+    lines = ['A check is one predicate, written {"p": NAME, ARGUMENT: VALUE, ...} with exactly these arguments '
+             "(? marks one that may be left out; * marks words copied from the request):"]
+    used = []
+    for name, spec in PREDICATES.items():
+        args = []
+        for arg, (kind, required) in spec.items():
+            said = "*" if name in RELATIONS and kind in ("text", "quote", "relpath", "scalar") else ""
+            args.append(f"{arg}{'' if required else '?'}: {kind}{said}")
+            used += [kind] if kind not in used else []
+        meaning = MEANINGS.get(name)
+        lines.append(f"- {name}({', '.join(args)})" + (f": {meaning}" if meaning else ""))
+    lines.append("Argument kinds:")
+    lines += [f"- {kind}: {ARGUMENT_WORDS.get(kind, kind)}" for kind in used]
+    return "\n".join(lines)
+
+
+def schema() -> dict:
+    """The JSON schema of one plan predicate, generated from PREDICATES (lane N24): anyOf one object per name, `p`
+    that name, its required arguments required, no other key (no `via`: a plan names no tool)."""
+    branches = []
+    for name, spec in PREDICATES.items():
+        props = {"p": {"type": "string", "enum": [name]}}
+        props.update({arg: _ARGUMENT_SCHEMAS[kind] for arg, (kind, _) in spec.items()})
+        branches.append({"type": "object", "additionalProperties": False, "properties": props,
+                         "required": ["p"] + [arg for arg, (_, required) in spec.items() if required]})
+    return {"anyOf": branches}
+
+
 def dumps(pred: dict) -> str:
     """The canonical JSON of a predicate (sorted keys, no spaces, UTF-8 kept)."""
     return json.dumps(pred, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-__all__ = ["ERRORS", "FILE_PREDICATES", "MAX_GOAL", "MAX_NAME", "MAX_NTH", "MAX_STEP", "NAMES", "PLACEHOLDER",
-           "PREDICATES", "PredicateError", "RECORD_RELATIONS", "RELATIONS", "STATES", "bind", "dumps", "parse",
-           "placeholders", "validate"]
+__all__ = ["ARGUMENT_WORDS", "ERRORS", "FILE_PREDICATES", "MAX_GOAL", "MAX_NAME", "MAX_NTH", "MAX_STEP", "MEANINGS",
+           "NAMES", "PLACEHOLDER", "PREDICATES", "PredicateError", "RECORD_RELATIONS", "RELATIONS", "STATES", "bind",
+           "dumps", "grammar", "parse", "placeholders", "schema", "validate"]
