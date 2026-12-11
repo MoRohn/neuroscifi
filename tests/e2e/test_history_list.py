@@ -172,13 +172,18 @@ def test_the_items_buttons_act_and_say_so(history, new_page):
     # the filters: by status on the server, by words in the page
     page.locator("#taskStatus").select_option("completed")
     expect(page.locator(ITEM)).to_have_count(1)
+    # Active asks the server again: the one Completed item stays on the page until its answer is drawn, so wait for
+    # the active tasks themselves, newest first (the linked task Run again made; okapi's cancel finished at once)
     page.locator("#taskStatus").select_option("active")
-    expect(page.locator(ITEM).first).to_be_visible()
-    for state in page.locator(f"{ITEM} .state").all_inner_texts():
-        assert state in ("Reading", "Queued", "Evaluating") or "cancelling" in state, state
+    expect(page.locator(f"{ITEM} .objective")).to_have_text([
+        "Compare the battery life of three e-readers", "How do sea otters keep warm in cold water?",
+        "What changed in the Halvard tide tables this year?", "Latest advisories for the zephyr package"])
+    expect(page.locator(f"{ITEM} .state")).to_have_text(["Queued", "Reading", "Queued", "Evaluating"])
     page.locator("#taskStatus").select_option("")
+    expect(page.locator(ITEM)).to_have_count(len(hs.ROWS) + 1)     # every task again, before the words filter
     page.locator("#taskText").fill("otters")
     expect(page.locator(ITEM)).to_have_count(1)
+    expect(page.locator(f"{ITEM} .objective")).to_have_text("How do sea otters keep warm in cold water?")
     assert page.problems == [], page.problems
 
 

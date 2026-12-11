@@ -37,11 +37,16 @@ function hostFor(place) {
   if (place === 'hero') return document.querySelector('main > section.view:not([hidden]) [data-stage="hero"]') ?? $('stageHero');
   return document.querySelector(`[data-stage="${place}"]`) ?? $('presence');
 }
+// The first placement (the shell's `instant`: the page's first route, once the console is unlocked) keeps an open panel
+// open: the entity shows in the header while the console loads, and a person can open its panel then. Moving between
+// pages still closes it (presence.mount).
 const stage = {
-  transition(place, apply) {
+  transition(place, apply, { instant = false } = {}) {
     apply();
     const hadFocus = presence.root.contains(document.activeElement);
+    const keepOpen = instant && presence.expanded;
     presence.mount(hostFor(place));
+    if (keepOpen && !presence.expanded) presence.expand();
     if (hadFocus && !presence.root.contains(document.activeElement)) presence.toggle.focus({ preventScroll: true });
   },
 };

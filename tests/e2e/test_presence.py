@@ -120,6 +120,9 @@ RECORD = """() => {
 
 def open_console(page, spark):
     page.goto(spark.url)
+    # ready once the shell has placed its first page (after the header loaded): until then the console is locked, its
+    # ask box hidden and the entity in the header, while the entity's own channel already says idle
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)
     expect(page.locator(".nsf-presence")).to_be_visible()
     expect(page.locator(".nsf-presence")).to_have_attribute("data-activity", re.compile("idle|resting"))
 
@@ -236,6 +239,31 @@ def test_theme_toggle_mid_animation_keeps_state_and_motion(spark, new_page):
     page.locator(".pc-toggle").click()
     page.get_by_label("Theme").select_option("light")
     assert stroke(page) == "rgb(16, 16, 16)"
+    assert page.problems == []
+
+
+def test_the_panel_opened_while_the_console_loads_stays_open_once_it_is_ready(idle_spark, new_page):
+    """The entity shows in the header while the console is still locked (its header not yet loaded), and a person can
+    open its panel then. When the console is ready the entity moves to its place on Presence: the panel moves with it
+    and stays open, its settings in reach, the focus on the toggle that opened it."""
+    page = new_page(1280, 900, routed=True)
+    held = []
+    page.route("**/api/inventory", lambda route: held.append(route))   # the header's answer waits for the panel
+    page.goto(idle_spark.url)
+    expect(page.locator("html[data-mode='locked']")).to_have_count(1)
+    expect(page.locator("#presence .nsf-presence")).to_have_count(1)     # in the header while locked
+    page.locator(".pc-toggle").click()
+    expect(page.locator(".pc-toggle")).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_label("Theme")).to_be_visible()
+    assert len(held) == 1, held
+    held[0].continue_()
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)
+    expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)   # moved to its place on Presence
+    expect(page.locator(".pc-toggle")).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_label("Theme")).to_be_visible()
+    expect(page.locator(".pc-toggle")).to_be_focused()
+    page.get_by_label("Theme").select_option("dark")
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     assert page.problems == []
 
 
@@ -657,6 +685,7 @@ def test_reduced_motion_plays_no_gesture(idle_spark, new_page):
     page.emulate_media(reduced_motion="reduce")
     open_console(page, idle_spark)
     page.locator("#askObjective").press_sequentially("Where does the okapi live?", delay=20)
+    expect(page.locator("#askObjective")).to_have_value("Where does the okapi live?")   # every key reached the field
     page.wait_for_timeout(400)
     assert behaviour(page)["behaviour"]["posture"] == "upright" and behaviour(page)["behaviour"]["silenced"] == "reduced"
     page.locator("#askObjective").press("Enter")

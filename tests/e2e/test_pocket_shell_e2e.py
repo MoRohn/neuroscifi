@@ -531,12 +531,18 @@ def test_research_keeps_focus_and_its_last_line_clear_of_the_composer(spark, new
     seen = walk()
     assert "researchrefresh" in seen and any(s.startswith("Open") for s in seen), seen
     page.get_by_role("button", name="Open: " + QUESTION).click()
-    expect(page.locator("#researchview")).to_be_visible()
+    # the card was already shown (the question sent opened it): Open is done once the machine's report is drawn and
+    # the focus put on it, and that focus scrolls the card into view, undoing a scroll to the end made before it
+    # (caught on CI: the last line 1340 px down, the composer at 352)
+    expect(page.locator("#researchview")).to_be_focused()
     page.locator("#researchrefresh").click()
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    last = page.evaluate("""() => { const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
-        && e.getBoundingClientRect().height > 0); return Math.max(...kids.map(e => e.getBoundingClientRect().bottom)); }""")
-    assert last <= page.locator("#researchform").bounding_box()["y"] + 0.5, last
+    # the scroll to the end and the read in one task, so nothing the page draws falls between them
+    last, top = page.evaluate("""() => { window.scrollTo(0, document.documentElement.scrollHeight);
+        const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
+        && e.getBoundingClientRect().height > 0);
+        return [Math.max(...kids.map(e => e.getBoundingClientRect().bottom)),
+                document.getElementById('researchform').getBoundingClientRect().top]; }""")
+    assert last <= top + 0.5, (last, top)
     nav.go(page, "spark")
     if page.locator("#notifyswitch").is_visible():                 # where this browser can show notifications
         page.locator("#notifyswitch").focus()
