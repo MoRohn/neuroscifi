@@ -10147,8 +10147,9 @@ message. The objective's words are the only text the owner wrote.
 
 ## Consequences
 
-A destination the owner did not spell out (an extension swap, a month folder derived from a file's date) cannot be
-expressed at 159288ae; a `derived` value source is being added (docs/nervous/STATUS.md).
+A destination the owner did not spell out (an extension swap, a month folder derived from a file's date) could not be
+expressed at 159288ae. Lane N18 added the value source `derived` (closed transforms computed by code from the
+target's own name), and lane N22 extended it to the content of one file write (ADR-141).
 
 ## Rollback
 
@@ -10214,8 +10215,9 @@ channel's own answer, on the text that was written, or on what was already so.
 ## Consequences
 
 More tasks end `partial`. Service tasks whose only reading is the tool's own answer always do
-(docs/nervous/TRACES.md, trace 2). A goal that was already true before the action is still counted in some cases
-(being changed: see docs/nervous/STATUS.md).
+(docs/nervous/TRACES.md, trace 2). A goal that was already true before the action was still counted in some cases at
+159288ae; since ADR-140 the loop reads back itself, and such a claim is `unchanged`, which never makes a task
+verified.
 
 ## Rollback
 
@@ -10253,8 +10255,9 @@ rule before it accepted none.
 ## Consequences
 
 In the development record under R-13, 1 of 64 planted bad skills still reached `eligible` (0.016, interval 0.003 to
-0.083): an over-general skill, because the trial variants never move the other files of the place (being changed:
-see docs/nervous/STATUS.md). These are stand-in, development figures.
+0.083): an over-general skill, because the trial variants never moved the other files of the place. Lane N18 made the
+variants move them (`trials.distract`); 0 of 64 then, and 0 of 95 with lane N22's content plants (interval to
+0.039). These are stand-in, development figures.
 
 ## Rollback
 
@@ -10426,7 +10429,9 @@ short, and learning must never act in a place on its own.
 ## Consequences
 
 With the defaults, web, service, desktop and phone skills can never become eligible (replay only), and files skills
-need the owner to allow night operations. A discover-and-practise part is being added (docs/nervous/STATUS.md).
+need the owner to allow night operations. Lane N19 added a discover-and-practise part (`nervous.explore`), which runs
+only as a Sleep sub-step, practises only by looking in a copy of a files place, and practises nothing while
+`night_operations` is 0.
 
 ## Rollback
 
@@ -10465,3 +10470,326 @@ verified.
 ## Rollback
 
 Remove an extra; its organ reports itself unavailable.
+
+# ADR-136 A task acts where the owner's words name: a device only when its name and a place of its grant are both named (ruling R-14). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-14 (state log); lanes S2a
+and S2b, from the second security review's finding 2. Details in docs/nervous/ARCHITECTURE.md section 6.
+
+## Context
+
+At 159288ae a device's own label anywhere in an objective sent the task to that device, the device chose its label,
+quoted or pasted text counted, and a device's only grant was used even when the objective named a home place. The
+review proved it: "Tidy my notes folder and write a report" went to a device labelled `report`; a pending device
+labelled `my` made every objective containing "my" end `device_not_granted`.
+
+## Decision
+
+1. `loop.route(db, task, now)` decides which grant a task acts under. The objective is read without its quoted parts
+   (`intent.unquoted`; `vocab` names the words after which a sentence is data). A grant intake named wins.
+2. Otherwise the grants meant are each live home grant whose place the objective names, and each live grant of an
+   enrolled device whose name AND place it both names as whole words. Exactly one: that grant. More than one: one
+   question (`place_unclear`), never a guess. None: `device_not_granted` when an enrolled device is named, else the
+   only live home grant, else `no_grant`. A device is never chosen by its only grant.
+3. Only an enrolled device's name routes, and that name is the owner's (ADR-143): 3 to 40 letters, digits or hyphens,
+   never a word of `vocab.LABEL_STOP_WORDS` (`mesh/labels.py`).
+
+## Alternatives rejected
+
+- **Routing by the device's own label.** The device is not the owner.
+- **Choosing a device by its only grant.** The objective did not ask for it.
+- **Guessing among several places.** A question costs one turn; a wrong place can cost a lasting change.
+
+## Consequences
+
+An objective must name the device and the place to act on a device ("in the work folder on the laptop",
+docs/nervous/TRACES.md trace 5). A device still shows the label it asked with; only the home knows the owner's name.
+
+## Rollback
+
+Code only (`loop.route`, `mesh/labels.py`); the names table stays (ADR-143).
+
+# ADR-137 Learning is stricter than the outcome: a source of skills and worked examples is fully read back (ruling R-15). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-15 (state log); lane N20,
+from the second security review's finding 8.
+
+## Context
+
+Ruling R-12 (ADR-128) makes a task `verified` when at least one passed goal claim was read back. An episode whose
+other claims rest on the act's own answer or on text the model composed was then also a source of skills and worked
+examples, so a skill could be induced from a claim nobody checked.
+
+## Decision
+
+`Loop.learnable()`: an episode is a learning source only when every passed goal claim is `read_back` or `unchanged`
+and at least one is `read_back`. The outcome keeps R-12's rule (`independent()`: at least one `read_back`).
+Induction (`skills.induce`) and worked examples (`experience.examples`) read only such episodes.
+
+## Alternatives rejected
+
+- **The outcome's rule for learning too.** One read-back would launder the rest into a skill.
+- **Making the outcome as strict.** It would call work done and partly checked "not checked" and hide what was.
+
+## Consequences
+
+Fewer episodes are learning sources. In lane N20's development runs all 75 verified episodes per arm were also
+learnable (stand-in).
+
+## Rollback
+
+Code only (`Loop.learnable`).
+
+# ADR-138 Narratives of earlier tasks carry no values, and only the same grant's episodes (ruling R-16). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-16 (state log); lanes S2a
+and S2b, from the second security review's finding 3.
+
+## Context
+
+The step prompt holds narratives of earlier tasks (`reflection.narratives`, after Agent-S's narrative memory). At
+159288ae they quoted salient values up to 60 characters and were chosen by environment kind and verbs only. The review
+proved that an earlier command's output ("DATABASE_URL=postgres://...") reached a later task's prompt, in another
+place.
+
+## Decision
+
+1. `reflection.narrate(..., values=False)` for narratives: what changed is named by role and name, never what a value
+   or a fact now reads.
+2. `reflection.narratives(db, kind, verbs, k=2, grant_id=...)` keeps only episodes that acted under that grant alone,
+   and returns nothing without a grant id. The loop passes `grant_id=self.env.grant_id`.
+
+## Alternatives rejected
+
+- **Filtering values by a secret pattern.** A filter labels or reduces; it is not a control.
+- **No narratives.** They carry what worked and what failed in the same place, without the values.
+
+## Consequences
+
+A narrative says less (no values); a task under a new grant sees none.
+
+## Rollback
+
+Code only (`organs/reflection.py`, `loop.py`).
+
+# ADR-139 No grant and no device allow-list reaches NeuroSciFi's own folders, the session's start-up settings or the user's keys (ruling R-17). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-17 (state log); lanes S2a
+and S2b, from the second security review's finding 5 and note N4.
+
+## Context
+
+At 159288ae `grants.protected()` held only the individual's database and its checkpoint and `.nervous` folders. A
+folder grant could cover `~/.config/neuroscifi`, `~/.local/share/neuroscifi`, `~/.config/systemd` or
+`~/.config/autostart` (start-up settings run with the user's rights), and a device's allow-list could cover the
+device's own key and files.
+
+## Decision
+
+1. `vocab.PROTECTED_HOME_DIRS`: `.config/neuroscifi`, `.local/share/neuroscifi`, `.cache/neuroscifi`,
+   `.config/systemd`, `.config/autostart`, `.ssh`, `.gnupg`, resolved under `$HOME` and the account's own home,
+   symlinks followed.
+2. A folder grant or a terminal grant's folder that holds one of them or lies inside one is refused when written;
+   a device's `store.allow` refuses the same and its own files (individual, embodiment file, device key, checkpoints,
+   `.nervous` folder).
+3. Defence in depth: `authority.touches_protected` refuses, per target, an operation whose path is such a folder, lies
+   inside one or holds one, at the scope check (`out_of_scope`), whatever a grant row says; a device checks the same.
+
+## Alternatives rejected
+
+- **Only refusing at grant time.** A stale or hand-edited row would still reach them.
+
+## Consequences
+
+A grant of the whole home folder is refused. The list is closed; another folder needs a change of `vocab`.
+
+## Rollback
+
+Code only (`vocab.py`, `grants.py`, `authority.py`, `mesh/store.py`).
+
+# ADR-140 The loop verifies by reading back itself, decided and charged; a goal may state closed relations (ruling R-18). H (the relations' vocabulary)
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-18 (state log); lane N20.
+Details in docs/nervous/ARCHITECTURE.md section 5.
+
+## Context
+
+Under R-12 (ADR-128) a task is verified only on a read-back by another operation, but before lane N20 the loop made
+no such read itself: the final check rested on whatever the model had read, so 0 of 172 development tasks per arm
+were verified in lane N18's runs. And a goal could not say that composed text matches what it was made from.
+
+## Decision
+
+1. `Loop.check_goal` makes the final check itself: a fresh look; for files a `read_file` of the goal's paths
+   (`Loop.read_paths`); for a service one reading call through a tool the owner's grant declares at `observe`,
+   chosen by code from its input schema's shape, never by its name (`Loop.read_records`). Each is an operation
+   `authority.decide` decides under the verb `verify` (`VERB_HOWS["verify"]` gains `call`) and charges, inside the
+   task's budgets. A refused read leaves the goal not checked.
+2. A goal may state a relation of the closed set `vocab.RELATIONS`: `moved`, `moved_each`, `same_text`, `counted`,
+   `sorted_unique`, `rows_as_json`, `column_of`, `ini_value`, `record_holds`, `record_appended`, `record_absent`.
+   `verify.relate` evaluates it by code on what the loop read; one it cannot evaluate is `unknown` with a
+   `vocab.NOT_CHECKED` word, never `pass`; a claim on what had not changed since before the acts is `unchanged`.
+3. The goal is checked once per state: one `verify` decision event.
+
+## Alternatives rejected
+
+- **The model's own reading.** It is what the model chose to read.
+- **Reading outside authority.** Every read is an operation in a granted place.
+- **Free-form checks written by the model.** A closed set can be evaluated by code.
+
+## Consequences
+
+About 1.7 more operations a task (N20). In N20's development runs 75 of 172 tasks per arm were verified, false
+verification 0 of 75 and missed verification 3 of 78 (stand-in). A service without an `observe` tool on its grant
+still ends "done, not independently checked". Adding a relation is a vocabulary change, hard to remove once goals
+and skills hold it.
+
+## Rollback
+
+Code (`loop.py`, `verify.py`); the relation words stay in `vocab` while any stored skill names one.
+
+# ADR-141 Derived content: what code can check, code can produce (ruling R-19). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-19 (state log); lane N22.
+Details in docs/nervous/ARCHITECTURE.md section 4.
+
+## Context
+
+After ADR-140, verified writes whose content the model composed (a count, a column, sorted lines) could not be
+induced into skills (`value_not_recorded`): a composed text is not a procedure. The same relations that check such a
+result could compute it.
+
+## Decision
+
+1. The content of ONE file write in a files place may be `{"derived": "<transform>[:<word>...]"}`, a transform of
+   `vocab.DERIVED_CONTENT` (`sorted_unique`, `column_of`, `rows_as_json`, `counted`, `ini_value`), each the mirror of
+   the relation of the same name, its words copied from the objective (`vocab.DERIVED_CONTENT_ARGS`).
+2. `derived.produce` computes it from the text of one source file of the same place, which the loop reads through an
+   authority-decided read (`Loop.derive_content`); a source too large, not UTF-8, or flagged by the injection scan is
+   refused, and so is a result the mirrored relation could not confirm. The model's own text cannot reach the result.
+3. `authority` admits the source `derived` for a cli `write_file` in a files place under a verb that allows a write,
+   its content within `derived.MAX_OUTPUT`, besides ADR-126's move destinations (lane N18).
+4. Skills may hold a derived step with slots for its words and a relation `post`; trials run it on generated source
+   content and evaluate relations; a reflex checks its `post` on the loop's final check. A skill applies only when its
+   `post` states each relation of the plan's goal, bound alike.
+
+## Alternatives rejected
+
+- **Inducing composed text.** It would replay a memorised output.
+- **Letting the model name any function.** The set is closed so that authority and the checks know it.
+
+## Consequences
+
+In lane N22's development runs (stand-in) induction made skills for the first time, 7 of 172 tasks ran by reflex in
+the arms where skills became active, all 7 passed by the checker, and checker success did not change. Induction cannot
+separate two transforms that share one class of verbs and roles. Nothing shows that your Neuro agent learns.
+
+## Rollback
+
+Code only; a stored skill holding a derived step stops applying if the transform is removed.
+
+# ADR-142 Actions do not need the web switch (owner decision D-N7). R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Owner decision D-N7 (the owner's
+answer of 2026-12-10: "answer standing questions with the ai recommended answers"); lane N21; the console sentence by
+lane N23.
+
+## Context
+
+At 159288ae an action task ran only with web access on (SPEC 21.12), because action tasks travel in the web task
+table and the worker claimed nothing with web access off. An owner who allows a folder but no web research could
+not act at all.
+
+## Decision
+
+1. `nervous.intake.actions_open(db, now)`: an action may run when a grant is in force and the settings are readable
+   and not halted. Web access is not read. `webcortex.orchestrator.actions_open(db, now, *, origin=None)` is the one
+   seam the worker, `nsf web work` and the console's status use.
+2. With web access off the worker claims only action tasks (`mode = 'act'`); research, and web research inside an
+   action, stay off.
+3. `nsf nervous status` says so ("Web research is off. Actions do not need it: ..."), and the console's sentence
+   (row `console.disclose.web-off`) reads "Without web access, your Neuro agent does not contact the network, except
+   to act in a place you allowed." That wording is lane N23's; its owner decision in docs/ui/feature-parity.json is
+   NERVOUS-D-N7, pinned to that row's words.
+
+## Alternatives rejected
+
+- **A second switch for actions.** The grants are that switch.
+
+## Consequences
+
+With web access off your Neuro agent still contacts a site or service you allowed, to act there. Pocket shows no such
+sentence.
+
+## Rollback
+
+Code (`intake.py`, `orchestrator.py`, `scheduler.py`) and one console sentence through the parity procedure.
+
+# ADR-143 Migration 33: the owner names a device at approval, in a side table. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Ruling R-14 (ADR-136); lane S2b.
+
+## Context
+
+At 159288ae a device's label was the one it asked with, fixed by schema 32's trigger; routing by the owner's words
+(ADR-136) needs a name the owner chose.
+
+## Decision
+
+1. Schema 33 adds the table `nervous_device_names(device, name, named_at)`, the name given in `nsf nervous approve
+   FINGERPRINT [--label NAME]`; `nervous_devices.label` stays the device's suggestion. The migration names each
+   enrolled device whose label already has the form.
+2. Triggers: a name names a device that asked; it is unique case-folded among the devices not revoked (suggestions
+   counted); it is written once and never rewritten or replaced; approval (pending to enrolled) needs a name.
+3. It is a table rather than a column so that the migration can run again and change nothing, as every migration
+   from 25 on (`tests/mcs/test_schema_25.py`). `store.SAFETY_COPY_LAST` is 33; a restore carries the names after the
+   devices (`record.CARRIED`); a forget rule covers them.
+
+## Alternatives rejected
+
+- **A column added by `ALTER TABLE`.** Not re-runnable.
+- **Letting the owner rewrite the device's own label.** Schema 32 fixes it, and the suggestion stays worth showing.
+
+## Consequences
+
+`nsf nervous devices` shows "NAME (it asked as LABEL)". The database checks the name's form and uniqueness; the
+common words are refused by the command and the enrolment handler, not by a trigger.
+
+## Rollback
+
+Hard to remove once names are written: the table stays; code can stop reading it.
+
+# ADR-144 The trash is deleted for good only by the owner's command. R
+
+Status: accepted, 2026-12-10, on branch `nervous-system` (184632c5); not merged. Owner answer of 2026-12-10 (the
+trash commands); lanes N18 and N21.
+
+## Context
+
+A removal moves its target to `<folder>/.nervous-trash/<instant>/<original path>`, so a wrong but allowed removal
+can be undone. The trash grows, and something must empty it without giving a task, the model, a skill or the mesh a
+way to destroy what it moved there.
+
+## Decision
+
+1. `levels.cli.trash_empty` is the only code of the product that deletes trash entries for good. Only `nsf nervous
+   trash empty [PLACE] --older-than DAYS [--yes]` calls it, after the owner types yes at a terminal (or gives
+   `--yes`); `tests/nervous/test_trash_commands.py` scans its callers.
+2. `nsf nervous trash list` shows every files grant's trash (in force or not) with the original paths;
+   `trash restore ENTRY` puts one back, never over something there now.
+3. An objective asking for permanence is never carried out by the trash: without a grant made with
+   `--delete-for-good` (`trash: 0`, classified `irreversible`) it is refused before any act, with one question.
+
+## Alternatives rejected
+
+- **Emptying by age in the background pass.** A task's mistake would become permanent with nobody deciding.
+- **A trash outside the granted folder.** It would need a second place the task may write.
+
+## Consequences
+
+The trash grows until the owner empties it. A grant made with `--delete-for-good` still removes for good under that
+grant. Restore checks then renames, so something written between the two is a race the command does not close.
+
+## Rollback
+
+Code only (`levels/cli.py`, `nervous/cli.py`).

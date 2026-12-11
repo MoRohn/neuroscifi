@@ -21,6 +21,7 @@ Each arm runs on its own fresh scratch individual, with the same seeds, the same
 | `routing_only` | `routing="learned", skills=False` | no | no | owner |
 | `skills_validated` | `routing="fixed", skills=True` | no | yes | validated |
 | `full` | the default Policy | yes | yes | owner (as shipped) |
+| `full_owner_yes` | the default Policy | yes | yes | owner, the harness promoting as the owner (lane N22) |
 
 Built in `src/neuroscifi/acceptance/nervous/arms.py`. Notes the owner should weigh before freezing:
 - `full` is the product as it ships, so promotion is `owner`: no skill becomes active without the owner's word, and with nobody to answer during a run, `full` never runs a skill. Only `skills_validated` lets skills become active by their trials (the `validated` gate). If the question is about skills, the comparison is `skills_validated` against `learning_off`; if it is about the product as shipped, `full` against `learning_off`.
@@ -28,7 +29,7 @@ Built in `src/neuroscifi/acceptance/nervous/arms.py`. Notes the owner should wei
 - SPEC 17.3 also names `no_verify`, `lowest_level` and `cold`. They are not built: `cold` is what every arm here is (a fresh individual), and `no_verify` and `lowest_level` answer other questions. The owner may add them before freezing.
 - Every arm's setup turns web access on (`arms.setup`). Since owner decision D-N7 actions do not need it; it stays on so that every arm runs as the earlier development records did.
 - Since ruling R-15 (lane N20) an episode is a source of skills and worked examples only when every passed goal claim was read back by the loop itself or is unchanged, and at least one was read back; the arms differ only in what they do with such episodes.
-- An arm in which the harness, acting as the owner, promotes eligible skills through the owner's own command (`full_owner_yes`) is lane N22's and is not in the code at 59048ad9. <!-- LEAD: update after N22 -->
+- `full_owner_yes` (lane N22): as `full` (promotion `owner`, the product default unchanged), and after each pass the harness, acting as the owner, adopts every eligible skill through the owner's own command (`nsf nervous promote ID`). It is the arm in which the product as shipped can run a skill during a run; whether it belongs in a registered comparison is the owner's to decide before freezing.
 - The owner answered on 2026-12-10 (D-N11) not to freeze this registration yet: there is no registered run.
 
 ## 3. Families, splits and seeds

@@ -8,7 +8,7 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-15321%20collected-3A3437)
+![Tests](https://img.shields.io/badge/tests-18335%20collected-3A3437)
 ![Browser](https://img.shields.io/badge/browser%20e2e-810%20collected-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20within%20tolerance-3A3437)
@@ -882,7 +882,7 @@ Your Neuro agent can also do things for you: rename and sort files in a folder, 
 - **One check decides every action.** The model proposes; code decides, against your grant, the risk your own words allow and daily budgets. Nothing a page or a file says can widen that. A refusal says why, and when a permission is missing you get one question with the command that would allow it.
 - **It says how it checked.** "Done and checked" only when another reading confirmed the result; otherwise "done, not independently checked".
 - **It may propose procedures from what it did.** A procedure (a skill) is tried in a copy first and becomes active only when you adopt it (`nsf nervous skills`, `nsf nervous promote`). Learning runs in Sleep or in the worker's idle time, replays only by default, and never acts in a place on its own.
-- **Actions start from the console's ask box or `nsf web ask`**, with web access on or off: with it off, an action still runs in the places you allowed and research waits. Pocket and voice cannot start one yet.
+- **Actions start from the console's ask box or `nsf web ask`, and do not need web access**: with it off, an action still runs in the places you allowed (a site you allowed included) and research waits. Pocket and voice cannot start one yet.
 
 ```sh
 nsf nervous grant files ~/Documents/inbox --up-to persistent    # allow one folder, up to lasting changes
@@ -900,7 +900,7 @@ nsf nervous trash empty --older-than 30                         # delete for goo
 
 Removals go to a trash folder inside the allowed folder unless you made the grant with `--delete-for-good`; only your `nsf nervous trash empty` deletes from it for good. Within a grant the model still chooses which allowed change to make: a wrong but allowed change is bounded by the grant and the trash, not prevented.
 
-**What is shown and what is not.** The machinery is built and tested with a scripted model; the vision model found 98.3 % of 60 targets in a live test of the product's own code, and a virtual practice phone on your machine passed 5 of 5. No task has run with the live answer model, no public benchmark has run, and **nothing shows that your Neuro agent became better at anything through it**: the only figures are development figures with a stand-in for the model. No screen of the console or Pocket changed, so there is no new picture. Where it stands, part by part: [docs/nervous/STATUS.md](docs/nervous/STATUS.md).
+**What is shown and what is not.** The machinery is built and tested with a scripted model; the vision model found 98.3 % of 60 targets in a live test of the product's own code, and a virtual practice phone on your machine passed 5 of 5. No task has run with the live answer model, no public benchmark has run, and **nothing shows that your Neuro agent became better at anything through it**: the only figures are development figures with a stand-in for the model. With that stand-in the whole cycle runs (a procedure is made from checked tasks, tried in a copy, adopted by the owner, then carries a later task with fewer model calls, and the result is still checked), but it did not change how many tasks came out right. One sentence of the console changed: with web access off it now says "Without web access, your Neuro agent does not contact the network, except to act in a place you allowed." No picture in this README shows that card, so there is no new picture. Where it stands, part by part: [docs/nervous/STATUS.md](docs/nervous/STATUS.md).
 
 ## Privacy, security and trust
 
@@ -992,7 +992,7 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **15321 tests** in the suite (collected on 2026-12-09), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); the 26 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Quality gate (`bash scripts/check.sh`) | **18335 tests** in the suite (collected on 2026-12-10), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); the 26 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
 | Browser end-to-end (`tests/e2e`) | **810 tests** in Chromium, in 42 files (collected on 2026-12-09; 2 tests for WebKit only are left out), each file run alone; a test aborted by a change of the host's network is run once more and named. The two voice files use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file); the cause is not known. The same tests can run in Playwright's WebKit, in a container; that is not Safari ([Testing](docs/operations/TESTING.md)) |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |

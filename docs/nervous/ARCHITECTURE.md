@@ -1,7 +1,7 @@
 # The nervous system: how your Neuro agent perceives, acts and learns from what it did
 
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae; brought up to date by lane N23 against
-59048ad9 (lanes N17 to N21, S2a and S2b merged). Every module, function, table and word named here exists in the code
+184632c5 (lanes N17 to N22, S2a and S2b merged). Every module, function, table and word named here exists in the code
 at that commit. What is built is described; what is not built or not verified says so, and [STATUS.md](STATUS.md)
 and [LIMITATIONS.md](LIMITATIONS.md) list it in full.
 
@@ -141,11 +141,17 @@ The commands and the level share one implementation in `levels/cli.py` (`to_tras
 **Derived values** (lane N18, `nervous/derived.py`). Where a file moves to may be computed by code from the target's
 own name by one transform of a closed set (`vocab.DERIVED_TRANSFORMS`: `swap_extension`, `stem`, `lowercase`,
 `prefix`, `suffix`, `month_folder`), with at most one word copied literally from the objective; the result never
-leaves the target's folder (a month folder is one level inside it). Authority admits the value source `derived` only
-for a move of a file or folder in a files place under the verb `organize`: never a write's content, a command, a
-call, a message or a web value.
-At 59048ad9 nothing derives the content of a write; ruling R-19 (derived content: what code can check, code can
-produce) belongs to lane N22, not merged when this was written. <!-- LEAD: update after N22 -->
+leaves the target's folder (a month folder is one level inside it).
+
+Ruling R-19 (lane N22; ADR-141): what code can check, code can produce. The content of ONE file write in a files
+place may be computed by `derived.produce` from the text of one source file of the same place, read through an
+authority-decided read (`Loop.derive_content`), by one transform of `vocab.DERIVED_CONTENT` (`sorted_unique`,
+`column_of:COLUMN`, `rows_as_json`, `counted:WORD`, `ini_value:SECTION:KEY:VALUE`), each the mirror of the relation of
+the same name that checks it, its words copied from the objective. The model's own text cannot reach the result. A
+source flagged by the injection scan, too large or not UTF-8 text is refused with the plain reason. Authority admits
+the value source `derived` only for these two uses (a move of a file or folder in a files place under the verb
+`organize`; one file write's content under a verb that allows a write): never a command, a call, a message or a web
+value.
 
 ## 4. The closed loop
 
@@ -347,25 +353,30 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   for replay trials; the rest are anti-unified: a value equal to a plan parameter in every episode becomes that
   parameter. A skill body holds descriptors and references, never a handle, a coordinate, typed text or a secret;
   content a place showed or a check read that is the same in every source is not kept as a literal, and a target
-  anchored only by its position is not induced (`no_name`). At 59048ad9 a step whose value is text the model
-  composed or a derived value is not induced (`value_not_recorded`), which is why no skill came from the 75 verified
-  development episodes of lane N20. <!-- LEAD: update after N22 -->
+  anchored only by its position is not induced (`no_name`). A step's value is a parameter's, secret's or key's name,
+  or (lane N22) a derived value the same in every episode, its words slots of the plan's parameters; a value the
+  model composed is never induced (`value_not_recorded`). A goal's relations become the skill's `post`. Episodes of
+  one class of verbs and roles that mix two transforms do not align (`not_aligned`): induction cannot separate them
+  (lane N22's record).
 - **Trials** (`trials.evaluate`, ADR-129): a skill whose checks already pass before it runs is retired as trivial
   (`trials.trivial`); then replays of the held-back episodes (`trials.replay`, no effect), then, for files skills
   only, sandbox variants in a copied folder (`trials.sandbox`), then regressions against the other active skills.
   A variant also moves what the skill should not depend on (`trials.distract`, lane N18): the other files are renamed
   or not, one may be left out, and files sorting before and after are added. The second failed trial retires it
   (`MAX_FAILURES = 1`); with none it needs 16 of 16, with one 24 of 25 (Wilson lower bound at least the floor 0.80).
-  Skills of web, service, desktop, mobile and terminal places are checked by replay only and labelled so. At 59048ad9
-  trials and reflexes evaluate a skill's `post` with `verify.evaluate`, which reads a relation as `unknown`, so a
-  skill whose check is a relation could not pass its trials. <!-- LEAD: update after N22 -->
+  Skills of web, service, desktop, mobile and terminal places are checked by replay only and labelled so. Since lane
+  N22 a sandbox variant runs a derived step on generated source content with new words, and the relations of the
+  `post` are evaluated by `verify.relate` on the variant's own read-back.
 - **Promotion** (ADR-130): under the shipped policy `owner`, an eligible skill is put to you once as a question and
   becomes active only by `nsf nervous promote`; under `validated` the night's `skills.promote_validated` promotes
   skills drawn wholly from your machine, except a skill whose evidence is replay only, which stays for you to adopt
   (lane S2b).
 - **Reflex** (`reflex.attempt`): between the plan and the tool loop, an active skill that applies runs its steps
   through the same `Loop.attempt`, `execute` and `conclude`, with no model call. Every step is still decided by
-  `authority.decide` against the task's grant and plan. The first mismatch, refusal or failed check hands the task
+  `authority.decide` against the task's grant and plan. A skill applies only when its `post` states each relation of
+  the plan's goal, bound alike (lane N22). Its `post` and the plan's goal are checked on the loop's one final check
+  (`Loop.check_goal(extra=post)`, R-18), and the task is `verified` only by the goal's claims, as any task: there is
+  no shortcut for a skill. The first mismatch, refusal or failed check hands the task
   back to the deliberate loop and counts a live failure; two in a row (`skills.record_use`) demote the skill and
   restore the previous version.
 
@@ -467,8 +478,8 @@ a name lookup. A device's own allow-list refuses its own files and the protected
 | Presence | existing activity words per phase; subsystem `nervous` | `presence/aggregator.py` |
 | Events | `stage`, `decision`, `error`, end events, all with `detail.phase` | `web_events` |
 
-[TRACES.md](TRACES.md) shows five real tasks as you would see them (a files rename, a service call not independently
-checked, a refusal, a web form with web access off, a step on a device).
+[TRACES.md](TRACES.md) shows six real tasks as you would see them (a files rename, a service call not independently
+checked, a refusal, a web form with web access off, a step on a device, a task done by reflex).
 
 ## 12. The evaluator
 
@@ -480,6 +491,8 @@ from `nervous.policy.Policy` (`arms.py`); a deterministic stand-in for the model
 intervals (`metrics.py`); the run harness (`run.py`), which drives families B and C only. Benchmark adapters for
 OSWorld, WebArena and AndroidWorld (`acceptance/nervous/bench`) map tasks in each benchmark's format and run only as
 `--dry-run` here. The registration is a draft nobody froze ([REGISTRATION.md](REGISTRATION.md)); the only figures are
-development, exploratory, stand-in figures (lanes N12, N18 and N20 under [evidence/](evidence/); what each shows is
-listed in [STATUS.md](STATUS.md)), and they show nothing about learning: in every run the learning arm and
-`learning_off` gave the same verdict on every task. <!-- LEAD: update after N22 --> <!-- LEAD: update after V1 -->
+development, exploratory, stand-in figures (lanes N12, N18, N20 and N22 under [evidence/](evidence/); what each shows
+is listed in [STATUS.md](STATUS.md)). Under the scripted stand-in, the N22 record shows the cycle completing (induce,
+trial, the owner promotes, reflex, the independent check) and saving model calls on the 7 tasks it covered; it does
+not change checker success, and nothing there shows that your Neuro agent learns. An arm `full_owner_yes` has the
+harness act as the owner who adopts every eligible skill through `nsf nervous promote`. <!-- LEAD: update after V1 -->

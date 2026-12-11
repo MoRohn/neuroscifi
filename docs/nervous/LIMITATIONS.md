@@ -1,21 +1,24 @@
 # The nervous system: known limitations and unsupported environments
 
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae, from the code and the programme's state log
-(`.omc/handoffs/nervous.md`, not in the repository); brought up to date by lane N23 against 59048ad9 (lanes N17 to
-N21, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
+(`.omc/handoffs/nervous.md`, not in the repository); brought up to date by lane N23 against 184632c5 (lanes N17 to
+N22, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
 
 ## 1. What is not shown
 
 - **Nothing shows that your Neuro agent learned, improved or became more capable** through this package. No
   registered run exists; the registration is a draft nobody froze ([REGISTRATION.md](REGISTRATION.md)).
 - The only figures are development, exploratory figures with a stand-in for the model (lanes
-  [N12](evidence/2026-12-10-n12-development/README.md), [N18](evidence/2026-12-10-n18-development/README.md) and
-  [N20](evidence/2026-12-11-n20-development/README.md)): checker success 39, then 89, then 90 of 172 per arm, the
-  rise coming from defects fixed; false verification 16 of 45 before ruling R-12, 0 of 75 verified in N20; planted
-  bad skills eligible 1 of 64, then 0 of 64. They measure the machinery, not the agent, and show nothing about
-  learning: in every record the learning arm and `learning_off` gave the same verdict on every task, and no skill
-  was ever induced from a development run's episodes. <!-- LEAD: update after N22 -->
-- **No task ran with the live answer model** at 59048ad9. The owner said yes to a bounded live development run on
+  [N12](evidence/2026-12-10-n12-development/README.md), [N18](evidence/2026-12-10-n18-development/README.md),
+  [N20](evidence/2026-12-11-n20-development/README.md) and [N22](evidence/2026-12-11-n22-development/README.md)):
+  checker success 39, then 89, 90 and 89 of 172 per arm, the rise coming from defects fixed; false verification
+  16 of 45 before ruling R-12, then 0 of 75 (N20) and 0 of 74 (N22) verified tasks; planted bad skills eligible
+  1 of 64, then 0 of 64, then 0 of 95. They measure the machinery, not the agent. In N22, under the scripted
+  stand-in, the cycle completed (induce, trial, the owner promotes, reflex, the independent check) and ran 7 of 172
+  tasks by reflex, all 7 passed by the checker, with 7 model calls instead of 28 on those tasks; checker success was
+  the same in every arm on every task, and `full` (promotion `owner`, nobody promoting) equals `learning_off`.
+  Nothing here shows that your Neuro agent learns.
+- **No task ran with the live answer model** at 184632c5. The owner said yes to a bounded live development run on
   his model server (lane V1). <!-- LEAD: update after V1 -->
 - **No public benchmark ran.** OSWorld, WebArena and AndroidWorld have adapters that map tasks in their formats and
   run as `--dry-run` only; none has an environment on this machine's architecture ([COMPATIBILITY.md](COMPATIBILITY.md)).
@@ -40,7 +43,7 @@ N21, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
 | Web skills | replay-only: a web place cannot be copied, so a web skill never has a sandbox trial; with the trial rule's counts it never becomes eligible |
 | Skills from other places | only files and terminal episodes have produced skills; service, desktop and phone skills are replay-only |
 | Pocket and voice | cannot start an action today: their submissions carry a family tag and `intake.offer` offers nothing then (D-N6); actions start from the console and `nsf web ask` |
-| Kind choice's model path | closed: it offers `act` only after a measurement on the live model (`scripts/measure_act_choice.py`) that has not been run at 59048ad9 (the owner said yes to it; lane V1); the rules path decides <!-- LEAD: update after V1 --> |
+| Kind choice's model path | closed: it offers `act` only after a measurement on the live model (`scripts/measure_act_choice.py`) that has not been run at 184632c5 (the owner said yes to it; lane V1); the rules path decides <!-- LEAD: update after V1 --> |
 | The web switch | not a condition of actions (owner decision D-N7, lane N21): with web access off an action still runs in the places you allowed (a granted site or service included); research, and web research inside an action, stay off. The console's sentence (feature-parity row `console.disclose.web-off`) now says so: "Without web access, your Neuro agent does not contact the network, except to act in a place you allowed." (lane N23; the owner approved the decision, the words are the lane's) |
 | Languages | the objective's risk cues are English; an objective in another language gets the ceiling `observe` |
 
@@ -68,11 +71,19 @@ N21, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
 - **The loop's own checks are only as wide as its readers.** A service is read back only through a tool your grant
   declares at `observe`; without one the task ends "done, not independently checked" ([TRACES.md](TRACES.md) trace
   2). A relation code cannot evaluate is `unknown`, never `pass`. The final check costs about 1.7 more operations a
-  task (N20). At 59048ad9 trials and reflexes read a relation as `unknown`, so a skill whose check is a relation
-  could not pass its trials. <!-- LEAD: update after N22 -->
-- **A move whose destination is derived** (an extension swap, a month folder) is computed by code from the file's
-  own name since lane N18; a write's content is never derived at 59048ad9. Sorting into month folders still failed
-  9 of its 10 development tasks in N18 (the stand-in's plans). <!-- LEAD: update after N22 -->
+  task (N20).
+- **Derived values** cover only closed transforms: a move's destination from the file's own name (lane N18), and the
+  content of one file write from one source file of the same place (`sorted_unique`, `column_of`, `rows_as_json`,
+  `counted`, `ini_value`; ruling R-19, lane N22). Any other text a write holds is composed by the model, and an
+  episode whose write the model composed is never a source of skills. Sorting into month folders still failed 9 of
+  its 10 development tasks in N18 (the stand-in's plans).
+- **Induction cannot separate two transforms that share one class of verbs and roles** (a read, then a write of one
+  file): their episodes do not align (`not_aligned`), so in N22's runs the counting, column, JSON and setting tasks
+  gave no skill. A skill applies only when its `post` states each relation of the plan's goal (fixed in N22 after a
+  sorting skill ran for a setting task in its first run; the loop's read-back found that task's goal false).
+- **The report's action block** says `"reflex": false, "skill": null` even for a task a skill carried (the runner
+  does not pass them to `report.build`); `nsf nervous explain` and the event rows say it ([TRACES.md](TRACES.md)
+  trace 6).
 - **A refused task** ends with outcome `refused`, and its report says what was refused, in the request's words, and
   why (lane S2b); the task's end event is still of kind `failed` ([TRACES.md](TRACES.md) trace 3).
 - **The trial variants** move the other files of a place since lane N18 (renamed or not, one left out, files added

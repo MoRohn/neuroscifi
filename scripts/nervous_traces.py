@@ -1,4 +1,4 @@
-"""The five traces of docs/nervous/TRACES.md: five action tasks through the product's own entry points on scratch
+"""The six traces of docs/nervous/TRACES.md: six action tasks through the product's own entry points on scratch
 individuals, with the scripted answer model the tests use (tests/nervous/nervous_loopkit.Scripted in place of
 `loop.gateway_for`; no model server is called) and the tests' fixed clock (the fifth uses the real clock: the mesh's
 signed messages must be fresh).
@@ -26,7 +26,13 @@ question; DIR's path is printed as <DIR>.
    to enrol as "my-pc", the owner approves it as "laptop" (`nsf nervous approve FINGERPRINT --label laptop`), B's
    owner allows its folder `work`, the owner grants that folder on the laptop (`nsf nervous grant ... --device
    laptop`), and "Write hello from home into out.txt in the work folder on the laptop" names both the device's name
-   and the place (ruling R-14), so the step is performed on B and the final check reads it back."""
+   and the place (ruling R-14), so the step is performed on B and the final check reads it back;
+6. a reflex (lane N22, ruling R-19): three counting tasks ("Count the lines that contain W in SRC and write the number
+   into OUT") under a folder grant up to lasting changes, each read then written as a derived content
+   (`counted:W`) and verified by the loop's read-back; one background consolidation pass (induction and trials, as
+   tests/nervous/test_n22_skills_cycle.py runs it); the owner's `nsf nervous promote ID`; then a fourth counting task,
+   which the model only plans: the active skill carries its steps with no model call, and the final check reads the
+   result back. Only the fourth task is shown in full."""
 import argparse
 import contextlib
 import io
@@ -45,7 +51,7 @@ from nervous_loopkit import T0, Clock, Scripted, Services, act, call, handle  # 
 from neuroscifi import cli  # noqa: E402
 from neuroscifi.console import server  # noqa: E402
 from neuroscifi.instance import store  # noqa: E402
-from neuroscifi.nervous import cli as nervous_cli, environments, loop  # noqa: E402
+from neuroscifi.nervous import cli as nervous_cli, consolidate, environments, loop, record  # noqa: E402
 from neuroscifi.nervous.policy import Policy  # noqa: E402
 from neuroscifi.webcortex import orchestrator, scheduler, state  # noqa: E402
 
@@ -64,6 +70,14 @@ WRITE = "Write hello from home into out.txt in the work folder on the laptop"
 WRITE_PLAN = {"intentions": [{"verb": "create", "object": "out.txt", "expect": [],
                               "parameters": {"path": "out.txt", "text": "hello from home"}}],
               "goal": [{"p": "file_exists", "path": "out.txt"}]}
+COUNTS = (("fruit.txt", "count.txt", "apple"), ("notes.txt", "total.txt", "pear"), ("log.txt", "lines.txt", "plum"),
+          ("words.txt", "n.txt", "fig"))
+
+
+def count_plan(src, out, word):
+    return {"intentions": [{"verb": "discover", "object": src, "expect": [], "parameters": {"path": src}},
+                           {"verb": "create", "object": out, "expect": [], "parameters": {"path": out, "word": word}}],
+            "goal": [{"p": "counted", "path": out, "source": src, "word": word}]}
 
 
 class Product:
@@ -229,6 +243,36 @@ def main(argv=None):
         p.show("5 a device: the step performed on the laptop", task_id, out)
     finally:
         close_pair(pair)
+
+    p = Product(root, "six")
+    assert p.nsf("grant", "files", str(p.ws), "--up-to", "persistent")[0] == 0
+    for n, (src, dst, word) in enumerate(COUNTS):
+        for child in p.ws.iterdir():
+            child.unlink()
+        (p.ws / "index.txt").write_text("the index\n")
+        (p.ws / src).write_text(f"{word} one\nsomething else\n{word} two\n{word.upper()} not counted\nlast {word}\n")
+        p.clock.advance(60)
+        task_id = orchestrator.submit(p.db, f"Count the lines that contain {word} in {src} and write the number into "
+                                      f"{dst}", p.clock(), mode="act", origin="console")["id"]
+        turns = [] if n == len(COUNTS) - 1 else [
+            lambda m, src=src: [act(0, "read", handle(m, src))],
+            lambda m, src=src, word=word: [act(1, "write", handle(m, src), {"derived": f"counted:{word}"})],
+            [call("finish", summary="done")]]
+        model = Scripted(count_plan(src, dst, word), turns)
+        out = p.work(model)
+        print(f"\ncounting task {n + 1}: {out['result']['action']['outcome']}, model calls "
+              f"{[r['purpose'] for r in model.requests]}")
+        if n == len(COUNTS) - 2:
+            rec = consolidate.run_pass(p.db, p.clock(), consolidate.Budget(600), db_path=p.path)
+            print("\nthe consolidation pass:", json.dumps({k: rec.get(k) for k in ("eligible", "parts")},
+                                                          sort_keys=True))
+            (skill,) = record.skills(p.db)
+            p.db.commit()
+            code, text = p.nsf("promote", skill["id"])
+            print(f"\n$ nsf nervous promote ID   (exit {code})\n{p.shown(text.rstrip())}")
+    print(f"{dst} now holds:", repr((p.ws / dst).read_text()))
+    p.show("6 a reflex: the active skill carries the fourth counting task", task_id, out)
+    p.db.close()
     return 0
 
 

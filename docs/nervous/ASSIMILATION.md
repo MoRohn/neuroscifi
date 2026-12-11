@@ -25,21 +25,22 @@ situation (as expected, no effect, unexpected effects, expectation failed, not p
 recovery rung it points to; no model is called. S2's narrative memory becomes `reflection.narratives`: whole
 finished episodes of the same environment and plan verbs, told from the stored step rows, a success to follow and a
 failure to avoid with its lesson; since the second security review (ruling R-16) a narrative names what changed but
-never a value, and comes only from episodes of the same grant. Its mixture of grounders becomes `grounding.confirm`: a point the vision level
-located acts only when it falls inside exactly one interactive element of the structure percept (`agreed`), or on a
+never a value, and comes only from episodes of the same grant. Its mixture of grounders becomes
+`grounding.confirm`: a point the vision level located acts only when it falls inside exactly one interactive element
+of the structure percept (`agreed`), or on a
 drawing surface and nothing else (`vision_only`, which the caller restricts); otherwise it is refused (`disagreed`).
 Best-of-N rollouts are not taken: they need N copies of the starting state, which the owner's live machine is not.
 
 **Cua** (trycua; the Cua Driver is MIT [tech 2]). An adapter, `organs/cua.py`: the desktop structure and input
 levels inside a Cua computer, through the driver's MCP tools over Streamable HTTP on loopback, pinned to cua-driver
 0.73.1 (the organ checks the version the driver reports). It is verified against recorded answers only; no Cua
-computer has run here. Three limits: the driver's own transports are stdio MCP, a CLI over its daemon and an
+computer has run here. Two limits: the driver's own transports are stdio MCP, a CLI over its daemon and an
 in-process SDK, so the HTTP route needs a stdio-to-Streamable-HTTP bridge inside the computer (whether Cua ships one
 is not verified); and the driver's telemetry must be switched off in the computer's image. Since lane N17 an
 application grant may carry a Cua computer (`grants.DETAIL_KEYS["application"]` has `cua`, the computer's loopback
 MCP URL, and `cua_secret`, the name of its bearer token in the owner's secret store; `nsf nervous grant application
-... --cua URL --cua-secret NAME`), and the OSWorld adapter grants its computer that way. Cua Spaces (FSL-1.1-MIT), `cua-som` and
-`cua-perception` (AGPL, OmniParser's old detector) are never installed.
+... --cua URL --cua-secret NAME`), and the OSWorld adapter grants its computer that way. Cua Spaces (FSL-1.1-MIT),
+`cua-som` and `cua-perception` (AGPL, OmniParser's old detector) are never installed.
 
 **OpenAdapt** (MIT [tech 3]). Its recorder captures mouse, keyboard and video system-wide, and on Linux only under
 X11 [tech 3]; neither fits. The idea kept is the demonstration as a source of procedures, with each action carrying

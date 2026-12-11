@@ -1,6 +1,6 @@
 # The nervous system: what is built, what it was tested against, what ran live
 
-Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae; brought up to date by lane N23 against 59048ad9.
+Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae; brought up to date by lane N23 against 184632c5.
 One row per environment kind and level
 (`vocab.ENVIRONMENT_KINDS`, `vocab.LEVELS`). Versions, licences and what each provider needs are in
 [COMPATIBILITY.md](COMPATIBILITY.md); how each outside project is present is in [ASSIMILATION.md](ASSIMILATION.md).
@@ -46,7 +46,8 @@ the product's own level code, in their lanes' host tests, outside a task. No pub
 | Verification honesty (R-12) and the loop's own read-back (R-18) | yes | `tests/nervous/test_n17_wiring.py`; `test_n20_relations.py`, `test_n20_loop_readback.py`; the five self-verified-but-wrong plans of the evaluator all end `partial`; development: false verification 0 of 75 (stand-in, lane N20) | a live model's plans |
 | Which grant a task acts under (R-14) | yes | `tests/nervous/mesh/test_mesh_s2b.py`, `tests/nervous/mesh/test_two_instances.py`; [TRACES.md](TRACES.md) trace 5 | a second machine |
 | Routing (`routing.choose`) | yes | `tests/nervous/test_routing.py` | a choice between two levels on a real place: in the development runs every place had one level (routing regret 0.0 shows nothing) |
-| Skills, trials, reflexes | yes | `tests/nervous/test_skills.py`, `test_trials.py`, `test_reflex.py`, `test_skill_lifecycle.py`; planted bad skills (below) | no skill was ever induced from a development run's episodes, so none was ever active <!-- LEAD: update after N22 --> |
+| Skills, trials, reflexes | yes | `tests/nervous/test_skills.py`, `test_trials.py`, `test_reflex.py`, `test_skill_lifecycle.py`, `test_n22_skills_cycle.py`; planted bad skills (below); the whole cycle with the stand-in in lane N22's runs (7 tasks of 172 by reflex) and [TRACES.md](TRACES.md) trace 6 | a skill induced from the live model's episodes; any skill outside a files place (tried by replay only) |
+| Derived content (R-19) | yes: five closed transforms, one source file of the same place | `tests/nervous/test_n22_derived_content.py` | the live model asking for them |
 | Discover and practise (`explore.py`) | yes: practice looks only, in a copy of a files place | `tests/nervous/test_explore.py` (lane N19) | practice at night with `night_operations` above 0 on a live individual |
 | Consolidation, regulation | yes | `tests/nervous/test_nervous_consolidate.py`, `test_background_pass.py`, `test_regulation.py`, `tests/sleep/test_nervous_steps.py` | a night on a live individual |
 | Device mesh | yes | two instances on loopback (`tests/nervous/mesh/test_two_instances.py`), a family F world (`tests/nervous/mesh/test_mesh_world_f.py`); [TRACES.md](TRACES.md) trace 5 | a second machine; any transport but loopback; TLS (none) |
@@ -55,22 +56,29 @@ the product's own level code, in their lanes' host tests, outside a task. No pub
 
 ## The only figures, and what they are
 
-Development, exploratory, stand-in figures from three development records, each on the public `development` split,
+Development, exploratory, stand-in figures from four development records, each on the public `development` split,
 families B and C, two seeds, 172 tasks per arm. They measure the machinery with a stand-in for the model, not your
-Neuro agent; no registered run exists; and they show nothing about learning: in every record the learning arm and
-`learning_off` gave the same verdict on every task.
+Neuro agent; no registered run exists; and they show nothing about learning: in every record every arm had the
+same checker success on every task.
 
 | Record | Checker success, every arm | False verification | Planted bad skills reaching `eligible` |
 |---|---|---|---|
 | N12 ([evidence](evidence/2026-12-10-n12-development/README.md)), before ruling R-12 | 39 of 172 | 16 of 45 change tasks | 1 of 64 (an over-general skill: the trial variants never moved the other files) |
 | N18 ([evidence](evidence/2026-12-10-n18-development/README.md)), seven defects fixed | 89 of 172 | 0 (no episode was verified: 0 of 172) | 0 of 64 |
 | N20 ([evidence](evidence/2026-12-11-n20-development/README.md)), the loop reads back itself | 90 of 172 | 0 of 75 verified | 0 of 64 |
+| N22 ([evidence](evidence/2026-12-11-n22-development/README.md)), derived content and the skill cycle | 89 of 172 | 0 of 74 verified | 0 of 95 (31 content plants added); false rejection 0 of 10 good skills |
 
 What moved success from 39 to 89 is the defects N18 fixed (the read text reaching the prompt, the trash counted as
 removed, permanence refused, derived destinations), not learning. In N20, 75 episodes per arm were verified and so
-could be learned from, worked examples reached the prompt, and induction still made no skill (`value_not_recorded`),
-so no skill was tried or active. Routing had one level per place, so its regret of 0.0 shows nothing.
-<!-- LEAD: update after N22 -->
+could be learned from, worked examples reached the prompt, and induction still made no skill (`value_not_recorded`).
+In N22, under the scripted stand-in, the cycle completed: induction made skills, trials made them eligible, and in
+`full_owner_yes` (the harness promoting as the owner) and `skills_validated`, 7 of 172 tasks ran by reflex, all 7
+passed by the checker (7 of 7, [0.65, 1.00]), with 7 model calls and 1,525 tokens on those tasks against 28 and
+45,923 in `learning_off`. It did not change checker success: every reflex task also passed without the skill, and
+first, later and unseen exposures were the same in all arms. `full` (promotion `owner`, nobody promoting) equals
+`learning_off`. Induction could not separate transforms sharing one class, so the counting, column, JSON and setting
+tasks gave no skill. Routing had one level per place, so its regret of 0.0 shows nothing. Nothing here shows that
+your Neuro agent learns.
 
 ## How each assimilated system is present
 

@@ -1,8 +1,10 @@
-# The nervous system: five real traces
+# The nervous system: six real traces
 
 Regenerated 2026-12-10 by lane N23. Each trace below is the output of the product's own code at `nervous-system`
-59048ad9 (this lane changed documents, the script below and one console sentence, none of which a trace runs),
-produced by
+184632c5 (lane N22 merged; this lane changed documents, the script below and one console sentence, none of which a
+trace runs). Traces 1 to 5 were first produced at 59048ad9 and produced again at 184632c5, where they gave the same
+lines but for the values that differ on every run (below); trace 6 needs lane N22 and was produced at 184632c5. All
+were produced by
 
     python scripts/nervous_traces.py DIR
 
@@ -10,15 +12,18 @@ run under a scratch `HOME` (never the owner's) with a working bubblewrap sandbox
 crypto extra. **The model was scripted**: every model call was answered by `tests/nervous/nervous_loopkit.Scripted`,
 the stand-in the tests use (a fixed plan, then fixed tool calls that read the handle from the percept they were
 shown). So these traces show the machinery around the model (intake, authority, the levels, verification, the
-mesh, the report and the readers), not what your Neuro agent's model would decide. Traces 1 to 4 use the tests' fixed
-clock (instant 1800000010, 2027-01-15 08:00 UTC); trace 5 uses the real clock, because the mesh's signed messages
-must be fresh. Task, episode, grant and device ids, ports, digests and the routing draw `theta` differ on every
-run; everything else repeats.
+mesh, the report and the readers), not what your Neuro agent's model would decide. Traces 1 to 4 and 6 use the
+tests' fixed clock (instant 1800000010, 2027-01-15 08:00 UTC, advanced a minute a task in trace 6); trace 5 uses the
+real clock, because the mesh's signed messages must be fresh. Task, episode, grant, skill and device ids, ports,
+keys, digests, timings and the routing draw (`theta`, and with it `explored`) differ on every run; everything else
+repeats.
 
 What was trimmed: the scratch folder's path is shown as `<DIR>`; the first three lines of each `--trace` (the
 `submitted`, claim and `started` events, which carry no phase and print as all-null lines) are left out, and in traces
-2 to 5 a line whose fields are all null but its phase is written `…all null…`; the `nsf nervous grants` line is shown
-once per trace. Nothing else was edited.
+2 to 6 a line whose fields are all null but its phase is written `…all null…` (in trace 6 the null fields of the
+step lines are written `…` too); the `nsf nervous grants` line is shown once per trace, and in trace 6 not at all
+(the same folder grant as trace 1); trace 6 shows only its fourth task in full, and its consolidation pass's
+record is said in words. Nothing else was edited.
 
 What changed since the first version of this page (lane N16, at 159288ae): the final check's `verify` decision
 event is now written once (lane N20); a refused task's report says what was refused and why, and its outcome is
@@ -27,9 +32,8 @@ operations authority decides and charges (ruling R-18, lane N20), so the operati
 status` says what is not tried enough yet (lane N19) and, with web access off, that actions do not need it (D-N7,
 lane N21).
 
-SPEC 16.4 also names a reflex run. It is not shown: no skill has ever been active in any run, so there is no real
-reflex to trace (its tests are `tests/nervous/test_reflex.py`).
-<!-- LEAD: update after N22 -->
+SPEC 16.4 also names a reflex run: trace 6, possible since lane N22 (a skill made from verified episodes whose write
+is a derived content, tried, adopted by the owner, then run).
 
 ## 1. A files task, verified by a read-back
 
@@ -425,7 +429,107 @@ home's signature, its grant copy and its own allow-list and wrote the file; the 
 B, so the task is `verified`. At home the device is "laptop", the owner's name, with its own suggestion beside it
 ("it asked as my-pc"); only the owner's name routes (migration 33). The device itself still shows the name it asked
 with (lane S2b's open item). The objective's ceiling is `outward` because a device's place counts as
-a remote one (ruling R-8). Two things this trace also shows, as built at 59048ad9: `nsf nervous status` counts results
+a remote one (ruling R-8). Two things this trace also shows, as built at 184632c5: `nsf nervous status` counts results
 by level for your machine only, so it says "nothing has acted yet" while `explain` shows the routing record's row for
 the laptop; and `explain` names the device by its id, not its name. Both machines were this one, on loopback; no
 second machine, no transport but loopback, no TLS.
+
+## 6. A task done by reflex
+
+One folder allowed up to lasting changes, as in trace 1. Three counting tasks were submitted with `mode="act"` from
+the console origin, each "Count the lines that contain W in SRC and write the number into OUT" (W apple, pear,
+plum), the source holding five lines of which three contain W. In each the scripted model planned, read the source,
+then asked for the write's content as a derived value `{"derived": "counted:W"}`: the product's code counted the
+lines (ruling R-19, lane N22); the model wrote no number. Each ended `verified` on the loop's own read-back, with
+4 model calls (the plan and three step rounds). Then one background consolidation pass ran (the parts the worker's
+idle pass runs; the script calls `consolidate.run_pass` as `tests/nervous/test_n22_skills_cycle.py` does):
+
+    induce: 1 class, 1 skill induced; trials: 16 trials, the skill eligible; promote: 0 promoted (the owner promotes)
+
+and the owner adopted it:
+
+    $ nsf nervous promote ID
+    Skill nk_44f2271cabf30a173bbfa7f80841ad43 is now in use (version 1).
+
+The fourth task, "Count the lines that contain fig in words.txt and write the number into n.txt", got a plan from
+the model (1 model call) and no step round: the active skill carried both steps. `n.txt` holds "3\n", the right
+count.
+
+The report:
+
+    Your Neuro agent did what was asked and checked the result another way: Count the lines that contain fig in words.txt and write the number into n.txt.
+    What the final check read: the file n.txt holds the number of lines with “fig” that code counted when read back after the action.
+    Changes that can be undone are listed under action.undo.
+
+    action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "counted", "subject": "n.txt", "value": "fig"}],
+             "episode": "ne_e636cf7e27a6f5ca75fcf53c596e1915", "independent": true, "levels": ["cli"], "outcome": "verified", "reason": null,
+             "reflex": false, "skill": null, "steps": 2, "undo": [{"path": "n.txt", "undo": "remove_path"}]}
+
+`nsf nervous status`:
+
+    Your Neuro agent can act in 1 place you allowed: the folder workspace (lasting changes).
+    Today: 4 action tasks, 24 operations; 8 checked and passed, 0 failed, 0 refused.
+    Results by level so far (recent results weigh more): files through the command level: 8 operations, 8 passed, 0 failed.
+    Skills: 1 in use, 0 waiting for you (nsf nervous skills), 0 being tried.
+    Not tried enough yet in the places you allowed: 6 things (`nsf nervous status --json` lists them); nothing is practised while night operations is 0.
+    Devices: none enrolled besides your machine.
+    What each level can do on your machine right now: nsf nervous probe.
+
+`nsf nervous explain 1173b73c-e3ee-4b86-8789-78ef5ff548b3`:
+
+    Task 1173b73c-e3ee-4b86-8789-78ef5ff548b3 (completed): Count the lines that contain fig in words.txt and write the number into n.txt.
+    Episode ne_e636cf7e27a6f5ca75fcf53c596e1915 ran skill nk_44f2271cabf30a173bbfa7f80841ad43 without the model.
+    Episode ne_e636cf7e27a6f5ca75fcf53c596e1915 in files on your machine; what was asked allows at most lasting changes.
+    First look: 2 things seen (percept 99f49eaa006078fd).
+    Step 1: wanted to discover 'words.txt'; acted through the command level (read_file, look only); expected 1 thing; 1 of 1 held; checked another way; looked again (percept e61b51b3e497d599).
+    Step 2: wanted to create 'n.txt'; acted through the command level (write_file, lasting changes); expected 1 thing; 1 of 1 held; checked another way; looked again (percept 451bafb9f4b721e6).
+    Outcome: done and checked (checked another way); 2 steps, 1 model call, 15 tokens, 0 recoveries, 0.0 s.
+    What the final check read: the file n.txt holds the number of lines with “fig” that code counted when read back after the action.
+    What the routing record holds now for these levels (recent results weigh more): discover through the command level: 4 operations, 4 passed, 0 failed; create through the command level: 4 operations, 4 passed, 0 failed.
+    No skill was made from this episode.
+    No question was opened.
+
+`--trace` (trimmed; the tests' fixed clock):
+
+    {"at":1800000250.0,"phase":"perceive",…all null…}
+    {"at":1800000250.0,"phase":"understand",…all null…}
+    {"at":1800000250.0,"phase":"decide","step":1,"level":"cli","device":"home","op":"read_file","risk":"observe",…}
+    {"at":1800000250.0,"phase":"predict","step":1,"level":"cli","device":"home","op":"read_file","risk":"observe","predicates":1,…}
+    {"at":1800000250.0,"phase":"act","step":1,"level":"cli","device":"home","op":"read_file","risk":"observe",…}
+    {"at":1800000250.0,"phase":"verify","step":1,"level":"cli","device":"home","op":"read_file","risk":"observe","predicates":null,"verdict":"pass","channel":"independent","failed":0,"unexpected":0,"error":null,"rung":null}
+    {"at":1800000250.0,"phase":"decide","step":2,"level":"cli","device":"home","op":"write_file","risk":"persistent",…}
+    {"at":1800000250.0,"phase":"predict","step":2,"level":"cli","device":"home","op":"write_file","risk":"persistent","predicates":1,…}
+    {"at":1800000250.0,"phase":"act","step":2,"level":"cli","device":"home","op":"write_file","risk":"persistent",…}
+    {"at":1800000250.0,"phase":"verify","step":2,"level":"cli","device":"home","op":"write_file","risk":"persistent","predicates":null,"verdict":"pass","channel":"independent","failed":0,"unexpected":0,"error":null,"rung":null}
+    {"at":1800000250.0,"phase":"verify","step":null,…,"channel":"independent",…}
+    {"at":1800000250.0,"phase":null,…all null…}
+    {"at":1800000250.0,"phase":"done",…all null…}
+
+The event rows:
+
+    submitted  {"budget":{…as in trace 1…},"ceiling":"persistent","ceiling_reason":"cue","disclosure_authorized":false,"mode":"act","origin":"console","proposed":false}
+    decision   {"claimed":true,"recovered_lease":false}
+    started    {"holder":"nsf-test","phase":null,"step":null}
+    stage      {"digest":"99f49eaa006078fda287e6240f523ce47afee79ea3a13132f74002df3e9ff61c","entities":2,"ms":0,"phase":"perceive"}
+    decision   {"goal":1,"intentions":2,"phase":"understand"}
+    decision   {"device":"home","explored":false,"level":"cli","phase":"decide","step":1,"theta":0.6567}
+    stage      {"phase":"predict","predicates":1,"step":1}
+    stage      {"ms":0,"op":"read_file","phase":"act","risk":"observe","step":1}
+    stage      {"channel":"independent","error":0.0,"failed":0,"phase":"verify","step":1,"unexpected":0,"verdict":"pass"}
+    decision   {"device":"home","explored":false,"level":"cli","phase":"decide","step":2,"theta":0.939}
+    stage      {"phase":"predict","predicates":1,"step":2}
+    stage      {"ms":0,"op":"write_file","phase":"act","risk":"persistent","step":2}
+    stage      {"channel":"independent","error":0.0,"failed":0,"phase":"verify","step":2,"unexpected":0,"verdict":"pass"}
+    decision   {"channel":"independent","claims":[{"evidence":"read_back","p":"counted","subject":"n.txt","value":"fig"}],"evidence":["read_back"],"goal":"pass","phase":"verify","post":"pass"}
+    stage      {"model_calls":1,"phase":"reflex","seconds":0.0,"skill":"nk_44f2271cabf30a173bbfa7f80841ad43","source_model_calls":4.0,"source_seconds":0.0,"source_tokens":60.0,"sources":2,"steps":2,"tokens":15}
+    completed  {"episode":"ne_e636cf7e27a6f5ca75fcf53c596e1915","outcome":"verified","reason":null}
+
+Read it as: the skill's two steps (read the source, write the count as a derived content) each went through
+`authority.decide` against the task's grant and plan, as a deliberate step does; the skill's `post` (the `counted`
+relation) and the plan's goal were checked on the loop's one final check, a read-back authority decided, and the
+task is `verified` on that, not on the skill's word. The `reflex` stage row puts the run beside its sources: 1 model
+call and 15 tokens against 4 calls and 60 tokens on average for the episodes the skill came from. This is the
+scripted model: it shows the cycle (induce, trial, the owner promotes, reflex, the independent check) completing,
+not that your Neuro agent's model would gain anything. One thing this trace also shows, as built at 184632c5: the
+report's action block says `"reflex": false, "skill": null` for this task, while `explain` and the `reflex` stage
+row say a skill ran it.
