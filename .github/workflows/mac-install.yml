@@ -11,7 +11,7 @@ name: mac install (beta, informational)
 #   twice (the second run checks every step again and keeps what is in place).
 # - nsf check, nsf llm ask, then nsf start --no-browser in the background: the console page answers on loopback with
 #   HTTP 200, the Pocket bridge answers over HTTPS on the address it listens on, `nsf add-phone --no-wait` gets the
-#   phone's codes from the running bridge (its control channel), then Ctrl-C (SIGINT) stops it.
+#   phone's codes from the running bridge (its control channel), then SIGTERM stops it as Ctrl-C does.
 # The transcript (every command's output, the install log and the setup record without keys) is the artifact.
 # Never main's gate: ci.yml is. Runs by hand (gh workflow run mac-install.yml --ref BRANCH) and on a push to mac-beta.
 on:
@@ -74,7 +74,8 @@ jobs:
         run: |
           grep -q "11434" "$RUNNER_TEMP/t/2-install.txt"
           ~/.local/bin/nsf llm ask "In one short sentence: what is the capital of France?" < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/5-ask.txt"
-      - name: nsf start, the console and Pocket answer, then Ctrl-C
+      - name: nsf start, the console and Pocket answer, then it is stopped
+        timeout-minutes: 8
         run: |
           ~/.local/bin/nsf start --no-browser < /dev/null > "$RUNNER_TEMP/t/6-start.txt" 2>&1 &
           pid=$!
@@ -117,7 +118,9 @@ jobs:
           # the phone's two codes from the running bridge, over its local control channel (LOCAL_PEERCRED on macOS)
           ~/.local/bin/nsf add-phone --no-wait < /dev/null > "$RUNNER_TEMP/t/6-add-phone.txt" 2>&1
           echo "nsf add-phone --no-wait: exit 0" | tee -a "$RUNNER_TEMP/t/6-answers.txt"
-          kill -INT "$pid"
+          # SIGTERM: what a closed terminal or `kill` sends, handled as Ctrl-C (a background job of a script starts
+          # with SIGINT ignored, so Ctrl-C's own signal cannot be sent to it here)
+          kill -TERM "$pid"
           code=0; wait "$pid" || code=$?
           echo "nsf start exit $code" | tee -a "$RUNNER_TEMP/t/6-start.txt"
           cat "$RUNNER_TEMP/t/6-start.txt"

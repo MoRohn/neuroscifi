@@ -237,6 +237,12 @@ def _services(found, db_path) -> list[dict]:
     from .stack.services import ON_DEMAND
     for name in stack.NAMES + ON_DEMAND:
         label = stack.STACK[name].label
+        if sys.platform == "darwin" and name not in found["stack"] and name not in (found.get("on_demand") or ()):
+            if found["record"] is not None and found.get("version") != 1:   # the beta on a Mac: never installable
+                out.append(_item(name, LEFT_OUT, f"not on a Mac: {label} needs Docker with an NVIDIA GPU"
+                                 + ("; answers come from the model server setup found, if any (first answer)"
+                                    if name == "model" else "")))
+            continue
         if name in ON_DEMAND and name not in (found.get("on_demand") or ()):
             if found["record"] is not None and found.get("version") != 1:
                 out.append(_item(name, LEFT_OUT, f"not installed by this setup (nsf setup --with {name} adds {label})"))

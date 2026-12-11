@@ -742,7 +742,8 @@ def _memory_step(report, a, db, where):
             _step(report, "memory", "already done", "memory is ranked by the embedding model alone")
         else:
             _step(report, "memory", "skipped", "memory is ranked by its words: the memory models are not installed "
-                                               f"here ({hint})")
+                  + ("here (they do not run on a Mac: they need Docker with an NVIDIA GPU)" if sys.platform == "darwin"
+                     else f"here ({hint})"))
         return
     found = {}
     for provider in (("rerank",) if ours else ("embed", "rerank")):
@@ -1847,7 +1848,8 @@ def _context(a) -> dict:
     vision = None if VISION in why else "core" if core else "full"
     if core:                       # the model and memory are still configured when they answer
         said = "--core: not part of the core install" if flag_core else "not part of the core install you chose"
-        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})"
+        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})" if sys.platform != "darwin"
+                    else f"{said}: it does not run on a Mac (it needs Docker with an NVIDIA GPU)"
                     for name in ("search", "voice", VISION) if name not in why})
     included = [] if core else [name for name in stack.NAMES if name not in why]
     host = stack_host() if included or vision == "full" else None

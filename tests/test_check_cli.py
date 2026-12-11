@@ -105,7 +105,7 @@ def test_without_a_setup_it_says_so_and_exits_2(capsys, home):
     assert statuses(report) == {"setup": "needs attention"} and report["first_answer"] is None
 
 
-def test_a_core_setup_is_ready_and_says_answers_are_extractive(capsys, home):
+def test_a_core_setup_is_ready_and_says_answers_are_extractive(capsys, home, monkeypatch):
     db = setup(capsys, home)
     before = db.read_bytes()
     code, text = check(capsys)
@@ -123,6 +123,15 @@ def test_a_core_setup_is_ready_and_says_answers_are_extractive(capsys, home):
     assert "not part of the core install (nsf setup --with search adds" in \
         next(c["detail"] for c in report["checks"] if c["check"] == "search")
     assert db.read_bytes() == before                       # read only
+    # on a Mac (the beta) no service is offered back: none of them runs there
+    from neuroscifi import check_cli
+    monkeypatch.setattr(check_cli.sys, "platform", "darwin")
+    code, report = check(capsys, json_out=True)
+    details = {c["check"]: c["detail"] for c in report["checks"]}
+    assert code == 0 and statuses(report)["model"] == "left out"
+    assert details["search"] == "not on a Mac: the search engine needs Docker with an NVIDIA GPU"
+    assert details["model"].startswith("not on a Mac: ") and "first answer" in details["model"]
+    assert not any("--with" in d for d in details.values())
 
 
 def test_a_configured_model_gives_the_first_answer(capsys, home, model):
