@@ -83,6 +83,25 @@ def test_files_rename_end_to_end(world):
     assert gateway.requests[1]["purpose"] == "nervous_step" and gateway.requests[1]["max_tokens"] == 400
 
 
+def test_the_tasks_usage_counts_every_model_call_up_to_the_end(world):
+    """Lane V1 (live model): a task whose plan was rejected twice showed one model call and the first call's tokens
+    in its row, because the usage was written before each call and not at the end; the episode had both. The row's
+    usage now counts every call the run made."""
+    db, path, ws = world
+    files_grant(db, ws)
+    task_id = act_task(db, "Rename notes.txt to done.txt")
+    unsaid = {"intentions": [{"verb": "organize", "object": "the quarterly ledger", "expect": [], "parameters": {}}],
+              "goal": []}                                              # words the request never says: rejected (b)
+    gateway = Scripted(unsaid, tokens=(10, 5))
+    out = run(db, path, task_id, gateway)
+    assert out["result"]["action"]["reason"] == "no_plan" and gateway.plan_calls == 2
+    episode = record.episode(db, out["result"]["action"]["episode"])
+    assert (episode["model_calls"], episode["tokens"]) == (2, 30)
+    usage = state.task(db, task_id)["usage"]
+    usage = json.loads(usage) if isinstance(usage, str) else usage
+    assert (usage["model_calls"], usage["tokens"]) == (2, 30)
+
+
 def test_files_create_end_to_end(world):
     db, path, ws = world
     files_grant(db, ws)

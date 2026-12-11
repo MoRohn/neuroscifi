@@ -186,6 +186,7 @@ class Result:
     paused: bool = False                # quiet: the task waits, still acting, for a later claim
     question: int | None = None
     skill: str | None = None             # the skill whose steps carried this task (reflex), for the report
+    usage: dict | None = None           # the run's usage at its end (runner.settle writes it: no call is left out)
 
 
 @dataclass
@@ -957,8 +958,8 @@ class Loop:
                 if op is not None and op.kind == "locate":
                     self.guard()                # review 2 finding 7: no screenshot, no model call once it must stop
                     op = self.located(op, it, value)
-                if op is not None and op.level == "input" and "x" in op.args and "y" in op.args:
-                    op = self.agreed(op)
+                if op is not None and op.level == "input" and op.args.get("located_by") == "vision":
+                    op = self.agreed(op)        # only a vision point: a phone tap at its own structure carries x, y
                 if op is not None and op.kind == "remove_path" and op.args.get("permanent") is not True \
                         and intent.asks_permanence(self.objective):
                     op = replace(op, args=dict(op.args, permanent=True))     # N18: for good, as asked, or refused
@@ -1765,6 +1766,7 @@ class Loop:
         elif outcome in ("unverified", "exhausted") and self.channels:
             channel = verify.weakest(self.channels)
         result.outcome, result.reason, result.channel = outcome, reason, channel
+        result.usage = self._usage()
         if self.episode_id is not None:
             final = self.percept
             with record.transaction(self.db):

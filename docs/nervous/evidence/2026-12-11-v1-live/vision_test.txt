@@ -1,0 +1,40 @@
+{
+ "desktop-1280 as sent": {
+  "n": 20,
+  "accuracy": 1.0,
+  "malformed": 0,
+  "infeasible": 0,
+  "latency_p50_s": 1.402,
+  "latency_p95_s": 2.102
+ },
+ "desktop-1920 as sent": {
+  "n": 20,
+  "accuracy": 1.0,
+  "malformed": 0,
+  "infeasible": 0,
+  "latency_p50_s": 1.805,
+  "latency_p95_s": 2.041
+ },
+ "phone-412 enlarged": {
+  "n": 20,
+  "accuracy": 0.95,
+  "malformed": 0,
+  "infeasible": 0,
+  "latency_p50_s": 1.673,
+  "latency_p95_s": 1.835
+ },
+ "phone-412 as sent (comparison)": {
+  "n": 20,
+  "accuracy": 0.75,
+  "malformed": 0,
+  "infeasible": 0,
+  "latency_p50_s": 1.25,
+  "latency_p95_s": 1.315
+ },
+ "all 60 (the product's path)": {
+  "n": 60,
+  "accuracy": 0.9833
+ }
+}
+.
+1 passed in 115.45s (0:01:55)

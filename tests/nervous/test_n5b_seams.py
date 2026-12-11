@@ -310,6 +310,35 @@ def test_b3_a_phone_task_runs_through_the_loop_with_the_fixture_runner(world):
     assert ["input", "text", "Ada"] in adb.log
 
 
+def test_b3_a_phone_tap_on_a_named_control_is_not_taken_for_a_vision_point(world):
+    """Lane V1 (live, practice phone): the phone's input level taps a control of its own structure read at the
+    control's centre, so its operation carries `x` and `y`; the loop took every such operation for a point the vision
+    model found and asked grounding to agree with a structure-level look the phone never has (`vision_only`), which
+    refused every lasting tap. Only an operation the vision level located (`located_by`) is grounded by agreement."""
+    db, path, _tmp = world
+    from test_mobile_level import _xml
+    from neuroscifi.nervous.levels import mobile
+    contacts = "com.android.contacts"
+    adb = mobile.FixtureAdb({"form": {"xml": _xml("form_contact_editor"), "package": contacts,
+                                      "activity": "com.android.contacts.activities.ContactEditorActivity"},
+                             "list": {"xml": _xml("list_all_apps"), "package": contacts,
+                                      "activity": "com.android.contacts.activities.PeopleActivity"}},
+                            {"form": {"tap:Cancel": "list"}}, start="form")
+    grant(db, environment="mobile", scope_value=contacts, risk_max="persistent", local_only=True)
+    task_id = act_task(db, "Edit the contact form: press Cancel")
+    plan = {"intentions": [{"verb": "edit", "object": "Cancel", "expect": [], "parameters": {}}],
+            "goal": [{"p": "absent", "target": {"role": "button", "name": "Cancel"}}]}
+    gateway = Scripted(plan, [lambda m: [act(0, "activate", handle(m, "Cancel", "button"))],
+                              [call("finish", summary="closed")]])
+    out = run(db, path, task_id, gateway, factories=phone_factories(adb))
+    assert not [d for k, d in events(db, task_id) if k == "decision" and "agreement" in d], events(db, task_id)
+    steps = record.steps(db, out["result"]["action"]["episode"])
+    assert [(s["level"], s["op"], s["risk"], s["decision"], s["result"]) for s in steps] == \
+        [("input", "touch_tap", "persistent", "allowed", "performed")]
+    assert out["status"] == "completed" and out["result"]["action"]["outcome"] == "verified", out["result"]
+    assert ["input", "tap", "49", "91"] in adb.log                                # Cancel's centre
+
+
 # ---- B5: the probe's honest phone and vision answers, starting nothing ------------------------------------------
 def test_b5_the_probe_asks_the_phone_and_vision_levels_and_starts_nothing(world, monkeypatch):
     from vision_fake import KEY, MODEL, VisionFake

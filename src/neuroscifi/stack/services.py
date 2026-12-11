@@ -1050,6 +1050,11 @@ def verify(name, host=None, *, progress=None, force=False) -> dict:
         return _result(name, "needs attention", f"{bad[0]} does not match the pinned sha256 (it is damaged or was "
                        f"changed){f', and {len(bad) - 1} more' if len(bad) > 1 else ''}; delete it, then run: nsf "
                        f"services fetch {name}", f"nsf services fetch {name}", checked_bytes=checked, bad=bad)
+    missing = {} if checked else _missing_weights(name, host)     # nothing read: were the files there at all?
+    if missing:
+        return _result(name, "needs attention", f"the files of {label} are not all on this computer "
+                       f"({_gb(sum(missing.values()))} still to fetch)", f"nsf services fetch {name}",
+                       checked_bytes=0, bad=[])
     if not checked:
         return _result(name, "already done", f"the files of {label} were checked before", checked_bytes=0, bad=[])
     return _result(name, "done", f"the files of {label} match the pinned sha256 ({_gb(checked)} checked)",

@@ -646,6 +646,22 @@ def test_nsf_services_verify_checks_on_demand(tmp_path, monkeypatch, capsys):
     assert checked == [("qwen3-30b-a3b-instruct-2507-fp8", True)]
 
 
+def test_nsf_services_verify_never_says_checked_before_when_the_weights_are_not_there(tmp_path, monkeypatch, capsys):
+    """Lane V1 (checking the owner's vision commands under a scratch home): with no weights in place nothing is
+    checked, and `verify` said "already done: the files ... were checked before". It says they are missing."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    real, images = services.Host, all_images(tmp_path)
+
+    def host():
+        return real(runner=FakeDocker(everything_running(), images), which=lambda n: n,
+                    memory=lambda: PLENTY, disk=lambda p: 900 * GIB, models=tmp_path / "models", home=tmp_path / "h",
+                    verifier=lambda folder, **kw: {"folder": folder, "checked_bytes": 0, "bad": []})
+    monkeypatch.setattr(services, "Host", host)
+    assert cli.main(["services", "verify", "vision"]) != 0
+    out = capsys.readouterr().out
+    assert "checked before" not in out and "needs attention" in out and "nsf services fetch vision" in out
+
+
 # ---- I: nsf services fetch -----------------------------------------------------------------------------------------
 @pytest.fixture
 def bare(tmp_path, monkeypatch):
