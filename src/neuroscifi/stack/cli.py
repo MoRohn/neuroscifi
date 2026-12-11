@@ -47,10 +47,10 @@ def read_record(path) -> dict:
     chose. Version 2: its profile, its stack, the on-demand services it installed ("on_demand": the vision model,
     listed but never started by `nsf start`) and the parts the owner left out ("without"). Version 1 (written before
     the stack services were part of setup) is a core install that chose nothing ("without" None), as `nsf start`
-    reads it. No record, or one that cannot be read or is not used (setup_cli.read_setup_record: `nsf start`'s own
-    check, a file of this account others cannot write): all four services, no on-demand one, nothing chosen, and
+    reads it. No record, or one that cannot be read or is not used (setup_record.read_setup_record: `nsf start`'s
+    own check, a file of this account others cannot write): all four services, no on-demand one, nothing chosen, and
     "problem" says why in one line."""
-    from ..setup_cli import RecordRefused, read_setup_record
+    from ..setup_record import RecordRefused, read_setup_record
     from .services import NAMES, ON_DEMAND
     out = {"stack": list(NAMES), "on_demand": [], "db": None, "record": None, "version": None, "profile": None,
            "without": None}

@@ -111,7 +111,7 @@ def no_real_stack(monkeypatch, tmp_path_factory):
 def no_owner_setup_record(request, monkeypatch, tmp_path_factory):
     """The setup record (~/.config/neuroscifi/setup.json) names the owner's individual, which every `nsf` command
     uses when neither --db nor $NSF_DB names one (store.default_db_path), and `nsf start` runs the commands in it.
-    Its place follows XDG_CONFIG_HOME (setup_cli.setup_record_path), so every test, and every process a test starts
+    Its place follows XDG_CONFIG_HOME (setup_record.setup_record_path), so every test, and every process a test starts
     with this environment, sees an empty folder of the test run instead; a test that writes a record sets its own.
     A live test keeps the owner's search keys, which also follow XDG_CONFIG_HOME, through NSF_SEARCH_KEY_DIR.
     tests/test_default_individual.py fails if the owner's record would be read."""

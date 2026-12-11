@@ -72,6 +72,7 @@ import time
 
 from .agent_words import words
 from .instance.errors import InstanceError
+from .setup_record import setup_record_path
 
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
 DEFAULT_PORT = 8765
@@ -1703,33 +1704,6 @@ def _ask_brave(a) -> str | None:
 
 def _q(path) -> str:
     return shlex.quote(str(path))
-
-
-def setup_record_path() -> Path:
-    """Where `nsf setup` records its choices for `nsf start` and `nsf add-phone`, and the individual every other
-    command uses when neither --db nor $NSF_DB names one (store.default_db_path). It follows XDG_CONFIG_HOME, which
-    the test suites point at a folder of their own (tests/conftest.py), so no test reads the owner's record."""
-    from .paths import home
-    config_home = Path(os.environ.get("XDG_CONFIG_HOME") or home() / ".config")
-    return config_home / "neuroscifi" / "setup.json"
-
-
-class RecordRefused(Exception):
-    """A setup record that is not used: not a file of this account, or one others may write to."""
-
-
-def read_setup_record(path):
-    """The setup record's JSON, read only from a regular file of this account that others cannot write: `nsf start`
-    runs the commands in it, and `nsf setup` and `nsf services` take the profile, the parts left out and the
-    individual's database from it. RecordRefused says why one is not used; reading raises as os.open and json do
-    (FileNotFoundError for none)."""
-    import stat
-    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-    with os.fdopen(fd, "r", encoding="utf-8") as fh:
-        info = os.fstat(fh.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o022:
-            raise RecordRefused(f"{path} must belong to this user and be writable only by it (chmod 600)")
-        return json.loads(fh.read())
 
 
 def _next(report, a, paths, cert_names, fingerprint):

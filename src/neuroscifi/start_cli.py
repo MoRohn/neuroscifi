@@ -50,7 +50,7 @@ class StartError(Exception):
 def load_record(path=None) -> dict:
     """The setup record. `nsf start` runs the commands in it, so it must be a file of this user that others cannot
     write."""
-    from .setup_cli import RecordRefused, read_setup_record, setup_record_path
+    from .setup_record import RecordRefused, read_setup_record, setup_record_path
     path = Path(path) if path else setup_record_path()
     try:
         record = read_setup_record(path)

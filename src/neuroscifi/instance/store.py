@@ -262,9 +262,11 @@ def default_db_path():
 
 
 def setup_record_db() -> Path | None:
-    """The individual's database the setup record names (setup_cli.read_setup_record: a file of this account that
-    others cannot write), else None: no record, or one that is not used or names none."""
-    from ..setup_cli import RecordRefused, read_setup_record, setup_record_path
+    """The individual's database the setup record names (setup_record.read_setup_record: a file of this account
+    that others cannot write), else None: no record, or one that is not used or names none. Read through
+    setup_record, not setup_cli, which would bring setup's imports into every command (and into the closure the MCS
+    freeze pins)."""
+    from ..setup_record import RecordRefused, read_setup_record, setup_record_path
     try:
         record = read_setup_record(setup_record_path())
     except (RecordRefused, OSError, ValueError):
