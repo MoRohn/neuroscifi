@@ -227,6 +227,22 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq([posts(e), e.calls.after.length, e.$('askStatus').textContent], [[], 1, 'Server stopped. Restart nsf console and open the new URL it prints.'], 'the status could not be read: offline');
 }
 {
+  // owner decision D-N7: web access off, but an action may be asked for (a live grant): the question is sent; the
+  // server takes an action, and answers anything else with web access's own 409, which says the same as before
+  const c = console_({ status: { config: { enabled: false }, actions: true }, post: row({ mode: 'act' }) });
+  await c.send('Rename notes.txt to ideas.txt in my workspace');
+  eq([posts(c).length, c.calls.webOff, c.calls.accepted.map((t) => t.id), c.box.following()], [1, 0, ['a1b2c3'], 'a1b2c3'],
+    'one request; accepted and followed');
+  const d = console_({ status: { config: { enabled: false }, actions: true },
+    post: new ApiError(409, 'web access is disabled for this individual') });
+  await d.send('Where does the okapi live?');
+  eq([posts(d).length, d.calls.after.length, d.$('askStatus').textContent], [1, 1, A.fromSubmit({ kind: 'web-off' }).line],
+    'not an action: the 409, today\'s web-off sentence');
+  const e = console_({ status: { config: { enabled: false }, actions: false } });
+  await e.send('q');
+  eq([posts(e), e.calls.webOff], [[], 1], 'no action may be asked for: nothing is sent, as before');
+}
+{
   // refused, then sent anyway after the confirmation: the same automatic choice, with the authorisation
   const c = console_({ post: { kind: 'refused', kinds: ['email'] } });
   await c.send('Ask jo@example.org');

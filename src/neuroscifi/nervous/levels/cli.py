@@ -35,10 +35,22 @@ is present) and it is safe by construction when called directly:
   `a/b.txt` removed lands at `.nervous-trash/<instant>/a/b.txt`, a folder with everything in it). So every entry
   records where it came from, in its own path and in the effect's undo note `{"undo": "move_path", "from": <entry>,
   "to": <original path>}`, which the loop keeps in the task's result (`action.undo`) and the report says in words;
-  restoring is that move. The trash is left out of the files percept, is never the target of an operation (a removal
-  of it is refused), and is never emptied by the product: no `nsf nervous` command restores or empties it today (a
-  gap: the owner moves an entry back, or deletes the folder, by hand). The evaluator's checkers read the same layout
-  (acceptance/nervous/checkers/files.py).
+  restoring is that move. The trash is left out of the files percept and is never the target of an operation (a
+  removal of it is refused). The evaluator's checkers read the same layout (acceptance/nervous/checkers/files.py).
+- The trash's owner commands (lane N21: `nsf nervous trash list|restore|empty`, nervous/cli.py) use the functions
+  below, the one implementation of the layout (`to_trash` is the level's own removal): `trash_entries(root,
+  recorded=None)` lists each entry with its original path, `trash_restore(root, entry, recorded=None)` moves one entry
+  back to its original path (refused when something is there now: never overwritten), `trash_due(root, older_than,
+  now)` names the entries older than `older_than` seconds and `trash_empty(root, names)` deletes those for good. The
+  original path is the one the task's undo note recorded (`recorded`: entry name -> [(to, from, task id)], read by the
+  command from the stored results), held to N18's rule (`from` is `.nervous-trash/<entry>/<to>`, `to` inside the
+  folder and outside the trash, and the entry holds that path alone); without a record, the entry's own path (its one
+  chain of single folders down to a file, a link, an empty folder or a folder of several things). Everything is
+  reached from a file descriptor of the folder with O_NOFOLLOW: a link planted in the trash (the trash folder itself,
+  an entry, a folder on the way) is never followed; one is listed as a link, never restored through, and emptying
+  removes the link alone. `trash_empty` is the only code of the product that deletes the trash for good: only the
+  owner's command at a terminal calls it (tests/nervous/test_trash_commands.py scans for its callers), never a task,
+  the model, a skill or the mesh.
 - The terminal percept: entities `stdout`, `stderr` (the first 2000 characters, redacted) and `status` (the exit
   code); stdout and stderr also as untrusted text blocks (at most TEXT_BLOCKS of 2000 characters each; the rest goes
   to the sidecar, redacted with the context's `secrets` as the percept is); facts `exit_status` and `cwd`; and the
@@ -60,6 +72,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import secrets as _secrets
 import shlex
 import shutil
@@ -80,6 +93,7 @@ GIT_VALUED = ("-C", "--git-dir", "--work-tree", "--namespace")
 GIT_MADE = ("init", "worktree")            # they make a git folder, whose config git would later obey
 GIT_CONFIG_READS = ("--get", "--get-all", "--get-regexp", "--list", "-l")
 TRASH = ".nervous-trash"
+TRASH_ENTRY = re.compile(r"(\d{1,16})-[0-9a-f]{6}")     # <milliseconds since the epoch>-<6 random hex digits>
 TEXT_BLOCKS = 8
 READ_MAX = 2 << 20
 HASH_MAX = 64 << 20
@@ -386,6 +400,257 @@ def listing(root: str, limit: int = pc.MAX_FILES, budget: int = HASH_BUDGET) -> 
         if cut:
             break
     return out, cut
+
+
+def _move_at(root: str, rel_from: str, rel_to: str) -> None:
+    """Move `rel_from` to `rel_to` inside `root` (both relative), each reached by file descriptors with O_NOFOLLOW;
+    the destination's folders are made; Refused when something already exists at the destination."""
+    src, src_name, _ = _parent(root, rel_from)
+    try:
+        if _lstat(src, src_name) is None:
+            raise FileNotFoundError(rel_from)
+        dst, dst_name, _ = _parent(root, rel_to, create=True)
+        try:
+            if _lstat(dst, dst_name) is not None:
+                raise Refused("something already exists at the destination")
+            os.rename(src_name, dst_name, src_dir_fd=src, dst_dir_fd=dst)
+        finally:
+            os.close(dst)
+    finally:
+        os.close(src)
+
+
+# ---- the trash (lane N18's layout; lane N21's owner commands) -------------------------------------------------------
+
+TRASH_PROBLEMS = {"absent": "it is not in the trash", "not_a_folder": "it is a link or a file, not an entry",
+                  "empty": "it is empty", "several": "it holds several things, not one removed path",
+                  "records_disagree": "the records of the tasks disagree about where it came from",
+                  "record_mismatch": "the record of the task and the trash disagree",
+                  "outside": "the recorded original path leaves the folder", "unreadable": "it could not be read",
+                  "not_an_entry": "it is no trash entry"}
+
+
+def _in_trash(rel: str) -> bool:
+    return rel == TRASH or rel.startswith(TRASH + "/")
+
+
+def to_trash(root: str, rel: str, now: float) -> str:
+    """Move `rel` (relative to the folder `root`, already held to the realpath rule) to a new entry of the trash,
+    `.nervous-trash/<instant>/<rel>`; returns that path, relative to the folder."""
+    trash_rel = f"{TRASH}/{int(now * 1000)}-{_secrets.token_hex(3)}/{rel}"
+    _move_at(root, rel, trash_rel)
+    return trash_rel
+
+
+def _trash_fd(root: str) -> int | None:
+    """A descriptor of the folder's trash, None when there is none; Refused when the trash is a link or no folder."""
+    top = _open_root(root)
+    try:
+        return os.open(TRASH, _NOFOLLOW_DIR, dir_fd=top)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise Refused("the trash of this folder is a link or a file, so it is never read") from None
+        raise
+    finally:
+        os.close(top)
+
+
+def _kind(info) -> str:
+    if stat.S_ISLNK(info.st_mode):
+        return "link"
+    if stat.S_ISDIR(info.st_mode):
+        return "folder"
+    return "file" if stat.S_ISREG(info.st_mode) else "other"
+
+
+def _chain(trash_fd: int, entry: str) -> tuple[list, str | None, str | None]:
+    """(the entry's own path as parts, the kind at its end, a problem word or None): from the entry down its one chain
+    of single folders to a file, a link, an empty folder or a folder of several things. Never follows a link."""
+    info = _lstat(trash_fd, entry)
+    if info is None:
+        return [], None, "absent"
+    if not stat.S_ISDIR(info.st_mode):
+        return [], _kind(info), "not_a_folder"          # an entry is a folder; a link planted as one is never read
+    fd = os.open(entry, _NOFOLLOW_DIR, dir_fd=trash_fd)
+    parts = []
+    try:
+        while True:
+            names = os.listdir(fd)
+            if len(names) != 1:
+                if not parts:
+                    return [], None, "empty" if not names else "several"
+                return parts, "folder", None
+            parts.append(names[0])
+            info = _lstat(fd, names[0])
+            kind = _kind(info) if info is not None else None
+            if kind != "folder":
+                return parts, kind, None
+            inner = os.open(names[0], _NOFOLLOW_DIR, dir_fd=fd)
+            os.close(fd)
+            fd = inner
+    finally:
+        os.close(fd)
+
+
+def _holds_alone(trash_fd: int, entry: str, parts) -> str | None:
+    """The kind of `entry/parts...` when the entry holds that path and nothing beside it on the way, else None."""
+    fd = os.open(entry, _NOFOLLOW_DIR, dir_fd=trash_fd)
+    try:
+        for k, part in enumerate(parts):
+            if os.listdir(fd) != [part]:
+                return None
+            info = _lstat(fd, part)
+            if info is None:
+                return None
+            if k == len(parts) - 1:
+                return _kind(info)
+            if not stat.S_ISDIR(info.st_mode):
+                return None
+            inner = os.open(part, _NOFOLLOW_DIR, dir_fd=fd)
+            os.close(fd)
+            fd = inner
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):
+            return None
+        raise
+    finally:
+        os.close(fd)
+    return None
+
+
+def _recorded_path(root: str, trash_fd: int, entry: str, records) -> tuple[str | None, str | None, str | None]:
+    """(the original path the tasks' undo notes recorded, its task id, a problem word) for one entry (module doc)."""
+    found = {(to, frm, task) for to, frm, task in records or ()}
+    if not found:
+        return None, None, None
+    if len({to for to, _, _ in found}) != 1:
+        return None, None, "records_disagree"
+    to, frm, task = sorted(found, key=lambda r: str(r[2]))[0]
+    if not isinstance(to, str) or not isinstance(frm, str) or frm != f"{TRASH}/{entry}/{to}":
+        return None, task, "record_mismatch"
+    try:
+        rel = _contained(root, to)
+    except Refused:
+        return None, task, "outside"
+    if _in_trash(rel):
+        return None, task, "outside"
+    if rel != to:
+        return None, task, "record_mismatch"
+    try:
+        held = _holds_alone(trash_fd, entry, _parts(rel))
+    except Refused:
+        held = None
+    return (rel, task, None) if held is not None else (None, task, "record_mismatch")
+
+
+def trash_entries(root: str, recorded=None) -> list[dict]:
+    """Every entry of the folder's trash, oldest first: {"entry", "at" (seconds, from its name), "path" (the original
+    path relative to the folder, or None), "kind", "recorded" (the path is a task's record), "task", "problem" (a word
+    of TRASH_PROBLEMS, or None)}. `recorded`: entry name -> [(to, from, task id)]. A name that is no entry is listed
+    with `not_an_entry` and never touched by restore or empty."""
+    fd = _trash_fd(root)
+    if fd is None:
+        return []
+    out = []
+    try:
+        for name in sorted(os.listdir(fd)):
+            match = TRASH_ENTRY.fullmatch(name)
+            item = {"entry": name, "at": int(match.group(1)) / 1000 if match else None, "path": None, "kind": None,
+                    "recorded": False, "task": None, "problem": None if match else "not_an_entry"}
+            if match:
+                try:
+                    parts, item["kind"], item["problem"] = _chain(fd, name)
+                    if item["problem"] is None:
+                        path, item["task"], problem = _recorded_path(root, fd, name, (recorded or {}).get(name))
+                        if path is not None:
+                            item["path"], item["recorded"] = path, True
+                            item["kind"] = _holds_alone(fd, name, _parts(path))
+                        elif problem is not None:
+                            item["problem"] = problem
+                        else:
+                            item["path"] = "/".join(parts)
+                except OSError:
+                    item["problem"] = "unreadable"
+            out.append(item)
+    finally:
+        os.close(fd)
+    return sorted(out, key=lambda i: (i["at"] is None, i["at"] or 0, i["entry"]))
+
+
+def _lstat_rel(root: str, rel: str):
+    """What is at `rel` in the folder (not following a link), None when nothing; Refused for a link on the way."""
+    try:
+        fd, name, _ = _parent(root, rel)
+    except FileNotFoundError:
+        return None
+    try:
+        return _lstat(fd, name)
+    finally:
+        os.close(fd)
+
+
+def trash_restore(root: str, entry: str, recorded=None) -> dict:
+    """Move one entry back to its original path (module doc); returns its trash_entries item. Refused when the name
+    is no entry, the entry cannot be restored (TRASH_PROBLEMS), or something is at the original path now."""
+    if not isinstance(entry, str) or not TRASH_ENTRY.fullmatch(entry):
+        raise Refused(f"{entry} is not the name of a trash entry")
+    item = next((i for i in trash_entries(root, recorded) if i["entry"] == entry), None)
+    if item is None:
+        raise Refused(f"there is no trash entry {entry} in this folder")
+    if item["problem"] is not None or item["path"] is None:
+        raise Refused(f"the trash entry {entry} is not restored: "
+                      f"{TRASH_PROBLEMS.get(item['problem'], TRASH_PROBLEMS['unreadable'])}")
+    rel = item["path"]
+    if _lstat_rel(root, rel) is not None:
+        raise Refused(f"{rel} exists in the folder now; nothing was moved, and nothing is ever overwritten")
+    _move_at(root, f"{TRASH}/{entry}/{rel}", rel)
+    parts = [TRASH, entry] + rel.split("/")[:-1]
+    top = _open_root(root)
+    try:                                       # the entry's folders, now empty, go (bottom up; never a full one)
+        for k in range(len(parts), 1, -1):
+            fd, _ = _walk_to(top, parts[:k - 1])
+            try:
+                os.rmdir(parts[k - 1], dir_fd=fd)
+            except OSError:
+                break
+            finally:
+                os.close(fd)
+    finally:
+        os.close(top)
+    return item
+
+
+def trash_due(root: str, older_than: float, now: float) -> list[str]:
+    """The entries of the folder's trash moved there more than `older_than` seconds before `now` (from their names;
+    a name that is no entry is never due)."""
+    return [i["entry"] for i in trash_entries(root) if i["at"] is not None and i["at"] <= now - older_than]
+
+
+def trash_empty(root: str, names) -> list[str]:
+    """Delete the named entries of the folder's trash for good (only the owner's command calls this: module doc);
+    returns the names deleted. A name that is no entry is skipped; a link is removed itself, never followed; a folder
+    goes with shutil.rmtree from the trash's descriptor, which never follows a link inside it."""
+    fd = _trash_fd(root)
+    if fd is None:
+        return []
+    gone = []
+    try:
+        for name in names:
+            if not isinstance(name, str) or not TRASH_ENTRY.fullmatch(name):
+                continue
+            info = _lstat(fd, name)
+            if info is None:
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                shutil.rmtree(name, dir_fd=fd)
+            else:
+                os.unlink(name, dir_fd=fd)
+            gone.append(name)
+    finally:
+        os.close(fd)
+    return gone
 
 
 # ---- the provider ------------------------------------------------------------------------------------------------
@@ -714,19 +979,7 @@ class CliProvider:
         return Effect("performed", None, self._ms(started), {"path": rel}, {"undo": "remove_path", "path": first})
 
     def _move(self, env, rel_from: str, rel_to: str) -> None:
-        src, src_name, _ = _parent(env.root, rel_from)
-        try:
-            if _lstat(src, src_name) is None:
-                raise FileNotFoundError(rel_from)
-            dst, dst_name, _ = _parent(env.root, rel_to, create=True)
-            try:
-                if _lstat(dst, dst_name) is not None:
-                    raise Refused("something already exists at the destination")
-                os.rename(src_name, dst_name, src_dir_fd=src, dst_dir_fd=dst)
-            finally:
-                os.close(dst)
-        finally:
-            os.close(src)
+        _move_at(env.root, rel_from, rel_to)
 
     def _move_path(self, op, env, started) -> Effect:
         rel = _contained(env.root, op.args["path"])
@@ -739,7 +992,7 @@ class CliProvider:
 
     def _remove_path(self, op, env, started) -> Effect:
         rel = _contained(env.root, op.args["path"])
-        if rel == TRASH or rel.startswith(TRASH + "/"):
+        if _in_trash(rel):
             raise Refused("the trash is not removed through an operation")
         if op.args.get("permanent") is True and env.detail.get("trash") == 0:      # both, or to the trash (L7)
             fd, name, _ = _parent(env.root, rel)
@@ -754,9 +1007,7 @@ class CliProvider:
             finally:
                 os.close(fd)
             return Effect("performed", None, self._ms(started), {"path": rel, "trash": False}, {"undo": None})
-        instant = f"{int(self._now() * 1000)}-{_secrets.token_hex(3)}"
-        trash_rel = f"{TRASH}/{instant}/{rel}"
-        self._move(env, rel, trash_rel)
+        trash_rel = to_trash(env.root, rel, self._now())
         return Effect("performed", None, self._ms(started), {"path": rel, "trash": trash_rel},
                       {"undo": "move_path", "from": trash_rel, "to": rel})
 
@@ -766,5 +1017,6 @@ class CliProvider:
 
 PROVIDERS = [CliProvider]
 
-__all__ = ["CliProvider", "FAMILIES", "FAMILY_OF", "PROVIDERS", "Refused", "TRASH", "check_argv", "family",
-           "listing", "looks_only", "parse_argv", "path_targets", "sandbox_argv", "writing_flag"]
+__all__ = ["CliProvider", "FAMILIES", "FAMILY_OF", "PROVIDERS", "Refused", "TRASH", "TRASH_ENTRY", "TRASH_PROBLEMS",
+           "check_argv", "family", "listing", "looks_only", "parse_argv", "path_targets", "sandbox_argv", "to_trash",
+           "trash_due", "trash_empty", "trash_entries", "trash_restore", "writing_flag"]

@@ -38,14 +38,14 @@ lane was changing while this was written; [STATUS.md](STATUS.md) says which.
 | Skills from other places | only files and terminal episodes have produced skills; service, desktop and phone skills are replay-only |
 | Pocket and voice | cannot start an action today: their submissions carry a family tag and `intake.offer` offers nothing then (D-N6); actions start from the console and `nsf web ask` |
 | Kind choice's model path | closed: it offers `act` only after a measurement on the live model (`scripts/measure_act_choice.py`) that has not been run; the rules path decides |
-| The web switch | actions need web access on (D-N7) |
+| The web switch | not a condition of actions (owner decision D-N7, lane N21): with web access off an action still runs in the places you allowed (a granted site or service included); research, and web research inside an action, stay off. The console's sentence "Without web access, your Neuro agent does not contact the network" (feature-parity row `console.disclose.web-off`) is not changed: that needs the owner's approval of the words |
 | Languages | the objective's risk cues are English; an objective in another language gets the ceiling `observe` |
 
 ## 3. Known behaviour that matters
 
 - **A model error can move a task's file to the trash inside a `persistent` folder grant.** A removal under the
   verb `organize` is allowed, and goes to `<folder>/.nervous-trash/` (it can be moved back; the report's `undo` lists
-  it). The grant is the bound, not the model's judgement (being changed: see STATUS, for where the trash lives).
+  it; `nsf nervous trash list` shows it and `nsf nervous trash restore ENTRY` puts it back). The grant is the bound, not the model's judgement (being changed: see STATUS, for where the trash lives).
 - **An objective that asks for permanent deletion under a grant without `--delete-for-good`** was carried out by
   moving the files to the trash and reported verified in the development runs (being changed: see STATUS: the rule
   under construction refuses with a question instead).

@@ -20,6 +20,15 @@
   probe [LEVEL]       what each level can do on your machine right now, for each grant in force: every registered
                       provider's own `available` answer, and why not (a live check: an MCP grant's server is started
                       to list its tools); kinds with no grant are said to have none; the sandbox's own check
+  trash list [PLACE]  what removals put in the trash of the folders you allowed (every files grant of your machine,
+                      in force or not; PLACE: a grant id or the folder): each entry, its original path, when
+  trash restore ENTRY [--place PLACE]
+                      one entry back to its original path; refused when something is there now (never overwritten),
+                      when the entry is not in such a folder, or when its recorded original path leaves the folder
+  trash empty [PLACE] --older-than DAYS [--yes]
+                      delete for good the entries older than DAYS days, after you confirm at the terminal (or --yes):
+                      the only place the product deletes the trash for good, an owner command never reachable from a
+                      task, the model, a skill or the mesh. All three are levels/cli.py's trash functions (lane N21)
 
 The subcommands of later waves live in their own modules, CLI_MODULES (`nervous/cli_skills.py`: `skills`;
 `nervous/mesh/cli.py`: `devices`, `mesh`, `embody`). Each is imported by a literal statement in `_later_modules`; both
@@ -42,6 +51,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import shlex
 import sys
 import time
@@ -354,7 +364,7 @@ def _cmd_resume(db, args, now):
 # ---- what the owner reads: status, explain, probe --------------------------------------------------------------------
 
 def _web_on(db) -> bool:
-    """Whether web access is on (actions need it: SPEC 21.12)."""
+    """Whether web access is on (`status` says so; actions do not need it: owner decision D-N7)."""
     from ..webcortex import state as wstate
     return bool(wstate.get_config(db).enabled)
 
@@ -439,6 +449,136 @@ def probe(db, now, *, level=None, factories=None) -> tuple[list, list]:
 
 def _cmd_probe(db, args, now):
     return probe(db, now, level=args.level)
+
+
+# ---- the trash (lane N21): see levels/cli.py, the one implementation ---------------------------------------------------
+
+TRASH_HEAD = "The trash of FOLDER: COUNT."
+TRASH_NONE = "The trash of FOLDER is empty."
+TRASH_LINE = "ENTRY: PATH (KIND), moved to the trash WHEN, SOURCE."
+TRASH_BY_TASK = "by {agent} in the task TASK"
+TRASH_BY_PATH = "its original path read from its place in the trash"
+TRASH_ODD = "ENTRY: left as it is, because PROBLEM."
+TRASH_RESTORED = "Put back: PATH in FOLDER (from the trash entry ENTRY)."
+TRASH_EMPTIED = "Deleted for good from the trash of FOLDER: COUNT older than DAYS (ENTRIES)."
+TRASH_NOTHING_DUE = "Nothing in the trash of FOLDER is older than DAYS."
+TRASH_ASK = "Delete COUNT from the trash for good? They cannot be put back. Type yes to delete: "
+TRASH_KEPT = "Nothing was deleted."
+KIND_WORDS = {"file": "a file", "folder": "a folder", "link": "a link", "other": "a special file", None: "unknown"}
+
+
+def _trash_folders(db, place=None) -> list:
+    """The folders whose trash the commands read: every files grant of your machine (device home), in force or not,
+    each once [(folder, grant ids)]; `place` (a grant id, or a folder) picks one, refused when it is none of them."""
+    every = authority.load(db, revoked=True) if record.present(db, "nervous_grants") else []
+    folders: dict = {}
+    for g in every:
+        if g.environment == "files" and g.scope_kind == "path_prefix" and g.device == "home":
+            folders.setdefault(os.path.realpath(g.scope_value), []).append(g.id)
+    if not folders:
+        raise Refused("no folder was ever allowed on your machine, so there is no trash to read")
+    if place is None:
+        return sorted(folders.items())
+    wanted = os.path.realpath(os.path.expanduser(place))
+    found = [(f, ids) for f, ids in sorted(folders.items()) if place in ids or f == wanted]
+    if not found:
+        raise Refused(f"{place} is not the folder of a files grant you made, in force or not (see `nsf nervous "
+                      "grants`)")
+    return found
+
+
+def _trash_records(db) -> dict:
+    """entry name -> [(original path, its place in the trash, task id)]: the undo notes of removals that went to the
+    trash, from the stored results of action tasks (levels/cli.py, lane N18's rule)."""
+    from .levels import cli as cli_level
+    if not _acting_tasks_exist(db):
+        return {}
+    out: dict = {}
+    rows = db.execute("WITH t AS MATERIALIZED (SELECT id, result FROM web_tasks WHERE mode='act' AND result IS NOT NULL "
+                      "AND json_valid(result) AND json_type(result, '$.action.undo') = 'array') "
+                      "SELECT t.id, json_extract(u.value, '$.to'), json_extract(u.value, '$.from') FROM t, "
+                      "json_each(t.result, '$.action.undo') u WHERE u.type = 'object' AND "
+                      "json_extract(u.value, '$.undo') = 'move_path' AND substr(json_extract(u.value, '$.from'), 1, ?) "
+                      "= ?", (len(cli_level.TRASH) + 1, cli_level.TRASH + "/")).fetchall()
+    for task_id, to, frm in rows:
+        entry = frm.split("/")[1] if isinstance(frm, str) and frm.count("/") >= 2 else None
+        if entry:
+            out.setdefault(entry, []).append((to, frm, task_id))
+    return out
+
+
+def _days(n: int) -> str:
+    return f"{n} day{'s' if n != 1 else ''}"
+
+
+def _confirm(question: str) -> bool:
+    """The owner's yes at the terminal; Refused when there is no terminal to ask at."""
+    if not sys.stdin.isatty():
+        raise Refused("emptying the trash deletes for good: run it at a terminal to confirm, or add --yes")
+    print(question, end="", file=sys.stderr, flush=True)
+    return sys.stdin.readline().strip().lower() == "yes"
+
+
+def _cmd_trash(db, args, now):
+    from .levels import cli as cli_level
+    action = args.trash_action
+    try:
+        if action == "list":
+            out, lines = [], []
+            records = _trash_records(db)
+            for folder, ids in _trash_folders(db, args.place):
+                items = cli_level.trash_entries(folder, records)
+                out.append({"folder": folder, "grants": ids, "entries": items})
+                good = [i for i in items if i["problem"] is None]
+                lines.append(TRASH_HEAD.replace("FOLDER", folder).replace(
+                    "COUNT", f"{len(good)} entr{'y' if len(good) == 1 else 'ies'}") if items else
+                    TRASH_NONE.replace("FOLDER", folder))
+                for i in items:
+                    if i["problem"] is not None:
+                        lines.append(TRASH_ODD.replace("ENTRY", i["entry"])
+                                     .replace("PROBLEM", cli_level.TRASH_PROBLEMS[i["problem"]]))
+                        continue
+                    source = words(TRASH_BY_TASK).replace("TASK", i["task"]) if i["recorded"] else TRASH_BY_PATH
+                    lines.append(TRASH_LINE.replace("ENTRY", i["entry"]).replace("PATH", i["path"])
+                                 .replace("KIND", KIND_WORDS.get(i["kind"], "unknown"))
+                                 .replace("WHEN", status.when(i["at"])).replace("SOURCE", source))
+            return out, lines
+        if action == "restore":
+            records = _trash_records(db)
+            folders = [(f, ids) for f, ids in _trash_folders(db, args.place)
+                       if any(i["entry"] == args.entry for i in cli_level.trash_entries(f))]
+            if not folders:
+                raise Refused(f"there is no trash entry {args.entry} in the folders you allowed (see `nsf nervous "
+                              "trash list`)")
+            if len(folders) > 1:
+                raise Refused(f"{args.entry} is in the trash of {len(folders)} folders; name one with --place")
+            folder, ids = folders[0]
+            item = cli_level.trash_restore(folder, args.entry, records)
+            return ({"folder": folder, "grants": ids, "entry": item["entry"], "path": item["path"]},
+                    [TRASH_RESTORED.replace("PATH", item["path"]).replace("FOLDER", folder)
+                     .replace("ENTRY", item["entry"])])
+        # empty
+        if args.older_than < 0:
+            raise Refused("--older-than is a number of days, 0 or more")
+        folders = _trash_folders(db, args.place)
+        due = [(folder, ids, cli_level.trash_due(folder, args.older_than * DAY, now)) for folder, ids in folders]
+        count = sum(len(names) for _, _, names in due)
+        if count and not args.yes and not _confirm(TRASH_ASK.replace(
+                "COUNT", f"{count} entr{'y' if count == 1 else 'ies'}")):
+            return {"deleted": [], "confirmed": False}, [TRASH_KEPT]
+        out, lines = {"deleted": [], "confirmed": bool(count)}, []
+        for folder, ids, names in due:
+            gone = cli_level.trash_empty(folder, names) if names else []
+            out["deleted"].append({"folder": folder, "grants": ids, "entries": gone})
+            lines.append(TRASH_EMPTIED.replace("FOLDER", folder).replace(
+                "COUNT", f"{len(gone)} entr{'y' if len(gone) == 1 else 'ies'}")
+                .replace("DAYS", _days(args.older_than)).replace("ENTRIES", ", ".join(gone)) if gone else
+                TRASH_NOTHING_DUE.replace("FOLDER", folder).replace("DAYS", _days(args.older_than)))
+        return out, lines
+    except cli_level.Refused as refused:
+        raise Refused(str(refused)) from None
+    except OSError as error:
+        raise Refused(f"the trash could not be read or changed: {error.strerror or type(error).__name__}") from None
 
 
 def _later_modules() -> list:
@@ -556,6 +696,19 @@ def register(sub):
     q.add_argument("--trace", action="store_true", help="the task's events as JSON lines (digests and handles only)")
     q = command(nsub, "probe", "what each level can do on your machine right now, and why not", _cmd_probe)
     q.add_argument("level", nargs="?", default=None, choices=vocab.LEVELS, help="one level only")
+    t = nsub.add_parser("trash", help="what removals put in the trash of the folders you allowed: list, put back, "
+                                      "delete for good")
+    tsub = t.add_subparsers(dest="trash_action", required=True, metavar="ACTION")
+    q = command(tsub, "list", "every entry in the trash of the folders you allowed, with its original path",
+                _cmd_trash)
+    q.add_argument("place", nargs="?", default=None, metavar="PLACE", help="a grant id or the folder (default: all)")
+    q = command(tsub, "restore", "put one entry back where it was (never over something there now)", _cmd_trash)
+    q.add_argument("entry", metavar="ENTRY", help="the entry's name, as `trash list` shows it")
+    q.add_argument("--place", default=None, help="a grant id or the folder, when the name is in two trashes")
+    q = command(tsub, "empty", "delete for good the entries older than some days (asks you to confirm)", _cmd_trash)
+    q.add_argument("place", nargs="?", default=None, metavar="PLACE", help="a grant id or the folder (default: all)")
+    q.add_argument("--older-than", type=int, required=True, metavar="DAYS", help="only entries older than this")
+    q.add_argument("--yes", action="store_true", help="do not ask: delete them")
     for module in _later_modules():
         module.register(nsub, command)
 
