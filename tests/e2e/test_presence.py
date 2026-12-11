@@ -474,13 +474,20 @@ def test_the_eye_limit_is_given_on_the_page(idle_spark, new_page):
     centre) the pointer far up and to the right moves the eyes only a little, and far to the left the full way."""
     page = new_page(1280, 900)
     open_console(page, idle_spark)
+    # The idle figure as the server's state draws it. Until that state arrives the page draws its own placeholder, the
+    # same figure but dim and taking no pointer (its word "Present"); this Spark has done nothing, so the server's state
+    # is resting (aggregator.py), its eyes drawn low with room all round. A key press, someone at the page, shows it as
+    # present for a minute (interpreter.mjs LOCAL_ACTIVE_MS); "Present and ready" is that state, known.
+    page.keyboard.press("Shift")
+    expect(page.locator(".nsf-presence .pc-word")).to_have_text("Present and ready")
     expect(page.locator(".nsf-presence")).to_have_attribute("data-concept", "present")
     box = page.locator(".nsf-presence .pc-svg").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     page.mouse.move(cx + 600, max(1, cy - 600))
     page.wait_for_timeout(1200)
     m = page.evaluate("window.__nsfPresence.motion()")
-    assert m["eyeLimited"] is True and (m["eyes"][0] ** 2 + m["eyes"][1] ** 2) ** 0.5 < 0.8, m["eyes"]
+    # moved (the look was taken: a dim figure ignores it), and only a little
+    assert m["eyeLimited"] is True and m["eyes"][0] > 0 and (m["eyes"][0] ** 2 + m["eyes"][1] ** 2) ** 0.5 < 0.8, m["eyes"]
     page.mouse.move(2, cy)
     page.wait_for_timeout(1200)
     m = page.evaluate("window.__nsfPresence.motion()")
