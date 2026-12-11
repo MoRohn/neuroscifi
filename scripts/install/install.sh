@@ -21,9 +21,9 @@
 # so a download cut short runs nothing (not even main without your options).
 
 INSTALLER_VERSION=2026-12-11
-# 1 only in the copies the site hands out as downloads (scripts/site/build_site.py changes this one line): "Install
-# NeuroSF.sh" for Linux and "Install NeuroSF.command" for a Mac, opened with a double-click. Then the installer finds
-# itself a terminal window when it has none, and keeps the window open after an error. curl | sh and sh install.sh: 0.
+# 1 only in the copies the site hands out as downloads (scripts/site/build_site.py changes this one line):
+# "Install-NeuroSF.sh" for Linux and "Install-NeuroSF.command" for a Mac, opened with a double-click. Then the installer
+# finds itself a terminal window when it has none, and keeps the window open after an error. curl | sh, sh install.sh: 0.
 FROM_DOWNLOAD=0
 DEFAULT_REPO=https://github.com/MoRohn/neuroscifi.git
 PAGE_COMMAND="curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"
@@ -348,63 +348,73 @@ cleanup() {
 
 # ---- opened with a double-click (FROM_DOWNLOAD=1) --------------------------------------------------------------------
 
-# A double-click on Linux (GNOME Files' "Run as a Program", Dolphin's "Execute") starts the installer without a
-# terminal to show anything in: it opens a terminal window and runs itself again there. Only once: the copy in the window
-# has a terminal, and NSF_INSTALLER_RELAUNCHED names a file that copy deletes as it starts, which is how this one knows
-# the window opened. A Mac opens a .command file in Terminal itself; with no desktop (SSH, a service) nothing is opened
-# and the installer goes on as before (without a terminal it asks for --yes).
+# A double-click on Linux (GNOME Files' "Run as a Program", Dolphin's "Launch") can start the installer without a
+# terminal to show anything in: it then opens a terminal window and runs itself again there, once. Each try gets a mark,
+# a file the window's copy deletes as it starts: deleted, the window is open and this copy is done (exit 0; the
+# window's result is the window's). A try that does not delete it within 20 seconds is given up: this copy deletes the
+# mark itself, so a window that opens after that finds its mark gone and stops at once, and only then is the next
+# terminal program tried. Whoever deletes the mark first wins, so two installers never run. With no window at all it
+# says why and exits 2. Never on a Mac (Finder opens a .command file in Terminal itself), over SSH (ssh -X), for
+# --check --json, or without a desktop: then the installer goes on as before (without a terminal it asks for --yes).
 in_a_window() {
     [ "$FROM_DOWNLOAD" = 1 ] || return 0
     if [ -n "${NSF_INSTALLER_RELAUNCHED:-}" ]; then
-        case $NSF_INSTALLER_RELAUNCHED in */nsf-window.*) rm -f "$NSF_INSTALLER_RELAUNCHED" 2>/dev/null ;; esac
+        case $NSF_INSTALLER_RELAUNCHED in
+            */nsf-window.*)
+                if ! rm "$NSF_INSTALLER_RELAUNCHED" 2>/dev/null; then
+                    printf '%s\n' "This window opened too late: the installer went on without it. Nothing was changed here."
+                    exit 0
+                fi ;;
+        esac
+        unset NSF_INSTALLER_RELAUNCHED
+        IN_WINDOW=1
         return 0
     fi
     [ "$(uname -s 2>/dev/null)" = Linux ] || return 0
+    [ "$JSON" = 1 ] && return 0
+    [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ] || return 0
     has_tty && return 0
     [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 0
     IW_SELF=$0
     case $IW_SELF in /*) ;; *) IW_SELF=$(pwd)/$IW_SELF ;; esac
-    IW_MARK=$(mktemp "${TMPDIR:-/tmp}/nsf-window.XXXXXX" 2>/dev/null) || IW_MARK=
-    NSF_INSTALLER_RELAUNCHED=${IW_MARK:-none}
-    export NSF_INSTALLER_RELAUNCHED
     IW_TRIED=
-    # each terminal's own way to run a program with its arguments in a new window (the arguments stay separate words,
-    # so a path with a space in it arrives whole)
-    for IW_TERM in x-terminal-emulator gnome-terminal ptyxis kgx konsole xfce4-terminal xterm; do
+    # the named terminals before x-terminal-emulator: some programs behind that alternative split -e's words again
+    for IW_TERM in xdg-terminal-exec gnome-terminal ptyxis kgx konsole xfce4-terminal alacritty kitty foot wezterm \
+            ghostty xterm x-terminal-emulator; do
         have "$IW_TERM" || continue
-        case $IW_TERM in
-            gnome-terminal|ptyxis|kgx) IW_FLAG=-- ;;
-            xfce4-terminal) IW_FLAG=-x ;;
-            *) IW_FLAG=-e ;;
-        esac
         IW_TRIED="${IW_TRIED}${IW_TRIED:+, }$IW_TERM"
-        "$IW_TERM" "$IW_FLAG" /bin/sh "$IW_SELF" "$@" </dev/null >/dev/null 2>&1 &
+        IW_MARK=$(mktemp "${TMPDIR:-/tmp}/nsf-window.XXXXXX" 2>/dev/null) || IW_MARK=
+        NSF_INSTALLER_RELAUNCHED=${IW_MARK:-none}
+        export NSF_INSTALLER_RELAUNCHED
+        in_terminal "$IW_TERM" /bin/sh "$IW_SELF" "$@" </dev/null >/dev/null 2>&1 &
         IW_PID=$!
-        [ -n "$IW_MARK" ] || exit 0          # no way to know whether it opened: the first terminal found is trusted
-        # some terminals hand the window to a server and return at once, others stay until the window closes: either
-        # way the window's copy deletes the mark as it starts
-        IW_WAITED=0
+        [ -n "$IW_MARK" ] || exit 0          # no mark could be made: the first terminal found is trusted
+        # Some terminals hand the window to a server and return at once, others stay until the window closes. The
+        # launcher is reaped once: one that failed is passed over at once, one that returned 0 has its 20 seconds.
+        IW_ALIVE=1 IW_FAILED=0 IW_WAITED=0
         while [ -e "$IW_MARK" ] && [ "$IW_WAITED" -lt 20 ]; do
-            if ! kill -0 "$IW_PID" 2>/dev/null; then
-                wait "$IW_PID" || break      # it could not open a window: the next terminal
+            if [ "$IW_ALIVE" = 1 ] && ! kill -0 "$IW_PID" 2>/dev/null; then
+                IW_ALIVE=0
+                wait "$IW_PID" || { IW_FAILED=1; break; }
             fi
             sleep 1
             IW_WAITED=$((IW_WAITED + 1))
         done
-        [ -e "$IW_MARK" ] || exit 0
-        kill "$IW_PID" 2>/dev/null
+        rm "$IW_MARK" 2>/dev/null || exit 0  # the window's copy took its mark: it runs there
+        [ "$IW_ALIVE" = 1 ] && [ "$IW_FAILED" = 0 ] && kill "$IW_PID" 2>/dev/null
     done
-    rm -f "$IW_MARK" 2>/dev/null
+    unset NSF_INSTALLER_RELAUNCHED
     if [ -n "$IW_TRIED" ]; then IW_WHY="none of these terminal programs opened a window: $IW_TRIED"
     else IW_WHY="no terminal program was found to show it in"; fi
-    IW_SAY="NeuroSciFi could not start: $IW_WHY. Open a terminal and run: sh $(shown "$IW_SELF")"
+    IW_SAY="NeuroSciFi could not start: $IW_WHY. Nothing was changed. Open a terminal and run: sh $(shown "$IW_SELF")
+Or follow \"Prefer a terminal\" on https://morohn.github.io/neuroscifi/get/ (one command to paste)."
     if state_dir && { { [ ! -e "$LOG" ] && [ ! -L "$LOG" ]; } || { [ -f "$LOG" ] && mine "$LOG"; }; }; then
         (umask 077 && printf '\n==== %s  NeuroSciFi installer %s  (opened without a terminal)\nerror: %s\n' \
             "$(date '+%Y-%m-%d %H:%M:%S')" "$INSTALLER_VERSION" "$IW_SAY" >>"$LOG") 2>/dev/null
         IW_SAY="$IW_SAY
 Details: $(short "$LOG")"
     fi
-    if have zenity; then zenity --error --title="NeuroSciFi installer" --text="$IW_SAY" >/dev/null 2>&1
+    if have zenity; then zenity --error --no-markup --title="NeuroSciFi installer" --text="$IW_SAY" >/dev/null 2>&1
     elif have kdialog; then kdialog --title "NeuroSciFi installer" --error "$IW_SAY" >/dev/null 2>&1
     elif have notify-send; then notify-send "NeuroSciFi installer" "$IW_SAY" >/dev/null 2>&1
     fi
@@ -412,15 +422,33 @@ Details: $(short "$LOG")"
     exit 2
 }
 
-# When the installer stops with an error in a window it opened itself, the window would close before anyone could read
-# why: it waits for Return first (downloads only; not after Ctrl-C, and never while nsf start runs your Neuro agent).
+# shellcheck disable=SC2329  # called from in_a_window
+in_terminal() {    # in_terminal TERM PROGRAM ARGS...: TERM's own way to run PROGRAM with ARGS, each a word of its own
+    IT_TERM=$1
+    shift
+    case $IT_TERM in
+        xdg-terminal-exec) "$IT_TERM" "$@" ;;
+        gnome-terminal|ptyxis|kgx|kitty|foot) "$IT_TERM" -- "$@" ;;
+        wezterm) "$IT_TERM" start -- "$@" ;;
+        xfce4-terminal) "$IT_TERM" -x "$@" ;;
+        *) "$IT_TERM" -e "$@" ;;        # konsole, alacritty, ghostty, xterm, x-terminal-emulator
+    esac
+}
+
+# When the installer stops with an error, a window that closes at once would hide why: it waits for Return first.
+# Downloads only (FROM_DOWNLOAD=1), and only where a person is looking: the window it opened itself, or a terminal it
+# was opened in (a .command in Terminal, a file manager that runs it in a terminal) when the go-ahead is asked, not
+# --yes, and not over SSH (ssh -t, expect and tmux may have nobody there). Not after Ctrl-C, and never while nsf start
+# runs your Neuro agent.
 # shellcheck disable=SC2329  # the EXIT trap's
 at_exit() {
     AE_RC=$?
     cleanup
     if [ "$FROM_DOWNLOAD" = 1 ] && [ "$AE_RC" != 0 ] && [ "$AE_RC" != 130 ] && [ "$QUIET" != 1 ] && has_tty; then
-        printf '\n  Press Return to close this window. ' >/dev/tty 2>/dev/null
-        IFS= read -r _ </dev/tty 2>/dev/null || :
+        if [ "$IN_WINDOW" = 1 ] || { [ -t 0 ] && [ "$YES" != 1 ] && [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; }; then
+            printf '\n  Press Return to close this window. ' >/dev/tty 2>/dev/null
+            IFS= read -r _ </dev/tty 2>/dev/null || :
+        fi
     fi
     return 0
 }
@@ -1323,7 +1351,7 @@ main() {
         exit 2
     fi
     shift
-    QUIET=0 TMP='' PARTIAL=''
+    QUIET=0 TMP='' PARTIAL='' YES=0 IN_WINDOW=0
     trap at_exit EXIT
     # Nothing made here is writable by others, whatever the account's umask (Ubuntu gives a login shell 002).
     umask "$(printf '%03o' $(( 0$(umask) | 022 )))"
