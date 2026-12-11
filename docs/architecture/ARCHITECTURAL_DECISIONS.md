@@ -10842,3 +10842,65 @@ tasks now is the act (tool arguments, refused acts, the budget), not the plan.
 
 Code only (`predicates.py`, `intent.py`, `loop.py`, `inference/jsonschema.py`): the schema and prompt are generated
 on each call, so nothing is stored.
+
+# ADR-146 The vision model is part of the standard install, started on demand. R (amends ADR-131 decision 2)
+
+Status: accepted, 2026-12-11, on branch `vision-in-setup`; not merged. The owner's request of 2026-12-11: "Make sure
+for all common users that this vision model setup is packaged in and part of the NeuroScifi system/product and does
+not require these highly technical setup".
+
+## Context
+
+ADR-131 made the vision model (Holo-3.1-9B) an on-demand service that setup never fetched. Using it took four
+commands typed by hand (moving 18.8 GB of weights, making a key with `deploy/vision/run.sh key`, `nsf llm config
+--provider vision ...`, then `nsf services verify vision`), and the third failed outside the folder of the
+individual: every command other than `nsf setup`, `nsf start` and `nsf services` looked for `./neuroscifi.sqlite`
+when neither `--db` nor `$NSF_DB` named one ("No instance at neuroscifi.sqlite").
+
+## Decision
+
+1. **Setup installs it.** `nsf setup` has a `vision` step after voice, in the full install: weights in place are
+   checked once against the pinned sha256; weights in the folder of the hand install
+   (`~/.cache/neuroscifi/nervous/vision/holo-3.1-9b`) are moved into place (`stack.weights.adopt`: a rename on the
+   same disk, else each file copied, checked and the old copy removed); missing weights are downloaded only after the
+   owner's yes, through `services.fetch(..., images=False)`, the code of `nsf services fetch vision`. Its image is
+   the local model's and is never pulled for it alone.
+2. **One key, one row.** The key file is made by `deploy/vision/run.sh key` (0600, never printed); the vision provider
+   row is written with `inference.config.set_config`: `http://127.0.0.1:<vision.env's port>/v1`, `holo-3.1-9b`, that
+   key file. A setup note (`vision_setup`) tells setup's own row from one the owner wrote; a row the owner wrote is
+   never changed.
+3. **Never started by setup or `nsf start`** (ADR-131 decision 2 stands for starting). The setup record lists it
+   under `"on_demand"`; `nsf services` and `nsf start` name it ("stopped; it starts when a step needs it"), and
+   `nsf start` and `nsf services start` without its name never start it. `Gateway.look` starts it through
+   `resources.idle`, which stops it once idle.
+4. **A machine that cannot run it** (no Docker, no NVIDIA CDI GPU, a total memory that cannot hold its 24 GiB above
+   the critical floor, too little disk for its weights) gets "needs attention" with the reason and one fix; the other
+   steps go on. `--without vision` is remembered; `--with vision` and `--full` bring it back; `--core` leaves it as
+   it is ("already done" when its row is set, else skipped; no Docker call is made).
+5. **The default individual.** A command without `--db` uses `$NSF_DB`, else the individual the setup record names,
+   else `./neuroscifi.sqlite` (`store.default_db_path`). The record's place follows `XDG_CONFIG_HOME`, which the test
+   suites point at a folder of the test run (`tests/conftest.py`); `tests/test_default_individual.py` fails if a
+   test, or a process a test starts, would read the owner's record. The record is read through `setup_record.py`
+   (its path and its one reader), never through `setup_cli`, so the store does not bring setup's imports into every
+   command or into the closure the MCS freeze derives.
+
+## Alternatives rejected
+
+- **Starting it with the four services.** It would hold about 22.5 GiB for an occasional use (ADR-131).
+- **A second key format or a key written by Python.** Two writers of one secret drift; `run.sh key` is the one the
+  container reads.
+- **Pulling a vision image.** There is none of its own; one pull serves the local model, memory, voice and vision.
+- **Moving the old weights without a check.** A copy across disks is checked file by file before the old one goes.
+
+## Consequences
+
+A common user runs `nsf setup` and `nsf start`, and the vision model is there when a step needs it; the plan screen
+counts its 18.8 GB (about 94 GB for a fresh DGX Spark instead of 75). Not exercised: a real download of its weights,
+a real `run.sh key`, a real move of the owner's 18.8 GB, a start through `Gateway.look` on the real container (all
+tests use a fake docker and fake hosts).
+
+## Rollback
+
+Code only (`setup_cli.py`, `setup_record.py`, `stack/services.py`, `stack/weights.py`, `stack/cli.py`,
+`start_cli.py`, `instance/store.py`): `nsf setup --without vision` leaves it out on one machine; the vision row and the weights stay
+until the owner removes them.

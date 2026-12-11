@@ -53,17 +53,11 @@ arm `learning_off`), the same 20 tasks the stand-in passes 8 of.
 
 ## What you can do now
 
-Let your Neuro agent use the vision model with your own individual. Lane V1 checked these three commands under a
-scratch home and did not run them for you, because they write your own settings:
-
-    mkdir -p ~/.local/share/neuroscifi/models && mv ~/.cache/neuroscifi/nervous/vision/holo-3.1-9b ~/.local/share/neuroscifi/models/holo-3.1-9b
-    bash deploy/vision/run.sh key
-    nsf llm config --provider vision --url http://127.0.0.1:8826/v1 --model holo-3.1-9b --key-file ~/.config/neuroscifi/inference/vision_api_key
-
-The first puts the weights where `deploy/vision/vision.env` and `nsf services status vision` look; the second creates
-the vision server's key file (mode 0600) and prints its path, never the key; the third points your individual's
-vision row at it (add `--db PATH` if your individual is not the default). `nsf services verify vision` then checks
-the 13 files against their pinned sha256 (18.8 GB read once).
+Setup includes the vision model; if you installed it by hand, running `nsf setup` again adopts it. Setup moves
+the weights from the folder lane V1 put them in, checks them once against their pinned sha256, makes the vision
+server's key file and points your individual at it, and keeps a vision setting you made yourself. It does not start
+the vision model: a step that needs it starts it, and it stops once idle. *(Changed 2026-12-11: this section gave the
+three commands of lane V1, which setup now runs for you.)*
 
 ## What is in the tree
 
@@ -193,7 +187,7 @@ into main and push". So each standing question is answered with the lead's recom
 | - | Run the live development command? | Yes, after N20, bounded, in the background | V1's 20-task smoke (0 of 20, `no_plan`); after N24's plan contract four rounds (1 of 20 each, false verification 0); the longer live run: 24 and 21 of 172, false verification 0, no difference between the arms |
 | - | Measure kind choice's model path before it may offer actions? | Yes, before the model path opens | measured by V1 (0 of 60 research asks chosen as act, 5 of 60 action asks missed); not written into `kind_choice.ACT_MEASUREMENT`, so the model path stays closed |
 | - | Pair a real phone, and by which method? | The six-digit code method | chosen, not built |
-| - | The vision provider's row in the owner's live configuration | The commands are handed to the owner (it writes the owner's live data) | nothing written by a lane |
+| - | The vision provider's row in the owner's live configuration | The commands are handed to the owner (it writes the owner's live data) | nothing written by a lane; since 2026-12-11 `nsf setup` writes it when the owner runs it |
 | - | The trash: may anything but the owner delete from it for good? | Only the owner's command (`nsf nervous trash empty`) | built by N21 (ADR-144) |
 | - | Merge `nervous-system` into `main` and push | Yes, once validated | not done when this was written |
 

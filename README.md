@@ -99,7 +99,7 @@ Each row is one dimension of the same individual, checked against the code; the 
 | **Memory and knowledge** | On | One SQLite file holds beliefs, evidence, knowledge, skills and history. Claims are verified across independent sources; knowledge enters only when you accept it; memory by meaning finds a fact from a paraphrase; forgetting cascades and stays forgotten. |
 | **Discovery** | On | It researches on its own under a daily cap, choosing what to look into by expected information gain, through a self-hosted search engine and structured scholarly and software sources. [Web Cortex](docs/guide/WEB_CORTEX.md) |
 | **The nervous system** | When allowed | Thought reaching the world: it perceives a place you granted, plans, acts, observes and verifies, with a recovery ladder when a step fails, one check on every action and one command that stops them all. [Acting in places you allow](docs/guide/ACTING.md) |
-| **Perception and interaction** | When allowed | Folders and six closed command families in a sandbox, a headless browser of its own, MCP servers and HTTP services, Android apps; an optional local vision model for web and phone screens; speech in and out (on in the standard install); files read in a guarded process and results made in the form that fits. |
+| **Perception and interaction** | When allowed | Folders and six closed command families in a sandbox, a headless browser of its own, MCP servers and HTTP services, Android apps; a local vision model for web and phone screens (in the standard install, started only when a step needs it); speech in and out (on in the standard install); files read in a guarded process and results made in the form that fits. |
 | **Procedural intelligence** | When allowed | Several verified episodes of a task become a skill, tried in trials and promoted by you; a promoted skill runs without a model call. |
 | **The entity and its devices** | On | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push), and voice; signed research nodes that can hand work off. |
 | **Trust and observability** | On | An evidence guard on every answer, decision and action traces, provenance on what it keeps, a token ledger without prompt text, `nsf doctor`, loopback services and sandboxed units. [Privacy and trust](docs/guide/PRIVACY.md) |
@@ -117,7 +117,7 @@ nsf setup     # once; it says what it will download before it starts
 nsf start     # the console opens in your browser
 ```
 
-Then, in the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet. Every step, what the codes contain, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.
+Setup installs everything your Neuro agent uses on your machine, the vision model included; the vision model starts only when a step needs it. Then, in the console's menu (`Ctrl K`), choose **Add a phone** and scan two codes: the first lets the phone trust your machine, the second pairs it. Ask on the phone; follow the question on a tablet. Every step, what the codes contain, and exploring without a phone: **[Install and first run](docs/guide/INSTALL.md)**. To let it act, allow one place: `nsf nervous grant files ~/Documents/inbox --up-to persistent`.
 
 ## Supported environments
 

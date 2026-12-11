@@ -1,9 +1,10 @@
 """`nsf setup`: everything NeuroSciFi needs on this computer, set up once, in order; every step can run again.
 
 By default it also sets up and starts the four services NeuroSciFi uses beside it: the search engine, the local
-model, memory by meaning and voice. In a terminal it asks at most four things: where to keep your individual (only
-when nothing names it), whether to go ahead once it has shown what it will do, an optional Brave Search key, and
-(only while no place is allowed) an optional folder your Neuro agent may act in.
+model, memory by meaning and voice; and it installs and sets up the vision model, which it does not start (a step
+that needs it starts it, and it stops once idle). In a terminal it asks at most four things: where to keep your
+individual (only when nothing names it), whether to go ahead once it has shown what it will do, an optional Brave
+Search key, and (only while no place is allowed) an optional folder your Neuro agent may act in.
 
  1 individual  create it: --db, else the setup record's, else $NSF_DB, else
                ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite
@@ -15,32 +16,40 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
  7 memory      memory by meaning: start the memory models, then let memory find a fact asked in other words when
                both (or the embedding model alone) pass a real request. A memory setting made by hand is never changed
  8 voice       speech recognition and speech synthesis: start them
- 9 brave       store a Brave Search API key: asked in a terminal, or --brave-key-file / --brave-key-stdin (never on
+ 9 vision      the vision model, which finds a control on a screen by its look: its files put in place (checked once
+               when they are already in the models folder; moved there from ~/.cache/neuroscifi/nervous/vision, where
+               an earlier version put them; else downloaded, 18.8 GB, after your yes), its key file made
+               (deploy/vision/run.sh key) and its settings written (nsf llm config --provider vision). It uses the
+               local model's container image. It is not started: a step that needs it starts it, and it stops once
+               idle (nsf resources). A vision setting you made by hand is never changed
+10 brave       store a Brave Search API key: asked in a terminal, or --brave-key-file / --brave-key-stdin (never on
                argv, never printed); --brave-daily-cap sets daily_provider_queries
-10 push        create the Pocket push (VAPID) key, only with --push
-11 autonomy    turn on research on its own (nsf web autonomy), unless --no-autonomy. Kept off when you turned it off,
+11 push        create the Pocket push (VAPID) key, only with --push
+12 autonomy    turn on research on its own (nsf web autonomy), unless --no-autonomy. Kept off when you turned it off,
                and while web access is off
-12 files       let you hand files to your Neuro agent from the console, and record which results you keep
+13 files       let you hand files to your Neuro agent from the console, and record which results you keep
                (nsf config --console-artifact-upload on, --form-learning record; never "apply"), unless --without
                files. A setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload
                stays off. --without files is remembered in the individual too, so it holds without the setup record.
                Hand over only files you trust
-13 actions     only in a terminal, and only when the folder question was asked (no grant in force): the one
+14 actions     only in a terminal, and only when the folder question was asked (no grant in force): the one
                folder you typed is allowed for actions up to lasting changes (nsf nervous grant files FOLDER
                --up-to persistent, through the same grant writer); Enter skips and allows nothing. Never a default
                folder; your home folder, a folder holding it and system folders are refused with the reason
-14 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
+15 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
                nsf resources idle)
 
 Starting a service never restarts one that runs and answers. What comes from the internet (model weights from
 huggingface.co, container images) is fetched only after a yes: the question in a terminal, or --yes. Without it, or
 where a service cannot run (no Docker, no NVIDIA GPU, too little memory or disk), that part "needs attention", with
 the reason and the command that fixes it; the other steps go on. --core leaves the four services as they are: the
-model and memory are configured when they already answer, nothing is started. Files of the weights that setup did not
-download itself are checked against their pinned sha256 once (remembered under ~/.local/state/neuroscifi).
+model and memory are configured when they already answer, nothing is started; it leaves the vision model as it is
+too. Files of the weights that setup did not download itself are checked against their pinned sha256 once
+(remembered under ~/.local/state/neuroscifi).
 
 What you leave out is remembered: a later `nsf setup` keeps the core install, and every part left out with --without
-(search, model, memory, voice, autonomy, files) or --no-autonomy, until --with NAME brings one back or --full brings back everything.
+(search, model, memory, voice, vision, autonomy, files) or --no-autonomy, until --with NAME brings one back or --full
+brings back everything.
 
 Each step reports "done", "already done", "skipped" or "needs attention" (with --dry-run: "would do"). Exit code 0:
 everything included is done; 3: NeuroSciFi is set up and can be started, but a part needs attention; 2: an error.
@@ -63,6 +72,7 @@ import time
 
 from .agent_words import words
 from .instance.errors import InstanceError
+from .setup_record import setup_record_path
 
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
 DEFAULT_PORT = 8765
@@ -72,7 +82,7 @@ MEMORY_PROBE_SECONDS = 5.0     # one real request per memory model (its first on
 MEMORY_SETUP_KEY = "semantic_setup"     # meta: what this command wrote, so a later run can tell the owner's edits
 MEMORY_START = "bash deploy/memory/run.sh start"
 RENEW_DAYS = 30
-WITHOUT = ("search", "model", "memory", "voice", "autonomy", "files")
+WITHOUT = ("search", "model", "memory", "voice", "vision", "autonomy", "files")
 DOWNLOAD_RATE = 25e6           # bytes per second the plan screen's time assumes (about 200 Mbit/s)
 
 
@@ -118,8 +128,8 @@ def _cap(text):
 
 def register(sub):
     p = sub.add_parser("setup", help="guided one-time setup: the individual, web, Pocket HTTPS, the search engine, "
-                                     "the local model, memory by meaning, voice, research on its own and files in "
-                                     "the console",
+                                     "the local model, memory by meaning, voice, the vision model, research on its "
+                                     "own and files in the console",
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB, "
                                            "else ~/.local/share/neuroscifi/individual.sqlite); for real use, a path "
@@ -127,15 +137,16 @@ def register(sub):
     p.add_argument("--yes", action="store_true", help="accept every default without asking, downloads included")
     profile = p.add_mutually_exclusive_group()
     profile.add_argument("--core", action="store_true", help="set up NeuroSciFi without the search engine, the local "
-                                                             "model, memory by meaning and voice (nothing is started); "
-                                                             "later runs keep it so until --full or --with NAME")
+                                                             "model, memory by meaning, voice and the vision model "
+                                                             "(nothing is started or installed); later runs keep it so "
+                                                             "until --full or --with NAME")
     profile.add_argument("--full", action="store_true", help="set up everything, bringing back every part left out "
                                                              "before (what a first setup does)")
     p.add_argument("--without", action="append", choices=WITHOUT, metavar="NAME", default=[],
-                   help="leave one part out: search, model, memory, voice, autonomy or files (repeatable; later runs "
-                        "keep it out until --with NAME or --full)")
+                   help="leave one part out: search, model, memory, voice, vision, autonomy or files (repeatable; "
+                        "later runs keep it out until --with NAME or --full)")
     p.add_argument("--with", dest="with_", action="append", choices=WITHOUT, metavar="NAME", default=[],
-                   help="bring back one part left out before: search, model, memory, voice, autonomy or files "
+                   help="bring back one part left out before: search, model, memory, voice, vision, autonomy or files "
                         "(repeatable)")
     p.add_argument("--no-autonomy", action="store_true", help="do not turn on research on its own (= --without "
                                                               "autonomy)")
@@ -1002,6 +1013,260 @@ def _configured_step(report, a, db, name, ctx, configure):
                   **extra, **({"warnings": warnings} if warnings else {}))
 
 
+# ---- the vision model (deploy/vision): installed and set up here, started only when a step needs it --------------
+
+VISION = "vision"
+VISION_FOLDER = "holo-3.1-9b"
+VISION_SETUP_KEY = "vision_setup"       # meta: the vision model's settings as setup wrote them (the memory step's rule)
+OLD_VISION = (".cache", "neuroscifi", "nervous", "vision", VISION_FOLDER)  # where it was put before setup installed it
+VISION_LATER = "it is not started now: it starts when a step needs it, and stops once idle"
+
+
+def _vision_settings(host) -> dict:
+    """What deploy/vision/run.sh uses, read as it reads its settings (vision.env, then the owner's override of it):
+    {"base_url", "model", "key_file", "problem"}; "problem" says why one cannot be used, else None."""
+    from .stack import services
+    files = services._env_files(VISION, host)
+    found = {key: host.setting(files, key) for key in ("NSF_VISION_BIND", "NSF_VISION_PORT", "NSF_VISION_SERVED_NAME",
+                                                        "NSF_INFERENCE_DIR")}
+    problem = next((f"the setting {key} cannot be read for certain ({value['problem'] or 'it is not set'}); write it "
+                    f"plainly, as {key}=value" for key, value in found.items()
+                    if value["problem"] or not value["value"]), None)
+    bind, port = found["NSF_VISION_BIND"]["value"] or "", found["NSF_VISION_PORT"]["value"] or ""
+    folder = found["NSF_INFERENCE_DIR"]["value"] or ""
+    if problem is None and bind not in ("127.0.0.1", "::1"):
+        problem = f"the setting NSF_VISION_BIND={bind} is not this machine's own address (127.0.0.1)"
+    elif problem is None and not port.isdigit():
+        problem = f"the setting NSF_VISION_PORT={port} is not a port number"
+    elif problem is None and not folder.startswith("/"):
+        problem = f"the setting NSF_INFERENCE_DIR={folder} names no absolute folder"
+    where = f"[{bind}]" if ":" in bind else bind
+    return {"base_url": f"http://{where}:{port}/v1", "model": found["NSF_VISION_SERVED_NAME"]["value"] or "",
+            "key_file": str(Path(folder or "/") / "vision_api_key"), "problem": problem}
+
+
+def _vision_row(db) -> dict | None:
+    """The individual's vision model settings in the shape setup records them; None when it has none."""
+    from .inference import config as iconfig
+    if db is None or db.execute("SELECT 1 FROM meta WHERE key=?", (iconfig.meta_key(VISION),)).fetchone() is None:
+        return None
+    cfg = iconfig.get_config(db, VISION)
+    return {"base_url": cfg.base_url, "model": cfg.model, "key_file": cfg.key_file}
+
+
+def _vision_note(db) -> dict | None:
+    """What setup wrote for the vision model last time (a damaged note is no note)."""
+    row = db.execute("SELECT value FROM meta WHERE key=?", (VISION_SETUP_KEY,)).fetchone() if db is not None else None
+    try:
+        value = json.loads(row[0]) if row else None
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _private_file(path) -> bool:
+    import stat
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and not stat.S_IMODE(info.st_mode) & 0o077
+
+
+def _vision_look(a, ctx, db, *, first=False) -> dict:
+    """What the vision step finds and would do, read only (the plan screen, --dry-run, and the step before it acts):
+    {"status", "detail", "fix", "reason", "now", "todo" (the plan screen's words), "download" (bytes of weights),
+    "act": "fetch" | "move" | "configure" | None, "kept" (settings the owner made by hand), "target" (the settings
+    setup writes), "base" and "old" (the folders), "check" (bytes of files still to check once)}. `first`: before any
+    step has run (the plan screen and --dry-run), so the local model's step still brings the shared image."""
+    from .inference import config as iconfig
+    from .stack import services, weights
+    host = ctx["host"]
+    label = services.STACK[VISION].label
+    out = {"status": "would do", "fix": None, "reason": None, "download": 0, "act": None, "kept": False,
+           "target": None, "check": 0, "now": "", "todo": ""}
+
+    def attention(detail, now, todo, fix=None, reason=None):
+        out.update(status="needs attention", detail=detail, now=now, todo=todo, fix=fix, reason=reason, act=None)
+        return out
+    if _unreadable_row(db, iconfig.meta_key(VISION)):        # never written over (review 7 M3)
+        return attention(f"the saved settings of {label} cannot be read (they are damaged), so setup leaves them as "
+                         "they are (check: nsf llm status --provider vision)", "its settings cannot be read",
+                         "leaves it as it is (its settings cannot be read)",
+                         "set them again with nsf llm config --provider vision, then nsf setup")
+    settings = _vision_settings(host)
+    unsure = services._unsure(VISION, host) or settings["problem"]
+    if unsure:
+        return attention(f"{label} is not set up: {unsure}", "not installed (a setting cannot be read)",
+                         "leaves it as it is (a setting cannot be read)")
+    db_path = str(ctx["db_path"]) if ctx["db_path"].exists() else None
+    check = services.on_demand_preflight(VISION, host, db=db_path)
+    if not check["ok"]:
+        return attention(f"{label} cannot run here: {check['detail']}", f"cannot run here ({check['detail']})",
+                         "leaves it out for now; NeuroSciFi works without it", check["fix"], check["code"])
+    model_brings = "model" in ctx["included"]
+    if services._missing_images(VISION, host) and not (first and model_brings):
+        return attention(f"{label} uses the local model's container image, which is not on your machine yet"
+                         + (", and it comes with the local model" if model_brings else ""),
+                         "not installed (missing the image)", "leaves it as it is",
+                         _fix(services.SETUP_FIX, ctx) if model_brings else f"nsf services fetch {VISION} --yes",
+                         "no_image")
+    base = services.weights_dir(VISION_FOLDER, host)
+    old = host._home().joinpath(*OLD_VISION)
+    out.update(base=base, old=old)
+    lacking = weights.missing(VISION_FOLDER, base=base)
+    later = f"; {VISION_LATER}"
+
+    def free_disk(path):
+        try:
+            return host.disk(path)
+        except OSError:            # cannot be told: not checked here (a full disk stops the copy with the reason)
+            return None
+    if lacking and old.is_dir() and not weights.missing(VISION_FOLDER, base=old):
+        need = sum(item["size"] for item in lacking)
+        where = services._existing(base)
+        if not weights._same_disk(old, where):
+            free = free_disk(where)
+            if free is not None and free - need < services.DISK_MARGIN:
+                verdict = services._verdict(VISION, host, "low_disk", "", [])
+                return attention(f"{label} cannot be installed here: not enough free disk: its files need about "
+                                 f"{services._gb(need)} of disk; {services._gb(free)} is free",
+                                 "its files are in the folder they were first put in", "leaves it as it is",
+                                 verdict["fix"], "low_disk")
+        out.update(act="move", now="its files are in the folder they were first put in", check=need,
+                   detail=f"move the files of {label} into place, check them and set it up{later}",
+                   todo="will move its files into place, check them and set it up (it starts only when a step "
+                        "needs it)")
+        return out
+    if lacking:
+        size = weights.still_to_fetch(VISION_FOLDER, base=base)
+        free = free_disk(services._existing(base))
+        if free is not None and free - size < services.DISK_MARGIN:
+            verdict = services._verdict(VISION, host, "low_disk", "", [])
+            return attention(f"{label} cannot be installed here: not enough free disk: it needs about "
+                             f"{services._gb(size)} of disk; {services._gb(free)} is free",
+                             f"cannot run here (not enough free disk for {services._gb(size)})",
+                             "leaves it out for now; NeuroSciFi works without it", verdict["fix"], "low_disk")
+        if not first and not ctx["consent"]:
+            return attention(f"{label} is not installed: it needs a download of about {services._gb(size)} from the "
+                             "internet, which needs your yes", "not installed (missing the weights)",
+                             "leaves it out for now", _fix(services.SETUP_FIX, ctx), "no_consent")
+        out.update(act="fetch", download=size, now="not installed (missing the weights)",
+                   detail=f"download {_size(size)} from the internet (after your yes), then set up {label}{later}",
+                   todo=f"will download {_size(size)}, then set it up (it starts only when a step needs it)")
+        return out
+    target = {"base_url": settings["base_url"], "model": settings["model"], "key_file": settings["key_file"]}
+    row, note = _vision_row(db), _vision_note(db)
+    check = services.unverified(VISION, host)
+    out.update(target=target, check=check, now="installed")
+    once = " (its files are checked once)" if check and first else ""
+    if row is not None and row != note and row != target:     # the owner's own settings (nsf llm config): kept
+        out.update(status="already done", kept=True, todo="keeps the settings you made for it",
+                   detail=f"{label} is installed, with the settings you made for it (kept; see them: nsf llm status "
+                          f"--provider vision){once}{later}")
+    elif row == target and Path(settings["key_file"]).is_file():
+        out.update(status="already done", now="set up", todo="nothing to do (it starts when a step needs it)",
+                   detail=f"{label} is set up{once}{later}")
+    else:
+        out.update(act="configure", detail=f"set up {label}{once}{later}",
+                   todo="will set it up (it starts only when a step needs it)")
+    if once:                                   # a real run reads the files once more: it does something
+        out["status"] = "would do"
+    return out
+
+
+def _vision_key(host) -> str:
+    """The vision model's API key file: made 0600 by `deploy/vision/run.sh key` when it is missing (the one key
+    format; the script prints the file's path, never the key)."""
+    from .stack import services
+    done = host.run(["bash", host.repo / "deploy" / "vision" / "run.sh", "key"], services.COMMAND_TIMEOUT)
+    lines = (done.stdout or "").strip().splitlines()
+    path = lines[-1].strip() if done.returncode == 0 and lines else ""
+    if not path.startswith("/") or not _private_file(path):
+        raise OSError(f"its key could not be made ({services._tail(done) if done.returncode else 'no key file'})")
+    return path
+
+
+def _vision(report, a, db, ctx):
+    """vision: the vision model installed and set up for the individual, never started (resources.idle starts it
+    when a step needs it and stops it once idle). Its weights: checked once where they are already in place; moved
+    into place from the folder they were first put in; else downloaded after the owner's yes (`nsf services fetch`'s
+    code, the weights only: the image is the local model's). Its key file is made by deploy/vision/run.sh key. Its
+    settings (nsf llm config --provider vision) are written as setup's, and settings the owner made by hand are kept.
+    With --core it is left as it is; left out, it is skipped."""
+    from .inference import config as iconfig
+    from .stack import services, weights
+    label = services.STACK[VISION].label
+    if ctx["vision"] is None:
+        _step(report, VISION, "skipped", ctx["why"][VISION])
+        return
+    if ctx["vision"] == "core":                 # left as it is: set up only where it was already
+        if _vision_row(db) is not None and iconfig.get_config(db, VISION).configured:
+            _step(report, VISION, "already done", f"{label} is set up, and --core leaves it as it is; {VISION_LATER}")
+        else:
+            _step(report, VISION, "skipped", ctx["why"][VISION])
+        return
+    look = _vision_look(a, ctx, db, first=a.dry_run)
+    if look["status"] == "needs attention" or a.dry_run:
+        _service_step(report, VISION, {**look, "state": None}, ctx)
+        return
+    host, progress = ctx["host"], ctx["progress"]
+    progress.begin(VISION)
+    did, configured = [], False
+    try:
+        if look["act"] == "fetch":
+            got = services.fetch(VISION, host, progress=progress, images=False)
+            if got["status"] == "needs attention":
+                progress.end(got)
+                _service_step(report, VISION, {**got, "state": None, "fix": _fix(services.SETUP_FIX, ctx)}, ctx)
+                return
+            did.append(f"downloaded {_size(got.get('fetched_bytes') or 0)}")
+        elif look["act"] == "move":
+            weights.adopt(VISION_FOLDER, look["old"], base=look["base"],
+                          progress=lambda e: progress({**e, "text": f"moving the files of {label} into place: "
+                                                       f"{services._gb(e['done_bytes'])} of "
+                                                       f"{services._gb(e['total_bytes'])}"}))
+            did.append("its files moved into place")
+        checked = services.verify(VISION, host, progress=progress)
+        if checked["status"] == "needs attention":
+            progress.end(checked)
+            _service_step(report, VISION, {**checked, "state": None}, ctx)
+            return
+        if checked["status"] == "done" and look["act"] == "move":
+            did[-1] += " and checked"
+        elif checked["status"] == "done":
+            did.append("its files checked")
+        if look["act"] in ("fetch", "move"):
+            look = _vision_look(a, ctx, db)       # the files are in place now: what is left is its settings
+            if look["status"] == "needs attention":
+                progress.end(look)
+                _service_step(report, VISION, {**look, "state": None}, ctx)
+                return
+        if look["act"] == "configure":
+            target = {**look["target"], "key_file": _vision_key(host)}
+            iconfig.set_config(db, target, time.time(), provider=VISION)
+            from .instance import store
+            with store.write(db):
+                db.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET "
+                           "value=excluded.value", (VISION_SETUP_KEY, json.dumps(_vision_row(db), sort_keys=True)))
+            configured = True
+    except (OSError, ValueError, weights.WeightsError) as error:
+        result = {"status": "needs attention", "state": None, "fix": "nsf setup",
+                  "detail": f"{label} could not be set up: {type(error).__name__}: {error}"}
+        progress.end(result)
+        _service_step(report, VISION, result, ctx)
+        return
+    done = " (" + ", ".join(did) + ")" if did else ""
+    if look["kept"]:
+        detail = (f"{label} is installed, with the settings you made for it (kept; see them: nsf llm status "
+                  f"--provider vision){done}; {VISION_LATER}")
+    else:
+        detail = f"{label} is set up{done}; {VISION_LATER}"
+    result = {"status": "done" if did or configured else "already done", "detail": detail}
+    progress.end(result)
+    _service_step(report, VISION, {**result, "state": None}, ctx)
+
+
 # ---- research on its own and idle unloading -------------------------------------------------------------------
 
 def _autonomy_what(db) -> str:
@@ -1337,7 +1602,14 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
         looks.append(look)
         lines += [f"  {_cap_first(stack.STACK[name].label)}: {stack.STACK[name].gives}.",
                   f"      Now: {look['now']}. Setup: {look['todo']}."]
-    left = [stack.STACK[name].label for name in stack.NAMES if name not in ctx["included"]]
+    vision = {"download": 0, "check": 0}
+    if ctx["vision"] == "full":                  # set up, never started (_vision)
+        vision = _read_only(ctx["db_path"], lambda conn: _vision_look(a, ctx, conn, first=True), None) or \
+            _vision_look(a, ctx, None, first=True)
+        lines += [f"  {_cap_first(stack.STACK[VISION].label)}: {stack.STACK[VISION].gives}.",
+                  f"      Now: {vision['now']}. Setup: {vision['todo']}."]
+    left = [stack.STACK[name].label for name in (*stack.NAMES, VISION)
+            if name not in ctx["included"] and not (name == VISION and ctx["vision"] == "full")]
     if left:
         lines.append(f"  Left out ({'the core install' if a.core else 'as you chose'}): {', '.join(left)}"
                      " (nsf setup --with NAME brings one back, --full all).")
@@ -1365,7 +1637,7 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     images = {}
     for look in looks:
         images.update(look["images"])
-    download = sum(look["weights"] for look in looks) + sum(images.values())     # one image is downloaded once
+    download = sum(look["weights"] for look in looks) + sum(images.values()) + vision["download"]   # an image once
     memory = sum(look["memory"] for look in looks)
     lines.append("")
     lines.append(f"  To download: {_size(download)} from the internet." if download else "  Nothing to download.")
@@ -1384,7 +1656,7 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     starts = any(look["status"] == "would do" for look in looks)
     # the one-time sha256 check of the weights already here (_bring_up), where it is due; no duration is guessed
     checks = any(look["state"] not in (None, "cannot_run") and stack.unverified(look["service"], ctx["host"])
-                 for look in looks)
+                 for look in looks) or bool(vision["check"])
     also = "; it also checks the model files already here, once" if checks else ""
     if download:
         minutes = download / DOWNLOAD_RATE / 60 + 5
@@ -1434,30 +1706,6 @@ def _q(path) -> str:
     return shlex.quote(str(path))
 
 
-def setup_record_path() -> Path:
-    """Where `nsf setup` records its choices for `nsf start` and `nsf add-phone`."""
-    config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return config_home / "neuroscifi" / "setup.json"
-
-
-class RecordRefused(Exception):
-    """A setup record that is not used: not a file of this account, or one others may write to."""
-
-
-def read_setup_record(path):
-    """The setup record's JSON, read only from a regular file of this account that others cannot write: `nsf start`
-    runs the commands in it, and `nsf setup` and `nsf services` take the profile, the parts left out and the
-    individual's database from it. RecordRefused says why one is not used; reading raises as os.open and json do
-    (FileNotFoundError for none)."""
-    import stat
-    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-    with os.fdopen(fd, "r", encoding="utf-8") as fh:
-        info = os.fstat(fh.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o022:
-            raise RecordRefused(f"{path} must belong to this user and be writable only by it (chmod 600)")
-        return json.loads(fh.read())
-
-
 def _next(report, a, paths, cert_names, fingerprint):
     ips = [n for n in cert_names if _is_ip(n) and n not in ("127.0.0.1", "::1")]
     bind = a.bind or next((n for n in ips if ":" not in n), ips[0] if ips else "127.0.0.1")
@@ -1490,7 +1738,7 @@ def _next(report, a, paths, cert_names, fingerprint):
                                   "address phones use with --ip ADDR")
     record = {"version": 2, "db": db, "pocket_db": str(paths["pocket_db"]),
               "console_url_file": str(paths["console_url"]), "services": services, "profile": report["profile"],
-              "stack": list(report["stack"]), "without": list(report["without"])}
+              "stack": list(report["stack"]), "on_demand": list(report["on_demand"]), "without": list(report["without"])}
     report["record"] = str(setup_record_path())
     if not a.dry_run:
         _write_record(setup_record_path(), record)
@@ -1552,8 +1800,8 @@ def _context(a) -> dict:
         core, kept = True, recorded    # configured when they answer); no service is started
     else:
         core, kept = chosen and found["profile"] == "core", recorded
-        if core and back & set(stack.NAMES):     # one service added to a core install: the others stay left out
-            core, kept = False, sorted(set(kept) | (set(stack.NAMES) - back))
+        if core and back & {*stack.NAMES, VISION}:   # one service added to a core install: the others stay left out
+            core, kept = False, sorted(set(kept) | ({*stack.NAMES, VISION} - back))
     kept = [name for name in kept if name not in back]
     flags = {"model": "--no-model" if a.no_model else None, "memory": "--no-memory" if a.no_memory else None,
              "autonomy": "--no-autonomy" if a.no_autonomy else None}
@@ -1574,17 +1822,19 @@ def _context(a) -> dict:
     a.skip_why = dict(why)
     # recorded: later runs keep them out (a core install still records the model and memory left out before)
     without = [name for name in WITHOUT if name in why or (core and name in kept)]
-    left_out = [name for name in stack.NAMES if name in why]
+    left_out = [name for name in (*stack.NAMES, VISION) if name in why]
+    # the vision model: set up with the full install ("full"), left as it is by the core install ("core"), or left out
+    vision = None if VISION in why else "core" if core else "full"
     if core:                       # the model and memory are still configured when they answer
         said = "--core: not part of the core install" if flag_core else "not part of the core install you chose"
         why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})"
-                    for name in ("search", "voice") if name not in why})
+                    for name in ("search", "voice", VISION) if name not in why})
     included = [] if core else [name for name in stack.NAMES if name not in why]
-    host = stack_host() if included else None
+    host = stack_host() if included or vision == "full" else None
     if host is not None:
         host.has_record = True     # this run writes the record: a missing download's fix is `nsf setup --yes`
     return {"included": included, "wanted": [name for name in ("autonomy", "files") if name not in why], "why": why,
-            "without": without, "left_out": [] if core else left_out, "consent": bool(a.yes),
+            "without": without, "left_out": [] if core else left_out, "consent": bool(a.yes), "vision": vision,
             "host": host, "brave": None, "place": None, "record_problem": found.get("problem")}
 
 
@@ -1665,6 +1915,8 @@ def _run(a, report, ctx):
             _configured_step(report, a, db, "memory", ctx, _memory)
             current = "voice"
             _stack_step(report, a, "voice", ctx)
+            current = VISION
+            _vision(report, a, db, ctx)
             current = "brave"
             _brave(report, a, db, ctx["brave"])
             current = "push"
@@ -1741,10 +1993,11 @@ HOST_WIDE = {"no_docker": "Install Docker, then run: nsf setup",
 
 def _host_wide(report, attention) -> dict | None:
     """When one reason of this computer (no Docker, Docker closed to this account, or not running) stops every
-    included stack service, one fix for all of them: {"steps", "labels", "detail", "fix"}; None otherwise (a reason
-    of one service, such as no GPU, memory or disk, keeps its own `nsf setup --without NAME`)."""
+    included stack service (and the vision model, when it is set up here), one fix for all of them: {"steps",
+    "labels", "detail", "fix"}; None otherwise (a reason of one service, such as no GPU, memory or disk, keeps its own
+    `nsf setup --without NAME`)."""
     from . import stack
-    included = list(report.get("stack") or ())
+    included = list(report.get("stack") or ()) + list(report.get("on_demand") or ())
     steps = {step["step"]: step for step in attention if step["step"] in included}
     reasons = {step.get("reason") for step in steps.values()}
     if len(included) < 2 or set(steps) != set(included) or len(reasons) != 1 or not reasons <= set(HOST_WIDE):
@@ -1768,7 +2021,8 @@ def _main(a):
         print(f"nsf setup: {exc}", file=sys.stderr)
         return 2
     report = {"ok": True, "dry_run": bool(a.dry_run), "steps": [], "profile": "core" if a.core else "full",
-              "stack": ctx["included"], "without": ctx["without"]}
+              "stack": ctx["included"], "on_demand": [VISION] if ctx["vision"] == "full" else [],
+              "without": ctx["without"]}
     if ctx["record_problem"]:
         report["record_problem"] = ctx["record_problem"]
         print(f"nsf setup: {ctx['record_problem']}; what it chose is not kept", file=sys.stderr)
