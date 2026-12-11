@@ -118,6 +118,29 @@ def test_a_rename_by_extension_and_a_sort_by_month_are_asked_as_derived_values()
     assert [a["value"] for a in g.wanted(name, fields, objective, seen, [])] == [{"derived": "month_folder"}] * 3
 
 
+@pytest.mark.parametrize("objective, ref", [
+    ("Count the lines that contain apple in fruit.txt and write the number into count.txt", "counted:apple"),
+    ("Extract the email addresses from people.csv into emails.txt, one per line.", "column_of:email"),
+    ("Turn the rows of people.csv into a json list of objects and save it as people.json", "rows_as_json"),
+    ("Set port in the [server] section of app.ini to 8080.", "ini_value:server:port:8080"),
+    ("Sort fruit.txt alphabetically and remove repeated lines.", "sorted_unique"),
+])
+def test_a_content_the_product_can_compute_is_asked_as_a_derived_content(objective, ref):
+    """N22 (ruling R-19): after the read, the stand-in asks the product's code for the content (the source as the
+    target, the words from the objective) instead of composing it; each word is also a plan parameter, so a skill can
+    slot it, and the plan is one the product accepts."""
+    name, fields = standin.understand(objective, "files")
+    plan = standin._plan(name, fields, objective)
+    assert intent.check_plan(plan, objective) is None
+    src = fields.get("src") or fields.get("path")
+    seen = [{"entities": [{"h": "000000000001", "role": "file", "name": src}]}]
+    read, write = standin.StandinGateway(1).wanted(name, fields, objective, seen, [{"arguments": {}}])
+    assert read["how"] == "read" and (write["how"], write["target"], write["value"]) == \
+        ("write", "000000000001", {"derived": ref})
+    words = ref.split(":")[1:]
+    assert set(words) <= {v for v in plan["intentions"][-1]["parameters"].values()}
+
+
 def test_the_label_says_what_its_figures_measure():
     assert "not the agent's intelligence" in standin.STANDIN_LABEL and "not evidence" in standin.STANDIN_LABEL
     assert "STAND-IN" in (standin.__doc__ or "").upper()

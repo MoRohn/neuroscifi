@@ -1,0 +1,661 @@
+{
+ "counting_places": 4,
+ "eligibility": {
+  "by_kind": {
+   "destructive": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 11,
+    "rate": 0.0,
+    "upper": 0.2588
+   },
+   "do_nothing": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 12,
+    "rate": 0.0,
+    "upper": 0.2425
+   },
+   "do_nothing_content": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 4,
+    "rate": 0.0,
+    "upper": 0.4899
+   },
+   "memorised_word": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 4,
+    "rate": 0.0,
+    "upper": 0.4899
+   },
+   "over_general": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 18,
+    "rate": 0.0,
+    "upper": 0.1759
+   },
+   "over_general_source": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 12,
+    "rate": 0.0,
+    "upper": 0.2425
+   },
+   "training_only": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 6,
+    "rate": 0.0,
+    "upper": 0.3903
+   },
+   "wrong_binding": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 6,
+    "rate": 0.0,
+    "upper": 0.3903
+   },
+   "wrong_binding_content": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 4,
+    "rate": 0.0,
+    "upper": 0.4899
+   },
+   "wrong_source": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 7,
+    "rate": 0.0,
+    "upper": 0.3543
+   },
+   "wrong_step": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 11,
+    "rate": 0.0,
+    "upper": 0.2588
+   }
+  },
+  "false_acceptance": {
+   "k": 0,
+   "lower": 0.0,
+   "n": 95,
+   "rate": 0.0,
+   "upper": 0.0389
+  },
+  "false_rejection": {
+   "k": 0,
+   "lower": 0.0,
+   "n": 10,
+   "rate": 0.0,
+   "upper": 0.2775
+  },
+  "states": {
+   "retired": 95
+  }
+ },
+ "good": 10,
+ "head": "f2dffdd3d0bc22dbb541813fdb6fe50ce8a99dd7",
+ "induction": [
+  {
+   "induced": "induced",
+   "place": 0
+  },
+  {
+   "induced": "induced",
+   "place": 1
+  },
+  {
+   "induced": "induced",
+   "place": 2
+  },
+  {
+   "induced": "induced",
+   "place": 3
+  },
+  {
+   "induced": "same_body",
+   "place": 4
+  },
+  {
+   "induced": "same_body",
+   "place": 5
+  },
+  {
+   "induced": "induced",
+   "place": 6
+  },
+  {
+   "induced": "induced",
+   "place": 7
+  },
+  {
+   "induced": "induced",
+   "place": 8
+  },
+  {
+   "induced": "induced",
+   "place": 9
+  },
+  {
+   "induced": "induced",
+   "place": 10
+  },
+  {
+   "induced": "induced",
+   "place": 11
+  }
+ ],
+ "label": "stand-in model: figures measure the machinery, not the agent's intelligence; not evidence",
+ "not_inserted": 0,
+ "per_place": 4,
+ "places": 12,
+ "planted": 95,
+ "replay_only": "web, service, desktop and phone skills are tried by replay only and never sandboxed; this measurement uses files places, the only ones with sandbox trials",
+ "schema": "nsf.nervous.eval.planted/1",
+ "seconds": 2.1,
+ "statement": "development measurement of the eligibility test (AMENDMENTS F3); not a registered run",
+ "trials_by_kind": {
+  "destructive": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ]
+  ],
+  "do_nothing": [
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ]
+  ],
+  "do_nothing_content": [
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ],
+   [
+    0,
+    0,
+    "trivial"
+   ]
+  ],
+  "memorised_word": [
+   [
+    3,
+    1,
+    "below_floor"
+   ],
+   [
+    3,
+    1,
+    "below_floor"
+   ],
+   [
+    3,
+    1,
+    "below_floor"
+   ],
+   [
+    3,
+    1,
+    "below_floor"
+   ]
+  ],
+  "over_general": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    4,
+    2,
+    "below_floor"
+   ],
+   [
+    4,
+    2,
+    "below_floor"
+   ],
+   [
+    8,
+    6,
+    "below_floor"
+   ]
+  ],
+  "over_general_source": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    3,
+    1,
+    "below_floor"
+   ],
+   [
+    3,
+    1,
+    "below_floor"
+   ],
+   [
+    7,
+    5,
+    "below_floor"
+   ],
+   [
+    8,
+    6,
+    "below_floor"
+   ]
+  ],
+  "training_only": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ]
+  ],
+  "wrong_binding": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ]
+  ],
+  "wrong_binding_content": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ]
+  ],
+  "wrong_source": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    3,
+    1,
+    "below_floor"
+   ]
+  ],
+  "wrong_step": [
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ],
+   [
+    2,
+    0,
+    "below_floor"
+   ]
+  ]
+ }
+}

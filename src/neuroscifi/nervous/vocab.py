@@ -326,6 +326,14 @@ NOT_CHECKED = ("not_said", "not_read", "unreadable", "too_large", "no_baseline",
 # Ruling R-18: the reading call a service read-back makes is an `api` call under the verb `verify`, held to `observe`
 # by A2 (VERB_RISK_CEILING): only a tool the owner's grant declares at `observe` can be called this way.
 VERB_HOWS = {**VERB_HOWS, "verify": VERB_HOWS["verify"] + ("call",)}
+# --- N22 ---
+# Ruling R-19: derived CONTENT (nervous/derived.py `produce`): what a file write holds, computed by code from ONE source
+# file of the same granted folder (read through an authority-decided read) by one transform of this closed set, each
+# mirroring the relation of the same name (RELATIONS) that checks it; the act's value is `{"derived": "<transform>"}`
+# or `{"derived": "<transform>:<word>[:<word>...]"}`, every word copied from the objective. DERIVED_CONTENT_ARGS names,
+# for the transforms that take words, the arguments of the mirrored relation the words fill, in order.
+DERIVED_CONTENT = ("sorted_unique", "column_of", "rows_as_json", "counted", "ini_value")
+DERIVED_CONTENT_ARGS = {"column_of": ("column",), "counted": ("word",), "ini_value": ("section", "key", "value")}
 # --- S2b ---
 # Ruling R-14 (routing, nervous/loop.py `route`): words after which the rest of a sentence is data, not the owner's
 # naming of a place or a device ("the subject says report final"); text in quotation marks is data as well

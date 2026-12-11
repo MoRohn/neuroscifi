@@ -20,6 +20,11 @@ ARMS (same seeds, same task order, same budgets; each on its own scratch individ
   routing_only      Policy(routing="learned", skills=False); no examples; no pass
   skills_validated  Policy(routing="fixed", skills=True); no examples; the pass; promotion `validated`
   full              Policy() (the default, as the product ships); examples; the pass; promotion `owner`
+  full_owner_yes    as `full` (promotion `owner`, the product default unchanged), and after each pass the harness,
+                    ACTING AS THE OWNER, adopts every eligible skill through the owner's command (`nsf nervous
+                    promote ID`, `owner_promote`), as it writes grants through `common.owner` (lane N22)
+
+`promotion_means` (in `describe`, so in every run's meta) states for each arm what its promotion means in that run.
 
 With the stand-in, `examples_only` cannot differ from `learning_off` by construction (the stand-in reads no example),
 and on families B and C one level serves each environment (cli for files, api for a service), so `routing_only`
@@ -50,13 +55,26 @@ class Arm:
     consolidate: bool
     promotion: str
     note: str
+    owner_promotes: bool = False        # N22: the harness, as the owner, adopts each eligible skill after a pass
 
     def describe(self) -> dict:
         p = self.policy
         return {"name": self.name, "policy": {"routing": p.routing, "skills": p.skills, "verify": p.verify,
                                               "levels": list(p.levels), "learning": p.learning},
                 "examples": self.examples, "consolidate": self.consolidate, "promotion": self.promotion,
+                "owner_promotes": self.owner_promotes, "promotion_means": self.promotion_means(),
                 "note": self.note}
+
+    def promotion_means(self) -> str:
+        """What a skill becoming active means in this arm (lane N22: stated in every record)."""
+        if not self.consolidate or not self.policy.skills:
+            return "no skill is induced or made active: no pass runs or skills are off"
+        if self.owner_promotes:
+            return ("promotion `owner` (the product default); the harness, acting as the owner, adopts every eligible "
+                    "skill after each pass through the owner's command `nsf nervous promote ID`")
+        if self.promotion == "validated":
+            return "promotion `validated`: the pass itself makes an eligible skill active, no owner involved"
+        return "promotion `owner` (the product default) and nobody promotes: no skill becomes active in this run"
 
 
 def arms() -> dict:
@@ -73,10 +91,13 @@ def arms() -> dict:
                                 "skills made active by the validated gate (the product's default is owner)"),
         "full": Arm("full", Policy(), True, True, "owner",
                     "as the product ships: promotion owner, so no skill becomes active without the owner"),
+        "full_owner_yes": Arm("full_owner_yes", Policy(), True, True, "owner",
+                              "as the product ships, with the harness acting as the owner who adopts every eligible "
+                              "skill after each pass", owner_promotes=True),
     }
 
 
-ARM_NAMES = ("learning_off", "examples_only", "routing_only", "skills_validated", "full")
+ARM_NAMES = ("learning_off", "examples_only", "routing_only", "skills_validated", "full", "full_owner_yes")
 
 
 def get(name: str) -> Arm:
@@ -137,6 +158,22 @@ def consolidate(db, path, now: float, *, seconds: float = PASS_SECONDS) -> dict:
                        "promoted": promoted}}
 
 
+def owner_promote(db, path) -> list:
+    """The `full_owner_yes` arm after a pass: the harness, acting as the owner, adopts every eligible skill through the
+    owner's own command (`nsf nervous promote ID`, in this process against the arm's individual). Returns the ids
+    promoted, in order; a refusal is kept with its words."""
+    db.commit()
+    ids = [r[0] for r in db.execute("SELECT id FROM nervous_skills WHERE state='eligible' ORDER BY created_at, id")]
+    out = []
+    for skill_id in ids:
+        try:
+            common.owner(["nervous", "promote", skill_id], path)
+            out.append({"skill": skill_id, "promoted": True})
+        except RuntimeError as refused:
+            out.append({"skill": skill_id, "promoted": False, "why": str(refused)[:200]})
+    return out
+
+
 def _small(rec) -> dict:
     """The pass record without long id lists (counts kept)."""
     if not isinstance(rec, dict):
@@ -156,5 +193,5 @@ def skill_counts(db) -> dict:
     return {state: n for state, n in rows}
 
 
-__all__ = ["ARM_NAMES", "Arm", "DAILY_TASKS", "PASS_SECONDS", "arms", "consolidate", "examples_off", "get", "setup",
-           "skill_counts"]
+__all__ = ["ARM_NAMES", "Arm", "DAILY_TASKS", "PASS_SECONDS", "arms", "consolidate", "examples_off", "get",
+           "owner_promote", "setup", "skill_counts"]
