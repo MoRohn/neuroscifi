@@ -1042,6 +1042,19 @@ def forgotten_conversation(hub):
     return s, new, cursor, said_secret, turn
 
 
+
+def words(value):
+    """Every string in a served value, joined: where a transcript could leak. Numbers are left out: a time such as
+    1797030020.6441708 holds the digits 4417 (CI run 48891430194) without saying anything."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return " ".join(words(k) + " " + words(v) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return " ".join(words(v) for v in value)
+    return ""
+
+
 @pytest.mark.parametrize("cursor", ["the old cursor", "the server's seq"])
 def test_a_forgotten_conversation_is_not_served_from_the_hubs_memory(hub, instance, cursor):
     """M1 (rv7 conv_forget_buffer2): after "forget this conversation" the fresh session's events from 0 hold nothing
@@ -1051,7 +1064,7 @@ def test_a_forgotten_conversation_is_not_served_from_the_hubs_memory(hub, instan
     served."""
     s, new, before, _, turn = forgotten_conversation(hub)
     fresh = hub.events(new, OWNER, 0, wait=0)
-    assert "4417" not in json.dumps(fresh) and all(e["seq"] > before for e in fresh["events"])
+    assert "4417" not in words(fresh) and all(e["seq"] > before for e in fresh["events"])
     for since in (0, before, before + 100):
         moved = hub.events(s, OWNER, since, wait=0)
         assert [e["type"] for e in moved["events"]] == ["forgotten"] and moved["events"][0]["new_session"] == new
@@ -1072,7 +1085,7 @@ def test_a_forgotten_conversation_is_not_served_from_the_hubs_memory(hub, instan
     assert session == new and asked <= 6 and "4417" not in "".join(seen), (asked, session)
     assert hub.resume(hub.sessions[new]) is None
     reply_to(hub, new, "go on")
-    assert "4417" not in json.dumps(hub.events(new, OWNER, 0, wait=0))
+    assert "4417" not in words(hub.events(new, OWNER, 0, wait=0))
     if turn is not None:
         with pytest.raises(NotFound):
             hub.speech(new, OWNER, turn, 0)
@@ -1121,7 +1134,7 @@ def test_a_poll_waiting_on_the_conversation_when_it_is_forgotten_is_moved_only(h
     waiting.join(20)
     served = [e for r in answers for e in r["events"]]
     assert served[-1]["type"] == "forgotten" and served[-1]["new_session"] == hub.aliases[s], served
-    assert "4417" not in json.dumps(served) and "transcript was deleted" not in json.dumps(served)
+    assert "4417" not in words(served) and "transcript was deleted" not in json.dumps(served)
 
 
 def forget_conversation(hub, sid):
