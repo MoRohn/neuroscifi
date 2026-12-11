@@ -164,8 +164,7 @@ answer, and no wake request while looking. shellcheck (`-s sh`, koalaman/shellch
 
 ## Not tested
 
-- **A Mac**: no Mac here. The script's macOS path is only the detection and the "not yet" message (exit 4), tested
-  with a fake `uname` and `sysctl`; it has not run on macOS's own `/bin/sh` (bash 3.2).
+- **A real Mac Studio**: never. The Mac beta was run on GitHub's Apple-silicon runner only (below, [The Mac beta](#mac-beta)).
 - **The standard install's downloads** (about 94 GB of weights and images with the vision model; the installer
   asks for about 110 GB free where they land): not re-run. On this host the installer's
   `--check` recommends the standard install (output below); the standard path hands everything after the app folder
@@ -201,3 +200,56 @@ login shell (`su - pat`, so Ubuntu's umask 002 applies), against GitHub and the 
 |---|---|---|---|---|
 | main 3836d60a | 2 | 13 | 2 | `nsf setup` refused `~/.config/neuroscifi`: `mkdir(parents=True)` had made it 0775 under umask 002. The containers above used `docker exec` with umask 022 and did not show it |
 | main 3a677fd3 (fix: setup and the installer tighten the umask; a folder of ours left group-writable is tightened) | 0 | 14 | 0 | the core install from the live site, ready for its first question |
+
+<a id="mac-beta"></a>
+## The Mac beta on GitHub's Apple-silicon runner (2026-12-11, branch `mac-beta`)
+
+**Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee.** The runner is a virtual
+Mac (`VirtualMac2,1`, "Apple M1 (Virtual)", 7 GB of memory, macOS 26.7.2, `/bin/sh` = GNU bash 3.2.57), not a Mac
+Studio: the installer named it "a Mac with Apple silicon" and printed the line that it is untested beyond the Mac
+Studio. What the workflow `.github/workflows/mac-install.yml` does, as a person would from a NeuroSciFi folder:
+
+1. Ollama from Homebrew with `qwen2.5:0.5b`, started before the install: the "model server you already run" (CI
+   installs it; the product never does).
+2. `sh scripts/install/install.sh --source "$PWD" --check`, then `--check --json` (`"machine":"mac"`,
+   `"recommend":"core"`, the same keys as on Linux).
+3. `sh scripts/install/install.sh --source "$PWD" --yes --no-start` with no terminal: uv 0.13.14 downloaded and checked
+   by sha256 (`shasum` on macOS), the Python 3.12 environment, the packages (`.[web,crypto]`), the `nsf` link,
+   `nsf setup --core --yes`, `nsf check`; then the same command again (every step checked again, nothing redone).
+4. `nsf check`, then `nsf llm ask "In one short sentence: what is the capital of France?"`.
+5. `nsf start --no-browser` in the background; the console page on loopback, the Pocket bridge over HTTPS on the LAN
+   address setup chose (found without `ip`), `nsf add-phone --no-wait` (its codes come from the running bridge over
+   the local control channel, which tells who asks with `LOCAL_PEERCRED` on macOS); then SIGTERM, which `nsf start`
+   handles as Ctrl-C.
+
+| Run | Commit | Job | Result |
+|---|---|---|---|
+| [48859321009](https://github.com/MoRohn/neuroscifi/actions/runs/48859321009) | `bce8610d` | stopped by hand after 9 min in the last step | every step through `nsf llm ask` passed; console and Pocket answered and `nsf add-phone` passed, then the step hung: the workflow sent SIGINT to a background job, which a script starts with SIGINT ignored. The workflow now sends SIGTERM, which `nsf start` handles as Ctrl-C. Setup and `nsf check` still offered the services back with `nsf setup --with NAME`, which cannot work on a Mac; fixed in the next commit |
+| [48861380145](https://github.com/MoRohn/neuroscifi/actions/runs/48861380145) | `b9459ae8` | 1 min 36 s (19:58:53 to 20:00:29 UTC) | **passed**, every step; `nsf start` exit 0 after SIGTERM |
+
+What the transcript shows (artifact `mac-install-transcript` of the passing run):
+
+- Prepare: `a Mac with Apple silicon (Darwin arm64, 7 GiB memory, 101 GB free disk)`, the beta line, `Local model
+  Ollama (127.0.0.1:11434) answers: setup uses it to write answers`, the core install recommended because the four
+  services and the vision model need Docker with an NVIDIA GPU. No GPU or Docker row.
+- Setup: `6. model  done  configured http://127.0.0.1:11434/v1 with model qwen2.5:0.5b`; the whole install took 14 s
+  in the first run (uv downloaded, the runner's own Python 3.12, the packages from PyPI).
+- `nsf check`: every core part ready; `first answer  ready  qwen2.5:0.5b answered in 1.4 s` and "Your Neuro agent:
+  Hello, my owner!". The port lines say "could not be checked": macOS has no `/proc/net/tcp`, so `nsf check` cannot
+  tell who holds a port (it does not guess).
+- `nsf llm ask`: "Paris is the capital of France." from `qwen2.5:0.5b`, labelled as model output not checked against
+  evidence.
+- The console answered `HTTP 200` (59 765 bytes) on 127.0.0.1:8766, Pocket `HTTP 200` on its LAN address, `nsf
+  add-phone --no-wait` exited 0.
+
+What a Mac does not give as Linux does (said in docs/guide/INSTALL.md and REQUIREMENTS.md): a file handed over in the
+console is kept unread (no memory limit for its reader is known to work on macOS: `RLIMIT_AS` is not accepted there,
+probe `rlimits`); the services `nsf start` runs have no parent-death signal, so they keep running if `nsf start` itself
+is killed outright (Ctrl-C, a closed terminal and `kill` stop them). Not run on the runner: the browser opening the
+console (`--no-browser`), a phone pairing, an Intel Mac (the installer's refusal is tested with fakes), LM Studio
+(its address is probed the same way; tested with a fake server).
+
+The existing informational macOS suite on the branch: run by hand on `b9459ae8`
+([48861435675](https://github.com/MoRohn/neuroscifi/actions/runs/48861435675)); its probe job passed, and its test jobs
+had not started when this was written (GitHub's macOS runners were busy with main's nightly run). Its failure list is
+to be compared with main's nightly run of the same day ([48859132928](https://github.com/MoRohn/neuroscifi/actions/runs/48859132928)).
