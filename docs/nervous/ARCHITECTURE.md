@@ -1,9 +1,10 @@
 # The nervous system: how your Neuro agent perceives, acts and learns from what it did
 
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae; brought up to date by lane N23 against
-184632c5 (lanes N17 to N22, S2a and S2b merged). Every module, function, table and word named here exists in the code
-at that commit. What is built is described; what is not built or not verified says so, and [STATUS.md](STATUS.md)
-and [LIMITATIONS.md](LIMITATIONS.md) list it in full.
+184632c5 (lanes N17 to N22, S2a and S2b merged); lanes V1 and N24 (the plan contract, the live records) added
+against 3a4375ba. Every module, function, table and word named here exists in the code at 3a4375ba. What is built
+is described; what is not built or not verified says so, and [STATUS.md](STATUS.md) and
+[LIMITATIONS.md](LIMITATIONS.md) list it in full.
 
 ## In plain words first
 
@@ -185,7 +186,11 @@ flowchart TD
   whose input is only the objective, the environment's kind and class and a count of controls by role (AMENDMENTS
   A5: no entity names, no page text). `intent.check_plan` accepts a plan only when every content word of each
   object occurs in the objective; `intent.bind` matches the plan's objects to the percept's entities afterwards, by
-  code.
+  code. What the model is shown about a plan is generated from the code that judges it (lane N24, ADR-145): the check
+  grammar `predicates.grammar()`, the schema's predicate `predicates.schema()` (`anyOf` one object per name), the
+  rules of `check_plan` in plain words (`intent.RULES`) and one correct plan for the task's kind
+  (`loop.PLAN_SAMPLES`). A refused plan gets one retry whose added message, `intent.refusal_note`, names each broken
+  rule with the plan's own refused words (`intent.faults`) and what to do.
 - **Decide.** In `Loop.attempt`: `routing.choose` picks the level (and device), the provider grounds the operation,
   `authority.decide` allows or refuses it (section 6).
 - **Predict.** The grounder's own predicates plus the model's valid `expect` predicates; the step row is committed
@@ -495,4 +500,10 @@ development, exploratory, stand-in figures (lanes N12, N18, N20 and N22 under [e
 is listed in [STATUS.md](STATUS.md)). Under the scripted stand-in, the N22 record shows the cycle completing (induce,
 trial, the owner promotes, reflex, the independent check) and saving model calls on the 7 tasks it covered; it does
 not change checker success, and nothing there shows that your Neuro agent learns. An arm `full_owner_yes` has the
-harness act as the owner who adopts every eligible skill through `nsf nervous promote`. <!-- LEAD: update after V1 -->
+harness act as the owner who adopts every eligible skill through `nsf nervous promote`. With `--model live`,
+`--model-db` and `--i-have-the-owners-word`, the harness sends the model calls through the product's gateway to the
+answer model of the individual `--model-db` names, instead of the stand-in. Two live records use it, on 20 tasks
+of families B and C, development split, exploratory ([V1](evidence/2026-12-11-v1-live/README.md), [N24](evidence/2026-12-11-n24-live/README.md)): 0 of 20 passed the
+checker before the plan contract was generated from code, 1 of 20 in each of four rounds after it (the stand-in 8
+of 20 on the same tasks), false verification 0 in every run. The longer live run (learning_off and full_owner_yes,
+families B and C, two seeds) was running at the time of writing; its record will be added.

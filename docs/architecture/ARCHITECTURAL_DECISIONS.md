@@ -10793,3 +10793,52 @@ grant. Restore checks then renames, so something written between the two is a ra
 ## Rollback
 
 Code only (`levels/cli.py`, `nervous/cli.py`).
+
+# ADR-145 The plan contract is generated from the code that judges a plan. R
+
+Status: accepted, 2026-12-11, on branch `nervous-system` (3a4375ba); not merged. Lane N24, after lane V1's live
+smoke ([V1](../nervous/evidence/2026-12-11-v1-live/README.md),
+[N24](../nervous/evidence/2026-12-11-n24-live/README.md)).
+
+## Context
+
+With your own text model in the loop, lane V1's 20 tasks all ended `no_plan`: every plan was refused twice (letters
+`e` 20, `c` 12, `b` 8). The plan schema described a check only as `{"type": "object"}` (`loop._PREDICATE`), the plan
+prompt (392 characters) named neither the predicate grammar nor the rules `intent.check_plan` enforces, and the retry
+sent the same messages again. The model could not know what the plan check would accept, and your model server
+holds its answer to whatever schema it is given, so a loose schema let it write any check it liked.
+
+## Decision
+
+1. What the model is shown about a plan is produced from the code that judges it, never written by hand beside it:
+   `predicates.grammar()` (the plan prompt's check grammar) and `predicates.schema()` (= `loop._PREDICATE`, `anyOf`
+   one object per predicate name, its required arguments required, no other key) come from `predicates.PREDICATES`
+   and `RELATIONS`; `intent.RULES` states letters a-e from the same constants `check_plan` uses (`VERBS`,
+   `vocab.VERB_HOWS`, the `MAX_*` limits); `loop.PLAN_SAMPLES` holds one correct plan per environment kind, and a test
+   holds each accepted by `check_plan` and by the schema.
+2. `intent.faults` lists every reason a plan is refused, with the plan's own refused fragment; `check_plan` is its
+   first letter, so the check and the explanation cannot disagree. The retry adds one user message,
+   `intent.refusal_note`: each broken rule, at most 6 refused fragments of the model's own plan text (never page or
+   file text, AMENDMENTS A5), and what to do (`intent.FIXES`).
+3. The plan check itself is not loosened: nothing it refused before is accepted now. The gateway's JSON Schema subset
+   checks `anyOf` (`inference/jsonschema.py`); it is never ignored.
+
+## Alternatives rejected
+
+- **A hand-written grammar in the prompt.** It would drift from `PREDICATES` and the rules, the failure V1 found.
+- **Loosening `check_plan` to accept the model's own check names or invented values.** Values come only from the
+  owner's words (AMENDMENTS A4); a looser check trades a refusal for an act on words nobody said.
+- **More plan tries or a higher temperature.** Neither tells the model what was wrong; neither was tried.
+
+## Consequences
+
+On V1's 20 tasks with your text model, 16 to 17 plans of 20 were accepted (was 0) and letter `e` never occurred
+again; 1 of 20 tasks passed the checker in each of four rounds (the stand-in: 8), with false verification 0 in every
+round. Development split, exploratory, not evidence. The plan call grew from about 183 to about 1,950 tokens (the
+unit test `test_the_plan_prompt_stays_small` bounds it), which brings the 24,000-token task budget closer. What stops
+tasks now is the act (tool arguments, refused acts, the budget), not the plan.
+
+## Rollback
+
+Code only (`predicates.py`, `intent.py`, `loop.py`, `inference/jsonschema.py`): the schema and prompt are generated
+on each call, so nothing is stored.

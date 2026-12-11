@@ -2,7 +2,8 @@
 
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae, from the code and the programme's state log
 (`.omc/handoffs/nervous.md`, not in the repository); brought up to date by lane N23 against 184632c5 (lanes N17 to
-N22, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
+N22, S2a and S2b merged); the live records of lanes V1 and N24 added against 3a4375ba. [STATUS.md](STATUS.md)
+says what each lane built.
 
 ## 1. What is not shown
 
@@ -18,8 +19,17 @@ N22, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
   tasks by reflex, all 7 passed by the checker, with 7 model calls instead of 28 on those tasks; checker success was
   the same in every arm on every task, and `full` (promotion `owner`, nobody promoting) equals `learning_off`.
   Nothing here shows that your Neuro agent learns.
-- **No task ran with the live answer model** at 184632c5. The owner said yes to a bounded live development run on
-  his model server (lane V1). <!-- LEAD: update after V1 -->
+- **With your own text model, task success is low.** Lane V1 ran 20 tasks (families B and C, 10 each, seed 0, arm
+  `learning_off`) with your text model through the product's gateway: 0 of 20, every plan refused, because the plan
+  contract did not state the check grammar. After lane N24 generated the contract from the code that judges a plan
+  (ADR-145), 16 to 17 of 20 plans were accepted, but 1 of 20 tasks passed the checker in each of four rounds,
+  against the stand-in's 8 of 20 on the same tasks. False verification was 0 in every live run: no task was reported
+  verified that the checker failed. What stops the tasks now: plan values the request does not write (4 tasks, the
+  plan check's letter c, doing its job), service calls whose arguments do not fit the tool's input schema, acts
+  refused (`how_not_in_verb`, `out_of_scope`, `value_not_in_plan`; three in a row end the task), and the
+  24,000-token task budget reached in 7 to 10 tasks a round. The longer live run (learning_off and full_owner_yes,
+  families B and C, two seeds) was running at the time of writing; its record will be added. Development split,
+  exploratory ([V1](evidence/2026-12-11-v1-live/README.md), [N24](evidence/2026-12-11-n24-live/README.md)).
 - **No public benchmark ran.** OSWorld, WebArena and AndroidWorld have adapters that map tasks in their formats and
   run as `--dry-run` only; none has an environment on this machine's architecture ([COMPATIBILITY.md](COMPATIBILITY.md)).
 - **Families A, D, E and F of the evaluator are not driven by its run harness** (`run.NOT_DRIVEN`); only B (files and
@@ -29,8 +39,8 @@ N22, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
 
 | What | State |
 |---|---|
-| The live model inside a task | not verified (every task ran with a scripted model or the stand-in) |
-| Vision inside a task | not verified: the vision level ran live only in its lane's host test, outside a task; starting the on-demand service from `Gateway.look` on the real container never ran; `describe` not measured live; the vision provider's row in your live configuration is yours to write (the commands were handed to the owner) <!-- LEAD: update after V1 --> |
+| Your text model inside a task | ran on 20 tasks of families B and C (lanes V1 and N24): safe and honest (false verification 0) but 1 of 20 passed the checker; see section 1. Families A, D, E and F and the web plan sample were not run with it |
+| Vision inside a task | ran in 4 tasks on loopback pages (lane V1) with a scripted text model choosing the steps and the real vision model locating: 4 of 4 located, agreeing with the page's structure, each verified by an independent read-back; not verified with your text model choosing the steps; the vision service was started by hand, never on demand from `Gateway.look` on the real container; `describe` ran in those tasks, its answers not scored; the vision provider's row in your own configuration is yours to write: the three commands are in [STATUS.md](STATUS.md), "What you can do now" |
 | A real phone | not verified: only the practice phone (a virtual Android 17 phone on this machine's loopback); real-phone pairing not done: the owner chose the six-digit code method (the QR method needs mDNS), which is not built |
 | iOS | not supported here (needs macOS, Xcode, Appium XCUITest, WebDriverAgent) |
 | Your desktop session | not verified: AT-SPI was read only from a throwaway application on a private bus; `wtype` never ran in a test; pointer input on the desktop is unavailable (no pointer tool installed); live keyboard injection is not offered (D-N10) |
@@ -43,7 +53,7 @@ N22, S2a and S2b merged). [STATUS.md](STATUS.md) says what each lane built.
 | Web skills | replay-only: a web place cannot be copied, so a web skill never has a sandbox trial; with the trial rule's counts it never becomes eligible |
 | Skills from other places | only files and terminal episodes have produced skills; service, desktop and phone skills are replay-only |
 | Pocket and voice | cannot start an action today: their submissions carry a family tag and `intake.offer` offers nothing then (D-N6); actions start from the console and `nsf web ask` |
-| Kind choice's model path | closed: it offers `act` only after a measurement on the live model (`scripts/measure_act_choice.py`) that has not been run at 184632c5 (the owner said yes to it; lane V1); the rules path decides <!-- LEAD: update after V1 --> |
+| Kind choice's model path | closed: it offers `act` only after a measurement on the live model is recorded in `kind_choice.ACT_MEASUREMENT`, which is still empty (`None`), so the rules path decides. Lane V1 ran the measurement on your text model (`scripts/measure_act_choice.py`): 0 of 60 research asks chosen as act, 5 of 60 action asks not chosen as act, 0 fallbacks; the script's verdict for that record was that the model may offer act, but at 60 research asks a count of 0 bounds the rate only below about 0.06 (95 %), above the 0.02 the rule names; nothing was written into `ACT_MEASUREMENT` |
 | The web switch | not a condition of actions (owner decision D-N7, lane N21): with web access off an action still runs in the places you allowed (a granted site or service included); research, and web research inside an action, stay off. The console's sentence (feature-parity row `console.disclose.web-off`) now says so: "Without web access, your Neuro agent does not contact the network, except to act in a place you allowed." (lane N23; the owner approved the decision, the words are the lane's) |
 | Languages | the objective's risk cues are English; an objective in another language gets the ceiling `observe` |
 
