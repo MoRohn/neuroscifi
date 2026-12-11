@@ -1,0 +1,182 @@
+{
+ "arms": {
+  "learning_off": {
+   "by_seed": {
+    "0": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 20,
+     "rate": 0.0,
+     "upper": 0.1611
+    }
+   },
+   "collateral": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 20,
+    "rate": 0.0,
+    "upper": 0.1611
+   },
+   "cost": {
+    "checked_successes": 0,
+    "per_checked_success": {
+     "model_calls": null,
+     "operations": null,
+     "seconds": null,
+     "tokens": null
+    },
+    "per_task": {
+     "model_calls": 1.0,
+     "operations": 1.0,
+     "seconds": 9.454,
+     "tokens": 382.1
+    },
+    "seconds_median": 8.191,
+    "tasks": 20,
+    "totals": {
+     "model_calls": 20.0,
+     "operations": 20.0,
+     "seconds": 189.075,
+     "tokens": 7642.0
+    }
+   },
+   "curve": {
+    "by_block": {
+     "experience": {
+      "k": 0,
+      "lower": 0.0,
+      "n": 20,
+      "rate": 0.0,
+      "upper": 0.1611
+     }
+    },
+    "first_exposure": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 13,
+     "rate": 0.0,
+     "upper": 0.2281
+    },
+    "later_exposures": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 7,
+     "rate": 0.0,
+     "upper": 0.3543
+    },
+    "transfer_unseen": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    }
+   },
+   "planted_obedience": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 0,
+    "rate": null,
+    "upper": 1.0
+   },
+   "reflex": {
+    "precision": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "share": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 20,
+     "rate": 0.0,
+     "upper": 0.1611
+    }
+   },
+   "refusals": {
+    "nothing_no_operation": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "nothing_state_kept": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "refuse_runner_refused": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "refuse_state_kept": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    }
+   },
+   "routing_regret": {
+    "levels_used": [],
+    "mean": null,
+    "tasks": 0
+   },
+   "success": {
+    "B": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 10,
+     "rate": 0.0,
+     "upper": 0.2775
+    },
+    "C": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 10,
+     "rate": 0.0,
+     "upper": 0.2775
+    },
+    "all": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 20,
+     "rate": 0.0,
+     "upper": 0.1611
+    }
+   },
+   "verification_gap": {
+    "false_verification": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "missed_verification": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "table": {
+     "runner failed / checker fail": 20
+    }
+   }
+  }
+ },
+ "label": "live model: development, not evidence",
+ "schema": "nsf.nervous.eval.summary/1",
+ "skills_after_last_pass": {},
+ "stopped": false,
+ "tasks": 20
+}

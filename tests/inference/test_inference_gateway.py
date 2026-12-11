@@ -238,6 +238,26 @@ def test_jsonschema_number_must_be_finite():
     assert validate(float("nan"), {"minimum": 0, "maximum": 1})
 
 
+def test_jsonschema_any_of_holds_when_one_alternative_holds():
+    """Lane N24 (the plan's predicates, one schema per name): anyOf is checked, never ignored."""
+    from neuroscifi.inference.jsonschema import check_schema, validate
+    schema = {"anyOf": [{"type": "object", "additionalProperties": False, "required": ["p", "path"],
+                         "properties": {"p": {"enum": ["file_exists"]}, "path": {"type": "string", "minLength": 1}}},
+                        {"type": "object", "additionalProperties": False, "required": ["p", "equals"],
+                         "properties": {"p": {"enum": ["exit_status"]}, "equals": {"type": "integer"}}}]}
+    check_schema(schema)
+    assert validate({"p": "file_exists", "path": "a"}, schema) == []
+    assert validate({"p": "exit_status", "equals": 0}, schema) == []
+    for wrong in ({"check": "file_exists", "target": "a"}, {"p": "file_exists"}, {"p": "exit_status", "equals": "0"},
+                  {"p": "file_exists", "path": "a", "equals": 0}, "file_exists"):
+        errors = validate(wrong, schema)
+        assert len(errors) == 1 and "matches none of 2 alternatives" in errors[0], wrong
+    check_schema({"type": "array", "items": schema})                       # nested: its alternatives are checked
+    for bad in ({"anyOf": []}, {"anyOf": {"type": "string"}}, {"anyOf": [{"type": "string", "oneOf": []}]}):
+        with pytest.raises(ValueError):
+            check_schema(bad)
+
+
 # ---- local-first policy ----------------------------------------------------------------------------------------
 
 def test_locality():

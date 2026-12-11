@@ -1,7 +1,8 @@
 """Token accounting: one row per model call in `<db stem>.inference.sqlite` (mode 0600), next to the instance.
 
 A row holds when, what for (purpose), which model and endpoint kind, the outcome, prompt/completion tokens as the
-server reported them, latency, time to first token, attempts. It never holds prompt or answer text, so it is
+server reported them, latency, time to first token, attempts (and for an image its sha256 and size). It never holds
+prompt or answer text or an image's bytes, so it is
 operational telemetry, not memory: it is not in checkpoints and `forget` does not need it. Deleting the file loses
 only the statistics.
 """
@@ -20,11 +21,13 @@ CREATE TABLE IF NOT EXISTS calls (
 """
 COLUMNS = ("at", "purpose", "model", "locality", "stream", "status", "error", "prompt_tokens", "completion_tokens",
            "latency_ms", "first_token_ms", "attempts", "tokens_per_second", "task_id",
-           "provider", "priority", "cached_tokens")
-# Added after 0.7.0 (an older ledger gains them on open): which endpoint served the call (chat, embed, rerank), the
-# scheduling priority it carried (NULL: none sent) and the prompt tokens the server took from its prefix cache
-# (NULL: the server did not say; vLLM says with --enable-prompt-tokens-details).
-ADDED = {"provider": "TEXT", "priority": "INTEGER", "cached_tokens": "INTEGER"}
+           "provider", "priority", "cached_tokens", "image_sha256", "image_width", "image_height")
+# Added after 0.7.0 (an older ledger gains them on open): which endpoint served the call (chat, embed, rerank,
+# vision), the scheduling priority it carried (NULL: none sent), the prompt tokens the server took from its prefix
+# cache (NULL: the server did not say; vLLM says with --enable-prompt-tokens-details), and, for a call that carried an
+# image (the vision endpoint, gateway.Gateway.look), the image's sha256 and its size in pixels: never its bytes.
+ADDED = {"provider": "TEXT", "priority": "INTEGER", "cached_tokens": "INTEGER", "image_sha256": "TEXT",
+         "image_width": "INTEGER", "image_height": "INTEGER"}
 
 
 def ledger_path(db_path) -> Path:

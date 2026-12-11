@@ -160,9 +160,12 @@ def _validate(name, value):
 
 
 # Further endpoints of the same gateway, each with its own settings row (meta key `inference:<provider>`): the
-# models that serve memory rather than write answers. They follow every rule of the answer model's endpoint (the
-# local-first guard, the key file, the ledger). `chat` is the answer model and keeps the 0.7.0 meta key.
-PROVIDERS = ("chat", "embed", "rerank")
+# models that serve memory rather than write answers, and the vision model (deploy/vision) that reads a screenshot
+# for the nervous system's `vision` level. They follow every rule of the answer model's endpoint (the local-first
+# guard, the key file, the ledger). `chat` is the answer model and keeps the 0.7.0 meta key. `vision` is the only
+# endpoint that is ever sent an image (gateway.Gateway.look), and only on loopback: its row refuses remote_allowed.
+PROVIDERS = ("chat", "embed", "rerank", "vision")
+LOOPBACK_ONLY = ("vision",)
 
 
 def meta_key(provider: str = "chat") -> str:
@@ -196,6 +199,9 @@ def set_config(db, changes: dict, now=None, provider: str = "chat") -> Inference
     if unknown:
         raise ValidationError(f"unknown inference setting(s): {', '.join(unknown)}")
     validated = {name: _validate(name, value) for name, value in changes.items()}
+    if provider in LOOPBACK_ONLY and (validated.get("remote_allowed") or validated.get("remote_private_memory")):
+        raise ValidationError(f"the {provider} model is sent screenshots, which never leave this machine: its "
+                              "endpoint is on this machine (loopback) only, so remote_allowed cannot be set for it")
     with store.write(db):
         current = get_config(db, provider).to_json()
         current.update(validated)
@@ -279,5 +285,6 @@ def locality(url: str, *, resolver=socket.getaddrinfo) -> tuple[str, str]:
     return where, detail
 
 
-__all__ = ["DEFAULT_KEY_FILE", "InferenceConfig", "META_KEY", "default_dir", "default_key_file",   # noqa: F822
-           "get_config", "key_path", "locality", "public", "read_key", "resolve", "set_config"]     # (__getattr__)
+__all__ = ["DEFAULT_KEY_FILE", "InferenceConfig", "LOOPBACK_ONLY", "META_KEY", "PROVIDERS",          # noqa: F822
+           "default_dir", "default_key_file", "get_config", "key_path", "locality", "public", "read_key", "resolve",
+           "set_config"]                                                                            # (__getattr__)

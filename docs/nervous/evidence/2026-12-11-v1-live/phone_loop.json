@@ -1,0 +1,76 @@
+{
+ "setup": [],
+ "practice_phone": {
+  "reason": null,
+  "keys": [
+   "adb",
+   "adb_home",
+   "adb_port",
+   "mobile_serial"
+  ]
+ },
+ "focus_before": [
+  "com.android.contacts",
+  "com.android.contacts.activities.PeopleActivity"
+ ],
+ "seconds": 22.17,
+ "error": null,
+ "task_status": "completed",
+ "action": {
+  "channel": "independent",
+  "checked": [
+   {
+    "evidence": "read_back",
+    "p": "value_equals",
+    "subject": "First name",
+    "value": "Ada"
+   }
+  ],
+  "episode": "ne_74c708c41e95bb622b983e7126a3459a",
+  "independent": true,
+  "levels": [
+   "input"
+  ],
+  "outcome": "verified",
+  "reason": null,
+  "reflex": false,
+  "skill": null,
+  "steps": 2,
+  "undo": []
+ },
+ "steps": [
+  {
+   "level": "input",
+   "op": "touch_tap",
+   "risk": "persistent",
+   "decision": "allowed",
+   "verdict": "unknown"
+  },
+  {
+   "level": "input",
+   "op": "type_text",
+   "risk": "reversible",
+   "decision": "allowed",
+   "verdict": "pass"
+  }
+ ],
+ "skipped_levels": [],
+ "refusals": [],
+ "model_requests": [
+  "nervous_plan",
+  "nervous_step",
+  "nervous_step",
+  "nervous_step"
+ ],
+ "focus_after": [
+  "com.android.contacts",
+  "com.android.contacts.activities.ContactEditorActivity"
+ ],
+ "first_name_field_after": [
+  {
+   "role": "textbox",
+   "name": "First name",
+   "value": "Ada"
+  }
+ ]
+}

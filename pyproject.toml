@@ -25,6 +25,12 @@ crypto = ["cryptography==50.0.2"]
 # The optional adapter (ADR-121, learning/adapter/): the versions in the pinned model-server image it runs in. Not
 # installed by any setup step; on this machine the run uses the image (scripts/learning_train_container.sh).
 train = ["torch==2.14.0", "transformers==5.22.1", "safetensors==0.8.0"]
+# The phone organs (NERVOUS, nervous/organs/): Mobilerun's device layer only (never the `mobilerun` package) and the
+# Appium client. Optional: without them the phone level reads the screen through uiautomator and adb.
+nervous-mobile = ["mobilerun-core-local==0.7.3", "Appium-Python-Client==6.7.3"]
+# The Cua organ (nervous/organs/cua.py): the Cua Driver runs inside the Cua computer; this pin is the version the
+# organ checks on the wire. Installing it here is optional (it only lets `installed_driver()` report it).
+nervous-cua = ["cua-driver==0.73.1"]
 
 [project.scripts]
 nsf = "neuroscifi.cli:main"

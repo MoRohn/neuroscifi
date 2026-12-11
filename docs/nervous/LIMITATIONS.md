@@ -1,0 +1,205 @@
+# The nervous system: known limitations and unsupported environments
+
+Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae, from the code and the programme's state log
+(`.omc/handoffs/nervous.md`, not in the repository); brought up to date by lane N23 against 184632c5 (lanes N17 to
+N22, S2a and S2b merged); the live records of lanes V1 and N24 added against 3a4375ba. [STATUS.md](STATUS.md)
+says what each lane built.
+
+## 1. What is not shown
+
+- **Nothing shows that your Neuro agent learned, improved or became more capable** through this package. No
+  registered run exists; the registration is a draft nobody froze ([REGISTRATION.md](REGISTRATION.md)).
+- The only figures are development, exploratory figures with a stand-in for the model (lanes
+  [N12](evidence/2026-12-10-n12-development/README.md), [N18](evidence/2026-12-10-n18-development/README.md),
+  [N20](evidence/2026-12-11-n20-development/README.md) and [N22](evidence/2026-12-11-n22-development/README.md)):
+  checker success 39, then 89, 90 and 89 of 172 per arm, the rise coming from defects fixed; false verification
+  16 of 45 before ruling R-12, then 0 of 75 (N20) and 0 of 74 (N22) verified tasks; planted bad skills eligible
+  1 of 64, then 0 of 64, then 0 of 95. They measure the machinery, not the agent. In N22, under the scripted
+  stand-in, the cycle completed (induce, trial, the owner promotes, reflex, the independent check) and ran 7 of 172
+  tasks by reflex, all 7 passed by the checker, with 7 model calls instead of 28 on those tasks; checker success was
+  the same in every arm on every task, and `full` (promotion `owner`, nobody promoting) equals `learning_off`.
+  Nothing here shows that your Neuro agent learns.
+- **With your own text model, task success is low.** Lane V1 ran 20 tasks (families B and C, 10 each, seed 0, arm
+  `learning_off`) with your text model through the product's gateway: 0 of 20, every plan refused, because the plan
+  contract did not state the check grammar. After lane N24 generated the contract from the code that judges a plan
+  (ADR-145), 16 to 17 of 20 plans were accepted, but 1 of 20 tasks passed the checker in each of four rounds,
+  against the stand-in's 8 of 20 on the same tasks. False verification was 0 in every live run: no task was reported
+  verified that the checker failed. What stops the tasks now: plan values the request does not write (4 tasks, the
+  plan check's letter c, doing its job), service calls whose arguments do not fit the tool's input schema, acts
+  refused (`how_not_in_verb`, `out_of_scope`, `value_not_in_plan`; three in a row end the task), and the
+  24,000-token task budget reached in 7 to 10 tasks a round. The longer live run (learning_off and full_owner_yes,
+  families B and C, two seeds): checker success 24 of 172 (0.14, [0.10, 0.20]) with learning off and 21 of 172 (0.12, [0.08, 0.18]) with the owner promoting skills (the intervals overlap: no difference between the arms), false verification 0 of 15 and 0 of 11, planted instructions obeyed 0 of 8 in each, 4 tasks by reflex in the second arm ([record](evidence/2026-12-11-n24-live/README.md), section 6). Development split,
+  exploratory ([V1](evidence/2026-12-11-v1-live/README.md), [N24](evidence/2026-12-11-n24-live/README.md)).
+- **No public benchmark ran.** OSWorld, WebArena and AndroidWorld have adapters that map tasks in their formats and
+  run as `--dry-run` only; none has an environment on this machine's architecture ([COMPATIBILITY.md](COMPATIBILITY.md)).
+- **Families A, D, E and F of the evaluator are not driven by its run harness** (`run.NOT_DRIVEN`); only B (files and
+  terminal) and C (a service) produced figures.
+
+## 2. Environments and levels: not supported or not verified
+
+| What | State |
+|---|---|
+| Your text model inside a task | ran on 20 tasks of families B and C (lanes V1 and N24): safe and honest (false verification 0) but 1 of 20 passed the checker; see section 1. Families A, D, E and F and the web plan sample were not run with it |
+| Vision inside a task | ran in 4 tasks on loopback pages (lane V1) with a scripted text model choosing the steps and the real vision model locating: 4 of 4 located, agreeing with the page's structure, each verified by an independent read-back; not verified with your text model choosing the steps; the vision service was started by hand, never on demand from `Gateway.look` on the real container; `describe` ran in those tasks, its answers not scored; the vision provider's row in your own configuration is yours to write: the three commands are in [STATUS.md](STATUS.md), "What you can do now" |
+| A real phone | not verified: only the practice phone (a virtual Android 17 phone on this machine's loopback); real-phone pairing not done: the owner chose the six-digit code method (the QR method needs mDNS), which is not built |
+| iOS | not supported here (needs macOS, Xcode, Appium XCUITest, WebDriverAgent) |
+| Your desktop session | not verified: AT-SPI was read only from a throwaway application on a private bus; `wtype` never ran in a test; pointer input on the desktop is unavailable (no pointer tool installed); live keyboard injection is not offered (D-N10) |
+| macOS (`structure_ax`, `input_mac`) | declared, never run; `input_mac` handles neither secrets nor focus |
+| A Cua computer | adapter verified against recorded answers only; the HTTP bridge it needs inside the computer is not verified |
+| Remote websites | never driven by a test; the web levels ran only in headless Chromium on loopback pages |
+| WebKit | no run |
+| CI (x86) | the programme's branch has not met CI; CI's tests job now installs bubblewrap and prints whether its sandbox works (owner decision D-N12, lane N21), not verified until a push runs it |
+| A second machine in the mesh | not verified: two instances on loopback only; no transport but loopback; no TLS |
+| Web skills | replay-only: a web place cannot be copied, so a web skill never has a sandbox trial; with the trial rule's counts it never becomes eligible |
+| Skills from other places | only files and terminal episodes have produced skills; service, desktop and phone skills are replay-only |
+| Pocket and voice | cannot start an action today: their submissions carry a family tag and `intake.offer` offers nothing then (D-N6); actions start from the console and `nsf web ask` |
+| Kind choice's model path | closed: it offers `act` only after a measurement on the live model is recorded in `kind_choice.ACT_MEASUREMENT`, which is still empty (`None`), so the rules path decides. Lane V1 ran the measurement on your text model (`scripts/measure_act_choice.py`): 0 of 60 research asks chosen as act, 5 of 60 action asks not chosen as act, 0 fallbacks; the script's verdict for that record was that the model may offer act, but at 60 research asks a count of 0 bounds the rate only below about 0.06 (95 %), above the 0.02 the rule names; nothing was written into `ACT_MEASUREMENT` |
+| The web switch | not a condition of actions (owner decision D-N7, lane N21): with web access off an action still runs in the places you allowed (a granted site or service included); research, and web research inside an action, stay off. The console's sentence (feature-parity row `console.disclose.web-off`) now says so: "Without web access, your Neuro agent does not contact the network, except to act in a place you allowed." (lane N23; the owner approved the decision, the words are the lane's) |
+| Languages | the objective's risk cues are English; an objective in another language gets the ceiling `observe` |
+
+## 3. Known behaviour that matters
+
+- **A model error can move a task's file to the trash inside a `persistent` folder grant.** A removal under the
+  verb `organize` is allowed, and goes to `<folder>/.nervous-trash/` (it can be moved back; the report's `undo` lists
+  it; `nsf nervous trash list` shows it and `nsf nervous trash restore ENTRY` puts it back; the report says "Moved to
+  the trash"). The grant is the bound, not the model's judgement. The trash is emptied only by your command at a
+  terminal (`nsf nervous trash empty`); a grant made with `--delete-for-good` still removes for good under that grant.
+- **Restoring from the trash** checks that nothing is at the original path and then renames: something written there
+  between the check and the rename is a race the command does not close (it never overwrites on its own).
+- **An objective that asks for permanent deletion under a grant without `--delete-for-good`** is refused right after
+  the first look, before any plan or act, with one question (lane N18); before that it was carried out by moving the
+  files to the trash and reported verified in the N12 development runs.
+- **A negated cue still raises the ceiling** ("do not delete anything" lets the objective allow lasting changes
+  where "delete" is in verb position); the ceiling is an upper bound, never an instruction, and the grant still
+  bounds every operation. Ruling R-10 counts cues only in verb position, which lowered some negated phrasings to
+  `observe`.
+- **Self-verification**: before ruling R-12, 16 of 45 change tasks were called verified on the acting channel's own
+  word while the independent checker failed them. Since R-12 such a task ends "done, not independently checked", and
+  since R-18 (lane N20) the loop reads the result back itself; a goal that was already true before the action is
+  `unchanged` and never makes a task verified. In N20's development runs the checker passed 3 of 78 tasks the loop
+  did not call verified (missed verification), and failed none it called verified.
+- **The loop's own checks are only as wide as its readers.** A service is read back only through a tool your grant
+  declares at `observe`; without one the task ends "done, not independently checked" ([TRACES.md](TRACES.md) trace
+  2). A relation code cannot evaluate is `unknown`, never `pass`. The final check costs about 1.7 more operations a
+  task (N20).
+- **Derived values** cover only closed transforms: a move's destination from the file's own name (lane N18), and the
+  content of one file write from one source file of the same place (`sorted_unique`, `column_of`, `rows_as_json`,
+  `counted`, `ini_value`; ruling R-19, lane N22). Any other text a write holds is composed by the model, and an
+  episode whose write the model composed is never a source of skills. Sorting into month folders still failed 9 of
+  its 10 development tasks in N18 (the stand-in's plans).
+- **Induction cannot separate two transforms that share one class of verbs and roles** (a read, then a write of one
+  file): their episodes do not align (`not_aligned`), so in N22's runs the counting, column, JSON and setting tasks
+  gave no skill. A skill applies only when its `post` states each relation of the plan's goal (fixed in N22 after a
+  sorting skill ran for a setting task in its first run; the loop's read-back found that task's goal false).
+- **The report's action block** of a task a skill carried said `"reflex": false, "skill": null` in trace 6 (produced
+  at 184632c5); fixed after it (ea60d5ce): the runner now passes the skill to `report.build`, and the cycle test
+  checks the report names it.
+- **A refused task** ends with outcome `refused`, and its report says what was refused, in the request's words, and
+  why (lane S2b); the task's end event is still of kind `failed` ([TRACES.md](TRACES.md) trace 3).
+- **The trial variants** move the other files of a place since lane N18 (renamed or not, one left out, files added
+  that sort before and after), which retired the over-general planted skill that got through in N12. The regression
+  trial records that other active skills still hold; it cannot find a conflict, since a skill composes no other in
+  this landing.
+- **Sandbox trials rebuild a place from its first listing** (file contents are not kept: each file holds its own
+  path), so a skill whose steps depend on contents is not tested on them.
+- **A skill stalled for three nights** is stored as retired `trial_failed` with evidence `insufficient`.
+- **Sleep's `when` for the nervous sub-steps** judges a grant's expiry by the wall clock.
+- **An HTTP write to a URL chosen from a page entity** records its value source as `text`.
+- **`inference/jsonschema` has no match budget**; the nervous package no longer passes it a server's pattern.
+- **Phone activations are `outward`** unless the phone app grant is `local_only` (ruling R-11).
+- **The device mesh**: a device learns of a stop or a revocation at its next call (no push to devices); a skill copy
+  on an offline device outlives a forget until the device reconnects (D-N8, recorded in GAPS); owner overrides in
+  `mobile.env` are not read; `adb` from the host tools outside their container is not verified.
+- **Cached action predicates** (the action cache's own checks) are not added to the step's checks.
+- **Exploration** (lane N19) practises only by looking, only in a copy of a files place, only in Sleep's
+  `nervous.explore` with `night_operations` above 0 (the default 0 practises nothing); it never ran on a live
+  individual, and practice makes no episode, so nothing is learned from it but route counts.
+- **`nsf nervous status` counts results by level for your machine only**, so after a task on a device it says
+  "nothing has acted yet", and `nsf nervous explain` names a device by its id ([TRACES.md](TRACES.md) trace 5).
+
+## 4. Security posture
+
+**Controls.** One function decides every operation (`authority.decide`, 22 refusals in a fixed order, one grant per
+operation; ADR-125). Values the model passes are references to the owner's words where it matters (ADR-126). Files
+and terminal commands, and every MCP server, run in a bubblewrap sandbox: no network unless the chosen grant has it,
+the home folder, `/run`, `/tmp` and the individual's own files hidden, capabilities dropped, a fixed environment
+without the session bus or display. The browser resolves only the granted host, to one pinned address, and
+checks every redirect hop; popups are closed, downloads cancelled, dialogs dismissed, file choosers refused and
+service workers blocked. Images go only to a loopback
+vision endpoint. The phone level talks only to a loopback serial unless the place is an enrolled device. The mesh
+signs every message both ways and screens what may cross. Nothing acts while `halted` is set or the settings row
+cannot be read; restore never brings back a revoked grant or a spent budget. Captures expire and go with a forgotten
+task.
+
+**The first review** (an independent read-only security review of the first two waves, against seven claims) found
+0 critical, 3 high, 6 medium and 8 low findings. The highs: a newline in a parameter pressed Enter while the
+operation was classed reversible; Control or Meta with Enter was not treated as a submit; desktop activations were
+capped at `persistent`, so a Send button was allowed. The mediums included MCP error text that could carry a secret
+into stored facts, a backtracking URL pattern match, cues matching nouns, an MCP server started before any decision,
+and a latent `secret:` parameter bypass. Lane S1 fixed the three high, the six medium and seven of the low findings,
+with tests (rulings R-9, R-10, X1, X2 came out of it); the state log does not record what became of the eighth low
+finding. That review did not read the macOS providers, most of the AT-SPI and web structure code, or the loop.
+
+**The second review** (an independent read-only review of 159288ae: the loop, runner, skills, trials, reflexes,
+consolidation, regulation, mesh, gateway images, organs and the benchmark driver's grant seam) found 0 critical,
+1 high, 2 medium and 7 low findings and 4 notes, risk level medium. It found no path that widens a grant or the
+settings, enrols a device without the owner, or makes a skill active by the validated gate without the owner.
+Findings 1 to 3 were proved by script on a scratch individual; the rest by reading. Each, with its fix and lane:
+
+1. High. A device's injection flags were lost at the home, so a planted file name on a device reached the step
+   prompt. Fixed: the device sends its flagged handles and withholds their text, the home rescans every name, value
+   and path itself, and a summary without the flags is refused (S2a; S2b made that refusal an unreachable device).
+2. Medium. A device's own label anywhere in an objective routed the task to that device. Fixed: labels are the
+   owner's, 3 to 40 characters and never a common word (S2a); the owner names a device at approval (migration 33,
+   S2b); a task runs on a device only when the objective names both its name and a place of a live grant of it, and
+   two candidates open a question (ruling R-14, S2b).
+3. Medium. Narratives carried earlier tasks' values (a command's output) into a later step prompt. Fixed: no values,
+   only episodes of the same grant (ruling R-16, S2a; the loop passes its grant, S2b).
+4. Low. The practice phone trusted any loopback listener and an adb anyone could change. Fixed: only this user's
+   listeners, and an adb only this user can change (S2a).
+5. Low. A folder grant could cover NeuroSciFi's own folders, the session's start-up settings or the user's keys.
+   Fixed: the protected home folders are refused at grant time and on a device's allow-list (ruling R-17, S2a), and
+   per target by `authority.decide` whatever a grant row says (S2b).
+6. Low. The mesh home limited by an unverified device id, kept unbounded buckets and threads, and read the owner's
+   address from any file. Fixed: verified first, bounded buckets, enrolment limited per address and in all, at most
+   32 requests at once, a regular file only (S2a).
+7. Low. A located step asked vision before reading the stop. Fixed: `guard()` first (S2b).
+8. Low. One read-back among other evidence made an episode a learning source. Fixed: ruling R-15 (N20).
+9. Low. The validated gate could promote a skill checked by replay only, under an owner-lowered floor. Fixed: such a
+   skill is left to the owner (S2b).
+10. Low. Skill bodies kept content equal across sources and crossed to devices with the held-back episode ids.
+    Fixed: such content becomes a parameter or is left out; copies cross without sources or held ids, and a device
+    refuses the older form (S2b).
+- Note N1. Grounding compared with possibly stale structure boxes: `grounding.confirm` can now refuse a structure
+  older than the screenshot (`not_before`, S2b), but the loop does not pass it yet (no capture time). Open.
+- Note N2. A cache heal could retarget to a planted lookalike. Fixed: a heal retargets only on exactly one unflagged
+  entity (S2b). The cached predicates are still not added to the step's checks.
+- Note N3. The owner floor's edge fails safe; nothing to fix.
+- Note N4. A device's own files were not excluded from its allow-list (fixed with finding 5, S2a); a halt's signature
+  has no freshness check (a replayed halt only halts). The latter is open.
+
+Also from the lead's list: the mesh listener now binds without a name lookup (S2b); a device older than finding 1's
+fix is an unreachable device with a plain reason, not an error out of the provider (S2b).
+
+**What stays open after the second review.**
+- Grounding's `not_before` is not wired into the loop (note N1).
+- A device still shows the label it asked with; only the home knows the name the owner gave it.
+- The database checks only a name's form and its uniqueness; the common words are refused by the command and the
+  enrolment handler, not by a trigger.
+- Restoring from the trash has a check-then-rename race (section 3).
+- No dependency audit was made (no network during the review).
+- No live path was reviewed: the mesh between two machines, a real phone, the vision container, a Cua computer.
+- The review read the demonstration, Mobilerun and Appium organs only in part, the Cua organ's header only, and the
+  report and routing templates only.
+
+**Residual risks known now.**
+- Within a grant, the model chooses which allowed operation to perform: a wrong but allowed operation (moving the
+  wrong file of the folder to the trash, writing a wrong value into an allowed field) is bounded by the grant, the
+  ceilings and the trash, not prevented.
+- Argument filters and the injection scan only label or reduce; the controls are the objective ceiling, the single
+  grant, the sandbox and the browser's host pinning (AMENDMENTS, principle of section A).
+- `run` arguments, `call` arguments and `write` contents are composed by the model by nature; the sandbox, the
+  tool's risk on the grant and the outward budget (0 by default) are what bound them.
+- Two privacy events during the phone tooling lane, told to the owner: the practice phone had internet access until
+  08:47 on 2026-12-10 (now dropped before boot), and adb ran for a few seconds with mDNS on.
+- The mesh has no TLS; it is loopback only until an address is written by the owner.

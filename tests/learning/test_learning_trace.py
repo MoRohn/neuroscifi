@@ -15,7 +15,7 @@ import tarfile
 import pytest
 
 import learning_worlds as worlds
-from neuroscifi.instance import evidence, executive, store
+from neuroscifi.instance import evidence, executive, schema, store
 from neuroscifi.learning import config, record, trace
 from neuroscifi.learning import rule as seam
 
@@ -117,13 +117,14 @@ def test_with_learning_off_the_rules_decide_as_on_main_bit_for_bit(tmp_path, rul
     assert len(got) == len(expected) == WORLDS
     for now, then in zip(got, expected):
         assert now["decided"] == then["decided"]
-        assert set(now["tables"]) - set(then["tables"]) == {n for n in now["tables"] if n.startswith("learning_")}
+        assert set(now["tables"]) - set(then["tables"]) == {n for n in now["tables"] if n.startswith("learning_")} \
+            | set(schema.NERVOUS_TABLES)                                 # and migrations 29's, 30's, empty below
         for name, rows in then["tables"].items():
             if name == "meta":
                 assert _meta(r[:2] for r in now["tables"][name]) == _meta(r[:2] for r in rows)
             else:
                 assert now["tables"][name] == rows, name
-        assert all(rows == [] for name, rows in now["tables"].items() if name.startswith("learning_"))
+        assert all(rows == [] for name, rows in now["tables"].items() if name.startswith(("learning_", "nervous_")))
 
 
 def _unversioned(row, i):

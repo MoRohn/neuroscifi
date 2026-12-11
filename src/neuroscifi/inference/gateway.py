@@ -23,22 +23,33 @@ any other part (an image, audio, a file, a text part with extra fields) is refus
 anything is sent or logged, because the budget estimate and the off-host privacy screen read text only. A future
 multimodal provider must first extend estimate_messages and screen() to count and screen its parts, then relax
 check_content.
+Images have one path of their own, and check_content is not relaxed for it: look(png, text, ...) on the `vision`
+endpoint only (config.PROVIDERS; every other endpoint refuses it with 'unsupported_content', and chat/embed/rerank
+still refuse any image part). One PNG (signature and IHDR read and checked, its size equal to what the caller
+declared, at most MAX_IMAGE_PIXELS pixels and MAX_IMAGE_BYTES bytes) and one text part; the endpoint must be on this
+machine (loopback) whatever remote_allowed says ('remote_not_authorised': an image never leaves it); the text part
+passes check_content and screen() exactly as any text does; the budget counts the image at one token per
+IMAGE_TOKEN_PIXELS x IMAGE_TOKEN_PIXELS pixels; the ledger row holds the image's sha256 and size, never its bytes.
 A streaming call is also registered in presence.activity while it runs (purpose, task id, streamed token count;
 no text), so the Presence aggregator sees it before its ledger row exists.
 <think>...</think> blocks (reasoning models) are removed from returned text.
 """
 from __future__ import annotations
 
+import base64
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
+import hashlib
 import http.client
 import json
 import math
 import re
 import socket
+import struct
 import threading
 import time
 from urllib.parse import urlsplit
+import zlib
 
 from ..presence import activity
 from ..resources import idle
@@ -58,6 +69,17 @@ AUTHORIZED_DISCLOSURE = "owner-approved-disclosure"   # same words as webcortex.
 USER_AGENT = "NeuroSciFi-Inference/0.7"
 _THINK = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+# Images (look()): the endpoints that may be sent one, the format, the caps and the token estimate. 32 x 32 pixels a
+# token is the vision model's measured rate (1280x800: 1002 tokens, 1920x1080: 2042, 412x915: 379;
+# .omc/handoffs/nervous/vision/REPORT.md); the pixel cap is the vision server's own (deploy/vision/vision.env).
+IMAGE_PROVIDERS = ("vision",)
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_IMAGE_PIXELS = 4_194_304
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
+IMAGE_TOKEN_PIXELS = 32
+# The idle policy's service (resources.idle) behind an endpoint: reloaded on demand (chat: the answer model) or
+# started on demand (vision: an optional service that runs only while a vision step needs it).
+IDLE_SERVICES = {"chat": "vllm", "vision": "vision"}
 
 
 class InferenceError(Exception):
@@ -129,6 +151,46 @@ def check_content(messages) -> None:
                 raise InferenceError("unsupported_content", f"a message carries a content part of type "
                                      f"{str(kind)[:40]!r}; only text parts can be counted and privacy-screened, so "
                                      "nothing was sent")
+
+
+def png_size(data) -> tuple[int, int]:
+    """(width, height) of a PNG from its signature and IHDR chunk (length 13, CRC checked, both sides > 0); anything
+    else raises InferenceError('unsupported_content'). Nothing past the IHDR is read: the pixels are the server's."""
+    def refuse(why):
+        return InferenceError("unsupported_content", f"the image was not sent: {why}")
+    if not isinstance(data, (bytes, bytearray)):
+        raise refuse("it is not bytes")
+    if data[:8] != PNG_SIGNATURE:
+        raise refuse("it is not a PNG (only PNG is sent)")
+    if len(data) < 33 or data[8:12] != b"\x00\x00\x00\x0d" or data[12:16] != b"IHDR":
+        raise refuse("its PNG header is not where PNG puts it")
+    if zlib.crc32(bytes(data[12:29])) & 0xFFFFFFFF != struct.unpack(">I", data[29:33])[0]:
+        raise refuse("its PNG header is damaged (CRC)")
+    width, height = struct.unpack(">II", data[16:24])
+    if not 0 < width < 2 ** 31 or not 0 < height < 2 ** 31:
+        raise refuse("its PNG header gives no size")
+    return width, height
+
+
+def estimate_image_tokens(width: int, height: int) -> int:
+    """Prompt tokens an image of width x height pixels takes: one per IMAGE_TOKEN_PIXELS square, rounded up."""
+    return math.ceil(width / IMAGE_TOKEN_PIXELS) * math.ceil(height / IMAGE_TOKEN_PIXELS)
+
+
+def check_image(data, width=None, height=None) -> tuple[int, int]:
+    """The admission rule of an image (look()): a PNG (png_size), of the declared size when one is declared, at most
+    MAX_IMAGE_PIXELS pixels and MAX_IMAGE_BYTES bytes. Returns (width, height); raises 'unsupported_content'."""
+    w, h = png_size(data)
+    if (width is not None or height is not None) and (width, height) != (w, h):
+        raise InferenceError("unsupported_content", f"the image was not sent: it is {w}x{h} pixels, not the "
+                             f"{width}x{height} it was said to be")
+    if w * h > MAX_IMAGE_PIXELS:
+        raise InferenceError("unsupported_content", f"the image was not sent: {w}x{h} is {w * h} pixels, more than "
+                             f"the {MAX_IMAGE_PIXELS} the vision model takes")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise InferenceError("unsupported_content", f"the image was not sent: {len(data)} bytes, more than "
+                             f"{MAX_IMAGE_BYTES}")
+    return w, h
 
 
 def _content_text(content) -> str:
@@ -222,6 +284,7 @@ class Gateway:
         self.db_path = None          # set by from_db: the idle policy (resources.idle) reloads an unloaded vLLM
         self.notices: list[str] = []  # what the user was told while this gateway waited (e.g. a model reload)
         self.listeners = None        # port -> [(address, uid)] of its listening sockets (resources.monitor.listeners)
+        self.wake = True             # a refused connection may leave a wake request (NSF_WAKE_DIR); a probe sets False
         self._locality = None
         self._addresses: list[str] = []
         self._model = cfg.model or None
@@ -237,8 +300,9 @@ class Gateway:
         ledger = Ledger(ledger_path(db_path)) if db_path is not None and cfg.configured else None
         gateway = cls(cfg, key=key, ledger=ledger, **kwargs)
         gateway.provider = provider
-        # the idle policy manages the answer model's server only: a memory model's gateway takes no in-use lock
-        gateway.db_path = db_path if provider == "chat" else None
+        # the idle policy manages the answer model's server and the on-demand vision server (IDLE_SERVICES): a memory
+        # model's gateway takes no in-use lock
+        gateway.db_path = db_path if provider in IDLE_SERVICES else None
         return gateway
 
     # ---- endpoint policy ------------------------------------------------------------------------------------
@@ -338,7 +402,7 @@ class Gateway:
         except OSError as exc:
             conn.close()
             asked = None
-            if isinstance(exc, ConnectionRefusedError):
+            if isinstance(exc, ConnectionRefusedError) and self.wake:
                 # Nothing listens there. Where this process may not start services itself (NSF_WAKE_DIR), a
                 # refused connection to one of the deployment's own model services leaves a wake request: this
                 # needs nothing of the idle policy's state, which another account may own (review S2).
@@ -485,7 +549,8 @@ class Gateway:
             served = self.models(retries=0)    # a health check reports, it does not wait out an outage
         except InferenceError as err:
             state = "unauthorised" if err.code == "unauthorised" else "unavailable"
-            if state == "unavailable" and self.db_path is not None and self.cfg.configured:
+            if state == "unavailable" and self.db_path is not None and self.cfg.configured \
+                    and self.provider == "chat":
                 policy = idle.Idle(self.db_path)
                 if policy.unloaded_by_policy("vllm"):      # not an outage: say so, and what the next request costs
                     n = policy.estimate("vllm")
@@ -677,20 +742,95 @@ class Gateway:
             return out
         return self._memory_call("/rerank", payload, [query, *documents], purpose, timeout, parse)
 
+    # ---- the vision model: one image and one text ------------------------------------------------------------
+    def look(self, png, text, *, purpose, width=None, height=None, json_schema=None, max_tokens=64,
+             timeout=None) -> ChatResult:
+        """One chat completion about one screenshot (the nervous system's `vision` level), under the image rule of
+        the module docstring: the `vision` endpoint only, on this machine only, a checked PNG, the text screened as
+        any text, the image counted in the budget, its digest and size (never its bytes) in the ledger. Temperature
+        0, thinking off (chat_template_kwargs.enable_thinking false), and with `json_schema` the server's structured
+        output (`structured_outputs.json`, which vLLM enforces while decoding). The result's text is the model's."""
+        if self.provider not in IMAGE_PROVIDERS:
+            raise InferenceError("unsupported_content", f"the {self.provider} endpoint is never sent an image; only "
+                                 "the vision model's is, so nothing was sent")
+        w, h = check_image(png, width, height)
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("look needs a text part")
+        where = self.guard()
+        if where != "loopback":
+            raise InferenceError("remote_not_authorised", "an image is sent only to a model on this machine "
+                                 "(loopback), whatever remote_allowed says; this endpoint is not, so nothing was sent")
+        words = [{"role": "user", "content": [{"type": "text", "text": text}]}]
+        self.screen(words)
+        if json_schema is not None:
+            check_schema(json_schema)
+        max_tokens = min(int(max_tokens or self.cfg.max_output_tokens), self.cfg.max_output_tokens)
+        need = estimate_messages(words) + estimate_image_tokens(w, h) + max_tokens
+        if need > self.cfg.max_context_tokens:
+            raise InferenceError("context_overflow", f"prompt estimate {need - max_tokens} (the image {w}x{h}: "
+                                 f"{estimate_image_tokens(w, h)}) + output {max_tokens} tokens exceeds "
+                                 f"max_context_tokens {self.cfg.max_context_tokens}")
+        allowance = self.cfg.read_timeout if timeout is None else min(timeout, self.cfg.read_timeout)
+        began = self.clock()
+        with self._loaded(purpose, timeout) as reload:
+            model = self.model()
+        started = bool(reload) and reload.get("action") == "load"
+        timeout = max(0.0, allowance - (self.clock() - began))
+        url = "data:image/png;base64," + base64.b64encode(bytes(png)).decode("ascii")
+        payload = {"model": model, "max_tokens": max_tokens, "temperature": 0.0, "stream": False,
+                   "messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}},
+                                                             {"type": "text", "text": text}]}],
+                   "chat_template_kwargs": {"enable_thinking": False}}
+        if json_schema is not None:
+            payload["structured_outputs"] = {"json": json_schema}
+        start = self.clock()
+        row = {"at": self.wall(), "purpose": purpose, "model": model, "locality": where, "stream": False,
+               "task_id": self.task_id, "provider": self.provider, "priority": None,
+               "image_sha256": hashlib.sha256(bytes(png)).hexdigest(), "image_width": w, "image_height": h}
+        try:
+            if timeout <= 0:
+                raise InferenceError("timeout", (
+                    "the vision model was started for this call and that took all of the call's "
+                    f"{allowance:.0f} s; it is loaded now" if started else
+                    f"nothing of the call's {allowance:.0f} s was left before the request could be sent"),
+                    retryable=True)
+            with self._loaded(purpose, timeout):
+                conn, resp, attempts, deadline = self._call("POST", "/chat/completions", payload, timeout=timeout)
+                try:
+                    result = self._read_once(conn, resp, deadline)
+                finally:
+                    conn.close()
+            if len(result.text) > max_tokens * MAX_CHARS_PER_TOKEN:      # the endpoint ignored max_tokens
+                result.text, result.finish_reason = result.text[:max_tokens * MAX_CHARS_PER_TOKEN], "length"
+        except InferenceError as err:
+            self._record(row | {"status": err.code, "error": str(err)[:300], "attempts": getattr(err, "attempts", 1),
+                                "latency_ms": round((self.clock() - start) * 1000, 1)})
+            raise
+        result.model = result.model or model
+        result.attempts = attempts
+        result.latency_ms = round((self.clock() - start) * 1000, 1)
+        result.text = strip_thinking(result.text)
+        self._record(row | {"status": "ok", "prompt_tokens": result.prompt_tokens,
+                            "completion_tokens": result.completion_tokens, "latency_ms": result.latency_ms,
+                            "attempts": attempts, "tokens_per_second": result.tokens_per_second,
+                            "cached_tokens": result.cached_tokens})
+        return result
+
     def _loaded(self, purpose, timeout=None):
         """The idle policy may have unloaded the local model: reload it first (the user is told, see self.notices)
         and keep it loaded while the block runs (resources/idle.py). No-op for a gateway without an instance.
         The reload waits no longer than the call may take (`timeout`, capped by cfg.read_timeout like the call's
         own deadline): past that, or when the policy refuses the reload for lack of free memory, the call ends
         'unavailable' at once with the reason, and an unfinished reload keeps going so a later call finds it."""
-        if self.db_path is None or not self.cfg.configured:
+        if self.db_path is None or not self.cfg.configured or self.provider not in IDLE_SERVICES:
             return nullcontext(None)
         from contextlib import contextmanager
         limit = self.cfg.read_timeout if timeout is None else min(timeout, self.cfg.read_timeout)
+        service = IDLE_SERVICES[self.provider]
 
         @contextmanager
         def loaded():
-            with idle.using(self.db_path, "vllm", purpose=purpose, notify=self.notices.append,
+            with idle.using(self.db_path, service, purpose=purpose, notify=self.notices.append,
                             timeout=limit) as reload:
                 if reload and reload.get("action") in ("loading", "refused", "unloading"):
                     raise InferenceError("unavailable", reload["why"], retryable=True)
@@ -893,5 +1033,7 @@ def _decode(text, schema):
     return value, validate(value, schema)
 
 
-__all__ = ["AUTHORIZED_DISCLOSURE", "ChatResult", "ERROR_CODES", "Gateway", "InferenceError", "STATES", "check_content",
-           "estimate_messages", "estimate_tokens", "parse_json", "strip_thinking"]
+__all__ = ["AUTHORIZED_DISCLOSURE", "ChatResult", "ERROR_CODES", "Gateway", "IDLE_SERVICES", "IMAGE_PROVIDERS",
+           "IMAGE_TOKEN_PIXELS", "InferenceError", "MAX_IMAGE_BYTES", "MAX_IMAGE_PIXELS", "STATES", "check_content",
+           "check_image", "estimate_image_tokens", "estimate_messages", "estimate_tokens", "parse_json", "png_size",
+           "strip_thinking"]

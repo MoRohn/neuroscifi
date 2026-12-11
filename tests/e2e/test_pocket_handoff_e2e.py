@@ -247,6 +247,9 @@ def test_an_offer_surfaces_by_itself_with_the_keyboard_open(spark, new_page, siz
     other.locator("#refresh").click()
     nav.go(other, "research")
     other.get_by_role("button", name="Open: " + QUESTION).click()
+    # the opening ends by moving the focus to the research view (research-ui.mjs openTask, once research_get answers):
+    # wait for it, or on a slow runner it lands after the field's focus below and closes the keyboard again
+    expect(other.locator("#researchview")).to_be_focused()
     other.locator("#objective").fill("a draft")
     other.locator("#objective").blur()
     other.locator("#objective").focus()                     # the keyboard opens as the field takes the focus

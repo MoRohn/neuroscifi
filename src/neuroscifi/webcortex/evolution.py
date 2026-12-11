@@ -999,7 +999,8 @@ def metrics(db, now, *, since=None, record=False) -> dict:
                     f"AND NOT ({_counted()})", since)
     decided = outcomes.get("confirmed", 0) + outcomes.get("error", 0)
     finished = db.execute("SELECT usage, json_extract(result,'$.memory.answered_from_memory') FROM web_tasks WHERE "
-                          "status IN ('completed','partial') AND coalesce(finished_at, updated_at)>=?",
+                          "status IN ('completed','partial') AND mode<>'act' AND "      # research only (NERVOUS E5)
+                          "coalesce(finished_at, updated_at)>=?",
                           (since,)).fetchall()
     requests = sum(int(state.finite((state.loads(u, {}) or {}).get("requests"), 0)) for u, _ in finished)
     from_memory = sum(1 for _, m in finished if m)
@@ -1224,7 +1225,7 @@ def _yields(db) -> dict:
     for mode, n, produced in db.execute(
             "SELECT mode, count(*), sum(EXISTS(SELECT 1 FROM web_knowledge k WHERE k.task_id=t.id AND "
             "k.provenance='verified_conclusion')) FROM web_tasks t WHERE status IN ('completed','partial') "
-            "GROUP BY mode"):
+            "AND mode<>'act' GROUP BY mode"):                                  # research only (NERVOUS E5)
         modes[mode] = {"tasks": n, "tasks_with_verified": produced or 0}
     return {"providers": providers, "modes": modes}
 

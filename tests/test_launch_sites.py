@@ -198,6 +198,19 @@ SITES = {
                        "answer never read"),
     ("neuroscifi.webcortex.net:SafeFetcher._await", "loop"):
         (1, "request", "waiting for one read-ahead fetch, bounded"),
+    ("neuroscifi.nervous.levels.structure_web:Session.start", "thread"):
+        (1, "request", "the browser session of one action task on one web grant (Playwright's sync API on its own "
+                       "thread); closed at task end, killed with its whole process tree by the watchdog"),
+    ("neuroscifi.nervous.levels.input_wlr:_run", "process"):
+        (1, "request", "one keyboard-injector run for one granted input operation (live_session grant, focus checked first), "
+                       "argv list, no shell, bounded by TIMEOUT; never run by a test"),
+    ("neuroscifi.nervous.levels.mobile:_run", "process"):
+        (1, "request", "one adb command for one granted phone operation or read (configured adb path, loopback "
+                       "serial, server on 127.0.0.1, mDNS and USB off, never -a), argv list, no shell, nothing on "
+                       "stdin, bounded by its timeout; tests inject a fake runner"),
+    ("neuroscifi.nervous.levels.structure_web:Session.run", "loop"):
+        (1, "request", "waiting for one browser call while asking the task's stop; past its timeout plus GRACE, or on "
+                       "a stop, it kills the browser tree and ends"),
     ("neuroscifi.webcortex.net:SafeFetcher.speculate", "thread"):
         (1, "request", "one read-ahead fetch inside a running research task (its own budget and gate)"),
     ("neuroscifi.webcortex.net:_Watchdog._watch", "loop"):
@@ -248,6 +261,30 @@ SITES = {
         (1, "owner", "stops that run's own container by its name, past its time limit or when interrupted"),
     ("neuroscifi.learning.candidate:test", "process"):
         (1, "request", "the candidate's fresh-process practice test, inside the night's learning step"),
+    ("neuroscifi.nervous.levels.sandbox:_start", "process"):
+        (1, "request", "one bwrap sandbox for one operation of an action task (a command, or the task's MCP server, "
+                       "closed at task end), or the once-per-process probe; killed with its whole process group at "
+                       "its wall clock, output cap or the task's stop"),
+    ("neuroscifi.nervous.levels.sandbox:_knows_disable_userns", "process"):
+        (1, "request", "`bwrap --help`, once per process, to learn whether this bwrap knows --disable-userns"),
+    ("neuroscifi.nervous.levels.sandbox:collect", "loop"):
+        (1, "request", "reads one sandboxed command's output with select, bounded by its wall clock and output cap"),
+    ("neuroscifi.nervous.levels.api_mcp:Client._send", "loop"):
+        (1, "request", "writes one request to a sandboxed MCP server with select, bounded by the request's deadline"),
+    ("neuroscifi.nervous.levels.api_mcp:Client._read", "loop"):
+        (1, "request", "reads one answer of a sandboxed MCP server with select, bounded by the request's deadline and "
+                       "the line cap"),
+    # NERVOUS N13, the device mesh: nothing of it starts without an owner's command (D-N9: never by `nsf start`)
+    ("neuroscifi.nervous.mesh.home:serve", "server"):
+        (1, "owner", "`nsf nervous mesh serve`: the optional home listener on 127.0.0.1, in the foreground"),
+    ("neuroscifi.nervous.mesh.home:Home._next", "loop"):
+        (1, "request", "one device's long poll for a delegated request, bounded by its wait (at most 25 s)"),
+    ("neuroscifi.nervous.mesh.embody:Embodiment.run", "loop"):
+        (2, "owner", "`nsf nervous mesh embody` on a device: pulls until Ctrl+C, and its bounded pause when the "
+                     "home is out of reach"),
+    ("neuroscifi.nervous.mesh.delegate:RemoteProvider._wait", "loop"):
+        (1, "request", "one delegated operation of an action task waits for the device's result, bounded by PATIENCE "
+                       "and the request's lease"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.sleep.cli:_commands", "process"):
@@ -273,6 +310,16 @@ SITES = {
     ("neuroscifi.voice.selftest:HostAudio.play", "process"): (1, "owner", "`nsf voice selftest`: plays a sample"),
     ("neuroscifi.voice.selftest:HostAudio.play", "thread"): (1, "owner", "`nsf voice selftest`: feeds the player"),
     ("neuroscifi.acceptance.doctor:_lsblk_chain", "process"): (1, "owner", "`nsf doctor`: lsblk once, read only"),
+    ("neuroscifi.acceptance.nervous.worlds.common:LoopbackServer.start", "thread"):
+        (1, "owner", "NERVOUS evaluator: one world's loopback server, joined at stop"),
+    ("neuroscifi.acceptance.nervous.worlds.service:McpSession.__init__", "process"):
+        (1, "owner", "NERVOUS evaluator: a family C world's MCP server child, waited at close"),
+    ("neuroscifi.acceptance.nervous.worlds.files:TreeDriver._run_to", "process"):
+        (1, "owner", "NERVOUS evaluator: a reference solution runs a world's script, bounded"),
+    ("neuroscifi.acceptance.nervous.run:_head", "process"):
+        (1, "owner", "NERVOUS development run (lane N12): `git rev-parse HEAD` once for the run record, 10 s bound"),
+    ("neuroscifi.acceptance.nervous.run:time_limit", "timer"):
+        (2, "owner", "NERVOUS development run (lane N12): one task's time limit, set and cleared around that task"),
     ("neuroscifi.acceptance.scenarios:_host", "process"): (1, "owner", "`nsf acceptance`: host facts, once"),
     ("neuroscifi.acceptance.scenarios:_subprocess_json", "process"):
         (1, "owner", "`nsf acceptance`: one scenario in a child process"),

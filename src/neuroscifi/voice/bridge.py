@@ -178,6 +178,15 @@ def compose_answer(task, caution=None) -> Reply:
     (ADR-065, display only): the transcript shows each caution, the voice says the first one once, briefly."""
     status, objective = task.get("status"), task.get("objective") or ""
     report = task.get("result") if isinstance(task.get("result"), dict) else None
+    if task.get("mode") == "act" and (status in ("failed", "cancelled") or report is None):
+        # an action task (NERVOUS SPEC 10.2): its report's own sentence says what happened and why in plain words
+        # (nervous/report.py); without one, a sentence of its own, never the stored reason code
+        said = next((str(a["text"]) for a in (report or {}).get("answer") or []
+                     if isinstance(a, dict) and a.get("text")), None)
+        if said is None:
+            said = f"The action on {objective[:120]} " + ("was stopped." if status == "cancelled" else
+                                                          "did not finish.")
+        return _say("research_result", said[:400], task_id=task.get("id"))
     if status in ("failed", "cancelled") or report is None:
         why = {"cancelled": "was cancelled"}.get(status, "did not finish")
         err = (task.get("error") or "")[:200]

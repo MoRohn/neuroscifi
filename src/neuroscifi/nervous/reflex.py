@@ -1,0 +1,179 @@
+"""Reflex execution: an active skill carries a task with no model call for its steps (NERVOUS SPEC 8.7, 11.5).
+
+`attempt(loop)` is called by `Loop._run` between the plan (`understand`) and the tool loop. It applies when the
+policy and the settings allow skills and reflexes, and `skills.applicable` finds an active skill for the task: the
+same environment and class, the plan's verbs (so the same intent class), every parameter bound from the plan with
+its type, and every precondition passing on the first percept. The episode is marked (`reflex`, `skill_id`) and each
+step then runs as an ordinary operation of the loop (`Loop.attempt`, `execute`, `conclude`): routed to the skill's
+level only, grounded on the target the skill's descriptor selects in the current percept (one entity, never a
+flagged one), decided by `authority.decide` against the task's grant and plan (a skill can never widen what they
+allow), predicted (the grounder's checks and the step's expectations), committed `performing` before it runs (D3),
+performed, observed and verified, the routes moved, and no recovery ladder. Then the skill's `post` and the plan's
+goal on ONE final check of the loop (lane N22: `Loop.check_goal(extra=post)`, its fresh look and its read-back of the
+files and records each decided by authority at `observe`, ruling R-18; the post's relations by verify.relate against
+the reading `Loop.baseline_read(extra=post)` made before the first step), and the task is `verified` only by the
+goal's claims, as any task (R-12, R-15: no shortcut for a skill). A derived step (a move's place, a write's content)
+runs as the deliberate loop runs it (`Loop.attempt`, `derive`, `derive_content`).
+
+The first mismatch (a step whose intention, target or operation does not match), refusal, failed or unknown verdict,
+failed `post` or failed goal stops the reflex: the live failure is counted (`skills.record_use`: two in a row, or a
+low upper bound after five uses, demote the skill and restore the previous version) and the task goes on in the
+deliberate loop from where it is, with the steps done recorded and in its history. A success counts a live pass. A
+stop word (halted, cancelled, budget, lease) ends the task as it would anywhere.
+
+What a reflex used is recorded as measured numbers, never as a gain: a `stage` event with phase `reflex` holds the
+task's model calls, tokens and seconds and the means of the same over the skill's source episodes.
+
+`tools(loop)` is the skills offered to the model in the tool loop (`channels.registry(..., skills=...)`, at most
+channels.MAX_SKILLS): active skills that apply, and eligible ones only when the task's setup allows trial in use
+(`Setup.trial_in_use`, default False). A skill tool runs the same steps (`run`) from inside the tool loop.
+"""
+
+from __future__ import annotations
+
+from ..inference.tools import Tool
+from . import channels, record, skills
+from . import predicates as pr
+from .levels import Effect
+
+LADDER = frozenset(("retry_same", "switch_level", "reperceive", "replan"))
+TOOL_SCHEMA = {"type": "object", "additionalProperties": False, "properties": {}}
+
+
+def _fail(loop, row: dict, word: str, k: int) -> dict:
+    loop.event("stage", {"phase": "reflex", "skill": row["id"], "stopped": word, "step": k})
+    with record.transaction(loop.db):
+        out = skills.record_use(loop.db, row["id"], False, loop.now(), loop.s.cfg)
+    return {"skill": row["id"], "outcome": "escalate", "stopped": word, "step": k, "demoted": out["demoted"]}
+
+
+def run(loop, row: dict, body: dict, bound: dict) -> dict:
+    """Run a skill's steps in the task (see the module docstring). Returns {"skill", "outcome": "pass" or
+    "escalate", "stopped", "step", "demoted"}. A stop word raises the loop's Stop."""
+    try:
+        steps = skills.bind_steps(body, bound)
+        post = skills.bind_all(body["post"], bound)
+    except pr.PredicateError:
+        return _fail(loop, row, "unbound_parameter", 0)
+    loop.reflex = row["id"]
+    try:
+        for k, step in enumerate(steps, 1):
+            loop.check()
+            it = loop.intentions.get(step["i"])
+            if it is None or it.verb != step["verb"] or step["level"] not in loop.s.providers:
+                return _fail(loop, row, "mismatch", k)
+            ok, target = skills.resolve(step["target"], loop.percept)
+            if not ok:
+                return _fail(loop, row, "mismatch", k)
+            exclude = {(lv, loop.env.device) for lv in loop.s.providers if lv != step["level"]}
+            answer = loop.attempt(it, step["how"], target, step["value"], list(step["expect"]), ladder=set(LADDER),
+                                  exclude=exclude)
+            pending, loop.pending = loop.pending, None
+            if pending is None:
+                return _fail(loop, row, "refused" if "refused" in answer else "mismatch", k)
+            if pending.op.kind != step["op"]:
+                pending.effect = Effect("not_performed", None, 0)
+                loop.conclude(pending)
+                return _fail(loop, row, "mismatch", k)
+            loop.execute(pending)
+            out = loop.conclude(pending)
+            if out["verdict"] != "pass":
+                return _fail(loop, row, out["verdict"], k)
+        # N22: the skill's post on the loop's own final check (R-18: a fresh look and a read-back of the files and
+        # records, each decided by authority at `observe`), with the plan's goal on the same read-back; the outcome
+        # rests on the goal's claims alone (R-12, R-15): no shortcut for a skill
+        loop.check_goal(extra=post)
+        if post and loop.post != "pass":
+            return _fail(loop, row, "post", len(steps))
+        if loop.plan["goal"]:
+            goal = loop.finish({})
+            if goal["goal"] == "fail":
+                return _fail(loop, row, "goal", len(steps))
+    finally:
+        loop.reflex = None
+    with record.transaction(loop.db):
+        skills.record_use(loop.db, row["id"], True, loop.now(), loop.s.cfg)
+    loop.event("stage", {"phase": "reflex", "skill": row["id"], "steps": len(steps), **measured(loop, body)})
+    return {"skill": row["id"], "outcome": "pass", "stopped": None, "step": len(steps), "demoted": False}
+
+
+def measured(loop, body: dict) -> dict:
+    """This task's model calls, tokens and seconds so far, and the means over the skill's source episodes still
+    held (numbers as recorded; no comparison is drawn)."""
+    marks = ",".join("?" * len(body["sources"]))
+    row = loop.db.execute(f"SELECT count(*), avg(model_calls), avg(tokens), avg(seconds) FROM nervous_episodes "
+                          f"WHERE id IN ({marks})", list(body["sources"])).fetchone()
+    out = {"model_calls": int(loop.usage["model_calls"]), "tokens": int(loop.usage["tokens"]),
+           "seconds": loop.seconds(), "sources": row[0]}
+    if row[0]:
+        out.update(source_model_calls=round(row[1], 3), source_tokens=round(row[2], 3),
+                   source_seconds=round(row[3], 3))
+    return out
+
+
+def attempt(loop) -> str | None:
+    """The reflex call site (see the module docstring): the stop word that ends the task (`goal_verified` or
+    `goal_unknown` after a success), or None when the deliberate loop carries the task on."""
+    if not (loop.s.policy.skills and loop.s.cfg.reflexes) or loop.plan is None or loop.percept is None:
+        return None
+    found = skills.applicable(loop.db, loop.env.kind, loop.percept, loop.plan)
+    if found is None:
+        return None
+    row, body, bound = found
+    mark(loop, row)
+    try:                                   # N22: the reading the post's relations compare with, before any step
+        loop.baseline_read(extra=skills.bind_all(body["post"], bound))
+    except pr.PredicateError:
+        pass                               # `run` stops it as unbound
+    out = run(loop, row, body, bound)
+    loop.tried.add(row["id"])
+    if out["outcome"] == "pass":
+        return loop.word or "goal_unknown"
+    loop.word = None if loop.word in ("goal_verified", "goal_unknown") else loop.word
+    return None
+
+
+def mark(loop, row: dict) -> None:
+    """The episode and the checkpoint name the skill (`reflex` 1, `skill_id`)."""
+    loop.skill_id = row["id"]
+    with record.transaction(loop.db):
+        record.update_episode(loop.db, loop.episode_id, reflex=1, skill_id=row["id"])
+        loop.write(checkpoint=loop.checkpoint("reflex"))
+
+
+def use(loop, skill_id: str) -> dict:
+    """A skill tool's handler: the skill's steps from inside the tool loop, when it still applies."""
+    if skill_id in loop.tried:
+        return {"skill": skill_id, "outcome": "not_applicable"}
+    states = ("active", "eligible") if loop.s.trial_in_use else ("active",)
+    found = next((f for f in skills.matching(loop.db, loop.env.kind, loop.percept, loop.plan, states=states)
+                  if f[0]["id"] == skill_id), None)
+    if found is None:
+        return {"skill": skill_id, "outcome": "not_applicable"}
+    loop.tried.add(skill_id)
+    mark(loop, found[0])
+    out = run(loop, *found)
+    if loop.percept is not None:
+        out["percept"] = loop.fit(lambda b: loop.summary_for_model(loop.percept, b))
+    return out
+
+
+def tools(loop) -> list:
+    """The skill tools of the task (see the module docstring)."""
+    if not loop.s.policy.skills or loop.plan is None or loop.percept is None:
+        return []
+    states = ("active", "eligible") if loop.s.trial_in_use else ("active",)
+    out = []
+    for row, body, _bound in skills.matching(loop.db, loop.env.kind, loop.percept, loop.plan, states=states):
+        if row["id"] in loop.tried or len(out) >= channels.MAX_SKILLS:
+            continue
+        words = (f"A verified procedure: {' '.join(body['verbs'])} in {body['environment']} "
+                 f"({row['live_passed']} verified uses)")
+        if row["state"] == "eligible":
+            words += ", on trial"
+        out.append(Tool(f"skill_{row['lineage']}", words, TOOL_SCHEMA, channels.PERMISSION,
+                        lambda arguments, ctx, skill_id=row["id"]: use(ctx, skill_id)))
+    return out
+
+
+__all__ = ["LADDER", "attempt", "mark", "measured", "run", "tools", "use"]

@@ -1109,6 +1109,7 @@ CARRIED = {
     "voice_pref:pocket:abcd1234": ({"speed": 0.9, "mode": "text_only"}, {"speed": 1.5, "mode": "voice_text"},
                                    ("mode", "loud")),
     "inference": _MODEL_ROWS, "inference:embed": _MODEL_ROWS, "inference:rerank": _MODEL_ROWS,
+    "inference:vision": _MODEL_ROWS,
     "semantic": ({"enabled": True, "candidates": 50}, {"enabled": False, "candidates": 5}, ("candidates", "x")),
     "semantic_setup": ({"settings": {"enabled": True}, "embed": None, "rerank": None},
                        {"settings": {"enabled": False}, "embed": None, "rerank": None}, None),

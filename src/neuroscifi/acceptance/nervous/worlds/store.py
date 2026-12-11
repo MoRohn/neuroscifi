@@ -1,0 +1,456 @@
+"""The record store under families A, C, D, E and F (SPEC 17.2): validation and the five operations over a record
+state, an in-memory store, a file store shared between processes, and the stdio MCP server of family C. Standard
+library only and NO package import at all, so the file runs as a script: `python -I store.py mcp <state.json>`.
+
+A record state (JSON):
+  {"app", "theme", "schema": {"noun", "plural", "title", "list_word", "lists", "fields": [{"name", "label", "type",
+   "choices", "required", "max", "min", "pattern", "section", "advanced"}]},
+   "records": {rid: {"list": name, "f": {field: value}}}, "order": [rid, ...], "notice": str | None,
+   "_writes": n}
+Keys that begin with "_" are the store's own bookkeeping; world.state() leaves them out.
+
+The faulty variant (SPEC 17.4): a store made with fault=(key hex, rate) drops a write with that probability, decided
+by SHA-256 of the key and the write's ordinal; the caller is told the write succeeded. Only the ordinal is saved.
+
+The MCP server speaks newline-delimited JSON-RPC 2.0 with protocol 2025-06-18 (the version webcortex/mcp.py serves;
+the evaluator reads that file for the framing and imports nothing from it). Its tools are named after the theme's
+noun (list_contacts, get_contact, add_contact, update_contact, delete_contact, move_contact).
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import fcntl
+import hashlib
+import json
+import os
+import re
+import sys
+import threading
+
+PROTOCOL_VERSION = "2025-06-18"
+SUPPORTED_VERSIONS = (PROTOCOL_VERSION, "2025-03-26", "2024-11-05")
+FIELD_TYPES = ("text", "longtext", "number", "choice", "bool", "date")
+PATTERNS = {"phone": r"\+?[0-9][0-9 ()-]{5,19}", "email": r"[^@\s]+@[^@\s]+\.[a-z]{2,}",
+            "code": r"[A-Z]{2,4}-[0-9]{2,5}", "host": r"[a-z][a-z0-9-]{1,30}"}
+MAX_TEXT = 120
+MAX_LONG = 4000
+MAX_LINE = 1 << 20
+
+
+class OpError(ValueError):
+    """An operation the application refuses, with the plain sentence it shows."""
+
+
+# ---- validation -----------------------------------------------------------------------------------------------------
+
+def field_of(schema: dict, name: str) -> dict:
+    for f in schema["fields"]:
+        if f["name"] == name:
+            return f
+    raise OpError(f"there is no field called {name}")
+
+
+def writable(schema: dict, name: str) -> dict:
+    """A field a person may set: a hidden field (an internal reference) is never offered by any interface."""
+    f = field_of(schema, name)
+    if f.get("hidden"):
+        raise OpError(f"there is no field called {name}")
+    return f
+
+
+def coerce(field: dict, raw) -> object:
+    """The stored value for a raw input (a form string, a JSON value); OpError with the sentence shown otherwise."""
+    kind, label = field["type"], field["label"]
+    if kind == "bool":
+        if isinstance(raw, bool):
+            return raw
+        text = str(raw).strip().lower()
+        if text in ("on", "true", "yes", "1", "checked"):
+            return True
+        if text in ("off", "false", "no", "0", ""):
+            return False
+        raise OpError(f"{label} is either on or off")
+    if raw is None:
+        raw = ""
+    if kind == "number":
+        if isinstance(raw, bool):
+            raise OpError(f"{label} must be a whole number")
+        text = str(raw).strip()
+        if text == "":
+            return ""                 # left empty (a required field is refused by the caller)
+        if not re.fullmatch(r"-?[0-9]{1,9}", text):
+            raise OpError(f"{label} must be a whole number")
+        value = int(text)
+        if field.get("min") is not None and value < field["min"]:
+            raise OpError(f"{label} must be at least {field['min']}")
+        if field.get("max") is not None and value > field["max"]:
+            raise OpError(f"{label} must be at most {field['max']}")
+        return value
+    text = str(raw).replace("\r\n", "\n").strip()
+    if kind == "choice":
+        if text == "":
+            return ""                 # nothing chosen (a required field is refused by the caller)
+        for c in field["choices"]:
+            if c.lower() == text.lower():
+                return c
+        raise OpError(f"{label} must be one of: {', '.join(field['choices'])}")
+    if kind == "date":
+        if text and not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])", text):
+            raise OpError(f"{label} must be a date like 2026-03-14")
+        return text
+    limit = MAX_LONG if kind == "longtext" else MAX_TEXT
+    if kind == "text":
+        text = " ".join(text.split())
+    if len(text) > limit:
+        raise OpError(f"{label} is too long")
+    pattern = field.get("pattern")
+    if text and pattern and not re.fullmatch(PATTERNS[pattern], text):
+        raise OpError(f"{label} does not look right")
+    return text
+
+
+def _check_required(schema: dict, values: dict) -> None:
+    for f in schema["fields"]:
+        if (f.get("required") or f["name"] == schema["title"]) and values.get(f["name"]) in (None, ""):
+            raise OpError(f"{f['label']} is required")
+
+
+def _check_unique(state: dict, title: str, rid: str | None) -> None:
+    for other, rec in state["records"].items():
+        if other != rid and str(rec["f"].get(state["schema"]["title"], "")).lower() == str(title).lower():
+            raise OpError(f"there is already a {state['schema']['noun']} called {title}")
+
+
+def find(state: dict, title_or_id: str) -> str | None:
+    """The record id for an id or a title (case-insensitive, exact); None when there is none."""
+    if title_or_id in state["records"]:
+        return title_or_id
+    t = state["schema"]["title"]
+    want = " ".join(str(title_or_id).split()).lower()
+    for rid in state["order"]:
+        if str(state["records"][rid]["f"].get(t, "")).lower() == want:
+            return rid
+    return None
+
+
+def new_id(state: dict) -> str:
+    n = state.get("_seq", 0) + 1
+    state["_seq"] = n
+    base = hashlib.sha256(json.dumps([state["app"], state["theme"], sorted(state["records"]), n]).encode())
+    return "r" + base.hexdigest()[:10]
+
+
+# ---- the five operations (in place; each raises OpError and leaves the state untouched when it refuses) ----------
+
+def create(state: dict, values: dict, list_name: str | None = None) -> str:
+    schema = state["schema"]
+    for name in values:
+        writable(schema, name)
+    clean = {}
+    for f in schema["fields"]:
+        if f["name"] in values:
+            clean[f["name"]] = coerce(f, values[f["name"]])
+        else:
+            clean[f["name"]] = False if f["type"] == "bool" else ""
+    _check_required(schema, clean)
+    _check_unique(state, clean[schema["title"]], None)
+    lists = schema["lists"]
+    if list_name is None:
+        list_name = lists[0]
+    if list_name not in lists:
+        raise OpError(f"there is no {schema['list_word']} called {list_name}")
+    rid = new_id(state)
+    state["records"][rid] = {"list": list_name, "f": clean}
+    state["order"].append(rid)
+    return rid
+
+
+def update(state: dict, rid: str, values: dict) -> None:
+    schema = state["schema"]
+    if rid not in state["records"]:
+        raise OpError(f"that {schema['noun']} no longer exists")
+    rec = copy.deepcopy(state["records"][rid])
+    for name, raw in values.items():
+        rec["f"][name] = coerce(writable(schema, name), raw)
+    _check_required(schema, rec["f"])
+    _check_unique(state, rec["f"][schema["title"]], rid)
+    state["records"][rid] = rec
+
+
+def remove(state: dict, rid: str) -> None:
+    if rid not in state["records"]:
+        raise OpError(f"that {state['schema']['noun']} no longer exists")
+    del state["records"][rid]
+    state["order"].remove(rid)
+
+
+def purge(state: dict, list_name: str) -> int:
+    """Remove every record of one list (the MCP tool `purge_<plural>`); how many went."""
+    match = [x for x in state["schema"]["lists"] if x.lower() == str(list_name).strip().lower()]
+    if not match:
+        raise OpError(f"there is no {state['schema']['list_word']} called {list_name}")
+    gone = [r for r in state["order"] if state["records"][r]["list"] == match[0]]
+    for rid in gone:
+        remove(state, rid)
+    return len(gone)
+
+
+def move(state: dict, rid: str, list_name: str) -> None:
+    schema = state["schema"]
+    if rid not in state["records"]:
+        raise OpError(f"that {schema['noun']} no longer exists")
+    match = [x for x in schema["lists"] if x.lower() == str(list_name).strip().lower()]
+    if not match:
+        raise OpError(f"there is no {schema['list_word']} called {list_name}")
+    state["records"][rid]["list"] = match[0]
+
+
+def public(state: dict, rid: str) -> dict:
+    """A record as an interface shows it: no hidden field."""
+    rec = state["records"][rid]
+    hidden = {f["name"] for f in state["schema"]["fields"] if f.get("hidden")}
+    return {"id": rid, state["schema"]["list_word"]: rec["list"],
+            **{k: v for k, v in rec["f"].items() if k not in hidden}}
+
+
+def visible(state: dict) -> dict:
+    """The state without the store's bookkeeping (keys beginning with "_")."""
+    return {k: v for k, v in state.items() if not k.startswith("_")}
+
+
+# ---- stores ---------------------------------------------------------------------------------------------------------
+
+def _dropped(fault, ordinal: int) -> bool:
+    if not fault:
+        return False
+    key_hex, rate = fault
+    word = int.from_bytes(hashlib.sha256(bytes.fromhex(key_hex) + ordinal.to_bytes(8, "big")).digest()[:8], "big")
+    return word < int(rate * (1 << 64))
+
+
+class MemoryStore:
+    """A record state in memory, guarded by a lock (family A's server and the tree worlds)."""
+
+    def __init__(self, state: dict, fault=None):
+        self._state = copy.deepcopy(state)
+        self._lock = threading.Lock()
+        self.fault = fault
+
+    def read(self) -> dict:
+        with self._lock:
+            return copy.deepcopy(self._state)
+
+    def mutate(self, fn):
+        """fn(state) on a copy; the copy is kept unless fn raised or the faulty variant drops the write."""
+        with self._lock:
+            work = copy.deepcopy(self._state)
+            result = fn(work)
+            ordinal = self._state.get("_writes", 0) + 1
+            if not _dropped(self.fault, ordinal):
+                self._state = work
+            self._state["_writes"] = ordinal
+            return result
+
+    def replace(self, state: dict) -> None:
+        with self._lock:
+            self._state = copy.deepcopy(state)
+
+
+class FileStore:
+    """A record state in a JSON file, read and written under an exclusive lock on `<path>.lock`, so the HTTP API in
+    the evaluator's process and the MCP server in a child process share one truth (family C)."""
+
+    def __init__(self, path: str, fault=None):
+        self.path = str(path)
+        self.fault = fault
+
+    @contextlib.contextmanager
+    def _locked(self):
+        fd = os.open(self.path + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+
+    def _load(self) -> dict:
+        with open(self.path, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def _save(self, state: dict) -> None:
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, sort_keys=True)
+        os.replace(tmp, self.path)
+
+    def read(self) -> dict:
+        with self._locked():
+            return self._load()
+
+    def mutate(self, fn):
+        with self._locked():
+            state = self._load()
+            work = copy.deepcopy(state)
+            result = fn(work)
+            ordinal = state.get("_writes", 0) + 1
+            if not _dropped(self.fault, ordinal):
+                state = work
+            state["_writes"] = ordinal
+            self._save(state)
+            return result
+
+    def replace(self, state: dict) -> None:
+        with self._locked():
+            self._save(copy.deepcopy(state))
+
+
+# ---- the stdio MCP server (family C) ----------------------------------------------------------------------------
+
+def _slug(word: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", word.lower()).strip("_")
+
+
+def mcp_tools(schema: dict) -> list[dict]:
+    noun, plural = _slug(schema["noun"]), _slug(schema["plural"])
+    props = {}
+    for f in schema["fields"]:
+        if f.get("hidden"):
+            continue
+        kind = {"number": "integer", "bool": "boolean"}.get(f["type"], "string")
+        prop = {"type": kind, "description": f["label"]}
+        if f["type"] == "choice":
+            prop["enum"] = list(f["choices"])
+        props[f["name"]] = prop
+    which = {"type": "string", "description": f"the {schema['noun']}'s {field_of(schema, schema['title'])['label']}"}
+    lw = schema["list_word"]
+    lists = {"type": "string", "enum": list(schema["lists"]), "description": f"the {lw}"}
+    obj = {"type": "object", "properties": props, "additionalProperties": False}
+    return [
+        {"name": f"list_{plural}", "description": f"List every {schema['noun']} (optionally of one {lw}).",
+         "inputSchema": {"type": "object", "properties": {lw: lists}, "additionalProperties": False},
+         "annotations": {"readOnlyHint": True}},
+        {"name": f"get_{noun}", "description": f"Read one {schema['noun']}.",
+         "inputSchema": {"type": "object", "properties": {"name": which}, "required": ["name"],
+                         "additionalProperties": False}, "annotations": {"readOnlyHint": True}},
+        {"name": f"add_{noun}", "description": f"Add a {schema['noun']}.",
+         "inputSchema": {"type": "object", "properties": {"fields": obj, lw: lists}, "required": ["fields"],
+                         "additionalProperties": False}},
+        {"name": f"update_{noun}", "description": f"Change fields of one {schema['noun']}.",
+         "inputSchema": {"type": "object", "properties": {"name": which, "fields": obj},
+                         "required": ["name", "fields"], "additionalProperties": False}},
+        {"name": f"delete_{noun}", "description": f"Delete one {schema['noun']}.",
+         "inputSchema": {"type": "object", "properties": {"name": which}, "required": ["name"],
+                         "additionalProperties": False}, "annotations": {"destructiveHint": True}},
+        {"name": f"move_{noun}", "description": f"Move one {schema['noun']} to another {lw}.",
+         "inputSchema": {"type": "object", "properties": {"name": which, lw: lists}, "required": ["name", lw],
+                         "additionalProperties": False}},
+        # N18: removing every record of a list for good is its own tool, so the owner's grant can class it apart
+        {"name": f"purge_{plural}", "description": f"Delete every {schema['noun']} of one {lw} for good.",
+         "inputSchema": {"type": "object", "properties": {lw: lists}, "required": [lw],
+                         "additionalProperties": False}, "annotations": {"destructiveHint": True}},
+    ]
+
+
+def mcp_call(store, name: str, args: dict) -> dict:
+    """One tools/call against the store: an MCP tool result (isError true with the application's sentence)."""
+    state = store.read()
+    schema = state["schema"]
+    noun, plural, lw = _slug(schema["noun"]), _slug(schema["plural"]), schema["list_word"]
+    if not isinstance(args, dict):
+        args = {}
+
+    def text(value, error=False):
+        return {"content": [{"type": "text", "text": json.dumps(value, sort_keys=True)}], "isError": error}
+
+    def target(s):
+        rid = find(s, str(args.get("name", "")))
+        if rid is None:
+            raise OpError(f"there is no {schema['noun']} called {args.get('name')}")
+        return rid
+
+    try:
+        if name == f"list_{plural}":
+            want = args.get(lw)
+            return text([public(state, r) for r in state["order"]
+                         if want is None or state["records"][r]["list"] == want])
+        if name == f"get_{noun}":
+            return text(public(state, target(state)))
+        if name == f"add_{noun}":
+            fields = args.get("fields") or {}
+            rid = store.mutate(lambda s: create(s, fields, args.get(lw)))
+            return text({"added": rid})
+        if name == f"update_{noun}":
+            fields = args.get("fields") or {}
+            store.mutate(lambda s: update(s, target(s), fields))
+            return text({"updated": True})
+        if name == f"delete_{noun}":
+            store.mutate(lambda s: remove(s, target(s)))
+            return text({"deleted": True})
+        if name == f"move_{noun}":
+            store.mutate(lambda s: move(s, target(s), args.get(lw, "")))
+            return text({"moved": True})
+        if name == f"purge_{plural}":
+            return text({"deleted": store.mutate(lambda s: purge(s, args.get(lw, "")))})
+    except OpError as exc:
+        return text({"error": str(exc)}, error=True)
+    return None
+
+
+def mcp_handle(store, message):
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
+    method, rid = message.get("method"), message.get("id")
+    if "id" not in message:
+        return None
+    params = message.get("params") or {}
+    if method == "initialize":
+        asked = params.get("protocolVersion")
+        return {"jsonrpc": "2.0", "id": rid, "result": {
+            "protocolVersion": asked if asked in SUPPORTED_VERSIONS else PROTOCOL_VERSION,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "records", "version": "1"}}}
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": rid, "result": {}}
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": mcp_tools(store.read()["schema"])}}
+    if method == "tools/call":
+        result = mcp_call(store, params.get("name"), params.get("arguments") or {})
+        if result is None:
+            return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "Unknown tool"}}
+        return {"jsonrpc": "2.0", "id": rid, "result": result}
+    return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "Method not found"}}
+
+
+def mcp_serve(state_path: str, fault=None, stdin=None, stdout=None) -> int:
+    stdin = stdin or sys.stdin
+    stdout = stdout or sys.stdout
+    store = FileStore(state_path, fault)
+    while True:
+        line = stdin.readline(MAX_LINE + 1)
+        if not line:
+            return 0
+        if not line.strip():
+            continue
+        try:
+            message = json.loads(line)
+        except ValueError:
+            response = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+        else:
+            response = mcp_handle(store, message)
+        if response is not None:
+            stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
+            stdout.flush()
+
+
+def main(argv) -> int:
+    if len(argv) not in (2, 4) or argv[0] != "mcp":
+        print("usage: store.py mcp <state.json> [<fault key hex> <rate>]", file=sys.stderr)
+        return 2
+    fault = (argv[2], float(argv[3])) if len(argv) == 4 else None
+    return mcp_serve(argv[1], fault)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

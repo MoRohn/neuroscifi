@@ -5,7 +5,7 @@
 // (exact UTC time), where it came from and the kind of research; then the buttons.
 
 export const TASK_LABELS = { queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
-                             synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' };
+                             synthesizing: 'Synthesizing', acting: 'Acting', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' };
 export const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
 export const isActive = (t) => !TERMINAL.includes(t.status) && !t.proposed;
 

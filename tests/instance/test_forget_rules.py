@@ -53,6 +53,9 @@ def files(instance, tmp_path):
     PublicCache(out["webcache"]).close()
     Store(out["pocket"])
     Ledger(out["inference"])
+    from neuroscifi.nervous.mesh import store as embodiment
+    out["embodiment"] = tmp_path / "individual.embodiment.sqlite"         # on a device (NERVOUS W5)
+    embodiment.connect(out["embodiment"]).close()
     return out
 
 
@@ -118,6 +121,7 @@ def test_every_test_a_rule_names_is_collected():
 def test_the_gaps_are_exactly_these():
     """A gap is closed or added only deliberately: by changing GAPS and this list together."""
     assert {name: gap.tables for name, gap in forget_rules.GAPS.items()} == {
+        "embodiment_copies_until_next_contact": (("embodiment", "grants"), ("embodiment", "skills")),   # D-N8
         "artifact_store_corrupt_copies": (("files", "<stem>.artifacts.sqlite.corrupt-*"),),
         "artifact_export_partial_after_kill": (("files", "<export folder>/.nsf-partial-<hex>"),),
         "searxng_container_log": (("files", "the SearXNG container's log"),),
@@ -207,7 +211,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     assert {key for key in held if key in carried or (_setting_of(key) or ("",))[0] == "carried"} == \
         set(checkpoints._carried_rows(db))
     assert carried == {*checkpoints.CARRIED_ROWS, *checkpoints.CARRIED_ROW_PREFIXES, "inference:"} - \
-        {"inference:embed", "inference:rerank"}
+        {"inference:embed", "inference:rerank", "inference:vision"}
     assert forget_rules.SETTINGS["config"][0] == "carried in part"
 
 

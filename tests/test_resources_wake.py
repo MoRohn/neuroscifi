@@ -261,7 +261,7 @@ def test_importing_the_policy_reads_no_settings_file_and_survives_no_home(tmp_pa
     env = {"PYTHONPATH": str(idle.REPO / "src"), "PATH": os.environ.get("PATH", ""), "NSF_REPO": str(tmp_path)}
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "['asr', 'embed', 'rerank', 'searxng', 'tts', 'vllm'] 18441 True"
+    assert out.stdout.strip() == "['asr', 'embed', 'rerank', 'searxng', 'tts', 'vision', 'vllm'] 18441 True"
 
 
 def test_a_replaced_services_table_is_what_the_policy_uses(monkeypatch):

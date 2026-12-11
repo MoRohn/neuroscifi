@@ -129,8 +129,8 @@ def report(db, since, until) -> dict:
                                                    "and unsettled", [("prediction", pid), about]))
     modes = []
     rows = db.execute(f"SELECT t.mode, count(*), sum({strategies._REWARD}) FROM web_tasks t WHERE t.status IN "
-                      "('completed','partial') AND coalesce(t.finished_at, t.updated_at) BETWEEN ? AND ? GROUP BY "
-                      "t.mode ORDER BY t.mode", period).fetchall()
+                      "('completed','partial') AND t.mode<>'act' AND coalesce(t.finished_at, t.updated_at) BETWEEN ? "
+                      "AND ? GROUP BY t.mode ORDER BY t.mode", period).fetchall()      # research only (NERVOUS E5)
     total = sum(n for _, n, _ in rows)
     overall = (sum(r or 0 for _, _, r in rows) / total) if total else None
     for mode, n, rewarded in rows:

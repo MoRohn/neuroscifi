@@ -62,6 +62,24 @@ def _at_27(monkeypatch, path):
         assert raw.execute("PRAGMA user_version").fetchone()[0] == 27
 
 
+def _later_objects():
+    """The schema objects the migrations after learning's (LEARNING_VERSION 28) add."""
+    with closing(sqlite3.connect(":memory:")) as at_28, closing(sqlite3.connect(":memory:")) as latest:
+        for script in schema.MIGRATIONS[:schema.LEARNING_VERSION]:
+            at_28.executescript(script)
+        schema.migrate(latest)
+        return ({(t, n) for t, n in latest.execute("SELECT type, name FROM sqlite_master")}
+                - {(t, n) for t, n in at_28.execute("SELECT type, name FROM sqlite_master")})
+
+
+# The objects of 28's schema a later migration builds again with the same rows: 30's web_tasks (NERVOUS E1).
+LATER_CHANGED = {("table", "web_tasks")}
+
+
+def _later_tables():
+    return {n for t, n in _later_objects() if t == "table"}
+
+
 def _added_28():
     with closing(sqlite3.connect(":memory:")) as raw:
         schema.migrate(raw)
@@ -73,9 +91,9 @@ def _added_28():
 
 def test_a_new_individual_is_at_28_with_the_nine_learning_tables_empty(tmp_path):
     db, _ = individual(tmp_path)
-    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == store.SAFETY_COPY_LAST == schema.LEARNING_VERSION == 28
+    assert schema.LEARNING_VERSION == 28 < schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == store.SAFETY_COPY_LAST
     assert schema.MCS_LAST_VERSION == 26
-    assert db.execute("PRAGMA user_version").fetchone()[0] == 28
+    assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
     held = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'learning%'")}
     assert held == set(schema.LEARNING_TABLES) and len(held) == 9
     assert all(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] == 0 for t in held)
@@ -95,20 +113,20 @@ def test_a_file_at_27_with_rows_takes_exactly_one_safety_copy_and_keeps_every_ro
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 28
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert taken == [27] and len(checkpoints.listing(db)) == 1
         assert checkpoints.verify(db, checkpoints.listing(db)[0]["id"], T0 + 20 * 86400)["ok"]
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.LEARNING_TABLES)
+    assert set(after) - set(before) - _later_tables() == set(schema.LEARNING_TABLES)
     assert all(after[t] == [] for t in schema.LEARNING_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same}          # the ledger's rows and ids included
     assert before["improvement_ledger"] and before["decisions"] and before["sleep_cycles"]
     new = _objects(path)
-    assert {k for k in objects if new.get(k) != objects[k]} == {("table", "improvement_ledger")}
-    assert set(new) - set(objects) == _added_28()
+    assert {k for k in objects if new.get(k) != objects[k]} == {("table", "improvement_ledger")} | LATER_CHANGED
+    assert set(new) - set(objects) - _later_objects() == _added_28()
     store.open_existing(path).close()                                            # a second open takes none
     assert taken == [27]
 
@@ -141,7 +159,7 @@ def test_the_software_of_schema_27_refuses_a_file_at_28_and_leaves_its_bytes(tmp
     (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
                                    "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
     said = before.run(where / "src", where, where / "open.py", path).stdout
-    assert said.startswith("Instance schema 28 is newer than this software (27)"), said
+    assert said.startswith(f"Instance schema {schema.SCHEMA_VERSION} is newer than this software (27)"), said
     assert path.read_bytes() == kept
 
 
@@ -156,15 +174,15 @@ def test_with_learning_off_an_individual_is_the_same_as_on_main(tmp_path):
     expected = json.loads((where / "main.json").read_text(encoding="utf-8"))
     assert _load("_identity_script").run(tmp_path / "now.sqlite") == expected
     old, new = _objects(where / "main.sqlite"), _objects(tmp_path / "now.sqlite")
-    assert {k for k in old if new.get(k) != old[k]} == {("table", "improvement_ledger")}
-    assert set(new) - set(old) == _added_28()
+    assert {k for k in old if new.get(k) != old[k]} == {("table", "improvement_ledger")} | LATER_CHANGED
+    assert set(new) - set(old) - _later_objects() == _added_28() and _later_objects() <= set(new)
     old_rows, new_rows = _rows(where / "main.sqlite"), _rows(tmp_path / "now.sqlite")
     assert {t: new_rows[t] for t in old_rows if t != "meta"} == {t: old_rows[t] for t in old_rows if t != "meta"}
     old_meta, new_meta = dict(r[1:] for r in old_rows["meta"]), dict(r[1:] for r in new_rows["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (28, 27)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 27)
     assert born == born_before and new_meta == old_meta
-    assert all(new_rows[t] == [] for t in schema.LEARNING_TABLES)
+    assert all(new_rows[t] == [] for t in (*schema.LEARNING_TABLES, *_later_tables()))
 
 
 def test_the_statements_of_28_run_again_on_a_file_that_has_them_and_change_nothing(tmp_path):

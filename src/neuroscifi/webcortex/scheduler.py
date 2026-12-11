@@ -49,7 +49,7 @@ import time
 from ..instance import store
 from ..instance.errors import Conflict, LeaseHeld, NotFound, ValidationError, WritesPaused
 from . import state
-from .types import MODES, TERMINAL_STATES
+from .types import MODES, RUNNING_STATES, TERMINAL_STATES
 
 log = logging.getLogger(__name__)
 
@@ -815,9 +815,13 @@ def background(db) -> dict:
     return rpolicy.background_gate(rpolicy.db_file(db))
 
 
-def claim_next(db, holder, now, *, lease=None):
+_RUNNING = ",".join(f"'{s}'" for s in RUNNING_STATES)     # fixed words, quoted into claim_next's SQL
+
+
+def claim_next(db, holder, now, *, lease=None, acts_only=False):
     """Claim one runnable task: a queued task, else a running task whose lease expired or whose worker process is
     dead (same host: services.holder_alive, so a crash is recovered without waiting for the lease to expire).
+    `acts_only`: action tasks (mode `act`) alone, as the worker claims while web access is off (D-N7).
     Queued tasks the owner asked for are claimed before autonomous ones (autonomy.AUTONOMOUS_SQL, the same origins
     as orchestrator.is_autonomous), oldest first within each class, so a question does not wait behind refreshes;
     an autonomous task queued more than AUTONOMOUS_DEFER s ago is ordered by age with the owner's, at most one per
@@ -832,6 +836,8 @@ def claim_next(db, holder, now, *, lease=None):
         # The owner's quiet (ADR-050): no background task (curiosity, refresh, monitor run; not a proposal the
         # owner confirmed) is claimed or resumed; it stays queued or interrupted until quiet is off.
         held = "" if owner_switch.allowed(db, "worker.claim_background")[0] else f" AND NOT {owner_switch.HELD_SQL}"
+        if acts_only:           # web access off (D-N7): research waits, an action task may run
+            held += " AND mode='act'"
         # D4: while `concurrent` autonomous investigations are open, queued autonomous tasks wait their turn; so do
         # they while resources.policy.background_gate refuses (RD-46: audio priority, critical memory pressure), and a
         # scope whose budget left is held by running tasks waits for them too (T5-02), without being cancelled.
@@ -853,14 +859,15 @@ def claim_next(db, holder, now, *, lease=None):
                          "LIMIT 1", (now, aged_before)).fetchone()
         resume = False
         if row is None:
-            row = db.execute("SELECT id, lease_holder FROM web_tasks WHERE status IN ('discovering','reading',"
-                             "'evaluating','synthesizing') AND lease_expires_at IS NOT NULL AND lease_expires_at<?"
+            # the running statuses (types.RUNNING_STATES): the research stages and an action task's `acting`
+            row = db.execute(f"SELECT id, lease_holder FROM web_tasks WHERE status IN ({_RUNNING}) AND "
+                             "lease_expires_at IS NOT NULL AND lease_expires_at<?"
                              f"{held} ORDER BY lease_expires_at LIMIT 1", (now,)).fetchone()
             resume = True
         if row is None:
             row = next((r for r in db.execute(
-                "SELECT id, lease_holder FROM web_tasks WHERE status IN ('queued','discovering','reading',"
-                "'evaluating','synthesizing') AND coalesce(stage,'')!='proposed' AND lease_holder IS NOT NULL "
+                f"SELECT id, lease_holder FROM web_tasks WHERE status IN ('queued',{_RUNNING}) AND "
+                "coalesce(stage,'')!='proposed' AND lease_holder IS NOT NULL "
                 f"AND lease_expires_at>=?{held} ORDER BY lease_expires_at LIMIT 50", (now,)).fetchall()
                 if r[1] != holder and holder_alive(r[1]) is False), None)
             if row is not None:
@@ -982,7 +989,9 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
     configuration or the feed list changes. While instance regulation pauses writes nothing is claimed (one
     decision event per pause, result["paused"] says why). While resources.policy.background_gate refuses (a voice
     session capturing or speaking, critical memory pressure) no new autonomous task is claimed or planned; tasks the
-    owner asked for still run (one decision event when the deferral starts and one when it ends; RD-46)."""
+    owner asked for still run (one decision event when the deferral starts and one when it ends; RD-46). While web
+    access is off the worker claims action tasks alone, and only while orchestrator.actions_open (a live grant, the
+    nervous settings readable and not halted; owner decision D-N7); otherwise it waits, as before."""
     from .. import background as owner_switch
     from . import orchestrator, services as service_builder
     db = store.open_existing(db_path)
@@ -1010,11 +1019,16 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
             if max_tasks is not None and len(done) >= max_tasks:
                 break
             cfg = state.get_config(db)
+            acts_only = False
             if not cfg.enabled:
-                if once:
-                    break
-                sleep(poll)
-                continue
+                # D-N7: with web access off, action tasks still run while a grant is live and the nervous settings
+                # are readable and not halted; research, idle investigations and the background pass wait
+                acts_only = orchestrator.actions_open(db, float(clock()))
+                if not acts_only:
+                    if once:
+                        break
+                    sleep(poll)
+                    continue
             allowed, reason = state.write_allowed(db, db_path)
             if not allowed:
                 if paused is None:
@@ -1047,14 +1061,37 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                     state.log_event(db, None, "decision", {"worker": "holding background work: quiet is on",
                                                            "reason": hold} if hold else
                                     {"worker": "background work may run again: quiet is off"}, float(clock()))
-            claimed = claim_next(db, svc.holder, float(clock()))
-            if claimed is None and idle and gate["allowed"]:
+            claimed = claim_next(db, svc.holder, float(clock()), acts_only=acts_only)
+            if claimed is None and idle and gate["allowed"] and not acts_only:
                 # Nothing queued: an idle investigation when the owner enabled autonomy (autonomy.idle decides,
                 # within the D4 budgets and the minimum expected gain; at most once per idle_interval).
                 from . import autonomy
                 planned = autonomy.idle(db, float(clock()))
                 if planned.get("action") == "queued":
                     continue
+                # NERVOUS SPEC 14.2: with sleep off, the nervous background pass (hourly at most; nothing without a
+                # live action grant), stopped between its parts by the owner's activity
+                from ..nervous import consolidate
+                from ..sleep import config as sleep_config, foreground
+                now = float(clock())
+                if not sleep_config.load(db).config.enabled and \
+                        now - store.counter(db, consolidate.BACKGROUND_COUNTER) >= consolidate.BACKGROUND_EVERY:
+                    try:
+                        consolidate.background_pass(db, now, db_path=db_path,
+                                                    stop=lambda: foreground.active(db, float(clock())) is not None)
+                    except Exception as exc:  # noqa: BLE001 - recorded once and logged, never silent
+                        # the learning pass never stops research: one decision event (the error's type only, its
+                        # message may name a path or a value), and its hourly counter set, so it is not retried
+                        # before BACKGROUND_EVERY
+                        log.warning("the nervous background pass failed (%s); research goes on", type(exc).__name__)
+                        if db.in_transaction:
+                            db.rollback()
+                        with store.write(db):
+                            db.execute("INSERT INTO counters(name, value) VALUES(?, ?) ON CONFLICT(name) DO UPDATE "
+                                       "SET value=excluded.value", (consolidate.BACKGROUND_COUNTER, int(now)))
+                            state.log_event(db, None, "decision", {"worker": "the nervous background pass failed; "
+                                                                   "research goes on",
+                                                                   "reason": f"failed: {type(exc).__name__}"}, now)
             if claimed is None:
                 if once:
                     break

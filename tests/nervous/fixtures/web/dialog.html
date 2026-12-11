@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Delete note</title></head>
+<body>
+<main>
+<button type="button" id="open" onclick="document.getElementById('confirm').showModal()">Delete note</button>
+<dialog id="confirm" aria-label="Confirm delete">
+  <p>Really delete?</p>
+  <button type="button" onclick="document.getElementById('confirm').close(); document.getElementById('state').textContent = 'deleted';">Yes, delete</button>
+  <button type="button" onclick="document.getElementById('confirm').close();">Cancel</button>
+</dialog>
+<p id="state" role="status">kept</p>
+</main>
+</body></html>

@@ -8,14 +8,29 @@ allowed call runs the tool's handler, which goes through the same authorised fun
 go back to the model as untrusted data. The model never gets a tool that changes configuration, forgets memory,
 accepts knowledge or resolves questions.
 
-run_with_tools(gateway, messages, registry, ctx, purpose=..., max_rounds=3) runs the bounded loop and returns
-{"result": ChatResult, "decisions": [...], "rounds": n}.
+run_with_tools(gateway, messages, registry, ctx, purpose=..., max_rounds=3, stop=None) runs the bounded loop and
+returns {"result": ChatResult, "decisions": [...], "rounds": n} (and "stopped": word when `stop()` gave one).
+
+A registry may also hold scoped grants and hooks, for a caller that acts in a place the owner allowed:
+- `granted` entries are permission strings (as always) or `Scoped(permission, check)`. A tool is offered when its
+  permission is a granted string or a granted Scoped's. `decide(call, ctx)` runs, after the schema check, the
+  Scoped's `check(name, arguments, ctx)` and then the tool's own `scope(arguments, ctx)`; a word from either refuses
+  the call with "outside the grant: <word>". With `ctx=None` (every old caller) neither runs, and with no Scoped and
+  no `scope` every decision is the old one, key for key.
+- `hooks` (`before(decision, ctx)` and `after(decision, outcome, ctx)`): `before` runs after an allowed decision and
+  may refuse the call (`{"refused": word}`: the handler does not run); `after` runs on every executed or error
+  outcome. Their answers are the outcome's `prediction` and `verification` (the tool message carries the
+  verification too). Without hooks an outcome is exactly the old dict.
+- `stop()` is asked before every round and before every call; a word ends the loop at once.
+- A handler runs inside Presence tracking (`executing`, subsystem `reasoning`, `tool_execution`); a ctx may name other
+  existing words for it with the attributes `activity`, `subsystem`, `secondary` and `purpose`.
+The tools of TOOLS are unchanged: a registry with hooks or scoped grants is built by its own caller.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-from typing import Callable
+from typing import Callable, Protocol
 
 from .jsonschema import check_schema, validate
 
@@ -29,25 +44,44 @@ class Tool:
     parameters: dict
     permission: str
     handler: Callable
+    scope: Callable | None = None          # (arguments, ctx) -> a refusal word, or None when inside the grant
 
     def spec(self) -> dict:
         return {"type": "function", "function": {"name": self.name, "description": self.description,
                                                  "parameters": self.parameters}}
 
 
+@dataclass(frozen=True)
+class Scoped:
+    """A permission granted with a check: `check(tool_name, arguments, ctx)` returns a refusal word or None."""
+    permission: str
+    check: Callable
+
+
+class Hooks(Protocol):
+    def before(self, decision: dict, ctx) -> dict | None:
+        """The prediction of an allowed call; `{"refused": word}` refuses it (the handler does not run)."""
+
+    def after(self, decision: dict, outcome: dict, ctx) -> dict | None:
+        """The verification of an executed (or failed) call."""
+
+
 class ToolRegistry:
-    def __init__(self, tools, granted=()):
+    def __init__(self, tools, granted=(), *, hooks: Hooks | None = None):
         self.tools = {}
         for tool in tools:
             check_schema(tool.parameters)
             self.tools[tool.name] = tool
-        self.granted = set(granted)
+        granted = list(granted)
+        self.scoped = {g.permission: g for g in granted if isinstance(g, Scoped)}
+        self.granted = {g for g in granted if not isinstance(g, Scoped)} | set(self.scoped)
+        self.hooks = hooks
 
     def specs(self) -> list[dict]:
         """Only tools whose permission is granted are offered to the model."""
         return [t.spec() for t in self.tools.values() if t.permission in self.granted]
 
-    def decide(self, call: dict) -> dict:
+    def decide(self, call: dict, ctx=None) -> dict:
         fn = (call or {}).get("function") or {}
         name = fn.get("name") or ""
         out = {"id": (call or {}).get("id"), "name": name, "allowed": False, "reason": None, "arguments": None}
@@ -66,20 +100,41 @@ class ToolRegistry:
         errors = validate(args, tool.parameters)
         if errors:
             return out | {"reason": "invalid arguments: " + "; ".join(errors[:5]), "arguments": args}
+        if ctx is not None:
+            scoped = self.scoped.get(tool.permission)
+            word = scoped.check(name, args, ctx) if scoped is not None else None
+            if word is None and tool.scope is not None:
+                word = tool.scope(args, ctx)
+            if word is not None:
+                return out | {"reason": "outside the grant: " + str(word), "arguments": args}
         return out | {"allowed": True, "arguments": args}
 
     def execute(self, call: dict, ctx) -> dict:
-        decision = self.decide(call)
+        decision = self.decide(call, ctx)
         if not decision["allowed"]:
             return decision | {"status": "refused"}
+        hooked = {}
+        if self.hooks is not None:
+            prediction = self.hooks.before(decision, ctx)
+            hooked["prediction"] = prediction
+            if isinstance(prediction, dict) and prediction.get("refused") is not None:
+                return decision | hooked | {"allowed": False, "status": "refused",
+                                            "reason": str(prediction["refused"])}
         from ..presence import activity      # Presence shows an allow-listed tool while it runs (executing)
         try:
-            with activity.track("executing", subsystem="reasoning", purpose=f"model tool {decision['name']}",
-                                secondary=("tool_execution",), publish=getattr(ctx, "path", None)):
+            with activity.track(getattr(ctx, "activity", "executing"),
+                                subsystem=getattr(ctx, "subsystem", "reasoning"),
+                                purpose=getattr(ctx, "purpose", None) or f"model tool {decision['name']}",
+                                secondary=getattr(ctx, "secondary", ("tool_execution",)),
+                                publish=getattr(ctx, "path", None)):
                 result = self.tools[decision["name"]].handler(decision["arguments"], ctx)
         except Exception as exc:     # an instance error (validation, conflict, disabled) is the tool's answer
-            return decision | {"status": "error", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
-        return decision | {"status": "executed", "result": result}
+            outcome = decision | hooked | {"status": "error", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+        else:
+            outcome = decision | hooked | {"status": "executed", "result": result}
+        if self.hooks is not None:
+            outcome["verification"] = self.hooks.after(decision, outcome, ctx)
+        return outcome
 
 
 def _tool_message(call_id, outcome) -> dict:
@@ -88,25 +143,47 @@ def _tool_message(call_id, outcome) -> dict:
         body["result"] = outcome["result"]
     else:
         body["reason"] = outcome.get("reason") or outcome.get("error")
+    if outcome.get("verification") is not None:
+        body["verification"] = outcome["verification"]
     text = json.dumps(body, default=str)
     if len(text) > MAX_RESULT_CHARS:
         text = text[:MAX_RESULT_CHARS] + "...(truncated)"
     return {"role": "tool", "tool_call_id": call_id or "call", "content": text}
 
 
-def run_with_tools(gateway, messages, registry: ToolRegistry, ctx, *, purpose, max_rounds=3, **kwargs) -> dict:
+def run_with_tools(gateway, messages, registry: ToolRegistry, ctx, *, purpose, max_rounds=3, stop=None,
+                   **kwargs) -> dict:
+    """The bounded tool loop. `stop` (a callable giving a word or None) is asked before every round and before every
+    call: a word returns at once with the last result (or None) and "stopped": word. The last round offers no
+    tools."""
     messages = list(messages)
     decisions, result = [], None
+
+    def stopped(round_no):
+        word = stop() if stop is not None else None
+        if word is None:
+            return None
+        return {"result": result, "decisions": decisions, "rounds": round_no, "stopped": word}
+
     for round_no in range(1, max_rounds + 1):
+        early = stopped(round_no - 1)
+        if early is not None:
+            return early
         offer = registry.specs() if round_no < max_rounds else None   # last round: answer, no more tools
         result = gateway.chat(messages, purpose=purpose, tools=offer or None, **kwargs)
         if not result.tool_calls or not offer:
             return {"result": result, "decisions": decisions, "rounds": round_no}
         messages.append({"role": "assistant", "content": result.text or None, "tool_calls": result.tool_calls})
         for call in result.tool_calls:
+            early = stopped(round_no)
+            if early is not None:
+                return early
             outcome = registry.execute(call, ctx)
-            decisions.append({k: outcome.get(k) for k in ("name", "allowed", "status", "reason", "error",
-                                                         "arguments")})
+            entry = {k: outcome.get(k) for k in ("name", "allowed", "status", "reason", "error", "arguments")}
+            if outcome.get("verification") is not None:
+                verification = outcome["verification"]
+                entry["verdict"] = verification.get("verdict") if isinstance(verification, dict) else verification
+            decisions.append(entry)
             messages.append(_tool_message(call.get("id"), outcome))
     return {"result": result, "decisions": decisions, "rounds": max_rounds}
 
@@ -137,7 +214,8 @@ def _web_research(args, ctx):
     deduplication all apply; it is only queued (the worker runs it), never run inside the model call."""
     from ..webcortex import orchestrator, state
     state.require_enabled(ctx.db)
-    task = orchestrator.submit(ctx.db, args["objective"], ctx.now, origin=ctx.origin)
+    # a model tool never starts an action (SPEC 10.5 of the action programme), whatever its origin
+    task = orchestrator.submit(ctx.db, args["objective"], ctx.now, origin=ctx.origin, nervous_offer=False)
     return {"id": task["id"], "status": task["status"], "deduplicated": bool(task.get("deduplicated"))}
 
 
@@ -168,4 +246,5 @@ def default_registry(granted=(READ,)) -> ToolRegistry:
     return ToolRegistry(TOOLS, granted=granted)
 
 
-__all__ = ["Context", "READ", "SUBMIT", "TOOLS", "Tool", "ToolRegistry", "default_registry", "run_with_tools"]
+__all__ = ["Context", "Hooks", "READ", "SUBMIT", "Scoped", "TOOLS", "Tool", "ToolRegistry", "default_registry",
+           "run_with_tools"]

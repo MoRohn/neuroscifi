@@ -93,6 +93,8 @@ class FakeDocker:
     def _boxes(self, deploy, which):
         if deploy == "vllm":
             return ["neuroscifi-vllm"]
+        if deploy == "vision":
+            return ["neuroscifi-vision"]
         if deploy == "memory":
             return ["neuroscifi-memory", "neuroscifi-memory-ports"]
         return list(VOICE.values()) if which in (None, "all") else [VOICE[which]]

@@ -81,6 +81,15 @@ def test_console_server_starts_without_a_name_lookup(tmp_path, lookups):
     assert lookups == []
 
 
+def test_the_mesh_home_starts_without_a_name_lookup(tmp_path, lookups):
+    from neuroscifi.nervous.mesh import home as mesh_home
+    path = tmp_path / "individual.sqlite"
+    store.create(path, T0).close()
+    srv = mesh_home.server(mesh_home.Home(path), "127.0.0.1", 0)
+    assert answers_one_request(srv, "127.0.0.1") == 404              # a GET is an unknown path, refused
+    assert lookups == []
+
+
 def test_pocket_server_starts_without_a_name_lookup(tmp_path, lookups):
     srv = pocket(("127.0.0.1", 0))
     srv.store = pocket_server.Store(tmp_path / "db")

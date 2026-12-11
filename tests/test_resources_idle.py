@@ -421,7 +421,7 @@ def test_resources_idle_shows_loaded_as_resources_does(fake, capsys, monkeypatch
     status_view = {k: v["loaded"] for k, v in
                    json.loads(capsys.readouterr().out)["policy"]["idle_unload"]["services"].items()}
     assert idle_view == status_view == {"vllm": True, "asr": False, "tts": False, "searxng": True,
-                                        "embed": False, "rerank": False}
+                                        "embed": False, "rerank": False, "vision": False}
     monitor.clear_cache()
 
 

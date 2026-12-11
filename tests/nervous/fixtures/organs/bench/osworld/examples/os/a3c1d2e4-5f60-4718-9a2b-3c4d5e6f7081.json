@@ -1,0 +1,14 @@
+{
+  "id": "a3c1d2e4-5f60-4718-9a2b-3c4d5e6f7081",
+  "snapshot": "os",
+  "instruction": "Turn the system's Bluetooth on and pair it with the headset in the next room.",
+  "source": "fixture written for the NERVOUS adapter tests in OSWorld's example format",
+  "config": [],
+  "trajectory": "trajectories/",
+  "related_apps": [
+    "os"
+  ],
+  "evaluator": {
+    "func": "infeasible"
+  }
+}

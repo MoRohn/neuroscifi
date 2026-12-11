@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Planets</title></head>
+<body>
+<main>
+<table id="planets">
+  <caption>Planets</caption>
+  <thead><tr><th><button type="button" id="by-name" onclick="sortBy(0)">Name</button></th>
+             <th><button type="button" id="by-moons" onclick="sortBy(1)">Moons</button></th></tr></thead>
+  <tbody>
+    <tr><td>Mars</td><td>2</td></tr>
+    <tr><td>Earth</td><td>1</td></tr>
+    <tr><td>Jupiter</td><td>95</td></tr>
+    <tr><td>Venus</td><td>0</td></tr>
+  </tbody>
+</table>
+</main>
+<script>
+function sortBy(col) {
+  const body = document.querySelector('#planets tbody');
+  const rows = Array.from(body.rows);
+  rows.sort((a, b) => {
+    const x = a.cells[col].textContent, y = b.cells[col].textContent;
+    return col === 1 ? Number(x) - Number(y) : x.localeCompare(y);
+  });
+  for (const r of rows) body.appendChild(r);
+}
+</script>
+</body></html>

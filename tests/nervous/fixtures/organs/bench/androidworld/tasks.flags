@@ -1,0 +1,7 @@
+# AndroidWorld run.py flags (absl flag file: run.py --flagfile=tasks.flags), written for the NERVOUS adapter tests
+--suite_family=android_world
+--tasks=ContactsAddContact,SimpleCalendarAddOneEvent
+--n_task_combinations=2
+--task_random_seed=30
+--console_port=5554
+--perform_emulator_setup=false

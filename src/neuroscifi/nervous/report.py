@@ -1,0 +1,162 @@
+"""The report of an action task, in the research report's shape (NERVOUS SPEC section 10.2, AMENDMENTS G2).
+
+`build(...)` returns what `web_tasks.result` holds when an action task ends:
+
+    {"answer": [{"text": SENTENCE, "type": "template", "status": "summary", "citations": [], "confidence": None}],
+     "sources": [], "limitations": [LIMITATION SENTENCES], "live": False,
+     "action": {"episode", "outcome", "channel", "steps", "levels", "reflex", "skill", "reason", "undo",
+                "checked", "independent"}}
+
+Ruling R-12: `verified` (task `completed`) only when a goal predicate was read back by another operation; a goal
+that passed only on the action's own answer, on text the model wrote, or on what already held is `unverified` (task
+`partial`, vocab.TASK_STATUS_OF) and the sentence says "done, not independently checked". `action.checked` keeps
+each passed goal predicate's claim and a limitation says them in plain words (words.check_words).
+Ruling R-18 (lane N20): a verified result whose claims include one resting on the action's own answer or on the text
+that was written says it checked only part of the result another way (TEMPLATES["verified_in_part"]); a verified
+result with every claim read back or held before says it was checked another way; the limitation that the check read
+the same place is kept for a result no claim of which was read back. The goal's relations that code could not check
+are said with why (words.not_checked_words) and kept under `action.not_checked` (absent when there are none).
+
+so every surface that reads a research report (the console, Pocket, the voice bridge's `compose_answer`) reads it
+with no change. SENTENCE is one of TEMPLATES, rendered by `agent_words.words` from a plain literal; the values
+(OBJECT, the objective cut to 120 characters; REASON, a phrase of REASON_WORDS, the one table of nervous/words.py;
+COUNT) are put in afterwards with `str.replace`. The sentences say what happened and how it was checked, nothing
+more: a result checked through the same place it was changed in says so, and an unchecked one says it could not be
+checked.
+
+Lane N18: a removal that went to the trash is said as such ("moved to the trash", where, and that it can be put back),
+never as deleted: one limitation lists each path and its place in the trash, from the undo notes of the cli level's
+removals (`{"undo": "move_path", "from": ".nervous-trash/<instant>/<path>", "to": <path>}`, levels/cli.py). A task
+that asked to remove something for good and was refused because no grant allows that says so in a limitation.
+"""
+
+from __future__ import annotations
+
+from .. import agent_words
+from . import intent, vocab, words
+
+OBJECT_MAX = 120
+# SPEC 10.2's templates, reworded so no pronoun follows the agent's token (AMENDMENTS G2)
+TEMPLATES = {
+    ("verified", "independent"): "{Agent} did what was asked and checked the result another way: OBJECT.",
+    ("verified", "same_channel"): "{Agent} did what was asked; the check read the same place {agent} acted on: OBJECT.",
+    # ruling R-18: one part of the result read back another way, another part resting on the action's own word
+    "verified_in_part": "{Agent} did what was asked and checked part of the result another way: OBJECT.",
+    "unverified": "{Agent} did what was asked but could not check the result: OBJECT.",
+    "unchecked": "{Agent} acted on the request; " + words.NOT_INDEPENDENT + ": OBJECT.",       # ruling R-12
+    "exhausted": "{Agent} stopped before finishing (REASON): OBJECT.",
+    "failed": "{Agent} could not finish the task (REASON): OBJECT.",
+    "refused": "{Agent} did not act: REASON. Nothing was changed.",
+    "refused_after_steps": "{Agent} stopped acting: REASON. COUNT earlier steps ran.",
+    "cancelled": "Stopped as you asked: OBJECT.",
+}
+# One plain phrase per reason word: the one table (nervous/words.py), also read by explain.py
+REASON_WORDS = words.REASON_WORDS
+LIMITATIONS = {
+    "same_channel": "The check read the same place that was changed; no second reading confirmed the result.",
+    "none": "Nothing read the result back after the change.",
+    "unverified": "The request named nothing that could be checked, so the result is unchecked.",
+    "undo": "Changes that can be undone are listed under action.undo.",
+    "unchecked": "Nothing read the result back by another way: the check rests on the action's own answer, on the "
+                 "text that was written, or on what was already so.",
+    "checked": "What the final check read: CLAIMS.",
+    "in_part": "Only part of the result was read back by another way; what each part rests on is said below.",
+    "not_checked": "Not checked: ITEMS.",
+    "trash": "Moved to the trash: PATHS. The trash is the .nervous-trash folder inside the allowed folder; "
+             "anything there can be put back where it was (action.undo says where each one went).",
+    "permanent": "Removing for good was asked, and no permission allows removing for good there; it was not done in "
+                 "a weaker way, such as moving it to the trash.",
+}
+TRASH = ".nervous-trash"                 # levels/cli.py TRASH (not imported: the report reads no level)
+TRASH_SHOWN = 5
+# --- S2b --- a refused task says what was refused, in the request's own words (OBJECT), and why; a refusal is never
+# said with the final check's phrase (words.REASON_WORDS[None]): a reason without a phrase is REFUSED_WORDS
+TEMPLATES["refused"] = "{Agent} did not do what was asked (OBJECT) because REASON. Nothing was changed."
+TEMPLATES["refused_after_steps"] = ("{Agent} stopped before finishing what was asked (OBJECT) because REASON. COUNT "
+                                    "earlier steps ran.")
+REFUSED_WORDS = "it was not allowed"
+
+
+def trashed(undo) -> list:
+    """(path, place in the trash) of each removal the undo notes say went to the trash."""
+    return [(u["to"], u["from"]) for u in undo if isinstance(u, dict) and u.get("undo") == "move_path"
+            and isinstance(u.get("from"), str) and u["from"].startswith(TRASH + "/") and isinstance(u.get("to"), str)]
+
+
+reason_words = words.reason_words
+
+
+def sentence(outcome: str, channel: str, objective: str, reason: str | None = None, *, performed: int = 0,
+             name: str | None = None, unchecked: bool = False, in_part: bool = False) -> str:
+    """The one sentence of the answer (`unchecked`: ruling R-12's done, not independently checked; `in_part`: ruling
+    R-18's verified with a part of the result resting on the action's own answer or written text)."""
+    if outcome == "unverified" and unchecked:
+        template = TEMPLATES["unchecked"]
+    elif outcome == "verified" and in_part:
+        template = TEMPLATES["verified_in_part"]
+    elif outcome == "verified":
+        template = TEMPLATES[("verified", "independent" if channel == "independent" else "same_channel")]
+    elif outcome == "refused" and performed:
+        template = TEMPLATES["refused_after_steps"]
+    else:
+        template = TEMPLATES[outcome]
+    text = agent_words.words(template, name)
+    obj = " ".join((objective or "").split())[:OBJECT_MAX]
+    said = REFUSED_WORDS if outcome == "refused" and (reason is None or reason not in REASON_WORDS) \
+        else reason_words(reason)                                                       # S2b
+    text = text.replace("REASON", said).replace("COUNT", str(performed))
+    return text.replace("OBJECT", obj)                    # last: the objective's own words are never replaced
+
+
+def build(*, objective: str, outcome: str, channel: str, episode: str | None, steps: int, levels, reason=None,
+          performed: int = 0, reflex: bool = False, skill: str | None = None, undo=(), name: str | None = None,
+          checked=(), unchecked: bool = False, not_checked=()) -> dict:
+    """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
+    said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
+    read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
+    with why and kept under `action.not_checked`."""
+    if outcome not in vocab.EPISODE_OUTCOMES or channel not in vocab.CHANNELS:
+        raise ValueError("an outcome and a channel are vocabulary words")
+    if unchecked and outcome != "unverified":
+        raise ValueError("only an unverified outcome is done, not independently checked")
+    limitations = []
+    evidence = [c.get("evidence") for c in checked]
+    in_part = outcome == "verified" and any(w in ("composed", "acknowledged") for w in evidence)
+    if in_part:
+        limitations.append(LIMITATIONS["in_part"])
+    elif outcome == "verified" and channel != "independent" and "read_back" not in evidence:
+        limitations.append(LIMITATIONS["same_channel"])
+    elif outcome == "unverified" and unchecked:
+        limitations.append(LIMITATIONS["unchecked"])
+    elif outcome == "unverified":
+        limitations.append(LIMITATIONS["unverified" if channel != "none" else "none"])
+    said = [words.check_words(c) for c in checked]
+    if said:
+        limitations.append(LIMITATIONS["checked"].replace("CLAIMS", "; ".join(said)))
+    if not_checked:
+        limitations.append(LIMITATIONS["not_checked"].replace(
+            "ITEMS", "; ".join(words.not_checked_words(c) for c in not_checked)))
+    moved = trashed(undo)
+    if moved:
+        shown = "; ".join(f"{path} (now {where})" for path, where in moved[:TRASH_SHOWN])
+        more = len(moved) - TRASH_SHOWN
+        limitations.append(LIMITATIONS["trash"].replace("PATHS", shown + (f"; and {more} more" if more > 0 else "")))
+    if outcome == "refused" and reason == "risk_above_grant" and not performed and intent.asks_permanence(objective):
+        limitations.append(LIMITATIONS["permanent"])
+    if undo:
+        limitations.append(LIMITATIONS["undo"])
+    shown_as = "independent" if outcome == "verified" and "read_back" in evidence else channel
+    action = {"episode": episode, "outcome": outcome, "channel": channel, "steps": int(steps),
+              "levels": [lv for lv in vocab.LEVELS if lv in set(levels)], "reflex": bool(reflex),
+              "skill": skill, "reason": reason, "undo": list(undo),
+              "checked": [dict(c) for c in checked], "independent": outcome == "verified"}
+    if not_checked:
+        action["not_checked"] = [dict(c) for c in not_checked]
+    return {"answer": [{"text": sentence(outcome, shown_as, objective, reason, performed=performed, name=name,
+                                         unchecked=unchecked, in_part=in_part),
+                        "type": "template", "status": "summary", "citations": [], "confidence": None}],
+            "sources": [], "limitations": limitations, "live": False, "action": action}
+
+
+__all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "TEMPLATES", "TRASH", "build", "reason_words", "sentence",
+           "trashed"]

@@ -861,9 +861,12 @@ UPGRADE_LOCK = ".upgrade.lock"      # in the checkpoint folder: one upgrade at a
 _BIRTH_META = {"birth", "config", "graph_rule_migration"}
 _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
 # The last migration the upgrade's safety copy is taken before (_checkpoint_before_mcs): schema.MCS_LAST_VERSION 26
-# for MCS, then 27 for Sleep (spec section 4), then 28 for the learning cycle's record (RECURSIVE). A file going from 27
-# to 28 gets one copy, a file older than that one in all.
-SAFETY_COPY_LAST = 28
+# for MCS, then 27 for Sleep (spec section 4), then 28 for the learning cycle's record (RECURSIVE), then 29 for the
+# nervous system's grants (NERVOUS W1; each nervous migration raises it to its own number, AMENDMENTS B3), then 30 for
+# its episodes and the rebuilt web_tasks (NERVOUS W2), then 31 for its skills, trials and policies (NERVOUS W3), then
+# 32 for its devices, delegated requests and nonces (NERVOUS W5), then 33 for the name the owner gives a device at
+# approval (NERVOUS S2b). A file going from 32 to 33 gets one copy, an older file one in all.
+SAFETY_COPY_LAST = 33
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -923,10 +926,10 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 28 (MCS's to 26, Sleep's 27, then the
-    learning record's) runs on
-    an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at
-    22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 33 (MCS's to 26, Sleep's 27, the
+    learning record's 28, then the nervous grants' 29, episodes' 30, skills' 31, devices' 32 and their names' 33)
+    runs on an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take
+    a file at 22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
     (UPGRADE_LOCK; the version is read again once it is held, so however many processes open the file at once exactly
     one copy is taken and the others find the file migrated). The owner is told on stderr before it starts (it can take
@@ -934,7 +937,7 @@ def _checkpoint_before_mcs(db, path):
     saved, no MCS migration is applied and WritesPaused says why in one sentence with both ways forward: fix
     what is wrong (make room, a folder that can be written), or repeat the command with
     NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
-    One copy for a file going from 21 or older to 28, taken at 21. No copy is taken for a file already at 28 or
+    One copy for a file going from 21 or older to 30, taken at 21. No copy is taken for a file already at 30 or
     later, for one that holds only what `nsf init` wrote
     (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
     import fcntl

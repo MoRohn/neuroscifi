@@ -139,8 +139,6 @@ W_NOW = {
         "0c5b59bd3ac452b5d5fb4234779ce12789044af77686939b894770b7e5b4a5bc",
     ("pocket.notification-open", "scripted", "Your Spark finished a research task"):
         "ce9cc7280c57b1e1c41478be23fa51962f0946310d2743e14cfb6aa3200bb7bb",
-    ("console.disclose.web-off", "words", None):
-        "fd5b34003bf5e3cfa5b05017f9bfcb78b1912552a012aca4dbf88a7b8a86f1a0",
     ("console.disclose.autonomy", "words", None):
         "3c25c8b5a30265f6eebc2c49e68837dd680639cbce3058551ad2a0acc4af48ce",
     ("console.disclose.autonomy-confirm", "words", None):
@@ -266,6 +264,12 @@ W_NOW = {
     ("pocket.recover.episode-unreachable", "words", None):
         "4f78d51c37a9f33d3931ea6fa0ccf1b97548464c28c9b9e08a89a0209e46c066",
 }
+# The owner's answer of 2026-12-10 to the NERVOUS standing question D-N7 (actions do not need web access; lane N21)
+# made the console's web-off sentence untrue. Lane N23 added one clause; the words are the lane's, not the owner's. Its
+# approval counts only while the row holds the value pinned here, as W_NOW does for package W.
+D_N7 = "NERVOUS-D-N7"
+D_N7_NOW = {("console.disclose.web-off", "words", None):
+            "b0299a4d7e2ca5237b0b24b2be8aa45832dda887407ff0be45cf5b59746a2617"}
 OWNER_WORDS = {ASK_SIMPLE: (ASK_SIMPLE_WORDS,), ASK_ANSWERS: (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS),
                AGENT_NAME: (AGENT_NAME_WORDS,), MACHINE_WORDS: (MACHINE_WORDS_WORDS,)}
 ASK_FORM = "console.research.ask"
@@ -393,6 +397,7 @@ OWNER_DECISIONS_PINNED = {
     "AGENT-NAME": "274c0fc1c73a301dfdb286af8de0f2b8c0ea3cb7f0c15c84ecbfe4f8f507f90e",                  # package W
     "MACHINE-WORDS-2026-12-05": "03850a4c6fd994aacc48ad6be275961eb71a614e1bc42065f373ec6cd5606441",    # package W
     "LIVING-ANSWERS": "b59dd65da7e6af6c437eaca921f738c79711ce3b8687dc1281fd8d05c40a805e",              # LIVING S1, S3a
+    "NERVOUS-D-N7": "f740fd4427cddbf4eb83ba1e08aa9af22909fc63f358b01d6fbf828b4e421d49",                # NERVOUS N23
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
@@ -798,6 +803,9 @@ def approval_problems(inventory, baseline):
             if decision["id"] in (AGENT_NAME, MACHINE_WORDS) and not w_holds(inventory, entry):
                 problems.append(f"{what}: decision {decision['id']} lets in only the new value this test pins (W_NOW); "
                                 "the row holds another, so the approval does not count.")
+            if decision["id"] == D_N7 and not w_holds(inventory, entry, D_N7_NOW):
+                problems.append(f"{what}: decision {D_N7} lets in only the new value this test pins (D_N7_NOW); the "
+                                "row holds another, so the approval does not count.")
             if decision["id"] == ASK_ANSWERS and not ask_answers_holds(inventory, entry):
                 problems.append(f"{what}: decision {ASK_ANSWERS} lets dictate go only while the row records the "
                                 "microphone icon's Dictate (voice-talk.mjs), so the approval does not count.")
@@ -830,10 +838,11 @@ def ask_simple_holds(inventory, entry):
     return False
 
 
-def w_holds(inventory, entry):
-    """Whether the row holds the exact new value an AGENT-NAME or MACHINE-WORDS approval lets in (W_NOW)."""
+def w_holds(inventory, entry, pins=W_NOW):
+    """Whether the row holds the exact new value an AGENT-NAME or MACHINE-WORDS approval lets in (W_NOW), or the
+    approval of another decision whose values `pins` holds (D_N7_NOW)."""
     row = next((r for r in inventory.get("destinations", []) if isinstance(r, dict) and r.get("id") == entry["row"]), None)
-    pin = W_NOW.get((entry["row"], entry["field"], entry["item"]))
+    pin = pins.get((entry["row"], entry["field"], entry["item"]))
     if pin is None:            # an approval without its pin lets nothing in
         return False
     if row is None:            # the row is gone: that is judged on its own (a removal needs its own approval)
@@ -1352,6 +1361,24 @@ def test_the_two_wording_decisions_let_in_only_the_values_they_pin():
         inventory = tampered(lambda i: change(row_of(i, rid)))
         assert any("(W_NOW)" in p for p in approval_problems(inventory, BASELINE)), (rid, field)
         gate_says(inventory, rid, words)
+
+
+def test_the_d_n7_decision_lets_in_only_the_web_off_sentence_it_pins():
+    """NERVOUS-D-N7 may excuse one thing: the words of console.disclose.web-off, and only the value D_N7_NOW pins (lane
+    N23's clause "except to act in a place you allowed"); its summary quotes the owner's answer, and says the words
+    are the lane's. A later change of the same words is not excused by it."""
+    rid = "console.disclose.web-off"
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == D_N7)
+    assert (x["date"], x["fields"], x["rows"]) == ("2026-12-10", ["words"], [rid]), x
+    assert "answer standing questions with the ai recommended answers" in x["summary"]
+    assert "are lane N23's, not the owner's" in x["summary"]
+    mine = {(a["row"], a["field"], a["item"]) for a in INVENTORY["owner_approved_changes"] if a["decision"] == D_N7}
+    assert mine == set(D_N7_NOW)
+    assert "except to act in a place you allowed" in row_of(INVENTORY, rid)["words"]
+    inventory = tampered(lambda i: row_of(i, rid).__setitem__(
+        "words", row_of(i, rid)["words"].replace("a place you allowed", "any place")))
+    assert any("(D_N7_NOW)" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, rid, "words a person is told changed")
 
 
 def test_disclosures_say_when_they_show():

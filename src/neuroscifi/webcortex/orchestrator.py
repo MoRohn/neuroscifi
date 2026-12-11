@@ -99,6 +99,7 @@ LEASE_SECONDS = 600.0
 AUTHORIZED_DISCLOSURE = "owner-approved-disclosure"
 PRIVACY_OVERRIDE = f"pass authorization='{AUTHORIZED_DISCLOSURE}'"   # cli.py words it as --allow-private-terms
 MCP_ORIGIN = "mcp"
+ACT = "act"                   # an action task's mode (NERVOUS SPEC 10): nervous.runner runs it, never this module
 # Origins of tasks a person asked for (console, CLI, voice, Pocket, Pocket voice, an MCP client acting for its user)
 # and is waiting on, as opposed to autonomous research (curiosity, refresh:<id>, monitor:<id>, learner, bench).
 # The owner's own refreshes are 'refresh-owner:<id>'. Presence and the voice bridge both read user_initiated().
@@ -382,7 +383,7 @@ def _context(context):
 
 
 def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-           parent=None, proposed=False, context=None, request=None) -> dict:
+           parent=None, proposed=False, context=None, request=None, nervous_offer=True) -> dict:
     """Queue a research task. The objective passes the privacy screen (private terms, evidence roots, e-mail
     addresses, phone numbers, ...) unless authorization == 'owner-approved-disclosure'. `proposed=True` creates a
     proposal the worker skips until the owner authorises it (pending scope web:research:<id>). `context` carries
@@ -392,11 +393,14 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     running returns that task with `deduplicated: true` (duplicate()); nothing new is queued. `request` is a
     sender's idempotency tag (Pocket's outbox: pocket/server.py request_tag): it is kept in the task's 'submitted'
     event, and a submission whose tag a task of the same family already carries returns that task with
-    `replayed: true` (by_request()); nothing new is queued."""
+    `replayed: true` (by_request()); nothing new is queued. An action task (mode `act`, prepare) is never joined to
+    another: asking twice to do something is two actions (NERVOUS SPEC 10.4). `nervous_offer=False` (a model tool)
+    keeps prepare from offering an action."""
     if request is not None and (not isinstance(request, str) or not 0 < len(request) <= 64):
         raise ValidationError("request must be a tag string")
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
-                       authorization=authorization, parent=parent, proposed=proposed, context=context)
+                       authorization=authorization, parent=parent, proposed=proposed, context=context,
+                       nervous_offer=nervous_offer)
     prepared["request"] = request
     admissible = None
     if prepared["sleep_reserve"] and not prepared["proposed"] and is_autonomous(prepared["origin"]):
@@ -407,7 +411,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         if replayed is not None:
             existing = None
         else:
-            existing = None if prepared["proposed"] else duplicate(db, prepared)
+            existing = None if prepared["proposed"] or prepared["mode"] == ACT else duplicate(db, prepared)
         if replayed is None and existing is None:
             if not prepared["proposed"] and is_autonomous(prepared["origin"]):
                 _within_task_count(db, now, admissible=admissible)
@@ -442,8 +446,10 @@ def duplicate(db, prepared):
     task (submit marks it `deduplicated: true`). Two submissions whose kinds were both chosen automatically (each
     records a `choice`: by the model, a fallback or a fixed rule) match whatever the two kinds are; otherwise the
     kinds must be equal, so an explicit kind never joins a task of another kind and a question without a kind never
-    joins an explicit task of another kind. Caller owns the transaction."""
-    rows = db.execute(f"SELECT id, checkpoint FROM web_tasks t WHERE objective=? AND (mode=? OR (? AND EXISTS ("
+    joins an explicit task of another kind. An action task is never matched (NERVOUS SPEC 10.4). Caller owns the
+    transaction."""
+    rows = db.execute(f"SELECT id, checkpoint FROM web_tasks t WHERE objective=? AND mode<>'act' AND (mode=? OR (? "
+                      "AND EXISTS ("
                       "SELECT 1 FROM web_events e WHERE e.task_id=t.id AND e.kind='submitted' AND "
                       "json_extract(e.detail,'$.choice') IS NOT NULL))) AND origin=? AND "
                       f"family IS ? AND status NOT IN ({','.join('?' * len(TERMINAL_STATES))}) AND "
@@ -458,14 +464,28 @@ def duplicate(db, prepared):
 
 
 def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-            parent=None, proposed=False, context=None) -> dict:
+            parent=None, proposed=False, context=None, nervous_offer=True) -> dict:
     """Validate a submission (submit's checks, no write). Returns what insert() records. A given mode is used as it
     is. Without one: with the `kind_choice` setting off, the wording rules' kind (intent.assess) and nothing else,
     as before AUTO-KIND; with it on, the kind is chosen after the privacy screen and after every refusal that needs
     no kind (kind_choice.choose: the local model within kind_choice.wait_for(origin) seconds of this call's start,
-    wall-clock, else the wording rules) and the choice is recorded as `choice`."""
+    wall-clock, else the wording rules) and the choice is recorded as `choice`.
+    Actions (NERVOUS SPEC 10.4-10.6, AMENDMENTS E6, ruling R-8): only when nervous.intake.offer gives granted places
+    for this origin and family (never without a live grant: then nothing below changes) and `nervous_offer` is true.
+    Without a mode, kind_choice.act_by_rules may make the question an action (mode `act`, before the model is asked,
+    whatever the `kind_choice` setting); an explicit mode `act` is accepted only then. An action task's budget is the
+    nervous settings' (intake.budget), no research allowance is clamped, and its objective's ceiling and the reason
+    for it (intake.ceiling, computed here once) are kept in its checkpoint and its 'submitted' event.
+    With web access off (owner decision D-N7): only a submission that becomes an action goes on (_acts_without_web:
+    places offered, and an explicit `act` or the rules' action cue); every other one is refused with web access's
+    own Conflict, before anything else, as before, and the model is never asked for a kind."""
     started = time.monotonic()
-    cfg = state.require_enabled(db)
+    try:
+        cfg, web_off = state.require_enabled(db), None
+    except Conflict as off:
+        if not _acts_without_web(db, objective, now, origin, family, mode=mode, nervous_offer=nervous_offer):
+            raise
+        cfg, web_off = state.get_config(db), off
     state.require_writable(db)
     context = _context(context)
     if not isinstance(objective, str) or not objective.strip():
@@ -491,22 +511,41 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                               f"autonomous research or to a monitor the owner did not authorise (origin {origin})")
     if family is not None and (not isinstance(family, str) or not 0 < len(family) <= 64):
         raise ValidationError("family must be a digest string")
-    choice = rules = known = None
+    choice = rules = known = places = None
+    if nervous_offer and mode in (None, ACT):
+        from ..nervous import intake
+        places = intake.offer(db, origin, family, now)      # None without a live grant for this origin (I1)
     if mode is None:
         from . import intent, knowledge
         known = knowledge.query(db, objective, now)["items"]
         rules = intent.assess(objective, now=now, known=known)
         mode = rules["mode"]
-        if not getattr(cfg, "kind_choice", True):
+        if places:
+            from . import kind_choice
+            choice = kind_choice.act_by_rules(objective, places, mode)
+        if choice is not None:
+            mode, rules = ACT, None     # the rules' action: no model call (AMENDMENTS E6)
+        elif not getattr(cfg, "kind_choice", True):
             rules = None                # the switch off: the rules' kind, no choice recorded (as before AUTO-KIND)
-    if mode not in MODES:
+    if mode not in MODES and not (mode == ACT and places):
         raise ValidationError(f"mode must be one of {', '.join(MODES)}")
-    chosen = _budget(cfg, mode, budget)
+    if web_off is not None and mode != ACT:
+        raise web_off               # web access is off and this is no action (D-N7): refused as before
+    action = None
+    if mode == ACT:
+        from ..nervous import intake
+        ceiling, why = intake.ceiling(db, objective, now)
+        action = {"ceiling": ceiling, "ceiling_reason": why}
+        chosen = intake.budget(db)
+    else:
+        chosen = _budget(cfg, mode, budget)
     if not proposed:     # D4: a spent daily budget refuses at once (BudgetRefused); _claim charges it atomically
         from . import autonomy
         autonomy.require_room(db, origin, now)
     clamped = None
-    if is_autonomous(origin):      # a proposal is sized to what is left now; confirm and claim check again
+    if action is not None:          # never autonomous nor MCP (intake.offer); no research allowance to clamp
+        pass
+    elif is_autonomous(origin):      # a proposal is sized to what is left now; confirm and claim check again
         chosen, clamped = _clamp_autonomous(db, cfg, chosen, now)
     elif origin == MCP_ORIGIN:
         chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
@@ -517,14 +556,23 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         initial["context"] = context
     if authorization == AUTHORIZED_DISCLOSURE:
         initial["authorization"] = AUTHORIZED_DISCLOSURE   # applies to this task's own queries (_Run.screened)
+    if action is not None:
+        initial.update(action)      # the ceiling, once, for the runner (A3: never computed again)
     if rules is not None:     # every refusal above was decided with the rules' kind; none of them depends on the kind
         from . import kind_choice
         open_id = None if proposed else duplicate(db, {"objective": objective, "mode": None, "origin": origin,
                                                        "family": family, "initial": initial, "choice": True})
         choice = kind_choice.choose(db, objective, known, now, cfg=cfg, rules=rules, family=family,
                                     private=bool(findings), already_open=open_id is not None,
-                                    timeout=kind_choice.wait_for(origin) - (time.monotonic() - started))
-        if choice["mode"] != mode:
+                                    timeout=kind_choice.wait_for(origin) - (time.monotonic() - started),
+                                    places=places)
+        if choice["mode"] == ACT:      # the model's action: only once kind_choice.model_offers_act()
+            from ..nervous import intake
+            ceiling, why = intake.ceiling(db, objective, now)
+            mode, clamped, chosen = ACT, None, intake.budget(db)
+            action = {"ceiling": ceiling, "ceiling_reason": why}
+            initial.update(action)
+        elif choice["mode"] != mode:
             mode, clamped = choice["mode"], None
             chosen = _budget(cfg, mode, budget)
             if is_autonomous(origin):
@@ -533,21 +581,47 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                 chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
     return {"objective": objective, "mode": mode, "proposed": bool(proposed), "origin": origin, "family": family,
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
-            "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice,
+            "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice, "action": action,
             "sleep_reserve": cfg.sleep_reserve}     # R1-C: read with the rest, so submit asks nothing more at 0
+
+
+def _acts_without_web(db, objective, now, origin, family, *, mode, nervous_offer) -> bool:
+    """Whether a submission goes on while web access is off (owner decision D-N7, 2026-12-10: actions do not need web
+    research on): nervous.intake.offer gives places for this origin and family (a live grant; the nervous settings
+    readable and not halted; never a family, an autonomous origin or MCP), and the mode is an explicit `act` or none
+    with the rules' action cue (intake.act_cue, the rules path of kind choice). Reads only; nothing is screened here."""
+    if not nervous_offer or mode not in (None, ACT) or not isinstance(objective, str):
+        return False
+    from ..nervous import intake
+    places = intake.offer(db, origin, family, now)
+    if not places:
+        return False
+    return mode == ACT or intake.act_cue(" ".join(objective.split()), places)
+
+
+def actions_open(db, now, *, origin=None) -> bool:
+    """Owner decision D-N7: whether an action task may run now (nervous.intake.actions_open: a live grant, the
+    settings readable and not halted), or, given an owner surface's `origin`, whether one may be asked for from it now
+    (intake.offer with no family). Web access is not read. The worker, `nsf web work` and the console's status reach
+    the nervous package through this seam."""
+    from ..nervous import intake
+    if origin is None:
+        return intake.actions_open(db, now)
+    return intake.offer(db, origin, None, now) is not None
 
 
 def insert(db, prepared, now) -> str:
     """Record a prepared submission and its 'submitted' event. Caller owns the transaction (and the state bump).
     Returns the task id."""
     task_id = str(uuid.uuid4())
+    budget = prepared["budget"] if isinstance(prepared["budget"], dict) else prepared["budget"].to_json()  # act: dict
     db.execute("INSERT INTO web_tasks(id,objective,mode,status,stage,origin,family,parent_id,budget,usage,"
                "checkpoint,created_at,updated_at) VALUES(?,?,?,'queued',?,?,?,?,?,?,?,?,?)",
                (task_id, prepared["objective"], prepared["mode"], "proposed" if prepared["proposed"] else None,
                 prepared["origin"], prepared["family"], prepared["parent"],
-                state.dumps(prepared["budget"].to_json()), state.dumps(Usage().to_json()),
+                state.dumps(budget), state.dumps(Usage().to_json()),
                 state.dumps(prepared["initial"]) if prepared["initial"] else None, now, now))
-    detail = {"mode": prepared["mode"], "origin": prepared["origin"], "budget": prepared["budget"].to_json(),
+    detail = {"mode": prepared["mode"], "origin": prepared["origin"], "budget": budget,
               "proposed": prepared["proposed"], "disclosure_authorized": prepared["disclosure_authorized"]}
     if prepared["clamped"]:
         detail["clamped_to_daily_allowance"] = prepared["clamped"]
@@ -555,6 +629,8 @@ def insert(db, prepared, now) -> str:
         detail["request"] = prepared["request"]
     if prepared.get("choice"):
         detail["choice"] = prepared["choice"]
+    if prepared.get("action"):
+        detail.update(prepared["action"])       # ceiling and ceiling_reason (ruling R-8)
     state.log_event(db, task_id, "submitted", detail, now)
     return task_id
 
@@ -746,7 +822,7 @@ def cancel_within(db, task_id, now, *, family=None) -> bool:
         reason = "cancelled before it ran" if task["status"] == "queued" or not task["lease_holder"] else \
             "cancelled: its worker stopped responding"
         state.log_event(db, task_id, "cancelled", {"reason": reason}, now)
-        from . import autonomy
+        from . import autonomy          # an action task holds no allowance row: settle changes nothing (SPEC 10.3)
         autonomy.settle(db, task_id, task["usage"] or {}, task["checkpoint"] or {}, now)
     store.bump_state_version(db)
     return True
@@ -2508,6 +2584,8 @@ def _claim(db, task_id, services, *, resume):
     now = float(services.clock())
     with store.write(db):
         task = state.task(db, task_id)
+        if task["mode"] == ACT:         # nervous.runner claims an action task (run, resume); never moved to queued here
+            return None
         if task["status"] in TERMINAL_STATES and not (resume and task["status"] == "failed"):
             return None
         if task["stage"] == "proposed":
@@ -3171,20 +3249,34 @@ def _predict(db, knowledge_ids, now):
         store.bump_state_version(db)
 
 
+def _act(db, task_id) -> bool:
+    row = db.execute("SELECT mode FROM web_tasks WHERE id=?", (str(task_id),)).fetchone()
+    return row is not None and row[0] == ACT
+
+
 def run(db, task_id, services) -> dict:
-    """Execute a queued task to a terminal state (see the module docstring)."""
+    """Execute a queued task to a terminal state (see the module docstring). An action task goes to
+    nervous.runner.run before any research code (NERVOUS SPEC 10.3)."""
+    if _act(db, task_id):
+        from ..nervous import runner
+        return runner.run(db, str(task_id), services, resume=False)
     return _execute(db, str(task_id), services, resume=False)
 
 
 def resume(db, task_id, services) -> dict:
-    """Continue an interrupted (or failed) task from its last checkpoint."""
+    """Continue an interrupted (or failed) task from its last checkpoint. An action task: nervous.runner.run with
+    resume=True, after the same refusals, which call it a task (NERVOUS SPEC 10.1)."""
     task = state.task(db, str(task_id))
+    what = "Task" if task["mode"] == ACT else "Research task"
     if task["status"] in ("partial", "cancelled"):
-        raise Conflict(f"Research task {task_id} is {task['status']}; it cannot be resumed. Requeue it to continue "
+        raise Conflict(f"{what} {task_id} is {task['status']}; it cannot be resumed. Requeue it to continue "
                        f"as a linked task that reuses what was read (`nsf web requeue {task_id}`, or Requeue in the "
                        "console)")
     if task["status"] == "completed":
-        raise Conflict(f"Research task {task_id} is completed; submit a new task (or refresh its knowledge) instead")
+        raise Conflict(f"{what} {task_id} is completed; submit a new task (or refresh its knowledge) instead")
+    if task["mode"] == ACT:
+        from ..nervous import runner
+        return runner.run(db, str(task_id), services, resume=True)
     if task["status"] == "queued" and not set(task["checkpoint"] or {}) - {"context", "authorization"}:
         return run(db, task_id, services)
     return _execute(db, str(task_id), services, resume=True)
@@ -3216,6 +3308,9 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
             # Wave 4 lane D (review3b L6/N5 (f)): an autonomous task outside the day's window counts again once
             # queued (scheduler._window), so the day's task count is checked here, in the transaction that queues it
             _within_task_count(db, now, path="owner")       # R1-C: the owner's re-queue: the cap only
+        if task["mode"] == ACT and (task["status"] == "failed" or crashed):
+            raise Conflict(f"Task {task_id} is an action that {'failed' if task['status'] == 'failed' else 'stopped'}"
+                           "; an action is never started again on its own. Ask for it again to have it done")
         if task["status"] == "failed" or crashed:
             state.update_task(db, task_id, now, status="queued", stage=None, finished_at=None, error=None,
                               lease_holder=None, lease_expires_at=None, cancel_requested=0)

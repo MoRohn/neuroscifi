@@ -1,0 +1,236 @@
+{
+ "app_stderr": "",
+ "ok": true,
+ "steps": [
+  {
+   "path": "/usr/lib/at-spi-bus-launcher",
+   "step": "launcher"
+  },
+  {
+   "path": "/usr/lib/at-spi2-registryd",
+   "step": "registry"
+  },
+  {
+   "address": "127.0.0.1:38403",
+   "step": "broadway"
+  },
+  {
+   "step": "app started"
+  },
+  {
+   "applications": [
+    "nsf-atspi-probe"
+   ],
+   "reason": null,
+   "step": "available"
+  },
+  {
+   "affordances": 7,
+   "entities": [
+    {
+     "name": "nsf-atspi-probe",
+     "role": "application",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "NSF probe window",
+     "role": "frame",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "panel",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "filler",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "separator",
+     "states": [
+      "hidden"
+     ],
+     "value": null
+    },
+    {
+     "name": "Minimize",
+     "role": "button",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "Maximize",
+     "role": "button",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "Close",
+     "role": "button",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "filler",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "NSF probe window",
+     "role": "label",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "label",
+     "states": [
+      "hidden"
+     ],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "filler",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "Title",
+     "role": "text",
+     "states": [
+      "editable"
+     ],
+     "value": "Groceries"
+    },
+    {
+     "name": "Passphrase",
+     "role": "password_text",
+     "states": [
+      "editable",
+      "secret"
+     ],
+     "value": null
+    },
+    {
+     "name": "Wrap lines",
+     "role": "check_box",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "Save",
+     "role": "button",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": "Not saved",
+     "role": "label",
+     "states": [],
+     "value": null
+    }
+   ],
+   "facts": {
+    "application": "nsf-atspi-probe",
+    "window": "NSF probe window"
+   },
+   "step": "perceive"
+  },
+  {
+   "found": 1,
+   "leaked": false,
+   "step": "secret",
+   "value": [
+    null
+   ]
+  },
+  {
+   "error": null,
+   "facts": {
+    "action": "click",
+    "application": "nsf-atspi-probe",
+    "window": "NSF probe window"
+   },
+   "kind": "do_action",
+   "result": "performed",
+   "step": "activate Save"
+  },
+  {
+   "error": null,
+   "facts": {
+    "action": "click",
+    "application": "nsf-atspi-probe",
+    "window": "NSF probe window"
+   },
+   "kind": "do_action",
+   "result": "performed",
+   "step": "toggle Wrap lines"
+  },
+  {
+   "error": null,
+   "facts": {
+    "application": "nsf-atspi-probe",
+    "window": "NSF probe window"
+   },
+   "kind": "set_text",
+   "result": "performed",
+   "step": "enter_text Title"
+  },
+  {
+   "entities": [
+    {
+     "name": "NSF probe window",
+     "role": "label",
+     "states": [],
+     "value": null
+    },
+    {
+     "name": null,
+     "role": "label",
+     "states": [
+      "hidden"
+     ],
+     "value": null
+    },
+    {
+     "name": "Title",
+     "role": "text",
+     "states": [
+      "editable"
+     ],
+     "value": "Shopping"
+    },
+    {
+     "name": "Wrap lines",
+     "role": "check_box",
+     "states": [
+      "checked"
+     ],
+     "value": null
+    },
+    {
+     "name": "Saved",
+     "role": "label",
+     "states": [],
+     "value": null
+    }
+   ],
+   "step": "after"
+  },
+  {
+   "path": "/tmp/claude-1000/v1b/a/test_atspi_live0/recorded.json",
+   "step": "recorded"
+  }
+ ]
+}
+.
+1 passed in 4.47s

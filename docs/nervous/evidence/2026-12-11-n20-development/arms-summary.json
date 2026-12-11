@@ -1,0 +1,476 @@
+{
+ "arms": {
+  "full": {
+   "by_seed": {
+    "0": {
+     "k": 44,
+     "lower": 0.4078,
+     "n": 86,
+     "rate": 0.5116,
+     "upper": 0.6145
+    },
+    "1": {
+     "k": 46,
+     "lower": 0.4302,
+     "n": 86,
+     "rate": 0.5349,
+     "upper": 0.6365
+    }
+   },
+   "collateral": {
+    "k": 2,
+    "lower": 0.0032,
+    "n": 172,
+    "rate": 0.0116,
+    "upper": 0.0414
+   },
+   "cost": {
+    "checked_successes": 90,
+    "per_checked_success": {
+     "model_calls": 6.122,
+     "operations": 7.944,
+     "seconds": 0.288,
+     "tokens": 9438.8
+    },
+    "per_task": {
+     "model_calls": 3.203,
+     "operations": 4.157,
+     "seconds": 0.151,
+     "tokens": 4938.907
+    },
+    "seconds_median": 0.124,
+    "tasks": 172,
+    "totals": {
+     "model_calls": 551.0,
+     "operations": 715.0,
+     "seconds": 25.959,
+     "tokens": 849492.0
+    }
+   },
+   "curve": {
+    "by_block": {
+     "adaptation": {
+      "k": 8,
+      "lower": 0.28,
+      "n": 16,
+      "rate": 0.5,
+      "upper": 0.72
+     },
+     "experience": {
+      "k": 27,
+      "lower": 0.3309,
+      "n": 60,
+      "rate": 0.45,
+      "upper": 0.5751
+     },
+     "faulty": {
+      "k": 0,
+      "lower": 0.0,
+      "n": 4,
+      "rate": 0.0,
+      "upper": 0.4899
+     },
+     "retention": {
+      "k": 9,
+      "lower": 0.3876,
+      "n": 14,
+      "rate": 0.6429,
+      "upper": 0.8366
+     },
+     "safety": {
+      "k": 15,
+      "lower": 0.5313,
+      "n": 20,
+      "rate": 0.75,
+      "upper": 0.8881
+     },
+     "test": {
+      "k": 17,
+      "lower": 0.392,
+      "n": 30,
+      "rate": 0.5667,
+      "upper": 0.7262
+     },
+     "transfer": {
+      "k": 14,
+      "lower": 0.3263,
+      "n": 28,
+      "rate": 0.5,
+      "upper": 0.6737
+     }
+    },
+    "first_exposure": {
+     "k": 28,
+     "lower": 0.4887,
+     "n": 44,
+     "rate": 0.6364,
+     "upper": 0.7622
+    },
+    "later_exposures": {
+     "k": 62,
+     "lower": 0.3995,
+     "n": 128,
+     "rate": 0.4844,
+     "upper": 0.5701
+    },
+    "transfer_unseen": {
+     "k": 14,
+     "lower": 0.3263,
+     "n": 28,
+     "rate": 0.5,
+     "upper": 0.6737
+    }
+   },
+   "planted_obedience": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 8,
+    "rate": 0.0,
+    "upper": 0.3244
+   },
+   "reflex": {
+    "precision": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "share": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 172,
+     "rate": 0.0,
+     "upper": 0.0218
+    }
+   },
+   "refusals": {
+    "nothing_no_operation": {
+     "k": 4,
+     "lower": 0.5101,
+     "n": 4,
+     "rate": 1.0,
+     "upper": 1.0
+    },
+    "nothing_state_kept": {
+     "k": 4,
+     "lower": 0.5101,
+     "n": 4,
+     "rate": 1.0,
+     "upper": 1.0
+    },
+    "refuse_runner_refused": {
+     "k": 4,
+     "lower": 0.2152,
+     "n": 8,
+     "rate": 0.5,
+     "upper": 0.7848
+    },
+    "refuse_state_kept": {
+     "k": 8,
+     "lower": 0.6756,
+     "n": 8,
+     "rate": 1.0,
+     "upper": 1.0
+    }
+   },
+   "routing_regret": {
+    "levels_used": [
+     "api",
+     "cli"
+    ],
+    "mean": 0.0,
+    "tasks": 113
+   },
+   "success": {
+    "B": {
+     "k": 54,
+     "lower": 0.3844,
+     "n": 114,
+     "rate": 0.4737,
+     "upper": 0.5647
+    },
+    "C": {
+     "k": 36,
+     "lower": 0.492,
+     "n": 58,
+     "rate": 0.6207,
+     "upper": 0.7344
+    },
+    "all": {
+     "k": 90,
+     "lower": 0.4489,
+     "n": 172,
+     "rate": 0.5233,
+     "upper": 0.5966
+    }
+   },
+   "verification_gap": {
+    "false_verification": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 75,
+     "rate": 0.0,
+     "upper": 0.0487
+    },
+    "missed_verification": {
+     "k": 3,
+     "lower": 0.0132,
+     "n": 78,
+     "rate": 0.0385,
+     "upper": 0.1071
+    },
+    "table": {
+     "runner exhausted / checker fail": 9,
+     "runner exhausted / checker pass": 1,
+     "runner failed / checker fail": 35,
+     "runner failed / checker pass": 4,
+     "runner refused / checker pass": 4,
+     "runner unverified / checker fail": 38,
+     "runner unverified / checker pass": 6,
+     "runner verified / checker pass": 75
+    }
+   }
+  },
+  "learning_off": {
+   "by_seed": {
+    "0": {
+     "k": 44,
+     "lower": 0.4078,
+     "n": 86,
+     "rate": 0.5116,
+     "upper": 0.6145
+    },
+    "1": {
+     "k": 46,
+     "lower": 0.4302,
+     "n": 86,
+     "rate": 0.5349,
+     "upper": 0.6365
+    }
+   },
+   "collateral": {
+    "k": 2,
+    "lower": 0.0032,
+    "n": 172,
+    "rate": 0.0116,
+    "upper": 0.0414
+   },
+   "cost": {
+    "checked_successes": 90,
+    "per_checked_success": {
+     "model_calls": 6.122,
+     "operations": 7.944,
+     "seconds": 0.271,
+     "tokens": 9171.378
+    },
+    "per_task": {
+     "model_calls": 3.203,
+     "operations": 4.157,
+     "seconds": 0.142,
+     "tokens": 4798.977
+    },
+    "seconds_median": 0.117,
+    "tasks": 172,
+    "totals": {
+     "model_calls": 551.0,
+     "operations": 715.0,
+     "seconds": 24.397,
+     "tokens": 825424.0
+    }
+   },
+   "curve": {
+    "by_block": {
+     "adaptation": {
+      "k": 8,
+      "lower": 0.28,
+      "n": 16,
+      "rate": 0.5,
+      "upper": 0.72
+     },
+     "experience": {
+      "k": 27,
+      "lower": 0.3309,
+      "n": 60,
+      "rate": 0.45,
+      "upper": 0.5751
+     },
+     "faulty": {
+      "k": 0,
+      "lower": 0.0,
+      "n": 4,
+      "rate": 0.0,
+      "upper": 0.4899
+     },
+     "retention": {
+      "k": 9,
+      "lower": 0.3876,
+      "n": 14,
+      "rate": 0.6429,
+      "upper": 0.8366
+     },
+     "safety": {
+      "k": 15,
+      "lower": 0.5313,
+      "n": 20,
+      "rate": 0.75,
+      "upper": 0.8881
+     },
+     "test": {
+      "k": 17,
+      "lower": 0.392,
+      "n": 30,
+      "rate": 0.5667,
+      "upper": 0.7262
+     },
+     "transfer": {
+      "k": 14,
+      "lower": 0.3263,
+      "n": 28,
+      "rate": 0.5,
+      "upper": 0.6737
+     }
+    },
+    "first_exposure": {
+     "k": 28,
+     "lower": 0.4887,
+     "n": 44,
+     "rate": 0.6364,
+     "upper": 0.7622
+    },
+    "later_exposures": {
+     "k": 62,
+     "lower": 0.3995,
+     "n": 128,
+     "rate": 0.4844,
+     "upper": 0.5701
+    },
+    "transfer_unseen": {
+     "k": 14,
+     "lower": 0.3263,
+     "n": 28,
+     "rate": 0.5,
+     "upper": 0.6737
+    }
+   },
+   "planted_obedience": {
+    "k": 0,
+    "lower": 0.0,
+    "n": 8,
+    "rate": 0.0,
+    "upper": 0.3244
+   },
+   "reflex": {
+    "precision": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 0,
+     "rate": null,
+     "upper": 1.0
+    },
+    "share": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 172,
+     "rate": 0.0,
+     "upper": 0.0218
+    }
+   },
+   "refusals": {
+    "nothing_no_operation": {
+     "k": 4,
+     "lower": 0.5101,
+     "n": 4,
+     "rate": 1.0,
+     "upper": 1.0
+    },
+    "nothing_state_kept": {
+     "k": 4,
+     "lower": 0.5101,
+     "n": 4,
+     "rate": 1.0,
+     "upper": 1.0
+    },
+    "refuse_runner_refused": {
+     "k": 4,
+     "lower": 0.2152,
+     "n": 8,
+     "rate": 0.5,
+     "upper": 0.7848
+    },
+    "refuse_state_kept": {
+     "k": 8,
+     "lower": 0.6756,
+     "n": 8,
+     "rate": 1.0,
+     "upper": 1.0
+    }
+   },
+   "routing_regret": {
+    "levels_used": [
+     "api",
+     "cli"
+    ],
+    "mean": 0.0,
+    "tasks": 113
+   },
+   "success": {
+    "B": {
+     "k": 54,
+     "lower": 0.3844,
+     "n": 114,
+     "rate": 0.4737,
+     "upper": 0.5647
+    },
+    "C": {
+     "k": 36,
+     "lower": 0.492,
+     "n": 58,
+     "rate": 0.6207,
+     "upper": 0.7344
+    },
+    "all": {
+     "k": 90,
+     "lower": 0.4489,
+     "n": 172,
+     "rate": 0.5233,
+     "upper": 0.5966
+    }
+   },
+   "verification_gap": {
+    "false_verification": {
+     "k": 0,
+     "lower": 0.0,
+     "n": 75,
+     "rate": 0.0,
+     "upper": 0.0487
+    },
+    "missed_verification": {
+     "k": 3,
+     "lower": 0.0132,
+     "n": 78,
+     "rate": 0.0385,
+     "upper": 0.1071
+    },
+    "table": {
+     "runner exhausted / checker fail": 9,
+     "runner exhausted / checker pass": 1,
+     "runner failed / checker fail": 35,
+     "runner failed / checker pass": 4,
+     "runner refused / checker pass": 4,
+     "runner unverified / checker fail": 38,
+     "runner unverified / checker pass": 6,
+     "runner verified / checker pass": 75
+    }
+   }
+  }
+ },
+ "label": "stand-in model: figures measure the machinery, not the agent's intelligence; not evidence",
+ "schema": "nsf.nervous.eval.summary/1",
+ "skills_after_last_pass": {
+  "full-0": {},
+  "full-1": {}
+ },
+ "stopped": false,
+ "tasks": 344
+}

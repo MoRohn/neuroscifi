@@ -119,8 +119,8 @@ AGENDA_WORDS = {
 }
 _TASK_STATE_WORDS = {
     "queued": "waiting to start", "discovering": "searching", "reading": "reading", "evaluating": "weighing",
-    "synthesizing": "writing up", "completed": "completed", "partial": "partly done", "failed": "failed",
-    "cancelled": "cancelled",
+    "synthesizing": "writing up", "acting": "doing what was asked", "completed": "completed",
+    "partial": "partly done", "failed": "failed", "cancelled": "cancelled",
 }
 _FAMILY_WORDS = {
     "reading.next": "next readings", "change.alarm": "change alarms", "epoch.match": "period matches",

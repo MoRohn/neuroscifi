@@ -93,6 +93,11 @@ ACTIVITIES = {
                                      "unless the owner turns sleep on)",
         "sites": ("neuroscifi.sleep.admit:_admit", "neuroscifi.sleep.cycle:advance",
                   "neuroscifi.sleep.phases:_submit")},
+    "nervous.consolidate": {
+        "kind": "cognition", "what": "turns verified action episodes into proposed skills, runs their trials and "
+                                     "prunes old records (NERVOUS SPEC 14.2: the worker's idle pass while sleep is "
+                                     "off, at most hourly, only with a live action grant; no model call, no network)",
+        "sites": ("neuroscifi.webcortex.scheduler:work", "neuroscifi.nervous.consolidate:background_pass")},
     "sleep.close": {
         "kind": "maintenance", "what": "closing a sleep cycle: the cancel of its unfinished research tasks is "
                                        "requested, its agenda items are deferred, what it spent is counted; no "

@@ -16,12 +16,17 @@ The plan (phase, step word, kind):
                                         reads grow with the measurement records: seconds on a large individual)
                  operations (pure)      research tasks of the period by state, refusals, verified items per task,
                                         model calls and latency from the inference ledger (read only)
+                 nervous.review (pure)  only while an action grant is live (nervous/consolidate.py present, Step.when):
+                                        the action episodes of the last day by outcome and the refusals (counts)
   B consolidate  sweep (safe)           governance.sweep, the existing expiry and consolidation; the learning
                                         record's storage caps (learning/cycle.py prune) unless learning is off
                  lists (pure)           the duplicate and contradiction lists (claim links, open hypotheses from
                                         conflicts, contested knowledge)
                  growth (pure)          the file's bytes and rows against GROWTH_BOUND since the last snapshot;
                                         exceeding it ends phase C for this cycle (`growth_bound`)
+                 nervous.induce         only while an action grant is live: the nervous record's sweep and caps,
+                   (probed)             the routes' decay, and skills induced from verified episodes (NERVOUS SPEC
+                                        14.1, AMENDMENTS F1); the probe is the sub-step's own pass record
   C discover     gate (pure)            web access on, a fresh worker heartbeat (`no_worker`), the growth bound
                  recheck.1-3 (probed)   only while the owner's idle_recheck is on: recheck.select (the owner's
                                         recheck_order) and recheck.submit(request=ctx.tag), each sized to what the
@@ -40,6 +45,10 @@ The plan (phase, step word, kind):
                                         with non-zero prices a cycle whose money is spent queues nothing
                  harvest (own)          finished linked tasks become agenda outcomes; waits (cycle.Wait) while one
                                         still runs
+                 nervous.explore        only while an action grant is live and the nervous night_operations is above
+                   (probed)             0: what is least known in the granted places, and read-only practice in a
+                                        copy of a files or terminal place (NERVOUS SPEC 14.1); its pass record is
+                                        the probe
   D synthesise   read (pure)            hypotheses and contradictions this cycle's tasks produced (kind, reference
                                         and parent only: no subject digest is stored in a step result)
                  write (own)            follow-up agenda items with their parent (the guard of spec 8), each key
@@ -49,6 +58,15 @@ The plan (phase, step word, kind):
                  learn.1-11 (probed)    only while learning is at `propose` (Step.when): the learning cycle's night
                                         step (learning/cycle.py), one stage each: detect, the practice sets, search
                                         slices, the fresh-process test; the probe is the sub-step's own row
+                 nervous.trial.1-3      only while an action grant is live: one proposed skill's controlled trials
+                   (probed)             each (replays; sandbox trials in a copied folder for a files place), the owner
+                                        asked once about a skill made eligible; the probe is its pass record
+                 nervous.promote (own)  only under the nervous promotion policy `validated`: eligible skills made
+                                        active (ledger decided_by gate)
+  validate       nervous.regress        only while an action grant is live: demotion, `decayed` and `insufficient`
+                   (probed)             retirements, replays of the active skills; the probe is its pass record
+                 nervous.regulate (own) only while an action grant is live: one regulation turn (NERVOUS SPEC 13)
+                                        (the working phase `validate`, before closing)
   close          outcomes (own)         the agenda outcomes of tasks that finished before closing
   (F validate)   validate.records (pure)  the cycle's tasks by state, the own-output counter, knowledge that went
                                         stale or disputed since the last cycle, the growth bound
@@ -1178,6 +1196,47 @@ def _learn_probe(ctx) -> dict | None:
     return learning.probe(ctx.db, ctx.cycle["id"], _number(ctx))
 
 
+def _nervous_active(db) -> bool:
+    """`when` of the nervous sub-steps (NERVOUS SPEC 14.1, AMENDMENTS F1): a live action grant, readable nervous
+    settings, not halted."""
+    from ..nervous import consolidate
+
+    return consolidate.present(db)
+
+
+def _nervous_exploring(db) -> bool:
+    """`when` of nervous.explore (NERVOUS SPEC 14.1): _nervous_active, and night_operations above 0."""
+    from ..nervous import consolidate
+
+    return consolidate.exploring(db)
+
+
+def _nervous_validated(db) -> bool:
+    """`when` of nervous.promote: _nervous_active, and the nervous promotion policy is `validated`."""
+    from ..nervous import consolidate
+
+    return consolidate.validated(db)
+
+
+def _nervous(ctx) -> dict:
+    """A nervous sub-step (nervous/consolidate.py sleep_step): its part of the pass and its record; ended within a
+    part as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen."""
+    from ..nervous import consolidate
+    from . import foreground
+
+    def stop() -> bool:
+        asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+
+    return consolidate.sleep_step(ctx.db, ctx.cycle["id"], ctx.step.step, ctx.now, stop=stop)
+
+
+def _nervous_probe(ctx) -> dict | None:
+    from ..nervous import consolidate
+
+    return consolidate.sleep_probe(ctx.db, ctx.cycle["id"], ctx.step.step)
+
+
 def _policies(ctx) -> dict:
     """Phase E's shipped verdicts and the neutral improvement line, read at closing (pure, cheap, no task), so they
     are in every wake report, a window that ends during harvest included (S1C_REVIEW L3)."""
@@ -1383,6 +1442,19 @@ for _n in range(1, learning.N + 1):  # in the plan only while learning is at pro
             when=learning.active,
         )
     )
+# NERVOUS SPEC 14.1 with AMENDMENTS F1: in the plan only while an action grant is live (nervous/consolidate.py)
+register(Step("reflect", "nervous.review", "pure", _nervous, when=_nervous_active))
+register(Step("consolidate", "nervous.induce", "probed", _nervous, probe=_nervous_probe, local=False,
+              when=_nervous_active))
+for _n in range(1, 4):
+    register(Step("improve", f"nervous.trial.{_n}", "probed", _nervous, probe=_nervous_probe, local=False,
+                  when=_nervous_active))
+register(Step("improve", "nervous.promote", "own", _nervous, when=_nervous_validated))
+register(Step("discover", "nervous.explore", "probed", _nervous, probe=_nervous_probe, local=False,
+              when=_nervous_exploring))
+register(Step("validate", "nervous.regress", "probed", _nervous, probe=_nervous_probe, local=False,
+              when=_nervous_active))
+register(Step("validate", "nervous.regulate", "own", _nervous, when=_nervous_active))
 register(Step("close", "outcomes", "own", _outcomes))
 register(Step("close", "validate.records", "pure", _validate_records))
 register(Step("close", "validate.mcs", "pure", _validate_mcs, local=False))

@@ -111,10 +111,11 @@ def _predictions(db, now) -> tuple[dict, dict]:
 
 def _answers(db, now) -> tuple[dict, tuple]:
     from .webcortex import evolution
-    finished = db.execute("SELECT count(*) FROM web_tasks WHERE status IN ('completed','partial')").fetchone()[0]
+    finished = db.execute("SELECT count(*) FROM web_tasks WHERE status IN ('completed','partial') AND "
+                          "mode<>'act'").fetchone()[0]                            # research only (NERVOUS E5)
     first_verdict = db.execute(
         "SELECT k.task_id, min(p.checked_at) FROM web_predictions p JOIN web_knowledge k ON k.id=p.knowledge_id "
-        "JOIN web_tasks t ON t.id=k.task_id AND t.status IN ('completed','partial') "
+        "JOIN web_tasks t ON t.id=k.task_id AND t.status IN ('completed','partial') AND t.mode<>'act' "
         f"WHERE p.outcome IN ('confirmed','error') AND {evolution._counted('p.')} GROUP BY k.task_id").fetchall()
     by_month: dict = {}
     for _, at in first_verdict:

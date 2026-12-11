@@ -1,8 +1,9 @@
 """`nsf setup`: everything NeuroSciFi needs on this computer, set up once, in order; every step can run again.
 
 By default it also sets up and starts the four services NeuroSciFi uses beside it: the search engine, the local
-model, memory by meaning and voice. In a terminal it asks at most three things: where to keep your individual (only
-when nothing names it), whether to go ahead once it has shown what it will do, and an optional Brave Search key.
+model, memory by meaning and voice. In a terminal it asks at most four things: where to keep your individual (only
+when nothing names it), whether to go ahead once it has shown what it will do, an optional Brave Search key, and
+(only while no place is allowed) an optional folder your Neuro agent may act in.
 
  1 individual  create it: --db, else the setup record's, else $NSF_DB, else
                ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite
@@ -24,7 +25,11 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
                files. A setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload
                stays off. --without files is remembered in the individual too, so it holds without the setup record.
                Hand over only files you trust
-13 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
+13 actions     only in a terminal, and only when the folder question was asked (no grant in force): the one
+               folder you typed is allowed for actions up to lasting changes (nsf nervous grant files FOLDER
+               --up-to persistent, through the same grant writer); Enter skips and allows nothing. Never a default
+               folder; your home folder, a folder holding it and system folders are refused with the reason
+14 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
                nsf resources idle)
 
 Starting a service never restarts one that runs and answers. What comes from the internet (model weights from
@@ -1580,7 +1585,50 @@ def _context(a) -> dict:
         host.has_record = True     # this run writes the record: a missing download's fix is `nsf setup --yes`
     return {"included": included, "wanted": [name for name in ("autonomy", "files") if name not in why], "why": why,
             "without": without, "left_out": [] if core else left_out, "consent": bool(a.yes),
-            "host": host, "brave": None, "record_problem": found.get("problem")}
+            "host": host, "brave": None, "place": None, "record_problem": found.get("problem")}
+
+
+def _ask_place(ctx) -> str | None:
+    """The optional question of letting the agent act, only while no grant is in force: the folder typed, "" when
+    Enter skips it, None when it is not asked. Nothing is written here; the "actions" step grants the folder."""
+    now = time.time()
+    if _read_only(ctx["db_path"], lambda db: db.execute(
+            "SELECT count(*) FROM nervous_grants WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
+            (now,)).fetchone()[0], 0):
+        return None
+    print(words("\nOptional: {agent} can also do things for you, but only in places you allow."))
+    print(words("Allowing a folder lets {agent} create, rename, move and change files inside that folder when you "
+                "ask, and move files to that folder's own trash; nothing outside the folder, and nothing sent out of "
+                "your machine."))
+    print("You can see what was done with nsf nervous status, and stop all of it at once with nsf nervous stop.")
+    try:
+        answer = ASK.line("Type a folder to allow, or just press Enter to skip: ")
+    except EOFError:
+        return ""
+    return answer.strip()
+
+
+def _actions(report, db, folder):
+    """The folder typed at `_ask_place`, granted for files up to `persistent` by the owner's grant writer (by
+    "owner_setup"), or skipped. A folder the grant writer refuses (the home folder, a folder holding it, a system
+    folder, the individual's own files, a path that is not a folder) needs attention, with the plain reason."""
+    from .instance.errors import ValidationError
+    later = "nsf nervous grant files FOLDER --up-to persistent"
+    if not folder:
+        _step(report, "actions", "skipped", "no folder is allowed, so nothing acts (to allow one later: " + later
+              + ")")
+        return
+    from .nervous import grants
+    try:
+        grant_id = grants.grant(db, {"environment": "files", "scope_kind": "path_prefix", "scope_value": folder,
+                                     "risk_max": "persistent"}, time.time(), by="owner_setup")
+    except ValidationError as exc:
+        _step(report, "actions", "needs attention", f"{folder} was not allowed: {exc}. Nothing was allowed",
+              fix=later)
+        return
+    (shown,) = db.execute("SELECT scope_value FROM nervous_grants WHERE id=?", (grant_id,)).fetchone()
+    _step(report, "actions", "done", f"{shown} is allowed, up to lasting changes, when you ask (see: nsf nervous "
+          "status; stop everything: nsf nervous stop)", grant=grant_id)
 
 
 def _run(a, report, ctx):
@@ -1625,6 +1673,9 @@ def _run(a, report, ctx):
             _autonomy(report, a, db, ctx)
             current = "files"
             _files(report, a, db, ctx)
+            if ctx["place"] is not None:
+                current = "actions"
+                _actions(report, db, ctx["place"])
             if a.idle:
                 current = "idle"
                 _idle(report, a, db_path, ctx)
@@ -1732,6 +1783,7 @@ def _main(a):
                 return 0
             ctx["consent"] = True
             ctx["brave"] = _ask_brave(a)
+            ctx["place"] = _ask_place(ctx)
             print(flush=True)
         _run(a, report, ctx)
     except SetupError as exc:

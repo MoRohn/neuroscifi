@@ -10,7 +10,8 @@ the reading was taken (`at`) and how old it is (`age_seconds`). Nothing here is 
                                the research queue, the worker's heartbeat, model calls from the token ledger (and the
                                endpoint's health with gateway=True), knowledge staleness, prediction errors, internal
                                disagreement (open contradictions, open change suspicions), the owner's quiet switch,
-                               the persisted history's summary and the predictive regulation's forecast
+                               the persisted history's summary and the predictive regulation's forecast; while a
+                               grant to act is in force, the action figures (`nervous`, NERVOUS SPEC 16.2)
   record(db_path, now)         one compact sample appended to <db>.resources/internal-state.jsonl (the audio beacon's
                                folder and file rules, resources/shared.py: no link followed, bounded reads, the
                                folder's file mode, so the idle account can read it). The research worker writes it
@@ -119,7 +120,8 @@ def _queue(db) -> dict | None:
         return None
     from .background import ORIGIN_SQL
     rows = db.execute(f"SELECT status, {ORIGIN_SQL}, count(*) FROM web_tasks WHERE status IN ('queued','discovering',"
-                      "'reading','evaluating','synthesizing') AND coalesce(stage,'')!='proposed' GROUP BY 1, 2"
+                      "'reading','evaluating','synthesizing','acting') AND coalesce(stage,'')!='proposed' "
+                      "GROUP BY 1, 2"
                       ).fetchall()
     out = {"owner_queued": 0, "background_queued": 0, "owner_running": 0, "background_running": 0}
     for status, background, n in rows:
@@ -191,6 +193,19 @@ def _prediction_errors(db, now) -> dict:
     return out
 
 
+NERVOUS_SOURCE = ("nervous_grants (in force), web_tasks (mode act, submitted today, UTC), nervous_usage (operations "
+                  "charged today), nervous_steps (the latest 50 checked steps), nervous_skills, nervous_devices "
+                  "(nervous.observe.figures)")
+
+
+def _nervous(db, now) -> dict | None:
+    """The action figures (NERVOUS SPEC 16.2), numbers only: grants in force, action tasks and operations today, the
+    share of the latest 50 checked steps that passed (None when none was checked), active skills, enrolled devices.
+    None while no grant is in force: the record is then the one built without the nervous package."""
+    from .nervous import observe
+    return observe.figures(db, now)
+
+
 # ---- the snapshot ----------------------------------------------------------------------------------------------------
 
 def snapshot(db, db_path, now=None, *, gateway=False, history_limit=0, staleness=True) -> dict:
@@ -242,6 +257,9 @@ def snapshot(db, db_path, now=None, *, gateway=False, history_limit=0, staleness
     fields["internal_disagreement"] = _field(disagreement, "web_knowledge.contradicting; pending web:contested",
                                              now, now)
     fields["quiet"] = _field(background.quiet(db), "background.quiet (the owner's switch)", now, now)
+    nervous = _nervous(db, now)
+    if nervous is not None:            # NERVOUS SPEC 16.2: only while a grant to act is in force
+        fields["nervous"] = _field(nervous, NERVOUS_SOURCE, now, now)
     samples, ignored, problem = _read_history(db_path, now=now)
     cfg = store.config(db)
     out = {"schema": SCHEMA, "version": 1, "at": now, "fields": fields,

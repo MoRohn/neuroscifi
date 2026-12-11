@@ -82,7 +82,21 @@ jobs:
       - run: .venv/bin/python -m playwright install --with-deps chromium
       # the runner's /usr/bin/chromium is a snap shim whose cold start exceeds the render timeout
       - run: echo "NSF_CHROMIUM=$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright as p; m = p().start(); print(m.chromium.executable_path); m.stop()')" >> "$GITHUB_ENV"
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Chromium's sandbox needs user namespaces (Ubuntu 24.04 runners restrict them); NeuroSciFi never disables the sandbox
+      # Chromium's sandbox and bubblewrap's both need unprivileged user namespaces, which Ubuntu 24.04 runners restrict
+      # through AppArmor (kernel.apparmor_restrict_unprivileged_userns=1); NeuroSciFi never disables either sandbox
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Owner decision D-N12: bubblewrap, so the nervous system's sandbox tests (nervous/levels/sandbox.py) run here
+      # instead of skipping. A failed install fails no job: those tests then skip with the sandbox's own reason.
+      - run: sudo apt-get install -y --no-install-recommends bubblewrap || (sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap)
+        continue-on-error: true
+      - name: whether the bubblewrap sandbox works on this runner (printed; never fails the job)
+        run: |
+          if bwrap --unshare-all --ro-bind / / true; then
+            echo "bubblewrap sandbox: works ($(bwrap --version))"
+          else
+            echo "bubblewrap sandbox: does not work here (exit status $?); the sandbox tests skip with the reason"
+          fi
+        continue-on-error: true
       - run: .venv/bin/python -m pytest -q $PYTEST_ARGS   # unquoted: several paths, and tests/test_*.py is a glob
         env:
           PYTEST_ARGS: ${{ matrix.args }}

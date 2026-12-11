@@ -16,8 +16,13 @@
                                             --out writes the JSON report to a new file
 
 NAME is search, model, memory or voice; none means every service of the setup record's stack (all four without a
-record; none for a core install or a record of an earlier version). The individual's database (--db, else the setup
-record's, else $NSF_DB) is needed only to start the search engine and to tell a service the idle policy unloaded.
+record; none for a core install or a record of an earlier version). NAME may also be vision, the optional vision
+model, which is never part of the stack: named only (`nsf services fetch vision` downloads it after your yes); a
+vision step starts it and the idle pass stops it (resources/idle.py); probe has no rows for it. The individual's
+database (--db, else the setup record's, else $NSF_DB) is needed only to start the search engine and to tell a service
+the idle policy unloaded. NAME may also be phone, the practice phone (a virtual phone on your machine for phone
+tasks), which is never part of the stack, `nsf start` or setup: named only, and only with status, start and stop;
+start says first whether your machine can host it and downloads nothing without your yes (or --yes).
 Exit code 0: all done; 3: one needs attention; 2: an error; 130: stopped with Ctrl-C (a download continues where it
 stopped when it is run again). probe: 0 every required check passed; 3 one failed; 4 nothing failed, but not
 everything could be checked.
@@ -139,11 +144,45 @@ def _fetch_all(names, host, a, tell) -> list[dict]:
     return sorted(results, key=lambda item: order[item["service"]])
 
 
+def _phone_line(host) -> dict:
+    """`nsf services status phone`: phone_status, and when it is not running, whether your machine can host it."""
+    from . import services
+    phone = services.ON_DEMAND_DEVICES["phone"]
+    item = dict(services.phone_status(host), label=phone.label, gives=phone.gives, fix="nsf services start phone")
+    if item["state"] != "ready":
+        pre = services.phone_preflight(host)
+        if not pre["ok"]:
+            item.update(state="cannot_run", plain=services.STATES["cannot_run"], detail=pre["detail"], fix=pre["fix"])
+    return item
+
+
+def _phone_start(a, host, tell) -> dict:
+    """`nsf services start phone`: phone_ensure, which downloads nothing without consent: --yes, or one question at
+    a terminal; without a yes, it needs attention and says how to give it."""
+    from . import services
+    from ..setup_cli import ASK, _tty
+    out = services.phone_ensure(host, consent=a.yes, progress=tell)
+    if out["status"] != "needs consent":
+        return out
+    if not a.json and _tty():
+        try:
+            answer = ASK.line(f"{out['detail'][0].upper() + out['detail'][1:]}. Download them from the internet now? "
+                              "[Y/n] ")
+        except EOFError:
+            answer = "n"
+        if answer.strip().lower() in ("", "y", "yes"):
+            return services.phone_ensure(host, consent=True, progress=tell)
+    return services._result("phone", "needs attention", f"{out['detail']}, which needs your yes",
+                            "nsf services start phone --yes")
+
+
 def _act(a, names, host, db, tell) -> list[dict]:
     from . import services
     out = []
     for name in names:
-        if a.action == "start":
+        if name == "phone":
+            out.append(_phone_start(a, host, tell) if a.action == "start" else services.phone_stop(host))
+        elif a.action == "start":
             out.append(services.start(name, host, db=db, progress=tell, timeout=a.timeout))
         elif a.action == "stop":
             out.append(services.stop(name, host, db=db))
@@ -208,9 +247,13 @@ def _main(a):
         print(f"nsf services: {OLD_RECORD}" if found["version"] == 1 else "nsf services: this is a core install, "
               "without the stack services (nsf setup --full adds them; nsf services status NAME shows one)",
               file=sys.stderr)
-    unknown = [name for name in names if name not in services.NAMES]
+    known = services.NAMES if probing else tuple(services.STACK)      # the contract rows cover the four only
+    if a.action in ("status", "start", "stop"):
+        known += tuple(services.ON_DEMAND_DEVICES)                    # the practice phone: named only (B7)
+    unknown = [name for name in names if name not in known]
     if unknown:
-        print(f"nsf services: unknown service {', '.join(unknown)} (one of {', '.join(services.NAMES)})",
+        also = " (the practice phone takes status, start and stop only)" if "phone" in unknown else ""
+        print(f"nsf services: unknown service {', '.join(unknown)} (one of {', '.join(known)}){also}",
               file=sys.stderr)
         return 2
     if probing:
@@ -227,7 +270,8 @@ def _main(a):
             print(f"  {event['service']:<7} {event['text']}", file=sys.stderr, flush=True)
     try:
         if a.action == "status":
-            report["services"] = [services.status(name, host, db=db) for name in names]
+            report["services"] = [_phone_line(host) if name == "phone" else services.status(name, host, db=db)
+                                  for name in names]
         elif a.action == "fetch":
             report["results"] = _fetch_all(names, host, a, tell)
         elif a.action == "verify":
@@ -256,12 +300,14 @@ def register(sub):
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action", nargs="?", default="status", choices=ACTIONS, help="status (default), start, stop, "
                                                                                "restart, wait, fetch, verify or probe")
-    p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack)")
+    p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack), "
+                                                            "or vision (the optional vision model, named only), or "
+                                                            "phone (the practice phone: status, start, stop)")
     p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB)")
     p.add_argument("--record", type=Path, help="the setup record (default ~/.config/neuroscifi/setup.json)")
     p.add_argument("--timeout", type=float, metavar="S", help="start, restart, wait: seconds to wait for each "
                                                               "service (default: its own limit)")
-    p.add_argument("--yes", action="store_true", help="fetch: download without asking")
+    p.add_argument("--yes", action="store_true", help="fetch, start phone: download without asking")
     p.add_argument("--json", action="store_true", help="print the report as JSON, with the detail")
     p.add_argument("--out", type=Path, metavar="FILE", help="probe: also write the JSON report to FILE, a file that "
                                                             "does not exist yet")

@@ -391,12 +391,76 @@ def drive_sleep_cycle(db, path, site, monkeypatch):
     assert db.execute("SELECT count(*) FROM sleep_cycles").fetchone()[0] == 1
 
 
+def drive_nervous_consolidate(db, path, site, monkeypatch):
+    """NERVOUS SPEC 14.2: the worker's idle branch runs the nervous background pass only with quiet off, Sleep off and
+    a live action grant (its hourly counter is the trace: nothing else is written when there is nothing to do)."""
+    from neuroscifi.nervous import consolidate, grants
+    from neuroscifi.resources import policy
+    from neuroscifi.sleep import config as sleep_config, window as sleep_window
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+    ran = lambda: store.counter(db, consolidate.BACKGROUND_COUNTER)          # noqa: E731
+    work = lambda now: scheduler.work(path, once=True, fixture=site, providers=[corpus()],   # noqa: E731
+                                      clock=lambda: now)
+    work(T0 + 1)
+    assert ran() == 0                                                         # no grant: inert
+    ws = path.parent / "ws"
+    ws.mkdir()
+    grants.grant(db, {"environment": "files", "scope_value": str(ws), "risk_max": "persistent"}, T0, by="owner_cli")
+    quiet(db)
+    work(T0 + 2)
+    assert ran() == 0                                                         # quiet: held
+    quiet(db, False)
+    sleep_config.save(db, sleep_config.SleepConfig(enabled=True, timezone="UTC",
+                                                   schedule=sleep_window.Schedule.daily(0, 1439)), T0, by="owner:test")
+    work(T0 + 3)
+    assert ran() == 0                                                         # sleep on: Sleep's sub-steps do it
+    sleep_config.save(db, sleep_config.SleepConfig(enabled=False), T0 + 4, by="owner:test")
+    work(T0 + 5)
+    assert ran() == int(T0 + 5)                                               # idle, quiet off, sleep off: ran
+    assert db.execute("SELECT count(*) FROM web_events WHERE json_extract(detail,'$.nervous') IS NOT NULL"
+                      ).fetchone()[0] == 0                                    # nothing to do: no record
+
+
+def test_a_failing_nervous_background_pass_is_recorded_once_and_research_goes_on(individual, site, monkeypatch):
+    """The learning pass never stops the research worker: its exception is one decision event (the error's type
+    only, never its message), its hourly counter is set so it is not retried within BACKGROUND_EVERY, and the worker
+    keeps claiming and running research tasks."""
+    from neuroscifi.nervous import consolidate
+    from neuroscifi.resources import policy
+    db, path = individual
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+    calls = []
+
+    def broken(db, now, **kwargs):
+        calls.append(now)
+        raise RuntimeError("a message that is never recorded: /home/someone/private")
+    monkeypatch.setattr(consolidate, "background_pass", broken)
+    stop, naps = threading.Event(), []
+
+    def sleep(_):
+        naps.append(1)
+        if len(naps) == 1:
+            orchestrator.submit(db, QUESTION, T0, mode="quick_lookup")      # queued after the failed pass
+        elif len(naps) == 3:
+            stop.set()
+    out = scheduler.work(path, stop=stop, sleep=sleep, poll=0.0, fixture=site, providers=[corpus()],
+                         clock=lambda: T0 + 60)
+    assert calls == [T0 + 60]                                    # failed once, not retried on the later idle polls
+    assert len(out["processed"]) == 1 and out["processed"][0]["status"] == "completed"
+    assert store.counter(db, consolidate.BACKGROUND_COUNTER) == int(T0 + 60)
+    failed = [json.loads(d) for (d,) in db.execute(
+        "SELECT detail FROM web_events WHERE kind='decision' AND task_id IS NULL AND "
+        "json_extract(detail,'$.worker') LIKE 'the nervous background pass failed%'")]
+    assert failed == [{"worker": "the nervous background pass failed; research goes on",
+                       "reason": "failed: RuntimeError"}]
+
+
 DRIVERS = {"tick.monitors": drive_tick_monitors, "tick.prediction_refresh": drive_tick_prediction_refresh,
            "tick.curiosity": drive_tick_curiosity, "worker.idle_investigation": drive_worker_idle_investigation,
            "worker.claim_background": drive_worker_claim_background,
            "task.background_run": drive_task_background_run, "tick.scenarios": drive_tick_scenarios,
            "tick.knowledge_recheck": drive_tick_knowledge_recheck, "tick.reflection": drive_tick_reflection,
-           "sleep.cycle": drive_sleep_cycle}
+           "sleep.cycle": drive_sleep_cycle, "nervous.consolidate": drive_nervous_consolidate}
 
 
 def test_every_registered_cognition_activity_has_a_driver():

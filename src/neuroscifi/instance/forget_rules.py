@@ -86,6 +86,10 @@ DATABASES = {
               "until they expire. Never in an archive.",
     "inference": "The model-call ledger `<stem>.inference.sqlite` (inference/ledger.py): one row per model call, no "
                  "prompt or answer text. Never in an archive.",
+    "embodiment": "On a device that embodies a home's agent (NERVOUS W5), `<stem>.embodiment.sqlite` beside the "
+                  "device's own individual (nervous/mesh/store.py): its pinned home, its owner's allow-list, the "
+                  "home-signed grant and skill copies, the ids of the requests it performed and the results it could "
+                  "not deliver yet. Never in an archive; a forget at the home does not reach it (GAPS).",
 }
 
 _EVIDENCE_FORGETS = ("instance.governance:forget_evidence", "instance.governance:forget_epoch",
@@ -230,6 +234,10 @@ _LEARN = "tests/learning/test_learning_forget.py::"
 _LEARN_SCHEMA = "tests/learning/test_learning_schema.py::"
 _LEARN_REPLAY = ("instance.checkpoints:_replay", "learning.record:replay")
 _LEARN_NUMBERS = _LEARN_SCHEMA + "test_a_learning_record_holds_numbers_and_fixed_words_only"
+_NERVOUS_SCHEMA = "tests/nervous/test_nervous_schema.py::"
+_NERVOUS_FORGET = "tests/nervous/test_forget.py::"
+_NERVOUS_SCHEMA_31 = "tests/nervous/test_nervous_schema_31.py::"
+_NERVOUS_SCHEMA_32 = "tests/nervous/test_nervous_schema_32.py::"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1108,6 +1116,104 @@ INDIVIDUAL = {
         "numbers", "The versions of the policy that spends the night's practice: numbers and fixed words; trials are "
         "run on generated worlds and copies of learning rows only.",
         test=(_LEARN_NUMBERS,)),
+    # ---- the nervous system (migration 29; nervous/grants.py writes the grants, nervous/record.py the rest) ----
+    "nervous_grants": Rule(
+        "config", "The owner's grants for action tasks: a device, an environment kind, a scope the owner typed (a "
+        "folder, a domain, a command family, a server, an application or a package), a risk class, origins, budgets, "
+        "times and a note. Only the owner writes or revokes one (`nsf nervous grant`, `revoke`, `stop --revoke`); a "
+        "restore carries the live file's rows verbatim (nervous/record.carry), so a revoked grant never comes back."),
+    "nervous_usage": Rule(
+        "numbers", "How many tasks, operations and outward operations each grant allowed on each UTC day: numbers, a "
+        "day and a grant id. A restore carries the live file's rows, so a spent budget is never refunded; rows older "
+        "than 31 days go (nervous/record.prune).",
+        test=(_NERVOUS_SCHEMA + "test_usage_holds_numbers_and_fixed_words_only",)),
+    "nervous_refs": Rule(
+        "cascade", "What a row of the nervous record derives from (a research task, an event, an episode, ...), as a "
+        "kind and an id. A forget of research tasks deletes every reference naming them, and every reference whose "
+        "owner row is gone, in the forget's transaction; a restore carries none the live file does not hold. "
+        "Episodes own references from schema 30 on (a forgotten action task's episodes take theirs by trigger); "
+        "the forget path calls invalidate_for_forget for every forgotten task, live and in a replayed copy.",
+        by=("nervous.record:invalidate_for_forget", "nervous.record:purge_orphans",
+            "instance.governance:_forget_nervous"),
+        replay=("instance.checkpoints:_replay", "nervous.record:carry", "instance.governance:_forget_nervous"),
+        test=(_NERVOUS_FORGET + "test_a_forgotten_task_takes_the_references_naming_it",
+              _NERVOUS_FORGET + "test_a_restored_copy_holds_no_orphan_reference")),
+    # (migration 30; nervous/record.py writes them while an action task runs)
+    "nervous_episodes": Rule(
+        "cascade", "One row per action task (or exploration): digests of the objective and of the first and last "
+        "percept, the objective's risk ceiling and why, fixed words, counts and times; the objective's text stays in "
+        "web_tasks. Forgetting the action task deletes its row, and the trigger nervous_episodes_follow_task its "
+        "episodes, inside the forget's transaction (_WEB_CORE), live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_FORGET + "test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts",
+              _NERVOUS_FORGET + "test_a_restored_archive_replays_the_same")),
+    "nervous_steps": Rule(
+        "cascade", "The steps of an episode: the redacted intention and arguments, fixed words, predicates, digests "
+        "and numbers. They go with their episode (trigger nervous_episodes_cascade), live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_FORGET + "test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts",
+              _NERVOUS_FORGET + "test_a_restored_archive_replays_the_same")),
+    "nervous_percepts": Rule(
+        "orphan", "Percept summaries, one per digest: entities without free-text blocks, names and values cut to 200 "
+        "characters and redacted. A summary goes by trigger when the last step, episode or reference naming it goes "
+        "(AMENDMENTS E2), so a forgotten action task's summaries go with its episodes unless another episode names "
+        "them, live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_FORGET + "test_forgetting_an_action_task_removes_its_episode_steps_and_orphan_percepts",
+              _NERVOUS_FORGET + "test_a_restored_archive_replays_the_same")),
+    "nervous_routes": Rule(
+        "numbers", "Routing statistics: decayed success and failure counts and running means per environment class "
+        "(a 16-hex digest of an affordance signature, or '*'), environment kind, verb, level and device.",
+        test=("tests/nervous/test_nervous_schema_30.py::test_routes_hold_numbers_and_fixed_words_only",)),
+    # (migration 31; nervous/record.py writes them: skills.induce, trials.settle, reflex, the owner's commands)
+    "nervous_skills": Rule(
+        "scrub", "The skills induced from verified episodes: lineage, version, state and reason, fixed words, class "
+        "digests, counts, the figures of the last eligibility decision, and a body that holds literals of the source "
+        "objectives (target names, values, an objective template). Forgetting any source episode (its action task's "
+        "forget deletes it) clears the body of every skill drawn from it, whatever its state, and retires it, by the "
+        "trigger nervous_skills_lose_source, inside the forget's transaction, live and in a replayed copy; a restore "
+        "then gives the copy the live file's rows of the skills both hold (nervous/record.carry), so it never brings "
+        "back a retired, rolled-back or demoted skill.",
+        by=_WEB_CORE, replay=(*_WEB_REPLAY, "nervous.record:carry"),
+        test=(_NERVOUS_FORGET + "test_forgetting_a_source_scrubs_the_skill_body",
+              _NERVOUS_SCHEMA_31 + "test_a_forgotten_source_clears_the_body_of_every_skill_drawn_from_it"),
+        columns=("body",)),
+    "nervous_trials": Rule(
+        "cascade", "The trials of a skill: a kind, a held-back episode's id or 'sandbox', pass or fail, and figures. "
+        "They go with their skill (trigger nervous_skills_cascade), and with a skill whose source is forgotten "
+        "(nervous_skills_lose_source), live and in a replayed copy.",
+        by=_WEB_CORE, replay=(*_WEB_REPLAY, "nervous.record:carry"),
+        test=(_NERVOUS_FORGET + "test_forgetting_a_source_scrubs_the_skill_body",
+              _NERVOUS_SCHEMA_31 + "test_a_trial_is_figures_only_append_only_and_goes_with_its_skill")),
+    "nervous_policies": Rule(
+        "numbers", "Regulation's policy changes: a regulated field's name, its value before and after (numbers), the "
+        "signal and the guard measured (figures), fixed words and times.",
+        test=(_NERVOUS_SCHEMA_31 + "test_a_policy_holds_figures_only_and_moves_once",)),
+    # (migration 32; nervous/record.py writes them for the mesh: a device's request, the owner's approval or
+    # revocation, a delegated operation and its result, the nonces of signed messages)
+    "nervous_devices": Rule(
+        "config", "The devices that asked to embody the agent: a salted digest of the device key's fingerprint, the "
+        "key, a label the device gave, its state, its capability advert (environment kinds, levels, providers, "
+        "operating system; no path and no file), the skill versions it holds, its message counter and times. Only "
+        "the owner approves or revokes one (`nsf nervous approve`, `revoke-device`); a restore carries the live "
+        "file's rows verbatim (nervous/record.carry), so a revoked device never comes back."),
+    # (migration 33, lane S2b: the name the owner gives a device at approval)
+    "nervous_device_names": Rule(
+        "config", "The name the owner gave each device when approving it (`nsf nervous approve FINGERPRINT --label "
+        "NAME`; the label the device asked with stays in nervous_devices): the device's digest, the name and when. "
+        "Written once; a restore carries the live file's rows verbatim (nervous/record.carry)."),
+    "nervous_requests": Rule(
+        "cascade", "The operations the home delegated to a device: the operation (redacted, secrets by name only), "
+        "its risk, lease and state, and its result (digests and the redacted percept summary). Forgetting the action "
+        "task deletes its row, and the trigger nervous_requests_follow_task its requests and their references, "
+        "inside the forget's transaction (_WEB_CORE), live and in a replayed copy.",
+        by=_WEB_CORE, replay=_WEB_REPLAY,
+        test=(_NERVOUS_SCHEMA_32 + "test_forgetting_an_action_task_takes_its_requests",)),
+    "nervous_nonces": Rule(
+        "expires", "The nonces of the devices' signed messages and the owner's one-time enrolment challenges: a "
+        "device digest or `home`, a random word and a time. Kept only while a message using them could still be "
+        "fresh (2 * signing.FRESH_SECONDS; a challenge for its 600 s).",
+        test=(_NERVOUS_SCHEMA_32 + "test_a_nonce_is_a_random_word_written_once",)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
@@ -1256,8 +1362,38 @@ INFERENCE = {
               _RUN_CLEANUP, _VOICE_SHORT, _LEASE_WINDOW, _SHORT_WAIT)),
 }
 
+_MESH = "tests/nervous/mesh/"
+EMBODIMENT = {
+    "home": Rule(
+        "config", "The one home this device embodies: its loopback address, pinned key and fingerprint, this "
+        "device's digest and label, the enrolment state and the message counter. Set at enrolment, `revoked` when "
+        "the home says so."),
+    "allow": Rule(
+        "config", "The device owner's allow-list (`nsf nervous mesh allow`): environment kind, a folder of this "
+        "device, the highest risk and the levels a home operation may use. Written only by the device's owner."),
+    "grants": Rule(
+        "gap", "Home-signed copies of the grants naming this device: scope, risk, budget, secret names (never "
+        "values). Deleted when the home answers `revoked`; until the device next calls, a revocation or a forget at "
+        "home leaves them here (GAPS embodiment_copies_until_next_contact).",
+        test=(_MESH + "test_two_instances.py::test_revoked_b_refused",)),
+    "skills": Rule(
+        "gap", "Home-signed skill copies, procedure records by reference only (the body without its sources). A "
+        "rollback, retirement or forget at home drops them at the next sync; until then they stay (GAPS "
+        "embodiment_copies_until_next_contact).",
+        test=(_MESH + "test_mesh_sync.py::test_rollback_propagates",)),
+    "done": Rule(
+        "audit", "The id of every request this device started and the digest of its result: at most once, a "
+        "request id is never performed twice. Ids and digests only.",
+        test=(_MESH + "test_mesh_delegation.py::test_redelivery_does_not_perform_twice",)),
+    "queue": Rule(
+        "expires", "Results the home could not take while out of reach (the effect, digests, the redacted percept "
+        "summary and the verdict), at most 1000 and 7 days; delivered or refused at the next contact, all deleted "
+        "on revocation.",
+        test=(_MESH + "test_two_instances.py::test_at_most_once_across_a_killed_connection",)),
+}
+
 RULES = {"individual": INDIVIDUAL, "artifacts": ARTIFACTS, "webcache": WEBCACHE, "pocket": POCKET,
-         "inference": INFERENCE}
+         "inference": INFERENCE, "embodiment": EMBODIMENT}
 
 # Every row of the individual's `meta` (a key ending in ":" names a family of rows) and what a checkpoint restore or
 # rewrite does with it (owner decision 2026-11-30, "Keep current settings"; checkpoints.CARRIED_SETTINGS,
@@ -1279,7 +1415,8 @@ SETTINGS = {
               "consent."),
     "voice_pref:": ("carried", "A Pocket principal's own voice preferences (mode, voice, speed, transcript)."),
     "inference": ("carried", "The answer model's endpoint and settings."),
-    "inference:": ("carried", "The memory models' endpoints and settings (embed, rerank)."),
+    "inference:": ("carried", "The memory models' and the vision model's endpoints and settings (embed, rerank, "
+                              "vision)."),
     "semantic": ("carried", "The memory settings (memory by meaning, candidates, contradictions)."),
     "semantic_setup": ("carried", "What `nsf setup` wrote to the memory settings, by which it tells the owner's own "
                        "edits: carried with them."),
@@ -1300,6 +1437,9 @@ SETTINGS = {
               "owner's."),
     "learning": ("carried", "The learning settings (learning/config.py): the mode, the night's budget, the costs in "
                  "force and the storage caps; no content of the owner's."),
+    "nervous": ("carried", "The action settings (nervous/config.py): the stop switch, origins, promotion policy, caps "
+                "and regulated fields; no content of the owner's. Carried as it stands even when damaged, so a copy "
+                "of an inert row is inert."),
 }
 
 # Files the product writes that are not SQLite and can hold the owner's text or what was derived from it, by path
@@ -1381,6 +1521,11 @@ FILES = {
         by=("internal_state:append",)),
     "<db>.worker": Rule("unrelated", "The worker's heartbeat: a host digest, pid and time.",
                         by=("webcortex.scheduler:_beat",)),
+    "<stem>.nervous/secrets.json": Rule(
+        "config", "The secrets the owner gave action tasks (`nsf nervous secret set NAME`, from standard input): "
+        "names and values the owner typed, mode 0600 in a 0700 folder; never in a row, a log or an archive. Only "
+        "the owner changes them; a forget does not.",
+        by=("nervous.record:secrets_path",)),
     "the SearXNG container's log": Rule(
         "gap", "Docker keeps the container's output (json-file, at most 3 files of 10 MB) in its own data folder; "
         "its access lines can hold the search URLs, queries included. See the gap searxng_container_log.",
@@ -1388,6 +1533,19 @@ FILES = {
 }
 
 GAPS = {
+    "embodiment_copies_until_next_contact": Gap(
+        tables=(("embodiment", "grants"), ("embodiment", "skills")),
+        survives="On a device, the home-signed copies of its grants and skills after the owner revoked the device, "
+                 "revoked a grant, or forgot what a skill came from at home: they go when the device next calls its "
+                 "home (a revoked device is answered `revoked` and deletes them; a sync drops a skill no longer "
+                 "active), not before (NERVOUS SPEC 15.8, D-N8).",
+        consequence="A device that never calls again keeps grant scopes (folders, risks, secret names) and skill "
+                    "procedures it can no longer use: the home refuses every message of a revoked key, and a device "
+                    "performs nothing without its home.",
+        fix="A push from the home cannot reach a device that has no listener; deleting the copies after a bounded "
+            "silence on the device, or holding none at rest, is the owner's decision (D-N8).",
+        size="S: an expiry on the device's copies, or M: no copies at rest",
+        by=("nervous.mesh.store:forget_home_copies", "nervous.mesh.sync:apply")),
     "relabels_confirmable_by_guess": Gap(
         tables=(("individual", "forgotten_roots"), ("individual", "web_forgotten"), ("individual", "deletion_log"),
                 ("individual", "web_knowledge"), ("individual", "meta"), ("individual", "voice_segments"),

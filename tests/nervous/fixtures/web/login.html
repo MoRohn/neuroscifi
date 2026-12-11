@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+<main>
+<form id="login" onsubmit="event.preventDefault(); document.getElementById('who').textContent = 'Signed in as ' + this.user.value; document.cookie = 'sid=' + this.user.value + '; path=/';">
+  <label for="user">User name</label>
+  <input id="user" name="user" autocomplete="username" value="ada">
+  <label for="pass">Password</label>
+  <input id="pass" name="pass" type="password" autocomplete="current-password" value="hunter2-fixture-secret">
+  <label for="code">One-time code</label>
+  <input id="code" name="code" autocomplete="one-time-code" value="481516">
+  <label for="card">Card number</label>
+  <input id="card" name="card" autocomplete="cc-number" value="4111 1111 1111 1111">
+  <button type="submit">Sign in</button>
+</form>
+<p id="who" role="status">Not signed in</p>
+</main>
+</body></html>

@@ -1,9 +1,11 @@
-"""The four stack services and how to tell, start, stop and wait for them.
+"""The four stack services, the optional on-demand vision model, and how to tell, start, stop and wait for them.
 
   search  the search engine (SearXNG)              resources.idle's `searxng`
   model   the local model (vLLM)                   resources.idle's `vllm`
   memory  memory by meaning (embedding + reranker) resources.idle's `embed` and `rerank` (one container by default)
   voice   voice (speech recognition + synthesis)   resources.idle's `asr` and `tts`
+  vision  the vision model (Holo-3.1-9B on vLLM)   resources.idle's `vision`: ON_DEMAND, not in NAMES (never in a
+                                                   setup record's stack); started by the call that needs it
 
 The commands are resources.idle's table (`_build_services`): its start, stop and wait commands, containers and units,
 and its memory need per service. This module adds what a first install needs: whether the service can run here
@@ -12,6 +14,9 @@ and its memory need per service. This module adds what a first install needs: wh
 caller passes consent.
 
 Everything that runs a command goes through `Host.run` (tests give a Host a fake runner).
+
+On demand, apart from the four (never started by default, nothing downloaded without consent): the practice phone
+(`ON_DEMAND_DEVICES`, `phone_preflight`, `phone_status`, `phone_ensure`, `phone_stop`; deploy/mobile/run.sh).
 """
 from __future__ import annotations
 
@@ -21,6 +26,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
 import signal
@@ -66,8 +72,14 @@ STACK = {
     "memory": Stack("memory", "memory by meaning", "memory finds a fact asked in other words", ("embed", "rerank"),
                     True),
     "voice": Stack("voice", "voice", words("you can talk to {agent} and hear the answers"), ("asr", "tts"), True),
+    "vision": Stack("vision", "the vision model", "a step on a screen with nothing to read but its picture can find "
+                    "a control by its look", ("vision",), True),
 }
-NAMES = tuple(STACK)
+# Optional, on-demand services: named only when asked for (`nsf services fetch vision`, `nsf services status
+# vision`), never part of a setup record's stack, `nsf setup` or `nsf start`; resources.idle starts one when a call
+# needs it and stops it once idle.
+ON_DEMAND = ("vision",)
+NAMES = tuple(name for name in STACK if name not in ON_DEMAND)
 
 # Disk an image takes once pulled or built (`docker image inspect -f {{.Size}}` on the reference host): the vLLM
 # image the model and memory use, SearXNG's, and what each voice image adds on top of the vLLM image it is built on.
@@ -151,6 +163,8 @@ class Host:
         """The one command that fetches what `name` lacks without a question: `nsf setup --yes` where setup has run
         (its record keeps the parts the owner left out), else `nsf services fetch NAME --yes` (a system install
         has no setup record)."""
+        if name in ON_DEMAND:       # setup never fetches an on-demand service: only the owner's own fetch does
+            return f"nsf services fetch {name} --yes"
         return SETUP_FIX if self.has_record else f"nsf services fetch {name} --yes"
 
     def models_root(self) -> Path:
@@ -331,12 +345,16 @@ def _env_files(kind, host) -> list[Path]:
         return [host.repo / "deploy" / "vllm" / "vllm.env", home / ".config" / "neuroscifi" / "inference" / "vllm.env"]
     if kind == "voice":
         return [host.repo / "deploy" / "voice" / "voice.env", home / ".config" / "neuroscifi" / "voice" / "voice.env"]
+    if kind == "vision":
+        return [host.repo / "deploy" / "vision" / "vision.env",
+                home / ".config" / "neuroscifi" / "inference" / "vision.env"]
     folder = Path(os.environ.get("NSF_MEMORY_DIR") or home / ".config" / "neuroscifi" / "memory")
     return [host.repo / "deploy" / "memory" / "memory.env", folder / "memory.env"]
 
 
 IMAGE_SETTINGS = {"model": (("NSF_VLLM_IMAGE", "vllm", "pull"),),
                   "memory": (("NSF_MEMORY_IMAGE", "vllm", "pull"),),
+                  "vision": (("NSF_VISION_IMAGE", "vllm", "pull"),),
                   "voice": (("NSF_VOICE_ASR_IMAGE", "asr", "build"), ("NSF_VOICE_TTS_IMAGE", "tts", "build"),
                             ("NSF_VOICE_BASE_IMAGE", "vllm", "base"))}
 
@@ -413,7 +431,8 @@ def _missing_images(name, host) -> list[dict]:
 FOLDER_SETTINGS = {"qwen3-30b-a3b-instruct-2507-fp8": "NSF_VLLM_MODEL_DIR",
                    "qwen3-embedding-0.6b": "NSF_MEMORY_EMBED_MODEL_DIR",
                    "qwen3-reranker-0.6b": "NSF_MEMORY_RERANK_MODEL_DIR",
-                   "whisper-large-v3-turbo": "NSF_VOICE_ASR_MODEL_DIR", "kokoro-82m": "NSF_VOICE_TTS_MODEL_DIR"}
+                   "whisper-large-v3-turbo": "NSF_VOICE_ASR_MODEL_DIR", "kokoro-82m": "NSF_VOICE_TTS_MODEL_DIR",
+                   "holo-3.1-9b": "NSF_VISION_MODEL_DIR"}
 
 
 def weights_dir(folder, host) -> Path:
@@ -652,6 +671,8 @@ def status(name, host=None, *, db=None) -> dict:
     parts = [idle._services()[part].label for part in stopped] if len(STACK[name].parts) > 1 else []
     detail = f"{stack.label} is stopped" if not parts or len(parts) == len(STACK[name].parts) else \
         f"{' and '.join(parts)} stopped"
+    if name in ON_DEMAND:           # stopped is its resting state: the step that needs it starts it
+        return _with_state(out, "stopped", f"{detail}; it starts when a step needs it and stops once idle", None)
     return _with_state(out, "stopped", detail, f"nsf services start {name}")
 
 
@@ -779,9 +800,9 @@ def _load_lock(svc, db, waiting=None):
 def _mark_started(policy, svc):
     """A start the owner asked for ends the idle policy's "unloaded": its state says so no longer (Idle.load's
     own record of a load)."""
-    if policy is None or not any((policy.read()["services"].get(other) or {}).get("state") == "unloaded"
-                                 for other in policy.group(svc.name)):
-        return
+    if policy is None or not (svc.on_demand or any((policy.read()["services"].get(other) or {}).get("state")
+                                                   == "unloaded" for other in policy.group(svc.name))):
+        return           # an on-demand service (vision) is recorded whenever it is started: the idle pass stops it
     with policy._state() as data:
         for other in policy.group(svc.name):
             data["services"].setdefault(other, {}).update(state="loaded", by="owner: nsf services start",
@@ -1029,6 +1050,11 @@ def verify(name, host=None, *, progress=None, force=False) -> dict:
         return _result(name, "needs attention", f"{bad[0]} does not match the pinned sha256 (it is damaged or was "
                        f"changed){f', and {len(bad) - 1} more' if len(bad) > 1 else ''}; delete it, then run: nsf "
                        f"services fetch {name}", f"nsf services fetch {name}", checked_bytes=checked, bad=bad)
+    missing = {} if checked else _missing_weights(name, host)     # nothing read: were the files there at all?
+    if missing:
+        return _result(name, "needs attention", f"the files of {label} are not all on this computer "
+                       f"({_gb(sum(missing.values()))} still to fetch)", f"nsf services fetch {name}",
+                       checked_bytes=0, bad=[])
     if not checked:
         return _result(name, "already done", f"the files of {label} were checked before", checked_bytes=0, bad=[])
     return _result(name, "done", f"the files of {label} match the pinned sha256 ({_gb(checked)} checked)",
@@ -1080,3 +1106,208 @@ def restart(name, host=None, *, db=None, progress=None, timeout=None) -> dict:
     if stopped["status"] == "needs attention":
         return stopped
     return start(name, host, db=db, progress=progress, timeout=timeout)
+
+
+# ---- on demand: the practice phone (NERVOUS; deploy/mobile) ------------------------------------------------------
+#
+# Not one of the four stack services: it is in neither STACK nor NAMES, so `nsf setup` and `nsf start` never start
+# it, and nothing is downloaded without the caller's consent. `phone_preflight` tells in plain sentences when this
+# machine cannot host a practice phone (its images are for 64-bit ARM; it needs KVM and its virtual network devices,
+# Docker, 21 GiB of free memory as deploy/mobile/run.sh checks, and disk for the downloads).
+
+@dataclass(frozen=True)
+class OnDemand:
+    name: str
+    label: str
+    gives: str
+    script: str                # relative to the repository
+    containers: tuple
+
+
+ON_DEMAND_DEVICES = {"phone": OnDemand("phone", "the practice phone",
+                               words("{agent} can practise phone tasks on a virtual phone on your machine"),
+                               "deploy/mobile/run.sh", ("neuroscifi-mobile-device", "neuroscifi-mobile-organs"))}
+PHONE_SERIAL = "127.0.0.1:6520"
+PHONE_MEMORY = 21 * GIB        # deploy/mobile/mobile.env NSF_MOBILE_MIN_AVAILABLE_GB (`free -g`: GiB)
+PHONE_MACHINES = ("aarch64", "arm64")
+PHONE_DEVICES = ("/dev/kvm", "/dev/vhost-vsock", "/dev/vhost-net", "/dev/net/tun")
+ORGANS_IMAGE = "the organs image (adb and Appium)"
+# What the downloads take, measured on the reference host (bytes on disk; the container image as `docker image ls`
+# gives it), and the disk the phone takes once unpacked and copied for a run.
+PHONE_DOWNLOADS = (("the virtual phone's system images", 1_314_229_765), ("its host tools", 785_835_680),
+                   ("the phone's container image", 2_470_000_000), (ORGANS_IMAGE, 600_000_000),
+                   ("the Mobilerun Portal app", 54_084_279))
+PHONE_UNPACKED = 2 * 3_708_074_275
+
+
+def _phone_env(host) -> dict:
+    """The literal settings of deploy/mobile/mobile.env (`NAME=value`; `NAME=${NAME:-default}` is the environment's
+    value, else the default)."""
+    out = {}
+    try:
+        text = (host.repo / "deploy" / "mobile" / "mobile.env").read_text(encoding="utf-8")
+    except OSError:
+        return out
+    for line in text.splitlines():
+        match = re.fullmatch(r"(NSF_MOBILE_[A-Z0-9_]+)=(\S*)", line.strip())
+        if not match:
+            continue
+        name, value = match.groups()
+        default = re.fullmatch(r"\$\{" + name + r":-(.*)\}", value)
+        if default:
+            value = os.environ.get(name) or default.group(1)
+        out[name] = value.replace("$HOME", str(host._home()))
+    return out
+
+
+def phone_data(host) -> Path:
+    return Path(_phone_env(host).get("NSF_MOBILE_DATA") or host._home() / ".local" / "share" / "neuroscifi" /
+                "mobile")
+
+
+def phone_lacking(host=None) -> list[str]:
+    """What the practice phone still needs downloaded or built (plain words); [] when everything is here."""
+    host = host or Host()
+    env, data = _phone_env(host), phone_data(host)
+    out = []
+    cf = data / "cf"
+    if not (cf / "product" / "super.img").is_file() or not (cf / "host" / "bin" / "launch_cvd").is_file():
+        out.append("the virtual phone's system images and host tools")
+    if not env.get("NSF_MOBILE_DEVICE_IMAGE") or not host.has_image(env["NSF_MOBILE_DEVICE_IMAGE"]):
+        out.append("the phone's container image")
+    if not env.get("NSF_MOBILE_ORGANS_IMAGE") or not host.has_image(env["NSF_MOBILE_ORGANS_IMAGE"]):
+        out.append(ORGANS_IMAGE)
+    version = env.get("NSF_MOBILE_PORTAL_VERSION", "")
+    if not (data / "apks" / f"com.mobilerun.portal-{version}.apk").is_file():
+        out.append("the Mobilerun Portal app")
+    return out
+
+
+def phone_preflight(host=None, *, machine=None, access=None) -> dict:
+    """Can this machine host a practice phone? {"ok", "code", "detail", "fix", "checks"}. code: ok | wrong_machine |
+    no_kvm | no_docker | docker_denied | docker_down | low_memory | low_disk. `machine` and `access(path)` replace
+    platform.machine() and the read-write check of a device (tests)."""
+    host = host or Host()
+    label = ON_DEMAND_DEVICES["phone"].label
+    cannot = "your machine cannot host a practice phone"
+    checks = []
+
+    def verdict(code, detail, fix=None):
+        return {"ok": False, "code": code, "detail": detail, "fix": fix, "checks": checks}
+    arch = (machine or platform.machine() or "unknown").lower()
+    ok = arch in PHONE_MACHINES
+    checks.append({"check": "machine", "ok": ok, "detail": arch})
+    if not ok:
+        return verdict("wrong_machine", f"{cannot}: its system images are made for 64-bit ARM computers, and this "
+                                        f"one is {arch}")
+    access = access or (lambda path: os.access(path, os.R_OK | os.W_OK))
+    for device in PHONE_DEVICES:
+        ok = access(device)
+        checks.append({"check": device, "ok": ok, "detail": "open" if ok else "missing or not open to this account"})
+        if not ok:
+            why = ("it needs hardware virtualisation (KVM), and /dev/kvm is missing or not open to this account"
+                   if device == "/dev/kvm" else f"it needs {device}, which is missing or not open to this account")
+            return verdict("no_kvm", f"{cannot}: {why}")
+    docker = host.docker()
+    checks.append({"check": "docker", "ok": docker["code"] == "ok", "detail": docker["detail"]})
+    if docker["code"] != "ok":
+        fix = _verdict("phone", host, docker["code"], "", [])["fix"]
+        return verdict(docker["code"], f"{cannot} yet: {docker['detail']}", fix)
+    mem = None
+    try:
+        mem = host.read_memory()
+    except Exception:                 # a measurement must never stop the report
+        pass
+    if mem and mem.get("available_bytes") is not None:
+        avail = mem["available_bytes"]
+        ok = avail >= PHONE_MEMORY
+        checks.append({"check": "memory", "ok": ok, "need_bytes": PHONE_MEMORY, "available_bytes": avail,
+                       "detail": f"{_gb(avail)} of memory free; {label} needs {_gb(PHONE_MEMORY)} free to start"})
+        if not ok:
+            return verdict("low_memory", f"{cannot} right now: it has {_gb(avail)} of memory free, and {label} needs "
+                                         f"{_gb(PHONE_MEMORY)} free to start",
+                           "stop a service you are not using (nsf services stop NAME), then ask again")
+    need = (sum(b for _what, b in PHONE_DOWNLOADS) if phone_lacking(host) else 0) + PHONE_UNPACKED
+    try:
+        free = host.disk(_existing(phone_data(host)))
+    except OSError:
+        free = None
+    if free is not None:
+        ok = free - need >= DISK_MARGIN
+        checks.append({"check": "disk", "ok": ok, "need_bytes": need, "free_bytes": free,
+                       "detail": f"{label} needs about {_gb(need)} of disk; {_gb(free)} is free"})
+        if not ok:
+            return verdict("low_disk", f"{cannot} right now: it needs about {_gb(need)} of disk, and {_gb(free)} is "
+                                       "free")
+    return {"ok": True, "code": "ok", "detail": f"{label} can run here", "fix": None, "checks": checks}
+
+
+def phone_status(host=None) -> dict:
+    """What the practice phone is now, read only: {"service", "state", "plain", "detail", "containers", "lacking"}.
+    state: ready | starting | stopped | not_installed."""
+    host = host or Host()
+    phone = ON_DEMAND_DEVICES["phone"]
+    boxes = host.containers(list(phone.containers))
+    running = [n for n in phone.containers if (boxes.get(n) or {}).get("status") == "running"]
+    lacking = phone_lacking(host)
+    if len(running) == len(phone.containers):
+        state, detail = "ready", f"{phone.label} is running"
+    elif running:
+        state, detail = "starting", f"{phone.label} is partly running ({', '.join(running)})"
+    elif lacking:
+        state, detail = "not_installed", f"{phone.label} is not installed (missing {' and '.join(lacking)})"
+    else:
+        state, detail = "stopped", f"{phone.label} is stopped"
+    return {"service": "phone", "state": state, "plain": STATES[state], "detail": detail, "containers": boxes,
+            "lacking": lacking}
+
+
+def _phone_step(host, args, timeout, *, cancel=False):
+    return host.run(["bash", str(host.repo / ON_DEMAND_DEVICES["phone"].script), *args], timeout, cancel=cancel)
+
+
+def phone_ensure(host=None, *, consent=False, progress=None, machine=None, access=None) -> dict:
+    """Bring the practice phone up: never by default, and nothing downloaded without `consent`. Steps (each through
+    deploy/mobile/run.sh): fetch and build what is missing (consent), device-start (the egress block goes in before
+    the phone boots), organs-start, connect 127.0.0.1:6520, portal. A failed step after fetching stops what started.
+    """
+    host = host or Host()
+    phone = ON_DEMAND_DEVICES["phone"]
+    now = phone_status(host)
+    if now["state"] == "ready":
+        return _result("phone", "already done", now["detail"])
+    pre = phone_preflight(host, machine=machine, access=access)
+    if not pre["ok"]:
+        return _result("phone", "cannot run here", pre["detail"], pre["fix"], code=pre["code"])
+    lacking = now["lacking"]
+    if lacking and not consent:
+        size = sum(b for _what, b in PHONE_DOWNLOADS)
+        return _result("phone", "needs consent", f"{phone.label} needs downloads of about {_gb(size)} first: "
+                                                 f"{' and '.join(lacking)}", None, lacking=lacking)
+    steps = []
+    if any(what != ORGANS_IMAGE for what in lacking):
+        steps.append((("fetch",), IMAGE_TIMEOUT, True, "downloading the practice phone"))
+    if ORGANS_IMAGE in lacking:
+        steps.append((("build",), IMAGE_TIMEOUT, True, "building the organs image"))
+    steps += [(("device-start",), 600.0, False, "starting the virtual phone"),
+              (("organs-start",), COMMAND_TIMEOUT, False, "starting adb and Appium"),
+              (("connect", PHONE_SERIAL), 600.0, False, "waiting for the phone to finish starting"),
+              (("portal", PHONE_SERIAL), 600.0, False, "putting the Mobilerun Portal on the phone")]
+    for args, timeout, cancel, text in steps:
+        _say(progress, "phone", args[0], text)
+        done = _phone_step(host, args, timeout, cancel=cancel)
+        if done.returncode != 0:
+            if args[0] not in ("fetch", "build"):
+                phone_stop(host)
+            return _result("phone", "needs attention", f"{phone.label} did not start ({text}): {_tail(done)}")
+    return _result("phone", "done", f"{phone.label} is running; adb on {PHONE_SERIAL}, Appium on 127.0.0.1:4723")
+
+
+def phone_stop(host=None) -> dict:
+    """Stop the organs and the phone (and remove the phone's runtime copies)."""
+    host = host or Host()
+    failed = [args[0] for args in (("organs-stop",), ("device-stop",))
+              if _phone_step(host, args, COMMAND_TIMEOUT).returncode != 0]
+    if failed:
+        return _result("phone", "needs attention", f"{ON_DEMAND_DEVICES['phone'].label} did not stop ({', '.join(failed)})")
+    return _result("phone", "done", f"{ON_DEMAND_DEVICES['phone'].label} is stopped")

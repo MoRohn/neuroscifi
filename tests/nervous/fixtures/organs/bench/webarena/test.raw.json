@@ -1,0 +1,100 @@
+[
+  {
+    "sites": [
+      "shopping_admin"
+    ],
+    "task_id": 9001,
+    "require_login": false,
+    "storage_state": null,
+    "start_url": "__SHOPPING_ADMIN__/",
+    "geolocation": null,
+    "intent_template": "Open the {{page}}",
+    "instantiation_dict": {
+      "page": "order form"
+    },
+    "intent": "Open the order form",
+    "require_reset": false,
+    "eval": {
+      "eval_types": [
+        "url_match"
+      ],
+      "reference_answers": null,
+      "reference_url": "__SHOPPING_ADMIN__/form.html",
+      "program_html": [],
+      "url_note": "GOLD in PRED"
+    },
+    "intent_template_id": 900
+  },
+  {
+    "sites": [
+      "shopping_admin"
+    ],
+    "task_id": 9002,
+    "require_login": true,
+    "storage_state": "./.auth/shopping_admin_state.json",
+    "start_url": "__SHOPPING_ADMIN__",
+    "geolocation": null,
+    "intent_template": "What is the top-{{n}} best-selling product in {{year}}",
+    "instantiation_dict": {
+      "n": 1,
+      "year": 2022
+    },
+    "intent": "What is the top-1 best-selling product in 2022",
+    "require_reset": false,
+    "eval": {
+      "eval_types": [
+        "string_match"
+      ],
+      "reference_answers": {
+        "exact_match": "Quest Lumaflex Band"
+      },
+      "reference_url": "",
+      "program_html": [],
+      "string_note": "",
+      "reference_answer_raw_annotation": "Quest Lumaflex Band"
+    },
+    "intent_template_id": 279
+  },
+  {
+    "sites": [
+      "gitlab",
+      "reddit"
+    ],
+    "task_id": 9003,
+    "require_login": true,
+    "storage_state": "./.auth/gitlab.reddit_state.json",
+    "start_url": "__GITLAB__ |AND| __REDDIT__",
+    "geolocation": null,
+    "intent_template": "Post the README of {{repo}} to the {{forum}} forum",
+    "instantiation_dict": {
+      "repo": "a11y-syntax-highlighting",
+      "forum": "technology"
+    },
+    "intent": "Post the README of a11y-syntax-highlighting to the technology forum",
+    "require_reset": true,
+    "eval": {
+      "eval_types": [
+        "program_html",
+        "string_match"
+      ],
+      "reference_answers": {
+        "fuzzy_match": [
+          "the README was posted"
+        ]
+      },
+      "reference_url": "",
+      "program_html": [
+        {
+          "url": "__REDDIT__/f/technology",
+          "locator": "document.querySelector('.submission__title').outerText",
+          "required_contents": {
+            "must_include": [
+              "a11y-syntax-highlighting"
+            ]
+          }
+        }
+      ]
+    },
+    "intent_template_id": 901
+  }
+]
