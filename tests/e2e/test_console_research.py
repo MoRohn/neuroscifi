@@ -119,7 +119,10 @@ def ask(page, objective):
     """The shared ask box (package ASK-A): the question and Send; the kind of research is chosen automatically."""
     page.locator("#askObjective").fill(objective)
     page.locator("#askBtn").click()
-    expect(page.locator("#askStatus")).to_contain_text("Research queued")
+    # queued: the reply's sentence ("Research queued (…): …"), or, once the console follows the task (on a slow runner
+    # before the sentence is ever read: CI run 48884643724), the task's own line "Queued · “<the question>…”"
+    expect(page.locator("#askStatus")).to_contain_text(
+        re.compile(r"Research queued|Queued · “" + re.escape(objective[:30])))
 
 
 # LIVING S1: the report's status badge and stage pills are the ask box thread's: its details list each stage in words
