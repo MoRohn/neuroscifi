@@ -34,6 +34,8 @@ TUPLES += ("LABEL_STOP_WORDS",)                                            # S2:
 TUPLES += ("EXPLORE_GAPS", "EXPLORE_SKIPS")                                # N19: SPEC 14.1
 TUPLES += ("DERIVED_TRANSFORMS", "DERIVED_TAKES_WORD")                     # N18: derived values
 TUPLES += ("RELATIONS", "NOT_CHECKED")                                     # N20: ruling R-18
+TUPLES += ("DERIVED_CONTENT",)                                             # N22: ruling R-19
+DICTS += ("DERIVED_CONTENT_ARGS",)                                         # N22: ruling R-19
 TUPLES += ("QUOTE_LEAD_INS",)                                              # S2b: ruling R-14 (routing)
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",

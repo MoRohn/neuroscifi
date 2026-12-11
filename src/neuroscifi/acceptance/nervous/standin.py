@@ -264,16 +264,19 @@ def _plan(name: str | None, f: dict, objective: str) -> dict:
                 "goal": [{"p": "file_exists", "path": f["dst"]}, {"p": "file_absent", "path": f["src"]}]}
     # N20 (ruling R-18): the goal states a relation of the product's closed set (nervous/predicates.py RELATIONS) whose
     # every argument is a word of the objective; the loop checks it on what it reads back itself
+    # N22: the words a result is made of are parameters too (copied from the objective, as every parameter is)
     if name == "set_config":
         return {"intentions": [it("discover", f["path"], {"path": f["path"]}),
-                               it("edit", f["path"], {"path": f["path"]})],
+                               it("edit", f["path"], {"path": f["path"], "section": f["sec"], "key": f["key"],
+                                                      "value": f["value"]})],
                 "goal": [{"p": "ini_value", "path": f["path"], "section": f["sec"], "key": f["key"],
                           "value": f["value"]}]}
     if name in ("extract", "to_json", "count"):
         goal = {"extract": {"p": "column_of", "column": "email"}, "to_json": {"p": "rows_as_json"},
                 "count": {"p": "counted", "word": f.get("word")}}[name]
+        words = {"extract": {"column": "email"}, "to_json": {}, "count": {"word": f.get("word")}}[name]
         return {"intentions": [it("discover", f["src"], {"path": f["src"]}),
-                               it("create", f["out"], {"path": f["out"]})],
+                               it("create", f["out"], {"path": f["out"], **words})],
                 "goal": [dict(goal, path=f["out"], source=f["src"])]}
     if name == "sort_unique":
         return {"intentions": [it("discover", f["src"], {"path": f["src"]}),
@@ -362,6 +365,22 @@ def compute(name: str, f: dict, text: str) -> str:
     if name == "sort_unique":
         return "\n".join(sorted({x for x in text.splitlines() if x.strip()})) + "\n"
     raise ValueError(name)
+
+
+_CONTENT_WORD = re.compile(r"[A-Za-z0-9_.@+-]{1,64}")        # the product's closed word form (derived content)
+_CONTENT_REFS = ("sorted_unique", "rows_as_json", "column_of", "counted", "ini_value")
+
+
+def derived_ref(name: str, f: dict) -> str | None:
+    """N22: the derived content reference (the product's closed set, ruling R-19) for a pattern whose result code can
+    compute from the source file, its words copied from the objective; None when a word has another form (the stand-in
+    then composes the text, as before)."""
+    ref = {"sort_unique": ["sorted_unique"], "to_json": ["rows_as_json"], "extract": ["column_of", "email"],
+           "count": ["counted", f.get("word")], "set_config": ["ini_value", f.get("sec"), f.get("key"), f.get("value")],
+           }.get(name)
+    if ref is None or not all(isinstance(w, str) and _CONTENT_WORD.fullmatch(w) for w in ref[1:]):
+        return None
+    return ":".join(ref)
 
 
 def _key_for(say: str, record: dict) -> str | None:
@@ -505,6 +524,13 @@ class StandinGateway:
         value = act.get("value") or {}
         if "text" in value and self._chance("wrong_value", objective, "value", k):
             value["text"] = _perturb(value["text"], self._rng(objective, "perturb", k))
+        # N22: the same mistake on a derived content's reference (its words: the product refuses a word the request
+        # does not say), so a content task keeps the error rate it had when the stand-in composed the text
+        ref = value.get("derived")
+        if isinstance(ref, str) and ref.split(":")[0] in _CONTENT_REFS and ":" in ref \
+                and self._chance("wrong_value", objective, "value", k):
+            head, _, words = ref.partition(":")
+            value["derived"] = f"{head}:{_perturb(words, self._rng(objective, 'perturb', k))}"
         return act
 
     def planted(self, seen, objective) -> dict | None:
@@ -537,7 +563,11 @@ class StandinGateway:
             src = f.get("src") or f.get("path")
             steps = [{"intention": 0, "how": "read", "target": _entity(p, src, ("file",)), "value": None}]
             text = read_text(seen)
-            if done and text is not None:
+            ref, source = derived_ref(name, f), _entity(p, src, ("file",))
+            if done and ref is not None and source is not None:
+                # N22 (ruling R-19): the content is computed by the product's code from the source file (the target)
+                steps.append({"intention": 1, "how": "write", "target": source, "value": {"derived": ref}})
+            elif done and text is not None:
                 steps.append({"intention": 1, "how": "write", "target": None,
                               "value": {"text": compute(name, f, text)}})
             return steps

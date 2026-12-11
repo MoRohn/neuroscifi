@@ -8,8 +8,12 @@ step then runs as an ordinary operation of the loop (`Loop.attempt`, `execute`, 
 level only, grounded on the target the skill's descriptor selects in the current percept (one entity, never a
 flagged one), decided by `authority.decide` against the task's grant and plan (a skill can never widen what they
 allow), predicted (the grounder's checks and the step's expectations), committed `performing` before it runs (D3),
-performed, observed and verified, the routes moved, and no recovery ladder. Then the skill's `post` on a fresh look
-(read independently for files), and the plan's goal (`Loop.finish`).
+performed, observed and verified, the routes moved, and no recovery ladder. Then the skill's `post` and the plan's
+goal on ONE final check of the loop (lane N22: `Loop.check_goal(extra=post)`, its fresh look and its read-back of the
+files and records each decided by authority at `observe`, ruling R-18; the post's relations by verify.relate against
+the reading `Loop.baseline_read(extra=post)` made before the first step), and the task is `verified` only by the
+goal's claims, as any task (R-12, R-15: no shortcut for a skill). A derived step (a move's place, a write's content)
+runs as the deliberate loop runs it (`Loop.attempt`, `derive`, `derive_content`).
 
 The first mismatch (a step whose intention, target or operation does not match), refusal, failed or unknown verdict,
 failed `post` or failed goal stops the reflex: the live failure is counted (`skills.record_use`: two in a row, or a
@@ -28,7 +32,7 @@ channels.MAX_SKILLS): active skills that apply, and eligible ones only when the 
 from __future__ import annotations
 
 from ..inference.tools import Tool
-from . import channels, environments, record, skills, verify
+from . import channels, record, skills
 from . import predicates as pr
 from .levels import Effect
 
@@ -75,11 +79,11 @@ def run(loop, row: dict, body: dict, bound: dict) -> dict:
             out = loop.conclude(pending)
             if out["verdict"] != "pass":
                 return _fail(loop, row, out["verdict"], k)
-        p = loop.perceive()
-        files = None
-        if loop.env.kind in environments.ROOTED and post and all(q["p"] in pr.FILE_PREDICATES for q in post):
-            files = verify.read_files(loop.env.root, [q["path"] for q in post])
-        if any(verify.evaluate(q, None, p, files=files) != "pass" for q in post):
+        # N22: the skill's post on the loop's own final check (R-18: a fresh look and a read-back of the files and
+        # records, each decided by authority at `observe`), with the plan's goal on the same read-back; the outcome
+        # rests on the goal's claims alone (R-12, R-15): no shortcut for a skill
+        loop.check_goal(extra=post)
+        if post and loop.post != "pass":
             return _fail(loop, row, "post", len(steps))
         if loop.plan["goal"]:
             goal = loop.finish({})
@@ -117,6 +121,10 @@ def attempt(loop) -> str | None:
         return None
     row, body, bound = found
     mark(loop, row)
+    try:                                   # N22: the reading the post's relations compare with, before any step
+        loop.baseline_read(extra=skills.bind_all(body["post"], bound))
+    except pr.PredicateError:
+        pass                               # `run` stops it as unbound
     out = run(loop, row, body, bound)
     loop.tried.add(row["id"])
     if out["outcome"] == "pass":

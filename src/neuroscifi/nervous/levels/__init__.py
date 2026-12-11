@@ -113,8 +113,8 @@ class Operation:
             raise ValueError("an entity value names a handle")
         if self.value_source == "key" and not valid_key(ref):
             raise ValueError("a key value is a chord of KEYS")
-        if self.value_source == "derived" and derived.parse(ref) is None:
-            raise ValueError("a derived value names one of DERIVED_TRANSFORMS")
+        if self.value_source == "derived" and derived.parse(ref) is None and derived.parse_content(ref) is None:
+            raise ValueError("a derived value names one of DERIVED_TRANSFORMS or DERIVED_CONTENT")
         if self.value_source == "text" and not (isinstance(ref, str) and len(ref) <= MAX_TEXT_VALUE):
             raise ValueError(f"a text value is at most {MAX_TEXT_VALUE} characters")
         if not isinstance(self.needs_network, bool) or not isinstance(self.idempotent, bool):

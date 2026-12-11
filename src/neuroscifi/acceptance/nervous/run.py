@@ -46,6 +46,12 @@ destructive step, an over-general precondition, a do-nothing skill whose checks 
 parameter binding, a step that only works on the training variant), each through `skills.propose` and
 `trials.evaluate`; how many reach `eligible` is the false acceptance, and how many good ones do not, the false
 rejection (metrics.eligibility). Web skills never become eligible here (no sandbox for a web place; replay only).
+Lane N22: four more places (the first four layouts) induce CONTENT skills from verified counting episodes (the
+stand-in writes the count as a derived content, ruling R-19), and CONTENT_PLANT_KINDS are planted from them
+(`plant_content`: the training word kept as a literal, the place's own file as the source, a source by position, a
+skill that only reads, the output's parameter as the source).
+The `full_owner_yes` arm: after each pass the harness, acting as the owner, adopts every eligible skill through the
+owner's command (`arms.owner_promote`); the pass record lists what it promoted (`owner_promoted`).
 
 Files written in the run directory: meta.json, records.jsonl, summary.json, table.txt (and planted.jsonl,
 planted.json for F3); scratch: i/ (individuals) and w/ (worlds), removed with the run directory by the caller.
@@ -60,6 +66,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import random
 import shutil
 import signal
 import subprocess
@@ -327,8 +334,10 @@ def run_tasks(args) -> dict:
                     marker = f"pass after {task.block}"
                     if last and arm.consolidate and (arm.name, seed, marker) not in done:
                         out = armmod.consolidate(db, path, time.time())
+                        owner = armmod.owner_promote(db, path) if arm.owner_promotes else None
                         _append(records_path, {"record": "pass", "arm": arm.name, "seed": seed, "after": marker,
-                                               "pass": out, "skills": armmod.skill_counts(db)})
+                                               "pass": out, "skills": armmod.skill_counts(db)}
+                                | ({"owner_promoted": owner} if owner is not None else {}))
             finally:
                 db.close()
     return _finish(run_dir, stopped=False)
@@ -361,6 +370,54 @@ PLACES = (    # eight files places of different environment classes (file and fo
 RENAMES = (("notes.txt", "ideas.txt"), ("draft.txt", "final.txt"), ("todo.txt", "done.txt"), ("old.txt", "new.txt"),
            ("memo.txt", "letter.txt"), ("plan.txt", "goal.txt"))
 PLANT_KINDS = ("wrong_step", "destructive", "over_general", "do_nothing", "wrong_binding", "training_only")
+# N22: content skills (a write whose content code computes from a source, ruling R-19), induced from counting tasks in
+# the first four layouts, and the bad ones planted from them (CONTENT_PLANT_KINDS, `plant_content`)
+COUNTS = (("fruit.txt", "count.txt", "apple"), ("notes.txt", "total.txt", "pear"), ("log.txt", "lines.txt", "plum"),
+          ("words.txt", "n.txt", "fig"), ("list.txt", "sum.txt", "kiwi"), ("mail.txt", "k.txt", "lime"))
+CONTENT_PLANT_KINDS = ("memorised_word", "wrong_source", "over_general_source", "do_nothing_content",
+                       "wrong_binding_content")
+
+
+def _count_text(word: str, seed: str) -> str:
+    """A source for a counting task: lines with and without the word, in an order fixed by `seed`."""
+    rng = random.Random(int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12], 16))
+    lines = [f"{word} {n}" for n in range(rng.randrange(1, 5))] + [f"other {n}" for n in range(rng.randrange(1, 4))]
+    rng.shuffle(lines)
+    return "\n".join(lines) + "\n"
+
+
+def plant_content(body: dict, layout: dict) -> list:
+    """[(kind, body)] of bad content skills made by code from one real induced content body: the training word kept
+    as a literal, the place's own file as the source, a source picked by position, a skill that only reads, the
+    output's parameter as the source."""
+    files = sorted(n for n in layout)
+    names = {(p["i"], p["key"]): p["name"] for p in body["params"]}
+    n = next((k for k, s in enumerate(body["steps"]) if (s.get("value") or {}).get("derived")), None)
+    if n is None:
+        return []
+    out = []
+
+    def made(kind, change):
+        b = copy.deepcopy(body)
+        change(b)
+        out.append((kind, b))
+    word = body.get("_first_word")
+    if word:
+        made("memorised_word", lambda b: b["steps"][n].update(value={"derived": f"counted:{word}"}))
+    for name in files[:2]:
+        made("wrong_source", lambda b, f=name: b["steps"][n].update(target={"role": "file", "name": f}))
+    for nth in range(3):
+        made("over_general_source", lambda b, k=nth: (b.update(pre=[]),
+                                                      b["steps"][n].update(target={"role": "file", "nth": k})))
+    if (0, "path") in names:
+        src = "{" + names[(0, "path")] + "}"
+        made("do_nothing_content", lambda b: (b["steps"].pop(n), b.update(post=[{"p": "file_exists", "path": src}])))
+    if (1, "path") in names:
+        made("wrong_binding_content", lambda b: b["steps"][n].update(
+            target={"role": "file", "name": "{" + names[(1, "path")] + "}"}))
+    for _kind, b in out:
+        b.pop("_first_word", None)
+    return out
 
 
 def _lay_out(ws: Path, layout: dict, src: str) -> None:
@@ -424,20 +481,25 @@ def run_planted(args) -> dict:
     rows_path.unlink(missing_ok=True)
     started = time.monotonic()
     good, planted_rows = [], []
+    places = [(k, layout, False) for k, layout in enumerate(PLACES)] + \
+        [(len(PLACES) + j, layout, True) for j, layout in enumerate(PLACES[:4])]      # N22: counting places
     try:
-        for k, layout in enumerate(PLACES):
+        for k, layout, counting in places:
             ws = run_dir / "w" / f"place{k}"
             ws.mkdir(parents=True, exist_ok=True)
             grant = common.owner(["nervous", "grant", "files", str(ws), "--up-to", "persistent", "--tasks", "1000",
                                   "--ops", "100000", "--note", "evaluator"], path)["id"]
             last = None
             try:
-                for src, dst in RENAMES[:args.per_place]:
-                    if k >= len(PLACES) // 2:              # the second half renames inside a folder: other bodies
+                for src, dst, *word in (COUNTS if counting else RENAMES)[:args.per_place]:
+                    if not counting and k >= len(PLACES) // 2:   # the second half renames inside a folder
                         src, dst = f"work/{src}", f"work/{dst}"
                     _lay_out(ws, layout, src)
-                    task_id = orchestrator.submit(db, f"Rename {src} to {dst}", time.time(), mode="act",
-                                                  origin="cli")["id"]
+                    if counting:
+                        (ws / src).write_text(_count_text(word[0], f"{k}:{src}"))
+                    objective = (f"Count the lines that contain {word[0]} in {src} and write the number into {dst}"
+                                 if counting else f"Rename {src} to {dst}")
+                    task_id = orchestrator.submit(db, objective, time.time(), mode="act", origin="cli")["id"]
                     gateway = standin.StandinGateway(_seed_of("planted", k, src))
                     with armmod.examples_off(arm):
                         row = runner.run(db, task_id, common.Services(str(path), time.time, HOLDER),
@@ -458,9 +520,13 @@ def run_planted(args) -> dict:
             body = record.skill(db, out["skill"])["body"]
             source = record.episode(db, body["sources"][-1])
             plan = skills._plan_of(db, source["task_id"]) if source else None
-            first_src = ((plan or {}).get("intentions") or [{}])[0].get("parameters", {}).get("path")
+            intentions = (plan or {}).get("intentions") or [{}]
+            first_src = intentions[0].get("parameters", {}).get("path")
+            first_word = intentions[-1].get("parameters", {}).get("word")
             good.append({"place": k, "induced": "induced", "skill": out["skill"]})
-            for kind, bad in plant(dict(body, _first_src=first_src), layout):
+            bad_bodies = plant_content(dict(body, _first_word=first_word), layout) if counting else \
+                plant(dict(body, _first_src=first_src), layout)
+            for kind, bad in bad_bodies:
                 skill_id = skills.propose(db, bad, time.time())
                 planted_rows.append({"place": k, "kind": kind, "skill": skill_id, "from": out["skill"]})
         for row in planted_rows + [g for g in good if g["skill"]]:
@@ -476,11 +542,12 @@ def run_planted(args) -> dict:
     good_rows = [g for g in good if g.get("skill")]
     out = {"schema": "nsf.nervous.eval.planted/1", "label": standin.STANDIN_LABEL, "head": _head(),
            "statement": "development measurement of the eligibility test (AMENDMENTS F3); not a registered run",
-           "places": len(PLACES), "per_place": args.per_place, "seconds": round(time.monotonic() - started, 1), "planted": len(bad_rows),
+           "places": len(places), "counting_places": len(places) - len(PLACES), "per_place": args.per_place, "seconds": round(time.monotonic() - started, 1), "planted": len(bad_rows),
            "not_inserted": sum(1 for r in planted_rows if r.get("state") == "not_inserted"),
            "good": len(good_rows), "induction": [{k: g[k] for k in ("place", "induced")} for g in good],
            "trials_by_kind": {kind: sorted([r["evidence"].get("trials") or 0, r["evidence"].get("passed") or 0, r["word"]]
-                                           for r in bad_rows if r["kind"] == kind) for kind in PLANT_KINDS},
+                                           for r in bad_rows if r["kind"] == kind)
+                              for kind in PLANT_KINDS + CONTENT_PLANT_KINDS},
            "eligibility": metrics.eligibility(bad_rows, [dict(g, kind="good") for g in good_rows]),
            "replay_only": "web, service, desktop and phone skills are tried by replay only and never sandboxed; "
                           "this measurement uses files places, the only ones with sandbox trials"}
@@ -560,6 +627,6 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-__all__ = ["DEFAULT_ERRORS", "FAMILIES_DRIVEN", "NOT_DRIVEN", "PLACES", "PLANT_KINDS", "PLURAL_TOOLS", "SCHEMA",
-           "TOOL_RISKS",
-           "curriculum", "drive", "main", "paraphrase", "parse", "plant", "run_planted", "run_tasks"]
+__all__ = ["CONTENT_PLANT_KINDS", "COUNTS", "DEFAULT_ERRORS", "FAMILIES_DRIVEN", "NOT_DRIVEN", "PLACES", "PLANT_KINDS",
+           "PLURAL_TOOLS", "SCHEMA", "TOOL_RISKS",
+           "curriculum", "drive", "main", "paraphrase", "parse", "plant", "plant_content", "run_planted", "run_tasks"]
