@@ -217,6 +217,47 @@ def test_a_model_is_configured_only_when_one_answers(capsys, home):
         server.server_close()
 
 
+class OllamaModels(Models):
+    def do_GET(self):
+        body = json.dumps({"data": [{"id": "nomic-embed-text:latest", "object": "model"},
+                                    {"id": "qwen2.5:0.5b", "object": "model"}]}).encode()
+        self.send_response(200 if self.path == "/v1/models" else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def test_on_a_mac_setup_uses_a_model_server_already_running_and_says_once_when_none_runs(capsys, home, monkeypatch):
+    from neuroscifi import setup_cli
+    monkeypatch.setattr(setup_cli.sys, "platform", "darwin")
+    monkeypatch.setattr(setup_cli, "MAC_MODEL_SERVERS", (("Ollama", closed_url()), ("LM Studio", closed_url())))
+    argv = ["setup", "--core", "--db", str(home / "ind.sqlite"), "--json"]
+    assert cli.main(argv) == 0
+    model = step(json.loads(capsys.readouterr().out), "model")
+    assert model["status"] == "skipped" and model["detail"] == setup_cli.MAC_NO_MODEL
+    assert "extractive" in model["detail"] and "running nsf setup again" in model["detail"]
+    server = ThreadingHTTPServer(("127.0.0.1", 0), OllamaModels)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    try:
+        # the second address answers (LM Studio's slot here); an embedding model listed first is not chosen
+        monkeypatch.setattr(setup_cli, "MAC_MODEL_SERVERS", (("Ollama", closed_url()), ("LM Studio", url)))
+        assert cli.main(argv) == 0
+        model = step(json.loads(capsys.readouterr().out), "model")
+        assert model["status"] == "done" and model["model"] == "qwen2.5:0.5b" and url in model["detail"]
+        assert cli.main(argv) == 0
+        model = step(json.loads(capsys.readouterr().out), "model")
+        assert model["status"] == "already done" and "kept" not in model["detail"]
+    finally:
+        server.shutdown()
+        server.server_close()
+    # a --model-url given on a Mac is the one address probed
+    other = home / "other.sqlite"
+    assert cli.main(["setup", "--core", "--db", str(other), "--model-url", closed_url(), "--json"]) == 0
+    assert "no model answered at" in step(json.loads(capsys.readouterr().out), "model")["detail"]
+
+
 def test_given_addresses_replace_detection_and_a_new_address_keeps_the_ca(capsys, home, monkeypatch):
     def no_detection():
         raise AssertionError("--ip replaces LAN detection")

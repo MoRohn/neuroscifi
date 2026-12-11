@@ -1,0 +1,134 @@
+name: mac install (beta, informational)
+# "Beta only on Mac Studio": the one-command install, run on GitHub's Apple-silicon macOS runner exactly as a person
+# runs it from a NeuroSciFi folder, then the first answer, the console and Pocket, and one question. It is not a real
+# Mac Studio (a virtual Mac on Apple silicon, no GPU for programs): docs/install/VALIDATION.md says what it shows.
+#
+# - A model server the person already runs: Ollama from Homebrew with a small model (qwen2.5:0.5b), started before
+#   the install, so that setup's pickup (nsf setup on a Mac looks at Ollama's and LM Studio's usual addresses) is
+#   tested with the real program. When Homebrew or the model download fails, the install still runs and the
+#   transcript shows the extractive answers instead; the question step is then skipped.
+# - The installer: sh scripts/install/install.sh --source "$PWD" --yes --no-start (no terminal; --yes is the go-ahead),
+#   twice (the second run checks every step again and keeps what is in place).
+# - nsf check, nsf llm ask, then nsf start --no-browser in the background: the console page answers on loopback with
+#   HTTP 200, the Pocket bridge answers over HTTPS on the address it listens on, `nsf add-phone --no-wait` gets the
+#   phone's codes from the running bridge (its control channel), then Ctrl-C (SIGINT) stops it.
+# The transcript (every command's output, the install log and the setup record without keys) is the artifact.
+# Never main's gate: ci.yml is. Runs by hand (gh workflow run mac-install.yml --ref BRANCH) and on a push to mac-beta.
+on:
+  push:
+    branches: [mac-beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-install-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOMEBREW_NO_ANALYTICS: "1"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+defaults:
+  run:
+    shell: bash    # bash -eo pipefail: a step fails when the command before `| tee` fails
+jobs:
+  install:
+    name: one-command install on Apple silicon (macOS)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: record the machine
+        run: |
+          mkdir -p "$RUNNER_TEMP/t"
+          { sw_vers; uname -sm; sysctl -n hw.model; sysctl -n hw.memsize; ls -l /bin/sh; /bin/sh --version | head -n 1
+            system_profiler SPHardwareDataType | grep -E 'Model Name|Model Identifier|Chip|Memory:'
+            command -v uv timeout sha256sum shasum || true; } 2>&1 | tee "$RUNNER_TEMP/t/machine.txt"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: a model server the person already runs (Ollama with a small model)
+        id: ollama
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          brew install ollama 2>&1 | tail -n 5
+          (ollama serve > "$RUNNER_TEMP/t/ollama-serve.txt" 2>&1 &)
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
+          ollama pull qwen2.5:0.5b 2>&1 | tail -n 2
+          curl -fsS http://127.0.0.1:11434/v1/models | tee "$RUNNER_TEMP/t/ollama-models.json"
+      - name: the installer's check (--check, then --check --json)
+        run: |
+          sh scripts/install/install.sh --source "$PWD" --check 2>&1 | tee "$RUNNER_TEMP/t/1-check.txt"
+          sh scripts/install/install.sh --source "$PWD" --check --json | tee "$RUNNER_TEMP/t/1-check.json"
+          grep -q '"machine":"mac"' "$RUNNER_TEMP/t/1-check.json" && grep -q '"recommend":"core"' "$RUNNER_TEMP/t/1-check.json"
+      - name: the install, as a person runs it (sh, no terminal, --yes)
+        run: |
+          start=$(date +%s)
+          sh scripts/install/install.sh --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/2-install.txt"
+          echo "install took $(( $(date +%s) - start )) s" | tee -a "$RUNNER_TEMP/t/2-install.txt"
+          grep -q "Beta only on Mac Studio" "$RUNNER_TEMP/t/2-install.txt"
+      - name: the install again (every step checked again)
+        run: sh scripts/install/install.sh --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/3-install-again.txt"
+      - name: nsf check
+        run: ~/.local/bin/nsf check < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/4-check.txt"
+      - name: one question (nsf llm ask, through the model setup found)
+        if: steps.ollama.outcome == 'success'
+        run: |
+          grep -q "11434" "$RUNNER_TEMP/t/2-install.txt"
+          ~/.local/bin/nsf llm ask "In one short sentence: what is the capital of France?" < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/5-ask.txt"
+      - name: nsf start, the console and Pocket answer, then Ctrl-C
+        run: |
+          ~/.local/bin/nsf start --no-browser < /dev/null > "$RUNNER_TEMP/t/6-start.txt" 2>&1 &
+          pid=$!
+          .venv/bin/python - "$RUNNER_TEMP/t/6-answers.txt" <<'EOF'
+          import json, pathlib, re, ssl, sys, time, urllib.request
+          out = open(sys.argv[1], "w")
+          def say(text):
+              print(text); out.write(text + "\n"); out.flush()
+          record = json.loads((pathlib.Path.home() / ".config/neuroscifi/setup.json").read_text())
+          url_file = pathlib.Path(record["console_url_file"])
+          deadline = time.time() + 90
+          while time.time() < deadline and not url_file.exists():
+              time.sleep(1)
+          url = url_file.read_text().strip()
+          port = re.match(r"http://127\.0\.0\.1:(\d+)/", url).group(1)
+          with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as resp:
+              page = resp.read()
+              say(f"console http://127.0.0.1:{port}/ -> HTTP {resp.status}, {len(page)} bytes")
+              assert resp.status == 200 and b"<html" in page.lower()
+          argv = next(s["argv"] for s in record["services"] if s["name"] == "pocket")
+          bind = argv[argv.index("--bind") + 1] if "--bind" in argv else "127.0.0.1"
+          pport = argv[argv.index("--port") + 1]
+          context = ssl.create_default_context()
+          context.check_hostname, context.verify_mode = False, ssl.CERT_NONE   # the private CA is not this runner's
+          host = f"[{bind}]" if ":" in bind else bind
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen(f"https://{host}:{pport}/", timeout=10, context=context) as resp:
+                      say(f"pocket https://{host}:{pport}/ -> HTTP {resp.status}")
+                      break
+              except urllib.error.HTTPError as error:
+                  say(f"pocket https://{host}:{pport}/ -> HTTP {error.code}")
+                  break
+              except OSError as error:
+                  last = error
+                  time.sleep(1)
+          else:
+              raise SystemExit(f"pocket did not answer: {last}")
+          EOF
+          # the phone's two codes from the running bridge, over its local control channel (LOCAL_PEERCRED on macOS)
+          ~/.local/bin/nsf add-phone --no-wait < /dev/null > "$RUNNER_TEMP/t/6-add-phone.txt" 2>&1
+          echo "nsf add-phone --no-wait: exit 0" | tee -a "$RUNNER_TEMP/t/6-answers.txt"
+          kill -INT "$pid"
+          code=0; wait "$pid" || code=$?
+          echo "nsf start exit $code" | tee -a "$RUNNER_TEMP/t/6-start.txt"
+          cat "$RUNNER_TEMP/t/6-start.txt"
+          [ "$code" = 0 ]
+      - name: collect the transcript
+        if: always()
+        run: |
+          cp ~/.local/state/neuroscifi/install.log ~/.local/state/neuroscifi/install.json "$RUNNER_TEMP/t/" 2>/dev/null || true
+          cp ~/.config/neuroscifi/setup.json "$RUNNER_TEMP/t/setup.json" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-install-transcript
+          path: ${{ runner.temp }}/t/

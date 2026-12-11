@@ -1190,8 +1190,9 @@ def remove_invitation_file(server):
 # another family pairs without a restart. The request goes over a Unix socket only this user can use: a 0700
 # folder of its own ($NSF_POCKET_CONTROL_DIR, which the systemd unit sets to /run/neuroscifi; else
 # $XDG_RUNTIME_DIR/neuroscifi; else /tmp/neuroscifi-<uid>), the socket 0600, and the peer's uid
-# (SO_PEERCRED) must be ours. The new code replaces any earlier terminal code, is one-use and lasts
-# INVITATION_SECONDS; it goes back to the asking process only (never to stdout, logs or the invitation file).
+# (SO_PEERCRED; on macOS LOCAL_PEERCRED, scripts/machine_probes/peer_credentials.py) must be ours. The new code
+# replaces any earlier terminal code, is one-use and lasts INVITATION_SECONDS; it goes back to the asking process only
+# (never to stdout, logs or the invitation file).
 
 def control_path(db) -> Path:
     """The control socket of the bridge serving Pocket database `db` (short: AF_UNIX paths are limited)."""
@@ -1341,7 +1342,10 @@ def open_control(server, db):
             with conn:
                 try:
                     conn.settimeout(5)
-                    creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                    if hasattr(socket, "SO_PEERCRED"):     # Linux: struct ucred {pid; uid; gid}
+                        creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                    else:                     # macOS: struct xucred {cr_version; cr_uid; ...} at SOL_LOCAL (0)
+                        creds = conn.getsockopt(0, getattr(socket, "LOCAL_PEERCRED", 1), 76)
                     if int.from_bytes(creds[4:8], sys.byteorder) != os.getuid():
                         continue              # only the bridge's own user
                     request = conn.recv(64).strip()
