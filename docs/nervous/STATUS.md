@@ -3,8 +3,8 @@
 Drafted 2026-12-10 by lane N16 from `nervous-system` at 159288ae; rewritten by lane N23 against 184632c5 (lanes
 N17 to N22, S2a and S2b merged); the live validation (lanes V1 and N24) added against 3a4375ba, before any merge
 into `main`. *log* is the state log `.omc/handoffs/nervous.md` (not
-in the repository). Nothing of the programme has been pushed; the branch has not met CI. The owner said to merge into
-`main` and push once the work is validated; that has not happened when this was written.
+in the repository). *Update 2026-12-11:* the programme was merged into `main` (2070f40b) and pushed, and has met CI
+since; the sentences below that speak of the branch describe it before that merge.
 
 ## The question, and the answer so far
 

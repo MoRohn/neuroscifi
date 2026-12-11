@@ -1,0 +1,227 @@
+// The product site's choreography. Every figure of the entity is drawn by the product's own planner, motion engine
+// and renderer (app/*.mjs, copied unchanged from src/neuroscifi/presence/web by scripts/site/build_site.py). The
+// states shown here are illustrative and set by this page; in NeuroSciFi they come only from what the agent is doing.
+import { plan } from './app/planner.mjs';
+import { MotionEngine } from './app/motion.mjs';
+import { Renderer, Player, createSvg } from './app/renderer.mjs';
+import { initTheme, setThemePref, themePref, THEME_PREFS } from './app/theme.mjs';
+import { startHero } from './hero-gl.mjs';
+
+document.documentElement.classList.add('js');
+initTheme();
+
+const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
+const INTENT = { condition: [], others: [], secondary: [], priority: 'foreground', interaction: [] };
+const figures = [];
+
+// One figure of the entity in `host`: the same pipeline as the console's (planner -> engine -> renderer -> player).
+function figure(host, { size = 'expanded', halo = false } = {}) {
+  const svg = createSvg();
+  const renderer = new Renderer(svg, { halo });
+  const engine = new MotionEngine();
+  engine.reduced = reduceQuery.matches;
+  const player = new Player(engine, renderer);
+  host.replaceChildren(svg);
+  let concept = null;
+  const f = {
+    host, engine, player, svg,
+    get concept() { return concept; },
+    set(next, { instant = false } = {}) {
+      if (next === concept) return;
+      const first = concept === null;
+      concept = next;
+      engine.setScene(plan({ ...INTENT, concept: next }, { size }), { t: performance.now() / 1000, instant: first || instant });
+      if (!first) engine.pulse();   // the life layer's one ripple for a change of stage
+      if (engine.reduced) player.renderOnce(); else player.start();
+    },
+  };
+  // the frame loop runs only while the figure is on screen and the page is visible (the renderer's own rule)
+  new IntersectionObserver((es) => { for (const e of es) player.setVisible(!document.hidden, e.isIntersecting); }, { rootMargin: '80px' }).observe(host);
+  figures.push(f);
+  f.set(host.dataset.concept || 'present');
+  return f;
+}
+// A figure is built (planned and drawn) only once its place comes near the screen: the page's first moments do no work
+// for figures nobody sees yet (measured: docs/site/VALIDATION.md). Each host has its size from CSS, so nothing shifts.
+function whenNear(host, build) {
+  const io = new IntersectionObserver((es) => {
+    if (es.some((e) => e.isIntersecting)) { io.disconnect(); build(); }
+  }, { rootMargin: '600px 0px' });
+  io.observe(host);
+}
+document.addEventListener('visibilitychange', () => { for (const f of figures) f.player.setVisible(!document.hidden, f.player.onscreen); });
+reduceQuery.addEventListener?.('change', () => {
+  for (const f of figures) { f.engine.reduced = reduceQuery.matches; if (reduceQuery.matches) { f.player.stop(); f.player.renderOnce(); } else f.player.start(); }
+});
+
+// ---- the hero picture, alive ----
+const heroSection = document.getElementById('hero');
+const heroGl = heroSection ? startHero(heroSection) : null;   // { state } while the shader runs, else null
+
+// ---- 1. meet: a short tour of real compositions, with a pause and a choice ----
+const MOMENTS = [
+  ['present', 'Present', 'Aware of you, and quiet until there is something to do.'],
+  ['listening', 'Listening', 'You speak; it listens through your machine, not a cloud.'],
+  ['thinking', 'Thinking', 'It weighs what it knows before it answers.'],
+  ['reading', 'Reading sources', 'It reads the pages it found and checks them against each other.'],
+  ['discovery', 'Found something', 'A claim held up across independent sources.'],
+  ['execution', 'Acting', 'It works in a place you allowed, one checked step at a time.'],
+  ['asking', 'Asking you', 'When something is yours to decide, it waits for you.'],
+  ['resting', 'Resting', 'Nothing to do. It rests, and says so.'],
+  ['achievement', 'Finished', 'Done, and checked.'],
+];
+const heroHost = document.getElementById('hero-entity');
+if (heroHost) whenNear(heroHost, () => {
+  const hero = figure(heroHost, { size: 'expanded', halo: true });
+  const word = document.getElementById('hero-state-word');
+  const line = document.getElementById('hero-state-line');
+  const group = document.getElementById('hero-states');
+  const pauseBtn = document.getElementById('hero-pause');
+  let index = 0, timer = 0, paused = reduceQuery.matches, inView = true;
+  const buttons = MOMENTS.map(([concept, label], i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(i === 0));
+    b.addEventListener('click', () => { pause(true); show(i); });
+    return b;
+  });
+  group.replaceChildren(...buttons);
+  function show(i) {
+    index = (i + MOMENTS.length) % MOMENTS.length;
+    const [concept, label, sentence] = MOMENTS[index];
+    hero.set(concept);
+    word.textContent = label;
+    line.textContent = sentence;
+    heroHost.setAttribute('aria-label', `The Presence entity, your Neuro agent's figure, shown ${label.toLowerCase()} (an illustration)`);
+    buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === index)));
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (paused || !inView || document.hidden) return;
+    timer = setTimeout(() => { show(index + 1); schedule(); }, 4600);
+  }
+  function pause(on) {
+    paused = on;
+    pauseBtn.setAttribute('aria-pressed', String(on));
+    pauseBtn.textContent = on ? 'Play' : 'Pause';
+    schedule();
+  }
+  pauseBtn.addEventListener('click', () => pause(!paused));
+  if (paused) pause(true);
+  new IntersectionObserver((es) => { inView = es[0].isIntersecting; schedule(); }, { threshold: 0.25 }).observe(heroHost);
+  document.addEventListener('visibilitychange', schedule);
+  // the pointer is a real input: its eyes, then its body, turn toward it (the life layer's attention)
+  addEventListener('pointermove', (e) => {
+    const r = heroHost.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const x = ((e.clientX - (r.left + r.width / 2)) / (innerWidth / 2));
+    const y = ((e.clientY - (r.top + r.height / 2)) / (innerHeight / 2));
+    hero.engine.look(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+  }, { passive: true });
+  show(0);
+  schedule();
+});
+
+// ---- 3 and 4: steps that change a figure as they come into view ----
+const actionHost = document.getElementById('action-entity');
+if (actionHost) {
+  let stage = null, wanted = null;
+  whenNear(actionHost, () => { stage = figure(actionHost, { size: 'expanded' }); if (wanted) stage.set(wanted); });
+  const word = document.getElementById('action-word');
+  const steps = [...document.querySelectorAll('#action-steps .step')];
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      for (const s of steps) s.classList.toggle('on', s === e.target);
+      wanted = e.target.dataset.concept;
+      stage?.set(wanted);
+      word.textContent = e.target.dataset.word;
+    }
+  }, { rootMargin: '-45% 0px -45% 0px' });
+  steps.forEach((s) => io.observe(s));
+  steps[0]?.classList.add('on');
+}
+for (const host of document.querySelectorAll('.entity-small')) whenNear(host, () => figure(host, { size: 'normal' }));
+
+// ---- 2: the ring lights once it is seen; the travelling mark names each stage as it passes ----
+const cycle = document.getElementById('cycle');
+if (cycle) {
+  const stages = [...cycle.querySelectorAll('.cycle-stages li')];
+  let k = 0, t = 0;
+  const tick = () => { stages.forEach((s, i) => s.classList.toggle('lit', i === k)); k = (k + 1) % stages.length; };
+  new IntersectionObserver((es) => {
+    const on = es[0].isIntersecting;
+    cycle.classList.toggle('in', on);
+    clearInterval(t);
+    if (on && !reduceQuery.matches) { tick(); t = setInterval(tick, 14000 / 6); }
+  }, { threshold: 0.3 }).observe(cycle);
+}
+
+// ---- reveal on scroll (content is visible without script; reduced motion shows it at once) ----
+const reveal = new IntersectionObserver((es) => {
+  for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); }
+}, { rootMargin: '0px 0px -8% 0px' });
+for (const el of document.querySelectorAll('.beyond > *, .action > *, .evolves > *, .experience > *, .begin .wrap > *')) {
+  el.classList.add('reveal');
+  reveal.observe(el);
+}
+
+// ---- 5: the screens, as tabs (WAI-ARIA tabs: arrows, Home, End) ----
+const tablist = document.querySelector('.tabs[role="tablist"]');
+if (tablist) {
+  const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+  const select = (tab, focus = true) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (focus) tab.focus();
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => select(t, false)));
+  tablist.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    select(tabs[(next + tabs.length) % tabs.length]);
+  });
+}
+
+// ---- screenshots follow the page's theme, not only the system's (the <picture> media query cannot see it) ----
+function themedShots() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  for (const img of document.querySelectorAll('img[data-themed]')) {
+    const src = img.getAttribute('src').replace(/-(light|dark)\.webp$/, `-${dark ? 'dark' : 'light'}.webp`);
+    const source = img.parentElement.querySelector('source');
+    if (source) source.remove();
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  }
+}
+themedShots();
+new MutationObserver(themedShots).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ---- 6: copy the commands ----
+const copy = document.getElementById('copy-cmds');
+if (copy) {
+  const status = document.getElementById('copy-status');
+  copy.addEventListener('click', async () => {
+    const text = document.getElementById(copy.dataset.copy).innerText.split('\n').filter((l) => !l.startsWith('#')).join('\n');
+    try { await navigator.clipboard.writeText(text); status.textContent = 'Copied.'; }
+    catch { status.textContent = 'Select the text to copy it.'; }
+    setTimeout(() => { status.textContent = ''; }, 2400);
+  });
+}
+
+// ---- theme choice (the product's own preference: follow system, light or dark) ----
+const pref = document.getElementById('theme-pref');
+if (pref) {
+  pref.value = themePref();
+  pref.addEventListener('change', () => { if (THEME_PREFS.includes(pref.value)) setThemePref(pref.value); });
+}
+
+// read by the site's browser tests
+window.__site = { figures, moments: MOMENTS.map((m) => m[0]), heroGl };

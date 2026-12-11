@@ -1,0 +1,200 @@
+"""The product website (site/, built by scripts/site/build_site.py, deployed by .github/workflows/pages.yml): a build
+is complete, works under the repository's /neuroscifi/ path, keeps its strict CSP and reuses the product's entity
+modules unchanged. No browser here: tests/e2e/test_site_e2e.py drives the built page."""
+import importlib.util
+import re
+import subprocess
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "src" / "neuroscifi" / "presence" / "web"
+BASE = "https://example.test/neuroscifi/"
+EXTERNAL = re.compile(r"^(?:https?:|mailto:|data:|#)")
+CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")]+)['\"]?\s*\)")
+MODULE_SPEC = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")
+
+
+def _load_build_module():
+    spec = importlib.util.spec_from_file_location("site_build_site", ROOT / "scripts" / "site" / "build_site.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Page(HTMLParser):
+    """The parts of an HTML page these tests read: every tag with its attributes, and the text of each <script>."""
+
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self.tags = []          # (tag, {attr: value})
+        self.scripts = []       # ({attr: value}, text)
+        self._script = None
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        self.tags.append((tag, a))
+        if tag == "script":
+            self._script = (a, [])
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._script is not None:
+            self.scripts.append((self._script[0], "".join(self._script[1])))
+            self._script = None
+
+    def handle_data(self, data):
+        if self._script is not None:
+            self._script[1].append(data)
+
+    def refs(self):
+        """Every address the page asks the browser to load or link to (src, href, each srcset candidate)."""
+        out = []
+        for _tag, a in self.tags:
+            for key in ("src", "href"):
+                if a.get(key):
+                    out.append(a[key])
+            if a.get("srcset"):
+                out.extend(part.strip().split()[0] for part in a["srcset"].split(",") if part.strip())
+        return out
+
+    def meta(self, **match):
+        return [a for tag, a in self.tags if tag == "meta" and all(a.get(k) == v for k, v in match.items())]
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    out = tmp_path_factory.mktemp("site") / "neuroscifi"
+    _load_build_module().build(out, BASE)
+    return out
+
+
+def _resolve(page_file: Path, ref: str, root: Path) -> Path:
+    path = unquote(urlsplit(ref).path)
+    if ref.startswith(BASE):                      # the 404 page addresses the site root absolutely (any path serves it)
+        return root / unquote(urlsplit(ref[len(BASE):]).path)
+    return (page_file.parent / path).resolve()
+
+
+def test_site_build_writes_the_pages_and_crawler_files(built):
+    for name in ("index.html", "404.html", "robots.txt", "sitemap.xml", ".nojekyll"):
+        assert (built / name).is_file(), name
+
+
+def test_site_build_leaves_no_base_url_placeholder(built):
+    left = [p.relative_to(built).as_posix() for p in built.rglob("*")
+            if p.is_file() and p.suffix in {".html", ".xml", ".txt", ".css", ".mjs", ".js"}
+            and "{{BASE_URL}}" in p.read_text(encoding="utf-8")]
+    assert left == []
+
+
+def test_site_base_url_reaches_canonical_sitemap_and_robots(built):
+    assert f"<loc>{BASE}</loc>" in (built / "sitemap.xml").read_text(encoding="utf-8")
+    assert f"Sitemap: {BASE}sitemap.xml" in (built / "robots.txt").read_text(encoding="utf-8")
+    page = Page((built / "index.html").read_text(encoding="utf-8"))
+    assert [a["href"] for t, a in page.tags if t == "link" and a.get("rel") == "canonical"] == [BASE]
+
+
+def test_site_index_references_are_relative_and_resolve_to_built_files(built):
+    index = built / "index.html"
+    refs = [r for r in Page(index.read_text(encoding="utf-8")).refs() if not EXTERNAL.match(r)]
+    assert refs, "the page references no local file: the parser saw nothing"
+    absolute = [r for r in refs if r.startswith("/")]
+    assert absolute == [], "a root-relative address breaks under the /neuroscifi/ path of GitHub Pages"
+    missing = [r for r in refs if not _resolve(index, r, built).is_file()]
+    assert missing == []
+
+
+def test_site_404_references_resolve_from_any_depth(built):
+    page_file = built / "404.html"
+    refs = [r for r in Page(page_file.read_text(encoding="utf-8")).refs() if not r.startswith(("mailto:", "#"))]
+    own = [r for r in refs if not re.match(r"^https?:", r) or r.startswith(BASE)]
+    # Pages serves 404.html at whatever path was asked for, so its own files must be addressed from the site root
+    assert own and all(r.startswith(BASE) for r in own), own
+    missing = [r for r in own if not _resolve(page_file, r, built).exists()]
+    assert missing == []
+
+
+def test_site_css_urls_resolve_to_built_files(built):
+    missing = []
+    for css in built.rglob("*.css"):
+        for ref in CSS_URL.findall(css.read_text(encoding="utf-8")):
+            if EXTERNAL.match(ref):
+                continue
+            if ref.startswith("/") or not _resolve(css, ref, built).is_file():
+                missing.append(f"{css.relative_to(built)}: {ref}")
+    assert missing == []
+
+
+def test_site_entity_modules_are_the_products_own_unchanged(built):
+    modules = sorted((built / "app").glob("*.mjs"))
+    assert {m.name for m in modules} >= {"planner.mjs", "motion.mjs", "renderer.mjs", "theme.mjs"}
+    changed = [m.name for m in modules if m.read_bytes() != (WEB / m.name).read_bytes()]
+    assert changed == []
+
+
+def test_site_design_files_are_the_products_own_unchanged(built):
+    for name in ("ui.css", "theme.css", "theme-boot.js"):
+        assert (built / "app" / name).read_bytes() == (WEB / name).read_bytes(), name
+
+
+def test_site_every_relative_module_import_resolves(built):
+    files = [built / "site.mjs", built / "hero-gl.mjs", *sorted((built / "app").glob("*.mjs"))]
+    missing = []
+    for f in files:
+        for spec in MODULE_SPEC.findall(f.read_text(encoding="utf-8")):
+            if not (f.parent / spec).resolve().is_file():
+                missing.append(f"{f.relative_to(built)} imports {spec}")
+    assert missing == []
+
+
+def test_site_pages_carry_a_strict_content_security_policy(built):
+    for name in ("index.html", "404.html"):
+        csp = Page((built / name).read_text(encoding="utf-8")).meta(**{"http-equiv": "Content-Security-Policy"})
+        assert len(csp) == 1, name
+        rules = dict((part.split() + [""])[:2] for part in csp[0]["content"].split(";") if part.strip())
+        assert rules.get("script-src") == "'self'" and rules.get("style-src") == "'self'", (name, rules)
+        assert "unsafe-inline" not in csp[0]["content"] and "unsafe-eval" not in csp[0]["content"], name
+
+
+def test_site_has_no_inline_script_but_the_structured_data(built):
+    for name in ("index.html", "404.html"):
+        page = Page((built / name).read_text(encoding="utf-8"))
+        inline = [(a, text) for a, text in page.scripts if not a.get("src")]
+        assert all(a.get("type") == "application/ld+json" for a, _ in inline), (name, inline)
+    page = Page((built / "index.html").read_text(encoding="utf-8"))
+    assert sum(1 for a, _ in page.scripts if a.get("type") == "application/ld+json") == 1
+
+
+def test_site_has_no_inline_style_attribute_or_element(built):
+    for name in ("index.html", "404.html"):
+        page = Page((built / name).read_text(encoding="utf-8"))
+        styled = [(t, a) for t, a in page.tags if "style" in a or t == "style"]
+        assert styled == [], name
+
+
+def test_site_index_carries_description_canonical_and_social_card(built):
+    page = Page((built / "index.html").read_text(encoding="utf-8"))
+    description = page.meta(name="description")
+    assert description and len(description[0]["content"]) >= 50
+    assert page.meta(property="og:image")[0]["content"] == f"{BASE}brand/social-preview.png"
+    assert (built / "brand" / "social-preview.png").is_file()
+    assert page.meta(property="og:title") and page.meta(name="twitter:card")
+    assert [t for t, a in page.tags if t == "html" and a.get("lang") == "en"]
+
+
+def test_site_hero_says_what_the_deployment_smoke_check_looks_for(built):
+    # .github/workflows/pages.yml's smoke job greps the deployed page for this phrase
+    assert "One developing artificial" in (built / "index.html").read_text(encoding="utf-8")
+    assert "One developing artificial" in (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+
+
+def test_site_docs_link_checker_finds_no_broken_link():
+    run = subprocess.run([sys.executable, str(ROOT / "scripts" / "site" / "check_links.py")], cwd=ROOT,
+                         capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert ", 0 broken links" in run.stdout

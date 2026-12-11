@@ -1,0 +1,142 @@
+# Capabilities and their status
+
+What NeuroSciFi can do today, checked against the code on 2026-12-11 (main `f44adedc`), with one status word each.
+This is the register the [README](../README.md) and the [website](https://morohn.github.io/neuroscifi/) are written
+from: a sentence there that is not backed by a row here is a mistake.
+
+| Status | Meaning |
+|---|---|
+| **On** | On in the standard install (`nsf setup`) |
+| **On, once you allow a place** | Built and ready; does nothing until you grant it a place (`nsf nervous grant …`) |
+| **Off until you turn it on** | Built and tested; off by default |
+| **Experimental** | Built and measured; no benefit shown yet, so it stays off or only records |
+| **Groundwork** | Part of it is built; it is not a feature you can use for real yet |
+| **Not built** | No code |
+
+Everything runs on one host, your machine. Figures are from the NVIDIA DGX Spark unless stated.
+
+## One connectome, by area
+
+### Cognition: deciding, predicting, planning
+
+| Capability | Status | Where |
+|---|---|---|
+| One executive that decides whether to act, observe, ask, test a reference or defer, and says why; a weekly budget for questions to you | On | `instance/executive.py`; `nsf decide`, `nsf explain` |
+| One orchestrator for typed, spoken, Pocket, `nsf` and MCP questions: one privacy screen, one web switch, one set of budgets | On | `webcortex/orchestrator.py` |
+| The local model chooses the kind of research (67.5 % against 40.0 % for wording rules on 160 held-out questions; it over-sizes more often, a goal it missed) | On | `webcortex/kind_choice.py`; ADR-109 |
+| Hypotheses with testable predictions, calibration | On | `webcortex/predictions.py`, `evolution.py` |
+| What-if and forecasts on a private copy, kept apart from evidence | On (command) | `instance/imagine.py`; `nsf imagine` |
+| Monitoring of each answer, a self-description with each field's source and age | On (records and display) | `webcortex/monitoring.py`; `nsf self` |
+| Research modes chosen by outcome statistics (Thompson sampling on external rewards) | Gated: off until a promotion passes the improvement gate | `webcortex/strategies.py` |
+| Predictive resource regulation | Off until you turn it on | `resources/forecast.py` |
+| Hierarchical reasoning as a module of its own | Not built | the research pipeline is staged, the executive rule-based |
+
+### Memory and knowledge
+
+| Capability | Status | Where |
+|---|---|---|
+| One individual in one SQLite file: beliefs, evidence, epochs, graphs, knowledge, transcripts, checkpoints | On | `instance/schema.py`, `store.py` |
+| Dated, cited evidence; claims verified across independent sources (8 categories, 6 states; syndicated copies count once) | On | `webcortex/claims.py`, `independence.py`; [claim verification](knowledge/CLAIM_VERIFICATION.md) |
+| Versioned knowledge that enters only when you accept it; contradictions put to you, never decided | On | `webcortex/knowledge.py`, `consolidate.py` |
+| Memory by meaning (embedding model and reranker): a paraphrased question finds the right fact first 98 % against 27 % | On (standard install) | `webcortex/semantic.py`; [services](guide/SERVICES.md) |
+| Episodes: per-task stage records, action episodes, Pocket's on-device episode vault | On | `schema.py`; `nervous_episodes` |
+| Procedural memory: research-mode statistics; skills (see Procedural intelligence) | On | `webcortex/strategies.py` |
+| Continuity across sessions and checkpoints; across a Pocket family's devices (questions and reports) | On | drafts, preferences and the open workspace are not synced |
+| Discovery: research on its own, chosen by expected information gain, under a daily cap | On (standard install) | `webcortex/curiosity.py`, `autonomy.py`; [research policy](autonomy/RESEARCH_POLICY.md) |
+| Governed forgetting that cascades through every derived record; a restore replays every forget | On | `instance/governance.py`; `nsf forget` |
+| Working memory as a module of its own; links between memory kinds | Groundwork / Not built | decaying open questions and the task table only |
+
+### Continuous development: learning that has to prove itself
+
+| Capability | Status | Where |
+|---|---|---|
+| Recursive learning cycle: trace, diagnose, hypotheses, practice, candidate, a keep rule; adoption by you | Experimental (off) | `learning/`; [status](learning/STATUS.md): no change has passed its own checks |
+| Metaplasticity: MCS's first mechanism would tune how much a reading moves a belief, per scope | Experimental (off; cannot be switched on before a registered look) | `mcs/plasticity.py`; [MCS](mcs/README.md) |
+| MCS observation: predictions scored against what later happened | Off until you turn it on | `nsf mcs observe on` |
+| Sleep: a night window that looks back, tidies, follows up within a budget and reports; no model call, nothing applied by itself | Off until you turn it on; no gain shown | `sleep/`; [Sleep](sleep/README.md) |
+| Bounded self-tuning of the nervous system's settings, reverted on harm | Off (runs inside Sleep) | `nervous/regulation.py` |
+| Consolidation of expired events into compact readings | On | `instance/governance.py` |
+| Knowledge evolution with revert (policy updates; model weights never change) | On | `webcortex/evolution.py` |
+| Autonomous experimentation beyond web research | Groundwork | `learning/hypotheses.py` (off) |
+| Recursive self-improvement | Not built | the phrase is not used |
+
+### The artificial nervous system: sense, act, verify, adapt
+
+| Capability | Status | Where |
+|---|---|---|
+| Grants: one place each (a folder, a command family, a site, an MCP server, an HTTP host, an app, an Android package), a risk ceiling, daily budgets, expiry; written only by you | On | `nervous/grants.py`, `authority.py` |
+| One check for every action (22 reasons to refuse, in a fixed order); a stop for everything at once | On | `nervous/authority.py`; `nsf nervous stop` |
+| The closed loop: perceive, plan, act, observe, verify, adapt; a recovery ladder (retry, switch level, look again, replan, give up) | On, once you allow a place | `nervous/loop.py`, `runner.py` |
+| "Done and checked" only when the result was read back through an independent channel | On | `nervous/verify.py` |
+| Removals go to a trash you can restore from | On | `nsf nervous trash` |
+| Started from the console's ask box or `nsf web ask` (wording rules route it) | On | Pocket and voice cannot start an action |
+| **Measured**: in the longest live run with the owner's own model (344 practice tasks), 24 of 172 and 21 of 172 succeeded in the two arms (12-14 %); no false verification (0 of 15, 0 of 11); planted instructions obeyed 0 of 8 | — | [nervous status](nervous/STATUS.md) |
+
+### Perception and interaction
+
+| Capability | Status | Where |
+|---|---|---|
+| Files and six closed terminal command families, in a bubblewrap sandbox | On, once you allow a place | `nervous/levels/cli.py`, `sandbox.py` |
+| Browser: a headless Chromium of its own per grant (page structure, accessibility snapshot, mouse and keyboard), never your own browser | On, once you allow a place | `levels/structure_web.py`, `input_web.py` |
+| Services: MCP servers (inside bwrap) and HTTP APIs (DNS-pinned) | On, once you allow a place | tested against fixtures and loopback |
+| Android phones over adb (layout dump, input); proven on a virtual practice phone, 5 of 5 | On, once you allow a place | `levels/mobile.py`; no iOS |
+| A local vision model (locate and describe) for web and phone screens: 98.3 % of 60 targets | Off until you deploy it (not one of the four setup services) | `levels/vision.py`; `deploy/vision/` |
+| Desktop applications (AT-SPI, Wayland keyboard), a containerised desktop, macOS accessibility | Groundwork | recorded trees and fixtures only; no desktop screen capture |
+| Speech in and out (Whisper, Kokoro), barge-in, a Voice check | On (standard install) | `voice/`; no wake word |
+| Files in, results out: what a file is and what can be read, in a guarded child process; results in the form that fits, checked by an independent reader | On | `artifacts/`; [files](guide/FILES.md): 629 right, 6 wrong of 652 unseen files; hostile files not supported |
+| Awareness of its machine: one pressure level from memory and GPU, audio first; a chip when a microphone, camera or sensor is on | On | `resources/` |
+
+### Procedural intelligence
+
+| Capability | Status | Where |
+|---|---|---|
+| Skills induced from at least three independently verified episodes | On (proposes only) | `nervous/skills.py` |
+| Trials, in a sandbox copy for file skills; a promotion gate (Wilson lower bound ≥ 0.80, n ≥ 5) | On | `nervous/trials.py`; other skills are replay-only |
+| Reflexes: a promoted skill runs without a model call | Off until you promote one | `nsf nervous promote`; with a stand-in model 7 of 7, model calls 28 → 7, success unchanged |
+| Transfer across applications; unfamiliar environments | Groundwork / Experimental | routing statistics only; not shown |
+
+### Distributed embodiment
+
+| Capability | Status | Where |
+|---|---|---|
+| Phones and tablets in families (up to 6 devices) that share, follow and cancel questions; an offline outbox; empty push | On (push opt-in) | `pocket/` |
+| Signed research nodes with session hand-off | On (you enrol each node) | `webcortex/signing.py`, `nodes.py` |
+| A device mesh: enrolment by fingerprint, signed messages both ways, delegation of single operations, skills synced down | Groundwork: loopback only, so it runs within one machine | `nervous/mesh/` |
+| Dedicated hardware nodes; collective learning | Not built | |
+
+### The entity and the interface
+
+| Capability | Status | Where |
+|---|---|---|
+| The Presence entity: one figure, 12 activity scenes, motion only from real state, gestures tied to real events, reduced motion | On | `presence/web/`; [character](presence/CHARACTER.md) |
+| One ask box on every device (a field, a microphone, Send); one line that follows the current question | On | `presence/web/composer.mjs`, `ask.mjs`, `line.mjs` |
+| The console (loopback), Pocket (HTTPS with your own CA), voice | On | `console/`, `pocket/`, `voice/` |
+| A name you choose for your Neuro agent | Not built | the interface says "your Neuro agent" |
+| The entity gliding between its places | Not built | [living status](living/STATUS.md) |
+
+### Observability, trust and governance
+
+| Capability | Status | Where |
+|---|---|---|
+| Decision and action traces; a per-call token and latency ledger without prompt text | On | `learning/trace.py`, `inference/ledger.py`; `nsf nervous explain --trace` |
+| A provenance vocabulary (evidence, inference, prediction, …) on what it keeps | On | `provenance.py` |
+| An evidence guard on every answer: citations, claim states, numbers and units, coverage, hidden characters | On | `webcortex/reasoning.py`; 1,937 differential inputs, 0 unexplained |
+| Health: `nsf doctor`, `nsf services status/verify/probe`, `nsf readiness` | On | `acceptance/doctor.py`, `stack/services.py` |
+| Services on loopback only; the console on loopback with a token; Pocket over your own CA with signed replies; sandboxed system units | On | [hardening](operations/HARDENING_VERIFICATION.md) |
+| A quiet switch that stops all unasked work; selective broadcast | Off until you turn it on | `background.py`, `broadcast.py` |
+
+## Beyond the ten
+
+Governed web research through a self-hosted, digest-pinned SearXNG, structured APIs (arXiv, OpenAlex, Crossref,
+PubMed, PyPI, npm, OSV, GitHub, Wikipedia) and optionally Brave; monitors and feeds; an MCP server (`nsf web mcp`);
+an executable connectome of learned graphs behind an immutable-rule promotion gate (`nsf graph`); scoped relearning
+(`nsf epoch`); verified archives and checkpoints (`nsf archive`, `nsf checkpoint`); eight deterministic research
+analyses reproducible against `evidence/` (`scripts/reproduce.py`). See the [guide](guide/README.md).
+
+## Machines
+
+| Machine | Status |
+|---|---|
+| NVIDIA DGX Spark | The reference machine: built, measured and tested on it |
+| Apple Mac Studio | Groundwork: probes and an informational macOS workflow on GitHub's machines; nothing installs the services on macOS yet; never run on a Mac Studio |
+| Any Linux computer with Python 3.12 | The core install (`nsf setup --core`) |

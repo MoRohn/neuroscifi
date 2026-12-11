@@ -1,0 +1,150 @@
+# The product website: validation
+
+These results were measured on 2026-12-11 on a local build of the `product-identity` branch, served under
+`/neuroscifi/` from `127.0.0.1` on a free port. The host was the ARM reference workstation, with Playwright's Chromium
+156 in headless mode. This host has no GPU in headless mode, so WebGL ran in software (SwiftShader). How the site is
+built and deployed: [README.md](README.md).
+
+## Tests
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest -q tests/test_site.py` | 15 passed |
+| `.venv/bin/python -m pytest -q tests/e2e/test_site_e2e.py` | 15 passed in 47 s (Chromium) |
+| `.venv/bin/python -m pytest -q tests/test_unique_test_names.py tests/test_ci_shards.py` | passed |
+| `python scripts/site/check_links.py` | 19 files, 0 broken links |
+
+[`tests/test_site.py`](../../tests/test_site.py) checks the build without a browser:
+
+- the files exist, and no `{{BASE_URL}}` is left;
+- every local address resolves to a built file and none starts with `/`;
+- the 404 page's addresses resolve from the site root;
+- every `app/*.mjs` is byte-identical to `src/neuroscifi/presence/web/`, and every relative import resolves;
+- the CSP allows only `'self'` scripts and styles; the only inline script is the structured data, and there are no
+  inline styles;
+- the description, canonical link and social card are present;
+- the link checker reports nothing.
+
+[`tests/e2e/test_site_e2e.py`](../../tests/e2e/test_site_e2e.py) drives the page in the browser:
+
+- no console or page errors anywhere on the page;
+- the hero figure is drawn;
+- the tour advances by itself; Pause holds it; a state button shows that state and pauses the tour;
+- reduced motion: all five figures are still, the hero is `gl-still`, and the tour is paused;
+- the WebGL hero runs (`?gl=software`), its frame counter advances, and two screenshots 2 s apart differ;
+- software WebGL without the parameter falls back to the drifting still picture;
+- the tabs follow the WAI-ARIA keyboard pattern (arrows with wrap, Home, End, `aria-selected`, hidden panels);
+- the navigation anchors scroll to their sections;
+- the header emblem's accessible name contains "NeuroSciFi";
+- axe-core finds nothing serious or critical in three scans (light desktop, dark desktop, light 390 px);
+- the 404 page renders at a deep address.
+
+## Lighthouse
+
+Lighthouse 13.8.0 used Playwright's Chromium (`CHROME_PATH`), headless, with its default simulated throttling. The
+mobile preset is a Moto G Power with 4× CPU slowdown and slow 4G; the desktop preset is `--preset=desktop`. The host's
+benchmark index was 3536.
+
+```sh
+npm i --prefix /tmp/claude-1000/s/lh lighthouse
+CHROME_PATH=<playwright chromium> lighthouse http://127.0.0.1:<port>/neuroscifi/ [--preset=desktop] \
+  --only-categories=performance,accessibility,best-practices,seo --chrome-flags=--headless=new --output=json
+```
+
+| Run | Preset | Performance | Accessibility | Best practices | SEO | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|---|---|
+| before fixes | mobile | **70** | 100 | 100 | 100 | 1.4 s | 1.9 s | 2,920 ms | 0 |
+| before fixes | desktop | 98 | 100 | 100 | 100 | 0.3 s | 0.5 s | 130 ms | 0 |
+| fix 1 (software GL) | mobile | **86** | 100 | 100 | 100 | 1.4 s | 1.8 s | 520 ms | 0 |
+| fix 1 (software GL) | desktop | 100 | 100 | 100 | 100 | 0.3 s | 0.5 s | 0 ms | 0 |
+| fix 1 + 2 (lazy figures) | mobile | 99 | 100 | 100 | 100 | 1.4 s | 2.2 s | 0 ms | 0 |
+| fix 1 + 2 (lazy figures) | desktop | 100 | 100 | 100 | 100 | 0.3 s | 0.6 s | 0 ms | 0 |
+| fix 1 + 2, repeated | mobile | 98 | 100 | 100 | 100 | | | | |
+| fix 1 + 2, repeated | desktop | 100 | 100 | 100 | 100 | | | | |
+
+What was found and fixed:
+
+1. **The WebGL hero in software.** Before the fix, `hero-gl.mjs` caused 6.6 s of main-thread work on mobile. The
+   long tasks were 130 to 420 ms after Lighthouse's 4× slowdown, so TBT was 2.9 s. In software the shader draws at
+   only 14 to 20 frames a second (see [Animation cost](#animation-cost)). The fix: when the WebGL renderer is software
+   (SwiftShader, llvmpipe, softpipe), the hero shows the still picture with the CSS drift instead. `?gl=software` runs
+   the shader anyway. Browsers with a GPU are unchanged.
+2. **Figures nobody sees yet.** All five entity figures were planned and drawn at load. That was one long task of
+   about 100 ms observed, and 391 ms with the slowdown. Now each figure is built when its place comes within 600 px of
+   the screen. The hosts are sized in CSS, so CLS stays 0.
+
+What remains: Lighthouse's render-blocking insight estimates that inlining the four head resources (`theme-boot.js`,
+`ui.css`, `theme.css`, `site.css`) would save 590 ms on mobile. They stay as they are. The CSP forbids inline scripts
+and styles, and the first three are the product's own files, copied unchanged. The cache-lifetime and compression
+audits depend on the server; GitHub Pages sets its own caching and gzip, so this local server tells us nothing about
+them.
+
+## Accessibility (axe-core)
+
+The tests inject axe-core 4.10.2 from `node_modules/axe-core` into the whole page after scrolling through it.
+
+| Scan | Before | After |
+|---|---|---|
+| light, 1440 × 900 | 0 serious or critical | 0 |
+| dark, 1440 × 900 | 0 serious or critical | 0 |
+| light, 390 × 844 | **1 serious**: `scrollable-region-focusable` on `#install-cmds` (the install commands scroll sideways on a phone and could not be reached by keyboard) | 0 |
+
+The fix: the `<pre>` has `tabindex="0"`, and its focus ring sits inside its rounded border. Lighthouse's own axe
+(4.14.1) scored accessibility 100 in every run.
+
+## Animation cost
+
+Measured with Playwright: 5 s of `requestAnimationFrame` intervals, long tasks from a `PerformanceObserver`, and each
+figure's `player.stats.intervals` and `scriptMs` (the Player's script time per frame). Chromium ran with
+SwiftShader WebGL (no GPU), at 1440 × 900 (DPR 1) and 390 × 844 (DPR 3, mobile). Figures are milliseconds, given as
+median / p95 / max.
+
+| What | Viewport | Page rAF interval | Long tasks | Player interval | Player script per frame |
+|---|---|---|---|---|---|
+| hero, CSS drift (the default without a GPU) | desktop | 16.7 / 33.3 / 33.4 | none | | |
+| hero, CSS drift | phone | 16.7 / 16.8 / 16.8 | none | | |
+| hero, WebGL shader in software (`?gl=software`) | desktop | 66.6 / 100 / 233 (76 shader frames in 5 s) | none | | |
+| hero, WebGL shader in software | phone | 50.0 / 83.3 / 100 (108 frames in 5 s, canvas 585 × 690) | none | | |
+| entity Player, hero figure | desktop | | none | 41.7 / 66.7 / 217 | 1.5 / 2.7 / 5.7 |
+| entity Player, hero figure | phone | | none | 33.3 / 33.4 / 50.0 | 0.6 / 2.0 / 5.2 |
+
+How to read it:
+
+- The Player's own work is small: under 3 ms of script per frame at p95. Its interval of about 33 ms is its ambient
+  30-frames-a-second cap, which applies when nothing is changing.
+- Only one Player ran at a time, the one on screen.
+- The shader's cost was not measured with a GPU, because this host has none in headless mode. Measure it on a machine
+  with a real GPU before claiming anything about it.
+
+## Screenshot review
+
+The pages were captured with Playwright Chromium (SwiftShader) at desktop 1440 × 900, tablet 820 × 1180 and phone
+390 × 844, in light and dark. Each capture walked the whole page and took one screenshot per screen plus a full-page
+one. No capture had console errors. In every capture the hero was `gl-off`, the drifting still picture, which is
+expected with software WebGL.
+
+Looked at by eye: the desktop light hero, the "Meet" figure and the "Intelligence in action" section; the phone dark
+hero; the phone light "Begin" section.
+
+- The hero heading, the lead and both buttons are readable over the picture on desktop and phone.
+- The "Intelligence in action" figure is built lazily. It appears beside the steps and follows them: "Asking" shows
+  the asking composition.
+- On the phone, the install commands are cut off at the right edge and scroll sideways. The block is now
+  keyboard-focusable (see the axe fix). The Copy button does not cover any command.
+
+The other captures were not reviewed one by one.
+
+## Not validated
+
+- **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site
+  tests were run in Chromium only.
+- **Real phones and tablets**: only emulated viewports, touch and DPR.
+- **The WebGL shader on a real GPU**: its frame rate and its cost on battery-powered devices.
+- **Screen readers** (VoiceOver, TalkBack, NVDA, Orca): not tried. axe-core and Lighthouse check the markup, not
+  how the page is spoken.
+- **Production GitHub Pages**: nothing is deployed yet. The workflow has not run, and its smoke job, the real HTTPS
+  headers, caching and compression, and the absolute 404 addresses on `morohn.github.io` are untested.
+  `pages.yml` was checked only by parsing it as YAML and checking the smoke script's shell syntax (`bash -n`).
+- **Lighthouse on the deployed site and on PageSpeed Insights**: not run. Their scores will differ from these local
+  ones.
+- **Firefox**: not run.

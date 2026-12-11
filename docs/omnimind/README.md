@@ -8,7 +8,7 @@ the paragraph that follows was written, `omnimind` was pushed as far as `06a6b30
 carries it; nothing of it is merged into `main`. As written then: Waves O-0 and O-1, three independent reviews with second passes, fix lanes F1 to F5 and these
 documents are merged into the integration branch `omnimind` (`ad28fcf`, schema 21; Wave O-2 below). The main session ran the final
 validation on `55f89be` (the commit that pins the drivers beside the look rule) and took the withheld looks there, once
-each. It is a **local branch: not merged into `main`, not pushed, never run on CI**.
+each. It was a **local branch** when this was written; *update 2026-12-11:* OMNIMIND has since been merged into `main` (2026-11-28) and pushed.
 
 Project OMNIMIND is the owner's programme to let NeuroSciFi take in information in many forms and make results that
 are not only text, on top of the system that exists and without replacing any of it. Every capability is a function
