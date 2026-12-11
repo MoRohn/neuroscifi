@@ -25,7 +25,7 @@ PAGE_COMMAND="curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"
 UV_INSTALLER=https://astral.sh/uv/install.sh
 WITHOUT_NAMES="search model memory voice autonomy files"
 STANDARD_MEMORY_GIB=62      # a computer sold with 64 GiB shows 62-63 GiB to programs (the kernel keeps the rest)
-STANDARD_DISK_GB=90         # the services' download is about 75 GB
+STANDARD_DISK_GB=110        # the download is about 94 GB with the vision model (2 GB must stay free after it)
 CORE_DISK_GB=3
 
 usage() {
@@ -499,7 +499,7 @@ recommend() {
         fi
     fi
     if [ "$DISK_GB" -lt "$STANDARD_DISK_GB" ]; then
-        [ "$STANDARD" = 1 ] || [ "$GPU_NVIDIA" = 1 ] && lines_add REASONS "$DISK_GB GB free disk: the services' download needs about 75 GB"
+        [ "$STANDARD" = 1 ] || [ "$GPU_NVIDIA" = 1 ] && lines_add REASONS "$DISK_GB GB free disk: the services' download needs about 94 GB"
         STANDARD=0
     fi
     if [ "$STANDARD" = 1 ]; then
@@ -602,7 +602,7 @@ prepare_report() {
     fi
     if [ "$RECOMMEND" = standard ]; then
         row "Recommended" "the standard install: NeuroSciFi and its four services (search engine, local model,"
-        more "memory by meaning, voice), about 75 GB to download"
+        more "memory by meaning, voice) and the vision model, about 94 GB to download"
     else
         row "Recommended" "the core install: NeuroSciFi without its four services, because"
     fi

@@ -194,9 +194,14 @@ def _services(found, db_path) -> list[dict]:
     from . import stack
     from .setup_cli import stack_host
     out, host = [], None
-    for name in stack.NAMES:
+    from .stack.services import ON_DEMAND
+    for name in stack.NAMES + ON_DEMAND:
         label = stack.STACK[name].label
-        if name not in found["stack"]:
+        if name in ON_DEMAND and name not in (found.get("on_demand") or ()):
+            if found["record"] is not None and found.get("version") != 1:
+                out.append(_item(name, LEFT_OUT, f"not installed by this setup (nsf setup --with {name} adds {label})"))
+            continue
+        if name not in ON_DEMAND and name not in found["stack"]:
             if found["profile"] == "core" and name not in (found["without"] or ()):
                 why = f"not part of the core install (nsf setup --with {name} adds {label})"
             else:
@@ -212,7 +217,7 @@ def _services(found, db_path) -> list[dict]:
             out.append(_item(name, ATTENTION, f"{label} cannot be looked at ({type(error).__name__})",
                              f"nsf services status {name}"))
             continue
-        if seen["state"] in ("ready", "unloaded"):
+        if seen["state"] in ("ready", "unloaded") or (name in ON_DEMAND and seen["state"] == "stopped"):
             out.append(_item(name, READY, seen["detail"]))
         else:
             out.append(_item(name, ATTENTION, f"{label}: {seen['plain']}" + (
@@ -270,7 +275,7 @@ def _first_answer(db_path, found, ask) -> tuple[dict, str | None]:
 # ---- the run --------------------------------------------------------------------------------------------------------
 
 def run(a) -> dict:
-    from .setup_cli import read_setup_record, setup_record_path
+    from .setup_record import read_setup_record, setup_record_path
     from .stack.cli import read_record
     record_path = setup_record_path()
     found = read_record(record_path)
@@ -288,7 +293,8 @@ def run(a) -> dict:
         checks.append(_item("setup", ATTENTION, "this setup is from an earlier version", "nsf setup"))
     else:
         kind = "core install" if found["profile"] == "core" else "standard install"
-        left = [name for name in found["without"] or () if name not in ("search", "model", "memory", "voice")]
+        from .stack.services import NAMES, ON_DEMAND
+        left = [name for name in found["without"] or () if name not in NAMES + ON_DEMAND]
         checks.append(_item("setup", READY, f"{kind}, set up by nsf setup" + (
             f" ({', '.join(left)} left out as you chose)" if left else "")))
     db = Path(db).expanduser().absolute()

@@ -320,7 +320,7 @@ def test_low_disk_is_refused_with_the_number_and_nothing_is_installed(machine):
     machine.env.update(FAKE_DOCKER="usable")
     machine.memory(128)
     report = machine.check()[1]
-    assert report["recommend"] == "core" and "60 GB free disk: the services' download needs about 75 GB" in \
+    assert report["recommend"] == "core" and "60 GB free disk: the services' download needs about 94 GB" in \
         report["reasons"]
 
 

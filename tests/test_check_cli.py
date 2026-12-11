@@ -113,7 +113,7 @@ def test_a_core_setup_is_ready_and_says_answers_are_extractive(capsys, home):
     code, report = check(capsys, json_out=True)
     assert code == 0 and report["status"] == "ready" and report["profile"] == "core" and report["db"] == str(db)
     assert statuses(report) == {"setup": "ready", "individual": "ready", "console": "ready", "pocket": "ready",
-                                "search": "left out", "model": "left out", "memory": "left out", "voice": "left out",
+                                "search": "left out", "model": "left out", "memory": "left out", "voice": "left out", "vision": "left out",
                                 "first answer": "left out"}
     assert set(report) == {"ready", "status", "exit", "record", "profile", "db", "checks", "first_answer"}
     assert all(set(c) >= {"check", "status", "detail", "fix"} for c in report["checks"])
