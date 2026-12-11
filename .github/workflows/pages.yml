@@ -72,20 +72,32 @@ jobs:
         run: |
           set -eu
           url="${PAGE_URL%/}/"
-          # Pages' CDN can take a moment to serve the new deployment: try for up to about two minutes
+          # Pages' CDN can take a moment to serve the new deployment, and it may serve the new page before the new
+          # installer: fetch all three in each try, for up to about two minutes, until they agree
+          fetch() { curl -sS -o "$2" -w '%{http_code}' "$1" || true; }
+          why=
           for i in $(seq 1 12); do
-            code=$(curl -sS -o page.html -w '%{http_code}' "$url" || true)
-            if [ "$code" = 200 ] && grep -q "One developing artificial" page.html; then break; fi
-            echo "attempt $i: HTTP $code"; sleep 10
+              why=
+              code=$(fetch "$url" page.html)
+              get=$(fetch "${url}get/" get.html)
+              script=$(fetch "${url}install.sh" install.sh)
+              if [ "$code" != 200 ]; then why="$url answered HTTP $code"
+              elif ! grep -q "One developing artificial" page.html; then why="$url lacks the hero's heading"
+              elif [ "$get" != 200 ]; then why="${url}get/ answered HTTP $get"
+              elif ! grep -q "Get NeuroSF" get.html; then why="${url}get/ lacks its heading"
+              elif [ "$script" != 200 ]; then why="${url}install.sh answered HTTP $script"
+              elif [ "$(head -c 9 install.sh)" != '#!/bin/sh' ]; then why="${url}install.sh does not start with #!/bin/sh"
+              else
+                  shown=$(sed -n 's/.*<code id="sha">\([0-9a-f]\{64\}\)<\/code>.*/\1/p' get.html | head -n 1)
+                  served=$(sha256sum install.sh | cut -d ' ' -f 1)
+                  if [ "$shown" != "$served" ]; then
+                      why="the sha256 shown on ${url}get/ (${shown:-none}) is not the served install.sh's ($served)"
+                  fi
+              fi
+              [ -z "$why" ] && break
+              echo "attempt $i: $why"; sleep 10
           done
-          test "$code" = 200 || { echo "::error::$url answered HTTP $code"; exit 1; }
-          grep -q "One developing artificial" page.html || { echo "::error::$url lacks the hero's heading"; exit 1; }
+          [ -z "$why" ] || { echo "::error::$why"; exit 1; }
           module=$(curl -sS -o /dev/null -w '%{http_code}' "${url}app/planner.mjs")
           test "$module" = 200 || { echo "::error::${url}app/planner.mjs answered HTTP $module"; exit 1; }
-          get=$(curl -sS -o get.html -w '%{http_code}' "${url}get/")
-          test "$get" = 200 || { echo "::error::${url}get/ answered HTTP $get"; exit 1; }
-          grep -q "Get NeuroSF" get.html || { echo "::error::${url}get/ lacks its heading"; exit 1; }
-          script=$(curl -sS -o install.sh -w '%{http_code}' "${url}install.sh")
-          test "$script" = 200 || { echo "::error::${url}install.sh answered HTTP $script"; exit 1; }
-          test "$(head -c 9 install.sh)" = '#!/bin/sh' || { echo "::error::${url}install.sh does not start with #!/bin/sh"; exit 1; }
-          echo "ok: $url, ${url}app/planner.mjs, ${url}get/ and ${url}install.sh answer 200"
+          echo "ok: $url, ${url}app/planner.mjs, ${url}get/ and ${url}install.sh answer 200; get/ shows install.sh's sha256 $served"

@@ -155,7 +155,9 @@ html:not(.js) .stage + .stage { margin-top: 96px; padding-top: 48px; border-top:
 .opts-install { grid-template-columns: 1fr; }
 @media (min-width: 640px) { .opts-install { grid-template-columns: 1fr 1fr; } .opts-install .opt { grid-column: auto; } }
 .opts-install .opt { display: flex; flex-direction: column; }
-.opts-install .opt label { flex: 1; }
+.opts-install .opt label { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.opts-install .opt-d { margin-bottom: 8px; }
+.opts-install .opt-f { margin-top: auto; }      /* the facts line sits at the card's foot, level across the two */
 
 /* "?" beside a choice: a disclosure button, its answer under the card */
 button.q { position: absolute; top: 12px; right: 12px; width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%;
@@ -274,6 +276,7 @@ button.q[aria-expanded="true"] { background: var(--ink); border-color: var(--ink
 .unsupported-note { display: none; }
 .get[data-support="no"] .unsupported-note { display: block; }
 .get[data-support="no"] .supported-only { display: none; }
+.get[data-support="no"] .stage:not(#discover):not(#personalize) [data-next] { display: none; }
 .unsupported-note p { margin: 0; padding: 18px 20px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--ink-muted); }
 
 /* ---- Initialize: the four words a line can end with, and how the installer ends ---- */

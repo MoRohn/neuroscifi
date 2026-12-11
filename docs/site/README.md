@@ -30,16 +30,23 @@ the address names before first paint, and without script every stage shows, one 
 
 - **Two choices** build the command. Where your Neuro agent will live (preselected from a guess the page calls a
   guess: `navigator.userAgentData`, `getHighEntropyValues`, the WebGL renderer's name) and the install
-  (preselected to the recommendation for that machine). "More options" adds `--without NAME`, `--dir` and `--yes`.
-  A Mac or Windows gets an honest "not yet" and no command anywhere on the page.
+  (preselected to the installer's recommendation: standard only on the NVIDIA DGX Spark, core elsewhere; on another
+  Linux computer with an NVIDIA GPU, Standard stays selectable, marked "worth trying"). The recommendation adds no
+  flag, since the installer decides on the machine itself: `--core` appears only when the person picks the Core card,
+  `--standard` only when they pick Standard where it is not the recommendation, and a guess never adds one. "More
+  options" adds `--without NAME`, `--dir` (a full path; not `/` or the home folder itself, `~` only at the start)
+  and `--yes`. A Mac or Windows gets an honest "not yet" and no command anywhere on the page, Initialize and Awaken
+  included.
 - **The command** follows the installer's interface contract: `curl -fsSL BASE/install.sh | sh`, with
   `-s -- FLAGS` when the choices add flags. BASE is the page's own site address (a fork or a local preview hands out
-  its own script; from a file, the canonical address). Install also gives the review path (download, read, run) and
+  its own script, when its address holds only plain characters; otherwise, and from a file, the canonical address). Install also gives the review path (download, read, run) and
   the script's sha256, which the build writes in. The page never talks to the machine: the terminal is the
   truthful progress surface, and Initialize and Awaken say what it will show.
 - **State** stays in this browser only (`localStorage` key `nsf.get`): the choices, the furthest stage reached and
   the last one seen. A returning visitor at `get/` sees "Welcome back" with a way to continue where they left off;
-  Start over forgets everything. A stage not reached yet cannot be chosen from the rail, but its address works.
+  Start over (shown once there is something of the person's own to forget) forgets everything. A stage not reached
+  yet cannot be chosen from the rail, but its address works, and an address that jumps ahead marks nothing before it
+  done. Another address (`#questions`) is left as it is.
 - **The figure** is the product's own planner, motion engine, renderer and gestures (`behavior.mjs`). It is dormant
   at Discover (resting, dim), then asking, researching, construction and execution, and fully present at Awaken.
   Its size, light and vigour grow with each stage. It nods when a choice is taken on, lifts at each new stage, and
@@ -93,9 +100,10 @@ python scripts/site/check_links.py               # README.md, docs/README.md, do
 1. **build**: builds into `_site` with the address Pages reports and `--require-installer`, checks the links, and
    uploads the Pages artifact.
 2. **deploy**: publishes the artifact to the `github-pages` environment.
-3. **smoke**: fetches the deployed page and checks for HTTP 200 and the hero's heading ("One developing
-   artificial"). Then it checks that `app/planner.mjs` answers 200, that `get/` answers 200 with "Get NeuroSF", and
-   that `install.sh` answers 200 and starts with `#!/bin/sh`.
+3. **smoke**: in each try, for up to about two minutes (the CDN may serve a new page before the new installer), it
+   fetches the page, `get/` and `install.sh`, and checks for HTTP 200, the hero's heading ("One developing
+   artificial"), "Get NeuroSF", an installer that starts with `#!/bin/sh`, and that the sha256 `get/` shows is the
+   `sha256sum` of the `install.sh` served. Then it checks that `app/planner.mjs` answers 200.
 
 One deployment runs at a time, and a running one is never cancelled. The repository's Pages source must be set to
 "GitHub Actions".

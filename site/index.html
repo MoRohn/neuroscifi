@@ -250,8 +250,8 @@
     <p class="body-m">Run it on your machine. It checks the computer, asks before it changes anything, and tells you what it will download. Then open the console's menu, choose <b>Add a phone</b> and scan two codes.</p>
     <p class="cta"><a class="btn btn-primary" href="get/">Guided setup</a></p>
     <dl class="needs">
-      <div><dt>Standard install</dt><dd>Linux, and Docker with an NVIDIA GPU for the services: the local model, search, memory by meaning, voice, and a vision model that starts only when a step needs it. Built and measured on an NVIDIA DGX&nbsp;Spark, where the four that keep running hold about 54&nbsp;GiB of memory.</dd></div>
-      <div><dt>Core install</dt><dd>Any Linux computer: no GPU, no Docker, each service's labelled fallback. The installer chooses it, and says why, where the standard install cannot run; <code>--core</code> asks for it.</dd></div>
+      <div><dt>Standard install</dt><dd>Linux, and Docker with an NVIDIA GPU for the services: the local model, search, memory by meaning, voice, and a vision model that starts only when a step needs it. Recommended on the NVIDIA DGX&nbsp;Spark, the one machine it is run and measured on: the four services that keep running hold about 54&nbsp;GiB of memory, and the installer looks for 62&nbsp;GiB. Elsewhere, <code>--standard</code> tries it.</dd></div>
+      <div><dt>Core install</dt><dd>A 64-bit Linux computer (x86_64 or aarch64): no GPU, no Docker, each service's labelled fallback. The installer chooses it, and says why, on every computer but a DGX&nbsp;Spark that can run the services; <code>--core</code> asks for it.</dd></div>
       <div><dt>Apple Mac Studio</dt><dd>Being built as the second reference machine. Not yet run on one.</dd></div>
     </dl>
     <ul class="links" aria-label="Go further">

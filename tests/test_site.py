@@ -251,6 +251,13 @@ def test_site_deployment_requires_the_installer_and_smoke_checks_the_guided_page
     assert '"${url}get/"' in workflow and "Get NeuroSF" in workflow
     assert '"${url}install.sh"' in workflow and "#!/bin/sh" in workflow
     assert "Get NeuroSF" in (ROOT / "site" / "get" / "index.html").read_text(encoding="utf-8")
+    # all three are fetched inside the retry loop (the CDN may serve a new page before the new installer), and the
+    # sha256 the guided page shows must be the served installer's
+    loop = workflow[workflow.index("for i in $(seq"):workflow.index("done", workflow.index("for i in $(seq"))]
+    for fetched in ('"$url" page.html', '"${url}get/" get.html', '"${url}install.sh" install.sh'):
+        assert fetched in loop, fetched
+    assert 'sha256sum install.sh' in loop and '<code id="sha">' in loop and '"$shown" != "$served"' in loop
+    assert '<code id="sha">{{INSTALL_SHA256}}</code>' in (ROOT / "site" / "get" / "index.html").read_text(encoding="utf-8")
 
 
 def test_site_hero_and_begin_lead_to_the_guided_page(built):
@@ -285,3 +292,16 @@ def test_site_pages_claim_nothing_outside_the_capability_register(built, name):
     if name == "get/index.html":
         assert "94 GB" in text and "75 GB" not in text
         assert "Mac" in text and "Windows" in text
+    # Linux means 64-bit Linux (x86_64 or aarch64); the standard install is recommended only on the DGX Spark, and no
+    # sentence promises that setup catches what another computer cannot run
+    assert not re.search(r"\bany Linux\b|\bruns Linux\b", text, re.I)
+    assert "64-bit Linux computer (x86_64 or aarch64)" in text
+    assert not re.search(r"setup (checks each service|says if a part)", text)
+    assert not re.search(r"\bonly privacy-screened\b", text)
+
+
+def test_site_guided_page_script_has_no_regex_lookbehind():
+    # Safari before 16.4 cannot parse a lookbehind: one in the module would stop the whole page there
+    for name in ("get.mjs", "get-boot.js"):
+        source = (ROOT / "site" / "get" / name).read_text(encoding="utf-8")
+        assert "(?<=" not in source and "(?<!" not in source, name

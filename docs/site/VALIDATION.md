@@ -177,26 +177,43 @@ right one. Three things were changed:
 
 ## The guided page (get/), 2026-12-11
 
-Measured on a local build of the `onboarding-wizard` branch (main 9f1ff9ff, merged with main f68a8033), served under
-`/neuroscifi/` from `127.0.0.1`, with the stand-in installer `tests/data/site/install.sh` (the real
-`scripts/install/install.sh` is the installer lane's; the page only copies it and prints its sha256). Same host and
-Chromium as above.
+Measured on a local build of the `onboarding` branch (after 5b0f86bf, with the recommendation policy below), built
+with `--require-installer` from the real `scripts/install/install.sh`, served under `/neuroscifi/` from `127.0.0.1`.
+The browser tests build with the stand-in `tests/data/site/install.sh`, so their sha256 does not move with the
+installer. Same host and Chromium as above.
+
+**The recommendation policy (2026-12-11).** The standard install is recommended only on the NVIDIA DGX Spark. On
+another Linux computer with an NVIDIA GPU the installer and the page recommend the core install; Standard stays
+selectable there, marked "worth trying", and the page then adds `install.sh --standard` (passed to `nsf setup` as
+`--full`; refused together with `--core`). The recommendation itself adds no flag: `--core` only for a Core card the
+person picked, and a guess never adds one.
 
 **Tests**
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q tests/test_site.py` | 26 passed |
-| `.venv/bin/python -m pytest -q tests/e2e/test_get_e2e.py` | 15 passed in 41 s (Chromium) |
-| `NSF_E2E_FONT_ADJUST=0.56 .venv/bin/python -m pytest -q tests/e2e/test_get_e2e.py` | 15 passed in 43 s |
-| `.venv/bin/python -m pytest -q tests/e2e/test_site_e2e.py` | 15 passed (the product page, after its Begin section changed) |
+| `.venv/bin/python -m pytest -q tests/test_site.py tests/test_install_script.py tests/test_check_cli.py` | 96 passed in 76 s (25 + 58 + 13) |
+| `.venv/bin/python -m pytest -q tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 43 passed in 103 s (28 + 15, Chromium) |
+| the same with `NSF_E2E_FONT_ADJUST=0.56` | 43 passed in 102 s |
+| `ruff check .` | clean |
+| `shellcheck -s sh scripts/install/install.sh` (`koalaman/shellcheck:stable` in Docker) | clean; `validate_clean.sh` clean |
+
+The deployment's smoke job was run against a local server: it passes, and with one byte added to the served
+`install.sh` it fails with "the sha256 shown on …get/ (…) is not the served install.sh's (…)".
 
 [`tests/e2e/test_get_e2e.py`](../../tests/e2e/test_get_e2e.py) walks the journey to Awaken by mouse and by keyboard
 only (focus lands on each stage's heading), checks the command for each set of choices and the review path's sha256,
 the Mac and Windows paths (no command, even at `#install`), the guess said to be a guess, the state across a reload
 and the welcome back, back and forward, Copy (Chromium's clipboard permission), the help disclosures, reduced motion
 (no frame drawn by the figure's loop, no running animation), the figure more present stage by stage, no horizontal
-overflow at 390 and 1440 px, and no page or console error anywhere.
+overflow at 390 and 1440 px, and no page or console error anywhere. Since the recommendation policy: the flags for
+each pick (the recommendation adds none; `--standard` only off the Spark; voice left out only of a standard install),
+the Install summary for five machine and pick pairs, the flags read by a real shell (`bash -c 'printf "%s\n" "$@"' _
+FLAGS`) for ten folders with spaces, quotes, `$`, backquotes, globs and `~`, folders the page refuses (`/`, `~/`, `~`
+past the start), the site address used only when plain, a guess that adds no flag, Start over hidden on a first
+visit, a deep link to `#awaken` that marks nothing done, `#questions` kept, a stored Standard clamped to the machine
+(and a first-version record not taken as a pick), Initialize and Awaken gated on a Mac, the folder problem announced
+once while typing, and the figure measured at most a few times over 30 pointer moves.
 
 **Accessibility.** axe-core 4.10.2 on every one of the six stages, with every disclosure open, in two scans (light,
 1440 × 900; dark, 390 × 844): 0 serious or critical. Lighthouse's own axe scored accessibility 100.
@@ -208,17 +225,21 @@ overflow at 390 and 1440 px, and no page or console error anywhere.
 | mobile | 100 | 100 | 100 | 100 | 1.5 s | 1.5 s | 10 ms | 0 |
 | desktop | 100 | 100 | 100 | 100 | 0.4 s | 0.4 s | 0 ms | 0 |
 
+(The same after the policy change, with the real installer.)
+
 Audits below 0.9: unused CSS (the page loads `site.css` for the shared buttons, emblem and footer, most of it for the
 product page), the render-blocking head resources and the cache lifetime, as for the product page.
 
 **Screenshots.** Every stage at 1440 × 900 and 390 × 844, light and dark, was captured and looked at, and the
 defects found were fixed: the figure drawn at the renderer's 40 px default, a command broken inside `--core`, a
 class shared with the product page (`.states`) that misaligned the Initialize list, list rows that mixed text into a
-grid, and "Start over" wrapping on a phone.
+grid, and "Start over" wrapping on a phone. After the policy change: the Core card's title pushed down by its
+stretched grid rows (the card is now a column with its facts line at the foot).
 
 **Not validated for get/:** real Safari, Firefox, real phones; a screen reader; the guess on a real Mac, a Windows
-computer or a DGX Spark (only the Mac guess was simulated, by overriding `navigator.platform`); the page against the
-real `install.sh` (the contract was checked against the installer lane's `--help`, not by running the two together).
+computer or a DGX Spark (the Mac and Linux guesses were simulated, by overriding `navigator.platform`); a command
+from the page run end to end on a real machine (the flags were read by a real shell, and the installer's own tests
+run each flag against a simulated machine).
 
 ## Not validated
 

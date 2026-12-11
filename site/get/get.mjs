@@ -19,10 +19,12 @@ export const CANONICAL_BASE = 'https://morohn.github.io/neuroscifi/';
 const KEY = 'nsf.get';
 const PARTS = Object.freeze(['voice', 'autonomy', 'files']);
 
-// What each machine can take (docs/guide/REQUIREMENTS.md; the installer's recommendation rules in the onboarding spec)
+// What each machine can take (docs/guide/REQUIREMENTS.md; the installer's recommendation rules in the onboarding spec):
+// the standard install is recommended only on the DGX Spark, the one machine it is run and measured on. On another
+// Linux computer with an NVIDIA GPU it can still be tried (install.sh --standard).
 export const MACHINES = Object.freeze({
   'dgx-spark': { label: 'an NVIDIA DGX Spark', short: 'NVIDIA DGX Spark', supported: true, standard: true, recommend: 'standard' },
-  'linux-nvidia': { label: 'a Linux computer with an NVIDIA GPU', short: 'Linux with an NVIDIA GPU', supported: true, standard: true, recommend: 'standard' },
+  'linux-nvidia': { label: 'a Linux computer with an NVIDIA GPU', short: 'Linux with an NVIDIA GPU', supported: true, standard: true, recommend: 'core' },
   linux: { label: 'a Linux computer', short: 'Linux', supported: true, standard: false, recommend: 'core' },
   mac: { label: 'a Mac', short: 'Mac', supported: false },
   windows: { label: 'Windows', short: 'Windows', supported: false },
@@ -41,15 +43,23 @@ export function dirProblem(dir) {
   if (!dir) return '';
   if (/[\u0000-\u001f\u007f]/.test(dir)) return 'A folder name cannot hold a line break or a control character.';
   if (!dir.startsWith('/') && !dir.startsWith('~/')) return 'Use a full path, starting with / or ~/.';
+  const bare = dir.replace(/\/+$/, '');
+  if (bare === '' || bare === '~') return 'Name a folder of its own, not / or your home folder itself.';
+  if (dir.indexOf('~', 1) >= 0) return 'A ~ stands for your home folder only at the start: write the rest out.';
   return '';
 }
 
+// The flags for the choices made. `s.install` is what the person picked themselves (null: the installer's own
+// recommendation, so no flag): --core only for a Core card they picked, --standard only for a Standard card picked on
+// a computer where it is not the recommendation. A guess never adds a flag.
 export function flags(s) {
   const out = [];
+  const m = MACHINES[s.machine];
   if (s.install === 'core') out.push('--core');
+  else if (s.install === 'standard' && m?.supported && m.standard && m.recommend !== 'standard') out.push('--standard');
   for (const part of PARTS) {
     if (!s.without.includes(part)) continue;
-    if (part === 'voice' && s.install === 'core') continue;   // the core install has no voice service to leave out
+    if (part === 'voice' && (s.install ?? m?.recommend) === 'core') continue;   // core has no voice service to leave out
     out.push('--without', part);
   }
   const dir = (s.dir || '').trim();
@@ -59,11 +69,12 @@ export function flags(s) {
 }
 
 // The site's own address, so a fork or a local preview hands out its own install.sh; the canonical one from a file.
+// It goes into a command unquoted, so it is used only when every character is plain (else the canonical address).
 export function siteBase(loc = location) {
   if (loc.protocol !== 'http:' && loc.protocol !== 'https:') return CANONICAL_BASE;
   const page = `${loc.origin}${loc.pathname}`;
   const base = page.replace(/get\/(index\.html)?$/, '');
-  return base !== page && base.endsWith('/') ? base : CANONICAL_BASE;
+  return base !== page && base.endsWith('/') && /^[A-Za-z0-9._~:/-]+$/.test(base) ? base : CANONICAL_BASE;
 }
 const scriptUrl = () => `${siteBase()}install.sh`;
 
@@ -79,14 +90,21 @@ export function commands(s) {
 }
 
 // ---- state: the choices and the furthest stage, in this browser only -------------------------------------------------
-const fresh = () => ({ v: 1, machine: null, install: null, without: [], dir: '', yes: false, reached: 0, at: 0, guessed: null, t: 0 });
+// v2: `install` is the person's own pick (null: the recommendation); `picked`: they chose something themselves.
+// A v1 record kept the recommendation in `install` too, so its install is not taken as a pick.
+const fresh = () => ({ v: 2, machine: null, install: null, without: [], dir: '', yes: false, reached: 0, at: 0, guessed: null, picked: false, t: 0 });
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!raw || raw.v !== 1) return null;
+    if (!raw || (raw.v !== 1 && raw.v !== 2)) return null;
     const s = { ...fresh(), ...raw };
+    if (raw.v === 1) s.install = null;
+    s.v = 2;
     if (!Object.hasOwn(MACHINES, s.machine)) s.machine = null;
     if (s.install !== 'standard' && s.install !== 'core') s.install = null;
+    const m = s.machine && MACHINES[s.machine];
+    if (m && (!m.supported || (s.install === 'standard' && !m.standard))) s.install = null;   // not offered there
+    s.picked = s.picked === true;
     s.without = Array.isArray(s.without) ? s.without.filter((p) => PARTS.includes(p)) : [];
     s.dir = typeof s.dir === 'string' ? s.dir.slice(0, 400) : '';
     s.yes = s.yes === true;
@@ -96,7 +114,7 @@ function load() {
   } catch { return null; }
 }
 const saved = load();
-const returning = !!saved && saved.reached > 0;
+let returning = !!saved && saved.reached > 0;
 let state = saved ?? fresh();
 function save() {
   state.t = Date.now();
@@ -199,9 +217,17 @@ reduceQuery.addEventListener?.('change', () => {
   engine.reduced = reduceQuery.matches;
   if (engine.reduced) { performer.stop(); player.stop(); player.renderOnce(); } else player.start();
 });
-// the pointer is a real input: the eyes, then the body, turn toward it
+// the pointer is a real input: the eyes, then the body, turn toward it. The figure's box is measured once and again
+// only after something moved it (a scroll, a resize, a change of stage), not on every move of the pointer.
+let box = null;
+const remeasure = () => { box = null; };
+for (const type of ['scroll', 'resize']) addEventListener(type, remeasure, { passive: true });
+addEventListener('transitionend', remeasure, { passive: true });
+new ResizeObserver(remeasure).observe(host);
 addEventListener('pointermove', (e) => {
-  const r = host.getBoundingClientRect();
+  if (player.onscreen === false) return;
+  box ??= host.getBoundingClientRect();
+  const r = box;
   if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
   const x = (e.clientX - (r.left + r.width / 2)) / (innerWidth / 2), y = (e.clientY - (r.top + r.height / 2)) / (innerHeight / 2);
   engine.look(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
@@ -232,6 +258,7 @@ function render() {
     r.disabled = r.value === 'standard' && !!m && m.supported && !m.standard;
   }
   $('#why-standard').hidden = !(m && m.supported && !m.standard);
+  $('#try-standard').hidden = !(m && m.supported && m.standard && m.recommend !== 'standard');
   $('#rec-standard').hidden = !(m?.recommend === 'standard');
   $('#rec-core').hidden = !(m?.recommend === 'core');
   $('#install-set').hidden = !!m && !m.supported;
@@ -250,7 +277,8 @@ function render() {
   if (document.activeElement !== dirInput) dirInput.value = state.dir;
   const problem = dirProblem(state.dir.trim());
   dirInput.setAttribute('aria-invalid', String(!!problem));
-  $('#dir-err').textContent = problem;
+  const err = $('#dir-err');                 // a live region: said when the problem changes, not on every key
+  if (err.textContent !== problem) err.textContent = problem;
   $('#yes').checked = state.yes;
   const next = $('#personalize-next');
   const ready = supported();
@@ -259,13 +287,13 @@ function render() {
   next.setAttribute('aria-disabled', String(!ready));
   $('#personalize-hint').hidden = !!m;
   // the commands and the words that follow the choices
-  const cmd = commands({ ...state, install });
+  const cmd = commands(state);               // the person's own pick, not the recommendation shown
   for (const [bind, text] of [['command', cmd.install], ['check', cmd.check], ['download', cmd.download], ['run', cmd.run]]) {
     for (const el of $$(`[data-bind="${bind}"]`)) setCommand(el, text);
   }
   for (const el of $$('[data-bind="machine-label"]')) el.textContent = m ? m.label : 'this computer';
   for (const el of $$('[data-bind="install-word"]')) el.textContent = install;
-  const parts = [m ? `For ${m.label}` : 'For your machine', install === 'core' ? 'Core install' : 'Standard install'];
+  const parts = [m ? `For ${m.label}` : 'For your machine', installWords(m)];
   const left = state.without.filter((p) => !(p === 'voice' && install === 'core'))
     .map((p) => ({ voice: 'voice', autonomy: 'research on its own', files: 'files' }[p]));
   if (left.length) parts.push(`without ${left.join(', ')}`);
@@ -275,6 +303,14 @@ function render() {
   for (const el of $$('.yes-note')) el.hidden = !state.yes;
   $('#next-steps').classList.toggle('no-ask', state.yes);
   rail();
+}
+
+// The install in the summary: the person's own pick, or the installer's recommendation (it decides on the machine)
+function installWords(m) {
+  if (state.install === 'core') return 'Core install, as you chose';
+  if (state.install === 'standard' && m?.recommend !== 'standard') return 'Standard install, as you chose: not run or measured on this kind of machine';
+  if (installOf() === 'core') return 'Core install, as recommended here: the installer says why';
+  return 'Standard install, if your machine can run it: the installer says which it chose and why';
 }
 
 // A command, drawn so that a line breaks only between its words, or after a slash of an address or a folder: never
@@ -296,8 +332,12 @@ function setCommand(el, text) {
     if (i) parts.push(' ');
     const tok = document.createElement('span');
     tok.className = 'tok';
-    if (word.includes('/')) {   // an address or a folder: it may break after a slash
-      word.split(/(?<=\/)/).forEach((piece, k) => { if (k) tok.append(document.createElement('wbr')); tok.append(piece); });
+    if (word.includes('/')) {   // an address or a folder: it may break after a slash (no lookbehind: Safari < 16.4)
+      word.split('/').forEach((piece, k, all) => {
+        if (k) tok.append(document.createElement('wbr'));
+        const text = k < all.length - 1 ? `${piece}/` : piece;
+        if (text) tok.append(text);
+      });
     } else tok.textContent = word;
     parts.push(tok);
   });
@@ -307,23 +347,25 @@ function setCommand(el, text) {
 function rail() {
   railItems.forEach((li, i) => {
     const a = li.querySelector('a');
-    const open = i <= state.reached && (i <= 1 || supported());
+    const open = (i <= state.reached || i === current) && (i <= 1 || supported());
     li.dataset.state = i === current ? 'current' : i < state.reached && open ? 'done' : open ? 'reached' : 'ahead';
     if (open) { a.setAttribute('href', `#${STAGES[i]}`); a.removeAttribute('aria-disabled'); } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
     if (i === current) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
     const what = i === current ? 'current stage' : li.dataset.state === 'done' ? 'done' : li.dataset.state === 'reached' ? 'reached' : 'not reached yet';
     a.setAttribute('aria-label', `${NAMES[i]}, ${what}`);
   });
-  overBtn.hidden = state.reached === 0 && !state.machine;
+  overBtn.hidden = !returning && state.reached === 0 && !state.picked;   // nothing of the person's own to clear yet
 }
 
-// Show one stage. `user`: the person moved here (focus goes to its heading, the figure gestures).
+// Show one stage. `user`: the person moved here (focus goes to its heading, the figure gestures). The furthest stage
+// reached grows one step at a time: an address that jumps ahead (a deep link to #awaken) marks nothing before it done.
 function go(index, { user = false } = {}) {
   if (index < 0) index = 0;
   const forward = index > current;
   const was = current;
   current = index;
-  state.reached = Math.max(state.reached, index);
+  if (index <= state.reached + 1) state.reached = Math.max(state.reached, index);
+  remeasure();
   state.at = index;
   save();
   sections.forEach((s, i) => s.classList.toggle('enter', i === index && was !== -1 && !reduceQuery.matches));
@@ -354,7 +396,8 @@ addEventListener('hashchange', () => {
 document.getElementById('machine-set').addEventListener('change', (e) => {
   if (e.target.name !== 'machine') return;
   state.machine = e.target.value;
-  state.install = MACHINES[state.machine].recommend ?? null;   // the recommendation for the machine chosen
+  state.install = null;                                        // the recommendation for the machine chosen
+  state.picked = true;
   save();
   render();
   performer.play('nod');                                       // the person's choice was taken on
@@ -365,12 +408,14 @@ document.getElementById('install-set').addEventListener('change', (e) => {
   else if (t.name === 'without') state.without = PARTS.filter((p) => (p === t.value ? t.checked : state.without.includes(p)));
   else if (t.name === 'yes') state.yes = t.checked;
   else return;
+  state.picked = true;
   save();
   render();
   if (t.name === 'install') performer.play('nod');
 });
 document.getElementById('dir').addEventListener('input', (e) => {
   state.dir = e.target.value.slice(0, 400);
+  state.picked = true;
   save();
   render();
 });
@@ -415,7 +460,8 @@ function startOver() {
   const guessed = state.guessed;
   state = fresh();
   state.guessed = guessed;
-  if (guessed && Object.hasOwn(MACHINES, guessed)) { state.machine = guessed; state.install = MACHINES[guessed].recommend ?? null; }
+  returning = false;
+  if (guessed && Object.hasOwn(MACHINES, guessed)) state.machine = guessed;
   document.getElementById('welcome').hidden = true;
   current = -1;
   if (location.hash !== '#discover') location.hash = '#discover'; else go(0, { user: true });
@@ -443,8 +489,7 @@ pref.addEventListener('change', () => { if (THEME_PREFS.includes(pref.value)) se
 function start() {
   const i = fromHash();
   if (i < 0 && returning) welcome();
-  go(Math.max(0, i));
-  if (i < 0 && location.hash !== '' && location.hash !== '#main') history.replaceState(null, '', location.pathname + location.search);
+  go(Math.max(0, i));            // another address (#questions, #main) is left as it is: the browser goes there
   // the guess arrives a moment later (the browser's answer is asynchronous); it preselects only when nothing is chosen
   guessMachine().catch(() => null).then((guess) => {
     state.guessed = guess;
@@ -456,8 +501,7 @@ function start() {
       g.hidden = false;
     }
     if (!state.machine && guess && Object.hasOwn(MACHINES, guess)) {
-      state.machine = guess;
-      state.install = MACHINES[guess].recommend ?? null;
+      state.machine = guess;      // preselected only: the install stays the installer's recommendation, no flag
       save();
     }
     render();
@@ -469,5 +513,5 @@ start();
 // read by the browser tests (tests/e2e/test_get_e2e.py)
 window.__get = {
   get state() { return structuredClone(state); }, get stage() { return STAGES[current]; }, figure,
-  commands: () => commands({ ...state, install: installOf() }), siteBase,
+  commands: () => commands(state), siteBase,
 };
