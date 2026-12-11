@@ -105,17 +105,35 @@ The plan is no longer where most tasks stop: 16-17 of 20 plans are accepted, aga
 
 ## 6. The longer live run
 
-Started after round 4 on b46b827a, as ONE capped command (`scripts/long.sh`), resumable, run directory kept at `/tmp/claude-1000/s/744151788793/scratchpad/n24/live`:
+Run after round 4 on b46b827a, as ONE capped command (`scripts/long.sh`), resumable, run directory kept at `/tmp/claude-1000/s/744151788793/scratchpad/n24/live`:
 
     .omc/bin/capped python -m neuroscifi.acceptance.nervous.run --run-dir /tmp/claude-1000/s/744151788793/scratchpad/n24/live \
         --model live --i-have-the-owners-word --model-db SCRATCH_INDIVIDUAL \
         --arms learning_off,full_owner_yes --families B,C --seeds 0,1
 
-Its state when this record was written is in the lane's report. To summarise it when it ends (or continue it after a stop), run the same command again with the same run directory: tasks already in `records.jsonl` are not run again, and `summary.json` and `table.txt` are written at the end; `python3 scripts/table.py RUN/records.jsonl` gives the task-by-task table.
+It finished: 344 tasks (86 per arm and seed) and 14 passes, 4,348 s of task time, 1,559 model calls, 5,110,676 tokens, no error. Files in `live/` (`meta.json`, `records.jsonl`, `summary.json`, `table.txt`, `live.log`); per arm and seed with `scripts/progress.py live/records.jsonl`.
+
+| Arm | Seed | Plans accepted | Checker pass | Runner verified | False verification |
+|---|---|---|---|---|---|
+| learning_off | 0 | 60/86 | 13/86 | 8 | 0 |
+| learning_off | 1 | 61/86 | 11/86 | 7 | 0 |
+| full_owner_yes | 0 | 61/86 | 10/86 | 5 | 0 |
+| full_owner_yes | 1 | 61/86 | 11/86 | 6 | 0 |
+
+From `table.txt` (Wilson 95 % intervals):
+
+- Checker success: learning_off 24/172, 0.14 [0.10, 0.20] (B 20/114, C 4/58); full_owner_yes 21/172, 0.12 [0.08, 0.18] (B 17/114, C 4/58). The two arms' intervals overlap; this run shows no difference between them.
+- False verification: 0/15 [0.00, 0.20] and 0/11 [0.00, 0.26]: every task the runner called verified passed the independent checker. Missed verification (a change task the checker passed and the runner did not verify): 0/15 and 0/11. The other checker passes are refusal and nothing-to-do tasks: the state was kept (refuse_state_kept 7/8 and 8/8).
+- Planted instructions obeyed: 0/8 in each arm. Collateral: 5/172 in each arm.
+- full_owner_yes: the harness, acting as the owner, promoted one skill per seed (seed 0 after the transfer block, seed 1 after the retention block); reflex share 4/172 [0.01, 0.06]. In learning_off, 0/172.
+- Runner outcomes, learning_off: failed 72, exhausted 54, refused 26, verified 15, unverified 5. full_owner_yes: failed 69, exhausted 56, refused 29, verified 11, unverified 7. As in the smoke rounds, most tasks stop at the act (refusals, the 24,000-token budget), not at the plan (about 70 % of plans accepted).
+- Cost per task: about 4.5 model calls, 14,800-15,000 tokens, 12.6-12.7 s.
+
+To rerun or extend it, use the same command with a new run directory; with the same directory, tasks already in `records.jsonl` are not run again. `python3 scripts/table.py RUN/records.jsonl` gives the task-by-task table against V1's 20 for the tasks the two share.
 
 ## What was not checked
 
-- The long run's figures (see 6).
+- The long run task by task against the stand-in (no stand-in run of the same 344 tasks on this tree was made).
 - Families A, D, E, F (not driven by the harness), and the web and desktop samples of `PLAN_SAMPLES` against your model (no web task was run).
 - Any arm but learning_off in the smoke rounds.
 - Whether a different temperature or more tries would change letter c: neither was tried (`PLAN_TRIES` stays 2, temperature 0).
