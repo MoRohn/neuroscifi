@@ -175,6 +175,51 @@ right one. Three things were changed:
 - The dimension table says each status in words. `◐` and `◌` were hard to tell apart in GitHub's font.
 - The install comments no longer run past the code block.
 
+## The guided page (get/), 2026-12-11
+
+Measured on a local build of the `onboarding-wizard` branch (main 9f1ff9ff, merged with main f68a8033), served under
+`/neuroscifi/` from `127.0.0.1`, with the stand-in installer `tests/data/site/install.sh` (the real
+`scripts/install/install.sh` is the installer lane's; the page only copies it and prints its sha256). Same host and
+Chromium as above.
+
+**Tests**
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest -q tests/test_site.py` | 26 passed |
+| `.venv/bin/python -m pytest -q tests/e2e/test_get_e2e.py` | 15 passed in 41 s (Chromium) |
+| `NSF_E2E_FONT_ADJUST=0.56 .venv/bin/python -m pytest -q tests/e2e/test_get_e2e.py` | 15 passed in 43 s |
+| `.venv/bin/python -m pytest -q tests/e2e/test_site_e2e.py` | 15 passed (the product page, after its Begin section changed) |
+
+[`tests/e2e/test_get_e2e.py`](../../tests/e2e/test_get_e2e.py) walks the journey to Awaken by mouse and by keyboard
+only (focus lands on each stage's heading), checks the command for each set of choices and the review path's sha256,
+the Mac and Windows paths (no command, even at `#install`), the guess said to be a guess, the state across a reload
+and the welcome back, back and forward, Copy (Chromium's clipboard permission), the help disclosures, reduced motion
+(no frame drawn by the figure's loop, no running animation), the figure more present stage by stage, no horizontal
+overflow at 390 and 1440 px, and no page or console error anywhere.
+
+**Accessibility.** axe-core 4.10.2 on every one of the six stages, with every disclosure open, in two scans (light,
+1440 × 900; dark, 390 × 844): 0 serious or critical. Lighthouse's own axe scored accessibility 100.
+
+**Lighthouse 13** (same command as above, address `…/neuroscifi/get/`):
+
+| Preset | Performance | Accessibility | Best practices | SEO | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|---|
+| mobile | 100 | 100 | 100 | 100 | 1.5 s | 1.5 s | 10 ms | 0 |
+| desktop | 100 | 100 | 100 | 100 | 0.4 s | 0.4 s | 0 ms | 0 |
+
+Audits below 0.9: unused CSS (the page loads `site.css` for the shared buttons, emblem and footer, most of it for the
+product page), the render-blocking head resources and the cache lifetime, as for the product page.
+
+**Screenshots.** Every stage at 1440 × 900 and 390 × 844, light and dark, was captured and looked at, and the
+defects found were fixed: the figure drawn at the renderer's 40 px default, a command broken inside `--core`, a
+class shared with the product page (`.states`) that misaligned the Initialize list, list rows that mixed text into a
+grid, and "Start over" wrapping on a phone.
+
+**Not validated for get/:** real Safari, Firefox, real phones; a screen reader; the guess on a real Mac, a Windows
+computer or a DGX Spark (only the Mac guess was simulated, by overriding `navigator.platform`); the page against the
+real `install.sh` (the contract was checked against the installer lane's `--help`, not by running the two together).
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site
