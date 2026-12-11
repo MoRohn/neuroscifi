@@ -138,7 +138,7 @@ analyses reproducible against `evidence/` (`scripts/reproduce.py`). See the [gui
 | Capability | Status | Where |
 |---|---|---|
 | A guided page, **Get NeuroSF**: where your Neuro agent will live, which install, the usual questions answered, then one personalised command | On (website) | `site/get/`; <https://morohn.github.io/neuroscifi/get/> |
-| A one-command installer: looks at the machine and recommends the standard or core install with reasons, installs, runs `nsf setup`, checks, opens the console; resumes after an interruption, keeps what is there, never uses `sudo`, changes nothing on a Mac or Windows | On | `scripts/install/install.sh`; run from scratch in Ubuntu 24.04 and Debian 12 containers (core install), not on x86 or a Mac ([validation](install/VALIDATION.md)) |
+| A one-command installer: looks at the machine and recommends the standard or core install with reasons, installs, runs `nsf setup`, checks, opens the console; resumes after an interruption, keeps what is there, never uses `sudo`, gets `uv` at a pinned version checked by sha256, changes nothing on a Mac or Windows | On | `scripts/install/install.sh`; run from scratch in Ubuntu 24.04 and Debian 12 containers (core install), not on x86 or a Mac ([validation](install/VALIDATION.md)) |
 | A readiness check that asks your Neuro agent a first question (`nsf check`) | On | `check_cli.py` |
 
 ## Machines
