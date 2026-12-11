@@ -10880,7 +10880,9 @@ when neither `--db` nor `$NSF_DB` named one ("No instance at neuroscifi.sqlite")
 5. **The default individual.** A command without `--db` uses `$NSF_DB`, else the individual the setup record names,
    else `./neuroscifi.sqlite` (`store.default_db_path`). The record's place follows `XDG_CONFIG_HOME`, which the test
    suites point at a folder of the test run (`tests/conftest.py`); `tests/test_default_individual.py` fails if a
-   test, or a process a test starts, would read the owner's record.
+   test, or a process a test starts, would read the owner's record. The record is read through `setup_record.py`
+   (its path and its one reader), never through `setup_cli`, so the store does not bring setup's imports into every
+   command or into the closure the MCS freeze derives.
 
 ## Alternatives rejected
 
@@ -10899,6 +10901,6 @@ tests use a fake docker and fake hosts).
 
 ## Rollback
 
-Code only (`setup_cli.py`, `stack/services.py`, `stack/weights.py`, `stack/cli.py`, `start_cli.py`,
-`instance/store.py`): `nsf setup --without vision` leaves it out on one machine; the vision row and the weights stay
+Code only (`setup_cli.py`, `setup_record.py`, `stack/services.py`, `stack/weights.py`, `stack/cli.py`,
+`start_cli.py`, `instance/store.py`): `nsf setup --without vision` leaves it out on one machine; the vision row and the weights stay
 until the owner removes them.
