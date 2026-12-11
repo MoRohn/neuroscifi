@@ -33,9 +33,24 @@ def _shells():
     found = [("sh", ["sh"])]
     if shutil.which("dash"):
         found.append(("dash", [shutil.which("dash")]))
-    if shutil.which("busybox"):
+    if shutil.which("busybox") and _busybox_follows_path(shutil.which("busybox")):
         found.append(("busybox", [shutil.which("busybox"), "sh"]))
     return found
+
+
+def _busybox_follows_path(busybox) -> bool:
+    """A busybox built to prefer its own applets (Ubuntu's, as on the CI runner) runs its uname, df and the rest
+    instead of the fakes on PATH, so it would test the runner, not the fake machine: such a busybox is left out."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        fake = os.path.join(folder, "uname")
+        with open(fake, "w") as out:
+            out.write("#!/bin/sh\necho FAKE\n")
+        os.chmod(fake, 0o755)
+        done = subprocess.run([busybox, "sh", "-c", "uname"], capture_output=True, text=True, timeout=10,
+                              env={**os.environ, "PATH": folder + os.pathsep + os.environ.get("PATH", "")})
+    return done.stdout.strip() == "FAKE"
 
 
 SHELLS = _shells()
