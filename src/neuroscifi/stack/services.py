@@ -422,10 +422,10 @@ def weights_dir(folder, host) -> Path:
     return host.models_root() / folder
 
 
-def _missing_weights(name, host) -> dict:
+def _missing_weights(name, host, folders=None) -> dict:
     """{folder: bytes still to fetch} for the folders that lack a file."""
     out = {}
-    for folder in weights.folders(name):
+    for folder in folders if folders is not None else weights.folders(name):
         base = weights_dir(folder, host)
         if weights.missing(folder, base=base):
             out[folder] = weights.still_to_fetch(folder, base=base)
@@ -1102,13 +1102,25 @@ def fetch(name, host=None, *, progress=None, images=True) -> dict:
                    fetched_bytes=fetched)
 
 
+def _folders(name, host) -> list[str]:
+    """The model folders `name` reads here: those of the provider that runs it without containers when it names its
+    own (`FOLDERS`: speech recognition on a Mac reads whisper.cpp's file, MS-21), else the catalog's for the service."""
+    native = _native(name, host)
+    folders = list(getattr(native, "FOLDERS", None) or weights.folders(name))
+    if native is not None and name == "voice":          # speech synthesis, the second unit (MS-22), reads Kokoro's
+        from . import native_voice
+        folders += native_voice.more_folders(host)
+    return folders
+
+
 def unverified(name, host=None) -> int:
     """Bytes of weights in place that setup's one-time sha256 check would read now (weights.unverified; stat only):
     0 when the settings cannot be read (nothing is checked then)."""
     host = host or Host()
-    if not weights.folders(name) or _unsure(name, host):
+    folders = _folders(name, host)
+    if not folders or _unsure(name, host):
         return 0
-    return sum(weights.unverified(folder, base=weights_dir(folder, host)) for folder in weights.folders(name))
+    return sum(weights.unverified(folder, base=weights_dir(folder, host)) for folder in folders)
 
 
 def verify(name, host=None, *, progress=None, force=False) -> dict:
@@ -1123,7 +1135,7 @@ def verify(name, host=None, *, progress=None, force=False) -> dict:
         return _result(name, "needs attention", f"the files of {label} were not checked: {unsure}", None,
                        checked_bytes=0, bad=[])
     checked, bad = 0, []
-    for folder in weights.folders(name):
+    for folder in _folders(name, host):
         def relay(event, folder=folder):
             _say(progress, name, "verify", f"checking the files of {label}: {_gb(event['done_bytes'])} of "
                  f"{_gb(event['total_bytes'])}", folder=folder, done_bytes=event["done_bytes"],
@@ -1135,7 +1147,7 @@ def verify(name, host=None, *, progress=None, force=False) -> dict:
         return _result(name, "needs attention", f"{bad[0]} does not match the pinned sha256 (it is damaged or was "
                        f"changed){f', and {len(bad) - 1} more' if len(bad) > 1 else ''}; delete it, then run: nsf "
                        f"services fetch {name}", f"nsf services fetch {name}", checked_bytes=checked, bad=bad)
-    missing = {} if checked else _missing_weights(name, host)     # nothing read: were the files there at all?
+    missing = {} if checked else _missing_weights(name, host, _folders(name, host))   # nothing read: were they there?
     if missing:
         return _result(name, "needs attention", f"the files of {label} are not all on this computer "
                        f"({_gb(sum(missing.values()))} still to fetch)", f"nsf services fetch {name}",

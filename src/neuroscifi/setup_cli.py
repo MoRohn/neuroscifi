@@ -1748,6 +1748,19 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     return lines, looks
 
 
+def _second_units(name, first) -> list:
+    """The built providers beside `first` that run with it, each its own program: on a Mac, `voice` is speech
+    recognition (the first) and speech synthesis (MS-22). Nothing for any other service."""
+    from . import machine
+    if name != "voice":
+        return []
+    try:
+        every = machine.current().providers.for_service(name)
+    except (machine.NotOnThisMachine, OSError, ValueError, AttributeError):
+        return []
+    return [p for p in every if p.id == "kokoro-tts-cpu-mps" and p.built and not p.containers and first.id != p.id]
+
+
 def _provider_lines(name) -> list[str]:
     """The plan screen's lines of the provider that serves `name` here (machine/, MS-18b), by the one rule
     `nsf services` uses (stack.provider: available here): what runs and its licence, what it needs first, what it
@@ -1757,13 +1770,14 @@ def _provider_lines(name) -> list[str]:
     if not found.ok:
         return []
     first, lines = found.provider, []
-    if not first.containers:
-        lines.append(f"      Runs on: {first.runtime} (licence: {first.licence}).")
-    for need in first.prerequisites:
-        lines.append(f"      Needs first: {need.what}" + ("" if need.pinned else ", its current version (not pinned)")
-                     + (", which asks for an administrator's password" if need.admin else "")
-                     + f". Licence: {need.licence}.")
-    lines += [f"      Limitation: {text}." for text in first.limitations]
+    for k, one in enumerate((first, *_second_units(name, first))):
+        if not one.containers:
+            lines.append(f"      {'Runs on' if k == 0 else 'Also runs'}: {one.runtime} (licence: {one.licence}).")
+        for need in one.prerequisites:
+            lines.append(f"      Needs first: {need.what}" + ("" if need.pinned else ", its current version (not pinned)")
+                         + (", which asks for an administrator's password" if need.admin else "")
+                         + f". Licence: {need.licence}.")
+        lines += [f"      Limitation: {text}." for text in one.limitations]
     if found.others and lines:
         lines.append("      If it does not work here, setup says why and leaves it out; it never moves to another "
                      "way of running it on its own.")

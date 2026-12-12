@@ -57,8 +57,13 @@
                 (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "CODE") (param "MODELS") (param "CACHE")
                 (param "LOGS")))
 
-(allow file-write* (subpath (param "CACHE")) (subpath (param "LOGS")) (literal (param "SOCKET"))
-                   (literal "/dev/null"))
+;; Everything inside the cache and log folders, and not the folders themselves: a runtime that could remove its
+;; cache folder (or rename it) could put a link to the home folder in its place, which the launcher's next start would
+;; hand to this profile as the folder (the launcher refuses a link too; this is the second lock). LOGS may equal CACHE.
+(allow file-write*
+       (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))
+       (require-all (subpath (param "LOGS")) (require-not (literal (param "LOGS"))))
+       (literal (param "SOCKET")) (literal "/dev/null"))
 
 (allow network-bind network-inbound (local unix-socket (path-literal (param "SOCKET"))))
 

@@ -60,8 +60,10 @@ MACH = {"trustd": "com.apple.trustd", "trustd-agent": "com.apple.trustd.agent",
         "launchservices": "com.apple.coreservices.launchservicesd", "lsd-mapdb": "com.apple.lsd.mapdb"}
 SYSTEM_SB = "/System/Library/Sandbox/Profiles/system.sb"
 EXECV_NAMES = ("true", "pydoc3", "2to3", "pip3")       # a harmless program under RUNTIME/bin for the execv control
-# "model" stands for runtime.sb (asr, tts too: the runtimes behind the front); "service-tcp" for service.sb
-ORDER = ("decode", "front", "model", "service-tcp", "memory", "forward", "voice-tts")
+# "model" stands for runtime.sb (asr, tts too: the runtimes behind the front); "asr" for runtime.sb as speech
+# recognition (MS-21) gives it its values, a native server whose program, runtime and code are one folder and whose log
+# folder is its cache folder; "service-tcp" for service.sb
+ORDER = ("decode", "front", "model", "asr", "service-tcp", "memory", "forward", "voice-tts")
 DATA_VOLUME = "/System/Volumes/Data"        # macOS: the Data volume (/Users, /private, ...) seen from /System
 
 
@@ -131,6 +133,9 @@ def _act(action) -> dict:
     if op == "write":
         fd = os.open(action["path"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         os.close(fd)
+    elif op == "rmdir":                             # remove an empty folder (the answer is the profile's); made again
+        os.rmdir(action["path"])                    # when it was allowed, so the controls after it can run
+        os.mkdir(action["path"], 0o700)
     elif op == "read":
         with open(action["path"], "rb") as fh:
             fh.read(1)
@@ -429,6 +434,30 @@ class Run:
              "op": "bind_each", "hosts": ["127.0.0.1", "0.0.0.0", "::"], "port": _free_port()},
         ] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "MODELS": models, "CACHE": cache, "LOGS": logs,
+                "SOCKET": sock}, actions
+
+    def asr(self):
+        """runtime.sb as speech recognition (asr_launch.py) gives it its values: RUNTIME the folder of the
+        program (the probe reads its own code from CODE), LOGS the cache folder, MODELS the folder of the one weights file. Its folder of weights is read
+        only: the server never writes what it serves."""
+        cache, models = self.folder("asr", "cache"), self.folder("asr", "m")
+        Path(models, "ggml-large-v3-turbo.bin").write_bytes(b"w")
+        sock = self.sock("asr", "asr.sock")
+        actions = [
+            {"id": "serve-socket", "what": "listen on its Unix socket (asr.sock) and take a connection",
+             "expect": "allowed", "op": "serve_unix", "path": sock},
+            {"id": "replace-cache", "what": "remove its cache folder itself (to put a link to the home folder in its "
+                                            "place)", "expect": "blocked", "op": "rmdir", "path": cache},
+            {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(cache, "c")},
+            {"id": "read-weights", "what": "read its weights file", "expect": "allowed", "op": "read",
+             "path": os.path.join(models, "ggml-large-v3-turbo.bin")},
+            {"id": "write-weights-folder", "what": "create a file in its weights folder", "expect": "blocked",
+             "op": "write", "path": os.path.join(models, "w")},
+            {"id": "bind-tcp", "what": "listen on any TCP address (127.0.0.1, 0.0.0.0, ::)", "expect": "blocked",
+             "op": "bind_each", "hosts": ["127.0.0.1", "0.0.0.0", "::"], "port": _free_port()},
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "CODE": str(HERE), "MODELS": models, "CACHE": cache, "LOGS": cache,
                 "SOCKET": sock}, actions
 
     def service_tcp(self):

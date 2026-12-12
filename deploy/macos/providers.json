@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20) is built; none is shown on a real Mac Studio yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20) and speech recognition (MS-21) are built; none is shown on a real Mac Studio yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
    {
@@ -175,12 +175,12 @@
   ],
   "voice": [
    {
-    "id": "whisper-cpp-kokoro-mps",
-    "runtime": "whisper.cpp (speech recognition, built here from pinned source, behind NeuroSciFi's front) and Kokoro on Apple's GPU (speech synthesis)",
-    "licence": "MIT (whisper.cpp), Apache-2.0 (Kokoro)",
-    "built": false,
-    "package": "MS-21, MS-22",
-    "accelerator": "metal",
+    "id": "whisper-cpp-asr",
+    "runtime": "whisper.cpp's whisper-server (speech recognition only), built on this Mac from pinned source and run on the processor, on a Unix socket under its own sandbox profile (no network at all), behind NeuroSciFi's front on this Mac's loopback address",
+    "licence": "MIT (whisper.cpp), BSD-3-Clause (CMake), MIT (the Whisper weights)",
+    "built": true,
+    "package": "MS-21",
+    "accelerator": "cpu",
     "prerequisites": [
      {
       "what": "Apple's command line tools (a compiler)",
@@ -189,24 +189,89 @@
       "admin": false
      },
      {
-      "what": "whisper.cpp, built here from pinned source (about 10 minutes)",
-      "licence": "MIT",
+      "what": "whisper.cpp v1.9.6, built here from its source archive pinned by sha256, with CMake (its own wheel, pinned by sha256) in a Python environment of their own on CPython 3.12.16: about 93 MB to download, about 10 minutes to build",
+      "licence": "MIT (whisper.cpp), BSD-3-Clause (CMake)",
       "pinned": true,
       "admin": false
      },
      {
-      "what": "espeak-ng (pronunciation of unusual words), from Homebrew: its current version, not pinned (Homebrew waits for the owner's decision D2)",
-      "licence": "GPL-3.0",
-      "pinned": false,
-      "admin": true
+      "what": "the Whisper large-v3-turbo weights in whisper.cpp's format (ggml-large-v3-turbo.bin, 16-bit), about 1.6 GB, checked against its sha256",
+      "licence": "MIT",
+      "pinned": true,
+      "admin": false
      }
     ],
     "limitations": [
      "speech recognition uses whisper.cpp with the same Whisper weights converted to its format",
-     "some speech-synthesis steps may run on the processor (Apple's GPU lacks them); its speed is not measured"
+     "it runs on the processor, not on Apple's GPU: its speed is not measured, and whether a GPU build runs under its sandbox profile is not known yet",
+     "its answers are not measured against the DGX Spark's",
+     "speech synthesis is a separate program, listed next: this one is speech recognition only",
+     "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
     ],
     "optional_rows": [
-     "X3"
+     "X4"
+    ],
+    "installs": [
+     {
+      "role": "agent",
+      "what": "the speech recognition server's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.asr.plist"
+     },
+     {
+      "role": "agent",
+      "what": "the speech recognition front's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.asr-front.plist"
+     },
+     {
+      "role": "log",
+      "what": "the speech recognition server's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/asr.log"
+     },
+     {
+      "role": "log",
+      "what": "the speech recognition front's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/asr-front.log"
+     },
+     {
+      "role": "venv",
+      "what": "the speech recognition's Python environment and the server program built in it",
+      "path": "~/.local/share/neuroscifi/venvs/asr"
+     },
+     {
+      "role": "cache",
+      "what": "the speech recognition server's cache folder (the only folder it may write)",
+      "path": "~/Library/Caches/neuroscifi/asr"
+     },
+     {
+      "role": "sockets",
+      "what": "the folder of its Unix socket",
+      "path": "~/Library/Caches/neuroscifi/a"
+     },
+     {
+      "role": "config",
+      "what": "the launcher's settings",
+      "path": "~/.config/neuroscifi/voice/asr-mac.json"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.asr.pid"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.asr-front.pid"
+     },
+     {
+      "role": "key",
+      "what": "the speech services' key (read by the front only)",
+      "path": "~/.config/neuroscifi/voice/api_key"
+     },
+     {
+      "role": "weights",
+      "what": "the Whisper weights file in whisper.cpp's format (the catalog's)",
+      "path": "~/.local/share/neuroscifi/models/whisper-large-v3-turbo-ggml"
+     }
     ]
    },
    {

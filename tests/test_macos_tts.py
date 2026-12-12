@@ -69,8 +69,8 @@ def test_the_provider_is_built_on_loopback_without_homebrew_and_claims_nothing_e
 
 def test_its_own_entry_leaves_speech_recognitions_alone():
     voice = common.read(DATA)["voice"]
-    assert [p.id for p in voice][:1] == ["whisper-cpp-kokoro-mps"] and not voice[0].built     # MS-21's: untouched
-    assert "kokoro-tts-cpu-mps" in [p.id for p in voice]
+    assert [p.id for p in voice][:2] == ["whisper-cpp-asr", "kokoro-tts-cpu-mps"]     # MS-21's first, then this one
+    assert voice[0].built and voice[1].built
 
 
 def test_the_kokoro_files_are_the_catalogs_pinned_by_sha256():
@@ -584,7 +584,7 @@ def test_the_profile_never_lets_the_server_write_its_cache_folder_itself(name):
     assert '(require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))' in text
     assert '(allow file-write* (subpath (param "CACHE"))' not in text
     probe = (ROOT / "deploy" / "macos" / "sandbox_probe.py").read_text()
-    assert probe.count('"id": "replace-cache"') == 2 and "replace_folder" in probe
+    assert probe.count('"id": "replace-cache"') == 3 and "replace_folder" in probe
 
 
 def test_the_executable_mapping_of_tts_is_its_temporary_folder_only():
@@ -653,3 +653,139 @@ def test_the_memory_launchers_clear_the_sockets_before_the_profile_is_made(tmp_p
     m.serve(c)
     m.forward(c)
     assert order == ["clear", "profile", "run", "clear", "profile", "run"]
+
+
+# ---- the two units of voice on a Mac: speech recognition (MS-21) and speech synthesis (this package) ------------------
+
+@pytest.fixture
+def two_units(tmp_path, monkeypatch):
+    from neuroscifi import machine, stack
+    from neuroscifi.machine import select
+    from neuroscifi.machine.darwin import asr
+    from neuroscifi.machine.darwin.providers import FromData
+    from neuroscifi.stack import native_voice, services
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("NSF_VOICE_KEY_FILE", raising=False)
+    real = select.build("darwin")
+    fake = machine.Machine(kernel="darwin", adapters="darwin", facts=real.facts, isolation=real.isolation,
+                           supervision=real.supervision, providers=FromData(DATA, memory=lambda: 36 * GIB),
+                           seams=real.seams)
+    calls = []
+
+    def run(argv, timeout):
+        calls.append(list(argv))
+        if argv[0] == "xcode-select":
+            return subprocess.CompletedProcess(argv, 0, "/Library/Developer/CommandLineTools\n", "")
+        return subprocess.CompletedProcess(argv, 113 if argv[:2] == ["launchctl", "print"] else 0, "", "")
+    host = services.Host(home=home, models=tmp_path / "models", runner=run, disk=lambda path: 500 * 10 ** 9,
+                         which=lambda n: None)
+    host.calls = calls
+    with machine.use(fake):
+        yield host, stack, native_voice, asr
+
+
+def place_units(host, asr, *, speech=True, recognition=True):
+    home = host._home()
+    from neuroscifi.stack import services
+    if recognition:
+        asr_provider = common.read(DATA)["voice"][0]
+        venv = home / ".local" / "share" / "neuroscifi" / "venvs" / "asr"
+        (venv / "server").mkdir(parents=True)
+        (venv / "server" / "whisper-server").write_text("program")
+        (venv / ".neuroscifi-asr").write_text(asr.AsrServer(asr_provider, repo=ROOT).mark() + "\n")
+        item = weights.catalog()["whisper-large-v3-turbo-ggml"]["files"][0]
+        path = services.weights_dir("whisper-large-v3-turbo-ggml", host) / item["path"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.truncate(item["size"])
+    if speech:
+        srv = mac.TtsServer(provider(), repo=ROOT)
+        python = srv.python(home)
+        python.parent.mkdir(parents=True)
+        python.write_text("")
+        srv.marker(home).write_text(srv.mark() + "\n")
+        for item in weights.catalog()["kokoro-82m"]["files"]:
+            path = services.weights_dir("kokoro-82m", host) / item["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.truncate(item["size"])
+
+
+def test_voice_on_a_mac_is_two_units_and_says_what_each_still_needs(two_units):
+    host, stack, native_voice, asr = two_units
+    now = stack.status("voice", host)
+    assert now["state"] == "not_installed" and now["provider"] == "whisper-cpp-asr"
+    assert now["units"] == {"asr": "not_installed", "tts": "not_installed"}
+    assert now["missing"]["weights"] == ["kokoro-82m", "whisper-large-v3-turbo-ggml"]
+    assert now["missing"]["images"] == [native_voice.RUNTIME, "the speech synthesis server's Python packages"]
+    assert now["missing"]["image_bytes"] == asr.RUNTIME_DOWNLOAD + mac.RUNTIME_DOWNLOAD
+    assert "speech recognition needs" in now["detail"] and "speech synthesis needs" in now["detail"]
+    found = stack.lacking("voice", host)
+    assert sorted(found["weights"]) == ["kokoro-82m", "whisper-large-v3-turbo-ggml"] and len(found["images"]) == 2
+    assert stack.preflight("voice", host)["ok"]
+    assert stack.ensure("voice", host)["status"] == "needs attention"                  # not without the owner's yes
+    from neuroscifi.stack import services
+    assert services._folders("voice", host) == ["whisper-large-v3-turbo-ggml", "kokoro-82m"]
+
+
+def test_a_mac_with_speech_recognition_only_still_needs_speech_synthesis_and_says_so(two_units):
+    host, stack, native_voice, asr = two_units
+    place_units(host, asr, speech=False)
+    now = stack.status("voice", host)
+    assert now["state"] == "not_installed" and now["units"] == {"asr": "stopped", "tts": "not_installed"}
+    assert now["missing"]["weights"] == ["kokoro-82m"] and "speech synthesis needs" in now["detail"]
+    assert "speech recognition needs" not in now["detail"]
+
+
+def test_both_units_are_started_and_stopped_together_through_launchd_and_both_answer_before_ready(two_units,
+                                                                                                    monkeypatch):
+    host, stack, native_voice, asr = two_units
+    place_units(host, asr)
+    running = {"on": False}
+    monkeypatch.setattr(asr._launchd.Launchd, "state", lambda self, name, alive=None, home=None:
+                        "running" if running["on"] else "stopped")
+    answers = {"asr": True, "tts": False}
+    monkeypatch.setattr(asr, "_health", lambda port: answers["asr"])
+    monkeypatch.setattr(mac, "_health", lambda port: answers["tts"])
+    asked = []
+    monkeypatch.setattr(native_voice, "contract_rows", lambda with_tts=False: (asked.append(with_tts) or
+                        {"code": 0, "rows": {"V1": "pass", "tts.V3": "pass"}, "said": "its contract rows pass"}))
+    monkeypatch.setattr(mac.TtsServer, "check_metal", lambda self, home, path, *, run: {"verdict": "cannot check"})
+    assert stack.status("voice", host)["units"] == {"asr": "stopped", "tts": "stopped"}
+    real_sleep = host.sleep
+    host.sleep = lambda s: (running.update(on=True), answers.update(tts=True))
+    got = stack.ensure("voice", host, consent=True)
+    host.sleep = real_sleep
+    assert got["status"] == "done" and asked == [True], got
+    plists = sorted(a[-1].rsplit("/", 1)[-1] for a in host.calls if a[:2] == ["launchctl", "bootstrap"])
+    assert plists == ["neuroscifi.asr-front.plist", "neuroscifi.asr.plist", "neuroscifi.tts.plist"]
+    config = json.loads(mac.TtsServer(provider(), repo=ROOT).place("config", host._home()).read_text())
+    assert config["port"] == 18432 and config["device"] == "cpu"
+    answers["tts"] = False                                  # one unit that does not answer is not "ready"
+    now = stack.status("voice", host)
+    assert now["state"] != "ready" and now["units"]["tts"] != "ready" and now["units"]["asr"] == "ready"
+    answers["tts"] = True
+    now = stack.status("voice", host)
+    assert now["state"] == "ready" and "speech recognition runs and answers" in now["detail"]
+    assert "speech synthesis runs and answers" in now["detail"]
+    stopped = stack.stop("voice", host)
+    booted = sorted(a[-1].rsplit("/", 1)[-1] for a in host.calls if "bootout" in a)
+    assert stopped["status"] == "done" and sorted(booted) == ["neuroscifi.asr", "neuroscifi.asr-front", "neuroscifi.tts"]
+
+
+def test_the_contract_rows_of_voice_on_a_mac_ask_for_speech_synthesis_only_when_it_runs(monkeypatch):
+    from neuroscifi.stack import contract, native_voice
+    seen = {}
+
+    def probe(services, only):
+        seen["only"] = only
+        return {"services": [{"results": [
+            {"endpoint": "asr", "row": "V1", "status": "pass", "required": True}, {"endpoint": "tts", "row": "V3", "status": "pass", "required": True},
+            {"endpoint": "tts", "row": "X1", "status": "pass", "required": True}]}]}
+    monkeypatch.setattr(contract, "probe", probe)
+    alone = native_voice.contract_rows()
+    assert alone["rows"] == {"V1": "pass"} and "V3" not in seen["only"]
+    both = native_voice.contract_rows(True)
+    assert both["rows"] == {"V1": "pass", "tts.V3": "pass", "tts.X1": "pass"} and "V3" in seen["only"]

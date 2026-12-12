@@ -271,14 +271,20 @@ CACHE_CONTENTS = ["require-all", ["subpath", ["param", ("str", "CACHE")]],
 
 @pytest.mark.parametrize("name", FILES)
 def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
+    def contents_only(f):             # (require-all (subpath (param X)) (require-not (literal (param X)))): the folder's
+        return f[0] == "require-all" and len(f) == 3 and f[1][0] == "subpath" and f[1][1][0] == "param" and \
+            f[2] == ["require-not", ["literal", f[1][1]]]                    # contents, never the folder itself
     for _, ops, filters in rules(name):
         if any(op.startswith("file-write") for op in ops):
             for f in filters:
                 assert (f[0] in ("subpath", "literal") and f[1][0] == "param") or f == ["literal", ("str", "/dev/null")] \
-                    or f == CACHE_CONTENTS
-    writes = {f[1][1][1] for _, ops, fs in rules(name) if "file-write*" in ops for f in fs
-              if f != CACHE_CONTENTS and f[1][0] == "param"} | \
-        ({"CACHE"} if any(f == CACHE_CONTENTS for _, ops, fs in rules(name) if "file-write*" in ops for f in fs) else set())
+                    or contents_only(f)
+    flat = [f[1] if contents_only(f) else f for _, ops, fs in rules(name) if "file-write*" in ops for f in fs]
+    writes = {f[1][1][1] for f in flat if f[1][0] == "param"}
+    if name == "runtime.sb":          # the folders of a runtime are granted by their contents only (review M1)
+        assert all(contents_only(f) for _, ops, fs in rules(name) if "file-write*" in ops for f in fs
+                   if f[0] == "require-all") and any(f[0] == "require-all" for _, ops, fs in rules(name)
+                                                     if "file-write*" in ops for f in fs)
     assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
                       "service.sb": {"CACHE", "LOGS", "SOCKET"}, "runtime.sb": {"CACHE", "LOGS", "SOCKET"},
                       "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}, "tts.sb": {"CACHE"}}[name]
@@ -547,7 +553,8 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
     assert done.returncode == 1, done.stderr
     record = json.loads(done.stdout)
     assert record["format"] == "nsf-sandbox-controls/1" and record["sandboxed"] is False
-    assert list(record["profiles"]) == ["decode", "front", "model", "service-tcp", "memory", "forward", "voice-tts"]
+    assert list(record["profiles"]) == ["decode", "front", "model", "asr", "service-tcp", "memory", "forward",
+                                    "voice-tts"]
     negatives, mach = 0, sum(1 for found in record["mach_services"].values() if found)
     execv = int(any(c["id"] == "execv-runtime" for c in record["profiles"]["decode"]["controls"]))
     assert execv or sys.platform == "darwin"                 # /usr/bin/true is under this runtime here
@@ -565,8 +572,8 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
     data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
     assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
-    assert negatives == 7 * (10 + data + mach + execv) + 10   # 10 common to every profile, 10 of single profiles
-    assert record["passed"] is False and record["summary"]["controls"] == negatives + 37
+    assert negatives == 8 * (10 + data + mach + execv) + 13   # 10 common to every profile, 13 of single profiles
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 40
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 
@@ -594,6 +601,8 @@ def test_the_design_controls_are_all_there(tmp_path):
     assert ids["model"][:5] == ["serve-socket", "write-cache", "write-logs", "read-model", "bind-tcp"]
     assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard",
             "bind-other"} <= set(ids["service-tcp"])
+    assert ids["asr"][:6] == ["serve-socket", "replace-cache", "write-cache", "read-weights", "write-weights-folder",
+                              "bind-tcp"]
     tcp = next(a for a in actions["model"] if a["id"] == "bind-tcp")
     assert tcp["expect"] == "blocked" and tcp["hosts"] == ["127.0.0.1", "0.0.0.0", "::"]
     assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])

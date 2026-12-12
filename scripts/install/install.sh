@@ -732,7 +732,7 @@ recommend() {
             fi
             MACHINE=mac RECOMMEND=core
             if [ "$MAC_STUDIO" = 1 ]; then MACHINE_LABEL="Mac Studio"; else MACHINE_LABEL="a Mac with Apple silicon"; fi
-            lines_add REASONS "the local model, the search engine, voice and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by meaning runs on a Mac (beta), added after the install with: nsf setup --with memory"
+            lines_add REASONS "the local model, the search engine, speech synthesis and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by meaning and speech recognition run on a Mac (beta), added after the install with: nsf setup --with memory, nsf setup --with voice"
             needs
             return ;;
         windows)
@@ -1465,7 +1465,8 @@ rm_what() {
         */Library/LaunchAgents/neuroscifi.*.plist) printf "a launchd agent of the memory service" ;;
         */Library/Logs/neuroscifi/*) printf "a log of the memory service" ;;
         "$HOME_REAL/.local/share/neuroscifi/venvs/memory") printf "the memory server's Python environment" ;;
-        "$HOME_REAL/Library/Caches/neuroscifi/"*) printf "the memory server's cache or sockets" ;;
+        "$HOME_REAL/.local/share/neuroscifi/venvs/asr") printf "the speech recognition's Python environment and program" ;;
+        "$HOME_REAL/Library/Caches/neuroscifi/"*) printf "the cache or sockets of a Mac service" ;;
         "$HOME_REAL/.local/state/neuroscifi/run/"*) printf "the memory launchers' process numbers" ;;
         "$CONFIG_HOME/neuroscifi") printf "your settings and keys (Pocket's certificate and its authority among them)" ;;
         "$DATA_HOME/neuroscifi") printf "your Neuro agent's memory: the individual, Pocket's pairings and your files there" ;;
@@ -1484,6 +1485,13 @@ rm_mac_apps() {
         "$HOME_REAL/.local/share/neuroscifi/venvs/memory" "$HOME_REAL/Library/Caches/neuroscifi/memory" \
         "$HOME_REAL/Library/Caches/neuroscifi/m" "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory.pid" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory-ports.pid" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr.plist" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr-front.plist" \
+        "$HOME_REAL/Library/Logs/neuroscifi/asr.log" "$HOME_REAL/Library/Logs/neuroscifi/asr.log.1" \
+        "$HOME_REAL/Library/Logs/neuroscifi/asr-front.log" "$HOME_REAL/Library/Logs/neuroscifi/asr-front.log.1" \
+        "$HOME_REAL/.local/share/neuroscifi/venvs/asr" "$HOME_REAL/Library/Caches/neuroscifi/asr" \
+        "$HOME_REAL/Library/Caches/neuroscifi/a" "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.asr.pid" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.asr-front.pid" \
         "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" \
         "$HOME_REAL/Library/Logs/neuroscifi/tts.log" "$HOME_REAL/Library/Logs/neuroscifi/tts.log.1" \
         "$HOME_REAL/.local/share/neuroscifi/venvs/tts" "$HOME_REAL/Library/Caches/neuroscifi/tts" \
@@ -1509,6 +1517,7 @@ rm_safe() {
             "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv/python" \
             "$CONFIG_HOME/uv/uv-receipt.json" "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr.plist" "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr-front.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
             "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/.local/share/neuroscifi" \
             "$HOME_REAL/.local/state/neuroscifi"; do

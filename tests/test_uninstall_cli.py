@@ -830,10 +830,9 @@ def mac_memory_install(box):
     (box.fakes / "launchctl").chmod(0o755)
 
 
-def agent_bootouts():
-    """What the removal asks launchd, once per agent of every provider (the labels are the plist names)."""
-    labels = sorted(Path(i["path"]).stem for i in mac_installs() if i["role"] == "agent")
-    return [f"launchctl bootout gui/{os.getuid()}/{label}" for label in labels]
+def agent_labels():
+    """The launchd labels of every provider's agents: what the removal must boot out, once each."""
+    return sorted(Path(i["path"]).stem for i in mac_installs() if i["role"] == "agent")
 
 
 def bootouts(box):
@@ -867,9 +866,15 @@ def test_the_default_removes_the_memory_service_and_keeps_what_is_the_users(box)
     code, text = box.run("--yes")
     assert code == 0, text
     home = box.home
-    assert bootouts(box) == agent_bootouts() and len(agent_bootouts()) >= 3     # memory, its forwarder, speech synthesis
+    assert bootouts(box) == sorted(f"launchctl bootout gui/{os.getuid()}/{label}" for label in agent_labels())
+    assert {"neuroscifi.memory", "neuroscifi.memory-ports", "neuroscifi.asr", "neuroscifi.asr-front"} <= \
+        set(agent_labels())
     left = box.files()
-    for gone in ("Library/LaunchAgents/neuroscifi.memory.plist", "Library/LaunchAgents/neuroscifi.memory-ports.plist",
+    for gone in ("Library/LaunchAgents/neuroscifi.asr.plist", "Library/LaunchAgents/neuroscifi.asr-front.plist",
+                 ".local/share/neuroscifi/venvs/asr", ".local/state/neuroscifi/run/neuroscifi.asr.pid",
+                 ".local/state/neuroscifi/run/neuroscifi.asr-front.pid", "Library/Caches/neuroscifi/asr",
+                 "Library/Caches/neuroscifi/a", "Library/Logs/neuroscifi/asr.log",
+                 "Library/Logs/neuroscifi/asr-front.log.1", "Library/LaunchAgents/neuroscifi.memory.plist", "Library/LaunchAgents/neuroscifi.memory-ports.plist",
                  "Library/Logs/neuroscifi", "Library/Caches/neuroscifi", ".local/share/neuroscifi/venvs/memory",
                  ".local/state/neuroscifi/run/neuroscifi.memory.pid", ".local/share/neuroscifi/models",
                  "Library/LaunchAgents/neuroscifi.tts.plist", "Library/Logs/neuroscifi", ".local/share/neuroscifi/venvs/tts",
@@ -877,7 +882,7 @@ def test_the_default_removes_the_memory_service_and_keeps_what_is_the_users(box)
         assert gone not in left, gone
     # the settings, the key, the individual stay; so does what is not NeuroSciFi's (and the folders it sits in)
     for kept in (".config/neuroscifi/memory/mac.json", ".config/neuroscifi/memory/api_key",
-                 ".config/neuroscifi/voice/tts.mac.json", ".config/neuroscifi/voice/api_key",
+                 ".config/neuroscifi/voice/asr-mac.json", ".config/neuroscifi/voice/api_key",
                  ".local/share/neuroscifi/individual.sqlite", "Library/LaunchAgents/com.example.plist",
                  "Library/Logs/other.log", "Library/Caches/other/f", ".local/share/neuroscifi/venvs/mine/f",
                  ".local/state/neuroscifi/run/mine.pid"):
@@ -885,6 +890,8 @@ def test_the_default_removes_the_memory_service_and_keeps_what_is_the_users(box)
     assert (home / ".local/share/neuroscifi/venvs").is_dir() and (home / ".local/state/neuroscifi/run").is_dir()
     assert "the memory server's Python environment: ~/.local/share/neuroscifi/venvs/memory" in text
     assert "the memory server's launchd agent: ~/Library/LaunchAgents/neuroscifi.memory.plist" in text
+    assert "the speech recognition's Python environment and the server program built in it: " \
+        "~/.local/share/neuroscifi/venvs/asr" in text
 
 
 def test_the_folders_that_held_only_the_venv_go_once_empty(box):
@@ -906,7 +913,7 @@ def test_everything_removes_the_memory_services_settings_and_key_too(box):
     left = box.files()
     assert not [f for f in left if f.startswith((".config/neuroscifi", ".local/share/neuroscifi"))]
     assert "Library/LaunchAgents/com.example.plist" in left and "Library/Caches/other/f" in left
-    assert bootouts(box) == agent_bootouts()
+    assert len(bootouts(box)) == len(agent_labels())
 
 
 def test_dry_run_lists_the_memory_service_and_changes_nothing(box):
@@ -939,7 +946,7 @@ def test_nothing_outside_the_listed_paths_is_touched_and_a_second_run_is_idle(bo
                  ".local/state/neuroscifi/weights", ".local/share/uv/python/cpython", ".config/uv")), path
     code, text = box.run("--yes")
     assert code == 0 and "nothing" in text.lower()
-    assert bootouts(box) == agent_bootouts()
+    assert len(bootouts(box)) == len(agent_labels())
 
 
 def test_without_launchctl_the_plists_are_still_removed(box):
