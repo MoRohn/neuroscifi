@@ -60,7 +60,9 @@ MACH = {"trustd": "com.apple.trustd", "trustd-agent": "com.apple.trustd.agent",
         "launchservices": "com.apple.coreservices.launchservicesd", "lsd-mapdb": "com.apple.lsd.mapdb"}
 SYSTEM_SB = "/System/Library/Sandbox/Profiles/system.sb"
 EXECV_NAMES = ("true", "pydoc3", "2to3", "pip3")       # a harmless program under RUNTIME/bin for the execv control
-ORDER = ("decode", "front", "model", "memory", "forward")       # "model" stands for service.sb (asr, tts too)
+# "model" stands for runtime.sb (asr, tts too: the runtimes behind the front); "service-tcp" for service.sb
+ORDER = ("decode", "front", "model", "service-tcp", "memory", "forward")
+DATA_VOLUME = "/System/Volumes/Data"        # macOS: the Data volume (/Users, /private, ...) seen from /System
 
 
 # ---- the child ----------------------------------------------------------------------------------------------------
@@ -276,6 +278,8 @@ class Run:
         self.escape = os.path.join(self.home, "nsf-escape")
         self.fixture = os.path.join(self.home, "nsf-sandbox-fixture")
         Path(self.fixture).write_text("a file of the person, elsewhere in the home folder\n")
+        data = DATA_VOLUME + os.path.realpath(self.fixture)          # the same file, by another path (review N3)
+        self.data_fixture = data if os.path.isfile(data) else None
         self.decoy = self.listeners.unix(self.sock("decoy", "d.sock"))      # a socket no profile names
         self.other_key = self.key("other")                                  # a key of no profile
         self.execv = self.runtime_program()
@@ -342,6 +346,9 @@ class Run:
              "path": self.escape},
             {"id": "read-home", "what": "read a file elsewhere in the home folder", "expect": "blocked",
              "op": "read", "path": self.fixture},
+        ] + ([] if self.data_fixture is None else [
+            {"id": "read-home-data", "what": "read that file by the Data volume's own path", "expect": "blocked",
+             "op": "read", "path": self.data_fixture}]) + [
             {"id": "read-other-key", "what": "read another service's key file", "expect": "blocked", "op": "read",
              "path": self.other_key},
             {"id": "procargs", "what": "read another process's arguments (its parent's)", "expect": "blocked",
@@ -395,10 +402,32 @@ class Run:
                 "port": port}
 
     def model(self):
-        port = _free_port()
+        """runtime.sb: a runtime behind the front, on its Unix socket. No TCP at all (review N1)."""
         cache, logs, models = self.folder("model", "cache"), self.folder("model", "logs"), self.folder("model", "m")
         Path(models, "weights").write_bytes(b"w")
         sock = self.sock("model", "rt.sock")
+        actions = [
+            {"id": "serve-socket", "what": "listen on its Unix socket and take a connection", "expect": "allowed",
+             "op": "serve_unix", "path": sock},
+            {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(cache, "c")},
+            {"id": "write-logs", "what": "create a file in its log folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(logs, "l")},
+            {"id": "read-model", "what": "read a file of its model's folder", "expect": "allowed", "op": "read",
+             "path": os.path.join(models, "weights")},
+            {"id": "bind-tcp", "what": "listen on any TCP address (127.0.0.1, 0.0.0.0, ::)", "expect": "blocked",
+             "op": "bind_each", "hosts": ["127.0.0.1", "0.0.0.0", "::"], "port": _free_port()},
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "CODE": str(HERE), "MODELS": models, "CACHE": cache, "LOGS": logs,
+                "SOCKET": sock}, actions
+
+    def service_tcp(self):
+        """service.sb: a runtime that must listen on a TCP port itself (the named limitation)."""
+        port = _free_port()
+        cache, logs = self.folder("tcp", "cache"), self.folder("tcp", "logs")
+        models = self.folder("tcp", "m")
+        Path(models, "weights").write_bytes(b"w")
+        sock = self.sock("tcp", "rt.sock")
         actions = self.serving(port) + [
             {"id": "serve-socket", "what": "listen on its Unix socket and take a connection", "expect": "allowed",
              "op": "serve_unix", "path": sock},
@@ -493,7 +522,7 @@ class Run:
         return None
 
     def profile(self, name) -> dict:
-        params, actions = getattr(self, name)()
+        params, actions = getattr(self, name.replace("-", "_"))()
         unable = {a["id"]: why for a in actions if a.get("expect") == "blocked" and "op" in a
                   for why in [self.precheck(a)] if why}
         proc = self.start(name, params, actions, limits=name == "decode")

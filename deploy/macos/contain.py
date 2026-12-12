@@ -29,12 +29,14 @@ import time
 HERE = Path(__file__).resolve().parent
 SANDBOX = HERE / "sandbox"
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
-# the profile of each contained process: model, speech recognition and speech synthesis share one text today
-PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "service.sb", "asr": "service.sb",
-            "tts": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
+# the profile of each contained process. The model, speech recognition and speech synthesis runtimes sit behind
+# the front, on a Unix socket: runtime.sb, which allows no TCP at all. service.sb is for a runtime that must listen
+# on a TCP port itself, a named limitation (no profile can refuse a wildcard bind on a port it allows).
+PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "runtime.sb", "asr": "runtime.sb",
+            "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
 DERIVED = ("PROGRAM", "LAUNCH")     # set by contain() from argv[0], never by the caller
-POLL = 0.02
-UNMEASURED = 0.1            # seconds of failed readings after which the child is killed, unmeasured                     # seconds between two readings of the footprint (DESIGN §8: 20 ms)
+POLL = 0.02                 # seconds between two readings of the footprint (DESIGN §8: 20 ms)
+UNMEASURED = 0.1            # seconds of failed readings after which the child is killed, unmeasured
 _DECLARED = re.compile(r"^;; params:((?: [A-Z_]+)+)$", re.M)
 _PARAM = re.compile(r'\(param "([A-Z_]+)"\)')
 
@@ -62,8 +64,8 @@ def used(name) -> set[str]:
 def _value(key, value) -> str:
     if key.endswith("PORT"):
         text = str(value)
-        if not text.isdigit() or not 0 <= int(text) < 65536:
-            raise ValueError(f"{key} is a port number (0-65535), not {value!r}")
+        if not text.isdigit() or not 0 < int(text) < 65536:
+            raise ValueError(f"{key} is a port number (1-65535), not {value!r}")
         return str(int(text))
     path = os.fspath(value)
     if not os.path.isabs(path):

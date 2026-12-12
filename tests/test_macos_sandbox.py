@@ -104,9 +104,10 @@ FILES = sorted(p.name for p in SANDBOX.glob("*.sb"))
 
 
 def test_the_profiles_are_the_five_of_the_design_and_every_contained_process_has_one():
-    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "service.sb"]
-    assert set(contain.PROFILES) == {"decode", "front", "model", "asr", "tts", "memory", "forward"}
-    assert {contain.PROFILES[n] for n in ("model", "asr", "tts")} == {"service.sb"}
+    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "runtime.sb", "service.sb"]
+    assert set(contain.PROFILES) == {"decode", "front", "model", "asr", "tts", "service-tcp", "memory", "forward"}
+    assert {contain.PROFILES[n] for n in ("model", "asr", "tts")} == {"runtime.sb"}       # behind the front (N1)
+    assert contain.PROFILES["service-tcp"] == "service.sb"
     assert sorted(set(contain.PROFILES.values())) == FILES
 
 
@@ -142,6 +143,7 @@ CLOSED = parse("""
       (global-name "com.apple.system.notification_center"))
 (deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
 (deny process-info* (target others))
+(deny file-read* (subpath "/System/Volumes/Data"))
 """)
 
 
@@ -153,8 +155,8 @@ def test_a_profile_denies_by_default_and_then_only_allows(name):
     `ancestors` and the one loop that allows the metadata of the folders above its paths (nothing else)."""
     top = forms(name)
     assert top[0] == ["version", "1"] and top[1] == ["deny", "default"] and top[2] == ["import", ("str", "system.sb")]
-    assert top[-3:] == CLOSED                                # the only denies: last, so they override system.sb
-    kinds = [form[0] for form in top[3:-3]]
+    assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
+    kinds = [form[0] for form in top[3:-4]]
     assert set(kinds) == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
     metadata_paths(name)
@@ -167,7 +169,7 @@ def test_the_ancestors_helper_gives_root_and_every_folder_above_a_path():
 
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
-    owner = {"service.sb": "model"}.get(name, name.removesuffix(".sb"))
+    owner = {"service.sb": "service-tcp", "runtime.sb": "model"}.get(name, name.removesuffix(".sb"))
     declared = contain.declared(owner)
     assert len(declared) == len(set(declared))
     assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
@@ -230,6 +232,8 @@ def test_the_network_is_loopback_or_a_named_socket_only(name):
     assert outbound <= {"front.sb", "forward.sb"}
     assert not _network("decode.sb")                         # the decode child has no network of any kind
     assert not [f for ops, fs in _network("memory.sb") for f in fs if f[1] == "ip"]   # memory: its sockets only
+    assert _network("runtime.sb") == [(["network-bind", "network-inbound"],             # behind the front: its
+                                       [["local", "unix-socket", ["path-literal", ["param", ("str", "SOCKET")]]]])]
     # out by IP nowhere: a port rule would reach that port on every host (front.sb, the runner's finding)
     assert not [f for name in FILES for ops, fs in _network(name) if "network-outbound" in ops for f in fs
                 if f[1] == "ip"]
@@ -243,7 +247,7 @@ def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
                 assert (f[0] in ("subpath", "literal") and f[1][0] == "param") or f == ["literal", ("str", "/dev/null")]
     writes = {f[1][1][1] for _, ops, fs in rules(name) if "file-write*" in ops for f in fs if f[1][0] == "param"}
     assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
-                      "service.sb": {"CACHE", "LOGS", "SOCKET"},
+                      "service.sb": {"CACHE", "LOGS", "SOCKET"}, "runtime.sb": {"CACHE", "LOGS", "SOCKET"},
                       "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}}[name]
 
 
@@ -254,6 +258,7 @@ SYSTEM_READS = [["subpath", ("str", p)] for p in ("/System", "/usr/lib", "/usr/s
 READS = {"decode.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "INPUT", "WORK"},
          "front.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "KEY_FILE"},
          "service.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
+         "runtime.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
          "memory.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE",
                        "CACHE"},
          "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"}}
@@ -265,9 +270,9 @@ def test_reads_are_an_allow_list_of_the_system_and_the_profiles_own_paths(name):
     every profile (no home folder, no temporary folder, /dev narrowed to five devices), then the paths of its own
     parameters; the forwarder's list leaves the memory key out entirely. Metadata: only "/" and the folders above
     those paths (L10; the paths themselves are covered by their read rule)."""
-    reads = [fs for _, ops, fs in rules(name) if any(op.startswith("file-read") for op in ops)]
-    assert [ops for _, ops, _ in rules(name) if any(op.startswith("file-read") for op in ops)] == \
-        [["file-read*"], ["file-read*"]]
+    reads = [fs for action, ops, fs in rules(name) if action == "allow" and any(op.startswith("file-read") for op in ops)]
+    assert [ops for action, ops, _ in rules(name) if action == "allow" and any(op.startswith("file-read") for op in ops)] \
+        == [["file-read*"], ["file-read*"]]
     assert reads[0] == SYSTEM_READS and all(reads)
     assert all(f[0] in ("literal", "subpath") and f[1][0] == "param" for f in reads[1])
     assert {f[1][1][1] for f in reads[1]} == READS[name]
@@ -320,6 +325,8 @@ def test_contain_refuses_what_the_profile_does_not_declare_or_a_value_of_the_wro
                                           "UPSTREAM_SOCKET": "/a"}, "port number"),
             (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/c", "KEY_FILE": "/k", "PORT": 70000,
                                           "UPSTREAM_SOCKET": "/a"}, "port number"),
+            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/c", "KEY_FILE": "/k", "PORT": 0,
+                                          "UPSTREAM_SOCKET": "/a"}, "port number"),             # N2: never port 0
             (["/usr/bin/true"], "search", good, "no sandbox profile")):
         with pytest.raises(ValueError, match=message):
             contain.contain(argv, name, values)
@@ -477,7 +484,7 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
     assert done.returncode == 1, done.stderr
     record = json.loads(done.stdout)
     assert record["format"] == "nsf-sandbox-controls/1" and record["sandboxed"] is False
-    assert list(record["profiles"]) == ["decode", "front", "model", "memory", "forward"]
+    assert list(record["profiles"]) == ["decode", "front", "model", "service-tcp", "memory", "forward"]
     negatives, mach = 0, sum(1 for found in record["mach_services"].values() if found)
     execv = int(any(c["id"] == "execv-runtime" for c in record["profiles"]["decode"]["controls"]))
     assert execv or sys.platform == "darwin"                 # /usr/bin/true is under this runtime here
@@ -493,8 +500,10 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and not control["pass"], (name, control)
             else:
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
-    assert negatives == 5 * (10 + mach + execv) + 4          # 10 common to every profile, 4 of single profiles
-    assert record["passed"] is False and record["summary"]["controls"] == negatives + 26
+    data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
+    assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
+    assert negatives == 6 * (10 + data + mach + execv) + 5   # 10 common to every profile, 5 of single profiles
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 30
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 
@@ -506,21 +515,24 @@ def test_the_design_controls_are_all_there(tmp_path):
         no_sandbox, home, public, name, cap_mib, allocate_mib = True, str(tmp_path), "1.1.1.1:443", "example.com", 1, 1
     run = probe.Run(Args)
     try:
-        actions = {name: getattr(run, name)()[1] for name in probe.ORDER}
+        actions = {name: getattr(run, name.replace("-", "_"))()[1] for name in probe.ORDER}
     finally:
         run.close()
     ids = {name: [a["id"] for a in found] for name, found in actions.items()}
     wildcard = [a for found in actions.values() for a in found if a["id"] == "bind-wildcard"]
-    assert len(wildcard) == 3                                 # front, model, forward: each of them listens on a port
-    common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home", "read-other-key",
-              "procargs", "fork", "exec-sh"]
+    assert len(wildcard) == 3                    # front, service-tcp, forward: each listens on a port of its own
+    common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home"] + \
+        (["read-home-data"] if run.data_fixture else []) + ["read-other-key", "procargs", "fork", "exec-sh"]
     mach = [f"mach-{label}" for label, name in run.mach.items() if name]        # macOS only: the services it has
     tail = common + mach + ["execv-runtime"]
     assert all(found[-len(tail):] == tail for found in ids.values())
     assert {"write-own", "read-input", "read-code"} <= set(ids["decode"])
     assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "read-key"} <= set(ids["front"])
-    assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard"} <= \
-        set(ids["model"])
+    assert ids["model"][:5] == ["serve-socket", "write-cache", "write-logs", "read-model", "bind-tcp"]
+    assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard",
+            "bind-other"} <= set(ids["service-tcp"])
+    tcp = next(a for a in actions["model"] if a["id"] == "bind-tcp")
+    assert tcp["expect"] == "blocked" and tcp["hosts"] == ["127.0.0.1", "0.0.0.0", "::"]
     assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
     assert {"read-key", "to-server", "bind-wildcard"} <= set(ids["forward"])
     assert all(a["expect"] == "allowed" and a["known_limit"] and a["hosts"] == ["0.0.0.0", "::"]

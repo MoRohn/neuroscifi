@@ -67,10 +67,13 @@
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
 ;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's
-;; arguments (kern.procargs2) and information.
+;; arguments (kern.procargs2) and information; and the Data volume by its /System path.
 (deny mach-lookup
       (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
       (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
       (global-name "com.apple.system.notification_center"))
 (deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
 (deny process-info* (target others))
+;; the Data volume seen from inside /System (/System/Volumes/Data/Users/...): the same files as /Users, /private,
+;; /Library, but under the /System read rule above
+(deny file-read* (subpath "/System/Volumes/Data"))
