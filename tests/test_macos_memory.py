@@ -558,3 +558,54 @@ def test_on_linux_an_exception_in_the_checks_own_code_still_sends():
         raise TypeError("a table in the wrong shape")
     with machine.use(select.build("linux")):
         assert monitor.stranger(("127.0.0.1",), 9, table=broken) is None
+
+
+# ---- review of 9fd12e60: the launcher (L1, L3) -----------------------------------------------------------------------
+
+def test_the_unconfined_metal_check_runs_in_a_fresh_folder_never_the_servers_cache(tmp_path):
+    c = config(tmp_path)
+    envs = []
+
+    def run(argv, **kw):
+        envs.append(dict(kw["env"]))
+        assert Path(kw["env"]["HOME"]).is_dir()
+        return subprocess.CompletedProcess(argv, 0, json.dumps({"available": False}) + "\n", "")
+    launch.metal(c, run=run)
+    outside, inside = envs
+    for key in ("HOME", "TMPDIR", "XDG_CACHE_HOME", "HF_HOME"):
+        assert not outside[key].startswith(c["cache"]), key
+        assert outside[key].startswith(outside["HOME"])
+    assert not Path(outside["HOME"]).exists()                     # removed afterwards
+    assert inside["HOME"] == c["cache"]                           # the sandboxed one: the server's own
+
+
+def with_runtime(tmp_path, home):
+    c = config(tmp_path)
+    (Path(c["venv"]) / "pyvenv.cfg").write_text(f"home = {home}/bin\n")
+    return c
+
+
+def test_a_runtime_that_would_open_the_key_or_the_settings_or_the_cache_is_refused(tmp_path, monkeypatch):
+    for make in (lambda: with_runtime(tmp_path, tmp_path),
+                 lambda: config(tmp_path, key_file=str(Path(sys.executable).parent / "k"))):
+        with pytest.raises(SystemExit, match="holds the key file"):
+            launch.forward_argv(make())
+    c = config(tmp_path, cache=str(Path(sys.executable).parent.parent / "cache"))
+    with pytest.raises(SystemExit, match="holds the cache folder"):
+        launch.server_argv(c)
+    c = config(tmp_path, config_file=str(Path(sys.executable).parent.parent / "mac.json"))
+    with pytest.raises(SystemExit, match="holds the settings file"):
+        launch.memory_values(c)
+    with pytest.raises(SystemExit, match="would open the whole of it"):
+        launch.forward_argv(with_runtime(tmp_path, ""))            # home = /bin: the runtime is "/"
+    monkeypatch.setenv("HOME", str(tmp_path / "h"))
+    (tmp_path / "h").mkdir()
+    with pytest.raises(SystemExit, match="would open the whole of it"):
+        launch.forward_argv(with_runtime(tmp_path, tmp_path / "h"))
+    launch.forward_argv(config(tmp_path))                          # the interpreter's own folder: fine
+
+
+def test_reading_the_settings_names_the_settings_file(tmp_path):
+    path = tmp_path / "mac.json"
+    path.write_text(json.dumps(config(tmp_path)))
+    assert launch.read_config(path)["config_file"] == str(path)

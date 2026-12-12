@@ -33,9 +33,11 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -74,6 +76,7 @@ def read_config(path) -> dict:
                 "pid_files", "files", "max_len"):
         if key not in config:
             raise SystemExit(f"launch.py: {path} has no {key!r}")
+    config["config_file"] = str(path)
     return config
 
 
@@ -135,6 +138,25 @@ def runtime_of(python) -> str:
     return os.path.realpath(Path(os.path.realpath(python)).parent.parent)
 
 
+def runtime(config) -> str:
+    """runtime_of(the venv's python), refused (SystemExit) when it would open too much to the profiles, which read
+    the whole of RUNTIME: "/", the home folder, or a folder that holds the key file, the settings file or the cache
+    folder (forward.sb must never read the key; the server must not read its own settings)."""
+    found = runtime_of(config["python"])
+    if found == "/" or found == os.path.realpath(Path.home()):
+        raise SystemExit(f"launch.py: the Python installation the venv names is {found}, which would open the "
+                         "whole of it to the sandbox profiles; make the venv again from a Python of its own")
+    guarded = {"the key file": config["key_file"], "the cache folder": config["cache"]}
+    if config.get("config_file"):
+        guarded["the settings file"] = config["config_file"]
+    for what, path in guarded.items():
+        real = os.path.realpath(path)
+        if real == found or real.startswith(found.rstrip("/") + "/"):
+            raise SystemExit(f"launch.py: the Python installation the venv names ({found}) holds {what}, which the "
+                             "sandbox profiles would then read; make the venv again from a Python of its own")
+    return found
+
+
 def server_env(config) -> dict:
     """What the server is given: nothing of the launcher's own environment. Its home, caches and temporary files
     are its cache folder (the only folder it may write); offline; a GPU operation PyTorch would quietly move to the
@@ -154,7 +176,7 @@ def gpu(config) -> bool:
 
 def memory_values(config, *, metal=None) -> dict:
     socks = sockets(config)
-    return {"RUNTIME": runtime_of(config["python"]), "VENV": config["venv"], "CODE": str(CODE),
+    return {"RUNTIME": runtime(config), "VENV": config["venv"], "CODE": str(CODE),
             "MODEL_EMBED": config["embed_model"], "MODEL_RERANK": config["rerank_model"],
             "KEY_FILE": config["key_file"], "CACHE": config["cache"], "EMBED_SOCKET": socks["embed"],
             "RERANK_SOCKET": socks["rerank"], "METAL": "1" if (gpu(config) if metal is None else metal) else "0"}
@@ -181,7 +203,7 @@ def forward_argv(config) -> list:
     argv = [python, "-I", "-S", str(CODE / "forward.py"), "--listen", f"{config['embed_port']}={socks['embed']}"]
     if "--embed-only" not in config["server_args"]:
         argv += ["--listen", f"{config['rerank_port']}={socks['rerank']}"]
-    values = {"RUNTIME": runtime_of(config["python"]), "CODE": str(CODE), "EMBED_PORT": config["embed_port"],
+    values = {"RUNTIME": runtime(config), "CODE": str(CODE), "EMBED_PORT": config["embed_port"],
               "RERANK_PORT": config["rerank_port"], "EMBED_SOCKET": socks["embed"], "RERANK_SOCKET": socks["rerank"]}
     return contain_module().contain(argv, "forward", values)
 
@@ -208,27 +230,40 @@ def metal(config, *, run=subprocess.run, timeout=180) -> dict:
     """{"outside", "inside", "verdict"}: one bfloat16 tensor operation on Apple's GPU in the memory venv, first
     unconfined, then under memory.sb with the server's own parameters and environment. verdict: "works" (both),
     "refused under the profile" (outside only), "cannot check" (no usable GPU outside either: a virtual Mac, an
-    older macOS, a PyTorch without mps)."""
+    older macOS, a PyTorch without mps). The unconfined run gets a fresh temporary folder of its own as its home,
+    temporary and cache folders, removed afterwards: never the cache folder, which the sandboxed server may write."""
     env = server_env(config)
     os.makedirs(env["TMPDIR"], exist_ok=True)
     plain = [config["python"], "-I", "-B", "-c", METAL_CHECK]
     contained = contain_module().contain(plain, "memory", memory_values(config, metal=True))
+    scratch = tempfile.mkdtemp(prefix="nsf-metal-")
+    alone = {**env, "HOME": scratch, "TMPDIR": scratch, "XDG_CACHE_HOME": scratch,
+             "HF_HOME": os.path.join(scratch, "hf")}
     out = {}
-    for name, argv in (("outside", plain), ("inside", contained)):
-        try:
-            done = run(argv, capture_output=True, text=True, timeout=timeout, env=env, cwd="/")
-            last = (done.stdout or "").strip().splitlines()[-1:] or ["{}"]
-            found = json.loads(last[0])
-            if done.returncode != 0 and "error" not in found:
-                found["error"] = f"exit status {done.returncode}: " + (done.stderr or "").strip()[-300:]
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            found = {"error": f"{type(error).__name__}: {str(error)[:300]}"}
-        out[name] = found
+    try:
+        for name, argv, given in (("outside", plain, alone), ("inside", contained, env)):
+            out[name] = _metal_once(argv, given, run, timeout)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
     if out["outside"].get("ok"):
         out["verdict"] = "works" if out["inside"].get("ok") else "refused under the profile"
     else:
         out["verdict"] = "cannot check"
     return out
+
+
+def _metal_once(argv, env, run, timeout) -> dict:
+    try:
+        done = run(argv, capture_output=True, text=True, timeout=timeout, env=env, cwd="/")
+        last = (done.stdout or "").strip().splitlines()[-1:] or ["{}"]
+        found = json.loads(last[0])
+        if not isinstance(found, dict):
+            return {"error": "the check printed no JSON object"}
+        if done.returncode != 0 and "error" not in found:
+            found["error"] = f"exit status {done.returncode}: " + (done.stderr or "").strip()[-300:]
+        return found
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        return {"error": f"{type(error).__name__}: {str(error)[:300]}"}
 
 
 # ---- running one contained process ---------------------------------------------------------------------------------
