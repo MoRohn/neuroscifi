@@ -147,7 +147,9 @@ def test_the_forwarder_runs_on_the_base_interpreter_under_forward_sb_and_never_s
     p = params(argv)
     assert "KEY_FILE" not in p and "VENV" not in p and p["EMBED_PORT"] == "18441"
     inner = argv[argv.index(os.path.realpath(c["python"])):]
-    assert inner[:4] == [os.path.realpath(c["python"]), "-I", "-S", str(ROOT / "deploy" / "memory" / "forward.py")]
+    # -B: the profile refuses bytecode written into the interpreter's own folder, so none is attempted
+    assert inner[:5] == [os.path.realpath(c["python"]), "-I", "-S", "-B",
+                         str(ROOT / "deploy" / "memory" / "forward.py")]
     assert [inner[k + 1] for k, a in enumerate(inner) if a == "--listen"] == [
         f"18441={c['sockets']}/embed.sock", f"18442={c['sockets']}/rerank.sock"]
     alone = launch.forward_argv(config(tmp_path, server_args=["--device", "mps", "--embed-only"]))

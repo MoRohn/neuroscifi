@@ -197,10 +197,11 @@ def server_argv(config, digests=None) -> list:
 
 def forward_argv(config) -> list:
     """forward.py under forward.sb: the interpreter's own installation (not the venv: -I -S imports nothing of it),
-    the embedding port, and the reranker's unless the step serves the embedding model alone."""
+    the embedding port, and the reranker's unless the step serves the embedding model alone. -B: uv's interpreter has
+    no compiled standard library, and the profile refuses writing one into it (the runner's sandbox log, 2026-12-12)."""
     socks = sockets(config)
     python = os.path.realpath(config["python"])
-    argv = [python, "-I", "-S", str(CODE / "forward.py"), "--listen", f"{config['embed_port']}={socks['embed']}"]
+    argv = [python, "-I", "-S", "-B", str(CODE / "forward.py"), "--listen", f"{config['embed_port']}={socks['embed']}"]
     if "--embed-only" not in config["server_args"]:
         argv += ["--listen", f"{config['rerank_port']}={socks['rerank']}"]
     values = {"RUNTIME": runtime(config), "CODE": str(CODE), "EMBED_PORT": config["embed_port"],
