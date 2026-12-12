@@ -1546,9 +1546,9 @@ def test_a_path_with_a_line_break_is_never_split_into_paths_to_remove(machine):
     for args, extra in ((("--dir", f"{machine.home}/my\n./app"), {}),
                         ((), {"XDG_DATA_HOME": f"{machine.home}/my\n{machine.home}/.local/share"})):
         code, text = machine.run("--uninstall", "--yes", "--everything", *args, FAKE_NSF_OLD=1, **extra)
-        assert code == 2, text
+        assert code == (2 if args else 0), text          # an XDG value that is no plain path is ignored (XDG rule)
         assert (machine.home / "my" / "notes.txt").exists() and (machine.base / "app").is_dir(), text
-    assert machine.app.is_dir()
+    assert not machine.app.exists()                    # the second run removed the usual place, and only that
 
 
 def test_the_installers_removal_takes_only_the_python_the_app_runs_and_keeps_uvs_folders(machine):
@@ -1563,7 +1563,8 @@ def test_the_installers_removal_takes_only_the_python_the_app_runs_and_keeps_uvs
     assert code == 0, text
     assert sorted(p.name for p in pythons.iterdir()) == ["cpython-3.11.9-linux-x"]
     assert (machine.home / ".cache" / "uv" / "CACHEDIR.TAG").exists()
-    assert "the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12-linux-x" in text
+    assert "the Python 3.12 uv downloaded for NeuroSciFi (other uv environments of yours made with Python 3.12 may " \
+        "use it too): ~/.local/share/uv/python/cpython-3.12-linux-x" in text
     assert "uv's download cache: ~/.cache/uv (shared with other projects of yours; to empty it: uv cache clean" in text
 
 
@@ -1617,3 +1618,73 @@ def test_the_installers_removal_kills_only_a_process_still_running_the_apps_envi
             if p.poll() is None:
                 p.kill()
             p.wait()
+
+
+# ---- the re-review of 8370d221: paths are compared as the file system has them ---------------------------------------
+
+@pytest.mark.parametrize("spelling", [".local/share/neuroscifi/.", ".local/share//neuroscifi", ".local/share/neuroscifi/",
+                                      "x/../.local/share/neuroscifi", "LINK", "XDG/"])
+def test_the_installer_refuses_every_spelling_of_a_dir_that_holds_the_memory(machine, spelling):
+    (machine.home / ".local" / "share" / "neuroscifi").mkdir(parents=True)
+    (machine.home / "x").mkdir()
+    (machine.home / "link").symlink_to(machine.home / ".local" / "share" / "neuroscifi")
+    extra = {}
+    if spelling == "LINK":
+        folder = str(machine.home / "link")
+    elif spelling == "XDG/":
+        extra = {"XDG_DATA_HOME": f"{machine.home}/.local/share/"}
+        folder = str(machine.home / ".local" / "share" / "neuroscifi")
+    else:
+        folder = f"{machine.home}/{spelling}"
+    code, text = machine.install("--core", "--dir", folder, **extra)
+    assert code == 2 and "choose a folder of its own" in text, text
+
+
+def _settings_folder_app(m, recorded):
+    """The reviewer's case: an installer-made app whose folder is the settings folder, recorded as `recorded`."""
+    installed(m)
+    config = m.home / ".config" / "neuroscifi"
+    _write(config / "pocket" / "server.key", "key", 0o600)
+    for name in ("pyproject.toml", "src", ".git", ".venv"):
+        shutil.move(str(m.app / name), str(config / name))
+    shutil.rmtree(m.app)
+    state = m.state / "install.json"
+    state.write_text(state.read_text().replace(f'"dir": "{m.app}"', f'"dir": "{recorded}"'))
+    return config
+
+
+@pytest.mark.parametrize("spelling", ["{h}/.config//neuroscifi", "{h}/.config/neuroscifi/.", "{h}/.config/neuroscifi/",
+                                      "{h}/link"])
+def test_an_app_recorded_with_another_spelling_of_the_settings_folder_keeps_the_keys(machine, spelling):
+    (machine.home / "link").symlink_to(machine.home / ".config" / "neuroscifi")
+    config = _settings_folder_app(machine, spelling.format(h=machine.home))
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (config / "pocket" / "server.key").read_text() == "key" and (config / "setup.json").exists()
+    assert "it holds what stays" in text and not (config / ".venv").exists()
+
+
+@pytest.mark.parametrize("record", ["writable by others", "another form"])
+def test_the_installers_removal_keeps_the_app_whole_when_the_setup_record_cannot_be_read(machine, record):
+    app = machine.home / "apps" / "nsf"
+    installed(machine, "--dir", str(app))
+    _write(app / "memory", "an individual", 0o600)                 # no database name
+    path = machine.home / ".config" / "neuroscifi" / "setup.json"
+    if record == "writable by others":
+        _record_db(machine, app / "memory")
+        path.chmod(0o666)
+    else:
+        path.write_text(f'{{"db": "{app / "memory"}", "version": 2}}\n')     # on one line: not read plainly
+    code, text = machine.run("--uninstall", "--yes", "--everything", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (app / "memory").read_text() == "an individual" and not (app / ".venv").exists()
+    assert "the individual setup's record names (~/.config/neuroscifi/setup.json)" in text
+
+
+def test_an_app_folder_with_glob_characters_still_leaves_its_environment_out_of_the_search(machine):
+    app = machine.home / "apps" / "n[sf]*"
+    installed(machine, "--dir", str(app))
+    _write(app / ".venv" / "lib" / "cache.sqlite", "a library's own", 0o644)    # inside .venv: not someone's memory
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert not app.exists() and "it holds what stays" not in text

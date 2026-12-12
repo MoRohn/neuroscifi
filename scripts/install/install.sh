@@ -115,8 +115,38 @@ short() {
     case $1 in
         "$HOME") printf '~' ;;
         "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;;
-        *) printf '%s' "$1" ;;
+        *) if [ -n "${HOME_REAL:-}" ] && [ "$HOME_REAL" != / ] && [ "$HOME_REAL" != "$HOME" ]; then
+               case $1 in
+                   "$HOME_REAL") printf '~' ;;
+                   "$HOME_REAL"/*) printf '~%s' "${1#"$HOME_REAL"}" ;;
+                   *) printf '%s' "$1" ;;
+               esac
+           else printf '%s' "$1"; fi ;;
     esac
+}
+
+# norm PATH: PATH as the file system has it, so that no spelling of a folder passes for another when paths are
+# compared or recorded: its deepest folder that exists with links followed (cd -P, pwd -P), then the rest with //
+# and /. collapsed and no trailing /. Fails for a relative path, a line break, or .. after a folder that is not there.
+norm() {
+    case $1 in /*) ;; *) return 1 ;; esac
+    case $1 in *"$NL"*) return 1 ;; esac
+    NM_P=$(printf '%s\n' "$1" | sed -e 's#//*#/#g' -e ':a' -e 's#/\./#/#' -e 'ta' -e 's#/\.$##' -e 's#\(.\)/$#\1#')
+    [ -n "$NM_P" ] || NM_P=/
+    NM_UP=$NM_P NM_REST=''
+    while [ ! -d "$NM_UP" ]; do
+        NM_REST=/${NM_UP##*/}$NM_REST
+        NM_UP=${NM_UP%/*}
+        [ -n "$NM_UP" ] || NM_UP=/
+    done
+    case $NM_REST/ in */../*) return 1 ;; esac
+    NM_REAL=$(cd -P -- "$NM_UP" 2>/dev/null && pwd -P) || return 1
+    [ "$NM_REAL" = / ] && [ -n "$NM_REST" ] && NM_REAL=''
+    printf '%s' "$NM_REAL$NM_REST"
+}
+
+xdg_dir() {    # xdg_dir VALUE DEFAULT: VALUE when it is an absolute path (the XDG rule), else DEFAULT; normalised
+    norm "$1" || norm "$2"
 }
 
 # a command as a person would type it (arguments with spaces or quotes in single quotes)
@@ -1421,7 +1451,7 @@ rm_what() {
         "$BIN_DIR/nsf") printf 'the nsf command' ;;
         "$BIN_DIR/uv") printf 'uv, which the installer put here' ;;
         "$BIN_DIR/uvx") printf 'uvx, which came with uv' ;;
-        "$DATA_HOME/uv/python/"*) printf 'the Python 3.12 uv downloaded for NeuroSciFi' ;;
+        "$DATA_HOME/uv/python/"*) printf 'the Python 3.12 uv downloaded for NeuroSciFi (other uv environments of yours made with Python 3.12 may use it too)' ;;
         "$DATA_HOME/uv") printf "uv's other Pythons and tools" ;;
         "$CACHE_HOME/uv") printf "uv's download cache" ;;
         "$CONFIG_HOME/uv/uv-receipt.json") printf "uv's install receipt" ;;
@@ -1444,8 +1474,9 @@ rm_safe() {
     case $1 in /*) ;; *) return 1 ;; esac
     case $1 in *"$NL"*) return 1 ;; esac
     case $1/ in */../*|*/./*) return 1 ;; esac
-    [ "$1" = / ] || [ "$1" = "$HOME" ] && return 1
+    { [ "$1" = / ] || [ "$1" = "$HOME" ] || [ "$1" = "$HOME_REAL" ]; } && return 1
     case $HOME/ in "$1"/*) return 1 ;; esac
+    case $HOME_REAL/ in "$1"/*) return 1 ;; esac
     for RS_ROOT in "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR" "$CACHE_HOME/neuroscifi" \
             "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv/python" \
             "$CONFIG_HOME/uv/uv-receipt.json"; do
@@ -1542,7 +1573,8 @@ rm_plan() {
         [ -z "$RP_HOLD" ] && [ -n "$RM_DB_ODD" ] && RP_HOLD="the individual setup's record names ($(short "$RECORD"))"
         # an individual no record names any more (a later setup chose another place) is still someone's memory;
         # NeuroSciFi's sources hold no SQLite file (_databases in uninstall_cli.py)
-        [ -z "$RP_HOLD" ] && RP_HOLD=$(find "$APP" \( -path "$APP/.venv" -o -path "$APP/.git" \) -prune -o ! -type d \
+        RP_PAT=$(printf '%s' "$APP" | sed 's/[][*?\\]/\\&/g')       # find -path takes a pattern
+        [ -z "$RP_HOLD" ] && RP_HOLD=$(find "$APP" \( -path "$RP_PAT/.venv" -o -path "$RP_PAT/.git" \) -prune -o ! -type d \
             \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.sqlite-wal' -o -name '*.sqlite-shm' -o -name '*.db' \) \
             -print 2>/dev/null | while IFS= read -r RP_FOUND; do
                 if [ "$1" = everything ]; then
@@ -1590,17 +1622,22 @@ remove_here() {
         fi
     done
     RM_LINK=''
-    [ -L "$BIN_DIR/nsf" ] && [ "$(readlink "$BIN_DIR/nsf")" = "$APP/.venv/bin/nsf" ] && RM_LINK=$BIN_DIR/nsf
+    [ -L "$BIN_DIR/nsf" ] && [ "$(norm "$(readlink "$BIN_DIR/nsf")")" = "$(norm "$APP/.venv/bin/nsf")" ] \
+        && RM_LINK=$BIN_DIR/nsf
     # the individual setup's record names; one it cannot read plainly keeps the app folder whole
     RM_DB='' RM_DB_ODD=''
-    if [ -f "$RECORD" ]; then
+    if [ -e "$RECORD" ] || [ -L "$RECORD" ]; then
         RM_DB=$(sed -n 's/^ *"db": *"\(.*\)",\{0,1\} *$/\1/p' "$RECORD" 2>/dev/null | head -n 1)
         case $RM_DB in
             '') grep -q '"db"' "$RECORD" 2>/dev/null && RM_DB_ODD=1 ;;
             *\\*|*'"'*) RM_DB='' RM_DB_ODD=1 ;;
-            /*) ;;
+            /*) RM_DB=$(norm "$RM_DB") || { RM_DB='' RM_DB_ODD=1; } ;;
             *) RM_DB='' RM_DB_ODD=1 ;;
         esac
+        # nsf reads only a record of this account that others cannot write (setup_record.read_setup_record)
+        if ! mine "$RECORD" || [ ! -f "$RECORD" ]; then RM_DB='' RM_DB_ODD=1; fi
+        # shellcheck disable=SC2012  # the mode is the first field whatever the name holds (as mine does)
+        case $(ls -ldn "$RECORD" 2>/dev/null | awk '{ print $1 }') in ?????w*|????????w*) RM_DB='' RM_DB_ODD=1 ;; esac
     fi
     # uv's Python that the app's environment runs (pyvenv.cfg's home), and the folder uv's minor-version link leads to
     RM_UV_PY1='' RM_UV_PY2=''
@@ -1803,7 +1840,7 @@ rm_json() {    # rm_json LEVEL LOG: with --json, the one object nsf uninstall --
 
 rm_cmd() {    # rm_cmd PID: the command line of this account's process PID (one line; nothing when it is gone or not ours)
     if [ -r /proc/self/cmdline ]; then
-        mine "/proc/$1" && tr '\000' ' ' <"/proc/$1/cmdline" 2>/dev/null
+        mine "/proc/$1" && tr '\000' ' ' 2>/dev/null <"/proc/$1/cmdline"
     elif have ps; then
         ps -ww -o uid=,command= -p "$1" 2>/dev/null | awk -v u="$(id -u)" '$1 == u { sub(/^ *[0-9]+ +/, ""); print; exit }'
     fi
@@ -1815,7 +1852,7 @@ rm_pids() {    # this account's processes run by the app environment's Python (n
         for RP in /proc/[0-9]*; do
             RP_PID=${RP#/proc/}
             [ "$RP_PID" = "$$" ] && continue
-            RP_CMD=$(tr '\000' ' ' <"$RP/cmdline" 2>/dev/null) || continue
+            RP_CMD=$(tr '\000' ' ' 2>/dev/null <"$RP/cmdline") || continue
             case $RP_CMD in "$APP/.venv/bin/"*) mine "$RP" && printf ' %s' "$RP_PID" ;; esac
         done
     elif have ps; then
@@ -1943,13 +1980,17 @@ main() {
         exit 2
     fi
     SYSROOT=${NSF_INSTALL_SYSROOT:-}     # tests only: where /proc/meminfo, /etc/dgx-release and the CDI folders are read
-    DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
-    CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
-    STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/neuroscifi
+    # every folder as the file system has it (norm): what is kept is decided by comparing them
+    if ! HOME_REAL=$(norm "$HOME") || ! DATA_HOME=$(xdg_dir "${XDG_DATA_HOME:-}" "$HOME/.local/share") \
+            || ! CONFIG_HOME=$(xdg_dir "${XDG_CONFIG_HOME:-}" "$HOME/.config") \
+            || ! STATE_DIR=$(xdg_dir "${XDG_STATE_HOME:-}" "$HOME/.local/state") \
+            || ! CACHE_HOME=$(xdg_dir "${XDG_CACHE_HOME:-}" "$HOME/.cache") || ! BIN_DIR=$(norm "$HOME/.local/bin"); then
+        printf 'install.sh: HOME (%s) must be a plain absolute path, with no line break\n' "$HOME" >&2
+        exit 2
+    fi
+    STATE_DIR=$STATE_DIR/neuroscifi
     STATE_FILE=$STATE_DIR/install.json
     LOG=$STATE_DIR/install.log
-    CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
-    BIN_DIR=$HOME/.local/bin
     RECORD=$CONFIG_HOME/neuroscifi/setup.json
     DEFAULT_DB=$DATA_HOME/neuroscifi/individual.sqlite
     STARTED_AT=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
@@ -1977,6 +2018,10 @@ main() {
         printf 'install.sh: the app folder may not have a line break in its name\n' >&2
         exit 2 ;;
     esac
+    if ! APP=$(norm "$APP"); then
+        printf 'install.sh: the app folder %s has .. after a folder that is not there; name it plainly\n' "${DIR_ARG:-$APP}" >&2
+        exit 2
+    fi
     # the app folder never holds the individual's folder, the settings or the installer's record: a removal of the
     # app would take them with it (--uninstall still removes an install made so before, keeping them)
     if [ -n "$DIR_ARG" ] && [ "$UNINSTALL" != 1 ]; then
@@ -1992,6 +2037,8 @@ main() {
     # an earlier run for this same app folder (the state names it); uv stays the installer's once it put it there
     ST_DIR=$(sed -n 's/.*"choices": {"profile": "[^"]*", "without": \[[^]]*\], "dir": "\([^"]*\)".*/\1/p' \
         "$STATE_FILE" 2>/dev/null | head -n 1)
+    ST_RAW=$ST_DIR                    # normalised as APP is, so that they compare; one that cannot be is not a folder
+    case $ST_DIR in ''|*\\*) ;; /*) ST_DIR=$(norm "$ST_DIR") || ST_DIR="?$ST_RAW" ;; esac
     if grep -q '"uv_by_installer": true' "$STATE_FILE" 2>/dev/null \
             || grep -q '"done": \[[^]]*"uv"' "$STATE_FILE" 2>/dev/null; then UV_OURS=1; fi
     if [ "$UNINSTALL" = 1 ]; then
@@ -2004,7 +2051,7 @@ main() {
             esac
             case $APP in
                 /*) ;;
-                *) printf 'install.sh: the installer'"'"'s record names the app folder as %s, not a plain absolute path; nothing was changed (name the folder with --dir)\n' "$ST_DIR" >&2
+                *) printf 'install.sh: the installer'"'"'s record names the app folder as %s, not a plain absolute path; nothing was changed (name the folder with --dir)\n' "$ST_RAW" >&2
                    exit 2 ;;
             esac
         fi
