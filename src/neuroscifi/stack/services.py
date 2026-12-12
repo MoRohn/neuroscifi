@@ -492,19 +492,14 @@ def _existing(path) -> Path:
     return path
 
 
-def _provider(name, host):
+def provider(name):
     """Whether this computer has a provider for `name` (machine.providers.Availability; machine/, MS-18a), re-read at
     every call: on Linux, today's containers, always; on a Mac, deploy/macos/providers.json's first candidate (a Metal
-    one says "not built yet"). The memory total is read only by an adapter that weighs it (a Mac's, decision D6)."""
+    one says "not built yet"; a memory minimum is weighed against the Mac's own memory). The one rule setup and
+    `nsf services` use for whether a provider serves here."""
     from ..machine import providers
-
-    def total():
-        try:
-            return (host.read_memory() or {}).get("total_bytes")
-        except Exception:             # a measurement must never stop the report
-            return None
     try:
-        return machine.current().providers.availability(name, label=STACK[name].label, memory_total=total)
+        return machine.current().providers.availability(name, label=STACK[name].label)
     except machine.NotOnThisMachine as refused:
         return providers.Availability(providers.NONE, str(refused))
 
@@ -517,7 +512,7 @@ def preflight(name, host=None, *, db=None, running=None, reserved=0, run=None) -
     will take. `run`: a dict shared by the looks of one run ({} to begin): the disk and the images earlier services
     of the run would take are counted once, with this one's added when it fits."""
     host = host or Host()
-    found = _provider(name, host)
+    found = provider(name)
     if not found.ok:
         return _verdict(name, host, found.code, found.detail, [{"check": "provider", "ok": False,
                                                                 "detail": found.detail}])
@@ -581,7 +576,7 @@ def on_demand_preflight(name, host=None, *, db=None) -> dict:
     low_memory."""
     host = host or Host()
     label = STACK[name].label
-    found = _provider(name, host)
+    found = provider(name)
     if not found.ok:
         return _verdict(name, host, found.code, found.detail, [{"check": "provider", "ok": False,
                                                                 "detail": found.detail}])
@@ -644,7 +639,7 @@ def status(name, host=None, *, db=None) -> dict:
     stack = STACK[name]
     out = {"service": name, "label": stack.label, "gives": stack.gives, "containers": {},
            "memory_bytes": _need_memory(name, host, db, set())}
-    found = _provider(name, host)
+    found = provider(name)
     if not found.ok:
         verdict = _verdict(name, host, found.code, found.detail, [])
         return _with_state(out, "cannot_run", found.detail, verdict["fix"], reason=found.code)

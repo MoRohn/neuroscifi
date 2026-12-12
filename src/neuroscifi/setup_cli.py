@@ -467,17 +467,15 @@ def _model(report, a, db):
 
 
 def _chosen_providers(names) -> dict:
-    """{service: provider id} for the services that run on a provider other than today's containers (machine/,
-    MS-18a): the first candidate, built; empty on Linux, and on a Mac until a Metal provider is built."""
-    from . import machine
+    """{service: provider id} for the services served here by a provider other than today's containers (machine/,
+    MS-18a), by the one rule `nsf services` uses (stack.provider: available here); empty on Linux, and on a Mac until
+    a Metal provider is built."""
+    from . import stack
     out = {}
     for name in names:
-        try:
-            found = machine.current().providers.for_service(name)
-        except (machine.NotOnThisMachine, OSError, ValueError):
-            continue
-        if found and found[0].built and not found[0].containers:
-            out[name] = found[0].id
+        found = stack.provider(name)
+        if found.ok and not found.provider.containers:
+            out[name] = found.provider.id
     return out
 
 
@@ -1738,18 +1736,15 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
 
 
 def _provider_lines(name) -> list[str]:
-    """The plan screen's lines of the provider that would serve `name` (machine/, MS-18b): what runs and its
-    licence, what it needs first, what it cannot promise, and that setup does not move to another runtime on its own
-    (owner decision D23). None for today's containers without such data (Linux), nor for a provider not built (the
-    service's own line already says so)."""
-    from . import machine
-    try:
-        found = machine.current().providers.for_service(name)
-    except (machine.NotOnThisMachine, OSError, ValueError):
+    """The plan screen's lines of the provider that serves `name` here (machine/, MS-18b), by the one rule
+    `nsf services` uses (stack.provider: available here): what runs and its licence, what it needs first, what it
+    cannot promise, and that setup does not move to another runtime on its own (owner decision D23). None for today's
+    containers without such data (Linux), nor where no provider is available (the service's own line says why)."""
+    from . import stack
+    found = stack.provider(name)
+    if not found.ok:
         return []
-    if not found or not found[0].built:
-        return []
-    first, lines = found[0], []
+    first, lines = found.provider, []
     if not first.containers:
         lines.append(f"      Runs on: {first.runtime} (licence: {first.licence}).")
     for need in first.prerequisites:
@@ -1757,7 +1752,7 @@ def _provider_lines(name) -> list[str]:
                      + (", which asks for an administrator's password" if need.admin else "")
                      + f". Licence: {need.licence}.")
     lines += [f"      Limitation: {text}." for text in first.limitations]
-    if len(found) > 1 and lines:
+    if found.others and lines:
         lines.append("      If it does not work here, setup says why and leaves it out; it never moves to another "
                      "way of running it on its own.")
     return lines

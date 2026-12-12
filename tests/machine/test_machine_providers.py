@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from neuroscifi import machine, setup_cli
-from neuroscifi.machine import providers, select
+from neuroscifi.machine import Unreadable, providers, select
 from neuroscifi.machine.darwin.providers import FromData
 from neuroscifi.stack import cli as stack_cli
 from neuroscifi.stack import services
@@ -19,8 +19,18 @@ from test_stack_services import GIB, make_host
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "deploy" / "macos" / "providers.json"
-DARWIN = select.build("darwin")
+GIB_ = 1024 ** 3
 LINUX = select.build("linux")
+
+
+def mac(memory=lambda: 128 * GIB_, path=None):
+    """The macOS adapter set with the Mac's memory given (the real one reads sysctl hw.memsize)."""
+    real = select.build("darwin")
+    return machine.Machine(kernel="darwin", adapters="darwin", facts=real.facts, isolation=real.isolation,
+                           supervision=real.supervision, providers=FromData(path, memory=memory), seams=real.seams)
+
+
+DARWIN = mac()
 
 
 def mac_data():
@@ -34,8 +44,7 @@ def test_linux_serves_every_service_from_todays_containers_with_nothing_to_add()
         found = LINUX.providers.for_service(name)
         assert len(found) == 1 and found[0].containers and found[0].built
         assert not found[0].prerequisites and not found[0].limitations
-        out = LINUX.providers.availability(name, label=services.STACK[name].label,
-                                           memory_total=lambda: pytest.fail("Linux weighs no memory here"))
+        out = LINUX.providers.availability(name, label=services.STACK[name].label)
         assert out.ok and out.code == "ok"
     assert LINUX.providers.priority_by_probe is False
 
@@ -77,7 +86,7 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
 
 def test_a_mac_never_says_available_for_what_is_not_built():
     for name in services.STACK:
-        out = DARWIN.providers.availability(name, label=services.STACK[name].label, memory_total=lambda: 192 * 10 ** 9)
+        out = mac(lambda: 192 * GIB_).providers.availability(name, label=services.STACK[name].label)
         if name == "search":                                   # built, and blocked by D1 until the control passes
             assert out.status == providers.BLOCKED and "(decision D1)" in out.detail
             assert "host.docker.internal" in out.detail
@@ -110,12 +119,43 @@ def test_the_owner_decisions_are_in_the_data():
     assert every["vision"] == ()
 
 
-@pytest.mark.parametrize("gb,said", [(64, True), (36, True), (96, False), (128, False)])
-def test_a_mac_below_96_gb_is_told_the_local_model_stays_off(gb, said):
-    out = DARWIN.providers.availability("model", label="the local model", memory_total=lambda: gb * 10 ** 9)
+@pytest.mark.parametrize("gib,said", [(64, True), (36, True), (95.5, True), (96, False), (128, False)])
+def test_a_mac_below_96_gib_is_told_the_local_model_stays_off(gib, said):
+    out = mac(lambda: int(gib * GIB_)).providers.availability("model", label="the local model")
     assert out.status == providers.NOT_BUILT
-    assert ("needs at least 96 GB (decision D6)" in out.detail) is said
+    assert ("needs at least 96 GiB (decision D6)" in out.detail) is said
     assert (providers.OFF in out.reasons) is said
+    if said and gib == 64:
+        assert "this Mac has 64 GiB of memory" in out.detail
+
+
+@pytest.mark.parametrize("found", [None, Unreadable("sysctl gave no answer")])
+def test_a_mac_whose_memory_cannot_be_read_is_refused_a_provider_with_a_minimum(found):
+    out = mac(lambda: found).providers.availability("model", label="the local model")
+    assert providers.OFF in out.reasons and not out.ok
+    assert "how much memory this Mac has cannot be read" in out.detail and "96 GiB (decision D6)" in out.detail
+
+
+def test_once_built_the_minimum_alone_decides(tmp_path):
+    data = mac_data()
+    data["services"]["model"][0]["built"] = True
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps(data))
+    assert mac(lambda: 128 * GIB_, path).providers.availability("model", label="the local model").ok
+    refused = mac(lambda: Unreadable("no answer"), path).providers.availability("model", label="the local model")
+    assert refused.status == providers.OFF and "cannot be read (no answer)" in refused.detail
+    asked = []
+    mac(lambda: asked.append(1), path).providers.availability("voice", label="voice")
+    assert asked == []                                            # memory is read only for a minimum
+
+
+def test_the_macs_memory_comes_from_sysctl():
+    from neuroscifi.machine.darwin import facts as dfacts
+    from types import SimpleNamespace as NS
+    assert dfacts.memory(lambda argv, timeout: NS(returncode=0, stdout="68719476736\n", stderr="")) == 64 * GIB_
+    for answer in (NS(returncode=0, stdout="0\n", stderr=""), NS(returncode=1, stdout="", stderr="unknown oid")):
+        assert isinstance(dfacts.memory(lambda argv, timeout, a=answer: a), Unreadable)
+    assert FromData().memory is dfacts.memory
 
 
 def test_the_mac_list_is_read_at_every_call(tmp_path):
@@ -153,8 +193,8 @@ def test_a_broken_list_is_refused_with_the_entry(change, words):
 
 def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path):
     fake = FakeDocker({}, set())
-    host = make_host(tmp_path, fake, memory=lambda: {"total_bytes": 64 * GIB, "available_bytes": 40 * GIB})
-    with machine.use(DARWIN):
+    host = make_host(tmp_path, fake, memory=lambda: pytest.fail("a Mac's memory is the adapter's (sysctl)"))
+    with machine.use(mac(lambda: 64 * GIB_)):
         check = services.preflight("model", host)
         now = services.status("voice", host)
         later = services.on_demand_preflight("vision", host)

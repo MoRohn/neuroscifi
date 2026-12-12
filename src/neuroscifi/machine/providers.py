@@ -6,9 +6,9 @@ it matters.
 Each adapter set gives an object with
   for_service(name) -> tuple[Provider, ...]   the candidates in the order setup tries them (never switched on its
                                               own: owner decision D23);
-  availability(name, *, label, memory_total)  Availability of the first candidate: "available", or why not
-                                              (memory_total: a call giving the memory in bytes, asked only when
-                                              a candidate has a minimum);
+  availability(name, *, label)                Availability of the first candidate: "available", or why not (a
+                                              memory minimum is weighed against the memory the adapter itself
+                                              reads; unknown memory refuses);
   gpu(info) -> {"ok", "detail", "how"}        whether the container runtime can hand a container the NVIDIA GPU;
   priority_by_probe                           whether the model's "send priority?" answer also needs the contract's
                                               L7 row to pass on the configured endpoint (a Mac), beyond what that
@@ -24,7 +24,7 @@ import json
 AVAILABLE, NOT_BUILT, OFF, BLOCKED, NONE = "available", "not built yet", "off", "blocked", "no provider"
 STATUSES = (AVAILABLE, NOT_BUILT, OFF, BLOCKED, NONE)
 CODES = {NOT_BUILT: "not_built", OFF: "off", BLOCKED: "blocked", NONE: "no_provider"}
-GB = 1000 ** 3
+GIB = 1024 ** 3                       # a Mac's memory is sold in GiB ("96 GB" is 96 GiB)
 SERVICES = ("search", "model", "memory", "voice", "vision")
 
 
@@ -61,6 +61,7 @@ class Availability:
     detail: str
     provider: Provider | None = None
     reasons: tuple = field(default=())
+    others: int = 0                  # candidates after the first (setup never moves to one on its own: D23)
 
     @property
     def ok(self) -> bool:
@@ -75,9 +76,11 @@ def _reason(entry: dict | None) -> str:
     return f"{entry['why']} (decision {entry['decision']})" if entry else ""
 
 
-def availability(providers, *, label, machine="this computer", memory_total_bytes=None) -> Availability:
+def availability(providers, *, label, machine="this computer", this="this computer",
+                 memory_total_bytes=None) -> Availability:
     """Whether the first candidate can serve here, in words. `label` names the service ("the local model"); every
-    reason that applies is said, the first one deciding the status."""
+    reason that applies is said, the first one deciding the status. A candidate with a memory minimum is refused when
+    `memory_total_bytes` is below it, and also when it is unknown (None, or an Unreadable): never served on a guess."""
     if not providers:
         return Availability(NONE, f"{label} has no provider for {machine} yet")
     first = providers[0]
@@ -86,9 +89,14 @@ def availability(providers, *, label, machine="this computer", memory_total_byte
         reasons.append((OFF, _reason(first.off)))
     if first.blocked:
         reasons.append((BLOCKED, _reason(first.blocked)))
-    if first.min_memory_gb and memory_total_bytes and memory_total_bytes < first.min_memory_gb * GB:
-        reasons.append((OFF, f"this computer has {round(memory_total_bytes / GB)} GB of memory and {label} needs at "
-                             f"least {first.min_memory_gb} GB (decision {first.memory_decision})"))
+    if first.min_memory_gb:
+        need = f"{label} needs at least {first.min_memory_gb} GiB (decision {first.memory_decision})"
+        if not isinstance(memory_total_bytes, int) or isinstance(memory_total_bytes, bool):
+            why = getattr(memory_total_bytes, "reason", None)
+            reasons.append((OFF, f"how much memory {this} has cannot be read" + (f" ({why})" if why else "")
+                                 + f", and {need}"))
+        elif memory_total_bytes < first.min_memory_gb * GIB:
+            reasons.append((OFF, f"{this} has {memory_total_bytes / GIB:.0f} GiB of memory and {need}"))
     if not first.built:
         packages = [p.strip() for p in first.package.split(",")]
         detail = (f"{label} is not built for {machine} yet: " + (f"package {packages[0]} builds it" if len(packages) == 1
@@ -102,7 +110,7 @@ def availability(providers, *, label, machine="this computer", memory_total_byte
         return Availability(reasons[0][0], f"{label} is {word} on {machine} " + "; ".join(
             why if why.startswith("until ") else f"as {why}" for _, why in reasons),
                             first, tuple(status for status, _ in reasons))
-    return Availability(AVAILABLE, f"{label} can be served by {first.runtime}", first)
+    return Availability(AVAILABLE, f"{label} can be served by {first.runtime}", first, others=len(providers) - 1)
 
 
 def _strings(value, where) -> tuple:

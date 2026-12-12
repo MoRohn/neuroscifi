@@ -26,7 +26,7 @@ class Containers:
         return (common.Provider(service=name, id="containers", runtime=RUNTIME[name], licence="as each image says",
                                 built=True, containers=True),)
 
-    def availability(self, name, *, label, memory_total=None) -> common.Availability:
+    def availability(self, name, *, label) -> common.Availability:
         return common.availability(self.for_service(name), label=label, machine="your machine")
 
     def gpu(self, info) -> dict:
