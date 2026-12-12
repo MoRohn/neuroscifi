@@ -1,0 +1,128 @@
+name: macos memory (informational)
+# Memory by meaning on a Mac (package MS-20), end to end on GitHub's macOS runner: `nsf services fetch memory`
+# (the two 0.6B models from the catalog, sha256-checked, and the pinned Python packages into their own venv),
+# `nsf services start memory` (the launcher's settings, the two launchd agents, server.py under memory.sb and
+# forward.py under forward.sb, each under the memory watchdog), the contract rows of memory by meaning
+# (`nsf services probe memory`: M1-M5, X1, X2, X4, X5), and whether Apple's GPU works under the profile
+# (deploy/macos/memory/launch.py metal). It never touches ci.yml's result: ci.yml is the gate.
+#
+# The runner has 3 processors, 7 GB of memory and, by GitHub's documentation, no GPU for Metal: the server runs at
+# the processor's step (NSF_MEMORY_MAC_STEP=cpu in the owner's override file), and the Metal check is expected to
+# say "cannot check". When launchd will not load the agents (no login session), the next step starts the same
+# launcher commands by hand, so the contract rows still run against the same contained processes; which of the two
+# ran is in the step summary.
+#
+# Runs: a push to the branch mac-memory, and by hand (workflow_dispatch). No secrets; a read-only token that no
+# checkout keeps (persist-credentials: false); no expression spliced into a shell command.
+on:
+  push:
+    branches: [mac-memory]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-memory-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOMEBREW_NO_ANALYTICS: "1"
+jobs:
+  memory:
+    name: memory by meaning (macOS)
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - name: record the machine (the image changes weekly)
+        run: |
+          j() { printf '%s' "$1" | tr -d '"\\\n\r\t'; }
+          printf '{"ImageOS": "%s", "ImageVersion": "%s", "ProductVersion": "%s", "uname_m": "%s", "hw_memsize": "%s", "cpu_brand_string": "%s", "date": "%s"}\n' \
+            "$(j "${ImageOS:-}")" "$(j "${ImageVersion:-}")" "$(j "$(sw_vers -productVersion)")" "$(j "$(uname -m)")" \
+            "$(j "$(sysctl -n hw.memsize)")" "$(j "$(sysctl -n machdep.cpu.brand_string)")" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/machine.json"
+          cat "$RUNNER_TEMP/machine.json"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: mkdir -p evidence && cp "$RUNNER_TEMP/machine.json" evidence/machine.json
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - run: uv pip install -p .venv/bin/python -e .
+      - name: the processor's step (this runner has no GPU for Metal)
+        run: |
+          mkdir -p "$HOME/.config/neuroscifi/memory" && chmod 700 "$HOME/.config/neuroscifi/memory"
+          echo "NSF_MEMORY_MAC_STEP=cpu" > "$HOME/.config/neuroscifi/memory/memory.env"
+      - name: nsf services fetch memory (the models and the Python packages)
+        timeout-minutes: 25
+        run: |
+          .venv/bin/nsf services fetch memory --yes --json | tee evidence/fetch.json
+          du -sk "$HOME/.local/share/neuroscifi/venvs/memory" | tee evidence/venv-size.txt
+      - name: nsf services start memory (launchd, the sandbox profiles, the contract rows)
+        id: start
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          set +e
+          .venv/bin/nsf services start memory --timeout 900 --json > evidence/start.json
+          code=$?
+          cat evidence/start.json
+          echo "nsf services start memory: exit $code (launchd)" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: when launchd did not load the agents, the launcher's own commands by hand
+        if: steps.start.outcome == 'failure'
+        timeout-minutes: 20
+        run: |
+          VPY="$HOME/.local/share/neuroscifi/venvs/memory/bin/python"
+          CFG="$HOME/.config/neuroscifi/memory/mac.json"
+          "$VPY" -I -S deploy/macos/memory/launch.py server --config "$CFG" > evidence/server-by-hand.log 2>&1 &
+          "$VPY" -I -S deploy/macos/memory/launch.py forward --config "$CFG" > evidence/forward-by-hand.log 2>&1 &
+          for i in $(seq 1 180); do
+            curl -fsS http://127.0.0.1:18441/health > /dev/null 2>&1 && curl -fsS http://127.0.0.1:18442/health > /dev/null 2>&1 && break
+            sleep 5
+          done
+          echo "started by hand (launchd did not): after $((i * 5)) s" >> "$GITHUB_STEP_SUMMARY"
+      - name: nsf services probe memory (the contract rows)
+        if: always()
+        timeout-minutes: 10
+        run: |
+          set +e
+          .venv/bin/nsf services probe memory --json --out evidence/contract.json > /dev/null
+          code=$?
+          .venv/bin/nsf services probe memory | tee evidence/contract.txt
+          echo "nsf services probe memory: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          cat evidence/contract.txt >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: Apple's GPU, outside and under memory.sb
+        if: always()
+        timeout-minutes: 10
+        run: |
+          "$HOME/.local/share/neuroscifi/venvs/memory/bin/python" -I -S deploy/macos/memory/launch.py metal \
+            --config "$HOME/.config/neuroscifi/memory/mac.json" | tee evidence/metal.json
+          echo "Apple's GPU under memory.sb: $(cat evidence/metal.json)" >> "$GITHUB_STEP_SUMMARY"
+      - name: status, then stop
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          .venv/bin/nsf services status memory --json > evidence/status.json; cat evidence/status.json
+          .venv/bin/nsf services stop memory --json > evidence/stop.json; cat evidence/stop.json
+      - name: the logs, the settings and what the sandbox refused
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          cp "$HOME"/Library/Logs/neuroscifi/memory*.log evidence/ 2>/dev/null || true
+          cp "$HOME/.config/neuroscifi/memory/mac.json" evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/LaunchAgents/neuroscifi.memory*.plist evidence/ 2>/dev/null || true
+          log show --last 40m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
+            > evidence/sandbox-refusals.txt
+          wc -l evidence/sandbox-refusals.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-memory
+          path: evidence/
