@@ -1540,6 +1540,17 @@ rm_plan() {
     if is_app "$APP" && [ "$APP" != "$HOME" ] && [ "$APP" != / ]; then
         RP_HOLD=$(rm_holding "$APP" "$1")
         [ -z "$RP_HOLD" ] && [ -n "$RM_DB_ODD" ] && RP_HOLD="the individual setup's record names ($(short "$RECORD"))"
+        # an individual no record names any more (a later setup chose another place) is still someone's memory;
+        # NeuroSciFi's sources hold no SQLite file (_databases in uninstall_cli.py)
+        [ -z "$RP_HOLD" ] && RP_HOLD=$(find "$APP" \( -path "$APP/.venv" -o -path "$APP/.git" \) -prune -o ! -type d \
+            \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.sqlite-wal' -o -name '*.sqlite-shm' -o -name '*.db' \) \
+            -print 2>/dev/null | while IFS= read -r RP_FOUND; do
+                if [ "$1" = everything ]; then
+                    case $RP_FOUND in "$DATA_HOME/neuroscifi"/*|"$CONFIG_HOME/neuroscifi"/*|"$STATE_DIR"/*) continue ;; esac
+                fi
+                printf '%s' "$RP_FOUND"
+                break
+            done)
         if [ -z "$RP_HOLD" ] && { [ -f "$APP/.git/neuroscifi-installed" ] || [ -f "$APP/.neuroscifi-archive" ]; }; then
             RM_APP_ROOT=$APP
         else
@@ -1602,8 +1613,9 @@ remove_here() {
                 RH_ONE=$DATA_HOME/uv/python/${RH_REST%%/*}
                 { [ -e "$RH_ONE" ] || [ -L "$RH_ONE" ]; } && RM_UV_PY1=$RH_ONE
                 if [ -L "$RH_ONE" ]; then
-                    RH_TO=$(readlink "$RH_ONE")
-                    case $RH_TO in */*|.*) RH_TO='' ;; esac       # uv's link names a folder beside it
+                    RH_TO=$(readlink "$RH_ONE")                    # uv's link names a folder beside it
+                    RH_TO=${RH_TO#"$DATA_HOME/uv/python/"}
+                    case $RH_TO in */*|.*) RH_TO='' ;; esac
                     [ -n "$RH_TO" ] && [ -d "$DATA_HOME/uv/python/$RH_TO" ] && [ ! -L "$DATA_HOME/uv/python/$RH_TO" ] \
                         && RM_UV_PY2=$DATA_HOME/uv/python/$RH_TO
                 fi ;;

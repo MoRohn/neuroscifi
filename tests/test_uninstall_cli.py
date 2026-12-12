@@ -655,8 +655,8 @@ def test_an_individual_inside_the_app_folder_is_kept_with_the_folder_and_only_th
     assert code == 0, text
     assert db.read_text() == "memory" and (db.parent / "individual.pocket.sqlite").read_text() == "pairings"
     assert (app / "pyproject.toml").exists() and not (app / ".venv").exists()
-    assert "kept: it holds what stays (~/apps/nsf/mine/individual.sqlite" in text
-    assert "only its Python environment is removed" in text
+    assert "kept: it holds what stays (~/apps/nsf/mine/individual.sqlite); only its Python environment is removed" \
+        in text
     assert "the app's Python environment: ~/apps/nsf/.venv" in text
 
 
@@ -671,6 +671,18 @@ def test_an_app_folder_that_is_the_data_folder_keeps_the_individual_at_the_defau
     assert "kept: it holds what stays" in text
     code, text = box.run("--everything", "--yes")            # everything: then it all goes
     assert code == 0 and not (box.data / "neuroscifi").exists(), text
+
+
+def test_an_individual_no_record_names_inside_the_app_folder_keeps_the_folder(box):
+    """Found in the round trip: a reinstall chose the usual place, and the old individual in the app stayed unnamed."""
+    app = box.home / "apps" / "nsf"
+    box.install(app)
+    (app / "mine").mkdir()
+    (app / "mine" / "individual.sqlite").write_text("an older memory")
+    code, text = box.run("--everything", "--yes")
+    assert code == 0, text
+    assert (app / "mine" / "individual.sqlite").read_text() == "an older memory" and not (app / ".venv").exists()
+    assert "kept: it holds what stays (~/apps/nsf/mine/individual.sqlite)" in text
 
 
 def test_settings_or_state_inside_the_app_folder_keep_the_folder(box, monkeypatch):

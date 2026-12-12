@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install" / "install.sh"
 TOOLS = ("awk", "sed", "grep", "cat", "mkdir", "rm", "mv", "ln", "chmod", "date", "tr", "head", "tail", "dirname",
          "basename", "id", "tar", "gzip", "mktemp", "cp", "touch", "readlink", "env", "ls", "sleep", "sh", "git",
-         "sha256sum", "du", "rmdir")
+         "sha256sum", "du", "rmdir", "find")
 GIB_KB = 1024 * 1024
 SCHEMA = {"os", "arch", "machine", "machine_label", "memory_gib", "disk_free_gb", "gpu", "docker", "cdi", "python312",
           "uv", "git", "network", "recommend", "reasons", "fixes", "existing"}
@@ -1501,6 +1501,17 @@ def test_the_installers_removal_keeps_an_app_folder_that_holds_the_individual(ma
     assert "only its Python environment is removed" in text and "the app's Python environment: ~/apps/nsf/.venv" in text
 
 
+def test_the_installers_removal_keeps_an_app_folder_holding_an_individual_no_record_names(machine):
+    """Found in the round trip: a reinstall chose the usual place, and the old individual in the app stayed unnamed."""
+    app = machine.home / "apps" / "nsf"
+    installed(machine, "--dir", str(app))
+    _write(app / "mine" / "individual.sqlite", "an older memory", 0o600)
+    code, text = machine.run("--uninstall", "--yes", "--everything", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (app / "mine" / "individual.sqlite").read_text() == "an older memory" and not (app / ".venv").exists()
+    assert "it holds what stays (~/apps/nsf/mine/individual.sqlite)" in text
+
+
 def test_the_installers_removal_of_an_app_folder_that_is_the_data_folder_keeps_the_individual(machine):
     """An install made with --dir ~/.local/share/neuroscifi before the installer refused it."""
     installed(machine)
@@ -1544,7 +1555,7 @@ def test_the_installers_removal_takes_only_the_python_the_app_runs_and_keeps_uvs
     installed(machine)
     pythons = machine.home / ".local" / "share" / "uv" / "python"
     _write(pythons / "cpython-3.12.11-linux-x" / "bin" / "python3.12", "p")
-    (pythons / "cpython-3.12-linux-x").symlink_to("cpython-3.12.11-linux-x")
+    (pythons / "cpython-3.12-linux-x").symlink_to(pythons / "cpython-3.12.11-linux-x")    # as uv 0.13 makes it
     _write(pythons / "cpython-3.11.9-linux-x" / "bin" / "python3.11", "other")
     _write(machine.app / ".venv" / "pyvenv.cfg", f"home = {pythons}/cpython-3.12-linux-x/bin\n", 0o644)
     _write(machine.home / ".cache" / "uv" / "CACHEDIR.TAG", "tag", 0o644)

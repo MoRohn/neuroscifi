@@ -577,7 +577,25 @@ def kept_paths(w: Where, level, extra=()) -> list[Path]:
             pass
     if level == APP:
         out += [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi"]
-    return out
+    return list(dict.fromkeys(out))
+
+
+DATABASE_NAMES = ("*.sqlite", "*.sqlite3", "*.sqlite-wal", "*.sqlite-shm", "*.db")
+
+
+def _databases(folder: Path, going=()) -> list[Path]:
+    """SQLite files inside `folder` (never inside its .venv or .git, never through a link): an individual no setup
+    record names any more (a later setup chose another place) is still someone's memory. NeuroSciFi's sources hold
+    none. One inside a folder of `going` (removed at this level in any case) does not count."""
+    found = []
+    for top, dirs, files in os.walk(folder, followlinks=False):
+        if Path(top) == folder:
+            dirs[:] = [d for d in dirs if d not in (".venv", ".git")]
+        found += [Path(top) / n for n in files if any(fnmatch.fnmatchcase(n, g) for g in DATABASE_NAMES)
+                  and not any(_inside(Path(top) / n, g) for g in going)]
+        if found:
+            break
+    return found
 
 
 def _uv_python(w: Where) -> list[Path]:
@@ -664,7 +682,9 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
     # last, apart: the app (it holds the running program) and uv's Python, which runs it. An app folder that holds
     # something kept (the individual, the settings or the state folder: --dir ~/.local/share/neuroscifi, or a db
     # typed inside it) is never removed whole: only the environment the installer made goes.
-    holds = [p for p in protected if _inside(p, w.app)] if w.is_app else []
+    going = [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi"] if level == EVERYTHING else []
+    holds = ([p for p in protected if _inside(p, w.app)] or _databases(w.app, going)) if w.is_app else []
+    shown = [p for p in holds if not (w.db and p != w.db and p.parent == w.db.parent and p.name.startswith(w.db.stem))]
     venv = w.app / ".venv"
     if w.is_app and w.app_made and not holds:
         items.append(Item("app", "final", "the app folder, with its Python environment", str(w.app), APP,
@@ -673,8 +693,8 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
         if (w.venv_made or w.app_made) and not any(_inside(p, venv) for p in holds):
             items.append(Item("venv", "final", "the app's Python environment", str(venv), APP, size_of(venv)))
         why = "kept: the installer did not make it" if not w.app_made else \
-            "kept: it holds what stays (" + ", ".join(_short(p) for p in holds[:3]) + \
-            (", …" if len(holds) > 3 else "") + "); only its Python environment is removed"
+            "kept: it holds what stays (" + ", ".join(_short(p) for p in shown[:3]) + \
+            (", …" if len(shown) > 3 else "") + "); only its Python environment is removed"
         items.append(Item("app", "path", "the app folder" if w.app_made else "your own NeuroSciFi folder",
                           str(w.app), KEPT, 0, note=why))
     if w.uv_ours:
