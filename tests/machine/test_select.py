@@ -71,6 +71,12 @@ def test_a_sealed_machine_fails_every_read_loudly():
             getattr(getattr(sealed, seam), "anything")()
 
 
+def test_the_plain_attributes_of_an_unsupported_machine_are_values():
+    m = select.build("sunos5")
+    assert m.supervision.kind == "unsupported" and m.providers.priority_by_probe is True
+    assert not callable(m.supervision.kind) and not callable(m.providers.priority_by_probe)
+
+
 def test_every_seam_of_an_unsupported_machine_refuses_in_plain_words():
     seams = refusers("sunos5")
     assert set(seams) == set(machine.SEAMS)

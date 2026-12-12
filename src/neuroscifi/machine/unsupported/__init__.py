@@ -26,7 +26,11 @@ def sentence(kernel: str, seam: str) -> str:
 
 
 class _Refuses:
-    """Every method of a seam refuses with the sentence."""
+    """Every method of a seam refuses with the sentence. The seams' plain attributes are values, never a callable
+    (which would read as true): no supervisor kind, and the "send priority?" answer needs the probe (nothing is sent
+    that a server may not know)."""
+    kind = said = "unsupported"
+    priority_by_probe = True
 
     def __init__(self, kernel, seam):
         self._kernel, self._seam = kernel, seam
