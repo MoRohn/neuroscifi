@@ -41,6 +41,8 @@ RUNTIME_DOWNLOAD = 180_000_000      # bytes the venv's wheels take to download (
 RUNTIME_DISK = 1_010_000_000        # bytes the venv takes once installed, its bytecode included (1008 MB on GitHub's
 #                                     macOS runner, 2026-12-12: docs/platform/MACOS_MEMORY.md)
 INSTALL_TIMEOUT = 1800.0
+PYTHON = "3.12.16"                  # the venv's interpreter: uv's own CPython build of exactly this version, which uv
+#                                     checks against the sha256 it ships with (--managed-python); never one on the PATH
 METAL_TIMEOUT = 420.0               # two interpreter starts that import torch, the second under the sandbox
 START_WINDOW = 600.0                # seconds a started server may take to answer before it reads as not answering
 HEALTH_TIMEOUT = 2.0
@@ -146,21 +148,26 @@ class MemoryServer:
     def marker(self, home) -> Path:
         return self.place("venv", home) / ".neuroscifi-memory"
 
+    def mark(self) -> str:
+        """What the venv's mark says once it holds the lock's packages on the pinned interpreter."""
+        return f"{_sha256(self.lock())} cpython-{PYTHON}"
+
     def labels(self) -> dict:
         return {"server": _launchd.label(SERVER), "forward": _launchd.label(FORWARD)}
 
     # ---- the venv ---------------------------------------------------------------------------------------------
     def runtime_missing(self, home) -> int:
-        """Bytes to download for the venv: 0 when it holds the lock's packages (its mark is the lock's sha256)."""
+        """Bytes to download for the venv: 0 when it holds the lock's packages on the pinned interpreter (mark())."""
         try:
-            done = self.marker(home).read_text(encoding="ascii").strip() == _sha256(self.lock())
+            done = self.marker(home).read_text(encoding="ascii").strip() == self.mark()
         except OSError:
             done = False
         return 0 if done and self.python(home).exists() else RUNTIME_DOWNLOAD
 
     def install_runtime(self, home, *, run, which) -> str | None:
-        """Make the venv and install the lock into it (uv: the one the installer put in ~/.local/bin, else on the
-        PATH). None when done, else why not in words."""
+        """Make the venv on uv's CPython PYTHON and make its packages exactly the lock's: `uv pip sync` installs them
+        by sha256 and removes any package the lock does not name (uv: the one the installer put in ~/.local/bin, else
+        on the PATH). None when done, else why not in words."""
         uv = which("uv") or (str(Path(home) / ".local" / "bin" / "uv")
                              if (Path(home) / ".local" / "bin" / "uv").exists() else None)
         if not uv:
@@ -168,15 +175,15 @@ class MemoryServer:
         venv = self.place("venv", home)
         venv.parent.mkdir(parents=True, exist_ok=True)
         _remove(self.marker(home))
-        for argv in ([uv, "venv", "--quiet", "--allow-existing", "-p", "3.12", str(venv)],
-                     [uv, "pip", "install", "--quiet", "--python", str(self.python(home)), "--require-hashes",
-                      "--no-deps", "--only-binary", ":all:", "--compile-bytecode", "-r", str(self.lock())]):
+        for argv in ([uv, "venv", "--quiet", "--allow-existing", "--managed-python", "-p", PYTHON, str(venv)],
+                     [uv, "pip", "sync", "--quiet", "--python", str(self.python(home)), "--require-hashes",
+                      "--only-binary", ":all:", "--compile-bytecode", str(self.lock())]):
             done = run(argv, INSTALL_TIMEOUT)
             if getattr(done, "returncode", 1) != 0:
                 why = ((getattr(done, "stderr", "") or "").strip().splitlines() or [""])[-1][:200]
                 return f"{argv[1]} {argv[2]} gave exit status {getattr(done, 'returncode', None)}" + \
                     (f" ({why})" if why else "")
-        self.marker(home).write_text(_sha256(self.lock()) + "\n", encoding="ascii")
+        self.marker(home).write_text(self.mark() + "\n", encoding="ascii")
         return None
 
     # ---- the settings file and the agents ---------------------------------------------------------------------

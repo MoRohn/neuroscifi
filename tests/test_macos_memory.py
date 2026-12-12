@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -347,11 +348,16 @@ def test_the_venv_is_made_with_uv_from_the_hashed_lock(tmp_path):
         return subprocess.CompletedProcess(argv, 0, "", "")
     assert runner.runtime_missing(home) == mac.RUNTIME_DOWNLOAD
     assert runner.install_runtime(home, run=run, which=lambda n: "/opt/uv") is None
-    assert calls[0] == ["/opt/uv", "venv", "--quiet", "--allow-existing", "-p", "3.12",
+    assert calls[0] == ["/opt/uv", "venv", "--quiet", "--allow-existing", "--managed-python", "-p", "3.12.16",
                         str(home / ".local" / "share" / "neuroscifi" / "venvs" / "memory")]
-    assert calls[1][1:3] == ["pip", "install"] and "--require-hashes" in calls[1] and calls[1][-1] == str(runner.lock())
-    assert "--compile-bytecode" in calls[1]
+    # exactly the lock: sync removes what it does not name; never resolving anything (no -r: sync takes no resolver)
+    assert calls[1][1:3] == ["pip", "sync"] and "--require-hashes" in calls[1] and calls[1][-1] == str(runner.lock())
+    assert "--compile-bytecode" in calls[1] and "-r" not in calls[1]
     assert runner.runtime_missing(home) == 0
+    assert runner.marker(home).read_text().split() == [hashlib.sha256(runner.lock().read_bytes()).hexdigest(),
+                                                       "cpython-3.12.16"]
+    runner.marker(home).write_text(runner.marker(home).read_text().replace("3.12.16", "3.12.15"))
+    assert runner.runtime_missing(home) == mac.RUNTIME_DOWNLOAD      # another interpreter: made again
     failing = lambda argv, timeout: subprocess.CompletedProcess(argv, 2, "", "no network\n")    # noqa: E731
     assert "no network" in runner.install_runtime(home, run=failing, which=lambda n: "/opt/uv")
     assert runner.runtime_missing(home) == mac.RUNTIME_DOWNLOAD
@@ -452,7 +458,7 @@ def test_a_mac_brings_memory_up_through_launchd_and_its_contract_rows(mac_host, 
     (venv / "bin").mkdir(parents=True)
     (venv / "bin" / "python").write_text("")
     lock = ROOT / "deploy" / "macos" / "memory" / "requirements.lock"
-    (venv / ".neuroscifi-memory").write_text(hashlib.sha256(lock.read_bytes()).hexdigest() + "\n")
+    (venv / ".neuroscifi-memory").write_text(hashlib.sha256(lock.read_bytes()).hexdigest() + " cpython-3.12.16\n")
     asked = []
 
     def run(argv, timeout):
@@ -496,7 +502,7 @@ def test_a_launcher_that_has_not_written_its_pid_file_yet_reads_as_starting(mac_
     (venv / "bin").mkdir(parents=True)
     (venv / "bin" / "python").write_text("")
     lock = ROOT / "deploy" / "macos" / "memory" / "requirements.lock"
-    (venv / ".neuroscifi-memory").write_text(hashlib.sha256(lock.read_bytes()).hexdigest() + "\n")
+    (venv / ".neuroscifi-memory").write_text(hashlib.sha256(lock.read_bytes()).hexdigest() + " cpython-3.12.16\n")
     folder = mac_host._home() / ".config" / "neuroscifi" / "memory"
     folder.mkdir(parents=True)
     (folder / "memory.env").write_text("NSF_MEMORY_MAC_STEP=cpu\n")
@@ -609,3 +615,14 @@ def test_reading_the_settings_names_the_settings_file(tmp_path):
     path = tmp_path / "mac.json"
     path.write_text(json.dumps(config(tmp_path)))
     assert launch.read_config(path)["config_file"] == str(path)
+
+
+# ---- review of 9fd12e60: what the venv is made of (L6) ---------------------------------------------------------------
+
+def test_the_memory_workflow_runs_actions_by_commit_and_the_installers_uv():
+    text = (ROOT / ".github" / "workflows" / "macos-memory.yml").read_text()
+    uses = re.findall(r"^\s*- uses: (\S+)(.*)$", text, re.M)
+    assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref) and re.fullmatch(r" # v\d+\.\d+\.\d+", note)
+                        for ref, note in uses), uses
+    pin = re.search(r"^UV_PIN=(\S+)$", (ROOT / "scripts" / "install" / "install.sh").read_text(), re.M).group(1)
+    assert f'version: "{pin}"' in text
