@@ -262,7 +262,9 @@ def test_an_owner_assertion_is_labelled_by_its_provenance_not_as_verified_t1_18(
         c.close()
 
 
-AXE_ALL = "axe.run(document,{resultTypes:['violations']}).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(' | ')))"
+# axe reads the colour of the moment: a fade-in (the answer frame, opacity 0 to 1 over 320 ms) is waited out first, or the
+# text blends with the page behind it and reads below 4.5:1. Only finite animations are waited for.
+AXE_ALL = "Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => null))).then(() => axe.run(document,{resultTypes:['violations']}).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(' | '))))"
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
