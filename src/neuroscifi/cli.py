@@ -20,6 +20,7 @@ COMMAND_MODULES = [
     "neuroscifi.stack.cli",
     "neuroscifi.start_cli",
     "neuroscifi.check_cli",
+    "neuroscifi.uninstall_cli",
     "neuroscifi.artifacts.inspect_cli",
     "neuroscifi.artifacts.cli",
     "neuroscifi.artifacts.forms_cli",

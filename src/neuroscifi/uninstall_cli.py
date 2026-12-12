@@ -1,0 +1,967 @@
+"""`nsf uninstall`: remove NeuroSciFi from your machine (the owner's request of 2026-12-12).
+
+Two levels; the first is the default:
+  remove NeuroSciFi          the app and everything it downloaded; kept, where they are: the individual (your Neuro
+                             agent's memory) and every file beside it, Pocket's pairings, your settings and keys
+                             (~/.config/neuroscifi: Pocket's certificate among them) and anything else of yours in
+                             ~/.local/share/neuroscifi. Reinstalling later finds them.
+  --everything               all of that too: you type "everything" to confirm (--yes with --everything does not ask)
+
+Every item is shown with its path and size before the question. What is removed, in this order, each named by the
+code that makes it (never guessed):
+  1. a systemd user unit of NeuroSciFi, if any (disabled and stopped first); the processes of this app's environment
+     (`nsf start` first: it stops its research worker, console and Pocket itself; then any other `nsf`); then the stack
+     services (services.stop) and the practice phone (services.phone_stop)
+  2. the Docker containers stack/services.py names, then the images it names (the vLLM image, about 39 GB; SearXNG;
+     the voice images; the practice phone's). A container or image NeuroSciFi does not name is never touched, and an
+     image another container uses is kept. No Docker volume: the deploy scripts mount folders, removed in 3
+  3. the paths of PATHS: the model weights (a weights folder your settings put elsewhere is listed and kept), the
+     practice phone's downloads, the caches, the installer's record, the nsf link, uv (only when the installer's
+     record says the installer put it there), then the app folder with its .venv: the one the installer's record
+     names (or --dir), removed whole only when the installer made it (its mark), else only the .venv it made
+A hardened system install (deploy/install.sh: units under /etc/systemd/system, /opt/neuroscifi) is never changed: the
+exact administrator commands are printed instead.
+
+Safety: nothing outside the known roots is removed (an odd path such as /, your home folder or one with .. is
+refused), no link is followed (a link is removed, never what it leads to), and a second run says there is nothing
+left. The removal log is written outside what is removed: ~/.local/state/neuroscifi/uninstall.log, or
+~/.local/state/neuroscifi-uninstall.log with --everything. Exit code 0: done (or nothing to do, or cancelled); 2: an
+error, or an item that could not be removed (the message says which and why); 130: stopped with Ctrl-C.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict, dataclass
+import fnmatch
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+from .agent_words import words
+from .paths import home as account_home
+
+APP, EVERYTHING, KEPT, ADMIN = "app", "everything", "kept", "admin"
+WORD = "everything"
+PAGE_COMMAND = "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"
+STOP_GRACE = 12.0           # nsf start's own grace for its services is 8 s (start_cli.STOP_GRACE)
+COMMAND_TIMEOUT = 120.0
+
+# What NeuroSciFi puts in an account's home, each with the code that puts it there. "path" is a template over the
+# roots ({home}, {data}, {config}, {state}, {cache}, {bin}); its last part may hold a * (each match is one item).
+# "level": APP is removed at both levels, EVERYTHING only with --everything. "when": a Where attribute that must be
+# true. "kind": "path" (the default), "unit" (a systemd user unit: disabled and stopped first) or "launchd" (a
+# launchd agent's plist: booted out first). A later package adds its own entries here, before `nsf uninstall` runs
+# (the Mac's launchd agents and providers, MS-33).
+PATHS = [
+    {"key": "unit", "kind": "unit", "what": "a systemd user unit of NeuroSciFi", "level": APP,
+     "path": "{config}/systemd/user/neuroscifi-*", "by": "systemd --user (none is installed by nsf setup)"},
+    {"key": "models", "what": "the model weights", "level": APP, "path": "{data}/neuroscifi/models",
+     "by": "stack/weights.py models_root"},
+    {"key": "phone", "what": "the practice phone's downloads", "level": APP, "path": "{data}/neuroscifi/mobile",
+     "by": "deploy/mobile/mobile.env NSF_MOBILE_DATA"},
+    {"key": "cache", "what": "the services' caches", "level": APP, "path": "{cache}/neuroscifi",
+     "by": "deploy/*/*.env NSF_*_CACHE_DIR"},
+    {"key": "install-record", "what": "the installer's record of this install", "level": APP,
+     "path": "{state}/neuroscifi/install.json", "by": "scripts/install/install.sh STATE_FILE"},
+    {"key": "install-log", "what": "the installer's log", "level": APP, "path": "{state}/neuroscifi/install.log",
+     "by": "scripts/install/install.sh LOG"},
+    {"key": "weights-stamp", "what": "the record of the weights already checked", "level": APP,
+     "path": "{state}/neuroscifi/weights-verified.json", "by": "stack/weights.py stamp_path"},
+    {"key": "nsf-link", "what": "the nsf command", "level": APP, "path": "{bin}/nsf", "when": "link_ours",
+     "by": "scripts/install/install.sh link_nsf"},
+    {"key": "uv", "what": "uv, which the installer put here", "level": APP, "path": "{bin}/uv", "when": "uv_ours",
+     "by": "scripts/install/install.sh install_uv"},
+    {"key": "uvx", "what": "uvx, which came with uv", "level": APP, "path": "{bin}/uvx", "when": "uv_ours",
+     "by": "astral's uv installer"},
+    {"key": "uv-python", "what": "the Python 3.12 uv downloaded for NeuroSciFi", "level": APP, "path": "{data}/uv",
+     "when": "uv_ours", "by": "uv venv -p 3.12 (install.sh install_python)"},
+    {"key": "uv-cache", "what": "uv's download cache", "level": APP, "path": "{cache}/uv", "when": "uv_ours",
+     "by": "uv pip install (install.sh install_python)"},
+    {"key": "state", "what": "the installer's folder (and the removal's log)", "level": EVERYTHING, "path": "{state}/neuroscifi",
+     "by": "scripts/install/install.sh STATE_DIR"},
+    {"key": "config", "what": "your settings and keys (Pocket's certificate and its authority among them)",
+     "level": EVERYTHING, "path": "{config}/neuroscifi", "by": "nsf setup (setup_cli._run, pocket/tls.py)"},
+    {"key": "data", "what": words("{agent's} memory: the individual, Pocket's pairings and your files there"),
+     "level": EVERYTHING, "path": "{data}/neuroscifi", "by": "nsf setup (the individual's default place)"},
+]
+# Containers the stack's code names besides the ones of the current settings (stack/services.py _containers): the
+# memory models' other layout (deploy/memory/memory.env), so a layout used before is removed too.
+OTHER_CONTAINERS = ("neuroscifi-memory", "neuroscifi-memory-embed", "neuroscifi-memory-rerank",
+                    "neuroscifi-memory-ports")
+# Docker volumes NeuroSciFi names: none today (every deploy script mounts folders). A later package adds its own.
+VOLUMES: list[str] = []
+# The hardened system install (deploy/install.sh): looked at, never changed. Under NSF_UNINSTALL_SYSROOT in tests.
+SYSTEM_UNITS = "etc/systemd/system"
+SYSTEM_PATHS = ("opt/neuroscifi", "etc/neuroscifi", "var/lib/neuroscifi-wake",
+                "etc/polkit-1/rules.d/49-neuroscifi-idle.rules")
+SYSTEM_DATA = "var/lib/neuroscifi"
+SYSTEM_USER = "neuroscifi"
+
+
+class Ask:
+    """Where questions go (tests replace it)."""
+
+    @staticmethod
+    def line(prompt):
+        return input(prompt)
+
+
+ASK = Ask()
+
+
+def register(sub):
+    p = sub.add_parser("uninstall", help="remove NeuroSciFi from your machine (keeps your Neuro agent's memory unless "
+                                         "--everything)",
+                       description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--everything", action="store_true", help="remove everything, your Neuro agent's memory, settings "
+                                                             "and keys included")
+    p.add_argument("--yes", action="store_true", help="go ahead without asking (with --everything: remove everything "
+                                                      "without asking)")
+    p.add_argument("--dry-run", action="store_true", help="show what would be removed; change nothing")
+    p.add_argument("--json", action="store_true", help="print the report as JSON (asks nothing: --yes or --dry-run)")
+    p.add_argument("--dir", type=Path, help="the app folder (default: the one the installer recorded)")
+    p.set_defaults(handler=_main)
+
+
+# ---- where things are ------------------------------------------------------------------------------------------------
+
+@dataclass
+class Where:
+    home: Path
+    data: Path
+    config: Path
+    state: Path
+    cache: Path
+    bin: Path
+    app: Path
+    is_app: bool               # a NeuroSciFi folder
+    app_made: bool             # the installer made it (its mark): removed whole
+    venv_made: bool            # the installer made its .venv (its mark)
+    uv_ours: bool              # the installer's record says the installer put uv here
+    link_ours: bool            # ~/.local/bin/nsf is a link to this app's nsf
+    db: Path | None            # the individual the setup record names
+
+    def roots(self) -> dict:
+        return {"home": self.home, "data": self.data, "config": self.config, "state": self.state,
+                "cache": self.cache, "bin": self.bin}
+
+    def log_path(self, level) -> Path:
+        if level == EVERYTHING:
+            return self.state / "neuroscifi-uninstall.log"
+        return self.state / "neuroscifi" / "uninstall.log"
+
+
+def _xdg(name, default) -> Path:
+    value = os.environ.get(name)
+    return Path(value) if value and value.startswith("/") else default
+
+
+def is_app(path) -> bool:
+    try:
+        if not stat.S_ISDIR(os.lstat(path).st_mode):
+            return False
+        text = (Path(path) / "pyproject.toml").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return any(line.strip() == 'name = "neuroscifi"' for line in text.splitlines()) and \
+        (Path(path) / "src" / "neuroscifi" / "cli.py").is_file()
+
+
+def _own_file(path) -> bool:
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+
+
+def read_install_record(state: Path) -> dict:
+    """install.json, read only from a regular file of this account; {} otherwise."""
+    path = state / "neuroscifi" / "install.json"
+    if not _own_file(path):
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def where(dir_arg=None) -> Where:
+    home = account_home()
+    data = _xdg("XDG_DATA_HOME", home / ".local" / "share")
+    config = _xdg("XDG_CONFIG_HOME", home / ".config")
+    state = _xdg("XDG_STATE_HOME", home / ".local" / "state")
+    cache = _xdg("XDG_CACHE_HOME", home / ".cache")
+    bin_dir = home / ".local" / "bin"
+    record = read_install_record(state)
+    choices = record.get("choices") if isinstance(record.get("choices"), dict) else {}
+    recorded = choices.get("dir") if isinstance(choices.get("dir"), str) and choices.get("dir") else None
+    app = Path(os.path.abspath(os.path.expanduser(str(dir_arg or recorded or data / "neuroscifi" / "app"))))
+    done = record.get("done") if isinstance(record.get("done"), list) else []
+    uv_ours = record.get("uv_by_installer") is True or "uv" in done
+    link = bin_dir / "nsf"
+    try:
+        link_ours = link.is_symlink() and os.readlink(link) == str(app / ".venv" / "bin" / "nsf")
+    except OSError:
+        link_ours = False
+    db = None
+    try:
+        from .setup_record import read_setup_record, setup_record_path
+        found = read_setup_record(setup_record_path())
+        if isinstance(found, dict) and isinstance(found.get("db"), str) and found["db"].startswith("/"):
+            db = Path(found["db"])
+    except Exception:          # no record, or one that is not used: the default place is looked at
+        db = None
+    made = is_app(app)
+    return Where(home=home, data=data, config=config, state=state, cache=cache, bin=bin_dir, app=app, is_app=made,
+                 app_made=made and ((app / ".git" / "neuroscifi-installed").is_file()
+                                    or (app / ".neuroscifi-archive").is_file()),
+                 venv_made=made and (app / ".venv" / ".neuroscifi-installer").is_file(),
+                 uv_ours=uv_ours, link_ours=link_ours, db=db)
+
+
+# ---- safety ----------------------------------------------------------------------------------------------------------
+
+def _inside(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
+def allowed_roots(w: Where) -> list[Path]:
+    """The folders (and files) a removal may touch: NeuroSciFi's own under each root, the app when it is a NeuroSciFi
+    folder, the nsf link and uv's pieces (only when the installer put uv here), the user units and launchd agents."""
+    roots = [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi", w.cache / "neuroscifi",
+             w.config / "systemd" / "user", w.home / "Library" / "LaunchAgents", w.home / "Library" / "Logs" /
+             "neuroscifi"]
+    if w.is_app:
+        roots.append(w.app)
+    if w.link_ours:
+        roots.append(w.bin / "nsf")
+    if w.uv_ours:
+        roots += [w.bin / "uv", w.bin / "uvx", w.data / "uv", w.cache / "uv"]
+    return roots
+
+
+def refused(path, w: Where) -> str | None:
+    """Why `path` may not be removed; None when it may. Never /, the home folder or a folder above it, a relative path
+    or one with .., or anything outside the known roots; nor a path reached through a link below its root."""
+    text = str(path)
+    if not text.startswith("/") or ".." in Path(text).parts:
+        return f"{text} is not a plain absolute path"
+    path = Path(os.path.normpath(text))
+    if path == Path("/") or path == w.home or path in w.home.parents:
+        return f"{text} is the home folder or a folder above it"
+    for root in allowed_roots(w):
+        if root == Path("/") or root == w.home or root in w.home.parents:
+            continue
+        if not _inside(path, root):
+            continue
+        step = path.parent
+        while _inside(step, root) and step != root.parent:       # every folder from the root down is a real one
+            if os.path.islink(step):
+                return f"{step} is a link: nothing is removed through it"
+            if step == root:
+                break
+            step = step.parent
+        return None
+    return f"{text} is outside NeuroSciFi's folders"
+
+
+def size_of(path, exclude=()) -> int:
+    """Bytes under `path` (a link counts as itself, never what it leads to), without the paths in `exclude`."""
+    path = Path(path)
+    exclude = {Path(p) for p in exclude}
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return 0
+    if path in exclude:
+        return 0
+    if not stat.S_ISDIR(info.st_mode):
+        return info.st_blocks * 512 if hasattr(info, "st_blocks") else info.st_size
+    total = info.st_blocks * 512 if hasattr(info, "st_blocks") else 0
+    for top, dirs, files in os.walk(path, followlinks=False):
+        here = Path(top)
+        dirs[:] = [d for d in dirs if here / d not in exclude]
+        for name in [*dirs, *files]:
+            if here / name in exclude:
+                continue
+            try:
+                one = os.lstat(here / name)
+            except OSError:
+                continue
+            total += one.st_blocks * 512 if hasattr(one, "st_blocks") else one.st_size
+    return total
+
+
+def _remove(path: Path, keep=()) -> None:
+    """Remove `path` without following a link: a link or a file is unlinked, a folder removed with what it holds. A
+    path in `keep` (or a folder holding one) stays: what is beside it goes, and its folder with it once empty."""
+    keep = [Path(p) for p in keep]
+    info = os.lstat(path)
+    if not stat.S_ISDIR(info.st_mode):
+        os.unlink(path)
+        return
+    holding = [k for k in keep if k == path or path in k.parents]
+    if not holding:
+        shutil.rmtree(path)
+        return
+    if path in holding:
+        return
+    for child in os.listdir(path):
+        _remove(path / child, keep)
+    try:
+        os.rmdir(path)
+    except OSError:
+        pass                   # it still holds what is kept
+
+
+# ---- the plan --------------------------------------------------------------------------------------------------------
+
+@dataclass
+class Item:
+    key: str
+    kind: str                  # unit | launchd | process | service | container | image | volume | path | final
+    what: str
+    target: str                # a path, a container or image name, process ids
+    level: str                 # APP, EVERYTHING, KEPT or ADMIN
+    bytes: int = 0
+    note: str = ""
+    status: str = "planned"    # planned | removed | kept | failed
+    keep: tuple = ()           # paths inside `target` that stay
+    service: str = ""          # a container's: the stack service (or the practice phone) it belongs to
+
+
+def _glob(template: str, roots: dict) -> list[Path]:
+    path = Path(template.format(**roots))
+    if "*" not in path.name:
+        return [path] if os.path.lexists(path) else []
+    try:
+        names = os.listdir(path.parent)
+    except OSError:
+        return []
+    return [path.parent / n for n in sorted(names) if fnmatch.fnmatchcase(n, path.name)]
+
+
+def _host():
+    from .stack import services
+    return services.Host()
+
+
+def _docker_items(host, notes) -> tuple[list[Item], dict]:
+    """The containers, images and volumes NeuroSciFi names that exist, and {container: service} for the stop step."""
+    from .stack import services
+    found = host.docker()
+    if found["code"] == "no_docker":
+        return [], {}
+    if found["code"] != "ok":
+        notes.append(f"{found['detail']}: if the standard install was set up, its containers and images are still "
+                     "there (start Docker, then run the removal again)")
+        return [], {}
+    owner = {}
+    for name in (*services.NAMES, *services.ON_DEMAND):
+        try:
+            boxes = services._containers(name, host)
+        except Exception:          # settings that cannot be read: the names of the table are still looked at
+            boxes = list(dict.fromkeys(svc.container for svc in services._parts(name)))
+        for box in boxes:
+            owner.setdefault(box, name)
+    for box in OTHER_CONTAINERS:
+        owner.setdefault(box, "memory")
+    for box in services.ON_DEMAND_DEVICES["phone"].containers:
+        owner.setdefault(box, "phone")
+    names = list(owner)
+    existing = host.containers(names)
+    items = [Item(f"container:{box}", "container", f"the container of {_label(owner[box])}", box, APP,
+                  service=owner[box]) for box in names if box in existing]
+    users, bases = {}, {}           # {ref: the services that run it}, {ref: the image it is built on}
+    for name in services.STACK:
+        try:
+            found = services.images(name, host)
+        except Exception:
+            continue
+        base = next((image["ref"] for image in found if image.get("base")), None)
+        for image in found:
+            users.setdefault(image["ref"], [])
+            if not image.get("base"):
+                users[image["ref"]].append(_label(name))
+                if base and base != image["ref"]:
+                    bases[image["ref"]] = base
+    env = services._phone_env(host)
+    for key in ("NSF_MOBILE_ORGANS_IMAGE", "NSF_MOBILE_DEVICE_IMAGE"):
+        if env.get(key):
+            users.setdefault(env[key], []).append(_label("phone"))
+    # the images built on another first (voice), then the one they are built on
+    refs = sorted(users, key=lambda ref: ref in bases.values())
+    ours, sizes = set(names), {}
+    for ref in refs:
+        if host.has_image(ref):
+            number = (host.run(["docker", "image", "inspect", "--format", "{{.Size}}", ref], 30).stdout or "").strip()
+            sizes[ref] = int(number) if number.isdigit() else 0
+    for ref in refs:
+        if ref not in sizes:
+            continue
+        used = host.run(["docker", "ps", "-a", "--filter", f"ancestor={ref}", "--format", "{{.Names}}"], 30)
+        others = sorted({n.strip() for n in (used.stdout or "").splitlines() if n.strip()} - ours)
+        size = sizes[ref]
+        if ref in bases and bases[ref] in sizes:      # what it adds on top of the image it is built on
+            size = max(0, size - sizes[bases[ref]])
+        labels = list(dict.fromkeys(users[ref])) or ["voice"]
+        what = "the container image of " + (", ".join(labels[:-1]) + " and " + labels[-1] if len(labels) > 1
+                                            else labels[0])
+        item = Item(f"image:{ref}", "image", what, ref, KEPT if others else APP, size)
+        if others:
+            item.note = f"kept: used by your container {', '.join(others)}" if len(others) == 1 else \
+                f"kept: used by your containers {', '.join(others)}"
+        items.append(item)
+    for volume in VOLUMES:
+        if host.run(["docker", "volume", "inspect", volume], 30).returncode == 0:
+            items.append(Item(f"volume:{volume}", "volume", "a Docker volume of NeuroSciFi", volume, APP))
+    return items, owner
+
+
+def _label(name) -> str:
+    from .stack import services
+    if name == "phone":
+        return services.ON_DEMAND_DEVICES["phone"].label
+    return services.STACK[name].label
+
+
+def find_processes(venv: Path) -> list[dict]:
+    """[{"pid", "argv", "start"}]: this account's processes run by `venv`'s Python (its argv[0]), never this one or
+    the ones that started it. "start": an `nsf start`, which stops its own services."""
+    prefix = str(venv / "bin") + "/"
+    me, skip, out = os.getuid(), _ancestors(), []
+    for pid, uid, argv in _processes():
+        if uid != me or pid in skip or not argv or not argv[0].startswith(prefix):
+            continue
+        rest = argv[1:]
+        command = next((rest[i + 1] for i, a in enumerate(rest[:-1]) if a == "neuroscifi.cli"
+                        or a.endswith("/nsf")), None)
+        out.append({"pid": pid, "argv": argv, "start": command == "start"})
+    return out
+
+
+def _processes():
+    if Path("/proc/self/cmdline").exists():
+        for entry in os.listdir("/proc"):
+            if not entry.isdigit():
+                continue
+            try:
+                uid = os.stat(f"/proc/{entry}").st_uid
+                with open(f"/proc/{entry}/cmdline", "rb") as fh:
+                    argv = [a.decode(errors="replace") for a in fh.read().split(b"\0") if a]
+            except OSError:
+                continue
+            yield int(entry), uid, argv
+        return
+    done = subprocess.run(["ps", "-axww", "-o", "pid=,uid=,command="], capture_output=True, text=True, timeout=30)
+    for line in done.stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            yield int(parts[0]), int(parts[1]), parts[2].split()
+
+
+def _parent(pid) -> int:
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            return int(fh.read().rsplit(b")", 1)[1].split()[1])
+    except (OSError, IndexError, ValueError):
+        pass
+    try:
+        done = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, timeout=10)
+        return int(done.stdout.strip() or 0)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+
+
+def _ancestors() -> set:
+    out, pid = set(), os.getpid()
+    while pid > 1 and pid not in out:
+        out.add(pid)
+        pid = _parent(pid)
+    return out
+
+
+def _system_items(level) -> list[Item]:
+    """The hardened system install (deploy/install.sh), never changed here: one item with the administrator's steps."""
+    root = Path(os.environ.get("NSF_UNINSTALL_SYSROOT") or "/")
+    units = _glob(str(root / SYSTEM_UNITS / "neuroscifi-*"), {})
+    paths = [root / p for p in SYSTEM_PATHS if os.path.lexists(root / p)]
+    data = root / SYSTEM_DATA
+    try:
+        account = any(line.startswith(SYSTEM_USER + ":")
+                      for line in (root / "etc" / "passwd").read_text(encoding="utf-8", errors="replace").splitlines())
+    except OSError:
+        account = False
+    if not units and not paths and not os.path.lexists(data) and not account:
+        return []
+    steps = []
+    names = [u.name for u in units if u.suffix in (".service", ".timer", ".path")]
+    if names:
+        steps.append("sudo systemctl disable --now " + " ".join(names))
+    if units:
+        steps.append("sudo rm -rf " + " ".join(shlex.quote(str(u)) for u in units))
+        steps.append("sudo systemctl daemon-reload")
+    if paths:
+        steps.append("sudo rm -rf " + " ".join(shlex.quote(str(p)) for p in paths))
+    out = []
+    if level == EVERYTHING:
+        if os.path.lexists(data):
+            steps.append(f"sudo rm -rf {shlex.quote(str(data))}")
+        if account:
+            steps.append(f"sudo userdel {SYSTEM_USER}")
+    elif os.path.lexists(data) or account:
+        out.append(Item("system-data", "admin", words("the system install's individual ({agent's} memory there)"),
+                        str(data), KEPT, note="kept: the removal of everything lists the administrator's steps"))
+    if steps:
+        out.insert(0, Item("system", "admin", "the hardened system install (deploy/install.sh)", "\n".join(steps),
+                           ADMIN, note="needs an administrator: nothing here uses sudo"))
+    return out
+
+
+def plan(w: Where, level, host=None, notes=None) -> list[Item]:
+    """Every item, in the order it is removed, with its level: APP (removed at both levels), EVERYTHING (only with
+    --everything), KEPT or ADMIN. Sizes are measured now."""
+    notes = [] if notes is None else notes
+    items: list[Item] = []
+    roots = w.roots()
+    for entry in PATHS:
+        if entry.get("kind") in ("unit", "launchd"):
+            for path in _glob(entry["path"], roots):
+                items.append(Item(f"{entry['key']}:{path.name}", entry["kind"], entry["what"], str(path),
+                                  entry["level"], size_of(path)))
+    processes = find_processes(w.app / ".venv") if w.is_app else []
+    if processes:
+        starts = [p for p in processes if p["start"]]
+        what = "nsf start (its research worker, console and Pocket)" if starts else "nsf"
+        if len(processes) > len(starts) and starts:
+            what += " and other nsf processes"
+        items.append(Item("processes", "process", what, " ".join(str(p["pid"]) for p in processes), APP))
+    host = host or _host()
+    docker, owner = _docker_items(host, notes)
+    services = sorted({owner[i.target] for i in docker if i.kind == "container"}, key=list(owner.values()).index)
+    if services:
+        items.append(Item("services", "service", "the stack services that run", " ".join(services), APP))
+    items += docker
+    from .stack import services as stack, weights
+    models = w.data / "neuroscifi" / "models"
+    for folder in weights.catalog():
+        try:
+            base = stack.weights_dir(folder, host)
+        except Exception:
+            continue
+        if not _inside(base, models) and os.path.lexists(base):
+            items.append(Item(f"weights:{folder}", "path", f"the weights of {folder}, in a folder your settings name",
+                              str(base), KEPT, size_of(base), note="kept: outside NeuroSciFi's folders"))
+    for entry in PATHS:
+        if entry.get("kind") in ("unit", "launchd") or (entry.get("when") and not getattr(w, entry["when"])):
+            continue
+        for path in _glob(entry["path"], roots):
+            keep = [p for p in (w.log_path(level),) if _inside(p, path)]
+            if w.is_app and _inside(w.app, path):
+                keep.append(w.app)          # removed last and apart (it holds the running program), or yours: kept
+            exclude = [Path(i.target) for i in items if i.kind in ("path", "final") and i.level == APP
+                       and _inside(Path(i.target), path)] + keep
+            item = Item(entry["key"], "path", entry["what"], str(path), entry["level"], size_of(path, exclude),
+                        keep=tuple(str(k) for k in keep))
+            if entry["key"] == "data" and w.db and _inside(w.db, path):
+                item.note = f"your individual: {_short(w.db)}"
+            items.append(item)
+    if w.db and not _inside(w.db, w.data / "neuroscifi"):
+        items.append(Item("individual", "path", words("{agent's} memory, the individual"), str(w.db), KEPT,
+                          size_of(w.db), note="kept at both levels: it is outside NeuroSciFi's folders (to remove "
+                          f"it: delete {w.db} and the files beside it whose names start with {w.db.stem}.)"))
+    # last, apart: the app (it holds the running program) and uv's Python, which runs it
+    if w.is_app and w.app_made:
+        items.append(Item("app", "final", "the app folder, with its Python environment", str(w.app), APP,
+                          size_of(w.app)))
+    elif w.is_app and w.venv_made:
+        items.append(Item("venv", "final", "the app's Python environment (the folder itself is yours: kept)",
+                          str(w.app / ".venv"), APP, size_of(w.app / ".venv")))
+        items.append(Item("app", "path", "your own NeuroSciFi folder", str(w.app), KEPT, 0,
+                          note="kept: the installer did not make it"))
+    elif w.is_app:
+        items.append(Item("app", "path", "your own NeuroSciFi folder", str(w.app), KEPT, 0,
+                          note="kept: the installer did not make it"))
+    for item in items:          # uv's Python and the uv command are removed last too
+        if item.key in ("uv", "uvx", "uv-python"):
+            item.kind = "final"
+    items += _system_items(level)
+    return items
+
+
+def chosen(items, level) -> list[Item]:
+    """The items removed at `level`."""
+    wanted = (APP,) if level == APP else (APP, EVERYTHING)
+    return [i for i in items if i.level in wanted]
+
+
+# ---- the removal -----------------------------------------------------------------------------------------------------
+
+def _gone(pid) -> bool:
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            return fh.read().rsplit(b")", 1)[1].split()[0] in (b"Z", b"X")
+    except OSError:
+        pass
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
+def _wait_gone(pids, seconds) -> list[int]:
+    deadline = time.monotonic() + seconds
+    left = [p for p in pids if not _gone(p)]
+    while left and time.monotonic() < deadline:
+        time.sleep(0.2)
+        left = [p for p in left if not _gone(p)]
+    return left
+
+
+def _signal(pids, sig) -> None:
+    for pid in pids:
+        try:
+            os.kill(pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
+def stop_processes(w: Where) -> str | None:
+    """`nsf start` first (it stops its research worker, console and Pocket in order, as on Ctrl-C), then the rest;
+    a process still there after its grace is killed. None, or why one is left."""
+    found = find_processes(w.app / ".venv")
+    starts = [p["pid"] for p in found if p["start"]]
+    _signal(starts, signal.SIGTERM)
+    _wait_gone(starts, STOP_GRACE)
+    rest = [p["pid"] for p in find_processes(w.app / ".venv")]
+    _signal(rest, signal.SIGTERM)
+    left = _wait_gone(rest, 5.0)
+    _signal(left, signal.SIGKILL)
+    left = _wait_gone(left, 5.0)
+    return f"process {', '.join(map(str, left))} did not stop" if left else None
+
+
+def _tail(done) -> str:
+    text = " ".join(((done.stderr or "") + " " + (done.stdout or "")).split())
+    return text[-300:] or f"exit {done.returncode}"
+
+
+def _act(item, host, w, stopped, services) -> str | None:
+    """Remove one item; None when done, else why not."""
+    if item.kind in ("path", "final", "unit", "launchd"):
+        why = refused(item.target, w)
+        if why:
+            return f"refused: {why}"
+    if item.kind == "unit":
+        if host.which("systemctl"):
+            host.run(["systemctl", "--user", "disable", "--now", Path(item.target).name], COMMAND_TIMEOUT)
+        _remove(Path(item.target))
+        if host.which("systemctl"):
+            host.run(["systemctl", "--user", "daemon-reload"], COMMAND_TIMEOUT)
+        return None
+    if item.kind == "launchd":
+        if host.which("launchctl"):
+            host.run(["launchctl", "bootout", f"gui/{os.getuid()}", item.target], COMMAND_TIMEOUT)
+        _remove(Path(item.target))
+        return None
+    if item.kind == "process":
+        return stop_processes(w)
+    if item.kind == "service":
+        problems = []
+        for name in item.target.split():
+            done = services.phone_stop(host) if name == "phone" else services.stop(name, host)
+            stopped[name] = done
+            if done["status"] == "needs attention":
+                problems.append(f"{_label(name)}: {done['detail']}")
+        return "; ".join(problems) or None
+    if item.kind == "container":
+        problem = (stopped.get(item.service) or {}).get("detail") \
+            if (stopped.get(item.service) or {}).get("status") == "needs attention" else None
+        if problem:
+            return f"not removed: its service could not be stopped ({problem})"
+        now = host.containers([item.target])
+        if item.target not in now:
+            return None
+        if item.target == "neuroscifi-searxng":
+            look = host.run(["docker", "inspect", "--type", "container", "--format",
+                             "{{index .Config.Labels \"neuroscifi.component\"}}", item.target], 30)
+            if (look.stdout or "").strip() != "searxng":
+                return "kept: a container of that name that NeuroSciFi did not start (no neuroscifi.component label)"
+        if (now[item.target] or {}).get("status") in ("running", "restarting", "paused"):
+            host.run(["docker", "stop", "-t", "30", item.target], COMMAND_TIMEOUT)
+        done = host.run(["docker", "rm", item.target], COMMAND_TIMEOUT)
+        return None if done.returncode == 0 or item.target not in host.containers([item.target]) else _tail(done)
+    if item.kind == "image":
+        if not host.has_image(item.target):
+            return None
+        done = host.run(["docker", "image", "rm", "--", item.target], COMMAND_TIMEOUT)
+        return None if done.returncode == 0 else _tail(done)
+    if item.kind == "volume":
+        done = host.run(["docker", "volume", "rm", "--", item.target], COMMAND_TIMEOUT)
+        return None if done.returncode == 0 else _tail(done)
+    if item.kind in ("path", "final"):
+        path = Path(item.target)
+        if not os.path.lexists(path):
+            return None
+        if item.kind == "final":   # the program runs from here: removed by rm, with nothing left to import
+            done = subprocess.run(["rm", "-rf", "--", str(path)], capture_output=True, text=True,
+                                  timeout=COMMAND_TIMEOUT, cwd="/")
+            return None if not os.path.lexists(path) else _tail(done)
+        _remove(path, item.keep)
+        return None
+    return f"no way to remove a {item.kind}"
+
+
+def _short(path) -> str:
+    text, home = str(path), str(account_home())
+    return "~" + text[len(home):] if home not in ("", "/") and (text == home or text.startswith(home + "/")) else text
+
+
+def _size(n) -> str:
+    if n >= 1e9:
+        return f"{n / 1e9:.1f} GB"
+    if n >= 1e6:
+        return f"{n / 1e6:.0f} MB"
+    if n >= 1e3:
+        return f"{n / 1e3:.0f} KB"
+    return f"{n} bytes" if n else ""
+
+
+def _log(path: Path, lines) -> str | None:
+    """Append `lines` to the removal log (0600, never through a link); its path, or None when it cannot be written."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        return str(path)
+    except OSError:
+        return None
+
+
+def execute(w: Where, items, level, host=None) -> list[Item]:
+    """Remove the items of `level` in order, the app and uv's pieces last: everything this needs is imported first,
+    as the program runs from them."""
+    from .stack import services
+    host = host or _host()
+    stopped = {}
+    os.chdir("/")              # the app folder may be the current one: it is removed
+    for item in sorted(chosen(items, level), key=lambda i: i.kind == "final"):
+        try:
+            why = _act(item, host, w, stopped, services)
+        except OSError as error:
+            why = f"{type(error).__name__}: {error}"
+        if why is None:
+            item.status = "removed"
+        elif why.startswith("kept:"):
+            item.status, item.note = "kept", why
+        else:
+            item.status, item.note = "failed", why
+    for item in chosen(items, level):   # a folder that held the app, removed last: gone too once it is empty
+        if item.keep and item.status == "removed" and os.path.isdir(item.target) \
+                and not os.path.islink(item.target) and not os.listdir(item.target):
+            os.rmdir(item.target)
+    for item in items:
+        if item.status == "planned":
+            item.status = "kept" if item.level in (KEPT, EVERYTHING) else item.status
+    return items
+
+
+# ---- what is said ----------------------------------------------------------------------------------------------------
+
+def _row(item) -> str:
+    target = item.target if item.kind in ("container", "image", "volume", "process", "service") \
+        else _short(item.target)
+    if item.kind == "process":
+        target = f"process {target}"
+    size = _size(item.bytes)
+    return f"  {item.what}: {target}" + (f"  ({size})" if size else "")
+
+
+LEVEL_WORDS = {APP: words("Remove NeuroSciFi, keep {agent's} memory"),
+               EVERYTHING: words("Remove everything, including {agent's} memory, settings and keys")}
+
+
+def show_plan(items, level=None) -> None:
+    app = chosen(items, APP)
+    extra = [i for i in items if i.level == EVERYTHING]
+    kept = [i for i in items if i.level == KEPT]
+    admin = [i for i in items if i.level == ADMIN]
+    if app:
+        print("NeuroSciFi on your machine:")
+        for item in app:
+            print(_row(item))
+    if extra:
+        print(words("\n{Agent's} memory, settings and keys:") if level == EVERYTHING else
+              words("\n{Agent's} memory, settings and keys (kept unless you remove everything):"))
+        for item in extra:
+            print(_row(item) + (f"\n    {item.note}" if item.note else ""))
+    if kept:
+        print("\nKept in any case:")
+        for item in kept:
+            print(_row(item) + (f"\n    {item.note}" if item.note else ""))
+    for item in admin:
+        print(f"\n{item.what[0].upper() + item.what[1:]} needs an administrator (nothing here uses sudo). "
+              "To remove it, run:")
+        for line in item.target.splitlines():
+            print(f"  {line}")
+
+
+def _freed(items) -> int:
+    return sum(i.bytes for i in items if i.status == "removed")
+
+
+def show_end(items, level, log) -> None:
+    removed = [i for i in items if i.status == "removed"]
+    failed = [i for i in items if i.status == "failed"]
+    kept = [i for i in items if i.status == "kept"]
+    if removed:
+        print("\nRemoved:")
+        for item in removed:
+            print(_row(item))
+        print(f"Space freed: about {_size(_freed(items)) or '0 bytes'}.")
+    if failed:
+        print("\nNot removed:")
+        for item in failed:
+            print(_row(item) + f"\n    {item.note}")
+    if kept:
+        print("\nKept, where they are:")
+        for item in kept:
+            print(_row(item) + (f"\n    {item.note}" if item.note and not item.note.startswith("your ") else ""))
+    for item in [i for i in items if i.level == ADMIN]:
+        print(f"\n{item.what[0].upper() + item.what[1:]} is still there: an administrator removes it with")
+        for line in item.target.splitlines():
+            print(f"  {line}")
+    if level == APP:
+        print(words("\nReinstalling later finds the kept memory of {agent} in place: open the installer you "
+                    "downloaded again, or run:"))
+        print(f"  {PAGE_COMMAND}")
+        if kept:
+            print("To remove the kept memory, settings and keys too:")
+            print(f"  {PAGE_COMMAND} -s -- --uninstall --everything")
+    else:
+        print(words("\nNothing of {agent's} memory was kept: a new install starts afresh."))
+    print("\nOn your phone: Pocket cannot reach your machine any more, and a phone cannot be reached from the computer."
+          " Remove Pocket from the phone's home screen yourself (touch and hold its icon, then remove it)"
+          + (", and, if you installed NeuroSciFi's certificate there, remove that certificate in the phone's "
+             "settings." if level == EVERYTHING else "."))
+    if log:
+        print(f"Log: {_short(log)}")
+
+
+# ---- the command -----------------------------------------------------------------------------------------------------
+
+def _tty() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _choose(items) -> str | None:
+    """The level the person picks (APP, EVERYTHING) or None for Cancel."""
+    app = _size(sum(i.bytes for i in chosen(items, APP)))
+    every = _size(sum(i.bytes for i in chosen(items, EVERYTHING)))
+    print("\nWhat should go?")
+    print(f"  1) {LEVEL_WORDS[APP]}" + (f" (frees about {app})" if app else ""))
+    print(f"  2) {LEVEL_WORDS[EVERYTHING]}" + (f" (frees about {every})" if every else ""))
+    print("  3) Cancel")
+    answer = ASK.line("Choose [1/2/3]: ").strip().lower()
+    return {"1": APP, "2": EVERYTHING}.get(answer)
+
+
+def _confirm_everything() -> bool:
+    answer = ASK.line(words("This removes {agent's} memory for good. Type ") + WORD + " to confirm: ").strip()
+    return answer.lower() == WORD
+
+
+def run(a, host=None) -> tuple[dict, int]:
+    w = where(a.dir)
+    level = EVERYTHING if a.everything else APP
+    notes: list[str] = []
+    items = plan(w, level, host, notes)
+    report = {"level": level, "dry_run": bool(a.dry_run), "app": str(w.app), "notes": notes, "log": None}
+    asking = not a.yes and not a.dry_run and not a.json
+    menu = asking and not a.everything          # the menu offers both levels
+    left = chosen(items, EVERYTHING if menu else level)
+    if not a.json:
+        print("NeuroSciFi removal")
+        if a.dry_run:
+            print("Dry run: every item is shown, nothing is changed.\n")
+        if not left:
+            print("Nothing of NeuroSciFi is left to remove on your machine.")
+        show_plan(items, None if menu else level)
+        for note in notes:
+            print(f"\nNote: {note}.")
+    if not left:
+        if not a.json and chosen(items, EVERYTHING):
+            print("\nTo remove the kept memory, settings and keys too:\n"
+                  f"  {PAGE_COMMAND} -s -- --uninstall --everything")
+        report.update(items=[asdict(i) for i in items], freed_bytes=0)
+        return report, 0
+    if asking:
+        if not _tty():
+            print("\nNothing was changed: there is no terminal to ask in. Run it again with --yes (or "
+                  "--everything --yes to remove everything).")
+            return report, 2
+        if not a.everything:
+            level = _choose(items)
+            if level is None:
+                print("Cancelled. Nothing was changed.")
+                return {**report, "level": None}, 0
+        else:
+            print(f"\n{LEVEL_WORDS[EVERYTHING]}.")
+        if level == EVERYTHING and not _confirm_everything():
+            print("Not confirmed. Nothing was changed.")
+            return {**report, "level": None}, 0
+        if level != (EVERYTHING if a.everything else APP):
+            items = plan(w, level, host, [])    # the log's place and the administrator's steps follow the level
+    report["level"] = level
+    if a.dry_run:
+        report.update(items=[asdict(i) for i in items], freed_bytes=0, would_free_bytes=sum(
+            i.bytes for i in chosen(items, level)))
+        if not a.json:
+            print(f"\nDry run: \u201c{LEVEL_WORDS[level]}\u201d would free about "
+                  f"{_size(report['would_free_bytes']) or '0 bytes'}. Nothing was changed.")
+        return report, 0
+    if not a.json:
+        print(f"\n{LEVEL_WORDS[level]}:")
+    started = time.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        execute(w, items, level, host)
+    except KeyboardInterrupt:
+        _log(w.log_path(level), [f"==== {started} nsf uninstall ({level}): stopped with Ctrl-C"] +
+             [f"{i.status} {i.kind} {i.target}" for i in items if i.status != "planned"])
+        print("\nStopped (Ctrl-C). What was removed is gone; run the removal again to finish.", file=sys.stderr)
+        return report, 130
+    log = _log(w.log_path(level), [f"==== {started} nsf uninstall ({level})"] +
+               [f"{i.status} {i.kind} {i.target}" + (f" ({i.bytes} bytes)" if i.bytes else "")
+                + (f": {i.note}" if i.note and i.status != "removed" else "") for i in items])
+    failed = [i for i in items if i.status == "failed"]
+    report.update(items=[asdict(i) for i in items], freed_bytes=_freed(items), log=log)
+    if not a.json:
+        show_end(items, level, log)
+    return report, 2 if failed else 0
+
+
+def _main(a):
+    if a.json and not (a.yes or a.dry_run):
+        print("nsf uninstall: --json asks nothing, so it needs --yes or --dry-run", file=sys.stderr)
+        return 2
+    try:
+        report, code = run(a)
+    except KeyboardInterrupt:
+        print("\nnsf uninstall: stopped (Ctrl-C).", file=sys.stderr)
+        return 130
+    if a.json:
+        print(json.dumps({**report, "exit": code}, indent=2, sort_keys=True, default=str))
+    return code

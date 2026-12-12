@@ -1,0 +1,584 @@
+"""`nsf uninstall` (src/neuroscifi/uninstall_cli.py): the two levels, the question, dry runs, a second run, odd paths,
+Docker resources NeuroSciFi does not name, a custom app folder, and the running processes.
+
+Each case gets a home folder of its own and a PATH whose `docker` and `systemctl` are fakes (a docker that keeps its
+containers and images in a JSON file and records every call; a systemctl that says no unit is active), so nothing
+here can reach the host's own Docker or units. The hardened system install is looked for under
+NSF_UNINSTALL_SYSROOT, a folder of the case's own."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+import pytest
+
+from neuroscifi import cli, uninstall_cli
+from neuroscifi.stack import services
+
+FAKE_DOCKER = r'''#!PYTHON
+import json, os, sys
+state_path = os.environ["FAKE_DOCKER_STATE"]
+state = json.load(open(state_path))
+argv = sys.argv[1:]
+with open(os.environ["FAKE_DOCKER_LOG"], "a") as log:
+    log.write(json.dumps(argv) + "\n")
+
+def save():
+    json.dump(state, open(state_path, "w"))
+
+def derived(ref):           # every image built on ref, ref included
+    out = {ref}
+    for name, image in state["images"].items():
+        if image.get("base") in out:
+            out.add(name)
+    return out
+
+boxes, images = state["containers"], state["images"]
+if argv[:1] == ["info"]:
+    print(json.dumps({"ServerVersion": "28.3.0", "DiscoveredDevices": [{"Source": "cdi", "ID": "nvidia.com/gpu=all"}]}))
+elif argv[:1] == ["inspect"]:
+    fmt = argv[argv.index("--format") + 1] if "--format" in argv else None
+    names = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--type", "--format")]
+    found = [n for n in names if n in boxes]
+    if fmt:
+        for n in found:
+            print(boxes[n].get("labels", {}).get("neuroscifi.component", ""))
+    else:
+        print(json.dumps([{"Name": "/" + n, "RestartCount": 0, "Config": {"Labels": boxes[n].get("labels", {}),
+                                                                           "Image": boxes[n]["image"]},
+                           "State": {"Status": boxes[n]["status"], "Running": boxes[n]["status"] == "running",
+                                     **({"Health": {"Status": "healthy"}} if boxes[n]["status"] == "running" else {})},
+                           "NetworkSettings": {"Ports": {}}} for n in found]))
+    sys.exit(0 if len(found) == len(names) else 1)
+elif argv[:2] == ["image", "inspect"]:
+    ref = argv[-1]
+    if ref not in images:
+        sys.exit(1)
+    print(images[ref]["size"] if "{{.Size}}" in argv else "sha256:" + ref)
+elif argv[:1] == ["ps"]:
+    ref = argv[argv.index("--filter") + 1].split("=", 1)[1]
+    for name, box in boxes.items():
+        if box["image"] in derived(ref):
+            print(name)
+elif argv[:1] == ["stop"]:
+    if argv[-1] in boxes:
+        boxes[argv[-1]]["status"] = "exited"
+        save()
+elif argv[:1] == ["rm"]:
+    if argv[-1] not in boxes:
+        print("Error: No such container: " + argv[-1], file=sys.stderr)
+        sys.exit(1)
+    if boxes[argv[-1]]["status"] == "running" and "-f" not in argv:
+        print("Error: container is running", file=sys.stderr)
+        sys.exit(1)
+    del boxes[argv[-1]]
+    save()
+elif argv[:2] == ["image", "rm"]:
+    ref = argv[-1]
+    users = [n for n, b in boxes.items() if b["image"] in derived(ref)]
+    if users:
+        print(f"Error: conflict: unable to remove {ref}: used by {users[0]}", file=sys.stderr)
+        sys.exit(1)
+    images.pop(ref, None)
+    save()
+elif argv[:2] == ["volume", "inspect"]:
+    sys.exit(0 if argv[-1] in state.get("volumes", []) else 1)
+elif argv[:2] == ["volume", "rm"]:
+    state["volumes"].remove(argv[-1])
+    save()
+else:
+    sys.exit(0)
+'''
+TOOLS = ("bash", "sh", "rm", "env", "cat", "dirname", "basename", "mkdir", "chmod", "tr", "sed", "grep", "awk", "ps",
+         "head", "id")
+SYSTEMCTL = """#!/bin/sh
+echo "systemctl $*" >> "$FAKE_DOCKER_LOG.systemctl"
+case " $* " in *" is-active "*|*" is-enabled "*) exit 3 ;; esac
+exit 0
+"""
+
+
+def _refs():
+    """The images the stack names (from the deploy settings, as the removal reads them)."""
+    host = services.Host(runner=lambda argv, timeout: subprocess.CompletedProcess(argv, 1, "", ""))
+    refs = {}
+    for name in ("model", "voice", "search"):
+        for image in services.images(name, host):
+            refs.setdefault(image["ref"], image)
+    return refs
+
+
+class Box:
+    """One machine: a home folder with a NeuroSciFi the installer made, a fake Docker, a fake systemctl."""
+
+    def __init__(self, base: Path, monkeypatch, capsys):
+        self.base, self.capsys, self.monkeypatch = base, capsys, monkeypatch
+        self.home = base / "h"
+        self.data = self.home / ".local" / "share"
+        self.config = self.home / ".config"
+        self.state = self.home / ".local" / "state"
+        self.cache = self.home / ".cache"
+        self.bin = self.home / ".local" / "bin"
+        self.sysroot = base / "sysroot"
+        self.sysroot.mkdir(parents=True)
+        self.fakes = base / "fakes"
+        self.fakes.mkdir()
+        self.docker_state = base / "docker.json"
+        self.docker_log = base / "docker.log"
+        self.docker_log.write_text("")
+        (self.fakes / "docker").write_text(FAKE_DOCKER.replace("PYTHON", sys.executable))
+        (self.fakes / "systemctl").write_text(SYSTEMCTL)
+        for name in ("docker", "systemctl"):
+            (self.fakes / name).chmod(0o755)
+        tools = base / "tools"            # the host's basic tools, and never its docker or systemctl
+        tools.mkdir()
+        for name in TOOLS:
+            found = shutil.which(name)
+            if found:
+                (tools / name).symlink_to(found)
+        self.docker({}, {})
+        for key, value in {"HOME": str(self.home), "XDG_DATA_HOME": str(self.data),
+                           "XDG_CONFIG_HOME": str(self.config), "XDG_STATE_HOME": str(self.state),
+                           "XDG_CACHE_HOME": str(self.cache), "NSF_UNINSTALL_SYSROOT": str(self.sysroot),
+                           "PATH": f"{self.fakes}:{tools}", "FAKE_DOCKER_STATE": str(self.docker_state),
+                           "FAKE_DOCKER_LOG": str(self.docker_log)}.items():
+            monkeypatch.setenv(key, value)
+        for key in ("NSF_DB", "NSF_INFERENCE_DIR", "NSF_MEMORY_DIR", "NSF_VLLM_IMAGE", "NSF_VOICE_ASR_IMAGE"):
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setattr(uninstall_cli, "_tty", lambda: False)
+        monkeypatch.chdir(base)
+        # the real command runner, safe here: PATH holds the fake docker and systemctl and no real one
+        monkeypatch.setattr(services, "_run", services._run.real)
+
+    # ---- what the machine holds ----
+
+    def install(self, app=None, *, uv=True, record=True, made=True):
+        """What the installer and `nsf setup` leave: the app (with its marks), its .venv, the nsf link, uv, the
+        installer's record and log, the individual, settings and keys, the weights, a cache."""
+        app = app or self.data / "neuroscifi" / "app"
+        (app / "src" / "neuroscifi").mkdir(parents=True)
+        (app / "pyproject.toml").write_text('[project]\nname = "neuroscifi"\nversion = "0.7.0"\n')
+        (app / "src" / "neuroscifi" / "cli.py").write_text("")
+        if made:
+            (app / ".git").mkdir()
+            (app / ".git" / "neuroscifi-installed").write_text("abc\n")
+        (app / ".venv" / "bin").mkdir(parents=True)
+        (app / ".venv" / ".neuroscifi-installer").write_text("")
+        (app / ".venv" / "bin" / "nsf").write_text("#!/bin/sh\n")
+        self.bin.mkdir(parents=True, exist_ok=True)
+        (self.bin / "nsf").symlink_to(app / ".venv" / "bin" / "nsf")
+        if uv:
+            (self.bin / "uv").write_text("uv")
+            (self.bin / "uvx").write_text("uvx")
+            (self.data / "uv" / "python").mkdir(parents=True)
+            (self.data / "uv" / "python" / "python3.12").write_text("p" * 5000)
+        (self.state / "neuroscifi").mkdir(parents=True, exist_ok=True)
+        if record:
+            (self.state / "neuroscifi" / "install.json").write_text(json.dumps(
+                {"version": 1, "complete": True, "result": "ready", "done": ["prepare", "uv", "app"] if uv else
+                 ["prepare", "app"], "uv_by_installer": uv, "choices": {"dir": str(app)}}))
+        (self.state / "neuroscifi" / "install.log").write_text("log\n")
+        db = self.data / "neuroscifi" / "individual.sqlite"
+        db.parent.mkdir(parents=True, exist_ok=True)
+        db.write_text("memory" * 1000)
+        (db.parent / "individual.pocket.sqlite").write_text("pairings")
+        (db.parent / "individual.sqlite.resources").mkdir()
+        (self.config / "neuroscifi" / "pocket").mkdir(parents=True)
+        (self.config / "neuroscifi" / "pocket" / "server.key").write_text("key")
+        (self.config / "neuroscifi" / "setup.json").write_text(json.dumps({"version": 2, "db": str(db),
+                                                                           "profile": "full", "services": []}))
+        (self.config / "neuroscifi" / "setup.json").chmod(0o600)
+        weights = self.data / "neuroscifi" / "models" / "kokoro-82m"
+        weights.mkdir(parents=True)
+        (weights / "kokoro-v1_0.pth").write_bytes(b"w" * 300_000)
+        (self.cache / "neuroscifi" / "vllm").mkdir(parents=True)
+        (self.cache / "neuroscifi" / "vllm" / "compiled").write_text("c" * 2000)
+        return app
+
+    def docker(self, containers, images, volumes=()):
+        self.docker_state.write_text(json.dumps({"containers": containers, "images": images,
+                                                 "volumes": list(volumes)}))
+
+    def docker_now(self):
+        return json.loads(self.docker_state.read_text())
+
+    def docker_calls(self):
+        return [json.loads(line) for line in self.docker_log.read_text().splitlines()]
+
+    def files(self, root=None):
+        root = root or self.home
+        return sorted(str(p.relative_to(root)) for p in root.rglob("*"))
+
+    # ---- running it ----
+
+    def run(self, *args, answers=(), tty=None):
+        if tty is not None or answers:
+            self.monkeypatch.setattr(uninstall_cli, "_tty", lambda: True)
+        pending = list(answers)
+        asked = []
+
+        def line(prompt):
+            asked.append(prompt)
+            return pending.pop(0)
+        self.monkeypatch.setattr(uninstall_cli.ASK, "line", line)
+        self.capsys.readouterr()
+        code = cli.main(["uninstall", *args])
+        out = self.capsys.readouterr()
+        self.asked = asked
+        return code, out.out + out.err
+
+    def report(self, *args):
+        code, text = self.run("--json", *args)
+        return code, json.loads(text)
+
+
+@pytest.fixture
+def box(tmp_path, monkeypatch, capsys):
+    return Box(tmp_path, monkeypatch, capsys)
+
+
+KEPT_BY_DEFAULT = [".config/neuroscifi", ".config/neuroscifi/pocket", ".config/neuroscifi/pocket/server.key",
+                   ".config/neuroscifi/setup.json", ".local", ".local/share", ".local/share/neuroscifi",
+                   ".local/share/neuroscifi/individual.pocket.sqlite", ".local/share/neuroscifi/individual.sqlite",
+                   ".local/share/neuroscifi/individual.sqlite.resources", ".local/state",
+                   ".local/state/neuroscifi", ".local/state/neuroscifi/uninstall.log"]
+
+
+# ---- level (a): remove NeuroSciFi, keep the memory ------------------------------------------------------------------
+
+def test_the_default_removes_neuroscifi_and_keeps_the_individual_settings_and_keys(box):
+    box.install()
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert box.files() == [".cache", ".config", *KEPT_BY_DEFAULT[:4], ".local", ".local/bin", *KEPT_BY_DEFAULT[5:]]
+    assert "Kept, where they are:" in text and "~/.local/share/neuroscifi" in text and "~/.config/neuroscifi" in text
+    assert "Reinstalling later finds the kept memory of your Neuro agent in place" in text
+    assert "Remove Pocket from the phone's home screen yourself" in text
+    assert "Space freed: about" in text and "the model weights: ~/.local/share/neuroscifi/models  (3" in text
+    log = (box.state / "neuroscifi" / "uninstall.log").read_text()
+    assert "nsf uninstall (app)" in log and "removed final" in log
+    assert oct((box.state / "neuroscifi" / "uninstall.log").stat().st_mode & 0o777) == "0o600"
+
+
+def test_the_question_lists_every_item_with_its_path_and_size_before_it_asks(box):
+    box.install()
+    code, text = box.run(answers=["1"], tty=True)
+    assert code == 0, text
+    asked_at = text.index("What should go?")
+    for line in ("the app folder, with its Python environment: ~/.local/share/neuroscifi/app",
+                 "the model weights: ~/.local/share/neuroscifi/models  (", "the nsf command: ~/.local/bin/nsf",
+                 "uv, which the installer put here: ~/.local/bin/uv", "the services' caches: ~/.cache/neuroscifi",
+                 "your settings and keys (Pocket's certificate and its authority among them): ~/.config/neuroscifi",
+                 "your Neuro agent's memory: the individual, Pocket's pairings and your files there: "
+                 "~/.local/share/neuroscifi  ("):
+        assert line in text[:asked_at], line
+    assert "1) Remove NeuroSciFi, keep your Neuro agent's memory" in text
+    assert "2) Remove everything, including your Neuro agent's memory, settings and keys" in text
+    assert "3) Cancel" in text and box.asked == ["Choose [1/2/3]: "]
+    assert (box.data / "neuroscifi" / "individual.sqlite").exists() and not (box.bin / "nsf").exists()
+
+
+def test_cancel_and_no_terminal_change_nothing(box):
+    box.install()
+    before = box.files()
+    code, text = box.run(answers=["3"])
+    assert code == 0 and "Cancelled. Nothing was changed." in text and box.files() == before
+    box.monkeypatch.setattr(uninstall_cli, "_tty", lambda: False)
+    code, text = box.run()
+    assert code == 2 and "no terminal to ask in" in text and "--yes" in text and box.files() == before
+    code, text = box.run("--json")
+    assert code == 2 and "--json asks nothing" in text and box.files() == before
+
+
+# ---- level (b): everything, with a typed word --------------------------------------------------------------------------
+
+def test_everything_needs_the_word_and_then_leaves_nothing_but_its_log(box):
+    box.install()
+    before = box.files()
+    for answer in ("yes", "y", "", "EVERYTHIN"):
+        code, text = box.run("--everything", answers=[answer])
+        assert code == 0 and "Not confirmed. Nothing was changed." in text and box.files() == before
+    assert "Type everything to confirm" in box.asked[0]
+    code, text = box.run("--everything", answers=["everything"])
+    assert code == 0, text
+    assert box.files() == [".cache", ".config", ".local", ".local/bin", ".local/share", ".local/state",
+                           ".local/state/neuroscifi-uninstall.log"]
+    assert "Nothing of your Neuro agent's memory was kept: a new install starts afresh." in text
+    assert "if you installed NeuroSciFi's certificate there, remove that certificate" in text
+
+
+def test_the_menu_choice_of_everything_asks_the_word_too(box):
+    box.install()
+    code, text = box.run(answers=["2", "nope"])
+    assert code == 0 and "Not confirmed" in text and (box.data / "neuroscifi" / "individual.sqlite").exists()
+    code, text = box.run(answers=["2", "everything"])
+    assert code == 0 and not (box.data / "neuroscifi").exists() and not (box.config / "neuroscifi").exists()
+
+
+def test_everything_with_yes_asks_nothing_and_yes_alone_never_removes_the_memory(box):
+    box.install()
+    code, report = box.report("--yes")
+    assert code == 0 and report["level"] == "app" and (box.data / "neuroscifi" / "individual.sqlite").exists()
+    code, report = box.report("--everything", "--yes")
+    assert code == 0 and report["level"] == "everything" and not (box.data / "neuroscifi").exists()
+    assert report["log"] == str(box.state / "neuroscifi-uninstall.log")
+
+
+# ---- dry run, a second run -------------------------------------------------------------------------------------------
+
+def test_a_dry_run_changes_nothing_at_either_level(box):
+    box.install()
+    box.docker({"neuroscifi-vllm": {"status": "running", "image": next(iter(_refs()))}},
+               {ref: {"size": 1000} for ref in _refs()})
+    before, docker_before = box.files(), box.docker_now()
+    for args in ((), ("--everything",)):
+        code, text = box.run("--dry-run", *args)
+        assert code == 0 and "Dry run: every item is shown, nothing is changed." in text
+        assert "would free about" in text and "Nothing was changed." in text
+        code, report = box.report("--dry-run", *args)
+        assert code == 0 and report["freed_bytes"] == 0 and report["would_free_bytes"] > 0
+    assert box.files() == before and box.docker_now() == docker_before
+    changing = {"stop", "rm", "pull", "run", "build"}
+    assert not [c for c in box.docker_calls() if changing & set(c)]
+
+
+def test_a_second_run_says_there_is_nothing_left(box):
+    box.install()
+    assert box.run("--yes")[0] == 0
+    code, text = box.run("--yes")
+    assert code == 0 and "Nothing of NeuroSciFi is left to remove on your machine." in text
+    assert "--uninstall --everything" in text          # how to remove what was kept
+    assert box.run("--everything", "--yes")[0] == 0
+    code, text = box.run("--everything", "--yes")
+    assert code == 0 and "Nothing of NeuroSciFi is left to remove on your machine." in text
+
+
+# ---- safety ----------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("odd", ["/", "HOME", "HOME/..", "HOME/../h", "relative/app", "/etc", "HOME/Documents"])
+def test_odd_paths_are_refused(box, odd):
+    box.install()
+    w = uninstall_cli.where()
+    path = odd.replace("HOME", str(box.home))
+    assert uninstall_cli.refused(path, w), path
+
+
+def test_a_recorded_folder_that_is_odd_is_never_removed(box, monkeypatch):
+    box.install()
+    record = box.state / "neuroscifi" / "install.json"
+    for odd in ("/", str(box.home), str(box.home / ".."), "relative"):
+        data = json.loads(record.read_text())
+        data["choices"]["dir"] = odd
+        record.write_text(json.dumps(data))
+        w = uninstall_cli.where()
+        assert not w.is_app or w.app in (Path("/"), box.home), odd
+        items = uninstall_cli.plan(w, "everything")
+        assert not [i for i in items if i.key == "app" and i.level != "kept"], odd
+    for _ in range(2):
+        box.home.joinpath("Documents").mkdir(exist_ok=True)
+    (box.home / "Documents" / "mine.txt").write_text("mine")
+    data["choices"]["dir"] = str(box.home)
+    record.write_text(json.dumps(data))
+    assert box.run("--everything", "--yes")[0] in (0, 2)
+    assert (box.home / "Documents" / "mine.txt").read_text() == "mine"
+
+
+def test_links_are_removed_never_followed(box, tmp_path):
+    box.install()
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    (outside / "keep.bin").write_text("not neuroscifi's")
+    models = box.data / "neuroscifi" / "models"
+    (models / "kokoro-82m").rename(outside / "kokoro-82m")
+    (models / "kokoro-82m").symlink_to(outside / "kokoro-82m")
+    (box.cache / "neuroscifi" / "link").symlink_to(outside)
+    code, text = box.run("--everything", "--yes")
+    assert code == 0, text
+    assert (outside / "keep.bin").read_text() == "not neuroscifi's" and (outside / "kokoro-82m").is_dir()
+    assert not os.path.lexists(models) and not os.path.lexists(box.cache / "neuroscifi")
+
+
+def test_a_root_reached_through_a_link_is_refused(box, tmp_path):
+    box.install()
+    real = tmp_path / "real-cache"
+    (box.cache / "neuroscifi").rename(real)
+    (box.cache / "neuroscifi").symlink_to(real)
+    w = uninstall_cli.where()
+    assert "is a link" in uninstall_cli.refused(str(box.cache / "neuroscifi" / "vllm"), w)
+    assert uninstall_cli.refused(str(box.cache / "neuroscifi"), w) is None     # the link itself may go
+
+
+# ---- Docker: only what NeuroSciFi names --------------------------------------------------------------------------------
+
+def test_only_named_containers_and_images_go_and_an_image_in_use_by_another_container_stays(box):
+    box.install()
+    refs = _refs()
+    vllm = next(r for r, i in refs.items() if i.get("base") or "vllm-openai" in r)
+    asr = next(r for r in refs if "voice-asr" in r)
+    tts = next(r for r in refs if "voice-tts" in r)
+    search = next(r for r in refs if "searxng" in r)
+    box.docker(
+        {"neuroscifi-vllm": {"status": "running", "image": vllm},
+         "neuroscifi-voice-asr": {"status": "exited", "image": asr},
+         "neuroscifi-searxng": {"status": "exited", "image": search, "labels": {"neuroscifi.component": "searxng"}},
+         "my-postgres": {"status": "running", "image": "postgres:16"},
+         "neuroscifi-vllm-old": {"status": "exited", "image": "neuroscifi-voice-asr:0.6.0"}},
+        {vllm: {"size": 38_664_287_829}, asr: {"size": 38_957_776_032, "base": vllm},
+         tts: {"size": 39_038_471_144, "base": vllm}, search: {"size": 394_997_623},
+         "postgres:16": {"size": 400_000_000}, "neuroscifi-voice-asr:0.6.0": {"size": 1, "base": vllm}})
+    code, text = box.run("--dry-run")
+    assert "the container image of voice: neuroscifi-voice-asr:0.7.0  (293 MB)" in text   # what it adds to vLLM's
+    assert "used by your container neuroscifi-vllm-old" in text           # built on the vLLM image, not ours
+    code, text = box.run("--yes")
+    assert code == 0, text
+    now = box.docker_now()
+    assert set(now["containers"]) == {"my-postgres", "neuroscifi-vllm-old"}
+    assert set(now["images"]) == {"postgres:16", "neuroscifi-voice-asr:0.6.0", vllm}
+    removed = [c[-1] for c in box.docker_calls() if c[:2] == ["image", "rm"]]
+    assert sorted(removed) == sorted([asr, tts, search])
+    assert not [c for c in box.docker_calls() if c[:1] in (["rm"], ["stop"]) and c[-1] in ("my-postgres",
+                                                                                           "neuroscifi-vllm-old")]
+    assert "kept: used by your container neuroscifi-vllm-old" in text
+
+
+def test_a_searxng_container_without_neuroscifis_label_is_kept(box):
+    box.install()
+    box.docker({"neuroscifi-searxng": {"status": "exited", "image": "someone/searxng:1"}}, {})
+    code, text = box.run("--yes")
+    assert code == 0 and "neuroscifi-searxng" in box.docker_now()["containers"]
+    assert "kept: a container of that name that NeuroSciFi did not start" in text
+
+
+def test_a_volume_a_later_package_names_is_removed(box, monkeypatch):
+    box.install()
+    monkeypatch.setattr(uninstall_cli, "VOLUMES", ["neuroscifi-colima-searxng"])
+    box.docker({}, {}, volumes=["neuroscifi-colima-searxng", "someone-elses"])
+    assert box.run("--yes")[0] == 0
+    assert box.docker_now()["volumes"] == ["someone-elses"]
+
+
+def test_without_docker_the_core_install_is_removed_and_nothing_is_said_about_docker(box):
+    box.install()
+    (box.fakes / "docker").unlink()
+    code, text = box.run("--yes")
+    assert code == 0 and "Docker" not in text and not (box.data / "neuroscifi" / "app").exists()
+
+
+# ---- the app folder ----------------------------------------------------------------------------------------------------
+
+def test_a_custom_dir_recorded_by_the_installer_is_the_one_removed(box, tmp_path):
+    custom = box.home / "apps" / "nsf"
+    box.install(custom)
+    (box.home / "apps" / "other.txt").write_text("mine")
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert not custom.exists() and (box.home / "apps" / "other.txt").exists() and not (box.bin / "nsf").exists()
+    assert "~/apps/nsf" in text
+
+
+def test_dir_names_the_app_folder_when_no_record_does(box):
+    custom = box.home / "elsewhere" / "app"
+    box.install(custom, record=False)
+    assert box.run("--yes")[0] == 0
+    assert custom.exists()                       # without --dir, the usual place: nothing there
+    assert box.run("--yes", "--dir", str(custom))[0] == 0
+    assert not custom.exists()
+
+
+def test_a_folder_the_installer_did_not_make_keeps_everything_but_the_environment_it_made(box):
+    app = box.install(made=False)
+    code, text = box.run("--everything", "--yes")
+    assert code == 0, text
+    assert (app / "pyproject.toml").exists() and not (app / ".venv").exists()
+    assert "your own NeuroSciFi folder" in text and "kept: the installer did not make it" in text
+
+
+def test_uv_goes_only_when_the_installer_put_it_there(box):
+    box.install(uv=False)
+    (box.bin / "uv").write_text("someone else's uv")
+    assert box.run("--yes")[0] == 0
+    assert (box.bin / "uv").read_text() == "someone else's uv"
+
+
+# ---- processes, units, the system install --------------------------------------------------------------------------
+
+def test_the_running_nsf_start_and_its_parts_are_stopped_first(box):
+    app = box.install()
+    python = app / ".venv" / "bin" / "python3"
+    python.symlink_to(sys.executable)
+    procs = [subprocess.Popen([str(python), "-c", "import time; time.sleep(120)", "-m", "neuroscifi.cli", part],
+                              start_new_session=True) for part in ("start", "console")]
+    try:
+        deadline = time.monotonic() + 10
+        while len(uninstall_cli.find_processes(app / ".venv")) < 2 and time.monotonic() < deadline:
+            time.sleep(0.1)
+        found = uninstall_cli.find_processes(app / ".venv")
+        assert sorted(p["start"] for p in found) == [False, True]
+        code, text = box.run("--yes")
+        assert code == 0, text
+        assert "nsf start (its research worker, console and Pocket)" in text
+        for proc in procs:
+            assert proc.wait(timeout=20) is not None
+    finally:
+        for proc in procs:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def test_a_user_unit_is_disabled_then_removed(box):
+    box.install()
+    units = box.config / "systemd" / "user"
+    units.mkdir(parents=True)
+    (units / "neuroscifi-sleep.timer").write_text("[Timer]\n")
+    (units / "someone-else.service").write_text("[Service]\n")
+    assert box.run("--yes")[0] == 0
+    assert not (units / "neuroscifi-sleep.timer").exists() and (units / "someone-else.service").exists()
+    said = (box.base / "docker.log.systemctl").read_text()
+    assert "--user disable --now neuroscifi-sleep.timer" in said
+
+
+def test_a_launchd_agent_a_later_package_lists_is_booted_out_then_removed(box, monkeypatch):
+    box.install()
+    agents = box.home / "Library" / "LaunchAgents"
+    agents.mkdir(parents=True)
+    (agents / "neuroscifi.model.plist").write_text("<plist/>")
+    (agents / "com.example.plist").write_text("<plist/>")
+    (box.fakes / "launchctl").write_text('#!/bin/sh\necho "launchctl $*" >> "$FAKE_DOCKER_LOG.launchctl"\n')
+    (box.fakes / "launchctl").chmod(0o755)
+    monkeypatch.setattr(uninstall_cli, "PATHS", [{"key": "agent", "kind": "launchd", "what": "a launchd agent",
+                                                  "level": "app", "path": "{home}/Library/LaunchAgents/neuroscifi.*"},
+                                                 *uninstall_cli.PATHS])
+    assert box.run("--yes")[0] == 0
+    assert not (agents / "neuroscifi.model.plist").exists() and (agents / "com.example.plist").exists()
+    assert f"bootout gui/{os.getuid()} {agents / 'neuroscifi.model.plist'}" in \
+        (box.base / "docker.log.launchctl").read_text()
+
+
+def test_the_hardened_system_install_is_never_touched_and_its_steps_are_printed(box):
+    box.install()
+    units = box.sysroot / "etc" / "systemd" / "system"
+    units.mkdir(parents=True)
+    (units / "neuroscifi-pocket.service").write_text("")
+    (units / "neuroscifi-searxng.service.d").mkdir()
+    (box.sysroot / "opt" / "neuroscifi").mkdir(parents=True)
+    (box.sysroot / "var" / "lib" / "neuroscifi").mkdir(parents=True)
+    (box.sysroot / "etc" / "passwd").write_text("root:x:0:0::/root:/bin/sh\nneuroscifi:x:998:998::/var/lib:/bin/false\n")
+    before = sorted(str(p) for p in box.sysroot.rglob("*"))
+    code, text = box.run("--yes")
+    assert code == 0 and "needs an administrator" in text
+    assert "sudo systemctl disable --now neuroscifi-pocket.service" in text
+    assert f"sudo rm -rf {box.sysroot / 'opt' / 'neuroscifi'}" in text and "userdel" not in text
+    code, text = box.run("--everything", "--yes")
+    assert "sudo userdel neuroscifi" in text and f"sudo rm -rf {box.sysroot / 'var' / 'lib' / 'neuroscifi'}" in text
+    assert sorted(str(p) for p in box.sysroot.rglob("*")) == before
+
+
+def test_the_removal_list_says_where_each_path_comes_from():
+    """Data, not guesses: every entry names the code that makes its path."""
+    for entry in uninstall_cli.PATHS:
+        assert entry.get("by") and entry["level"] in ("app", "everything"), entry
+        assert entry["path"].split("/")[0] in ("{home}", "{data}", "{config}", "{state}", "{cache}", "{bin}"), entry
