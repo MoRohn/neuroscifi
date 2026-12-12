@@ -1782,7 +1782,7 @@ EOF
         out "  $PAGE_COMMAND -s -- --uninstall --everything"
     elif [ -n "$RM_KEEP" ] && [ "$RM_KEEP_WHY" != "the installer did not make it" ]; then
         out ""
-        out "Your Neuro agent's memory may still be in the app folder kept above; nothing else of it was kept."
+        out "Your Neuro agent's memory may still be in the app folder kept above; nothing else of the memory was kept."
     else
         out ""
         out "Nothing of your Neuro agent's memory was kept: a new install starts afresh."
