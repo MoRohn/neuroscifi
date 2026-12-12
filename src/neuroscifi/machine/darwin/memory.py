@@ -37,9 +37,10 @@ from . import launchd as _launchd
 
 GIB = 1 << 30
 SERVER, FORWARD = "memory", "memory-ports"                  # the launchd parts (labels neuroscifi.<part>)
-RUNTIME_DOWNLOAD = 180_000_000      # bytes the venv's wheels take to download (PyPI sizes of the lock, 2026-12-12)
-RUNTIME_DISK = 1_010_000_000        # bytes the venv takes once installed, its bytecode included (1008 MB on GitHub's
-#                                     macOS runner, 2026-12-12: docs/platform/MACOS_MEMORY.md)
+RUNTIME_DOWNLOAD = 205_000_000      # bytes to download: the lock's wheels (180 MB, PyPI sizes, 2026-12-12) and uv's
+#                                     CPython 3.12.16 for macOS arm64 (25 MB, its install_only_stripped archive)
+RUNTIME_DISK = 1_072_000_000        # bytes on disk: the venv with its bytecode (1001 MB) and uv's CPython (71 MB), as
+#                                     du measured them on GitHub's macOS runner, run 49000695975 (2026-12-12)
 INSTALL_TIMEOUT = 1800.0
 PYTHON = "3.12.16"                  # the venv's interpreter: uv's own CPython build of exactly this version, which uv
 #                                     checks against the sha256 it ships with (--managed-python); never one on the PATH

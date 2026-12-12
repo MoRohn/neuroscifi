@@ -656,3 +656,12 @@ def test_the_macos_workflow_runs_setup_uv_by_commit():
     refs = re.findall(r"^\s*- uses: astral-sh/setup-uv@(\S+)(.*)$", text, re.M)
     assert refs and all(re.fullmatch(r"[0-9a-f]{40}", ref) and re.fullmatch(r" # v\d+\.\d+\.\d+", note)
                         for ref, note in refs), refs
+
+
+def test_the_sizes_the_setup_screen_names_are_the_ones_the_runner_measured():
+    # du on GitHub's macOS runner, run 49000695975: venv 977412 KiB, uv's CPython 3.12.16 69184 KiB; its archive
+    # 25035343 bytes; the lock's wheels about 180 MB
+    assert abs(mac.RUNTIME_DISK - (977412 + 69184) * 1024) < 5_000_000
+    assert abs(mac.RUNTIME_DOWNLOAD - (180_000_000 + 25_035_343)) < 1_000_000
+    needs = (ROOT / "deploy" / "macos" / "providers.json").read_text()
+    assert f"about {round(mac.RUNTIME_DOWNLOAD / 1e6)} MB to download and {mac.RUNTIME_DISK / 1e9:.1f} GB on disk" in needs

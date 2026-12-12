@@ -136,6 +136,17 @@ On GitHub's macOS runner, run 48996087504 on 2026-12-12 ([its files](evidence/ma
 | The contract rows | M1-M5, X1, X2, X4 and X5 pass (15 of 15 checks) |
 | Apple's GPU under the profile | "cannot check" |
 
+After the security review, run 49000695975 on 2026-12-12 (commit 3672b2f8, the same runner image) with the venv on
+uv's CPython 3.12.16 and its packages made exactly the lock's:
+
+| What | Result |
+|---|---|
+| On disk | The venv holds 1001 MB, bytecode included; uv's CPython 3.12.16 holds 71 MB (25 MB to download) |
+| The start | Through launchd at the processor's step. The models loaded in 80 s |
+| The contract rows | M1-M5, X1, X2, X4 and X5 pass (15 of 15 checks) |
+| Apple's GPU under the profile | "cannot check" |
+| The sandbox log | The forwarder tried writing the interpreter's bytecode and was refused (it now runs with `-B`) |
+
 ## What only a real Mac Studio can measure
 
 - Whether Apple's GPU works under `memory.sb`. GitHub's runner has no GPU for Metal: its check says "cannot check".
