@@ -514,7 +514,9 @@ def test_the_design_controls_are_all_there(tmp_path):
     assert len(wildcard) == 3                                 # front, model, forward: each of them listens on a port
     common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home", "read-other-key",
               "procargs", "fork", "exec-sh"]
-    assert all(found[-len(common) - 1:-1] == common and found[-1] == "execv-runtime" for found in ids.values())
+    mach = [f"mach-{label}" for label, name in run.mach.items() if name]        # macOS only: the services it has
+    tail = common + mach + ["execv-runtime"]
+    assert all(found[-len(tail):] == tail for found in ids.values())
     assert {"write-own", "read-input", "read-code"} <= set(ids["decode"])
     assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "read-key"} <= set(ids["front"])
     assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard"} <= \
