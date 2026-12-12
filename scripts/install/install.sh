@@ -681,7 +681,7 @@ recommend() {
             fi
             MACHINE=mac RECOMMEND=core
             if [ "$MAC_STUDIO" = 1 ]; then MACHINE_LABEL="Mac Studio"; else MACHINE_LABEL="a Mac with Apple silicon"; fi
-            lines_add REASONS "the four services and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have"
+            lines_add REASONS "the local model, the search engine, voice and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by meaning runs on a Mac (beta), added after the install with: nsf setup --with memory"
             needs
             return ;;
         windows)
