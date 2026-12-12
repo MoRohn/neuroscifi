@@ -82,36 +82,63 @@ to the installer) also gets its own release instead of a mismatch. The release i
 `.sha256` files, and is never marked the repository's latest release (`--latest=false`), so a product release keeps
 that place.
 
-**How it gets onto the page.** In [`pages.yml`](../../.github/workflows/pages.yml), before the build, with the
-workflow's `GITHUB_TOKEN` (`contents: write` for the build job only):
+**How it gets onto the page.** [`pages.yml`](../../.github/workflows/pages.yml) has four jobs (below, "How it
+deploys"); the release and the count are made in the first two, with the workflow's `GITHUB_TOKEN`:
 
-1. `releases.py files` writes the release's four files, the same bytes the build serves, and prints the tag.
-2. If no release has that tag (`gh api …/releases/tags/<tag>` answers 404), `gh release create` makes it (a draft
-   until the four files are uploaded, then published). Then, or if it existed, `releases.py verify` checks through
-   the API that its assets are exactly those four files, uploaded, with the same sizes and, where GitHub gives one,
-   the same sha256 `digest`. Nothing is downloaded. A mismatch fails the run.
-3. `gh api --paginate "repos/OWNER/NAME/releases?per_page=100"` lists every release; `releases.py count` sums the
-   counts into a small JSON file (total, Linux, Mac, how many releases, since, counted at). If either fails, or no
-   installer release exists, the site is built without it.
-4. `build_site.py --downloads FILE --repo OWNER/NAME --commit SHA` writes the line into `get/` at build time (no
-   script reads or fetches anything) and the same numbers, with the tag and the commit, to `downloads.json` at the
-   site root. Without `--downloads` there is no line, no sentence about the count and no `downloads.json`: never a
-   placeholder, a zero nobody counted, or an old number presented as current. A release with no downloads yet is a
-   counted zero and shows as "0 downloads".
+1. **release** (only on `main`; the only job with `contents: write`, the token given to its one step, the checkout
+   keeping no credentials): `releases.py files` writes the release's four files, the same bytes the build serves, and
+   prints the tag. If no release has that tag (`gh api …/releases/tags/<tag>` answers 404), it first warns about any
+   draft release of that name (see "A creation that stops halfway"), then `gh release create` makes it (a draft until
+   the four files are uploaded, then published). Then, or if it existed, `releases.py verify` checks through the API
+   that its assets are exactly those four files, uploaded, with the same sizes and, where GitHub gives one, the same
+   sha256 `digest`. Nothing is downloaded. The checked tag is the job's output.
+2. **build** (`contents: read`): `gh api --paginate "repos/OWNER/NAME/releases?per_page=100"` lists every release and
+   `releases.py count` sums the counts into a small JSON file (total, Linux, Mac, how many releases, since, counted
+   at). If either fails, or no installer release exists, the site is built without it.
+   `build_site.py --downloads FILE --repo OWNER/NAME --release-tag TAG` writes the line into `get/` at build time (no
+   script reads or fetches anything) and the same numbers, with the tag and the inputs digest (below), to
+   `downloads.json` at the site root; the build fails if its own tag is not the one the release job checked. Without
+   `--downloads` there is no line, no sentence about the count and no `downloads.json`: never a placeholder, a zero
+   nobody counted, or an old number presented as current. A release with no downloads yet is a counted zero and shows
+   as "0 downloads".
 
-**The lag.** A schedule (`7,22,37,52 * * * *`) runs the workflow about every 15 minutes, so the number is usually 10
-to 15 minutes behind, and later when GitHub starts scheduled runs late, which it does under load. A scheduled run
-deploys only when the count or the commit differs from what the live `downloads.json` shows (`releases.py decide`);
-otherwise it stops after counting. If it cannot count, it does not deploy, and the live line keeps its own "Counted"
-time, so an old number always says when it was counted. GitHub turns a public repository's schedules off after 60
-days without activity in the repository; the "Counted" time then stops moving until the workflow is turned on again.
-A push or a run by hand always builds and deploys.
+A run by hand on another branch makes no release and deploys nothing: a `not-main` job says so and fails, and the
+other jobs are skipped.
+
+**The lag, and when a scheduled run deploys.** A schedule (`7,22,37,52 * * * *`) runs the workflow about every 15
+minutes, so the number is usually 10 to 15 minutes behind, and later when GitHub starts scheduled runs late, which it
+does under load. A push or a run by hand always builds and deploys. A scheduled run builds (without the link check)
+and then compares its `downloads.json` with the live one (`releases.py decide`). It deploys when the live site shows
+no count, or another release tag, or other site inputs, or another count, or a count more than 23 hours old;
+otherwise it stops. The site inputs are one sha256 (`build_site.inputs_digest`) over every file the site is made
+from (each output path with the sha256 of its source bytes: `site/`, the entity modules and design files, the brand
+files, the screenshots, `install.sh` and the zips made from it), `build_site.py` itself, the address, the repository
+and the tag; the count is not in it. So a commit to `main` that changes nothing the site is made from never causes a
+deployment, while a push whose own deployment failed is repaired by the next scheduled run, because the live site
+still carries the old inputs. The 23-hour rule keeps "Counted" honest: while counting works, the live time is never
+more than about a day old, so a "Counted" date older than a day means counting has stopped, and the note in the
+terminal way says so.
+
+**A scheduled run never goes red for GitHub's API.** If it cannot look up, make or check the release (a rate limit,
+an outage, a mismatch), cannot count, or the live `downloads.json` does not answer (anything but 200 or 404), it
+writes a warning and does not deploy; the live page keeps its line and its own "Counted" time. On a push or a run by
+hand the same failures stop the run with an error, and a release whose files are not this build's always does. GitHub
+turns a public repository's schedules off after 60 days without activity in the repository; the "Counted" time then
+stops moving until the workflow is turned on again.
+
+**A creation that stops halfway.** `gh release create` makes a draft, uploads the four files, then publishes it. If
+it stops in between (a network failure, a cancelled job), a draft named like the tag is left behind. A draft has no
+tag yet, so the next run's lookup does not see it and makes the release again; the draft is never counted (drafts are
+skipped), but it stays in the repository's releases until someone deletes it. The release job warns about it
+(`releases.py drafts`) each time it is about to make a release; delete the draft on GitHub.
 
 **Our own traffic is not counted.** Nothing in CI downloads a release file: the deployment's smoke check reads the
 release's metadata through the API (`releases.py page-tag`, then `verify`) and downloads only the site's own copies;
 `mac-install.yml` unzips the zip it builds itself; the browser tests answer every `releases/download` request from the
-build's copy (`page.route`). `tests/test_site_downloads.py` fails if any workflow or site script fetches a
-`releases/download` address, uses `gh release download` or reads a `browser_download_url`.
+build's copy (`page.route`). `tests/test_site_downloads.py` fails if any workflow, any script under `scripts/` or any
+browser test under `tests/e2e/` fetches a `releases/download` address, uses `gh release download` or reads a
+`browser_download_url`. The Download links carry `rel="nofollow"`, so search engines' crawlers are asked not to follow
+them.
 
 **Privacy.** The page itself still contacts nothing (CSP `connect-src 'self'`); the number is part of the HTML. A
 click on Download is a request to GitHub, as any download from a GitHub release is.
@@ -169,13 +196,16 @@ python scripts/site/check_links.py               # README.md, docs/README.md, do
 
 [`pages.yml`](../../.github/workflows/pages.yml) runs on a push to `main` that changes `site/**`, `scripts/site/**`, `scripts/install/**`,
 `src/neuroscifi/presence/web/**`, `docs/assets/**` or the workflow itself. It can also be started by hand
-(`workflow_dispatch`), and it runs on a schedule for the downloads count (above). It has three jobs:
+(`workflow_dispatch`), and it runs on a schedule for the downloads count (above). Every action is pinned by its full
+commit SHA, with its version in a comment. The workflow's token is read-only except in the release job. Its jobs:
 
-1. **build**: makes or checks the installer's release, counts the downloads, decides whether to deploy (a scheduled
-   run only when something changed), builds into `_site` with the address Pages reports, checks the links, and
-   uploads the Pages artifact.
-2. **deploy**: publishes the artifact to the `github-pages` environment (skipped when the build decided not to).
-3. **smoke**: in each try, for up to about two minutes (the CDN may serve a new page before the new installer), it
+1. **release** (on `main` only): makes or checks the installer's release (above). On another branch, **not-main**
+   runs instead and fails with a message; nothing is made or deployed.
+2. **build**: counts the downloads, builds into `_site` with the address Pages reports and the release job's tag,
+   checks the links (not on a scheduled run), decides whether to deploy (a scheduled run only when something
+   changed, above), and uploads the Pages artifact.
+3. **deploy**: publishes the artifact to the `github-pages` environment (skipped when the build decided not to).
+4. **smoke**: in each try, for up to about two minutes (the CDN may serve a new page before the new installer), it
    fetches the page, `get/`, `install.sh` and both zips with their `.sha256` files, and checks for HTTP 200, the hero's
    heading ("One developing artificial"), "Get NeuroSF", an installer that starts with `#!/bin/sh`, that the sha256
    `get/` shows for each file is the `sha256sum` of the file served, and that each zip passes `sha256sum -c` against

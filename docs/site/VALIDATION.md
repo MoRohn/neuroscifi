@@ -338,6 +338,33 @@ differed, and skipped when the count could not be fetched (with a warning); a re
 longer failed the run (`::error::… 75282 bytes on the release, 75281 in this build`); the smoke script passed
 against the local site and read the release through the stand-in API only.
 
+*After the independent review (same day):* the release moved to its own job, the only one with `contents: write`,
+run only on `main` (another branch: a `not-main` job fails with a message, nothing is made); the build job is
+`contents: read` and needs the release job's checked tag (`--release-tag`); every action is pinned by commit SHA. A
+scheduled run warns instead of failing on any lookup, creation, check or count failure, or a live site that does not
+answer, skips the link check, and decides on the live `downloads.json`'s tag, inputs digest and count (no longer the
+commit), deploying also when the live count is more than 23 hours old; the note says a "Counted" date more than a day
+old means counting has stopped. The `reason=` output is one quoted line; the Download links carry `rel="nofollow"`;
+`page-tag` reads the buttons with an HTML parser; the release job warns about a leftover draft named like the tag;
+the no-release-fetch search covers every workflow, every script under `scripts/` and every browser test. Rerun:
+
+| Command | Result |
+|---|---|
+| `ruff check .` | clean |
+| `pytest -q tests/test_site.py tests/test_site_downloads.py tests/test_unique_test_names.py` | 83 passed (28 + 53 + 2) |
+| `pytest -q -p nsf_nospeech tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 42 passed in 64 s (27 + 15, Chromium) |
+| `shellcheck -s bash -e SC2086` on every `run:` block of `pages.yml` (seven) | clean |
+
+The dry run was repeated against the new jobs, with a harness that evaluates each job's and step's `if:` as GitHub
+would: a first push with a leftover draft named like the tag (warned about, then the release made with
+`--latest=false`, deployed); a second push (looked up, deployed); scheduled runs with nothing changed and with a main
+commit outside the site's inputs (no deploy, no link check), with two new downloads, with a changed `site/` file whose
+push deployment had failed, and with a live count 25 hours old (each deployed); a rate limit (HTTP 403) on the release
+lookup and on the release list in a scheduled run (a warning, nothing built or deployed, exit 0) and on the lookup in
+a push (an error, exit 1); a live site that does not answer (a warning, no deploy); a release one byte longer (a push:
+errors and exit 1; a scheduled run: warnings only, exit 0); a run by hand on another branch (the `not-main` job's
+error, nothing else). The smoke script passed against the deployed local site.
+
 **Screenshots** (`get/` with a count of 1,284 at 1440 × 900 for Linux and a Mac in dark, at 390 × 844 for the same,
 and the same four without a count, and the terminal way's verification block) were captured and looked at. The line
 sits under the download's file name and size (under the beta note on a Mac), one size smaller in muted ink, the
@@ -347,7 +374,7 @@ number in the ink colour; the time beneath it one size smaller again.
 and one button; a bare number there would read as a sales figure without the words that keep it honest (downloads,
 not people; automated downloads included), which live on `get/`, beside the files it counts.
 
-**Not validated:** the workflow on GitHub (it has not run: the first release, `gh release create` with
+**Not validated:** the workflow on GitHub (it has not run: the pinned actions' behaviour at those SHAs, the first release, `gh release create` with
 `--latest=false` when the repository has no other release, the API's `digest` field on real assets, the schedule and
 how late GitHub starts it, the Pages environment accepting a scheduled deployment); real Safari, Firefox and phones;
 a screen reader reading the two-line counter.
