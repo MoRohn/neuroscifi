@@ -173,8 +173,22 @@ def listening(folder=None, *, fresh=False) -> dict | None:
     return result
 
 
+def _seam():
+    """The machine's own table of listeners where its adapter set has one (a Mac: machine/darwin/listeners.py, whose
+    attribution is "positive"), else None: /proc/net, read here as before (Linux has none)."""
+    try:
+        from .. import machine
+        return machine.current().listeners
+    except Exception:                          # no machine to ask: /proc/net, as before
+        return None
+
+
 def listeners(port, folder=None) -> list | None:
     """[(local address, uid), ...] of the sockets listening on `port`; [] when none does, None when unreadable."""
+    seam = _seam() if folder is None else None
+    if seam is not None:
+        found = seam.table(port)
+        return list(found) if isinstance(found, list) else None
     table = listening(folder)
     return None if table is None else list(table.get(int(port), ()))
 
@@ -235,6 +249,8 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
             entries = (table or listeners)(port)
         except OSError:
             entries = None
+        seam = _seam() if table is None or table is listeners else None
+        positive = seam is not None and getattr(seam, "attribution", None) == "positive"
         if entries is None:
             for candidate in addresses:
                 try:
@@ -242,11 +258,27 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
                 except ValueError:
                     continue
                 host = f"[{address}]" if ":" in address else address
-                return (f"who holds {host}:{port} on this computer cannot be read here (this computer's list of "
-                        "listening sockets could not be read in full: /proc/net/tcp and tcp6, or the same under "
-                        f"/proc/self/net), so nothing was sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts "
-                        "sending without this check)")
+                where = "this computer's list of listening sockets could not be read" if seam is not None else \
+                    ("this computer's list of listening sockets could not be read in full: /proc/net/tcp and tcp6, "
+                     "or the same under /proc/self/net")
+                return (f"who holds {host}:{port} on this computer cannot be read here ({where}), so nothing was "
+                        f"sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts sending without this check)")
             return None
+        if positive:
+            # only this account's listeners can be seen: an address none of them would accept may be a stranger's
+            seen = accepting(entries, addresses)
+            for candidate in addresses:
+                try:
+                    address = ipaddress.ip_address(str(candidate).strip("[]"))
+                except ValueError:
+                    continue
+                if address.version == 6 and address.ipv4_mapped is not None:
+                    address = address.ipv4_mapped
+                if str(address) not in seen:
+                    host = f"[{address}]" if address.version == 6 else str(address)
+                    return (f"no process of this account listens on {host}:{int(port)}, and a process of another "
+                            f"account cannot be seen here, so nothing was sent to {what} (NSF_LISTENER_CHECK=0 if "
+                            "the owner accepts sending without this check)")
         if not entries:
             return None
         trusted = {0, os.getuid()}
