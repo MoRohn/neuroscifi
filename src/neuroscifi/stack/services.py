@@ -36,6 +36,7 @@ import subprocess
 import sys
 import time
 
+from .. import machine
 from ..agent_words import words
 from ..resources import idle, monitor
 from . import weights
@@ -747,12 +748,23 @@ def _argv(argv, db, host) -> list[str]:
     return [str(a).format(repo=host.repo, db=db, py=sys.executable) for a in argv]
 
 
+def _supervision():
+    """The machine's supervisor of units (systemd on Linux, launchd on a Mac; machine/, MS-17)."""
+    return machine.current().supervision
+
+
 def _enabled(host, svc) -> bool:
-    return bool(svc.unit) and host.run(["systemctl", "is-enabled", "--quiet", svc.unit], 10).returncode == 0
+    try:
+        return _supervision().is_enabled(svc.unit, run=host.run)
+    except machine.NotOnThisMachine:       # no supervisor on this computer: no unit, as without systemctl
+        return False
 
 
 def _active(host, svc) -> bool:
-    return bool(svc.unit) and host.run(["systemctl", "is-active", "--quiet", svc.unit], 10).returncode == 0
+    try:
+        return _supervision().is_active(svc.unit, run=host.run)
+    except machine.NotOnThisMachine:
+        return False
 
 
 def _tail(done) -> str:
@@ -874,7 +886,7 @@ def _start_parts(name, host, db, progress) -> tuple[dict | None, bool]:
                     continue
                 argv = _argv(svc.start, db, host)
             elif _enabled(host, svc):
-                argv, by_unit = ["systemctl", "--no-ask-password", "start", svc.unit], True
+                argv, by_unit = _supervision().start_argv(svc.unit), True
             else:
                 argv = _argv(svc.start, db, host)
             _say(progress, name, "start", f"starting {svc.label}")
@@ -1121,7 +1133,7 @@ def stop(name, host=None, *, db=None) -> dict:
             continue
         stopped.add(svc.container)
         if _active(host, svc):
-            done = host.run(["systemctl", "--no-ask-password", "stop", svc.unit], COMMAND_TIMEOUT)
+            done = host.run(_supervision().stop_argv(svc.unit), COMMAND_TIMEOUT)
         elif name == "search" and not db:
             done = _stop_search(host)
         else:

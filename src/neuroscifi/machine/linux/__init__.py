@@ -5,9 +5,11 @@ from __future__ import annotations
 from .. import Machine
 from .facts import Facts
 from .isolation import Isolation
+from .supervise import Systemd
 
-SEAMS = ("facts", "isolation")
+SEAMS = ("facts", "isolation", "supervision")
 
 
 def machine(kernel: str) -> Machine:
-    return Machine(kernel=kernel, adapters="linux", facts=Facts(), isolation=Isolation(), seams=SEAMS)
+    return Machine(kernel=kernel, adapters="linux", facts=Facts(), isolation=Isolation(), supervision=Systemd(),
+                   seams=SEAMS)

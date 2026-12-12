@@ -62,6 +62,7 @@ from urllib.request import ProxyHandler, build_opener
 
 _DIRECT = build_opener(ProxyHandler({}))      # a loopback service's /metrics is never read through a proxy
 
+from .. import machine
 from . import monitor, policy, shared
 
 CRITICAL_SHARE = 0.25          # at critical pressure the idle timeout is a quarter of the configured one ...
@@ -569,10 +570,14 @@ class Idle:
         return [str(a).format(repo=REPO, db=self.db_path, py=sys.executable) for a in argv]
 
     def _systemd(self, svc) -> bool:
+        """Whether the service's unit is active under the machine's supervisor (systemd on Linux; machine/, MS-17),
+        asked with this policy's runner."""
         if not svc.unit:
             return False
-        done = self.runner(["systemctl", "is-active", "--quiet", svc.unit], 10)
-        return getattr(done, "returncode", 1) == 0
+        try:
+            return machine.current().supervision.is_active(svc.unit, run=self.runner)
+        except machine.NotOnThisMachine:       # no supervisor on this computer: no unit, as without systemctl
+            return False
 
     def container(self, svc) -> dict | None:
         """{"running", "started_at"} of the service's container, None when it does not exist."""
@@ -784,7 +789,7 @@ class Idle:
                 return self.unload(name, reason=reason, by=by, _locked=True)
         also = self.sharing(name)[1:]
         systemd = self._systemd(svc)
-        argv = ["systemctl", "--no-ask-password", "stop", svc.unit] if systemd else self._cmd(svc.stop)
+        argv = machine.current().supervision.stop_argv(svc.unit) if systemd else self._cmd(svc.stop)
         before = self._available()
         started = self.monotonic()
         done = self.runner(argv, COMMAND_TIMEOUT)
@@ -957,7 +962,7 @@ class Idle:
                 # unsupervised container beside it (found in review: the reload went through run.sh).
                 was = self.read()["services"].get(name) or {}
                 systemd = was.get("state") == "unloaded" and was.get("shape") == "systemd"
-            steps = [["systemctl", "--no-ask-password", "start", svc.unit]] if systemd else [self._cmd(svc.start)]
+            steps = [machine.current().supervision.start_argv(svc.unit)] if systemd else [self._cmd(svc.start)]
             if svc.wait:
                 steps.append(self._cmd(svc.wait))
             before = self._available()
@@ -995,7 +1000,7 @@ class Idle:
 
     def _stop_after_failure(self, svc, systemd) -> bool:
         """Stop what a failed load left running, with the shape's own command. True when the stop succeeded."""
-        argv = ["systemctl", "--no-ask-password", "stop", svc.unit] if systemd and svc.unit else self._cmd(svc.stop)
+        argv = machine.current().supervision.stop_argv(svc.unit) if systemd and svc.unit else self._cmd(svc.stop)
         return getattr(self.runner(argv, COMMAND_TIMEOUT), "returncode", 1) == 0
 
     def ensure_loaded(self, name, *, purpose, notify=None) -> dict | None:
