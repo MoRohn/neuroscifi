@@ -151,3 +151,17 @@ def test_no_secret_looking_value_survives_into_any_summary():
         for s in secrets:
             core = s.split()[-1]
             assert core not in rendered, (trial, s)
+
+
+def test_the_loops_event_redaction_keeps_the_products_own_ids_whole():
+    # nk_ + 32 hex holding the Luhn-valid 13-digit run 1000000000009: hygiene reads it as a card (about one id in a few
+    # hundred has such a run), which turned a stage event's skill id into "nk_ee[redacted:card]..." in CI
+    from types import SimpleNamespace
+    from neuroscifi.nervous import loop
+    own = "nk_ee" + "1000000000009" + "d6e96052642f6fe15"
+    assert hygiene.clean(own)[0] != own                            # the premise: the raw redactor does mask it
+    stand_in = SimpleNamespace(s=SimpleNamespace(secrets={}))
+    stand_in.redact = lambda v: loop.Loop.redact(stand_in, v)
+    assert loop.Loop.redact(stand_in, own) == own
+    assert loop.Loop.redact(stand_in, {"skill": own, "n": [own]}) == {"skill": own, "n": [own]}
+    assert "4111" not in loop.Loop.redact(stand_in, "card " + CARD)

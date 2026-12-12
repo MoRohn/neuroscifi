@@ -82,6 +82,7 @@ from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import os
+import re
 import stat
 
 from ..inference import tools as itools
@@ -145,6 +146,7 @@ STEP_SYSTEM = (
     + ". A service's tool (a control of role tool) is used with how call, the tool's handle as target, and value "
     "{\"text\": \"...\"}: its arguments as one JSON object written inside that string, as the tool's input schema "
     "says.")
+_OWN_ID = re.compile("(?:" + "|".join(re.escape(x) for x in vocab.ID_PREFIXES.values()) + ")[0-9a-f]{32}")
 _PREDICATE = pr.schema()                  # lane N24: anyOf one object per predicate name, generated from the grammar
 PLAN_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["intentions", "goal"],
@@ -515,6 +517,8 @@ class Loop:
         """`value` with every string cleaned of the owner's secret values (hygiene), at most 400 characters each."""
         secrets = tuple(self.s.secrets.values())
         if isinstance(value, str):
+            if _OWN_ID.fullmatch(value):         # the product's own id: random hex whose digits a Luhn check passes now and then
+                return value
             return hygiene.clean(value, secrets=secrets)[0][:400]
         if isinstance(value, (list, tuple)):
             return [self.redact(v) for v in list(value)[:32]]
