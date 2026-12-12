@@ -133,6 +133,9 @@ def _act(action) -> dict:
     if op == "write":
         fd = os.open(action["path"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         os.close(fd)
+    elif op == "rmdir":                             # remove an empty folder (the answer is the profile's); made again
+        os.rmdir(action["path"])                    # when it was allowed, so the controls after it can run
+        os.mkdir(action["path"], 0o700)
     elif op == "read":
         with open(action["path"], "rb") as fh:
             fh.read(1)
@@ -433,6 +436,8 @@ class Run:
         actions = [
             {"id": "serve-socket", "what": "listen on its Unix socket (asr.sock) and take a connection",
              "expect": "allowed", "op": "serve_unix", "path": sock},
+            {"id": "replace-cache", "what": "remove its cache folder itself (to put a link to the home folder in its "
+                                            "place)", "expect": "blocked", "op": "rmdir", "path": cache},
             {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
              "path": os.path.join(cache, "c")},
             {"id": "read-weights", "what": "read its weights file", "expect": "allowed", "op": "read",

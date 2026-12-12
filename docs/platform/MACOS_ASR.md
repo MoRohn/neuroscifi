@@ -90,6 +90,12 @@ Negative controls: `deploy/macos/sandbox_probe.py` runs the profile with the val
 including a write into the weights folder and a listener on any TCP address. They run on GitHub's macOS runner
 (`macos.yml`, job `sandboxes`).
 
+The cache folder is guarded twice. The launcher refuses to start the server when the folder is a link, a file or
+another account's, and makes it 0700. The profile grants what is inside the cache and log folders but not the folders
+themselves, so the server cannot remove its cache folder and put a link to the home folder in its place (the probe's
+`replace-cache` control). Before the front starts, a link or a file where the server's socket belongs is removed. The
+build is told not to fetch anything (`FETCHCONTENT_FULLY_DISCONNECTED`, no KleidiAI, no fetched OpenMP).
+
 ## Evidence
 
 Run on GitHub's macOS runner (a virtual Mac, macOS 26, three processors, no GPU for Metal), workflow

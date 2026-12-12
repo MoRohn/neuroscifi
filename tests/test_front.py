@@ -198,8 +198,9 @@ def test_every_speech_recognition_row_passes_through_the_front_to_a_keyless_runt
     server = world.run.front("asr", upstream, world.voice_key, loaded_sha256=world.up.digests["asr"])
     report = contract.probe(["voice"], endpoints={"asr": ("127.0.0.1", server.server_port),
                                                   "tts": speech.endpoints()["tts"]},
-                            listeners=table, limits=FAST, only=list(ASR_ROWS))
-    rows = by_row(report, "asr")
+                            listeners=table, limits=FAST, only=list(ASR_ROWS),
+                            expected={"asr": "whisper-large-v3-turbo"})     # the stub serves the Spark's entry; on a
+    rows = by_row(report, "asr")                                            # Mac the provider's own is the default
     assert {row: rows[row]["status"] for row in ASR_ROWS} == {row: "pass" for row in ASR_ROWS}, rows
     # the runtime got the recording byte for byte, and nothing else: no key, no model list, no figures asked of it
     assert world.up.counts[("asr", "POST", "/v1/audio/transcriptions")] == 1

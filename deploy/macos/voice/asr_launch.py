@@ -26,6 +26,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -103,11 +104,42 @@ def front_argv(config, digest) -> list:
     return base.contain_module().contain(argv, "front", values)
 
 
+def cache_folder(config) -> None:
+    """The cache folder (it is also the log folder of runtime.sb's profile): this account's own plain folder, never a
+    link, 0700. The profile grants the whole folder as the launcher names it, resolved: a link to the home folder put
+    there would grant the home folder. Kept as a function of its own to fold into memory/launch.py's one later."""
+    folder = config["cache"]
+    Path(folder).parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.mkdir(folder, 0o700)
+    except FileExistsError:
+        pass
+    seen = os.lstat(folder)
+    if stat.S_ISLNK(seen.st_mode) or not stat.S_ISDIR(seen.st_mode) or seen.st_uid != os.getuid():
+        raise SystemExit(f"asr_launch.py: {folder} is not a plain folder of this account (a link, a file or another "
+                         "account's folder); remove it and start again")
+    os.chmod(folder, 0o700)
+
+
+def plain_socket(config) -> None:
+    """The socket path holds a socket or nothing: a link or any other file there is removed before the front's profile
+    is given the path (it would reach whatever the link names)."""
+    path = socket_path(config)
+    try:
+        seen = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if not stat.S_ISSOCK(seen.st_mode):
+        base.log(f"front: {path} is not a socket (a link or another file): removed")
+        base._remove(path)
+
+
 def refused_file(config) -> str:
     return config["pid_files"]["server"][:-len(".pid")] + ".refused"
 
 
 def serve(config, *, watch=None) -> int:
+    cache_folder(config)
     base._remove(refused_file(config))
     problem = base.check_files(config["model"], config["files"])
     if problem:
@@ -127,6 +159,7 @@ def serve(config, *, watch=None) -> int:
 
 def front(config, *, watch=None) -> int:
     base.socket_folder(config)
+    plain_socket(config)
     digest = base.catalog_digest(config["files"])
     base.log("front: starting")
     return base.supervise(front_argv(config, digest), {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},

@@ -80,6 +80,8 @@ def test_the_source_archive_cmake_and_the_weights_are_pinned_by_sha256():
     assert source["url"] == f"https://github.com/ggml-org/whisper.cpp/archive/refs/tags/{source['version']}.tar.gz"
     assert source["top"] == "whisper.cpp-1.9.6" and source["program"] == "whisper-server"
     assert "-DGGML_METAL=OFF" in source["cmake_args"] and "-DWHISPER_BUILD_EXAMPLES=ON" in source["cmake_args"]
+    assert {"-DGGML_CPU_KLEIDIAI=OFF", "-DGGML_OPENMP_FETCH=OFF",           # nothing is fetched while it builds
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"} <= set(source["cmake_args"])
     lock = (ASR / "requirements.lock").read_text()
     assert re.search(r"^cmake==4\.5\.1 \\\n    --hash=sha256:[0-9a-f]{64}$", lock, re.M)
     assert "cmake==4.5.1" in (ASR / "requirements.in").read_text()
@@ -192,6 +194,67 @@ def test_a_damaged_weights_file_keeps_the_server_from_starting_and_launchd_from_
     refused = Path(launch.refused_file(config)).read_text()
     assert "does not match the catalog's sha256" in refused
     assert not (tmp_path / "s").exists()                                       # nothing started
+
+
+def good_files(tmp_path):
+    (tmp_path / "m").mkdir(exist_ok=True)
+    (tmp_path / "m" / "ggml-large-v3-turbo.bin").write_bytes(b"abc")
+    return [{"path": "ggml-large-v3-turbo.bin", "size": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}]
+
+
+@pytest.mark.parametrize("make", ["link", "file"])
+def test_a_cache_folder_swapped_for_a_link_or_a_file_is_refused_and_never_handed_to_the_profile(tmp_path, make):
+    home = tmp_path / "home"
+    home.mkdir()
+    cache = tmp_path / "cache"
+    if make == "link":
+        cache.symlink_to(home)
+    else:
+        cache.write_text("x")
+    config = settings(tmp_path, files=good_files(tmp_path))
+    started = []
+    launch.base.supervise, original = (lambda *a, **k: started.append(a) or 0), launch.base.supervise
+    try:
+        with pytest.raises(SystemExit) as refused:
+            launch.serve(config)
+    finally:
+        launch.base.supervise = original
+    assert "not a plain folder of this account" in str(refused.value) and started == []
+
+
+def test_a_missing_cache_folder_is_made_0700_and_a_loose_one_is_tightened(tmp_path):
+    config = settings(tmp_path)
+    launch.cache_folder(config)
+    assert oct((tmp_path / "cache").stat().st_mode & 0o777) == "0o700"
+    (tmp_path / "cache").chmod(0o755)
+    launch.cache_folder(config)
+    assert oct((tmp_path / "cache").stat().st_mode & 0o777) == "0o700"
+
+
+def test_runtime_sb_grants_the_cache_and_log_folders_contents_and_never_the_folders_themselves():
+    text = (Path(launch.__file__).resolve().parents[1] / "sandbox" / "runtime.sb").read_text()
+    for name in ("CACHE", "LOGS"):
+        assert f'(require-all (subpath (param "{name}")) (require-not (literal (param "{name}"))))' in text
+    assert '(allow file-write* (subpath' not in text            # no write rule grants a whole folder any more
+
+
+def test_a_front_start_removes_a_link_or_a_file_where_the_socket_belongs_and_keeps_a_socket(tmp_path):
+    import socket as sockets
+    config = settings(tmp_path, files=good_files(tmp_path))
+    (tmp_path / "s").mkdir(mode=0o700)
+    path = tmp_path / "s" / "asr.sock"
+    (tmp_path / "elsewhere").write_text("secret")
+    path.symlink_to(tmp_path / "elsewhere")
+    launch.plain_socket(config)
+    assert not os.path.lexists(path) and (tmp_path / "elsewhere").read_text() == "secret"
+    path.write_text("not a socket")
+    launch.plain_socket(config)
+    assert not os.path.lexists(path)
+    with sockets.socket(sockets.AF_UNIX) as sock:
+        sock.bind(str(path))
+        launch.plain_socket(config)
+        assert os.path.lexists(path)                              # a socket stays: it is the server's
+    launch.plain_socket(settings(tmp_path / "none"))              # nothing there: nothing to do
 
 
 def test_a_good_file_starts_the_server_under_the_watchdog_and_removes_a_stale_socket(tmp_path):
