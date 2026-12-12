@@ -55,6 +55,13 @@ Authorization at most, no Transfer-Encoding. Bodies, batches and text lengths ar
 logged, and a path is logged only if it is one of the routes (otherwise "<other>"). Weights load from safetensors
 only. /metrics tells only how many requests ran (the idle policy reads it
 to see whether the models are in use: resources/idle.py reads the same three names from a vLLM server).
+
+On a Mac (package MS-20; deploy/macos/memory/launch.py starts it under deploy/macos/sandbox/memory.sb) the same file
+runs with `--device mps` (Apple's GPU, bfloat16) or `--device cpu`. Every option below that the Spark's run.sh does
+not pass changes nothing when it is left out: --attn (eager attention, for the NaN Apple's GPU can give on a fully
+masked row), --dtype float32, --mps-memory-fraction (the GPU's own memory ceiling), --batch-tokens and
+--batch-sequences (smaller passes), --embed-only (no reranker), --loaded-digest ROLE=SHA256 (the
+X-NSF-Loaded-Sha256 header of /health: which files the launcher checked, docs/platform/SERVICE_CONTRACTS.md X5).
 """
 from __future__ import annotations
 
@@ -139,28 +146,37 @@ class Refused(Exception):
 class Models:
     """Both models on one device, taken in turns of one forward pass (see the module's doc)."""
 
-    def __init__(self, embed_dir, rerank_dir, *, max_len, device="cuda", log=print):
+    def __init__(self, embed_dir, rerank_dir, *, max_len, device="cuda", log=print, attn=None, precision=None,
+                 mps_fraction=None):
         import torch
         from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer
 
         self.torch, self.max_len, self.device = torch, int(max_len), device
         self.scheduling()
+        if mps_fraction is not None:            # the only ceiling of Apple's GPU memory without a cgroup (a Mac)
+            torch.mps.set_per_process_memory_fraction(float(mps_fraction))
         dtype = torch.bfloat16 if device != "cpu" else torch.float32     # the checkpoints' own precision on a GPU
+        if precision is not None:               # asked for (a Mac's parity lever, or a processor short of memory)
+            dtype = {"float32": torch.float32, "bfloat16": torch.bfloat16}[precision]
+        extra = {"attn_implementation": attn} if attn else {}     # none: the library's default, as on the Spark
         started = time.monotonic()
         self.embed_tok = AutoTokenizer.from_pretrained(embed_dir, local_files_only=True, padding_side="left")
         self.embed_model = self._on_device(AutoModel.from_pretrained(embed_dir, local_files_only=True, dtype=dtype,
-                                                                     use_safetensors=True))
-        self.rerank_tok = AutoTokenizer.from_pretrained(rerank_dir, local_files_only=True, padding_side="left")
-        lm = self._on_device(AutoModelForCausalLM.from_pretrained(rerank_dir, local_files_only=True, dtype=dtype,
-                                                                  use_safetensors=True))
-        yes, no = self.rerank_tok.convert_tokens_to_ids("yes"), self.rerank_tok.convert_tokens_to_ids("no")
-        if not isinstance(yes, int) or not isinstance(no, int) or yes == no or min(yes, no) < 0:
-            raise RuntimeError("the reranker's tokenizer has no single tokens for 'yes' and 'no'")
-        # The two rows of the output layer that the score needs, kept in single precision; the layer itself (a
-        # vocabulary of 150k rows, tied to the input embedding) is not run.
-        self.yes_no = lm.get_output_embeddings().weight[[no, yes]].detach().float().clone()
-        self.rerank_model = lm.get_decoder() if hasattr(lm, "get_decoder") else lm.model
-        self.pad_ids = {"embed": self.embed_tok.pad_token_id, "rerank": self.rerank_tok.pad_token_id}
+                                                                     use_safetensors=True, **extra))
+        self.rerank_tok = self.rerank_model = self.yes_no = None
+        if rerank_dir is not None:              # None: embedding only (--embed-only), no reranker is loaded
+            self.rerank_tok = AutoTokenizer.from_pretrained(rerank_dir, local_files_only=True, padding_side="left")
+            lm = self._on_device(AutoModelForCausalLM.from_pretrained(rerank_dir, local_files_only=True, dtype=dtype,
+                                                                      use_safetensors=True, **extra))
+            yes, no = self.rerank_tok.convert_tokens_to_ids("yes"), self.rerank_tok.convert_tokens_to_ids("no")
+            if not isinstance(yes, int) or not isinstance(no, int) or yes == no or min(yes, no) < 0:
+                raise RuntimeError("the reranker's tokenizer has no single tokens for 'yes' and 'no'")
+            # The two rows of the output layer that the score needs, kept in single precision; the layer itself (a
+            # vocabulary of 150k rows, tied to the input embedding) is not run.
+            self.yes_no = lm.get_output_embeddings().weight[[no, yes]].detach().float().clone()
+            self.rerank_model = lm.get_decoder() if hasattr(lm, "get_decoder") else lm.model
+        self.pad_ids = {"embed": self.embed_tok.pad_token_id,
+                        **({"rerank": self.rerank_tok.pad_token_id} if self.rerank_tok is not None else {})}
         if any(not isinstance(v, int) for v in self.pad_ids.values()):
             raise RuntimeError("a tokenizer has no padding token")
         # The first call of each shape pays for the device's start-up (measured: 1.4 s for the first two-text
@@ -168,8 +184,10 @@ class Models:
         for texts in (["warm up"], ["warm up", "a second and somewhat longer text to warm up with"],
                       ["warm up " * 40] * BATCH_SEQUENCES):
             self.embed(texts)
-            self.rerank("warm up ", texts)
-        log(f"models loaded in {time.monotonic() - started:.1f}s on {device} ({str(dtype).rsplit('.', 1)[-1]})")
+            if self.rerank_model is not None:
+                self.rerank("warm up ", texts)
+        log(f"models loaded in {time.monotonic() - started:.1f}s on {device} ({str(dtype).rsplit('.', 1)[-1]})"
+            + ("" if self.rerank_model is not None else "; embedding only, no reranker"))
 
     def _on_device(self, model):
         """The model on the device, in evaluation mode. Each tensor is first copied out of the file mapping into
@@ -189,6 +207,11 @@ class Models:
         at once left 440 MiB cached for good). The usual lookup, one question and a dozen statements, keeps its
         cache and pays nothing."""
         if self.device == "cpu":
+            return
+        if self.device == "mps":                # Apple's GPU: what its driver holds beyond what tensors use
+            mps = self.torch.mps
+            if mps.driver_allocated_memory() - mps.current_allocated_memory() > CACHE_SLACK:
+                mps.empty_cache()
             return
         cuda = self.torch.cuda
         if cuda.memory_reserved() - cuda.memory_allocated() > CACHE_SLACK:
@@ -273,10 +296,11 @@ class Models:
 class Service:
     """What both listeners share: the models, the key, the counters, the connection slots and their deadlines."""
 
-    def __init__(self, models, key, names, *, max_len, log=print):
+    def __init__(self, models, key, names, *, max_len, log=print, loaded=None):
         if not isinstance(key, str) or len(key) < MIN_KEY:
             raise ValueError(f"the API key must hold at least {MIN_KEY} characters")
         self.models, self.key, self.names, self.max_len, self.log = models, key, names, int(max_len), log
+        self.loaded = dict(loaded or {})            # role -> the launcher's digest of its files (X5); none: no header
         self.count = threading.Lock()
         self.running = self.served = 0
         self.keyed = threading.BoundedSemaphore(MAX_CONNECTIONS - KEYLESS_SLOTS)
@@ -659,11 +683,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return False
         return super().parse_request()
 
-    def _send(self, status, payload, content_type="application/json"):
+    def _send(self, status, payload, content_type="application/json", headers=None):
         self.server.service.watch(self.connection, SEND_TIMEOUT)
         body = payload if isinstance(payload, bytes) else json.dumps(payload, separators=(",", ":")).encode()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         if status >= 400 or self.close_connection:
@@ -734,7 +760,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == "GET" and path in ("/health", "/metrics"):      # no key: the health check, the idle policy
                 status = 200
                 if path == "/health":
-                    return self._send(200, {"status": "ok"})
+                    loaded = service.loaded.get(role)
+                    return self._send(200, {"status": "ok"},
+                                      headers={"X-NSF-Loaded-Sha256": loaded} if loaded else None)
                 return self._send(200, service.metrics().encode(), "text/plain; version=0.0.4")
             if not service.authorised(self.headers.get("Authorization")):
                 raise Refused(401, "a valid API key is required", "unauthorised")
@@ -914,21 +942,22 @@ def read_key(path) -> str:
     return key
 
 
-def serve(service, host, embed_port, rerank_port, stop: threading.Event, unix_dir=None):
+def serve(service, host, embed_port, rerank_port, stop: threading.Event, unix_dir=None, roles=("embed", "rerank")):
     if unix_dir:
         import os
         listeners = [UnixListener(os.path.join(unix_dir, f"{role}.sock"), service, role)
-                     for role in ("embed", "rerank")]
+                     for role in roles]
         where = [one.server_address for one in listeners]
     else:
-        listeners = [Listener((host, embed_port), service, "embed"),
-                     Listener((host, rerank_port), service, "rerank")]
+        ports = {"embed": embed_port, "rerank": rerank_port}
+        listeners = [Listener((host, ports[role]), service, role) for role in roles]
         where = [f"{host}:{one.server_address[1]}" for one in listeners]
     threads = [threading.Thread(target=one.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
                for one in listeners]
     for thread in threads:
         thread.start()
-    service.log(f"listening: embeddings on {where[0]}, reranker on {where[1]}")
+    service.log(f"listening: embeddings on {where[0]}, " + (f"reranker on {where[1]}" if len(where) > 1 else
+                                                             "no reranker (embedding only)"))
     try:
         stop.wait()
     finally:
@@ -940,6 +969,7 @@ def serve(service, host, embed_port, rerank_port, stop: threading.Event, unix_di
 
 
 def main(argv=None) -> int:
+    global BATCH_TOKENS, BATCH_SEQUENCES
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     ap.add_argument("--embed-model", required=True, help="folder of the embedding model")
     ap.add_argument("--rerank-model", required=True, help="folder of the reranker")
@@ -950,13 +980,43 @@ def main(argv=None) -> int:
     ap.add_argument("--embed-port", type=int, default=8000)
     ap.add_argument("--rerank-port", type=int, default=8001)
     ap.add_argument("--max-len", type=int, default=2048, help="tokens of one text")
-    ap.add_argument("--device", default="cuda", choices=("cuda", "cpu"))
+    ap.add_argument("--device", default="cuda", choices=("cuda", "cpu", "mps"))
     ap.add_argument("--container", action="store_true", help="allow a non-loopback address (run.sh, inside Docker)")
     ap.add_argument("--unix-dir", help="listen on embed.sock and rerank.sock in this folder instead of TCP ports "
                     "(run.sh: the container has no network; forward.py publishes the ports)")
+    # Options the Spark's run.sh never passes (a Mac's launcher, deploy/macos/memory/launch.py): left out, each
+    # changes nothing.
+    ap.add_argument("--attn", choices=("sdpa", "eager"), help="the attention implementation (default: the library's)")
+    ap.add_argument("--dtype", choices=("float32", "bfloat16"), help="the precision (default: bfloat16 on a GPU, "
+                    "float32 on the processor)")
+    ap.add_argument("--mps-memory-fraction", type=float, help="the share of the Mac's memory Apple's GPU may give "
+                    "this process (torch.mps.set_per_process_memory_fraction; --device mps only)")
+    ap.add_argument("--batch-tokens", type=int, help=f"padded tokens of one forward pass (default {BATCH_TOKENS})")
+    ap.add_argument("--batch-sequences", type=int, help=f"texts of one forward pass (default {BATCH_SEQUENCES})")
+    ap.add_argument("--embed-only", action="store_true", help="load the embedding model alone: no reranker, no "
+                    "reranker port or socket")
+    ap.add_argument("--loaded-digest", action="append", default=[], metavar="ROLE=SHA256",
+                    help="the X-NSF-Loaded-Sha256 header of /health for embed or rerank: the launcher's digest of "
+                    "the files it checked (repeatable)")
     a = ap.parse_args(argv)
     if not 16 <= a.max_len <= 32768:
         raise SystemExit("server.py: --max-len must be between 16 and 32768")
+    if a.mps_memory_fraction is not None and (a.device != "mps" or not 0 < a.mps_memory_fraction <= 1):
+        raise SystemExit("server.py: --mps-memory-fraction is a share above 0 and at most 1, with --device mps")
+    for name, value, low, high in (("--batch-tokens", a.batch_tokens, 256, BATCH_TOKENS),
+                                   ("--batch-sequences", a.batch_sequences, 1, BATCH_SEQUENCES)):
+        if value is not None and not low <= value <= high:
+            raise SystemExit(f"server.py: {name} must be between {low} and {high}")
+    BATCH_TOKENS = a.batch_tokens or BATCH_TOKENS
+    BATCH_SEQUENCES = a.batch_sequences or BATCH_SEQUENCES
+    loaded = {}
+    for value in a.loaded_digest:
+        role, sep, digest = value.partition("=")
+        if not sep or role not in ("embed", "rerank") or role in loaded or len(digest) != 64 or \
+                any(c not in "0123456789abcdef" for c in digest):
+            raise SystemExit("server.py: --loaded-digest wants embed=SHA256 or rerank=SHA256 (64 lowercase "
+                             "hexadecimal digits, once per role)")
+        loaded[role] = digest
     host = a.host if a.unix_dir else check_bind(a.host, a.container)
     key = read_key(a.key_file)
 
@@ -966,11 +1026,14 @@ def main(argv=None) -> int:
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
-    models = Models(a.embed_model, a.rerank_model, max_len=a.max_len, device=a.device, log=log)
+    models = Models(a.embed_model, None if a.embed_only else a.rerank_model, max_len=a.max_len, device=a.device,
+                    log=log, attn=a.attn, precision=a.dtype, mps_fraction=a.mps_memory_fraction)
     if stop.is_set():
         return 0
-    service = Service(models, key, {"embed": a.embed_name, "rerank": a.rerank_name}, max_len=a.max_len, log=log)
-    serve(service, host, a.embed_port, a.rerank_port, stop, unix_dir=a.unix_dir)
+    service = Service(models, key, {"embed": a.embed_name, "rerank": a.rerank_name}, max_len=a.max_len, log=log,
+                      loaded=loaded)
+    serve(service, host, a.embed_port, a.rerank_port, stop, unix_dir=a.unix_dir,
+          roles=("embed",) if a.embed_only else ("embed", "rerank"))
     log("stopped")
     return 0
 

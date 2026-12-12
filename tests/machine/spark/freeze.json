@@ -57,9 +57,9 @@
    "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
   },
   "deploy/memory/server.py": {
-   "sha256": "af3e92fbdf4f77216d137fa154bc9bb5de951bbb825090b4a31637881c4a403e",
-   "by": "MS-06",
-   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+   "sha256": "66c3e84e35d6dacda033f524663afa15d2dfa876cdc539289ab8282ffad437d1",
+   "by": "MS-20",
+   "why": "additive for a Mac (--device mps, its cache release, --attn, --dtype, --mps-memory-fraction, --batch-tokens, --batch-sequences, --embed-only, --loaded-digest); run.sh passes none of them, so on cuda every call of torch and transformers is the one the frozen file made (tests/test_memory_server_devices.py against tests/data/memory_server/device-calls.json, recorded from the frozen file af3e92fb)"
   },
   "deploy/vision/run.sh": {
    "sha256": "a00eaf868b1b95d8c47acad623cbd304acfaba50b92a8c367bf201ce685fd507",
