@@ -36,6 +36,7 @@ from dataclasses import asdict, dataclass
 import fnmatch
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -61,8 +62,9 @@ COMMAND_TIMEOUT = 120.0
 # launchd agent's plist: booted out first). A later package adds its own entries here, before `nsf uninstall` runs
 # (the Mac's launchd agents and providers, MS-33).
 PATHS = [
-    {"key": "unit", "kind": "unit", "what": "a systemd user unit of NeuroSciFi", "level": APP,
-     "path": "{config}/systemd/user/neuroscifi-*", "by": "systemd --user (none is installed by nsf setup)"},
+    {"key": "unit", "kind": "unit", "what": "a systemd user unit named for NeuroSciFi", "level": KEPT,
+     "path": "{config}/systemd/user/neuroscifi-*", "by": "none: nsf setup installs no systemd user unit",
+     "note": "kept: nsf makes no systemd user unit, so this one is yours"},
     {"key": "models", "what": "the model weights", "level": APP, "path": "{data}/neuroscifi/models",
      "by": "stack/weights.py models_root"},
     {"key": "phone", "what": "the practice phone's downloads", "level": APP, "path": "{data}/neuroscifi/mobile",
@@ -81,10 +83,6 @@ PATHS = [
      "by": "scripts/install/install.sh install_uv"},
     {"key": "uvx", "what": "uvx, which came with uv", "level": APP, "path": "{bin}/uvx", "when": "uv_ours",
      "by": "astral's uv installer"},
-    {"key": "uv-python", "what": "the Python 3.12 uv downloaded for NeuroSciFi", "level": APP, "path": "{data}/uv",
-     "when": "uv_ours", "by": "uv venv -p 3.12 (install.sh install_python)"},
-    {"key": "uv-cache", "what": "uv's download cache", "level": APP, "path": "{cache}/uv", "when": "uv_ours",
-     "by": "uv pip install (install.sh install_python)"},
     {"key": "uv-receipt", "what": "uv's install receipt", "level": APP, "path": "{config}/uv/uv-receipt.json",
      "when": "uv_ours", "by": "astral's uv installer (its receipt)"},
     {"key": "state", "what": "the installer's folder (and the removal's log)", "level": EVERYTHING, "path": "{state}/neuroscifi",
@@ -94,6 +92,14 @@ PATHS = [
     {"key": "data", "what": words("{agent's} memory: the individual, Pocket's pairings and your files there"),
      "level": EVERYTHING, "path": "{data}/neuroscifi", "by": "nsf setup (the individual's default place)"},
 ]
+# uv's Python that the app's environment runs (`home =` in <app>/.venv/pyvenv.cfg, made by `uv venv -p 3.12` in
+# install.sh install_python) is removed with the installer's uv; the rest of uv's folders, which other projects of yours
+# may use, are listed and kept (plan: _uv_python).
+UV_PYTHONS = "{data}/uv/python"
+UV_KEPT = (("{data}/uv", "uv's other Pythons and tools", "other projects of yours may use them; to remove them: "
+            "rm -rf {path}"),
+           ("{cache}/uv", "uv's download cache", "shared with other projects of yours; to empty it: uv cache clean "
+            "(once uv is removed: rm -rf {path})"))
 # Containers the stack's code names besides the ones of the current settings (stack/services.py _containers): the
 # memory models' other layout (deploy/memory/memory.env), so a layout used before is removed too.
 OTHER_CONTAINERS = ("neuroscifi-memory", "neuroscifi-memory-embed", "neuroscifi-memory-rerank",
@@ -197,6 +203,10 @@ def read_install_record(state: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+class Refused(Exception):
+    """A removal that cannot go ahead safely: nothing is changed (exit 2)."""
+
+
 def where(dir_arg=None) -> Where:
     home = account_home()
     data = _xdg("XDG_DATA_HOME", home / ".local" / "share")
@@ -207,6 +217,9 @@ def where(dir_arg=None) -> Where:
     record = read_install_record(state)
     choices = record.get("choices") if isinstance(record.get("choices"), dict) else {}
     recorded = choices.get("dir") if isinstance(choices.get("dir"), str) and choices.get("dir") else None
+    if recorded and not dir_arg and (not recorded.startswith("/") or "\n" in recorded):
+        raise Refused(f"the installer's record names the app folder as {recorded!r}, not a plain absolute path; "
+                      "name the folder with --dir")
     app = Path(os.path.abspath(os.path.expanduser(str(dir_arg or recorded or data / "neuroscifi" / "app"))))
     done = record.get("done") if isinstance(record.get("done"), list) else []
     uv_ours = record.get("uv_by_installer") is True or "uv" in done
@@ -248,7 +261,7 @@ def allowed_roots(w: Where) -> list[Path]:
     if w.link_ours:
         roots.append(w.bin / "nsf")
     if w.uv_ours:
-        roots += [w.bin / "uv", w.bin / "uvx", w.data / "uv", w.cache / "uv", w.config / "uv" / "uv-receipt.json"]
+        roots += [w.bin / "uv", w.bin / "uvx", w.data / "uv" / "python", w.config / "uv" / "uv-receipt.json"]
     return roots
 
 
@@ -256,7 +269,7 @@ def refused(path, w: Where) -> str | None:
     """Why `path` may not be removed; None when it may. Never /, the home folder or a folder above it, a relative path
     or one with .., or anything outside the known roots; nor a path reached through a link below its root."""
     text = str(path)
-    if not text.startswith("/") or ".." in Path(text).parts:
+    if not text.startswith("/") or ".." in Path(text).parts or "\n" in text:
         return f"{text} is not a plain absolute path"
     path = Path(os.path.normpath(text))
     if path == Path("/") or path == w.home or path in w.home.parents:
@@ -385,11 +398,19 @@ def _docker_items(host, notes) -> tuple[list[Item], dict]:
     items = [Item(f"container:{box}", "container", f"the container of {_label(owner[box])}", box, APP,
                   service=owner[box]) for box in names if box in existing]
     users, bases = {}, {}           # {ref: the services that run it}, {ref: the image it is built on}
+    named = {}                      # {ref: the line of your settings that names it instead of NeuroSciFi's default}
     for name in services.STACK:
         try:
             found = services.images(name, host)
         except Exception:
             continue
+        for key, _, _ in services.IMAGE_SETTINGS.get(name, ()):
+            try:
+                said = host.setting(services._env_files(name, host), key)
+            except Exception:
+                continue
+            if said.get("value") and said.get("where") and str(host.repo / "deploy") not in said["where"]:
+                named.setdefault(said["value"], said["where"])
         base = next((image["ref"] for image in found if image.get("base")), None)
         for image in found:
             users.setdefault(image["ref"], [])
@@ -420,6 +441,8 @@ def _docker_items(host, notes) -> tuple[list[Item], dict]:
         what = "the container image of " + (", ".join(labels[:-1]) + " and " + labels[-1] if len(labels) > 1
                                             else labels[0])
         item = Item(f"image:{ref}", "image", what, ref, KEPT if others else APP, size)
+        if ref in named:
+            item.note = f"named in your settings ({named[ref]}), not NeuroSciFi's own choice"
         if others:
             item.note = f"kept: used by your container {', '.join(others)}" if len(others) == 1 else \
                 f"kept: used by your containers {', '.join(others)}"
@@ -504,6 +527,14 @@ def _system_items(level) -> list[Item]:
                       for line in (root / "etc" / "passwd").read_text(encoding="utf-8", errors="replace").splitlines())
     except OSError:
         account = False
+    members = []          # accounts deploy/install.sh --idle-access added to the service account's group (gpasswd -a)
+    try:
+        for line in (root / "etc" / "group").read_text(encoding="utf-8", errors="replace").splitlines():
+            fields = line.split(":")
+            if len(fields) == 4 and fields[0] == SYSTEM_USER:
+                members = [m for m in fields[3].split(",") if re.fullmatch(r"[A-Za-z0-9._-]+", m)]
+    except OSError:
+        pass
     if not units and not paths and not os.path.lexists(data) and not account:
         return []
     steps = []
@@ -515,6 +546,7 @@ def _system_items(level) -> list[Item]:
         steps.append("sudo systemctl daemon-reload")
     if paths:
         steps.append("sudo rm -rf " + " ".join(shlex.quote(str(p)) for p in paths))
+    steps += [f"sudo gpasswd -d {m} {SYSTEM_USER}" for m in members]
     out = []
     if level == EVERYTHING:
         if os.path.lexists(data):
@@ -526,7 +558,46 @@ def _system_items(level) -> list[Item]:
                         str(data), KEPT, note="kept: the removal of everything lists the administrator's steps"))
     if steps:
         out.insert(0, Item("system", "admin", "the hardened system install (deploy/install.sh)", "\n".join(steps),
-                           ADMIN, note="needs an administrator: nothing here uses sudo"))
+                           ADMIN, note="needs an administrator: nothing here uses sudo. Installed with a --prefix or "
+                           "--unit-dir of its own, those folders are not found here: remove them too"))
+    return out
+
+
+def kept_paths(w: Where, level, extra=()) -> list[Path]:
+    """What a removal at `level` keeps, wherever it lies: no item that holds one of them is removed whole. Always the
+    removal's log and `extra` (what is kept at both levels); at level APP also the individual with the files beside it
+    (its name's stem: Pocket's pairings, its write-ahead log) and the data, settings and state folders."""
+    out = [w.log_path(level), *map(Path, extra)]
+    if w.db and (level == APP or not _inside(w.db, w.data / "neuroscifi")):
+        out.append(w.db)
+        try:
+            out += [w.db.parent / n for n in sorted(os.listdir(w.db.parent))
+                    if n.startswith(w.db.stem) and n != w.db.name]
+        except OSError:
+            pass
+    if level == APP:
+        out += [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi"]
+    return out
+
+
+def _uv_python(w: Where) -> list[Path]:
+    """The folder under uv's Pythons that the app's environment runs (pyvenv.cfg's `home =`), and the folder it leads
+    to when it is uv's link for the minor version; [] when the environment names none there."""
+    root = Path(UV_PYTHONS.format(**w.roots()))
+    try:
+        text = (w.app / ".venv" / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    home = next((line.split("=", 1)[1].strip() for line in text.splitlines()
+                 if line.split("=", 1)[0].strip() == "home" and "=" in line), "")
+    if not home.startswith(str(root) + "/") or ".." in Path(home).parts:
+        return []
+    first = root / Path(home).relative_to(root).parts[0]
+    out = [first] if os.path.lexists(first) else []
+    if os.path.islink(first):
+        target = Path(os.path.normpath(root / os.readlink(first)))
+        if target.parent == root and target.is_dir() and not target.is_symlink():
+            out.append(target)
     return out
 
 
@@ -536,11 +607,12 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
     notes = [] if notes is None else notes
     items: list[Item] = []
     roots = w.roots()
+    system = _system_items(level)
     for entry in PATHS:
         if entry.get("kind") in ("unit", "launchd"):
             for path in _glob(entry["path"], roots):
                 items.append(Item(f"{entry['key']}:{path.name}", entry["kind"], entry["what"], str(path),
-                                  entry["level"], size_of(path)))
+                                  entry["level"], size_of(path), note=entry.get("note", "")))
     processes = find_processes(w.app / ".venv") if w.is_app else []
     if processes:
         starts = [p for p in processes if p["start"]]
@@ -551,7 +623,10 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
     host = host or _host()
     docker, owner = _docker_items(host, notes)
     services = sorted({owner[i.target] for i in docker if i.kind == "container"}, key=list(owner.values()).index)
-    if services:
+    if system:       # the hardened system install runs the same services: a removal for this account never stops them
+        for item in docker:
+            item.level, item.note = KEPT, "kept: used by the hardened system install"
+    elif services:
         items.append(Item("services", "service", "the stack services that run", " ".join(services), APP))
     items += docker
     from .stack import services as stack, weights
@@ -564,11 +639,15 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
         if not _inside(base, models) and os.path.lexists(base):
             items.append(Item(f"weights:{folder}", "path", f"the weights of {folder}, in a folder your settings name",
                               str(base), KEPT, size_of(base), note="kept: outside NeuroSciFi's folders"))
+    individual_outside = w.db and not _inside(w.db, w.data / "neuroscifi")
+    protected = kept_paths(w, level, [i.target for i in items if i.key.startswith("weights:")]
+                           + ([str(w.db)] if individual_outside else []))
     for entry in PATHS:
         if entry.get("kind") in ("unit", "launchd") or (entry.get("when") and not getattr(w, entry["when"])):
             continue
+        removed_here = entry["level"] == APP or level == EVERYTHING
         for path in _glob(entry["path"], roots):
-            keep = [p for p in (w.log_path(level),) if _inside(p, path)]
+            keep = [p for p in (protected if removed_here else [w.log_path(level)]) if _inside(p, path)]
             if w.is_app and _inside(w.app, path):
                 keep.append(w.app)          # removed last and apart (it holds the running program), or yours: kept
             exclude = [Path(i.target) for i in items if i.kind in ("path", "final") and i.level == APP
@@ -578,26 +657,41 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
             if entry["key"] == "data" and w.db and _inside(w.db, path):
                 item.note = f"your individual: {_short(w.db)}"
             items.append(item)
-    if w.db and not _inside(w.db, w.data / "neuroscifi"):
+    if individual_outside:
         items.append(Item("individual", "path", words("{agent's} memory, the individual"), str(w.db), KEPT,
                           size_of(w.db), note="kept at both levels: it is outside NeuroSciFi's folders (to remove "
                           f"it: delete {w.db} and the files beside it whose names start with {w.db.stem}.)"))
-    # last, apart: the app (it holds the running program) and uv's Python, which runs it
-    if w.is_app and w.app_made:
+    # last, apart: the app (it holds the running program) and uv's Python, which runs it. An app folder that holds
+    # something kept (the individual, the settings or the state folder: --dir ~/.local/share/neuroscifi, or a db
+    # typed inside it) is never removed whole: only the environment the installer made goes.
+    holds = [p for p in protected if _inside(p, w.app)] if w.is_app else []
+    venv = w.app / ".venv"
+    if w.is_app and w.app_made and not holds:
         items.append(Item("app", "final", "the app folder, with its Python environment", str(w.app), APP,
                           size_of(w.app)))
-    elif w.is_app and w.venv_made:
-        items.append(Item("venv", "final", "the app's Python environment (the folder itself is yours: kept)",
-                          str(w.app / ".venv"), APP, size_of(w.app / ".venv")))
-        items.append(Item("app", "path", "your own NeuroSciFi folder", str(w.app), KEPT, 0,
-                          note="kept: the installer did not make it"))
     elif w.is_app:
-        items.append(Item("app", "path", "your own NeuroSciFi folder", str(w.app), KEPT, 0,
-                          note="kept: the installer did not make it"))
+        if (w.venv_made or w.app_made) and not any(_inside(p, venv) for p in holds):
+            items.append(Item("venv", "final", "the app's Python environment", str(venv), APP, size_of(venv)))
+        why = "kept: the installer did not make it" if not w.app_made else \
+            "kept: it holds what stays (" + ", ".join(_short(p) for p in holds[:3]) + \
+            (", …" if len(holds) > 3 else "") + "); only its Python environment is removed"
+        items.append(Item("app", "path", "the app folder" if w.app_made else "your own NeuroSciFi folder",
+                          str(w.app), KEPT, 0, note=why))
+    if w.uv_ours:
+        pythons = _uv_python(w)
+        for path in pythons:
+            if not any(_inside(p, path) for p in protected):
+                items.append(Item("uv-python", "final", "the Python 3.12 uv downloaded for NeuroSciFi", str(path),
+                                  APP, size_of(path)))
+        for template, what, note in UV_KEPT:
+            path = Path(template.format(**roots))
+            if os.path.lexists(path):
+                items.append(Item(f"uv-kept:{path.name}", "path", what, str(path), KEPT,
+                                  size_of(path, pythons), note="kept: " + note.format(path=_short(path))))
     for item in items:          # uv's Python and the uv command are removed last too
-        if item.key in ("uv", "uvx", "uv-python"):
+        if item.key in ("uv", "uvx"):
             item.kind = "final"
-    items += _system_items(level)
+    items += system
     return items
 
 
@@ -808,7 +902,7 @@ def show_plan(items, level=None) -> None:
     if app:
         print("NeuroSciFi on your machine:")
         for item in app:
-            print(_row(item))
+            print(_row(item) + (f"\n    {item.note}" if item.note else ""))
     if extra:
         print(words("\n{Agent's} memory, settings and keys:") if level == EVERYTHING else
               words("\n{Agent's} memory, settings and keys (kept unless you remove everything):"))
@@ -823,6 +917,8 @@ def show_plan(items, level=None) -> None:
               "To remove it, run:")
         for line in item.target.splitlines():
             print(f"  {line}")
+        print("  (Installed with a --prefix or --unit-dir of its own, those folders are not found here: remove them "
+              "too.)")
 
 
 def _freed(items) -> int:
@@ -965,6 +1061,9 @@ def _main(a):
         return 2
     try:
         report, code = run(a)
+    except Refused as why:
+        print(f"nsf uninstall: {why}. Nothing was changed.", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         print("\nnsf uninstall: stopped (Ctrl-C).", file=sys.stderr)
         return 130

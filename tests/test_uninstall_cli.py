@@ -173,8 +173,15 @@ class Box:
         if uv:
             (self.bin / "uv").write_text("uv")
             (self.bin / "uvx").write_text("uvx")
-            (self.data / "uv" / "python").mkdir(parents=True)
-            (self.data / "uv" / "python" / "python3.12").write_text("p" * 5000)
+            # uv's layout: the interpreter, uv's link for the minor version, the environment's pyvenv.cfg naming it
+            pythons = self.data / "uv" / "python"
+            (pythons / "cpython-3.12.11-linux-x" / "bin").mkdir(parents=True)
+            (pythons / "cpython-3.12.11-linux-x" / "bin" / "python3.12").write_text("p" * 5000)
+            (pythons / "cpython-3.12-linux-x").symlink_to("cpython-3.12.11-linux-x")
+            (app / ".venv" / "pyvenv.cfg").write_text(f"home = {pythons}/cpython-3.12-linux-x/bin\n"
+                                                      "version_info = 3.12.11\n")
+            (self.cache / "uv").mkdir(parents=True)
+            (self.cache / "uv" / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
             (self.config / "uv").mkdir(parents=True)
             (self.config / "uv" / "uv-receipt.json").write_text("{}")             # astral's installer writes it
         (self.state / "neuroscifi").mkdir(parents=True, exist_ok=True)
@@ -242,6 +249,8 @@ def box(tmp_path, monkeypatch, capsys):
     return Box(tmp_path, monkeypatch, capsys)
 
 
+# what stays of uv's folders: other projects of yours may use them (only NeuroSciFi's Python goes)
+UV_LEFT = [".cache/uv", ".cache/uv/CACHEDIR.TAG", ".local/share/uv", ".local/share/uv/python"]
 KEPT_BY_DEFAULT = [".config/neuroscifi", ".config/neuroscifi/pocket", ".config/neuroscifi/pocket/server.key",
                    ".config/neuroscifi/setup.json", ".local", ".local/share", ".local/share/neuroscifi",
                    ".local/share/neuroscifi/individual.pocket.sqlite", ".local/share/neuroscifi/individual.sqlite",
@@ -255,7 +264,8 @@ def test_the_default_removes_neuroscifi_and_keeps_the_individual_settings_and_ke
     box.install()
     code, text = box.run("--yes")
     assert code == 0, text
-    assert box.files() == [".cache", ".config", *KEPT_BY_DEFAULT[:4], ".local", ".local/bin", *KEPT_BY_DEFAULT[5:]]
+    assert box.files() == [".cache", *UV_LEFT[:2], ".config", *KEPT_BY_DEFAULT[:4], ".local", ".local/bin",
+                           *KEPT_BY_DEFAULT[5:10], *UV_LEFT[2:], *KEPT_BY_DEFAULT[10:]]
     assert "Kept, where they are:" in text and "~/.local/share/neuroscifi" in text and "~/.config/neuroscifi" in text
     assert "Reinstalling later finds the kept memory of your Neuro agent in place" in text
     assert "Remove Pocket from the phone's home screen yourself" in text
@@ -306,8 +316,8 @@ def test_everything_needs_the_word_and_then_leaves_nothing_but_its_log(box):
     assert "Type everything to confirm" in box.asked[0]
     code, text = box.run("--everything", answers=["everything"])
     assert code == 0, text
-    assert box.files() == [".cache", ".config", ".local", ".local/bin", ".local/share", ".local/state",
-                           ".local/state/neuroscifi-uninstall.log"]
+    assert box.files() == [".cache", *UV_LEFT[:2], ".config", ".local", ".local/bin", ".local/share", *UV_LEFT[2:],
+                           ".local/state", ".local/state/neuroscifi-uninstall.log"]
     assert "Nothing of your Neuro agent's memory was kept: a new install starts afresh." in text
     assert "if you installed NeuroSciFi's certificate there, remove that certificate" in text
 
@@ -360,7 +370,8 @@ def test_a_second_run_says_there_is_nothing_left(box):
 
 # ---- safety ----------------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("odd", ["/", "HOME", "HOME/..", "HOME/../h", "relative/app", "/etc", "HOME/Documents"])
+@pytest.mark.parametrize("odd", ["/", "HOME", "HOME/..", "HOME/../h", "relative/app", "/etc", "HOME/Documents",
+                                 "HOME/.local/share/neuroscifi/models\nHOME/Documents"])
 def test_odd_paths_are_refused(box, odd):
     box.install()
     w = uninstall_cli.where()
@@ -371,7 +382,14 @@ def test_odd_paths_are_refused(box, odd):
 def test_a_recorded_folder_that_is_odd_is_never_removed(box, monkeypatch):
     box.install()
     record = box.state / "neuroscifi" / "install.json"
-    for odd in ("/", str(box.home), str(box.home / ".."), "relative"):
+    for odd in ("relative", "~/app", "/a\nb"):            # not a plain absolute path: refused, nothing changed
+        data = json.loads(record.read_text())
+        data["choices"]["dir"] = odd
+        record.write_text(json.dumps(data))
+        before = box.files()
+        code, text = box.run("--everything", "--yes")
+        assert code == 2 and "not a plain absolute path" in text and box.files() == before, odd
+    for odd in ("/", str(box.home), str(box.home / "..")):
         data = json.loads(record.read_text())
         data["choices"]["dir"] = odd
         record.write_text(json.dumps(data))
@@ -539,16 +557,17 @@ def test_the_running_nsf_start_and_its_parts_are_stopped_first(box):
                 proc.wait()
 
 
-def test_a_user_unit_is_disabled_then_removed(box):
+def test_a_user_unit_named_for_neuroscifi_is_listed_and_kept_as_nsf_makes_none(box):
     box.install()
     units = box.config / "systemd" / "user"
     units.mkdir(parents=True)
     (units / "neuroscifi-sleep.timer").write_text("[Timer]\n")
     (units / "someone-else.service").write_text("[Service]\n")
-    assert box.run("--yes")[0] == 0
-    assert not (units / "neuroscifi-sleep.timer").exists() and (units / "someone-else.service").exists()
-    said = (box.base / "docker.log.systemctl").read_text()
-    assert "--user disable --now neuroscifi-sleep.timer" in said
+    code, text = box.run("--everything", "--yes")
+    assert code == 0 and (units / "neuroscifi-sleep.timer").exists() and (units / "someone-else.service").exists()
+    assert "a systemd user unit named for NeuroSciFi: ~/.config/systemd/user/neuroscifi-sleep.timer" in text
+    assert "kept: nsf makes no systemd user unit, so this one is yours" in text
+    assert not (box.base / "docker.log.systemctl").exists()           # nothing disabled or stopped
 
 
 def test_a_launchd_agent_a_later_package_lists_is_booted_out_then_removed(box, monkeypatch):
@@ -587,8 +606,111 @@ def test_the_hardened_system_install_is_never_touched_and_its_steps_are_printed(
     assert sorted(str(p) for p in box.sysroot.rglob("*")) == before
 
 
+def test_the_hardened_system_install_keeps_the_stack_containers_and_images_and_names_its_group(box):
+    """Review of 9741ca7d: a removal for one account never stops or removes what the system services run."""
+    box.install()
+    vllm = next(r for r in _refs() if "vllm-openai" in r)
+    box.docker({"neuroscifi-vllm": {"status": "running", "image": vllm}}, {vllm: {"size": 38_664_287_829}})
+    (box.sysroot / "etc" / "systemd" / "system").mkdir(parents=True)
+    (box.sysroot / "etc" / "systemd" / "system" / "neuroscifi-pocket.service").write_text("")
+    (box.sysroot / "etc" / "group").write_text("neuroscifi:x:998:pat,ops\n")
+    code, text = box.run("--everything", "--yes")
+    assert code == 0, text
+    assert box.docker_now()["containers"] and vllm in box.docker_now()["images"]
+    assert not [c for c in box.docker_calls() if c[:1] in (["stop"], ["rm"]) or c[:2] == ["image", "rm"]]
+    assert "kept: used by the hardened system install" in text
+    assert "sudo gpasswd -d pat neuroscifi" in text and "sudo gpasswd -d ops neuroscifi" in text
+    assert "Installed with a --prefix or --unit-dir of its own, those folders are not found here" in text
+
+
+def test_an_image_your_settings_name_instead_of_neuroscifis_is_said_so(box):
+    box.install()
+    mine = "vllm/vllm-openai@sha256:" + "a" * 64
+    (box.config / "neuroscifi" / "inference").mkdir(parents=True)
+    (box.config / "neuroscifi" / "inference" / "vllm.env").write_text(f"NSF_VLLM_IMAGE={mine}\n")
+    box.docker({}, {mine: {"size": 1_000_000}})
+    code, text = box.run("--dry-run")
+    assert f"the container image of the local model: {mine}" in text
+    assert f"named in your settings (line 1 of {box.config / 'neuroscifi' / 'inference' / 'vllm.env'})" in text
+
+
+# ---- what is kept inside the app folder (review of 9741ca7d: CRITICAL) ------------------------------------------------
+
+def _app_holding(box, app):
+    """An installer-made app folder that also holds the individual (the record's db is typed inside it)."""
+    box.install(app)
+    db = app / "mine" / "individual.sqlite"
+    db.parent.mkdir()
+    db.write_text("memory")
+    (db.parent / "individual.pocket.sqlite").write_text("pairings")
+    (box.config / "neuroscifi" / "setup.json").write_text(json.dumps({"version": 2, "db": str(db), "profile": "core"}))
+    return db
+
+
+@pytest.mark.parametrize("level", [(), ("--everything",)])
+def test_an_individual_inside_the_app_folder_is_kept_with_the_folder_and_only_the_environment_goes(box, level):
+    app = box.home / "apps" / "nsf"
+    db = _app_holding(box, app)
+    code, text = box.run("--yes", *level)
+    assert code == 0, text
+    assert db.read_text() == "memory" and (db.parent / "individual.pocket.sqlite").read_text() == "pairings"
+    assert (app / "pyproject.toml").exists() and not (app / ".venv").exists()
+    assert "kept: it holds what stays (~/apps/nsf/mine/individual.sqlite" in text
+    assert "only its Python environment is removed" in text
+    assert "the app's Python environment: ~/apps/nsf/.venv" in text
+
+
+def test_an_app_folder_that_is_the_data_folder_keeps_the_individual_at_the_default_level(box):
+    app = box.data / "neuroscifi"               # --dir ~/.local/share/neuroscifi, before the installer refused it
+    box.install(app)
+    db = box.data / "neuroscifi" / "individual.sqlite"
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert db.exists() and (box.data / "neuroscifi" / "individual.pocket.sqlite").exists()
+    assert not (app / ".venv").exists() and not (box.data / "neuroscifi" / "models").exists()
+    assert "kept: it holds what stays" in text
+    code, text = box.run("--everything", "--yes")            # everything: then it all goes
+    assert code == 0 and not (box.data / "neuroscifi").exists(), text
+
+
+def test_settings_or_state_inside_the_app_folder_keep_the_folder(box, monkeypatch):
+    app = box.home / "nsf"
+    box.install(app)
+    monkeypatch.setenv("XDG_STATE_HOME", str(app / "state"))        # the removal's log and the state folder in it
+    (app / "state" / "neuroscifi").mkdir(parents=True)
+    code, text = box.run("--yes", "--dir", str(app))
+    assert code == 0, text
+    assert (app / "state" / "neuroscifi" / "uninstall.log").exists() and (app / "pyproject.toml").exists()
+    assert "kept: it holds what stays" in text
+
+
+# ---- uv's folders (review of 9741ca7d: MEDIUM) -------------------------------------------------------------------------
+
+def test_only_the_python_the_app_runs_goes_and_the_rest_of_uvs_folders_stay(box):
+    box.install()
+    pythons = box.data / "uv" / "python"
+    (pythons / "cpython-3.11.9-linux-x" / "bin").mkdir(parents=True)        # another project's Python
+    (pythons / "cpython-3.11.9-linux-x" / "bin" / "python3.11").write_text("other")
+    (box.data / "uv" / "tools" / "ruff").mkdir(parents=True)                # a tool of yours
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert sorted(os.listdir(pythons)) == ["cpython-3.11.9-linux-x"]        # 3.12, and uv's link to it, gone
+    assert (box.data / "uv" / "tools" / "ruff").is_dir() and (box.cache / "uv" / "CACHEDIR.TAG").exists()
+    assert "the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12-linux-x" in text
+    assert "the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12.11-linux-x" in text
+    assert "kept: shared with other projects of yours; to empty it: uv cache clean" in text
+    assert "kept: other projects of yours may use them" in text
+
+
+def test_a_pyvenv_cfg_naming_a_python_elsewhere_removes_none_of_uvs(box):
+    app = box.install()
+    (app / ".venv" / "pyvenv.cfg").write_text("home = /usr/bin\n")
+    assert box.run("--yes")[0] == 0
+    assert (box.data / "uv" / "python" / "cpython-3.12.11-linux-x" / "bin" / "python3.12").exists()
+
+
 def test_the_removal_list_says_where_each_path_comes_from():
     """Data, not guesses: every entry names the code that makes its path."""
     for entry in uninstall_cli.PATHS:
-        assert entry.get("by") and entry["level"] in ("app", "everything"), entry
+        assert entry.get("by") and entry["level"] in ("app", "everything", "kept"), entry
         assert entry["path"].split("/")[0] in ("{home}", "{data}", "{config}", "{state}", "{cache}", "{bin}"), entry
