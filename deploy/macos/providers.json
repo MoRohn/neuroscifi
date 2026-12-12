@@ -83,7 +83,7 @@
     "accelerator": "metal",
     "prerequisites": [
      {
-      "what": "the memory server's Python packages, about 180 MB to download and 0.6 GB on disk: PyTorch 2.15.0, and transformers 5.22.1, tokenizers 0.23.3 and safetensors 0.8.0 (the DGX Spark image's versions), each pinned by its sha256, in a Python environment of their own (Apple's GPU needs macOS 15 or later)",
+      "what": "the memory server's Python packages, about 180 MB to download and 1 GB on disk: PyTorch 2.15.0, and transformers 5.22.1, tokenizers 0.23.3 and safetensors 0.8.0 (the DGX Spark image's versions), each pinned by its sha256, in a Python environment of their own (Apple's GPU needs macOS 15 or later)",
       "licence": "BSD-3-Clause (PyTorch), Apache-2.0 (the others)",
       "pinned": true,
       "admin": false

@@ -168,6 +168,8 @@ SITES = {
         (1, "request", "one read-only system query (nvidia-smi, docker ps) for `nsf resources`, with a timeout"),
     ("neuroscifi.machine.facts:run", "process"):
         (1, "request", "one read-only fact query of the machine layer (nvidia-smi, sysctl), with a timeout"),
+    ("neuroscifi.machine.darwin.listeners:_run", "process"):
+        (1, "request", "one read-only lsof of a port's listeners on a Mac before a key is sent, with a timeout"),
     ("neuroscifi.resources.policy:background_model_slot", "loop"):
         (1, "request", "waiting, bounded by a deadline, for a model slot one background call needs"),
     ("neuroscifi.voice.hub:VoiceHub._write_later", "thread"):
@@ -295,6 +297,8 @@ SITES = {
         (1, "owner", "`nsf services`, `nsf setup`, `nsf start`: one docker, systemctl or deploy command, with a timeout"),
     ("neuroscifi.stack.services:wait", "loop"):
         (1, "owner", "`nsf services wait` and the bring-up of `nsf setup`: waits, bounded, for the search engine"),
+    ("neuroscifi.stack.native:wait", "loop"):
+        (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for memory by meaning to answer"),
     ("neuroscifi.webcortex.cli:node_info", "process"): (1, "owner", "`nsf web status`: `node --version` once"),
     ("neuroscifi.webcortex.fixtureweb:FixtureWeb.start", "thread"):
         (1, "owner", "the offline benchmark's local fixture web server (127.0.0.1, measurement only)"),
