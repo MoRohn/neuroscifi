@@ -135,14 +135,26 @@ def ancestors(path) -> list:
     return ["/"] + [path[:i] for i in range(1, len(path)) if path[i] == "/"]
 
 
+CLOSED = parse("""
+(deny mach-lookup
+      (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
+      (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
+      (global-name "com.apple.system.notification_center"))
+(deny sysctl-read (sysctl-name "kern.procargs") (sysctl-name "kern.procargs2"))
+(deny process-info* (target others))
+""")
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_denies_by_default_and_then_only_allows(name):
-    """Version 1, `(deny default)` before any rule, the system's base imported, and no other deny: with allows only,
-    the order of the rules cannot change what a profile grants. Besides allows: the one helper `ancestors` and the
-    one loop that allows the metadata of the folders above its paths (nothing else)."""
+    """Version 1, `(deny default)` before any rule, the system's base imported, then allows only, so their order
+    cannot change what a profile grants; and last, the same three denies in every profile, which close what
+    system.sb opens and no profile needs (a later rule overrides an earlier one). Besides those: the one helper
+    `ancestors` and the one loop that allows the metadata of the folders above its paths (nothing else)."""
     top = forms(name)
     assert top[0] == ["version", "1"] and top[1] == ["deny", "default"] and top[2] == ["import", ("str", "system.sb")]
-    kinds = [form[0] for form in top[3:]]
+    assert top[-3:] == CLOSED                                # the only denies: last, so they override system.sb
+    kinds = [form[0] for form in top[3:-3]]
     assert set(kinds) == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
     metadata_paths(name)
@@ -169,7 +181,7 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_starts_only_its_own_program_and_never_forks(name):
     for action, ops, filters in rules(name):
-        if any(op.startswith("process") for op in ops):
+        if action == "allow" and any(op.startswith("process") for op in ops):
             assert ops == ["process-exec"], ops
             assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["literal", ["param", ("str", "LAUNCH")]]]
     assert "process-fork" not in (SANDBOX / name).read_text()
@@ -184,7 +196,7 @@ SYSCTLS = {"hw.activecpu", "hw.logicalcpu", "hw.logicalcpu_max", "hw.ncpu", "hw.
 def test_a_profile_reads_only_the_system_values_it_names(name):
     """L6: no bare (allow sysctl-read): the names the interpreter and uname() read, never kern.proc* (the process
     table) or kern.procargs* (another process's arguments)."""
-    found = [fs for _, ops, fs in rules(name) if "sysctl-read" in ops]
+    found = [fs for action, ops, fs in rules(name) if "sysctl-read" in ops and action == "allow"]
     assert len(found) == 1 and found[0]
     assert all(f[0] == "sysctl-name" and len(f) == 2 for f in found[0])
     assert {f[1][1] for f in found[0]} == SYSCTLS

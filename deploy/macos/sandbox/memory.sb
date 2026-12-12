@@ -63,3 +63,14 @@
 (allow network-bind network-inbound
        (local unix-socket (path-literal (param "EMBED_SOCKET")))
        (local unix-socket (path-literal (param "RERANK_SOCKET"))))
+
+;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
+;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
+;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's
+;; arguments (kern.procargs2) and information.
+(deny mach-lookup
+      (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
+      (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
+      (global-name "com.apple.system.notification_center"))
+(deny sysctl-read (sysctl-name "kern.procargs") (sysctl-name "kern.procargs2"))
+(deny process-info* (target others))

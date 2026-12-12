@@ -173,8 +173,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: |
-          log show --last 20m --style compact --predicate 'sender == "Sandbox"' 2>&1 | grep -v nsf-escape \
-            | tail -n 600 > sandbox-refusals.txt
+          log show --last 20m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "Python("' \
+            2>&1 | tail -n 600 > sandbox-refusals.txt
           wc -l sandbox-refusals.txt
       - uses: actions/upload-artifact@v4
         if: always()
