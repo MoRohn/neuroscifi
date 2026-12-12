@@ -39,6 +39,7 @@ Everything runs on one host, your machine. Figures are from the NVIDIA DGX Spark
 | Dated, cited evidence; claims verified across independent sources (8 categories, 6 states; syndicated copies count once) | On | `webcortex/claims.py`, `independence.py`; [claim verification](knowledge/CLAIM_VERIFICATION.md) |
 | Versioned knowledge that enters only when you accept it; contradictions put to you, never decided | On | `webcortex/knowledge.py`, `consolidate.py` |
 | Memory by meaning (embedding model and reranker): a paraphrased question finds the right fact first 98 % against 27 % | On (standard install) | `webcortex/semantic.py`; [services](guide/SERVICES.md) |
+| Memory by meaning on a Mac: the same two models and server, with PyTorch on Apple's GPU under a sandbox profile, or on the processor where the GPU does not work under it; a smaller Mac steps down, each step shown as a status. The 98 % figure is the Spark's; where it runs on Apple's GPU, its scores are not yet measured against the Spark's | Beta, opt-in (`nsf setup --with memory`) | `machine/darwin/memory.py`, `deploy/macos/memory/`; run on GitHub's macOS runner on the processor, not on a Mac Studio or on Apple's GPU ([how it runs](platform/MACOS_MEMORY.md)) |
 | Episodes: per-task stage records, action episodes, Pocket's on-device episode vault | On | `schema.py`; `nervous_episodes` |
 | Procedural memory: research-mode statistics; skills (see Procedural intelligence) | On | `webcortex/strategies.py` |
 | Continuity across sessions and checkpoints; across a Pocket family's devices (questions and reports) | On | drafts, preferences and the open workspace are not synced |
@@ -149,5 +150,5 @@ analyses reproducible against `evidence/` (`scripts/reproduce.py`). See the [gui
 | Machine | Status |
 |---|---|
 | NVIDIA DGX Spark | The reference machine: built, measured and tested on it |
-| Apple Mac Studio | Beta only on Mac Studio: built for it; not yet verified on a real Mac Studio; no guarantee. The core install (another Apple-silicon Mac: the same beta, untested beyond the Mac Studio), with answers from a local model server you already run; run end to end on GitHub's Apple-silicon macOS runner; the four services and the vision model do not run on a Mac |
+| Apple Mac Studio | Beta only on Mac Studio: built for it; not yet verified on a real Mac Studio; no guarantee. The core install (another Apple-silicon Mac: the same beta, untested beyond the Mac Studio), with answers from a local model server you already run; run end to end on GitHub's Apple-silicon macOS runner; memory by meaning added with `nsf setup --with memory` (beta); the local model, the search engine, voice and the vision model do not run on a Mac |
 | Another 64-bit Linux computer (x86_64 or aarch64) | The core install (the installer's recommendation, or `--core`); with an NVIDIA GPU, `--standard` tries the standard install, not run or measured there; the installer brings Python 3.12 through `uv` |

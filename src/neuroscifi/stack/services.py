@@ -504,6 +504,13 @@ def provider(name):
         return providers.Availability(providers.NONE, str(refused))
 
 
+def _native(name, host):
+    """The runner of `name` when its provider runs without containers (stack/native.py: memory by meaning on a Mac,
+    MS-20), else None: always None on Linux, whose providers are today's containers."""
+    from . import native
+    return native.runner(name, host)
+
+
 def preflight(name, host=None, *, db=None, running=None, reserved=0, run=None) -> dict:
     """Can `name` run here? {"ok", "code", "detail", "fix", "checks": [{"check", "ok", "detail"}]}.
     code: ok | not_built | off | blocked | no_provider | no_docker | docker_denied | docker_down | no_gpu |
@@ -516,6 +523,10 @@ def preflight(name, host=None, *, db=None, running=None, reserved=0, run=None) -
     if not found.ok:
         return _verdict(name, host, found.code, found.detail, [{"check": "provider", "ok": False,
                                                                 "detail": found.detail}])
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.preflight(name, host, native, run=run)
     checks = []
     docker = host.docker()
     checks.append({"check": "docker", "ok": docker["code"] == "ok", "detail": docker["detail"]})
@@ -642,6 +653,10 @@ def status(name, host=None, *, db=None) -> dict:
     if not found.ok:
         verdict = _verdict(name, host, found.code, found.detail, [])
         return _with_state(out, "cannot_run", found.detail, verdict["fix"], reason=found.code)
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.status(name, host, native, db=db)
     docker = host.docker()
     if docker["code"] != "ok":
         verdict = _verdict(name, host, docker["code"], docker["detail"], [])
@@ -908,6 +923,10 @@ def wait(name, host=None, *, timeout=None, progress=None, db=None, started=False
     allow START_GRACE for it) rather than reported stopped."""
     host = host or Host()
     label = STACK[name].label
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.wait(name, host, native, timeout=timeout, progress=progress, db=db, started=started)
     now = status(name, host, db=db)
     if now["state"] == "ready":
         return _result(name, "already done", now["detail"], state="ready")
@@ -952,6 +971,11 @@ def ensure(name, host=None, *, db=None, consent=False, progress=None, wake_unloa
     memory of what it started before as `reserved`."""
     host = host or Host()
     label = STACK[name].label
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.ensure(name, host, native, db=db, consent=consent, progress=progress,
+                                         timeout=timeout, wait_ready=wait_ready, reserved=reserved)
     now = status(name, host, db=db)
     state = now["state"]
     if state == "ready":
@@ -1015,6 +1039,10 @@ def lacking(name, host=None) -> dict:
     None; "weights": {folder: bytes still to fetch}; "images": [{"ref", "bytes", ...}] missing; "docker": None, or
     Docker's problem ({"code", "detail"}) when the images cannot be looked at}. Read only."""
     host = host or Host()
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.lacking(name, host, native)
     unsure = _unsure(name, host)
     if unsure:
         return {"unsure": unsure, "weights": {}, "images": [], "docker": None}
@@ -1032,6 +1060,10 @@ def fetch(name, host=None, *, progress=None, images=True) -> dict:
     (`nsf setup`'s vision step: its image is the local model's, never pulled for it alone)."""
     host = host or Host()
     label = STACK[name].label
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.fetch(name, host, native, progress=progress, images=images)
     found = lacking(name, host)
     if not images:
         found = {**found, "images": [], "docker": None}
@@ -1117,6 +1149,10 @@ def verify(name, host=None, *, progress=None, force=False) -> dict:
 def stop(name, host=None, *, db=None) -> dict:
     """Stop every part that runs, with its unit when that is active, else the deploy's stop command."""
     host = host or Host()
+    native = _native(name, host)
+    if native is not None:
+        from . import native as without_containers
+        return without_containers.stop(name, host, native, db=db)
     now = status(name, host, db=db)
     if now["state"] == "cannot_run" and now.get("reason") in ("no_docker", "docker_denied", "docker_down"):
         return _result(name, "needs attention", now["detail"], now["fix"], state=now["state"])

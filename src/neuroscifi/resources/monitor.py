@@ -173,8 +173,22 @@ def listening(folder=None, *, fresh=False) -> dict | None:
     return result
 
 
+def _seam():
+    """The machine's own table of listeners where its adapter set has one (a Mac: machine/darwin/listeners.py, whose
+    attribution is "positive"), else None: /proc/net, read here as before (Linux has none)."""
+    try:
+        from .. import machine
+        return machine.current().listeners
+    except Exception:                          # no machine to ask: /proc/net, as before
+        return None
+
+
 def listeners(port, folder=None) -> list | None:
     """[(local address, uid), ...] of the sockets listening on `port`; [] when none does, None when unreadable."""
+    seam = _seam() if folder is None else None
+    if seam is not None:
+        found = seam.table(port)
+        return list(found) if isinstance(found, list) else None
     table = listening(folder)
     return None if table is None else list(table.get(int(port), ()))
 
@@ -224,9 +238,14 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
     nothing listening, no address to send to, uid 65534 (an account this user namespace cannot identify: neither
     trusted, even as the key file's owner, nor refused; so under PrivateUsers=yes the check refuses nobody),
     NSF_LISTENER_CHECK=0 in the environment (the owner runs the service under another account on purpose, or
-    accepts sending without this check), and a failure of the check's own code (an injected table in the wrong
-    shape, any other exception): a failure of the check's own code is not a refusal; an unreadable table is."""
+    accepts sending without this check), and, where the listeners are attributed negatively (Linux: every listener
+    is visible), a failure of the check's own code (an injected table in the wrong shape, any other exception).
+    Where the machine's own table attributes them positively (a Mac: only this account's listeners can be seen,
+    machine/darwin/listeners.py), the check fails closed: nothing visible that would take the connection, or any
+    exception in the check, is a refusal. The mode is the machine's seam, whatever table is given."""
     import ipaddress
+    seam = _seam()                             # never raises
+    positive = seam is not None and getattr(seam, "attribution", None) == "positive"
     try:
         if (os.environ if environ is None else environ).get("NSF_LISTENER_CHECK", "").strip() == "0":
             return None
@@ -242,11 +261,27 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
                 except ValueError:
                     continue
                 host = f"[{address}]" if ":" in address else address
-                return (f"who holds {host}:{port} on this computer cannot be read here (this computer's list of "
-                        "listening sockets could not be read in full: /proc/net/tcp and tcp6, or the same under "
-                        f"/proc/self/net), so nothing was sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts "
-                        "sending without this check)")
+                where = "this computer's list of listening sockets could not be read" if seam is not None else \
+                    ("this computer's list of listening sockets could not be read in full: /proc/net/tcp and tcp6, "
+                     "or the same under /proc/self/net")
+                return (f"who holds {host}:{port} on this computer cannot be read here ({where}), so nothing was "
+                        f"sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts sending without this check)")
             return None
+        if positive:
+            # only this account's listeners can be seen: an address none of them would accept may be a stranger's
+            seen = accepting(entries, addresses)
+            for candidate in addresses:
+                try:
+                    address = ipaddress.ip_address(str(candidate).strip("[]"))
+                except ValueError:
+                    continue
+                if address.version == 6 and address.ipv4_mapped is not None:
+                    address = address.ipv4_mapped
+                if str(address) not in seen:
+                    host = f"[{address}]" if address.version == 6 else str(address)
+                    return (f"no process of this account listens on {host}:{int(port)}, and a process of another "
+                            f"account cannot be seen here, so nothing was sent to {what} (NSF_LISTENER_CHECK=0 if "
+                            "the owner accepts sending without this check)")
         if not entries:
             return None
         trusted = {0, os.getuid()}
@@ -263,8 +298,12 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
                 return (f"{host}:{int(port)} on this computer is held by a process of another account (uid "
                         f"{', '.join(map(str, strangers))}), not by {what}: nothing was sent to it "
                         "(NSF_LISTENER_CHECK=0 if that account runs the service on purpose)")
-    except Exception:                          # the check must never be the reason a call fails
-        return None
+    except Exception as error:
+        if positive:                           # fails closed where a stranger cannot be seen
+            return (f"who holds port {port} on this computer could not be checked ({type(error).__name__}), so "
+                    f"nothing was sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts sending without this "
+                    "check)")
+        return None                            # the check must never be the reason a call fails
     return None
 
 

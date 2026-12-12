@@ -54,6 +54,8 @@ class Provider:
     limitations: tuple = ()
     optional_rows: tuple = ()
     containers: bool = False         # today's container records (resources.idle) run it
+    installs: tuple = ()             # what it puts on the computer ({"role", "what", "path"}, path from "~/"): data
+    #                                  for the code that runs it and for an uninstall (MS-20)
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,22 @@ def _strings(value, where) -> tuple:
     return tuple(value)
 
 
+def _installs(value, where) -> tuple:
+    """What a provider puts on the computer: [{"role", "what", "path"}], each path under the home folder ("~/...",
+    no "..")."""
+    if not isinstance(value, list):
+        raise ValueError(f"{where}: installs must be a list")
+    out = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"role", "what", "path"} or \
+                not all(isinstance(v, str) and v for v in item.values()):
+            raise ValueError(f"{where}: an install names its role, what it is and its path")
+        if not item["path"].startswith("~/") or ".." in item["path"].split("/"):
+            raise ValueError(f"{where}: an install's path is under the home folder (~/...), not {item['path']!r}")
+        out.append(dict(item))
+    return tuple(out)
+
+
 def _decision(value, where):
     if value is None:
         return None
@@ -160,7 +178,7 @@ def from_data(data) -> dict:
                 raise ValueError(f"{where}: a memory minimum is whole GB and names its decision")
             known = {"id", "runtime", "licence", "built", "package", "accelerator", "min_memory_gb",
                      "memory_decision", "off", "blocked", "prerequisites", "limitations", "optional_rows",
-                     "containers"}
+                     "containers", "installs"}
             if set(entry) - known:
                 raise ValueError(f"{where}: unknown keys {sorted(set(entry) - known)}")
             found.append(Provider(
@@ -172,7 +190,7 @@ def from_data(data) -> dict:
                 prerequisites=tuple(prerequisites),
                 limitations=_strings(entry.get("limitations", []), f"{where}: limitations"),
                 optional_rows=_strings(entry.get("optional_rows", []), f"{where}: optional_rows"),
-                containers=entry.get("containers") is True))
+                containers=entry.get("containers") is True, installs=_installs(entry.get("installs", []), where)))
         out[service] = tuple(found)
     return out
 

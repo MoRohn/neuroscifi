@@ -451,8 +451,9 @@ def test_a_mac_studio_gets_the_core_install_as_a_beta_without_docker_or_the_gpu_
     assert code == 0 and set(report) == SCHEMA
     assert report["os"] == "macos" and report["arch"] == "aarch64" and report["memory_gib"] == 64
     assert report["machine"] == "mac" and report["machine_label"] == "Mac Studio" and report["recommend"] == "core"
-    assert report["reasons"] == ["the four services and the vision model run in Docker with an NVIDIA GPU, which a "
-                                 "Mac does not have"]
+    assert report["reasons"] == ["the local model, the search engine, voice and the vision model run in Docker with an "
+                                 "NVIDIA GPU, which a Mac does not have; memory by meaning runs on a Mac (beta), added "
+                                 "after the install with: nsf setup --with memory"]
     assert report["gpu"]["nvidia"] is False and report["docker"] == "missing"      # not looked for on a Mac
     assert not any(c.startswith("docker") for c in machine.calls())
     code, text = machine.run("--check")

@@ -1,0 +1,32 @@
+{
+  "action": "start",
+  "db": null,
+  "record": null,
+  "results": [
+    {
+      "contract": {
+        "M1": "pass",
+        "M2": "pass",
+        "M3": "pass",
+        "M4": "pass",
+        "M5": "pass",
+        "X1": "pass",
+        "X2": "pass",
+        "X4": "pass",
+        "X5": "pass"
+      },
+      "detail": "memory by meaning is ready, on the processor (slower than Apple's GPU) (as set in memory.env (NSF_MEMORY_MAC_STEP=cpu)); its contract rows pass (M1, M2, M3, M4, M5, X1, X2, X4, X5)",
+      "fetched_bytes": 0,
+      "fix": null,
+      "service": "memory",
+      "state": "ready",
+      "status": "done"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

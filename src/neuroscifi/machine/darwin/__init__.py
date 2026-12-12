@@ -7,11 +7,12 @@ from .. import Machine
 from .facts import Facts
 from .isolation import Isolation
 from .launchd import Launchd
+from .listeners import Listeners
 from .providers import FromData
 
-SEAMS = ("facts", "isolation", "supervision", "providers")
+SEAMS = ("facts", "isolation", "supervision", "providers")       # listeners: only the table (MS-20's slice of MS-10)
 
 
 def machine(kernel: str) -> Machine:
     return Machine(kernel=kernel, adapters="darwin", facts=Facts(), isolation=Isolation(), supervision=Launchd(),
-                   providers=FromData(), seams=SEAMS)
+                   providers=FromData(), seams=SEAMS, listeners=Listeners())

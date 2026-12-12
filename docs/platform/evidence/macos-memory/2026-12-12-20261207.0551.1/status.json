@@ -1,0 +1,26 @@
+{
+  "action": "status",
+  "db": null,
+  "record": null,
+  "services": [
+    {
+      "containers": {},
+      "detail": "memory by meaning runs and answers, on the processor (slower than Apple's GPU) (as set in memory.env (NSF_MEMORY_MAC_STEP=cpu))",
+      "fix": null,
+      "gives": "memory finds a fact asked in other words",
+      "label": "memory by meaning",
+      "memory_bytes": 10737418240,
+      "plain": "ready",
+      "provider": "memory-server-mps",
+      "service": "memory",
+      "state": "ready",
+      "step": "cpu"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

@@ -13,8 +13,9 @@ Studio design §8 rows 1-3; packages MS-25p and MS-26p).
                                with the verdict "unmeasured". The child must lead its own process group
                                (Popen(..., start_new_session=True)), so the kill reaches whatever it started.
 
-Nothing here is wired into a launcher or into artifacts/guarded.py yet: MS-25 and MS-26 do that, after the
-negative controls of deploy/macos/sandbox_probe.py have passed on macOS. `sandbox-exec` is deprecated by Apple but
+The memory server and its forwarder are launched through contain() and watch() by deploy/macos/memory/launch.py
+(MS-20); the other services and artifacts/guarded.py are wired by MS-25 and MS-26, after the negative controls of
+deploy/macos/sandbox_probe.py have passed on macOS. `sandbox-exec` is deprecated by Apple but
 still shipped, with no supported replacement for command-line programs. The standard library only."""
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "runtime.sb", "asr": "runtime.sb",
             "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
 DERIVED = ("PROGRAM", "LAUNCH")     # set by contain() from argv[0], never by the caller
+SWITCHES = ("METAL",)               # parameters that are "0" or "1" (memory.sb: Apple's GPU may be opened)
 POLL = 0.02                 # seconds between two readings of the footprint (DESIGN §8: 20 ms)
 UNMEASURED = 0.1            # seconds of failed readings after which the child is killed, unmeasured
 _DECLARED = re.compile(r"^;; params:((?: [A-Z_]+)+)$", re.M)
@@ -62,6 +64,10 @@ def used(name) -> set[str]:
 
 
 def _value(key, value) -> str:
+    if key in SWITCHES:
+        if str(value) not in ("0", "1"):
+            raise ValueError(f"{key} is \"0\" or \"1\", not {value!r}")
+        return str(value)
     if key.endswith("PORT"):
         text = str(value)
         if not text.isdigit() or not 0 < int(text) < 65536:
@@ -88,7 +94,7 @@ def contain(argv, name, values) -> list[str]:
     """`argv` under the sandbox profile of `name`: [sandbox-exec, -f, profile, -D KEY=VALUE ..., *argv]. `values`
     gives every parameter the profile declares except PROGRAM, which is argv[0] resolved (argv[0] must be an
     absolute path), and LAUNCH, which is launch(PROGRAM). Refused (ValueError): an unknown name, a parameter missing or not declared, a relative path, a
-    port that is not one."""
+    port that is not one, a switch (SWITCHES) that is not "0" or "1"."""
     argv = [os.fspath(a) for a in argv]
     if not argv or not os.path.isabs(argv[0]):
         raise ValueError("the program to contain is given by its absolute path")

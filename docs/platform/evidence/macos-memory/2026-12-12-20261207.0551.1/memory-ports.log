@@ -1,0 +1,4 @@
+2026-12-12T16:19:30 launch.py: forward: starting
+2026-12-12T16:19:31 forwarding 127.0.0.1:18441 -> /Users/runner/Library/Caches/neuroscifi/m/embed.sock, 127.0.0.1:18442 -> /Users/runner/Library/Caches/neuroscifi/m/rerank.sock
+2026-12-12T16:23:35 launch.py: forward: stopping (signal 15)
+2026-12-12T16:23:36 stopped

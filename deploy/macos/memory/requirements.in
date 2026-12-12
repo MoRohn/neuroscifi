@@ -1,0 +1,10 @@
+# The memory server's Python packages on a Mac (package MS-20): the DGX Spark image's own versions of transformers,
+# tokenizers and safetensors (vllm/vllm-openai@sha256:48c0a41e..., read 2026-12-12), and PyTorch 2.15.0 (the Spark
+# has 2.14.0+cu130, a CUDA build with no Mac wheel; 2.15.0 ships macOS arm64 wheels, and its Apple-GPU support needs
+# macOS 15 or later). requirements.lock is made from this file with:
+#   MACOSX_DEPLOYMENT_TARGET=15.0 uv pip compile --generate-hashes --python-version 3.12 \
+#     --python-platform aarch64-apple-darwin --only-binary :all: requirements.in -o requirements.lock
+torch==2.15.0
+transformers==5.22.1
+tokenizers==0.23.3
+safetensors==0.8.0

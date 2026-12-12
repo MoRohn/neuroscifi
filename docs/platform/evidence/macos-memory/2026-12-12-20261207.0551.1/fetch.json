@@ -1,0 +1,20 @@
+{
+  "action": "fetch",
+  "db": null,
+  "record": null,
+  "results": [
+    {
+      "detail": "memory by meaning has everything it needs on this computer (downloaded 2.4 GB)",
+      "fetched_bytes": 2414942266,
+      "fix": null,
+      "service": "memory",
+      "status": "done"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

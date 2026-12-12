@@ -151,6 +151,11 @@ This header is a proposal: no launcher sends it today. Until one does, X5's hash
 of a correct service ends with exit 4, not 0. Whether the reference machine's launchers should send it is the
 owner's decision.
 
+On a Mac, memory by meaning sends it (MS-20), and there it means **checked at start**, not "hashed what was loaded":
+the launcher (`deploy/macos/memory/launch.py`) checks every file's size and sha256 against the catalog before the
+server starts, refuses a file that does not match, and passes the catalog digest of the files it checked to the
+server, which sends it. Nothing hashes what the server holds in memory afterwards.
+
 ## X6: how the model reads the product's conversations
 
 `src/neuroscifi/stack/contract/conversations.json` holds 40 requests the product really sends to the model: 20 with

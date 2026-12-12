@@ -73,10 +73,32 @@ def forms(name):
     return parse((SANDBOX / name).read_text(encoding="utf-8"))
 
 
-def rules(name):
-    """(action, [operations], [filters]) of each allow / deny form."""
+def metal_block(name):
+    """memory.sb's one guarded block (MS-20): (if (string=? (param "METAL") "1") (begin RULE ...)) -> [RULE, ...];
+    [] for a profile without one."""
+    blocks = [form for form in forms(name) if form[0] == "if"]
+    if not blocks:
+        return []
+    assert name == "memory.sb" and len(blocks) == 1
+    test, then = blocks[0][1], blocks[0][2:]
+    assert test == ["string=?", ["param", ("str", "METAL")], ("str", "1")] and len(then) == 1 and then[0][0] == "begin"
     out = []
-    for form in forms(name):
+    for form in then[0][1:]:          # one inner choice: the operation's name where the profile language defines it
+        if form[0] == "if":
+            assert form[1] == ["defined?", "'iokit-open-user-client"] and len(form) == 4
+            assert [form[2][0], form[2][1], form[3][0], form[3][1]] == ["allow", "iokit-open-user-client", "allow",
+                                                                        "iokit-open"]
+            assert form[2][2:] == form[3][2:]                     # the same classes either way
+            out += [form[2], form[3]]
+        else:
+            out.append(form)
+    return out
+
+
+def rules(name):
+    """(action, [operations], [filters]) of each allow / deny form, the guarded Metal block's included."""
+    out = []
+    for form in forms(name) + metal_block(name):
         if form[0] in ("allow", "deny"):
             ops = [x for x in form[1:] if isinstance(x, str)]
             filters = [x for x in form[1:] if isinstance(x, list)]
@@ -157,7 +179,8 @@ def test_a_profile_denies_by_default_and_then_only_allows(name):
     assert top[0] == ["version", "1"] and top[1] == ["deny", "default"] and top[2] == ["import", ("str", "system.sb")]
     assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
     kinds = [form[0] for form in top[3:-4]]
-    assert set(kinds) == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
+    assert set(kinds) - {"if"} == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
+    assert kinds.count("if") == (1 if name == "memory.sb" else 0) and all(r[0] == "allow" for r in metal_block(name))
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
     metadata_paths(name)
     assert not [r for r in rules(name) if "default" in r[1] and r[0] == "allow"]
@@ -173,7 +196,8 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
     declared = contain.declared(owner)
     assert len(declared) == len(set(declared))
     assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
-                                                               params_in(metadata_paths(name)))
+                                                               params_in(metadata_paths(name)),
+                                                               {"METAL"} if metal_block(name) else set())
     assert declared[:3] == ("PROGRAM", "LAUNCH", "RUNTIME")
     comment = (SANDBOX / name).read_text().split("(version 1)", 1)[0]
     for param in declared:                                   # each one explained in the header
@@ -260,7 +284,7 @@ READS = {"decode.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "INPUT", "WORK"},
          "service.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
          "runtime.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
          "memory.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE",
-                       "CACHE"},
+                       "CACHE", "EMBED_SOCKET", "RERANK_SOCKET"},
          "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"}}
 
 
@@ -283,6 +307,34 @@ def test_reads_are_an_allow_list_of_the_system_and_the_profiles_own_paths(name):
                      "/private/etc/localtime", "/dev/null"]
     named = {m[1][1] for m in meta if isinstance(m, list)}
     assert named == READS[name] | ({"UPSTREAM_SOCKET"} if name == "front.sb" else set())
+
+
+def test_apples_gpu_is_opened_only_with_metal_on_and_only_its_drivers_clients_and_shader_compiler():
+    """MS-20: memory.sb's candidate Metal rules, under METAL "1" alone (the processor's step gives "0"): the GPU
+    driver's and IOSurface's user clients by class, the registry's properties, Metal's compiler service by name.
+    Nothing of the network, of files, of processes or of other services is in the block."""
+    block = metal_block("memory.sb")
+    assert [r[1] for r in rules("memory.sb") if r in [(f[0], [x for x in f[1:] if isinstance(x, str)],
+                                                        [x for x in f[1:] if isinstance(x, list)]) for f in block]] \
+        == [["iokit-open-user-client"], ["iokit-open"], ["iokit-get-properties"], ["mach-lookup"]]
+    opens = [f for f in block if f[1] == "iokit-open-user-client"][0][2:]
+    assert {x[0] for x in opens} == {"iokit-user-client-class"}
+    assert {x[1][1] for x in opens} == {"AGXDeviceUserClient", "AGXSharedUserClient", "IOSurfaceRootUserClient",
+                                        "IOSurfaceSendRight"}
+    assert [f for f in block if f[1] == "mach-lookup"][0][2:] == [["global-name", ("str", "com.apple.MTLCompilerService")]]
+    assert [f for f in block if f[1] == "iokit-get-properties"] == [["allow", "iokit-get-properties"]]
+    assert all(metal_block(name) == [] for name in FILES if name != "memory.sb")
+
+
+@pytest.mark.parametrize("value", ["0", "1"])
+def test_the_metal_switch_is_a_zero_or_a_one_and_nothing_else(tmp_path, value):
+    values = {k: str(tmp_path / k.lower()) for k in contain.declared("memory") if k not in contain.DERIVED}
+    values["METAL"] = value
+    argv = contain.contain([sys.executable, "-c", "pass"], "memory", values)
+    assert f"METAL={value}" in argv
+    for wrong in ("yes", "", "2", str(tmp_path)):
+        with pytest.raises(ValueError, match="METAL"):
+            contain.contain([sys.executable, "-c", "pass"], "memory", {**values, "METAL": wrong})
 
 
 def test_the_reader_refuses_a_broken_profile():

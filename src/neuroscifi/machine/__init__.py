@@ -54,6 +54,8 @@ class Machine:
     supervision: object = None
     providers: object = None
     seams: tuple = field(default=())
+    listeners: object = None            # a table of listeners of its own (darwin: lsof, MS-20's slice of MS-10);
+    #                                     None: resources.monitor reads /proc/net
 
     def outside(self) -> dict:
         """{seam: package} of the seams this set does not supply yet."""

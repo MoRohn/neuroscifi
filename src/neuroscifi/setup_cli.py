@@ -775,7 +775,14 @@ def _memory_step(report, a, db, where):
     if where["error"]:
         _step(report, "memory", "skipped", f"memory is ranked by its words: {where['error']}")
         return
-    hint = f"optional: {MEMORY_START}, then nsf setup again"
+
+    def start(part=""):
+        """How the owner starts the memory models: setup itself where they run without containers (a Mac, MS-20;
+        its step on the ladder decides the reranker), else the deploy script."""
+        served = _served_here("memory")
+        if served.ok and served.provider is not None and not served.provider.containers:
+            return "nsf setup --with memory"
+        return f"{MEMORY_START}{' ' + part if part else ''}, then nsf setup again"
     written = _memory_written(db) if db is not None else None
     touched = db is not None and _memory_touched(db)
     ours = touched and written is not None and written == _memory_now(db)
@@ -796,7 +803,7 @@ def _memory_step(report, a, db, where):
         else:
             served = _served_here("memory")
             _step(report, "memory", "skipped", "memory is ranked by its words: the memory models are not installed "
-                  + (f"here ({hint})" if served.ok else f"here: {served.detail}"))
+                  + (f"here (optional: {start()})" if served.ok else f"here: {served.detail}"))
         return
     found = {}
     for provider in (("rerank",) if ours else ("embed", "rerank")):
@@ -806,13 +813,13 @@ def _memory_step(report, a, db, where):
         if model is None:
             _step(report, "memory", "already done", "memory is ranked by the embedding model alone; the reranker "
                   f"does not answer at {urls['rerank']} ({why}). With it, memory also leaves out what is not about "
-                  f"the question: {MEMORY_START} rerank, then nsf setup again")
+                  f"the question: {start('rerank')}")
             return
         todo = {"rerank": model}
     elif found["embed"][0] is None:
         other = "; the reranker answers, but it needs the embedding model" if found["rerank"][0] else ""
         _step(report, "memory", "skipped", f"memory is ranked by its words: no embedding model answered at "
-              f"{urls['embed']} ({found['embed'][1]}){other} ({hint})")
+              f"{urls['embed']} ({found['embed'][1]}){other} (optional: {start()})")
         return
     else:
         todo = {provider: model for provider, (model, _) in found.items() if model is not None}
@@ -823,7 +830,7 @@ def _memory_step(report, a, db, where):
                  "(embedding model and reranker on this computer)")
     else:
         missing = (f"The reranker did not answer at {urls['rerank']} ({found['rerank'][1]}), so nothing unrelated is "
-                   f"left out yet: {MEMORY_START} rerank, then nsf setup again")
+                   f"left out yet: {start('rerank')}")
         did = f"memory now finds a fact asked in other words (embedding model on this computer). {missing}"
         would = f"let memory find a fact asked in other words (embedding model on this computer). {missing}"
     if a.dry_run:

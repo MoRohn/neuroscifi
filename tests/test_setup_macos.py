@@ -48,12 +48,16 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
         pytest.fail("recorded tests/data/setup_macos/plan-fresh.txt: review the diff, then run again without "
                     "NSF_FREEZE_RECORD")
     assert text == (GOLDEN / "plan-fresh.txt").read_text(encoding="utf-8")
-    for label, package in (("the local model", "package MS-24a builds"), ("memory by meaning", "package MS-20 builds"),
+    for label, package in (("the local model", "package MS-24a builds"),
                            ("voice", "packages MS-21 and MS-22 build")):
         assert f"{label} is not built for a Mac yet: {package} it" in text
     assert "the search engine is blocked on a Mac until" in text and "(decision D1)" in text
-    for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing is available here: no provider lines
-        assert word not in text
+    memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
+    assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
+    assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory
+    rest = text.replace(memory, "")
+    for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing else is available here
+        assert word not in rest
     assert "your Spark" not in text and "equal" not in text
 
 
@@ -106,7 +110,8 @@ def test_a_core_install_on_a_mac_says_why_each_service_is_not_there(capsys, monk
     assert "the search engine is blocked on a Mac until" in said["search"] and "(decision D1)" in said["search"]
     assert "voice is not built for a Mac yet: packages MS-21 and MS-22 build it" in said["voice"]
     assert "the vision model has no provider for a Mac yet" in said["vision"]
-    assert "memory by meaning is not built for a Mac yet: package MS-20 builds it" in said["memory"]
+    assert said["memory"] == ("memory is ranked by its words: the memory models are not installed here (optional: "
+                              "nsf setup --with memory)")                  # built (MS-20), and left to the owner
     assert "NVIDIA" not in json.dumps(said)
 
 
