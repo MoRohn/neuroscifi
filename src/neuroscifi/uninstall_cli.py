@@ -126,11 +126,11 @@ def install_entries(w=None) -> list[dict]:
                              "by": f"deploy/macos/providers.json {provider.id} installs"}
                     if item["role"] == "agent":
                         entry["kind"] = "launchd"
-                    if item["role"] == "log":
-                        entry["path"] += "*"          # its older part, .log.1
                     if entry["level"] == KEPT:
                         entry["note"] = f"kept: this removal does not know a {item['role']!r}"
                     out.append(entry)
+                    if item["role"] == "log":         # its older part, exactly named
+                        out.append(dict(entry, key=entry["key"] + ".1", path=entry["path"] + ".1"))
         return out
     return []
 
@@ -384,6 +384,8 @@ def _remove(path: Path, keep=()) -> None:
     """Remove `path` without following a link: a link or a file is unlinked, a folder removed with what it holds. A
     path in `keep` (or a folder holding one) stays: what is beside it goes, and its folder with it once empty."""
     keep = [Path(p) for p in keep]
+    if path in keep:
+        return
     info = os.lstat(path)
     if not stat.S_ISDIR(info.st_mode):
         os.unlink(path)
@@ -639,7 +641,8 @@ def kept_paths(w: Where, level, extra=()) -> list[Path]:
         except OSError:
             pass
     if level == APP:
-        out += [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi"]
+        out += [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi",
+                w.home / ".local" / "share" / "neuroscifi", w.home / ".local" / "state" / "neuroscifi"]
     return list(dict.fromkeys(out))
 
 
@@ -738,6 +741,8 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
                        and _inside(Path(i.target), path)] + keep
             item = Item(entry["key"], "path", entry["what"], str(path), entry["level"], size_of(path, exclude),
                         note=entry.get("note", ""), keep=tuple(str(k) for k in keep))
+            if removed_here and entry["level"] != KEPT and path in protected:
+                item.level, item.note = KEPT, "kept: it is what stays (your individual, its files or the removal's log)"
             if entry["key"] == "data" and w.db and _inside(w.db, path):
                 item.note = f"your individual: {_short(w.db)}"
             items.append(item)
@@ -798,7 +803,8 @@ def _empty_parents(w: Where, items) -> list[Item]:
         if not item.key.startswith("install:") or item.kind not in ("path", "launchd") or item.level != APP:
             continue
         parent = Path(item.target).parent
-        while parent not in stop and refused(parent, w) is None and os.path.isdir(parent):
+        while parent not in stop and refused(parent, w) is None and not os.path.islink(parent) \
+                and os.path.isdir(parent):
             out.setdefault(parent, Item(f"emptydir:{parent}", "emptydir", "a folder that held only what was removed",
                                         str(parent), APP, note="removed only if it ends up empty"))
             parent = parent.parent
@@ -887,7 +893,9 @@ def _act(item, host, w, stopped, services) -> str | None:
         return None
     if item.kind == "emptydir":
         path = Path(item.target)
-        if os.path.islink(path) or not os.path.isdir(path):
+        if os.path.islink(path):
+            return "kept: it is a link"
+        if not os.path.isdir(path):
             return None
         try:
             os.rmdir(path)

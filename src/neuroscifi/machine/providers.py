@@ -134,6 +134,8 @@ def _installs(value, where) -> tuple:
             raise ValueError(f"{where}: an install names its role, what it is and its path")
         if not item["path"].startswith("~/") or ".." in item["path"].split("/"):
             raise ValueError(f"{where}: an install's path is under the home folder (~/...), not {item['path']!r}")
+        if any(c in item["path"] for c in "*?[]{}"):
+            raise ValueError(f"{where}: an install's path names one path, with no pattern characters: {item['path']!r}")
         out.append(dict(item))
     return tuple(out)
 

@@ -839,6 +839,12 @@ def test_the_providers_installs_and_the_removal_agree_on_every_path():
     installs = mac_installs()
     assert installs and {"agent", "venv", "cache", "sockets", "pid", "log"} <= {i["role"] for i in installs}
     derived = {e["path"] for e in uninstall_cli.install_entries()}
+    expected = set()
+    for item in installs:
+        template = "{home}/" + item["path"][2:]
+        if item["role"] not in uninstall_cli.INSTALL_COVERED:
+            expected |= {template} | ({template + ".1"} if item["role"] == "log" else set())
+    assert derived == expected          # exactly: no pattern, every log with its older part
     for item in installs:
         template = "{home}/" + item["path"][2:]
         if item["role"] in uninstall_cli.INSTALL_COVERED:
@@ -846,7 +852,7 @@ def test_the_providers_installs_and_the_removal_agree_on_every_path():
             assert item["role"] in KEPT_ROLES + ("weights",), item
             assert any(item["path"].startswith(p) for p in ("~/.config/neuroscifi/", "~/.local/share/neuroscifi/models/"))
         else:
-            assert template + ("*" if item["role"] == "log" else "") in derived, item
+            assert template in derived, item
 
 
 def test_the_default_removes_the_memory_service_and_keeps_what_is_the_users(box):
@@ -938,3 +944,73 @@ def test_a_linux_machine_has_none_of_it_to_list(box):
     box.install()
     code, text = box.run("--dry-run")
     assert code == 0 and "launchd" not in text and "memory server" not in text
+
+
+KEPT_FILE_LAYOUTS = [".local/share/neuroscifi/venvs/memory/mine.sqlite", "Library/Caches/neuroscifi/memory/mine.sqlite",
+                     "Library/Caches/neuroscifi/m/mine.sqlite", "Library/Logs/neuroscifi/memory.log.sqlite",
+                     ".cache/neuroscifi/mine.sqlite"]
+
+
+@pytest.mark.parametrize("level", [(), ("--everything",)])
+@pytest.mark.parametrize("where", KEPT_FILE_LAYOUTS)
+def test_an_individual_inside_a_removed_folder_is_never_deleted(box, where, level):
+    box.install()
+    mac_memory_install(box)
+    db = box.home / where
+    db.parent.mkdir(parents=True, exist_ok=True)
+    db.write_text("memory")
+    (db.parent / (db.stem + ".pocket.sqlite")).write_text("pairings")
+    record = box.config / "neuroscifi" / "setup.json"
+    record.write_text(json.dumps({"version": 2, "db": str(db), "profile": "full", "services": []}))
+    record.chmod(0o600)
+    code, text = box.run("--yes", *level)
+    assert code == 0, text
+    if level and where.startswith(".local/share/neuroscifi"):
+        assert not db.exists()          # inside the data folder, which --everything removes by design
+        return
+    assert db.read_text() == "memory" and (db.parent / (db.stem + ".pocket.sqlite")).exists(), where
+
+
+def test_an_item_that_is_itself_the_individual_is_reported_kept_not_removed(box):
+    box.install()
+    db = box.home / "Library" / "Logs" / "neuroscifi" / "memory.log"      # an install path that is the individual
+    db.parent.mkdir(parents=True)
+    db.write_text("memory")
+    record = box.config / "neuroscifi" / "setup.json"
+    record.write_text(json.dumps({"version": 2, "db": str(db), "profile": "full", "services": []}))
+    record.chmod(0o600)
+    code, report = box.report("--yes")
+    assert code == 0 and db.read_text() == "memory"
+    mine = [i for i in report["items"] if i["target"] == str(db)]
+    assert mine and all(i["status"] == "kept" for i in mine), mine
+
+
+def test_an_old_individual_in_the_home_data_folder_survives_a_data_home_elsewhere(box):
+    box.install()
+    mac_memory_install(box)
+    old = box.home / ".local/share/neuroscifi/old-individual.sqlite"
+    old.write_text("old memory")
+    elsewhere = box.base / "xdgdata"
+    elsewhere.mkdir()
+    box.monkeypatch.setenv("XDG_DATA_HOME", str(elsewhere))
+    assert box.run("--yes")[0] == 0 and old.exists()
+
+
+def test_a_folder_that_is_a_link_is_not_reported_removed(box):
+    box.install()
+    mac_memory_install(box)
+    real = box.base / "elsewhere"
+    real.mkdir()
+    venvs = box.home / ".local/share/neuroscifi/venvs"
+    shutil.rmtree(venvs)
+    venvs.symlink_to(real)
+    code, text = box.run("--yes")
+    assert code == 0 and real.is_dir() and venvs.is_symlink()
+    assert "memory" not in [p.name for p in real.iterdir()]
+
+
+def test_an_install_path_with_a_pattern_is_refused_by_the_reader():
+    from neuroscifi.machine import providers
+    for bad in ("~/Library/Logs/x*", "~/a?b", "~/a[1]", "~/{a,b}"):
+        with pytest.raises(ValueError):
+            providers._installs([{"role": "log", "what": "x", "path": bad}], "t")
