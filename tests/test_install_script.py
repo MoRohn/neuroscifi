@@ -1740,14 +1740,16 @@ def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(
     before = home_files(machine)
     code, text = machine.run("--uninstall", "--dry-run", FAKE_NSF_OLD=1)
     assert code == 0 and home_files(machine) == before and "launchctl" not in "".join(machine.calls())
-    for name in ("neuroscifi.memory.plist", "neuroscifi.memory-ports.plist", "venvs/memory", "memory.log"):
+    for name in ("neuroscifi.memory.plist", "neuroscifi.memory-ports.plist", "venvs/memory", "memory.log",
+                 "neuroscifi.tts.plist", "venvs/tts", "tts.log"):
         assert name in text, name
     code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
     assert code == 0, text
     left = home_files(machine)
-    assert [c for c in machine.calls() if c.startswith("launchctl")] == [
-        f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory",
-        f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory-ports"]
+    agents = sorted(Path(i["path"]).stem for i in installs if i["role"] == "agent")     # every provider's, not memory's
+    assert {"neuroscifi.memory", "neuroscifi.memory-ports", "neuroscifi.tts"} <= set(agents)
+    assert sorted(c for c in machine.calls() if c.startswith("launchctl")) == [
+        f"launchctl bootout gui/{os.getuid()}/{label}" for label in agents]
     for item in installs:
         rel = item["path"][2:]
         if item["role"] in ("config", "key"):

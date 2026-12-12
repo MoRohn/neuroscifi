@@ -566,7 +566,7 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
     data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
     assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
     assert negatives == 7 * (10 + data + mach + execv) + 10   # 10 common to every profile, 10 of single profiles
-    assert record["passed"] is False and record["summary"]["controls"] == negatives + 36
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 37
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 

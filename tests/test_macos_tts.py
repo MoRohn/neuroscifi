@@ -591,3 +591,65 @@ def test_the_executable_mapping_of_tts_is_its_temporary_folder_only():
     text = (ROOT / "deploy" / "macos" / "sandbox" / "tts.sb").read_text()
     assert '(subpath (string-append (param "CACHE") "/tmp"))' in text
     assert '(subpath (param "VENV")) (subpath (param "CACHE")))' not in text
+
+
+# ---- review of 30a7f557: a socket's name is never resolved, and what is not a socket is removed ------------------------
+
+def test_a_socket_path_is_resolved_up_to_its_folder_and_never_through_a_link_at_its_name(tmp_path):
+    contain = _module(ROOT / "deploy" / "macos" / "contain.py", "nsf_contain_socket")
+    real = tmp_path / "real"
+    real.mkdir()
+    via = tmp_path / "via"
+    via.symlink_to(real)                                   # a linked folder above: resolved, as every path is
+    target = tmp_path / "docker.sock"
+    target.write_text("")
+    (real / "embed.sock").symlink_to(target)               # the swap: a link at the socket's own name
+    assert contain._value("EMBED_SOCKET", via / "embed.sock") == os.path.realpath(real) + "/embed.sock"
+    assert contain._value("SOCKET", real / "x.sock") == os.path.realpath(real) + "/x.sock"
+    assert contain._value("CACHE", real / "embed.sock") == os.path.realpath(target)   # other keys: resolved whole
+    values = {k: str(tmp_path / k.lower()) for k in contain.declared("memory") if k not in contain.DERIVED}
+    values["EMBED_SOCKET"], values["METAL"] = str(via / "embed.sock"), "0"
+    argv = contain.contain([sys.executable, "-c", "pass"], "memory", values)
+    assert f"EMBED_SOCKET={os.path.realpath(real)}/embed.sock" in argv
+
+
+def test_the_memory_launcher_removes_a_link_or_file_at_a_socket_name_before_any_profile(tmp_path):
+    memory_tests = __import__("test_macos_memory")
+    c = memory_tests.config(tmp_path)
+    folder = Path(c["sockets"])
+    folder.mkdir(mode=0o700, exist_ok=True)
+    docker = tmp_path / "docker.sock"
+    docker.write_text("")
+    (folder / "embed.sock").symlink_to(docker)
+    (folder / "rerank.sock").write_text("a file")
+    memory_tests.launch.clear_sockets(c)
+    assert not (folder / "embed.sock").is_symlink() and not (folder / "rerank.sock").exists() and docker.exists()
+    import socket as _socket
+    with _socket.socket(_socket.AF_UNIX) as s:
+        s.bind(str(folder / "embed.sock"))
+        memory_tests.launch.clear_sockets(c)
+        assert (folder / "embed.sock").exists()            # a real socket is left to the server
+    assert docker.exists()
+
+
+def test_the_memory_launchers_metal_check_refuses_a_linked_cache(tmp_path):
+    memory_tests = __import__("test_macos_memory")
+    c = memory_tests.config(tmp_path)
+    Path(c["cache"]).rmdir()
+    Path(c["cache"]).symlink_to(tmp_path)
+    with pytest.raises(SystemExit):
+        memory_tests.launch.metal(c, run=lambda *a, **k: pytest.fail("a profile was made"))
+
+
+def test_the_memory_launchers_clear_the_sockets_before_the_profile_is_made(tmp_path, monkeypatch):
+    memory_tests = __import__("test_macos_memory")
+    m = memory_tests.launch
+    c = dict(memory_tests.config(tmp_path), files={"embed": [], "rerank": []})
+    order = []
+    monkeypatch.setattr(m, "clear_sockets", lambda config: order.append("clear"))
+    monkeypatch.setattr(m, "server_argv", lambda *a, **k: order.append("profile") or ["x"])
+    monkeypatch.setattr(m, "forward_argv", lambda *a, **k: order.append("profile") or ["x"])
+    monkeypatch.setattr(m, "supervise", lambda *a, **k: order.append("run") or 0)
+    m.serve(c)
+    m.forward(c)
+    assert order == ["clear", "profile", "run", "clear", "profile", "run"]

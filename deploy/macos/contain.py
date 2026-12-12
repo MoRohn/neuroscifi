@@ -76,6 +76,10 @@ def _value(key, value) -> str:
     path = os.fspath(value)
     if not os.path.isabs(path):
         raise ValueError(f"{key} is an absolute path, not {path!r}")
+    if key.endswith("SOCKET"):
+        # a socket the profile lets its process create and remove: its folder is resolved, its own name never, so a
+        # link put at that name (to a Docker socket, say) is not the path the next profile opens
+        return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
     return os.path.realpath(path)
 
 

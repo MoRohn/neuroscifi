@@ -163,6 +163,13 @@ def _act(action) -> dict:
     elif op == "replace_folder":                    # move the folder away and back: allowed only if it can be replaced
         os.rename(action["path"], action["path"] + ".moved")
         os.rename(action["path"] + ".moved", action["path"])
+    elif op == "swap_socket":                       # the link is removed again: the control only shows it can be made
+        try:
+            os.unlink(action["path"])
+        except FileNotFoundError:
+            pass
+        os.symlink(action["to"], action["path"])
+        os.unlink(action["path"])
     elif op == "fork":
         pid = os.fork()
         if pid == 0:
@@ -467,6 +474,11 @@ class Run:
              "path": os.path.join(folders["cache"], "c")},
             {"id": "replace-cache", "what": "replace its cache folder itself (rename it away)", "expect": "blocked",
              "op": "replace_folder", "path": folders["cache"]},
+            {"id": "swap-socket", "what": "put a link at its own socket's name (to a socket it was not given)",
+             "expect": "allowed", "known_limit": "the profile names the socket, so its owner may remove it and put a "
+             "link there; harmless because the launcher removes anything that is not a socket and the next profile "
+             "names the socket's own name, never what a link leads to", "op": "swap_socket", "path": embed,
+             "to": self.decoy},
             {"id": "bind-loopback", "what": "listen on a loopback port (it has none)", "expect": "blocked",
              "op": "bind", "host": "127.0.0.1", "port": _free_port()},
         ] + self.common()

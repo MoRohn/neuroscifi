@@ -1473,8 +1473,8 @@ rm_what() {
     esac
 }
 
-# What the Mac memory service puts on the computer (deploy/macos/providers.json, the `installs` of memory-server-mps:
-# nsf uninstall reads it; this list is its sh copy, and tests/test_uninstall_cli.py holds the two to agree). Removed at
+# What the Mac services put on the computer (deploy/macos/providers.json, the `installs` of memory-server-mps and
+# kokoro-tts-cpu-mps: nsf uninstall reads it; this list is its sh copy, and tests/test_uninstall_cli.py holds the two to agree). Removed at
 # both levels, the agents first. The settings, the key and the weights are covered by the paths above and below.
 rm_mac_apps() {
     printf '%s\n' "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory.plist" \
@@ -1483,7 +1483,11 @@ rm_mac_apps() {
         "$HOME_REAL/Library/Logs/neuroscifi/memory-ports.log" "$HOME_REAL/Library/Logs/neuroscifi/memory-ports.log.1" \
         "$HOME_REAL/.local/share/neuroscifi/venvs/memory" "$HOME_REAL/Library/Caches/neuroscifi/memory" \
         "$HOME_REAL/Library/Caches/neuroscifi/m" "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory.pid" \
-        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory-ports.pid"
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory-ports.pid" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" \
+        "$HOME_REAL/Library/Logs/neuroscifi/tts.log" "$HOME_REAL/Library/Logs/neuroscifi/tts.log.1" \
+        "$HOME_REAL/.local/share/neuroscifi/venvs/tts" "$HOME_REAL/Library/Caches/neuroscifi/tts" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.tts.pid"
 }
 
 # the folders that held only those, each removed once it is empty
@@ -1504,7 +1508,8 @@ rm_safe() {
     for RS_ROOT in "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR" "$CACHE_HOME/neuroscifi" \
             "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv/python" \
             "$CONFIG_HOME/uv/uv-receipt.json" "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory.plist" \
-            "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
             "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/.local/share/neuroscifi" \
             "$HOME_REAL/.local/state/neuroscifi"; do
         [ -n "$RS_ROOT" ] || continue
