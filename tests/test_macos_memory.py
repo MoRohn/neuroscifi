@@ -51,7 +51,7 @@ def memory_provider():
 def test_the_memory_provider_is_built_and_says_its_limits_without_claiming_the_sparks_figures():
     p = memory_provider()
     assert p.id == "memory-server-mps" and p.built and p.package == "MS-20" and not p.containers
-    assert "scores are computed on Apple's GPU; not yet measured against the Spark's" in p.limitations
+    assert "where it runs on Apple's GPU, its scores are not yet measured against the Spark's" in p.limitations
     assert not [x for x in p.limitations + (p.runtime,) if "equal" in x or "same as the Spark" in x]
     assert {i["role"] for i in p.installs} == {"agent", "log", "venv", "cache", "sockets", "config", "pid", "key",
                                                "weights"}
@@ -626,3 +626,24 @@ def test_the_memory_workflow_runs_actions_by_commit_and_the_installers_uv():
                         for ref, note in uses), uses
     pin = re.search(r"^UV_PIN=(\S+)$", (ROOT / "scripts" / "install" / "install.sh").read_text(), re.M).group(1)
     assert f'version: "{pin}"' in text
+
+
+# ---- review of 9fd12e60: what the documents say (L2, L4, L7, L8) -----------------------------------------------------
+
+def test_the_documents_say_what_is_unproven_and_what_x5_means_on_a_mac():
+    doc = (ROOT / "docs" / "platform" / "MACOS_MEMORY.md").read_text()
+    flat = " ".join(doc.split())
+    if "(allow iokit-get-properties)" in (ROOT / "deploy" / "macos" / "sandbox" / "memory.sb").read_text():
+        assert "`iokit-get-properties` unfiltered" in flat and "**unproven**" in flat     # L2
+    assert "IPV6_V6ONLY" in flat and "MS-10's decision" in flat                         # L4
+    contracts = " ".join((ROOT / "docs" / "platform" / "SERVICE_CONTRACTS.md").read_text().split())
+    assert "On a Mac, memory by meaning sends it (MS-20), and there it means **checked at start**" in contracts  # L7
+    # L8: when setup plans it, and PyTorch is not the Spark's
+    assert "`nsf setup --with memory` plans it" in flat and '"Continue? [Y/n]"' in flat
+    assert "`nsf setup --core` never plans it" in flat
+    assert "2.15.0 for macOS, which is **not** the Spark's version" in flat
+    needs = (ROOT / "deploy" / "macos" / "providers.json").read_text()
+    assert "PyTorch 2.15.0 (not the DGX Spark's version" in needs
+    for text in (needs, (ROOT / "docs" / "CAPABILITIES.md").read_text()):
+        assert "where it runs on Apple's GPU, its scores are not yet measured against the Spark's" in text
+        assert "scores are computed on Apple's GPU" not in text

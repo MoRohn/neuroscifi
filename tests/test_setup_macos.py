@@ -54,7 +54,7 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
     assert "the search engine is blocked on a Mac until" in text and "(decision D1)" in text
     memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
     assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
-    assert "Limitation: scores are computed on Apple's GPU; not yet measured against the Spark's." in memory
+    assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory
     rest = text.replace(memory, "")
     for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing else is available here
         assert word not in rest

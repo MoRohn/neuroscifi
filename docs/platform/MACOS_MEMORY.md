@@ -1,7 +1,7 @@
 # Memory by meaning on a Mac (package MS-20)
 
 A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
-guarantee. Scores are computed on Apple's GPU; not yet measured against the Spark's. Nothing here claims equality with
+guarantee. Where it runs on Apple's GPU, its scores are not yet measured against the Spark's. Nothing here claims equality with
 the DGX Spark (owner decision D10 is unsigned).
 
 ## What runs
@@ -12,7 +12,8 @@ The same server and the same models as on the Spark:
 - **The models:** the catalog's two safetensors models, Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B. The files are
   the same, so the X5 digest is the same.
 - **The Python packages:** transformers 5.22.1, tokenizers 0.23.3 and safetensors 0.8.0, the Spark image's own
-  versions. PyTorch is 2.15.0 for macOS (the Spark has 2.14.0+cu130, a CUDA build with no Mac wheel).
+  versions. PyTorch is 2.15.0 for macOS, which is **not** the Spark's version: the Spark has 2.14.0+cu130, a CUDA
+  build with no Mac wheel.
 - **Where it runs:** natively on the Mac, not in a container.
 
 | Part | What it is |
@@ -71,8 +72,14 @@ The owner can choose a step with `NSF_MEMORY_MAC_STEP=<step>` in `deploy/memory/
 
 ## Decisions
 
-- **Opt-in, not in the default install.** `nsf setup --with memory` adds it. A plain Mac install stays the core
-  install, and `install.sh` names the command among its reasons. Why:
+- **Opt-in, not in the default install.** Exactly when setup plans it on a Mac:
+  - `nsf setup --with memory` plans it;
+  - a plain `nsf setup` (without `--core`) plans it too, on its plan screen with its download, and nothing is
+    downloaded or started before that screen's "Continue? [Y/n]" is answered yes (or `--yes` is given);
+  - `nsf setup --core` never plans it, and the installer runs the core install on a Mac (`nsf setup --core`), so
+    installing NeuroSciFi on a Mac does not add it; `install.sh` names `nsf setup --with memory` among its reasons.
+
+  Why:
   - Apple's GPU has not run it on any Mac.
   - Whether Metal works under the sandbox profile is not known. The candidate rules (`METAL "1"`: the GPU driver's
     and IOSurface's user clients, and `com.apple.MTLCompilerService`) are not shown on a Mac with a GPU.
@@ -86,7 +93,9 @@ The owner can choose a step with `NSF_MEMORY_MAC_STEP=<step>` in `deploy/memory/
   - The profile reads one folder of packages, not the app's.
   - An uninstall removes one folder.
 
-  The venv is marked with the lock's sha256, so a changed lock installs again.
+  The venv is made on uv's own CPython 3.12.16 (`--managed-python`, checked by uv against the sha256 it ships
+  with), and `uv pip sync` makes its packages exactly the lock's. It is marked with the lock's sha256 and that
+  interpreter's version, so a changed lock or interpreter installs again.
 
 ## Fallback, documented only (not built)
 
@@ -136,3 +145,23 @@ On GitHub's macOS runner, run 48996087504 on 2026-12-12 ([its files](evidence/ma
 - How long a lookup takes, and the warm-up.
 - launchd in a real login session.
 - What `lsof` shows of another account's listener.
+- Which IOKit properties Metal reads. `memory.sb` allows `iokit-get-properties` unfiltered when `METAL` is "1":
+  **unproven**, because no Mac with a GPU has run the profile, and to be tightened on the first real Mac to the GPU's
+  and IOSurface's classes (AGXAccelerator, IOSurfaceRoot and the like) or to the properties named in its sandbox
+  log. Reading properties opens nothing and writes nothing; a tightened rule that is too narrow shows as "refused
+  under the profile", and the server then runs on the processor.
+
+## Limits that stay as they are
+
+- **The listener check on a Mac fails closed.** `lsof` shows only this account's processes, so the key is sent
+  only to an address one of them listens on; anything the check cannot read, or any error in it, keeps the key.
+- **IPv6-only sockets (left to MS-10).** The check counts this account's listener on `::` as taking a connection to
+  127.0.0.1, which is true of a dual-stack socket (`IPV6_V6ONLY` off, the macOS default). Whether to tell an IPv6-only
+  one apart (lsof does not show the option) is MS-10's decision. The forwarder binds 127.0.0.1, so memory by meaning
+  does not rely on it.
+- **X5 on a Mac means "checked at start".** The launcher checks every file's size and sha256 against the catalog
+  before the server starts, and refuses a file that does not match; the header `X-NSF-Loaded-Sha256` then names the
+  catalog digest of the files it checked. It is not a hash of what the server holds in memory.
+- **The Metal check outside the profile** runs with a fresh temporary folder as its home, removed afterwards, never
+  the cache folder the server may write. **The interpreter's folder** (read whole by both profiles) is refused when
+  it is `/`, the home folder, or a folder holding the key, the settings or the cache.

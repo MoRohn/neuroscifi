@@ -84,6 +84,8 @@
           (allow iokit-open
                  (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
                  (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+      ;; unfiltered and unproven (no Mac with a GPU has run this profile): to be tightened on the first real Mac to the
+      ;; GPU's and IOSurface's classes or the properties its sandbox log names (docs/platform/MACOS_MEMORY.md)
       (allow iokit-get-properties)
       (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
 

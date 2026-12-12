@@ -83,7 +83,7 @@
     "accelerator": "metal",
     "prerequisites": [
      {
-      "what": "the memory server's Python packages, about 180 MB to download and 1 GB on disk: PyTorch 2.15.0, and transformers 5.22.1, tokenizers 0.23.3 and safetensors 0.8.0 (the DGX Spark image's versions), each pinned by its sha256, in a Python environment of their own (Apple's GPU needs macOS 15 or later)",
+      "what": "the memory server's Python packages, about 180 MB to download and 1 GB on disk: PyTorch 2.15.0 (not the DGX Spark's version: it has 2.14.0+cu130, a CUDA build with no Mac wheel), and transformers 5.22.1, tokenizers 0.23.3 and safetensors 0.8.0 (the DGX Spark image's versions), each pinned by its sha256, in a Python environment of their own (Apple's GPU needs macOS 15 or later)",
       "licence": "BSD-3-Clause (PyTorch), Apache-2.0 (the others)",
       "pinned": true,
       "admin": false
@@ -96,7 +96,7 @@
      }
     ],
     "limitations": [
-     "scores are computed on Apple's GPU; not yet measured against the Spark's",
+     "where it runs on Apple's GPU, its scores are not yet measured against the Spark's",
      "whether Apple's GPU works under the memory server's sandbox profile is checked at setup: where it does not, the server runs on the processor (slower), and says so",
      "on a Mac with less memory it steps down, each step shown as its status: a memory cap on Apple's GPU, then smaller passes, then the embedding model alone, then ranking memory by its words",
      "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
