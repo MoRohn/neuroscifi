@@ -16,6 +16,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import time
 
 import pytest
@@ -24,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install" / "install.sh"
 TOOLS = ("awk", "sed", "grep", "cat", "mkdir", "rm", "mv", "ln", "chmod", "date", "tr", "head", "tail", "dirname",
          "basename", "id", "tar", "gzip", "mktemp", "cp", "touch", "readlink", "env", "ls", "sleep", "sh", "git",
-         "sha256sum")
+         "sha256sum", "du", "rmdir", "find")
 GIB_KB = 1024 * 1024
 SCHEMA = {"os", "arch", "machine", "machine_label", "memory_gib", "disk_free_gb", "gpu", "docker", "cdi", "python312",
           "uv", "git", "network", "recommend", "reasons", "fixes", "existing"}
@@ -68,6 +69,7 @@ exit "${FAKE_GPU_EXIT:-0}"
 # FAKE_DOCKER_KIND=podman: podman-docker's docker; rootless: a rootless daemon's socket; FAKE_DOCKER_ROOT: its folder
 DOCKER = """#!/bin/sh
 echo "docker $*" >> "$FAKE_LOG"
+if [ "$1" = ps ]; then for name in ${FAKE_DOCKER_PS:-}; do echo "$name"; done; exit 0; fi
 if [ "$1" = --version ]; then
   if [ "$FAKE_DOCKER_KIND" = podman ]; then echo 'podman version 5.2.2'; else echo 'Docker version 28.3.0'; fi
   exit 0
@@ -156,6 +158,9 @@ case $1 in
   check) echo "NeuroSciFi check: is it ready for its first question?"; echo "Your Neuro agent: Hello."
          exit "${FAKE_CHECK_EXIT:-0}" ;;
   start) echo "nsf start ran"; [ -t 0 ] && echo "start has a terminal"; exit "${FAKE_START_EXIT:-0}" ;;
+  uninstall) [ "${FAKE_NSF_OLD:-0}" = 1 ] && { echo "nsf: invalid choice: 'uninstall'" >&2; exit 2; }
+             [ "$2" = --help ] && exit 0
+             echo "nsf uninstall ran"; [ -t 0 ] && echo "uninstall has a terminal"; exit "${FAKE_UNINSTALL_EXIT:-0}" ;;
 esac
 """
 
@@ -1317,7 +1322,8 @@ def test_the_terminal_way_and_a_download_that_succeeds_or_is_stopped_never_wait_
     downloaded(machine)
     code, text = _pty_run(machine, [("Go ahead? [Y/n]", "\n")], "--repo", str(machine.repo), "--core")
     assert code == 0 and "nsf start ran" in text and "Press Return" not in text
-    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo), "--core")
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "1\n"), ("Go ahead? [Y/n]", "n\n")], "--repo",
+                          str(machine.repo), "--core")                      # opened again: Update, then no
     assert code == 0 and "Stopped. Nothing was changed." in text and "Press Return" not in text
 
 
@@ -1341,3 +1347,346 @@ def test_the_installer_says_that_closing_its_window_stops_your_neuro_agent(machi
     assert code == 0 and "nsf start ran" in text
     assert "Keep this window open while you use it: closing it, or Ctrl-C here, stops your Neuro agent." in text
     assert text.index("closing it") < text.index("nsf start ran")
+
+
+
+# ---- removing it: --uninstall, and a download opened again ----------------------------------------------------------
+
+def installed(m, *args):
+    """A complete install made by the installer (uv included), as the person has it afterwards."""
+    code, text = m.install("--core", *args)
+    assert code == 0, text
+    assert json.loads((m.state / "install.json").read_text())["complete"] is True
+    return text
+
+
+def test_a_download_opened_again_on_a_complete_install_asks_update_remove_or_cancel(machine):
+    installed(machine)
+    downloaded(machine)
+    before = tree(machine.home)
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "3\n")], "--repo", str(machine.repo))
+    assert code == 0, text
+    assert "NeuroSciFi is already on this machine." in text
+    assert "1) Update it" in text and "2) Remove it" in text and "3) Cancel" in text
+    assert "Nothing was changed." in text and tree(machine.home) == before
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "2\n"), ("Press Return", "\n")], "--repo", str(machine.repo))
+    assert code == 0, text
+    assert "nsf uninstall ran" in text and "uninstall has a terminal" in text
+    assert f"nsf uninstall --dir {machine.app}" in machine.calls()
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "1\n"), ("Go ahead? [Y/n]", "\n")], "--repo",
+                          str(machine.repo))
+    assert code == 0 and "installed here before" in text and "nsf start ran" in text, text
+
+
+def test_the_menu_is_only_for_a_download_with_a_complete_install(machine):
+    installed(machine)
+    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo))   # sh install.sh
+    assert "already on this machine" not in text and "installed here before" in text
+    downloaded(machine)
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--no-start")     # no terminal, or --yes
+    assert code == 0 and "already on this machine" not in text
+    state = machine.state / "install.json"
+    state.write_text(state.read_text().replace('"complete": true', '"complete": false'))
+    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo))
+    assert "already on this machine" not in text and "Resuming the installation" in text
+
+
+def test_uninstall_delegates_to_nsf_uninstall_with_the_recorded_app_folder(machine):
+    installed(machine, "--dir", str(machine.home / "apps" / "nsf"))
+    code, text = machine.run("--uninstall", "--yes")
+    assert code == 0 and "nsf uninstall ran" in text
+    assert machine.calls()[-1] == f"nsf uninstall --yes --dir {machine.home / 'apps' / 'nsf'}"
+    code, text = machine.run("--uninstall", "--everything", "--dry-run", "--json")
+    assert machine.calls()[-1] == f"nsf uninstall --everything --dry-run --json --dir {machine.home / 'apps' / 'nsf'}"
+    code, text = machine.run("--uninstall", "--yes", FAKE_UNINSTALL_EXIT=2)
+    assert code == 2
+
+
+@pytest.mark.parametrize("args, why", [
+    (("--everything",), "--everything goes with --uninstall"),
+    (("--uninstall", "--core"), "--uninstall goes only with"),
+    (("--uninstall", "--check"), "--uninstall goes only with"),
+    (("--json",), "--json goes with --check or --uninstall")])
+def test_uninstall_options_that_do_not_go_together_are_refused(machine, args, why):
+    code, text = machine.run(*args)
+    assert code == 2 and why in text
+
+
+def home_files(m):
+    return sorted(str(p.relative_to(m.home)) for p in m.home.rglob("*"))
+
+
+def test_without_a_working_nsf_the_installer_removes_the_known_paths_itself(machine):
+    installed(machine)
+    db = machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite"
+    db.write_text("memory")
+    (machine.home / ".local" / "share" / "neuroscifi" / "models" / "kokoro-82m").mkdir(parents=True)
+    (machine.home / ".cache" / "neuroscifi").mkdir(parents=True)
+    _write(machine.home / ".config" / "uv" / "uv-receipt.json", "{}")       # astral's installer writes it with uv
+    before = home_files(machine)
+    code, text = machine.run("--uninstall", "--dry-run", FAKE_NSF_OLD=1)
+    assert code == 0 and "Dry run: nothing was changed." in text and home_files(machine) == before
+    assert "the app folder, with its Python environment: ~/.local/share/neuroscifi/app" in text
+    assert "uv, which the installer put here: ~/.local/bin/uv" in text
+    code, text = machine.run("--uninstall", FAKE_NSF_OLD=1)
+    assert code == 2 and "no terminal to ask in" in text and home_files(machine) == before
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert "this install's nsf does not run" in text and "Space freed: about" in text
+    assert home_files(machine) == [".cache", ".config", ".config/neuroscifi", ".config/neuroscifi/setup.json", ".local",
+                                   ".local/bin", ".local/share", ".local/share/neuroscifi",
+                                   ".local/share/neuroscifi/individual.sqlite", ".local/state",
+                                   ".local/state/neuroscifi", ".local/state/neuroscifi/uninstall.log"]
+    assert "Reinstalling later finds the kept memory of your Neuro agent in place" in text
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0 and "Nothing of NeuroSciFi is left to remove on your machine." in text
+    code, text = machine.run("--uninstall", "--everything", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert home_files(machine) == [".cache", ".config", ".local", ".local/bin", ".local/share", ".local/state",
+                                   ".local/state/neuroscifi-uninstall.log"]
+
+
+def test_the_installers_own_removal_asks_and_needs_the_word_for_everything(machine):
+    installed(machine)
+    (machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite").write_text("memory")
+    before = home_files(machine)
+    machine.env["FAKE_NSF_OLD"] = "1"
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "2\n"), ("Type everything to confirm:", "yes\n")],
+                          "--uninstall")
+    assert code == 0 and "Not confirmed. Nothing was changed." in text and home_files(machine) == before
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "2\n"), ("Type everything to confirm:", "everything\n")],
+                          "--uninstall")
+    assert code == 0, text
+    assert home_files(machine) == [".config", ".local", ".local/bin", ".local/share", ".local/state",
+                                   ".local/state/neuroscifi-uninstall.log"]
+
+
+def test_uv_that_was_there_before_the_install_is_kept(machine):
+    machine.with_uv()
+    _write(machine.home / ".local" / "bin" / "uv", "#!/bin/sh\necho mine\n")
+    installed(machine)
+    assert json.loads((machine.state / "install.json").read_text())["uv_by_installer"] is False
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0 and (machine.home / ".local" / "bin" / "uv").read_text() == "#!/bin/sh\necho mine\n"
+
+
+def test_the_installer_remembers_it_put_uv_here_across_runs(machine):
+    installed(machine)
+    assert json.loads((machine.state / "install.json").read_text())["uv_by_installer"] is True
+    installed(machine)                                   # the second run finds uv present: still the installer's
+    data = json.loads((machine.state / "install.json").read_text())
+    assert "uv" not in data["done"] and data["uv_by_installer"] is True
+
+
+# ---- the review of 9741ca7d: what is kept never goes with the app folder; paths are checked again -------------------
+
+def _record_db(m, db):
+    record = m.home / ".config" / "neuroscifi" / "setup.json"
+    record.write_text(f'{{\n  "db": "{db}",\n  "profile": "core",\n  "version": 2\n}}\n')
+
+
+@pytest.mark.parametrize("level", [(), ("--everything",)])
+def test_the_installers_removal_keeps_an_app_folder_that_holds_the_individual(machine, level):
+    app = machine.home / "apps" / "nsf"
+    installed(machine, "--dir", str(app))
+    db = app / "mine" / "individual.sqlite"
+    _write(db, "memory", 0o600)
+    _write(app / "mine" / "individual.pocket.sqlite", "pairings", 0o600)
+    _record_db(machine, db)
+    code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert db.read_text() == "memory" and (app / "mine" / "individual.pocket.sqlite").exists()
+    assert (app / "pyproject.toml").exists() and not (app / ".venv").exists()
+    assert "the app folder: ~/apps/nsf (it holds what stays (~/apps/nsf/mine/individual.sqlite)" in text
+    assert "only its Python environment is removed" in text and "the app's Python environment: ~/apps/nsf/.venv" in text
+
+
+def test_the_installers_removal_keeps_an_app_folder_holding_an_individual_no_record_names(machine):
+    """Found in the round trip: a reinstall chose the usual place, and the old individual in the app stayed unnamed."""
+    app = machine.home / "apps" / "nsf"
+    installed(machine, "--dir", str(app))
+    _write(app / "mine" / "individual.sqlite", "an older memory", 0o600)
+    code, text = machine.run("--uninstall", "--yes", "--everything", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (app / "mine" / "individual.sqlite").read_text() == "an older memory" and not (app / ".venv").exists()
+    assert "it holds what stays (~/apps/nsf/mine/individual.sqlite)" in text
+
+
+def test_the_installers_removal_of_an_app_folder_that_is_the_data_folder_keeps_the_individual(machine):
+    """An install made with --dir ~/.local/share/neuroscifi before the installer refused it."""
+    installed(machine)
+    data = machine.home / ".local" / "share" / "neuroscifi"
+    for name in ("pyproject.toml", "src", ".git"):                  # the app's pieces, now in the data folder
+        shutil.move(str(machine.app / name), str(data / name))
+    shutil.move(str(machine.app / ".venv"), str(data / ".venv"))
+    shutil.rmtree(machine.app)
+    state = machine.state / "install.json"
+    state.write_text(state.read_text().replace(f'"dir": "{machine.app}"', f'"dir": "{data}"'))
+    (data / "individual.sqlite").write_text("memory")
+    _record_db(machine, data / "individual.sqlite")
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (data / "individual.sqlite").read_text() == "memory" and not (data / ".venv").exists()
+    assert "it holds what stays" in text
+
+
+def test_the_installer_refuses_a_dir_that_holds_the_memory_settings_or_record(machine):
+    for folder in (".local/share/neuroscifi", ".local/share", ".config", ".local/state", "."):
+        code, text = machine.install("--core", "--dir", str(machine.home / folder))
+        assert code == 2 and "choose a folder of its own" in text, folder
+    assert not (machine.home / ".local" / "share" / "neuroscifi").exists()
+
+
+def test_a_path_with_a_line_break_is_never_split_into_paths_to_remove(machine):
+    """The reviewer's case: --dir "~/my<newline>./app" removed ~/my and ./app."""
+    installed(machine)
+    (machine.home / "my").mkdir()
+    (machine.home / "my" / "notes.txt").write_text("mine")
+    (machine.base / "app").mkdir()
+    for args, extra in ((("--dir", f"{machine.home}/my\n./app"), {}),
+                        ((), {"XDG_DATA_HOME": f"{machine.home}/my\n{machine.home}/.local/share"})):
+        code, text = machine.run("--uninstall", "--yes", "--everything", *args, FAKE_NSF_OLD=1, **extra)
+        assert code == (2 if args else 0), text          # an XDG value that is no plain path is ignored (XDG rule)
+        assert (machine.home / "my" / "notes.txt").exists() and (machine.base / "app").is_dir(), text
+    assert not machine.app.exists()                    # the second run removed the usual place, and only that
+
+
+def test_the_installers_removal_takes_only_the_python_the_app_runs_and_keeps_uvs_folders(machine):
+    installed(machine)
+    pythons = machine.home / ".local" / "share" / "uv" / "python"
+    _write(pythons / "cpython-3.12.11-linux-x" / "bin" / "python3.12", "p")
+    (pythons / "cpython-3.12-linux-x").symlink_to(pythons / "cpython-3.12.11-linux-x")    # as uv 0.13 makes it
+    _write(pythons / "cpython-3.11.9-linux-x" / "bin" / "python3.11", "other")
+    _write(machine.app / ".venv" / "pyvenv.cfg", f"home = {pythons}/cpython-3.12-linux-x/bin\n", 0o644)
+    _write(machine.home / ".cache" / "uv" / "CACHEDIR.TAG", "tag", 0o644)
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert sorted(p.name for p in pythons.iterdir()) == ["cpython-3.11.9-linux-x"]
+    assert (machine.home / ".cache" / "uv" / "CACHEDIR.TAG").exists()
+    assert "the Python 3.12 uv downloaded for NeuroSciFi (other uv environments of yours made with Python 3.12 may " \
+        "use it too): ~/.local/share/uv/python/cpython-3.12-linux-x" in text
+    assert "uv's download cache: ~/.cache/uv (shared with other projects of yours; to empty it: uv cache clean" in text
+
+
+def test_the_installers_removal_leaves_the_hardened_system_installs_containers_and_lists_its_steps(machine):
+    installed(machine)
+    machine.env.update(FAKE_DOCKER="usable", FAKE_DOCKER_PS="neuroscifi-vllm my-postgres")
+    _write(machine.sysroot / "etc" / "systemd" / "system" / "neuroscifi-pocket.service", "", 0o644)
+    _write(machine.sysroot / "var" / "lib" / "neuroscifi" / "individual.sqlite", "", 0o644)
+    _write(machine.sysroot / "etc" / "group", "neuroscifi:x:998:pat\n", 0o644)
+    _write(machine.sysroot / "etc" / "passwd", "neuroscifi:x:998:998::/var/lib/neuroscifi:/bin/false\n", 0o644)
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert "the hardened system install runs them, so they stay" in text and "docker rm -f" not in text
+    assert "sudo gpasswd -d pat neuroscifi" in text and "userdel" not in text
+    assert "Installed with a --prefix or --unit-dir of its own" in text
+    code, text = machine.run("--uninstall", "--yes", "--everything", FAKE_NSF_OLD=1)
+    assert f"sudo rm -rf {machine.sysroot}/var/lib/neuroscifi" in text and "sudo userdel neuroscifi" in text
+    assert {c for c in machine.calls() if c.startswith("docker ")} == {"docker ps -a --format {{.Names}}"}
+
+
+def test_the_installers_removal_prints_docker_commands_with_the_label_check(machine):
+    installed(machine)
+    machine.env.update(FAKE_DOCKER="usable", FAKE_DOCKER_PS="neuroscifi-searxng neuroscifi-vllm my-postgres")
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert "docker rm -f neuroscifi-searxng neuroscifi-vllm" in text and "my-postgres" not in text
+    assert "neuroscifi.component" in text
+    assert [c for c in machine.calls() if c.startswith("docker ")] == ["docker ps -a --format {{.Names}}"]
+
+
+def test_the_installers_removal_kills_only_a_process_still_running_the_apps_environment(machine):
+    """TERM to each; after its wait, KILL only while its command still starts with the app's environment."""
+    installed(machine)
+    python = machine.app / ".venv" / "bin" / "python3"
+    python.symlink_to(sys.executable)
+    stubborn = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('up', flush=True)\n" \
+               "time.sleep(120)\n"
+    becomes = "import os, signal, time\nsignal.signal(signal.SIGTERM, lambda *a: os.execv('" + \
+              shutil.which("sleep") + "', ['sleep', '120']))\nprint('up', flush=True)\ntime.sleep(120)\n"
+    procs = [subprocess.Popen([str(python), "-c", code], stdout=subprocess.PIPE, text=True)
+             for code in (stubborn, becomes)]
+    try:
+        for p in procs:
+            assert p.stdout.readline().strip() == "up"
+        code, text = machine.run("--uninstall", "--yes", timeout=90, FAKE_NSF_OLD=1)
+        assert code == 0, text
+        assert procs[0].wait(timeout=10) == -9                 # still the app's: killed after its wait
+        assert procs[1].poll() is None                         # now another program: left alone
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+
+
+# ---- the re-review of 8370d221: paths are compared as the file system has them ---------------------------------------
+
+@pytest.mark.parametrize("spelling", [".local/share/neuroscifi/.", ".local/share//neuroscifi", ".local/share/neuroscifi/",
+                                      "x/../.local/share/neuroscifi", "LINK", "XDG/"])
+def test_the_installer_refuses_every_spelling_of_a_dir_that_holds_the_memory(machine, spelling):
+    (machine.home / ".local" / "share" / "neuroscifi").mkdir(parents=True)
+    (machine.home / "x").mkdir()
+    (machine.home / "link").symlink_to(machine.home / ".local" / "share" / "neuroscifi")
+    extra = {}
+    if spelling == "LINK":
+        folder = str(machine.home / "link")
+    elif spelling == "XDG/":
+        extra = {"XDG_DATA_HOME": f"{machine.home}/.local/share/"}
+        folder = str(machine.home / ".local" / "share" / "neuroscifi")
+    else:
+        folder = f"{machine.home}/{spelling}"
+    code, text = machine.install("--core", "--dir", folder, **extra)
+    assert code == 2 and "choose a folder of its own" in text, text
+
+
+def _settings_folder_app(m, recorded):
+    """The reviewer's case: an installer-made app whose folder is the settings folder, recorded as `recorded`."""
+    installed(m)
+    config = m.home / ".config" / "neuroscifi"
+    _write(config / "pocket" / "server.key", "key", 0o600)
+    for name in ("pyproject.toml", "src", ".git", ".venv"):
+        shutil.move(str(m.app / name), str(config / name))
+    shutil.rmtree(m.app)
+    state = m.state / "install.json"
+    state.write_text(state.read_text().replace(f'"dir": "{m.app}"', f'"dir": "{recorded}"'))
+    return config
+
+
+@pytest.mark.parametrize("spelling", ["{h}/.config//neuroscifi", "{h}/.config/neuroscifi/.", "{h}/.config/neuroscifi/",
+                                      "{h}/link"])
+def test_an_app_recorded_with_another_spelling_of_the_settings_folder_keeps_the_keys(machine, spelling):
+    (machine.home / "link").symlink_to(machine.home / ".config" / "neuroscifi")
+    config = _settings_folder_app(machine, spelling.format(h=machine.home))
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (config / "pocket" / "server.key").read_text() == "key" and (config / "setup.json").exists()
+    assert "it holds what stays" in text and not (config / ".venv").exists()
+
+
+@pytest.mark.parametrize("record", ["writable by others", "another form"])
+def test_the_installers_removal_keeps_the_app_whole_when_the_setup_record_cannot_be_read(machine, record):
+    app = machine.home / "apps" / "nsf"
+    installed(machine, "--dir", str(app))
+    _write(app / "memory", "an individual", 0o600)                 # no database name
+    path = machine.home / ".config" / "neuroscifi" / "setup.json"
+    if record == "writable by others":
+        _record_db(machine, app / "memory")
+        path.chmod(0o666)
+    else:
+        path.write_text(f'{{"db": "{app / "memory"}", "version": 2}}\n')     # on one line: not read plainly
+    code, text = machine.run("--uninstall", "--yes", "--everything", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (app / "memory").read_text() == "an individual" and not (app / ".venv").exists()
+    assert "the individual setup's record names (~/.config/neuroscifi/setup.json)" in text
+    assert "Nothing of your Neuro agent's memory was kept" not in text
+    assert "Your Neuro agent's memory may still be in the app folder kept above" in text
+
+
+def test_an_app_folder_with_glob_characters_still_leaves_its_environment_out_of_the_search(machine):
+    app = machine.home / "apps" / "n[sf]*"
+    installed(machine, "--dir", str(app))
+    _write(app / ".venv" / "lib" / "cache.sqlite", "a library's own", 0o644)    # inside .venv: not someone's memory
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert not app.exists() and "it holds what stays" not in text

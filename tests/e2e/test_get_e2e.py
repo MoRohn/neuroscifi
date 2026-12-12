@@ -271,14 +271,31 @@ def test_get_copy_puts_the_command_on_the_clipboard(new_page, site):
     assert page.problems == []
 
 
-def test_get_the_ten_questions_are_there_folded(new_page, site):
+def test_get_the_eleven_questions_are_there_folded(new_page, site):
     page = opened(new_page, site)
     questions = page.locator("#questions details")
-    assert questions.count() == 10
+    assert questions.count() == 11
     assert questions.evaluate_all("ds => ds.filter(d => d.open).length") == 0
     questions.nth(9).locator("summary").click()
     expect(questions.nth(9)).to_contain_text("stays open until you press Return")
     assert page.locator("#questions").get_by_text("check command on this page").count() == 0   # no longer here
+    assert page.problems == []
+
+
+def test_get_the_question_how_to_remove_it_opens_on_the_installer_then_the_terminal_way(new_page, site):
+    """The owner's request of 2026-12-12: how to remove it, for the DGX Spark and the Mac."""
+    page = opened(new_page, site)
+    item = page.locator("#questions details").nth(10)
+    expect(item.locator("summary")).to_have_text("How do I remove NeuroSF from my computer?")
+    expect(item.locator("p")).to_be_hidden()
+    item.locator("summary").click()
+    expect(item.locator("p")).to_be_visible()
+    for words in ("Open the installer you downloaded again", "Remove it", "on a Mac (beta)",
+                  "your settings and your keys stay where they are", "Remove everything", "nsf uninstall",
+                  "--uninstall", "remove Pocket from its home screen yourself"):
+        expect(item).to_contain_text(words)
+    page.locator("#adv summary").click()
+    expect(page.locator("#adv dt code", has_text="--uninstall")).to_be_visible()
     assert page.problems == []
 
 
