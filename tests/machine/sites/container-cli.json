@@ -35,6 +35,12 @@
   },
   "neuroscifi.stack.services:_pull": {
    "tool:docker": 1
+  },
+  "neuroscifi.uninstall_cli:_act": {
+   "tool:docker": 5
+  },
+  "neuroscifi.uninstall_cli:_docker_items": {
+   "tool:docker": 3
   }
  }
 }

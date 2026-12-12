@@ -1691,3 +1691,87 @@ def test_an_app_folder_with_glob_characters_still_leaves_its_environment_out_of_
     code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
     assert code == 0, text
     assert not app.exists() and "it holds what stays" not in text
+
+
+# ---- the Mac memory service: the installer's removal covers what nsf uninstall's does ---------------------------------
+
+PROVIDERS_JSON = Path(__file__).resolve().parents[1] / "deploy" / "macos" / "providers.json"
+LAUNCHCTL = '#!/bin/sh\necho "launchctl $*" >> "$FAKE_LOG"\n'
+
+
+def mac_memory_files(m):
+    """Every `installs` path of the memory provider in a fake home (a log with its older part), plus the user's own."""
+    installs = [i for s in json.loads(PROVIDERS_JSON.read_text())["services"].values() for p in s
+                for i in p.get("installs", [])]
+    for item in installs:
+        path = m.home / item["path"][2:]
+        if item["role"] in ("venv", "cache", "sockets", "weights"):
+            _write(path / "inner", "y")
+        else:
+            _write(path, "x", 0o644)
+            if item["role"] == "log":
+                _write(Path(str(path) + ".1"), "old", 0o644)
+    for mine in ("Library/LaunchAgents/com.example.plist", "Library/Caches/other/f",
+                 ".local/share/neuroscifi/venvs/mine/f"):
+        _write(m.home / mine, "mine", 0o644)
+    _write(m.shims / "launchctl", LAUNCHCTL)
+    return installs
+
+
+def test_the_sh_list_of_the_memory_service_is_the_providers_installs(machine):
+    installed(machine)
+    from_json = {str(machine.home / i["path"][2:]) for s in json.loads(PROVIDERS_JSON.read_text())["services"].values()
+                 for p in s for i in p.get("installs", []) if i["role"] not in ("config", "key", "weights")}
+    text = (Path(__file__).resolve().parents[1] / "scripts" / "install" / "install.sh").read_text()
+    body = text[text.index("rm_mac_apps() {"):text.index("# the folders that held only those")]
+    listed = set()
+    for token in body.replace("\\\n", " ").split():
+        if token.startswith('"$HOME_REAL/'):
+            listed.add(str(machine.home / token.strip('"')[len("$HOME_REAL/"):]))
+    assert {p for p in listed if not p.endswith(".1")} == from_json
+
+
+@pytest.mark.parametrize("level", [(), ("--everything",)])
+def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(machine, level):
+    installed(machine)
+    individual = machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite"
+    individual.write_text("memory")
+    installs = mac_memory_files(machine)
+    before = home_files(machine)
+    code, text = machine.run("--uninstall", "--dry-run", FAKE_NSF_OLD=1)
+    assert code == 0 and home_files(machine) == before and "launchctl" not in "".join(machine.calls())
+    for name in ("neuroscifi.memory.plist", "neuroscifi.memory-ports.plist", "venvs/memory", "memory.log"):
+        assert name in text, name
+    code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
+    assert code == 0, text
+    left = home_files(machine)
+    assert [c for c in machine.calls() if c.startswith("launchctl")] == [
+        f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory",
+        f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory-ports"]
+    for item in installs:
+        rel = item["path"][2:]
+        if item["role"] in ("config", "key"):
+            assert (rel in left) == (not level), rel          # the user's: kept unless everything
+        elif item["role"] != "weights":
+            assert rel not in left and rel + ".1" not in left, rel
+    for kept in ("Library/LaunchAgents/com.example.plist", "Library/Caches/other/f"):
+        assert kept in left, kept
+    assert (".local/share/neuroscifi/venvs/mine/f" in left) == (not level)     # yours, in the data folder
+    assert (".local/share/neuroscifi/individual.sqlite" in left) == (not level)
+    assert "Library/Logs/neuroscifi" not in left and "Library/Caches/neuroscifi" not in left
+    assert ".local/state/neuroscifi/run" not in left
+
+
+def test_the_installers_removal_keeps_an_individual_when_a_folder_above_the_removed_one_is_a_link(machine):
+    installed(machine)
+    mac_memory_files(machine)
+    caches = machine.home / "Library" / "Caches"
+    shutil.move(str(caches), str(machine.base / "extcaches"))
+    caches.symlink_to(machine.base / "extcaches")
+    db = machine.home / "Library/Caches/neuroscifi/memory/mine.sqlite"
+    _write(db, "memory", 0o644)
+    _record_db(machine, db)
+    machine.env["FAKE_NSF_OLD"] = "1"
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (machine.base / "extcaches/neuroscifi/memory/mine.sqlite").read_text() == "memory"

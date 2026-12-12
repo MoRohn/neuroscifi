@@ -1,0 +1,22 @@
+{
+ "class": "pending",
+ "package": "MS-33",
+ "about": "nsf uninstall: stopping the user's services (systemctl --user, launchctl bootout) and finding NeuroSciFi's own processes by /proc; moves behind machine.supervision and machine.processes in MS-33",
+ "sites": {
+  "neuroscifi.uninstall_cli:_act": {
+   "tool:launchctl": 1,
+   "tool:systemctl": 2,
+   "which:launchctl": 1,
+   "which:systemctl": 2
+  },
+  "neuroscifi.uninstall_cli:_gone": {
+   "path:/proc": 1
+  },
+  "neuroscifi.uninstall_cli:_parent": {
+   "path:/proc": 1
+  },
+  "neuroscifi.uninstall_cli:_processes": {
+   "path:/proc": 4
+  }
+ }
+}

@@ -92,6 +92,55 @@ PATHS = [
     {"key": "data", "what": words("{agent's} memory: the individual, Pocket's pairings and your files there"),
      "level": EVERYTHING, "path": "{data}/neuroscifi", "by": "nsf setup (the individual's default place)"},
 ]
+# What a Mac provider puts on the computer is deploy/macos/providers.json's `installs` (one source: machine/providers.py
+# reads it, machine/darwin/memory.py installs from it); the removal derives its entries from there. The role says what
+# is done at the default level: the app (agents, venv, caches, sockets, pids, logs) goes, APP; the settings, the key
+# and the weights are covered by the entries of PATHS above ("config", "models") and so stay at this level. A role this
+# list does not know is shown, kept.
+INSTALL_ROLES = {"agent": APP, "venv": APP, "cache": APP, "sockets": APP, "pid": APP, "log": APP}
+INSTALL_COVERED = ("config", "key", "weights")
+
+
+def install_entries(w=None) -> list[dict]:
+    """PATHS-shaped entries for every `installs` item of every provider in providers.json (the running app's, else
+    the app folder's); [] when the file cannot be read."""
+    from .machine import providers
+    from .machine.darwin.providers import REPO
+    for base in (REPO, w.app if w else None):
+        path = base and Path(base) / "deploy" / "macos" / "providers.json"
+        if not path or not path.is_file():
+            continue
+        try:
+            found = providers.read(path)
+        except (OSError, ValueError):
+            continue
+        out = []
+        for service, candidates in found.items():
+            for provider in candidates:
+                for n, item in enumerate(provider.installs):
+                    if item["role"] in INSTALL_COVERED:
+                        continue
+                    template = "{home}/" + item["path"][2:]
+                    entry = {"key": f"install:{provider.id}:{item['role']}:{n}", "what": item["what"],
+                             "level": INSTALL_ROLES.get(item["role"], KEPT), "path": template,
+                             "by": f"deploy/macos/providers.json {provider.id} installs"}
+                    if item["role"] == "agent":
+                        entry["kind"] = "launchd"
+                    if entry["level"] == KEPT:
+                        entry["note"] = f"kept: this removal does not know a {item['role']!r}"
+                    out.append(entry)
+                    if item["role"] == "log":         # its older part, exactly named
+                        out.append(dict(entry, key=entry["key"] + ".1", path=entry["path"] + ".1"))
+        return out
+    return []
+
+
+def entries(w) -> list[dict]:
+    """PATHS with the providers' installs just before the EVERYTHING-level entries (the folders that hold them)."""
+    first = next((i for i, e in enumerate(PATHS) if e["level"] == EVERYTHING), len(PATHS))
+    return [*PATHS[:first], *install_entries(w), *PATHS[first:]]
+
+
 # uv's Python that the app's environment runs (`home =` in <app>/.venv/pyvenv.cfg, made by `uv venv -p 3.12` in
 # install.sh install_python) is removed with the installer's uv; the rest of uv's folders, which other projects of yours
 # may use, are listed and kept (plan: _uv_python).
@@ -268,7 +317,8 @@ def allowed_roots(w: Where) -> list[Path]:
     folder, the nsf link and uv's pieces (only when the installer put uv here), the user units and launchd agents."""
     roots = [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi", w.cache / "neuroscifi",
              w.config / "systemd" / "user", w.home / "Library" / "LaunchAgents", w.home / "Library" / "Logs" /
-             "neuroscifi"]
+             "neuroscifi", w.home / "Library" / "Caches" / "neuroscifi", w.home / ".local" / "share" / "neuroscifi",
+             w.home / ".local" / "state" / "neuroscifi"]
     if w.is_app:
         roots.append(w.app)
     if w.link_ours:
@@ -334,6 +384,8 @@ def _remove(path: Path, keep=()) -> None:
     """Remove `path` without following a link: a link or a file is unlinked, a folder removed with what it holds. A
     path in `keep` (or a folder holding one) stays: what is beside it goes, and its folder with it once empty."""
     keep = [Path(p) for p in keep]
+    if path in keep:
+        return
     info = os.lstat(path)
     if not stat.S_ISDIR(info.st_mode):
         os.unlink(path)
@@ -357,7 +409,7 @@ def _remove(path: Path, keep=()) -> None:
 @dataclass
 class Item:
     key: str
-    kind: str                  # unit | launchd | process | service | container | image | volume | path | final
+    kind: str                  # unit | launchd | process | service | container | image | volume | path | emptydir | final
     what: str
     target: str                # a path, a container or image name, process ids
     level: str                 # APP, EVERYTHING, KEPT or ADMIN
@@ -589,7 +641,8 @@ def kept_paths(w: Where, level, extra=()) -> list[Path]:
         except OSError:
             pass
     if level == APP:
-        out += [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi"]
+        out += [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi",
+                w.home / ".local" / "share" / "neuroscifi", w.home / ".local" / "state" / "neuroscifi"]
     return list(dict.fromkeys(out))
 
 
@@ -642,7 +695,7 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
     items: list[Item] = []
     roots = w.roots()
     system = _system_items(level)
-    for entry in PATHS:
+    for entry in entries(w):
         if entry.get("kind") in ("unit", "launchd"):
             for path in _glob(entry["path"], roots):
                 items.append(Item(f"{entry['key']}:{path.name}", entry["kind"], entry["what"], str(path),
@@ -676,21 +729,26 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
     individual_outside = w.db and not _inside(w.db, w.data / "neuroscifi")
     protected = kept_paths(w, level, [i.target for i in items if i.key.startswith("weights:")]
                            + ([str(w.db)] if individual_outside else []))
-    for entry in PATHS:
+    for entry in entries(w):
         if entry.get("kind") in ("unit", "launchd") or (entry.get("when") and not getattr(w, entry["when"])):
             continue
         removed_here = entry["level"] == APP or level == EVERYTHING
         for path in _glob(entry["path"], roots):
-            keep = [p for p in (protected if removed_here else [w.log_path(level)]) if _inside(p, path)]
+            real = _real(path.parent) / path.name      # as the kept paths are: a linked folder above it resolved
+            keep = [path / p.relative_to(real) for p in (protected if removed_here else [w.log_path(level)])
+                    if _inside(p, real)]
             if w.is_app and _inside(w.app, path):
                 keep.append(w.app)          # removed last and apart (it holds the running program), or yours: kept
             exclude = [Path(i.target) for i in items if i.kind in ("path", "final") and i.level == APP
                        and _inside(Path(i.target), path)] + keep
             item = Item(entry["key"], "path", entry["what"], str(path), entry["level"], size_of(path, exclude),
-                        keep=tuple(str(k) for k in keep))
+                        note=entry.get("note", ""), keep=tuple(str(k) for k in keep))
+            if removed_here and entry["level"] != KEPT and real in protected:
+                item.level, item.note = KEPT, "kept: it is what stays (your individual, its files or the removal's log)"
             if entry["key"] == "data" and w.db and _inside(w.db, path):
                 item.note = f"your individual: {_short(w.db)}"
             items.append(item)
+    items += _empty_parents(w, items)
     if individual_outside:
         items.append(Item("individual", "path", words("{agent's} memory, the individual"), str(w.db), KEPT,
                           size_of(w.db), note="kept at both levels: it is outside NeuroSciFi's folders (to remove "
@@ -734,6 +792,25 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
             item.kind = "final"
     items += system
     return items
+
+
+def _empty_parents(w: Where, items) -> list[Item]:
+    """The folders that only held what the providers installed (a venvs folder, a Library cache folder): each goes
+    once empty, never before. Never a folder that holds what is kept (the data, settings and state folders)."""
+    stop = {w.home, w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi", w.cache / "neuroscifi",
+            w.home / ".local" / "share" / "neuroscifi", w.home / ".local" / "state" / "neuroscifi",
+            w.config / "systemd" / "user", w.home / "Library" / "LaunchAgents"}
+    out: dict[Path, Item] = {}
+    for item in items:
+        if not item.key.startswith("install:") or item.kind not in ("path", "launchd") or item.level != APP:
+            continue
+        parent = Path(item.target).parent
+        while parent not in stop and refused(parent, w) is None and not os.path.islink(parent) \
+                and os.path.isdir(parent):
+            out.setdefault(parent, Item(f"emptydir:{parent}", "emptydir", "a folder that held only what was removed",
+                                        str(parent), APP, note="removed only if it ends up empty"))
+            parent = parent.parent
+    return list(out.values())
 
 
 def chosen(items, level) -> list[Item]:
@@ -799,7 +876,7 @@ def _tail(done) -> str:
 
 def _act(item, host, w, stopped, services) -> str | None:
     """Remove one item; None when done, else why not."""
-    if item.kind in ("path", "final", "unit", "launchd"):
+    if item.kind in ("path", "final", "unit", "launchd", "emptydir"):
         why = refused(item.target, w)
         if why:
             return f"refused: {why}"
@@ -812,8 +889,20 @@ def _act(item, host, w, stopped, services) -> str | None:
         return None
     if item.kind == "launchd":
         if host.which("launchctl"):
-            host.run(["launchctl", "bootout", f"gui/{os.getuid()}", item.target], COMMAND_TIMEOUT)
+            label = Path(item.target).name.removesuffix(".plist")
+            host.run(["launchctl", "bootout", f"gui/{os.getuid()}/{label}"], COMMAND_TIMEOUT)
         _remove(Path(item.target))
+        return None
+    if item.kind == "emptydir":
+        path = Path(item.target)
+        if os.path.islink(path):
+            return "kept: it is a link"
+        if not os.path.isdir(path):
+            return None
+        try:
+            os.rmdir(path)
+        except OSError:
+            return "kept: it holds other files"
         return None
     if item.kind == "process":
         return stop_processes(w)
