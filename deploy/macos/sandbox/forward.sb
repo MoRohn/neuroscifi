@@ -1,0 +1,29 @@
+;; NeuroSciFi on macOS: the memory models' forwarder (deploy/memory/forward.py; Mac Studio design §8 row 2; MS-26p).
+;; It joins the two loopback ports to the memory server's two Unix sockets, byte for byte. It must never read the
+;; memory key (it holds no key by design: the server checks it); it writes nothing and starts nothing.
+;; params: PROGRAM RUNTIME KEY_FILE EMBED_PORT RERANK_PORT EMBED_SOCKET RERANK_SOCKET
+;;   PROGRAM        the program's own file (resolved)
+;;   RUNTIME        the folder of the interpreter's installation (resolved)
+;;   KEY_FILE       the memory key file it must not read (resolved)
+;;   EMBED_PORT     the embedding model's loopback port
+;;   RERANK_PORT    the reranker's loopback port
+;;   EMBED_SOCKET   the embedding model's Unix socket (resolved)
+;;   RERANK_SOCKET  the reranker's Unix socket (resolved)
+(version 1)
+(deny default)
+(import "system.sb")
+
+(allow process-exec (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
+(allow file-map-executable (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
+(allow sysctl-read)
+(allow signal (target self))
+
+(allow file-read* (require-not (literal (param "KEY_FILE"))))
+(allow file-write* (literal "/dev/null"))
+
+(allow network-bind network-inbound
+       (local ip (string-append "localhost:" (param "EMBED_PORT")))
+       (local ip (string-append "localhost:" (param "RERANK_PORT"))))
+(allow network-outbound
+       (remote unix-socket (path-literal (param "EMBED_SOCKET")))
+       (remote unix-socket (path-literal (param "RERANK_SOCKET"))))

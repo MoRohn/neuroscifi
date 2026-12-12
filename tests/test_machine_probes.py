@@ -960,10 +960,10 @@ def _machine_steps() -> list:
 def test_every_macos_job_first_records_its_machine_as_valid_json(tmp_path):
     jobs = re.findall(r"^  (\w+):\n(?:    .*\n)*?    runs-on: macos-26.*\n(?:    .*\n)*?    steps:\n"
                       r"      - name: (.*)", MACOS, re.M)
-    assert [job for job, _ in jobs] == ["probes", "suite"] and MACOS.count("runs-on: macos") == 2
+    assert [job for job, _ in jobs] == ["probes", "sandboxes", "suite"] and MACOS.count("runs-on: macos") == 3
     assert all(step.startswith("record the machine") for _, step in jobs)          # the first step of each
     blocks = _machine_steps()
-    assert len(blocks) == 2 and blocks[0] == blocks[1]
+    assert len(blocks) == 3 and blocks[0] == blocks[1] == blocks[2]
     stubs = tmp_path / "bin"
     stubs.mkdir()
     for name, body in {"sw_vers": 'case "$1" in -productName) echo macOS;; -productVersion) echo 26.1;; '
@@ -984,7 +984,7 @@ def test_every_macos_job_first_records_its_machine_as_valid_json(tmp_path):
     # Later in each job, after the checkout copied it into the workspace and the venv exists: the venv's Python
     # adds its sys.version as "python" (run here with this interpreter as .venv/bin/python).
     added = re.findall(r"^      - name: record the venv's Python in machine\.json\n        run: (.*)\n", MACOS, re.M)
-    assert len(added) == 2 and added[0] == added[1]
+    assert len(added) == 3 and added[0] == added[1] == added[2]
     (tmp_path / ".venv" / "bin").mkdir(parents=True)
     (tmp_path / ".venv" / "bin" / "python").symlink_to(sys.executable)
     done = subprocess.run([shutil.which("bash"), "-e", "-c", added[0]], capture_output=True, text=True, timeout=60,

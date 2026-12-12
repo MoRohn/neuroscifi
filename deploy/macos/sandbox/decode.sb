@@ -1,0 +1,20 @@
+;; NeuroSciFi on macOS: the child that decodes a handed-over file (Mac Studio design §8 row 1; MS-25p).
+;; It may read (its input, its interpreter, the system's libraries) and write only into its own empty folder.
+;; No network of any kind, no new process (no fork, no exec of another program). Its memory is bounded outside the
+;; sandbox, by the parent's watchdog (deploy/macos/contain.py: watch), as macOS does not enforce RLIMIT_AS.
+;; params: PROGRAM RUNTIME WORK
+;;   PROGRAM  the program's own file (resolved: no symbolic link)
+;;   RUNTIME  the folder of the interpreter's installation (sys.base_prefix, resolved)
+;;   WORK     the child's own empty folder (resolved)
+(version 1)
+(deny default)
+(import "system.sb")
+
+;; the program and its runtime: the only things it may start (sandbox-exec itself starts PROGRAM) or map as code
+(allow process-exec (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
+(allow file-map-executable (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
+(allow sysctl-read)
+(allow signal (target self))
+
+(allow file-read*)
+(allow file-write* (subpath (param "WORK")) (literal "/dev/null"))

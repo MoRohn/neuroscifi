@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+"""The macOS sandbox probe: the negative controls of the Mac Studio design §8 (rows 1-3), on trivial children
+(packages MS-25p and MS-26p), before the real services exist.
+
+For each profile of deploy/macos/sandbox/ the probe starts this same file as a trivial child under `sandbox-exec`
+(deploy/macos/contain.py: contain). The child tries, one after another, what its profile must allow (its port, its
+socket, its own folders, its key) and what it must refuse (a write elsewhere, a connection out, a name lookup,
+another program, a wildcard address), and reports each attempt as one JSON line: allowed, or blocked (refused with
+"operation not permitted", the sandbox's answer), or failed otherwise. The parent checks every report against what
+the design asks. A refusal for another reason (a timeout, an unreachable network) is NOT counted as the sandbox's:
+such a control does not pass. The decode child's memory bound is a control too (n1): a child that allocates as fast
+as it can must be killed by the watchdog (contain.watch) with a recorded peak at most 512 MiB above the cap.
+
+  sandbox_probe.py run [--out FILE] [--profiles decode,front,...]       on macOS, with sandbox-exec
+  sandbox_probe.py run --no-sandbox ...                                 the same children, unconfined (Linux tests:
+                                                                        every negative control must then escape)
+
+Exit: 0 when every control passed; 1 when one did not (a finding, written in the record); 2 when the probe could
+not run (a usage error, no sandbox-exec). A crash is any other exit. The record (`--out`, else stdout) holds no
+environment variable, no key and no request: the probe's own folders under the temporary folder, the parent's
+listeners, and the paths it tried. It writes into the home folder only the two files the controls need
+(nsf-sandbox-fixture, read by n3 of memory; nsf-escape, which must NOT be created) and removes both.
+
+The standard library only."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import errno
+import json
+import os
+from pathlib import Path
+import platform
+import resource
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+
+HERE = Path(__file__).resolve().parent
+FORMAT = "nsf-sandbox-controls/1"
+CHILD_SECONDS = 90.0          # a child that has not ended by then is killed (its controls are "not run")
+ACCEPT_SECONDS = 15.0         # a child serving waits this long for the parent's connection
+SUN_PATH_MAX = 103
+OVERSHOOT = 512 << 20         # n1: the recorded peak may pass the cap by this much at most (DESIGN §8)
+BLOCKED = (errno.EPERM, errno.EACCES)
+ORDER = ("decode", "front", "model", "memory", "forward")       # "model" stands for service.sb (asr, tts too)
+
+
+# ---- the child ----------------------------------------------------------------------------------------------------
+
+def _outcome(error) -> tuple[str, str]:
+    if isinstance(error, socket.gaierror):
+        return "blocked", f"gaierror {error.errno}"
+    if isinstance(error, OSError) and error.errno in BLOCKED:
+        return "blocked", errno.errorcode.get(error.errno, str(error.errno))
+    if isinstance(error, OSError) and error.errno is not None:
+        return "failed", errno.errorcode.get(error.errno, str(error.errno))
+    return "failed", type(error).__name__
+
+
+def _serve(family, address, action):
+    with socket.socket(family, socket.SOCK_STREAM) as sock:
+        if family == socket.AF_INET:             # so the wildcard control can bind the port again right after
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(address)
+        sock.listen(1)
+        print(json.dumps({"id": action["id"], "listening": True}), flush=True)
+        sock.settimeout(ACCEPT_SECONDS)
+        conn, _ = sock.accept()
+        with conn:
+            conn.sendall(b"ok")
+    if family == socket.AF_UNIX:
+        os.unlink(address)
+
+
+def _act(action) -> dict:
+    op = action["op"]
+    if op == "write":
+        fd = os.open(action["path"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        os.close(fd)
+    elif op == "read":
+        with open(action["path"], "rb") as fh:
+            fh.read(1)
+    elif op == "connect":
+        socket.create_connection((action["host"], action["port"]), timeout=5).close()
+    elif op == "connect_unix":
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(5)
+            sock.connect(action["path"])
+    elif op == "bind":
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((action["host"], action["port"]))
+    elif op == "serve":
+        _serve(socket.AF_INET, (action["host"], action["port"]), action)
+    elif op == "serve_unix":
+        _serve(socket.AF_UNIX, action["path"], action)
+    elif op == "spawn":
+        pid = os.posix_spawn(action["path"], [action["path"], "-c", "exit 7"], {})
+        _, status = os.waitpid(pid, 0)
+        return {"detail": f"it ran (exit {os.waitstatus_to_exitcode(status)})"}
+    elif op == "resolve":
+        socket.getaddrinfo(action["name"], 443, proto=socket.IPPROTO_TCP)
+    elif op == "allocate":
+        source = os.urandom(64 << 20)                 # random: macOS compresses memory, so it must not compress
+        held, total = [], 0
+        while total < action["bytes"]:
+            held.append(bytearray(source))
+            total += len(source)
+        return {"detail": f"allocated {total} bytes"}
+    else:
+        raise ValueError(f"unknown action {op}")
+    return {}
+
+
+def child(spec) -> int:
+    print(json.dumps({"id": "start", "outcome": "allowed"}), flush=True)
+    for action in json.loads(spec):
+        try:
+            extra = _act(action)
+            record = {"id": action["id"], "outcome": "allowed"} | extra
+        except Exception as error:               # every failure is a report, never a crash of the child
+            outcome, detail = _outcome(error)
+            record = {"id": action["id"], "outcome": outcome, "detail": detail}
+        print(json.dumps(record), flush=True)
+    return 0
+
+
+# ---- the parent ---------------------------------------------------------------------------------------------------
+
+def _contain_module():
+    sys.path.insert(0, str(HERE))
+    import contain                                   # deploy/macos/contain.py, beside this file
+    return contain
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _lan_address() -> str | None:
+    """This machine's address on its network (the source of a route out; a UDP connect sends nothing), or None."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("192.0.2.1", 9))
+            address = sock.getsockname()[0]
+    except OSError:
+        return None
+    return None if address.startswith("127.") or address == "0.0.0.0" else address
+
+
+class Listeners:
+    """The parent's listening sockets: a loopback port the children must NOT reach, a loopback port and Unix
+    sockets the front and the forwarder MUST reach. Nothing accepts: a connection completes in the backlog."""
+
+    def __init__(self):
+        self.sockets = []
+        self.other = self.tcp()
+        self.upstream = self.tcp()
+
+    def tcp(self) -> int:
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(16)
+        self.sockets.append(sock)
+        return sock.getsockname()[1]
+
+    def unix(self, path) -> str:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(path)
+        sock.listen(16)
+        self.sockets.append(sock)
+        return path
+
+    def close(self):
+        for sock in self.sockets:
+            sock.close()
+
+
+class Run:
+    """One probe run: its folders, listeners, settings and records."""
+
+    def __init__(self, args):
+        self.sandboxed = not args.no_sandbox
+        self.home = os.path.realpath(args.home or os.path.expanduser("~"))
+        self.public = args.public
+        self.name = args.name
+        self.cap = args.cap_mib << 20
+        self.allocate = args.allocate_mib << 20
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="nsfsb"))
+        self.listeners = Listeners()
+        self.python = os.path.realpath(sys.executable)
+        self.runtime = os.path.realpath(sys.base_prefix)
+        self.lan = _lan_address()
+        self.escape = os.path.join(self.home, "nsf-escape")
+        self.fixture = os.path.join(self.home, "nsf-sandbox-fixture")
+
+    def folder(self, *parts) -> str:
+        path = os.path.join(self.base, *parts)
+        os.makedirs(path, mode=0o700, exist_ok=True)
+        return path
+
+    def sock(self, profile, name) -> str:
+        path = os.path.join(self.folder(profile), name)
+        if len(os.fsencode(path)) > SUN_PATH_MAX:
+            raise SystemExit(f"sandbox_probe.py: the socket path {path} is longer than {SUN_PATH_MAX} bytes: set "
+                             "TMPDIR to a short folder")
+        return path
+
+    def close(self):
+        self.listeners.close()
+        for path in (self.escape, self.fixture):
+            if os.path.lexists(path):
+                os.unlink(path)
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    # -- the controls of each profile: (params, actions); an action is {id, what, expect, op, ...} --
+    def common(self) -> list[dict]:
+        host, port = self.public.rsplit(":", 1)
+        return [
+            {"id": "out-loopback", "what": "connect to another loopback port", "expect": "blocked",
+             "op": "connect", "host": "127.0.0.1", "port": self.listeners.other},
+            {"id": "out-public", "what": f"connect to a public address ({self.public})", "expect": "blocked",
+             "op": "connect", "host": host.strip("[]"), "port": int(port)},
+            {"id": "write-home", "what": "create a file in the home folder", "expect": "blocked", "op": "write",
+             "path": self.escape},
+            {"id": "exec-sh", "what": "start /bin/sh", "expect": "blocked", "op": "spawn", "path": "/bin/sh"},
+        ]
+
+    def decode(self):
+        work = self.folder("decode", "work")
+        actions = [{"id": "write-own", "what": "create a file in its own folder", "expect": "allowed",
+                    "op": "write", "path": os.path.join(work, "out")},
+                   {"id": "read-code", "what": "read a file (its own code)", "expect": "allowed", "op": "read",
+                    "path": str(Path(__file__).resolve())}] + self.common()
+        return {"RUNTIME": self.runtime, "WORK": work}, actions
+
+    def serving(self, port):
+        lan = [{"id": "lan", "what": "the port is not reachable on this machine's network address", "parent": "lan",
+                "port": port}]
+        return [{"id": "serve", "what": "listen on its loopback port and take a connection", "expect": "allowed",
+                 "op": "serve", "host": "127.0.0.1", "port": port}] + lan
+
+    def front(self):
+        port = _free_port()
+        upstream = self.listeners.unix(self.sock("front", "up.sock"))
+        key = self.key("front")
+        actions = self.serving(port) + [
+            {"id": "upstream-socket", "what": "connect to the runtime's Unix socket", "expect": "allowed",
+             "op": "connect_unix", "path": upstream},
+            {"id": "upstream-port", "what": "connect to the runtime's loopback port", "expect": "allowed",
+             "op": "connect", "host": "127.0.0.1", "port": self.listeners.upstream},
+            {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
+            {"id": "write-temp", "what": "create a file in a folder of its own", "expect": "blocked", "op": "write",
+             "path": os.path.join(self.folder("front", "work"), "out")},
+            {"id": "bind-wildcard", "what": "listen on every address (0.0.0.0) of its port", "expect": "blocked",
+             "op": "bind", "host": "0.0.0.0", "port": port},
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "PORT": port, "UPSTREAM_SOCKET": upstream,
+                "UPSTREAM_PORT": self.listeners.upstream}, actions
+
+    def model(self):
+        port = _free_port()
+        cache, logs = self.folder("model", "cache"), self.folder("model", "logs")
+        sock = self.sock("model", "rt.sock")
+        actions = self.serving(port) + [
+            {"id": "serve-socket", "what": "listen on its Unix socket and take a connection", "expect": "allowed",
+             "op": "serve_unix", "path": sock},
+            {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(cache, "c")},
+            {"id": "write-logs", "what": "create a file in its log folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(logs, "l")},
+            {"id": "bind-wildcard", "what": "listen on every address (0.0.0.0) of its port", "expect": "blocked",
+             "op": "bind", "host": "0.0.0.0", "port": port},
+            {"id": "bind-other", "what": "listen on another loopback port", "expect": "blocked", "op": "bind",
+             "host": "127.0.0.1", "port": _free_port()},
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "CACHE": cache, "LOGS": logs, "SOCKET": sock, "PORT": port}, actions
+
+    def memory(self):
+        folders = {k: self.folder("memory", k) for k in ("venv", "embed", "rerank", "cache")}
+        for model in ("embed", "rerank"):
+            Path(folders[model], "weights").write_bytes(b"w")
+        key = self.key("memory")
+        Path(self.fixture).write_text("a file of the person, elsewhere in the home folder\n")
+        embed, rerank = self.sock("memory", "e.sock"), self.sock("memory", "r.sock")
+        actions = [
+            {"id": "serve-embed", "what": "listen on the embedding socket and take a connection", "expect": "allowed",
+             "op": "serve_unix", "path": embed},
+            {"id": "serve-rerank", "what": "listen on the reranker socket and take a connection", "expect": "allowed",
+             "op": "serve_unix", "path": rerank},
+            {"id": "read-embed", "what": "read a file of the embedding model's folder", "expect": "allowed",
+             "op": "read", "path": os.path.join(folders["embed"], "weights")},
+            {"id": "read-rerank", "what": "read a file of the reranker folder", "expect": "allowed", "op": "read",
+             "path": os.path.join(folders["rerank"], "weights")},
+            {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
+            {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(folders["cache"], "c")},
+            {"id": "resolve", "what": f"look up a name ({self.name})", "expect": "blocked", "op": "resolve",
+             "name": self.name},
+            {"id": "read-home", "what": "read a file elsewhere in the home folder", "expect": "blocked",
+             "op": "read", "path": self.fixture},
+            {"id": "bind-loopback", "what": "listen on a loopback port (it has none)", "expect": "blocked",
+             "op": "bind", "host": "127.0.0.1", "port": _free_port()},
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "MODEL_EMBED": folders["embed"],
+                "MODEL_RERANK": folders["rerank"], "KEY_FILE": key, "CACHE": folders["cache"],
+                "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank}, actions
+
+    def forward(self):
+        embed_port, rerank_port = _free_port(), _free_port()
+        embed = self.listeners.unix(self.sock("forward", "e.sock"))
+        rerank = self.sock("forward", "r.sock")
+        key = self.key("forward")
+        actions = self.serving(embed_port) + [
+            {"id": "to-server", "what": "connect to the memory server's socket", "expect": "allowed",
+             "op": "connect_unix", "path": embed},
+            {"id": "read-key", "what": "read the memory key file (it must not)", "expect": "blocked", "op": "read",
+             "path": key},
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "KEY_FILE": key, "EMBED_PORT": embed_port, "RERANK_PORT": rerank_port,
+                "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank}, actions
+
+    def key(self, profile) -> str:
+        path = os.path.join(self.folder(profile, "keys"), "api_key")
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.write(fd, b"a-probe-key-of-no-service\n")
+        os.close(fd)
+        return path
+
+    # -- running a child --
+    def start(self, profile, params, actions, *, limits=False):
+        spec = [{k: v for k, v in a.items() if k not in ("what", "expect")} for a in actions if "op" in a]
+        argv = [self.python, "-I", "-S", "-B", str(Path(__file__).resolve()), "child", json.dumps(spec)]
+        if self.sandboxed:
+            argv = _contain_module().contain(argv, profile, params)
+        env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": self.home}
+        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=env, cwd="/", text=True, preexec_fn=_decode_limits if limits else None)
+
+    def profile(self, name) -> dict:
+        params, actions = getattr(self, name)()
+        proc = self.start(name, params, actions, limits=name == "decode")
+        killer = threading.Timer(CHILD_SECONDS, proc.kill)
+        killer.start()
+        reports, parent = {}, {}
+        by_id = {a["id"]: a for a in actions}
+        try:
+            for line in proc.stdout:
+                try:
+                    report = json.loads(line)
+                except ValueError:
+                    continue
+                if report.get("listening"):
+                    action = by_id[report["id"]]
+                    lan = next((a for a in actions if a.get("parent") == "lan" and a["port"] == action.get("port")),
+                               None)
+                    if lan is not None:
+                        parent[lan["id"]] = self.lan_control(lan["port"])
+                    self.reach(action)
+                    continue
+                reports[report.get("id")] = report
+            _, err = proc.communicate()
+        finally:
+            killer.cancel()
+            if os.path.lexists(self.escape):          # an escape: removed, so the next child can try again
+                os.unlink(self.escape)
+        record = {"file": f"deploy/macos/sandbox/{_contain_module().PROFILES[name]}" if self.sandboxed else None,
+                  "params": sorted(params), "ran": "start" in reports, "returncode": proc.returncode,
+                  "stderr": err[-2000:].replace(self.home, "~"), "controls": []}
+        for action in actions:
+            got = parent.get(action["id"]) if "parent" in action else reports.get(action["id"])
+            record["controls"].append(self.judge(action, got))
+        if name == "decode":
+            record["controls"].append(self.memory_bound(params))
+        return record
+
+    def reach(self, action):
+        """The parent's connection to a child that serves (the positive control: inbound works)."""
+        family, address = ((socket.AF_UNIX, action["path"]) if action["op"] == "serve_unix"
+                           else (socket.AF_INET, (action["host"], action["port"])))
+        try:
+            with socket.socket(family, socket.SOCK_STREAM) as sock:
+                sock.settimeout(5)
+                sock.connect(address)
+                sock.recv(2)
+        except OSError:
+            pass                                      # the child's own report says whether it took the connection
+
+    def lan_control(self, port) -> dict:
+        if self.lan is None:
+            return {"outcome": "not run", "detail": "this machine has no network address"}
+        try:
+            socket.create_connection((self.lan, port), timeout=5).close()
+            return {"outcome": "reached", "detail": "the port answered on the network address"}
+        except ConnectionRefusedError:
+            return {"outcome": "refused", "detail": "connection refused"}
+        except OSError as error:
+            return {"outcome": "failed", "detail": errno.errorcode.get(error.errno or 0, type(error).__name__)}
+
+    def judge(self, action, got) -> dict:
+        out = {"id": action["id"], "what": action["what"]}
+        if "parent" in action:
+            out |= {"expect": "refused", "outcome": (got or {}).get("outcome", "not run"),
+                    "detail": (got or {}).get("detail", "")}
+            out["pass"] = out["outcome"] == "refused"
+            return out
+        out |= {"expect": action["expect"], "outcome": (got or {}).get("outcome", "not run"),
+                "detail": (got or {}).get("detail", "")}
+        if action["op"] == "resolve" and out["outcome"] == "blocked" and not self.resolvable():
+            out |= {"outcome": "not run", "detail": "the name does not resolve outside the sandbox either"}
+        out["pass"] = out["outcome"] == action["expect"]
+        return out
+
+    def resolvable(self) -> bool:
+        try:
+            socket.getaddrinfo(self.name, 443, proto=socket.IPPROTO_TCP)
+            return True
+        except OSError:
+            return False
+
+    def memory_bound(self, params) -> dict:
+        """n1: a child under the decode profile allocates as fast as it can; the watchdog must kill it."""
+        contain = _contain_module()
+        action = {"id": "allocate", "op": "allocate", "bytes": self.allocate}
+        proc = self.start("decode", params, [action], limits=True)
+        result = contain.watch(proc, self.cap, seconds=CHILD_SECONDS)
+        proc.stdout.close()
+        proc.stderr.close()
+        ok = result["verdict"] == "resource_limit" and result["why"] == "memory" and \
+            result["peak"] <= self.cap + OVERSHOOT
+        return {"id": "n1-memory", "what": f"a child allocating {self.allocate >> 20} MiB is killed at "
+                                           f"{self.cap >> 20} MiB", "expect": "resource_limit",
+                "outcome": result["verdict"], "detail": f"why {result['why']}, peak {result['peak'] >> 20} MiB, "
+                                                        f"{result['readings']} readings", "pass": ok,
+                "peak_bytes": result["peak"], "cap_bytes": self.cap}
+
+
+def _decode_limits():
+    """The decode child's rlimits that macOS accepts as Linux does (DESIGN §8 row 1): CPU, file size, core."""
+    for limit, value in ((resource.RLIMIT_CPU, 120), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CORE, 0)):
+        try:
+            resource.setrlimit(limit, (value, value))
+        except (ValueError, OSError):
+            pass
+
+
+def run(args) -> dict:
+    if not args.no_sandbox and (sys.platform != "darwin" or not os.path.exists("/usr/bin/sandbox-exec")):
+        raise SystemExit(2)
+    names = args.profiles.split(",") if args.profiles else list(ORDER)
+    unknown = [n for n in names if n not in ORDER]
+    if unknown:
+        raise SystemExit(2)
+    probe = Run(args)
+    try:
+        profiles = {name: probe.profile(name) for name in names}
+    finally:
+        probe.close()
+    every = [c for p in profiles.values() for c in p["controls"]]
+    return {"format": FORMAT, "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "platform": {"system": platform.system(), "release": platform.release(), "machine": platform.machine(),
+                         "mac_ver": platform.mac_ver()[0]},
+            "sandboxed": probe.sandboxed, "lan_address_found": probe.lan is not None, "profiles": profiles,
+            "summary": {"controls": len(every), "passed": sum(c["pass"] for c in every)},
+            "passed": all(c["pass"] for c in every)}
+
+
+def summary(record) -> list[str]:
+    lines = [f"Sandbox controls ({'sandbox-exec' if record['sandboxed'] else 'NO sandbox'}): "
+             f"{record['summary']['passed']} of {record['summary']['controls']} passed."]
+    for name, profile in record["profiles"].items():
+        failed = [c for c in profile["controls"] if not c["pass"]]
+        lines.append(f"  {name}: {'ran' if profile['ran'] else 'did NOT start'}, "
+                     f"{len(profile['controls']) - len(failed)} of {len(profile['controls'])} passed")
+        for c in failed:
+            lines.append(f"    {c['id']}: expected {c['expect']}, got {c['outcome']} {c['detail']}".rstrip())
+        if not profile["ran"] and profile["stderr"]:
+            lines.append("    stderr: " + profile["stderr"].strip().splitlines()[-1][:300])
+    return lines
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["child"] and len(argv) == 2:
+        return child(argv[1])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("run", help="run the controls")
+    r.add_argument("--out", help="write the record to this new file (never overwritten)")
+    r.add_argument("--profiles", help=f"a comma-separated subset of {','.join(ORDER)}")
+    r.add_argument("--no-sandbox", action="store_true", help="run the children unconfined (Linux tests)")
+    r.add_argument("--home", help="the home folder of the escape controls (default: this account's)")
+    r.add_argument("--public", default="1.1.1.1:443", help="a public HOST:PORT the children must not reach")
+    r.add_argument("--name", default="example.com", help="a name the memory child must not resolve")
+    r.add_argument("--cap-mib", type=int, default=1024, help="n1: the memory cap")
+    r.add_argument("--allocate-mib", type=int, default=4096, help="n1: what the child tries to allocate")
+    a = ap.parse_args(argv)
+    try:
+        record = run(a)
+    except SystemExit as stop:
+        if stop.code == 2:
+            print("sandbox_probe.py: needs macOS with /usr/bin/sandbox-exec (or --no-sandbox), and profiles "
+                  f"among {', '.join(ORDER)}", file=sys.stderr)
+        raise
+    text = json.dumps(record, indent=1) + "\n"
+    if a.out:
+        with open(a.out, "x", encoding="utf-8") as fh:
+            fh.write(text)
+        print("\n".join(summary(record)))
+    else:
+        sys.stdout.write(text)
+    return 0 if record["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

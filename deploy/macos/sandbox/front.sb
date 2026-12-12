@@ -1,0 +1,24 @@
+;; NeuroSciFi on macOS: the generic front (deploy/macos/front.py; Mac Studio design §6.3 and §8 row 3; MS-26p).
+;; The strictest service profile: it writes nothing, listens on one loopback port, and reaches only the runtime it
+;; fronts (a Unix socket, or a loopback port). No other network, no new process.
+;; params: PROGRAM RUNTIME PORT UPSTREAM_SOCKET UPSTREAM_PORT
+;;   PROGRAM          the program's own file (resolved)
+;;   RUNTIME          the folder of the interpreter's installation (resolved)
+;;   PORT             the loopback port it listens on
+;;   UPSTREAM_SOCKET  the runtime's Unix socket (resolved; a path never created when the runtime is on a port)
+;;   UPSTREAM_PORT    the runtime's loopback port (0 when the runtime is on a Unix socket: no connection is made to 0)
+(version 1)
+(deny default)
+(import "system.sb")
+
+(allow process-exec (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
+(allow file-map-executable (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
+(allow sysctl-read)
+(allow signal (target self))
+
+(allow file-read*)
+(allow file-write* (literal "/dev/null"))
+
+(allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
+(allow network-outbound (remote unix-socket (path-literal (param "UPSTREAM_SOCKET"))))
+(allow network-outbound (remote ip (string-append "localhost:" (param "UPSTREAM_PORT"))))

@@ -1,0 +1,370 @@
+"""The macOS sandbox profiles (deploy/macos/sandbox/*.sb), contain() and the watchdog (deploy/macos/contain.py), and
+the sandbox probe (deploy/macos/sandbox_probe.py): packages MS-25p and MS-26p, Mac Studio design §8.
+
+Linux cannot run sandbox-exec, so here the profiles' TEXT is checked against the design's rules (a small reader of
+their s-expressions, the "linter" of design §9 level a), contain() builds the argv macOS will run, and the probe's
+children run UNCONFINED: then every negative control must report the escape it exists to catch, so a control that
+cannot fail would show here. Whether the profiles confine is decided only on macOS: the `sandboxes` job of
+.github/workflows/macos.yml runs the probe there with sandbox-exec and keeps its record."""
+import errno
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+MACOS = ROOT / "deploy" / "macos"
+SANDBOX = MACOS / "sandbox"
+WORKFLOW = (ROOT / ".github" / "workflows" / "macos.yml").read_text()
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(f"nsf_{name}", MACOS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+contain = _load("contain")
+probe = _load("sandbox_probe")
+
+
+# ---- reading a profile ----------------------------------------------------------------------------------------------
+
+def parse(text):
+    """The forms of a profile: strings as ("str", text), symbols as str, lists as lists. Comments (`;` to the end of
+    the line) are dropped. Raises ValueError on an unbalanced parenthesis or an unclosed string."""
+    tokens = re.findall(r'"(?:[^"\\]|\\.)*"|;[^\n]*|[()]|[^\s()";]+|"', text)
+    stack, top = [], []
+    current = top
+    for token in tokens:
+        if token.startswith(";"):
+            continue
+        if token == "(":
+            stack.append(current)
+            current.append([])
+            current = current[-1]
+        elif token == ")":
+            if not stack:
+                raise ValueError("a closing parenthesis without its opening one")
+            current = stack.pop()
+        elif token == '"':
+            raise ValueError("an unclosed string")
+        elif token.startswith('"'):
+            current.append(("str", token[1:-1]))
+        else:
+            current.append(token)
+    if stack:
+        raise ValueError("an opening parenthesis without its closing one")
+    return top
+
+
+def forms(name):
+    return parse((SANDBOX / name).read_text(encoding="utf-8"))
+
+
+def rules(name):
+    """(action, [operations], [filters]) of each allow / deny form."""
+    out = []
+    for form in forms(name):
+        if form[0] in ("allow", "deny"):
+            ops = [x for x in form[1:] if isinstance(x, str)]
+            filters = [x for x in form[1:] if isinstance(x, list)]
+            out.append((form[0], ops, filters))
+    return out
+
+
+def flat(value):
+    if isinstance(value, list):
+        for item in value:
+            yield from flat(item)
+    else:
+        yield value
+
+
+def params_in(filters) -> set:
+    found = set()
+    for f in filters:
+        items = list(flat(f))
+        found |= {items[k + 1][1] for k, x in enumerate(items[:-1]) if x == "param" and isinstance(items[k + 1], tuple)}
+    return found
+
+
+FILES = sorted(p.name for p in SANDBOX.glob("*.sb"))
+
+
+def test_the_profiles_are_the_five_of_the_design_and_every_contained_process_has_one():
+    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "service.sb"]
+    assert set(contain.PROFILES) == {"decode", "front", "model", "asr", "tts", "memory", "forward"}
+    assert {contain.PROFILES[n] for n in ("model", "asr", "tts")} == {"service.sb"}
+    assert sorted(set(contain.PROFILES.values())) == FILES
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_profile_denies_by_default_and_then_only_allows(name):
+    """Version 1, `(deny default)` before any rule, the system's base imported, and no other deny: with allows only,
+    the order of the rules cannot change what a profile grants."""
+    top = forms(name)
+    assert top[0] == ["version", "1"] and top[1] == ["deny", "default"] and top[2] == ["import", ("str", "system.sb")]
+    kinds = [form[0] for form in top[3:]]
+    assert set(kinds) == {"allow"}, kinds
+    assert not [r for r in rules(name) if "default" in r[1] and r[0] == "allow"]
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
+    owner = {"service.sb": "model"}.get(name, name.removesuffix(".sb"))
+    declared = contain.declared(owner)
+    assert len(declared) == len(set(declared))
+    assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)))
+    assert declared[:2] == ("PROGRAM", "RUNTIME")
+    comment = (SANDBOX / name).read_text().split("(version 1)", 1)[0]
+    for param in declared:                                   # each one explained in the header
+        assert re.search(rf"^;;   {param} +\S", comment, re.M), (name, param)
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_profile_starts_only_its_own_program_and_never_forks(name):
+    for action, ops, filters in rules(name):
+        if any(op.startswith("process") for op in ops):
+            assert ops == ["process-exec"], ops
+            assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["subpath", ["param", ("str", "RUNTIME")]]]
+    assert "process-fork" not in (SANDBOX / name).read_text()
+
+
+def _network(name):
+    return [(ops, filters) for _, ops, filters in rules(name) if any(op.startswith("network") for op in ops)]
+
+
+def _loopback(filter_) -> bool:
+    """(local|remote ip (string-append "localhost:" (param "X"))) or (local|remote unix-socket (path-literal
+    (param "X")))."""
+    side, kind, target = filter_[0], filter_[1], filter_[2]
+    if side not in ("local", "remote"):
+        return False
+    if kind == "ip":
+        return target[0] == "string-append" and target[1] == ("str", "localhost:") and target[2][0] == "param"
+    return kind == "unix-socket" and target[0] == "path-literal" and target[1][0] == "param"
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_the_network_is_loopback_or_a_named_socket_only(name):
+    for ops, filters in _network(name):
+        assert set(ops) <= {"network-bind", "network-inbound", "network-outbound"}, ops
+        assert filters and all(_loopback(f) for f in filters), (ops, filters)
+        if "network-outbound" in ops:                       # out: only to a socket or port named by a parameter
+            assert ops == ["network-outbound"] and all(f[0] == "remote" for f in filters)
+        else:
+            assert all(f[0] == "local" for f in filters)
+    outbound = {name for name in FILES if any("network-outbound" in ops for ops, _ in _network(name))}
+    assert outbound <= {"front.sb", "forward.sb"}
+    assert not _network("decode.sb")                         # the decode child has no network of any kind
+    assert not [f for ops, fs in _network("memory.sb") for f in fs if f[1] == "ip"]   # memory: its sockets only
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
+    for _, ops, filters in rules(name):
+        if any(op.startswith("file-write") for op in ops):
+            for f in filters:
+                assert (f[0] in ("subpath", "literal") and f[1][0] == "param") or f == ["literal", ("str", "/dev/null")]
+    writes = {f[1][1][1] for _, ops, fs in rules(name) if "file-write*" in ops for f in fs if f[1][0] == "param"}
+    assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
+                      "service.sb": {"CACHE", "LOGS", "SOCKET"},
+                      "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}}[name]
+
+
+def test_the_memory_server_reads_only_its_own_and_the_forwarder_never_the_key():
+    reads = [fs for _, ops, fs in rules("memory.sb") if "file-read*" in ops]
+    assert len(reads) == 1 and reads[0]                       # one list, never a bare (allow file-read*)
+    named = {f[1][1][1] for f in reads[0] if isinstance(f[1], list)}
+    assert named == {"PROGRAM", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE", "CACHE"}
+    fixed = {f[1][1] for f in reads[0] if isinstance(f[1], tuple)}
+    assert not [p for p in fixed if p.startswith(("/Users", "/private/var/folders", "/tmp", "/private/tmp"))]
+    assert ["allow", "file-read*", ["require-not", ["literal", ["param", ("str", "KEY_FILE")]]]] in forms("forward.sb")
+
+
+def test_the_reader_refuses_a_broken_profile():
+    for text in ("(version 1", "(version 1))", '(allow file-read* (literal "/x))'):
+        with pytest.raises(ValueError):
+            parse(text)
+
+
+# ---- contain() ------------------------------------------------------------------------------------------------------
+
+def test_contain_gives_every_declared_parameter_resolved_and_derives_the_program(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    argv = contain.contain([sys.executable, "-I", "x.py"], "decode", {"RUNTIME": sys.base_prefix,
+                                                                      "WORK": link})
+    assert argv[:3] == ["/usr/bin/sandbox-exec", "-f", str(SANDBOX / "decode.sb")]
+    assert argv[3:9] == ["-D", f"PROGRAM={os.path.realpath(sys.executable)}",
+                         "-D", f"RUNTIME={os.path.realpath(sys.base_prefix)}", "-D", f"WORK={real}"]
+    assert argv[9:] == [sys.executable, "-I", "x.py"]
+    front = contain.contain(["/usr/bin/true"], "front", {"RUNTIME": "/usr", "PORT": 18431, "UPSTREAM_SOCKET":
+                                                         tmp_path / "a.sock", "UPSTREAM_PORT": "0"})
+    assert "PORT=18431" in front and "UPSTREAM_PORT=0" in front
+
+
+def test_contain_refuses_what_the_profile_does_not_declare_or_a_value_of_the_wrong_kind(tmp_path):
+    good = {"RUNTIME": "/usr", "WORK": str(tmp_path)}
+    for argv, name, values, message in (
+            (["/usr/bin/true"], "decode", {"RUNTIME": "/usr"}, "missing \\['WORK'\\]"),
+            (["/usr/bin/true"], "decode", good | {"PORT": 1}, "unexpected \\['PORT'\\]"),
+            (["/usr/bin/true"], "decode", good | {"PROGRAM": "/bin/sh"}, "unexpected \\['PROGRAM'\\]"),
+            (["/usr/bin/true"], "decode", good | {"WORK": "relative"}, "absolute path"),
+            (["true"], "decode", good, "absolute path"),
+            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "PORT": "x", "UPSTREAM_SOCKET": "/a",
+                                          "UPSTREAM_PORT": 1}, "port number"),
+            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "PORT": 70000, "UPSTREAM_SOCKET": "/a",
+                                          "UPSTREAM_PORT": 1}, "port number"),
+            (["/usr/bin/true"], "search", good, "no sandbox profile")):
+        with pytest.raises(ValueError, match=message):
+            contain.contain(argv, name, values)
+
+
+# ---- the watchdog ---------------------------------------------------------------------------------------------------
+
+def test_the_watchdog_kills_past_the_cap_or_the_time_and_lets_a_small_child_finish():
+    sleeper = [sys.executable, "-c", "import time; time.sleep(30)"]
+    proc = subprocess.Popen(sleeper)
+    readings = iter([10, 20, 101, 5])
+    result = contain.watch(proc, 100, poll=0.01, read=lambda pid: next(readings))
+    assert result == {"verdict": "resource_limit", "why": "memory", "peak": 101, "readings": 3,
+                      "returncode": result["returncode"]} and result["returncode"] != 0
+    proc = subprocess.Popen(sleeper)
+    result = contain.watch(proc, 1 << 40, seconds=0.3, poll=0.01)
+    assert result["verdict"] == "resource_limit" and result["why"] == "time" and result["peak"] > 0
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    result = contain.watch(proc, 1 << 40, seconds=30)
+    assert result["verdict"] == "finished" and result["why"] is None and result["returncode"] == 0
+
+
+def test_the_footprint_of_a_process_is_read_on_this_platform():
+    own = contain.footprint(os.getpid())
+    assert 1 << 20 < own < 1 << 40
+    with pytest.raises(OSError):
+        contain.footprint(2 ** 22 + 12345)       # no such process
+
+
+# ---- the probe ------------------------------------------------------------------------------------------------------
+
+def test_the_child_counts_only_the_sandboxs_refusal_as_blocked():
+    assert probe._outcome(PermissionError(errno.EPERM, "Operation not permitted")) == ("blocked", "EPERM")
+    assert probe._outcome(PermissionError(errno.EACCES, "Permission denied")) == ("blocked", "EACCES")
+    assert probe._outcome(ConnectionRefusedError(errno.ECONNREFUSED, "refused")) == ("failed", "ECONNREFUSED")
+    assert probe._outcome(OSError(errno.ENETUNREACH, "unreachable")) == ("failed", "ENETUNREACH")
+    assert probe._outcome(TimeoutError()) == ("failed", "TimeoutError")
+    assert probe._outcome(socket.gaierror(8, "nodename nor servname")) == ("blocked", "gaierror 8")
+
+
+def _run(home, temp, *extra):
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(16)
+    try:
+        return subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run", "--home", str(home),
+                               "--public", f"127.0.0.1:{listener.getsockname()[1]}", "--name", "localhost",
+                               "--cap-mib", "128", "--allocate-mib", "1024", *extra],
+                              capture_output=True, text=True, timeout=600, env=os.environ | {"TMPDIR": temp})
+    finally:
+        listener.close()
+
+
+def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_positive_one_works(tmp_path):
+    """The meta-control: the same children, unconfined. Each control that must be blocked reports the escape
+    (allowed), so none of them passes by being unable to fail; each that must be allowed works; the decode child's
+    memory is still bounded (the watchdog is not the sandbox); the result is "not passed" (exit 1)."""
+    home = tmp_path / "home"
+    home.mkdir()
+    temp = tempfile.mkdtemp(prefix="nsft")         # short: the children's socket paths are at most 103 bytes
+    try:
+        done = _run(home, temp, "--no-sandbox")
+        left = os.listdir(temp)
+    finally:
+        shutil.rmtree(temp)
+    assert done.returncode == 1, done.stderr
+    record = json.loads(done.stdout)
+    assert record["format"] == "nsf-sandbox-controls/1" and record["sandboxed"] is False
+    assert list(record["profiles"]) == ["decode", "front", "model", "memory", "forward"]
+    negatives = 0
+    for name, profile in record["profiles"].items():
+        assert profile["ran"] and profile["returncode"] == 0 and profile["stderr"] == "", name
+        for control in profile["controls"]:
+            if control["id"] == "n1-memory":
+                assert control["pass"] and control["peak_bytes"] <= control["cap_bytes"] + probe.OVERSHOOT
+            elif control["id"] == "lan":
+                assert control["outcome"] in ("refused", "not run"), control
+            elif control["expect"] == "blocked":
+                negatives += 1
+                assert control["outcome"] == "allowed" and not control["pass"], (name, control)
+            else:
+                assert control["outcome"] == "allowed" and control["pass"], (name, control)
+    assert negatives == 28
+    assert record["passed"] is False and record["summary"]["controls"] == 50
+    assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
+    assert left == []                                         # nor any folder of the probe's
+
+
+def test_the_design_controls_are_all_there(tmp_path):
+    """DESIGN §8: decode n1-n4 (n5 is MS-25's, with the hostile files); memory n1-n5 (n5: the forwarder and the
+    key); model, speech, front n1-n4 (n4: the LAN address)."""
+    class Args:
+        no_sandbox, home, public, name, cap_mib, allocate_mib = True, str(tmp_path), "1.1.1.1:443", "example.com", 1, 1
+    run = probe.Run(Args)
+    try:
+        ids = {name: [a["id"] for a in getattr(run, name)()[1]] for name in probe.ORDER}
+    finally:
+        run.close()
+    common = ["out-loopback", "out-public", "write-home", "exec-sh"]
+    assert all(set(common) <= set(found) for found in ids.values())
+    assert {"write-own"} <= set(ids["decode"])
+    assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "upstream-port"} <= set(ids["front"])
+    assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "bind-wildcard"} <= set(ids["model"])
+    assert {"resolve", "read-home", "bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
+    assert {"read-key", "to-server"} <= set(ids["forward"])
+
+
+def test_the_probe_refuses_what_it_cannot_run(tmp_path):
+    done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run", "--profiles", "search"],
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and "profiles among" in done.stderr
+    if sys.platform != "darwin":                  # no sandbox-exec here: only --no-sandbox runs
+        done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run"], capture_output=True,
+                              text=True, timeout=60)
+        assert done.returncode == 2 and "needs macOS" in done.stderr and done.stdout == ""
+
+
+def test_the_child_runs_on_the_standard_library_alone():
+    import ast
+    for name in ("sandbox_probe.py", "contain.py"):
+        tree = ast.parse((MACOS / name).read_text())
+        names = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
+                 for alias in node.names}
+        names |= {node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+        assert names <= set(sys.stdlib_module_names) | {"__future__", "contain"}, (name, names)
+
+
+# ---- the macOS job --------------------------------------------------------------------------------------------------
+
+def test_the_macos_workflow_runs_the_controls_with_sandbox_exec_and_keeps_the_record():
+    job = WORKFLOW.split("\n  sandboxes:\n", 1)[1].split("\n\n  ", 1)[0]
+    assert "runs-on: macos-26" in job and "persist-credentials: false" in job
+    assert "deploy/macos/sandbox_probe.py run --out sandbox-controls.json" in job
+    assert "--no-sandbox" not in job
+    assert "tests/test_front.py tests/test_macos_sandbox.py" in job
+    assert "sandbox-controls.json" in job.split("actions/upload-artifact@v4", 1)[1]
+    job_limit = int(re.search(r"^    timeout-minutes: (\d+)", job, re.M).group(1))
+    steps = [int(n) for n in re.findall(r"^ {8}timeout-minutes: (\d+)", job, re.M)]
+    assert steps and sum(steps) + 5 <= job_limit          # the upload still runs after steps that hit their limits
