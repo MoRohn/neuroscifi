@@ -1,0 +1,29 @@
+{
+  "action": "start",
+  "db": null,
+  "record": null,
+  "results": [
+    {
+      "contract": {
+        "V1": "pass",
+        "V2": "pass",
+        "X1": "pass",
+        "X2": "pass",
+        "X4": "pass",
+        "X5": "pass"
+      },
+      "detail": "speech recognition is ready, on the processor; speech synthesis is a separate step; its contract rows pass (V1, V2, X1, X2, X4, X5)",
+      "fetched_bytes": 0,
+      "fix": null,
+      "service": "voice",
+      "state": "ready",
+      "status": "done"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

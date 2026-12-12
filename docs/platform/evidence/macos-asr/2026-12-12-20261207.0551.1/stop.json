@@ -1,0 +1,20 @@
+{
+  "action": "stop",
+  "db": null,
+  "record": null,
+  "results": [
+    {
+      "detail": "speech recognition is stopped",
+      "fix": null,
+      "service": "voice",
+      "state": "stopped",
+      "status": "done"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

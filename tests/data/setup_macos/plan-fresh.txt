@@ -16,7 +16,16 @@ This is what setup will do:
       Limitation: on a Mac with less memory it steps down, each step shown as its status: a memory cap on Apple's GPU, then smaller passes, then the embedding model alone, then ranking memory by its words.
       Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
   Voice: you can talk to your Neuro agent and hear the answers.
-      Now: cannot run here (voice is not built for a Mac yet: packages MS-21 and MS-22 build it). Setup: leaves it out for now; NeuroSciFi works without it.
+      Now: not installed (missing the weights and the speech recognition program (built here from source)). Setup: leaves it out for now; NeuroSciFi works without it.
+      Runs on: whisper.cpp's whisper-server (speech recognition only), built on this Mac from pinned source and run on the processor, on a Unix socket under its own sandbox profile (no network at all), behind NeuroSciFi's front on this Mac's loopback address (licence: MIT (whisper.cpp), BSD-3-Clause (CMake), MIT (the Whisper weights)).
+      Needs first: Apple's command line tools (a compiler), its current version (not pinned). Licence: Apple's licence, shown by macOS in its own window.
+      Needs first: whisper.cpp v1.9.6, built here from its source archive pinned by sha256, with CMake (its own wheel, pinned by sha256) in a Python environment of their own on CPython 3.12.16: about 93 MB to download, about 10 minutes to build. Licence: MIT (whisper.cpp), BSD-3-Clause (CMake).
+      Needs first: the Whisper large-v3-turbo weights in whisper.cpp's format (ggml-large-v3-turbo.bin, 16-bit), about 1.6 GB, checked against its sha256. Licence: MIT.
+      Limitation: speech recognition uses whisper.cpp with the same Whisper weights converted to its format.
+      Limitation: it runs on the processor, not on Apple's GPU: its speed is not measured, and whether a GPU build runs under its sandbox profile is not known yet.
+      Limitation: its answers are not measured against the DGX Spark's.
+      Limitation: speech synthesis is a separate step: this one is speech recognition only.
+      Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
   The vision model: a step on a screen with nothing to read but its picture can find a control by its look.
       Now: cannot run here (the vision model has no provider for a Mac yet). Setup: leaves it out for now; NeuroSciFi works without it.
   Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.

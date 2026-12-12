@@ -65,9 +65,11 @@ def models_root() -> Path:
     return Path.home() / ".local" / "share" / "neuroscifi" / "models"
 
 
-def folders(service) -> list[str]:
-    """The model folders a stack service reads (none for `search`)."""
-    return [folder for folder, entry in catalog().items() if entry["service"] == service]
+def folders(service, only=None) -> list[str]:
+    """The model folders a stack service reads (none for `search`). An entry marked "only" (a platform: "macos") is
+    read by that platform's own provider alone: `only` names it, and without it the entry is left out."""
+    return [folder for folder, entry in catalog().items()
+            if entry["service"] == service and entry.get("only") == only]
 
 
 def total_bytes(folder) -> int:

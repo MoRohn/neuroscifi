@@ -1,0 +1,22 @@
+{
+ "about": "whisper.cpp's source, built on the Mac by `nsf services fetch voice` (package MS-21). A source archive, because whisper.cpp publishes no macOS program: its releases hold an Apple framework (a library, no server), Linux and Windows programs. The archive is GitHub's own tarball of the release tag; its sha256 was taken 2026-12-12 and is checked before anything is unpacked. GitHub makes this archive on request, so its bytes are stable only as long as GitHub's archiver is: if the sha256 ever differs the build stops and says so (the pin is then re-made by a reviewed edit of this file).",
+ "version": "v1.9.6",
+ "url": "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.tar.gz",
+ "sha256": "7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445",
+ "size": 10064959,
+ "top": "whisper.cpp-1.9.6",
+ "licence": "MIT",
+ "program": "whisper-server",
+ "cmake_args": [
+  "-DCMAKE_BUILD_TYPE=Release",
+  "-DBUILD_SHARED_LIBS=OFF",
+  "-DGGML_METAL=OFF",
+  "-DWHISPER_BUILD_TESTS=OFF",
+  "-DWHISPER_BUILD_EXAMPLES=ON",
+  "-DWHISPER_SDL2=OFF",
+  "-DWHISPER_CURL=OFF",
+  "-DGGML_CPU_KLEIDIAI=OFF",
+  "-DGGML_OPENMP_FETCH=OFF",
+  "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+ ]
+}

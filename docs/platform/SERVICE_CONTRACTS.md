@@ -230,3 +230,5 @@ When the probe runs on the reference machine (MS-00a), recordings replace the do
 
 The same probe checks the generic front of the Mac services (`deploy/macos/front.py`), which supplies X1, X2, X4
 and the model list for a native server that lacks them: see [MACOS_FRONT_AND_SANDBOXES.md](MACOS_FRONT_AND_SANDBOXES.md).
+
+On a Mac, speech recognition (MS-21) is checked against the rows of its own endpoint alone (V1, V2, X1, X2, X4, X5; `nsf services probe voice` asks for speech synthesis too, and says it is not running). Its X5 compares the digest with the catalog entry `whisper-large-v3-turbo-ggml` (whisper.cpp's file), which names the model it serves as `whisper-large-v3-turbo` (the entry's `served`), so V2 and X5 read the same name as on the Spark. It means checked at start, as for memory by meaning ([how it runs](MACOS_ASR.md)).

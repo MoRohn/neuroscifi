@@ -1,0 +1,114 @@
+name: macos asr (informational)
+# Speech recognition on a Mac (package MS-21), end to end on GitHub's macOS runner: `nsf services fetch voice` (the
+# Whisper large-v3-turbo file of whisper.cpp's format from the catalog, sha256-checked; whisper.cpp v1.9.6 built from its
+# source archive pinned by sha256, with CMake from its pinned wheel, into its own Python environment), `nsf services
+# start voice` (the launcher's settings, the two launchd agents, whisper-server under runtime.sb on a Unix socket, the
+# front under front.sb on 127.0.0.1:18431), the speech recognition rows of the service contract (V1, V2, X1, X2, X4,
+# X5), and the word error rate of one recording on the processor (scripts/macos_asr_wer.py). It never touches ci.yml's
+# result: ci.yml is the gate.
+#
+# The runner has 3 processors, 7 GB of memory and no GPU for Metal: whisper-server runs on the processor here, as it
+# does everywhere in this package. launchd loads the agents in the runner's login session, so nothing is started by
+# hand: what runs is what `nsf services start voice` starts.
+#
+# Runs: a push to the branch mac-asr, and by hand (workflow_dispatch). No secrets; a read-only token that no checkout
+# keeps (persist-credentials: false); no expression spliced into a shell command.
+on:
+  push:
+    branches: [mac-asr]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-asr-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOMEBREW_NO_ANALYTICS: "1"
+jobs:
+  asr:
+    name: speech recognition (macOS)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: record the machine (the image changes weekly)
+        run: |
+          j() { printf '%s' "$1" | tr -d '"\\\n\r\t'; }
+          printf '{"ImageOS": "%s", "ImageVersion": "%s", "ProductVersion": "%s", "uname_m": "%s", "hw_memsize": "%s", "cpu_brand_string": "%s", "date": "%s"}\n' \
+            "$(j "${ImageOS:-}")" "$(j "${ImageVersion:-}")" "$(j "$(sw_vers -productVersion)")" "$(j "$(uname -m)")" \
+            "$(j "$(sysctl -n hw.memsize)")" "$(j "$(sysctl -n machdep.cpu.brand_string)")" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/machine.json"
+          cat "$RUNNER_TEMP/machine.json"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: mkdir -p asr-evidence && cp "$RUNNER_TEMP/machine.json" asr-evidence/machine.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.13.14"   # the uv scripts/install/install.sh pins (UV_PIN)
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - run: uv pip install -p .venv/bin/python -e .
+      - name: Apple's command line tools (the runner has them; setup checks for them and says so where they are missing)
+        run: xcode-select -p | tee asr-evidence/clt.txt
+      - name: nsf services fetch voice (the weights file, then whisper.cpp built from pinned source)
+        timeout-minutes: 45
+        run: |
+          .venv/bin/nsf services fetch voice --yes --json | tee asr-evidence/fetch.json
+          du -sk "$HOME/.local/share/neuroscifi/venvs/asr" "$HOME/.local/share/neuroscifi/venvs/asr/server" | tee asr-evidence/size.txt
+          shasum -a 256 "$HOME/.local/share/neuroscifi/venvs/asr/server/whisper-server" | tee asr-evidence/program-sha256.txt
+          cat "$HOME/.local/share/neuroscifi/venvs/asr/.neuroscifi-asr" | tee asr-evidence/marker.txt
+      - name: nsf services start voice (launchd, the sandbox profiles, the contract rows)
+        timeout-minutes: 20
+        run: |
+          set +e
+          .venv/bin/nsf services start voice --timeout 600 --json > asr-evidence/start.json
+          code=$?
+          cat asr-evidence/start.json
+          echo "nsf services start voice: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: the speech recognition rows of the contract (V1 V2 X1 X2 X4 X5)
+        if: always()
+        timeout-minutes: 10
+        run: |
+          set +e
+          .venv/bin/python -c 'import json; from neuroscifi.stack import native_voice; r = native_voice.contract_rows(); print(json.dumps(r, indent=1)); raise SystemExit(r["code"])' | tee asr-evidence/contract-asr.json
+          code=${PIPESTATUS[0]}
+          .venv/bin/nsf services probe voice --json --out asr-evidence/contract-voice.json > /dev/null
+          echo "speech recognition rows: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          cat asr-evidence/contract-asr.json >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: the word error rate of one recording, on the processor
+        if: always()
+        timeout-minutes: 15
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jfk.wav" https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav
+          .venv/bin/python scripts/macos_asr_wer.py --wav "$RUNNER_TEMP/jfk.wav" | tee asr-evidence/wer.json
+          { echo "word error rate (one recording, processor):"; cat asr-evidence/wer.json; } >> "$GITHUB_STEP_SUMMARY"
+      - name: status, then stop
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          .venv/bin/nsf services status voice --json > asr-evidence/status.json; cat asr-evidence/status.json
+          .venv/bin/nsf services stop voice --json > asr-evidence/stop.json; cat asr-evidence/stop.json
+      - name: the logs, the settings and what the sandbox refused
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          cp "$HOME"/Library/Logs/neuroscifi/asr*.log asr-evidence/ 2>/dev/null || true
+          cp "$HOME/.config/neuroscifi/voice/asr-mac.json" asr-evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/LaunchAgents/neuroscifi.asr*.plist asr-evidence/ 2>/dev/null || true
+          log show --last 90m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
+            > asr-evidence/sandbox-refusals.txt
+          wc -l asr-evidence/sandbox-refusals.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: macos-asr
+          path: asr-evidence/

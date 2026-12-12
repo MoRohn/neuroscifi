@@ -27,8 +27,8 @@ REPOS = {"qwen3-30b-a3b-instruct-2507-fp8": ("Qwen/Qwen3-30B-A3B-Instruct-2507-F
 def test_the_catalog_pins_every_file_of_the_six_models():
     """The five stack models and the optional vision model (NERVOUS N4v; files and sha256 checked against the
     reference host's folder of that revision)."""
-    data = weights.catalog()
-    assert set(data) == set(TOTALS)
+    data = {folder: entry for folder, entry in weights.catalog().items() if not entry.get("only")}
+    assert set(data) == set(TOTALS)             # an entry marked "only" is one platform's provider's (MS-21)
     for folder, entry in data.items():
         assert (entry["repo"], entry["revision"]) == REPOS[folder]
         assert re.fullmatch(r"[0-9a-f]{40}", entry["revision"])

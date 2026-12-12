@@ -451,9 +451,10 @@ def test_a_mac_studio_gets_the_core_install_as_a_beta_without_docker_or_the_gpu_
     assert code == 0 and set(report) == SCHEMA
     assert report["os"] == "macos" and report["arch"] == "aarch64" and report["memory_gib"] == 64
     assert report["machine"] == "mac" and report["machine_label"] == "Mac Studio" and report["recommend"] == "core"
-    assert report["reasons"] == ["the local model, the search engine, voice and the vision model run in Docker with an "
-                                 "NVIDIA GPU, which a Mac does not have; memory by meaning runs on a Mac (beta), added "
-                                 "after the install with: nsf setup --with memory"]
+    assert report["reasons"] == [
+        "the local model, the search engine, speech synthesis and the vision model run in Docker with an NVIDIA GPU, "
+        "which a Mac does not have; memory by meaning and speech recognition run on a Mac (beta), added after the "
+        "install with: nsf setup --with memory, nsf setup --with voice"]
     assert report["gpu"]["nvidia"] is False and report["docker"] == "missing"      # not looked for on a Mac
     assert not any(c.startswith("docker") for c in machine.calls())
     code, text = machine.run("--check")
@@ -1745,9 +1746,10 @@ def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(
     code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
     assert code == 0, text
     left = home_files(machine)
-    assert [c for c in machine.calls() if c.startswith("launchctl")] == [
-        f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory",
-        f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory-ports"]
+    labels = sorted(Path(i["path"]).stem for i in installs if i["role"] == "agent")
+    assert {"neuroscifi.memory", "neuroscifi.asr", "neuroscifi.asr-front"} <= set(labels)
+    assert sorted(c for c in machine.calls() if c.startswith("launchctl")) == sorted(
+        f"launchctl bootout gui/{os.getuid()}/{label}" for label in labels)
     for item in installs:
         rel = item["path"][2:]
         if item["role"] in ("config", "key"):

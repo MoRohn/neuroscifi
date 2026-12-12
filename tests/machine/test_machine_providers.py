@@ -75,7 +75,8 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     every = providers.from_data(mac_data())
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
-    assert sorted(built) == [("memory", "memory-server-mps"), ("search", "containers")]   # the pinned image in a Docker
+    assert sorted(built) == [("memory", "memory-server-mps"), ("search", "containers"),
+                             ("voice", "whisper-cpp-asr")]               # the pinned image in a Docker
     for service, found in every.items():                         # already running; memory by meaning (MS-20)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
@@ -93,6 +94,9 @@ def test_a_mac_never_says_available_for_what_is_not_built():
             continue
         if name == "memory":                                   # built by MS-20: available, and says what serves it
             assert out.ok and "NeuroSciFi's own memory server" in out.detail
+            continue
+        if name == "voice":                                    # speech recognition built by MS-21: and only that
+            assert out.ok and "speech recognition only" in out.detail
             continue
         assert not out.ok and out.status in (providers.NOT_BUILT, providers.NONE)
         assert "available" not in out.detail and ("not built for a Mac yet" in out.detail or name == "vision")
@@ -166,6 +170,8 @@ def test_the_mac_list_is_read_at_every_call(tmp_path):
     data = mac_data()
     path.write_text(json.dumps(data))
     adapter = FromData(path)
+    data["services"]["voice"][0].update(built=False)
+    path.write_text(json.dumps(data))
     assert adapter.availability("voice", label="voice").status == providers.NOT_BUILT
     data["services"]["voice"][0].update(built=True)
     path.write_text(json.dumps(data))
@@ -199,7 +205,7 @@ def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path
     host = make_host(tmp_path, fake, memory=lambda: pytest.fail("a Mac's memory is the adapter's (sysctl)"))
     with machine.use(mac(lambda: 64 * GIB_)):
         check = services.preflight("model", host)
-        now = services.status("voice", host)
+        now = services.status("model", host)
         later = services.on_demand_preflight("vision", host)
     assert check["code"] == "not_built" and "package MS-24a builds it" in check["detail"] and "D6" in check["detail"]
     assert check["fix"] == "nsf setup --without model" and check["checks"][0]["check"] == "provider"
@@ -290,13 +296,14 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
     with machine.use(LINUX):
         assert setup_cli._chosen_providers(list(services.STACK)) == {}
     with machine.use(DARWIN):
-        assert setup_cli._chosen_providers(list(services.STACK)) == {"memory": "memory-server-mps"}   # MS-20
+        assert setup_cli._chosen_providers(list(services.STACK)) == {"memory": "memory-server-mps",
+                                                                             "voice": "whisper-cpp-asr"}   # MS-20, MS-21
     data = mac_data()
-    data["services"]["voice"][0]["built"] = True
+    data["services"]["model"][0].update(built=True, min_memory_gb=None, memory_decision=None)
     path = tmp_path / "providers.json"
     path.write_text(json.dumps(data))
     built = machine.Machine(kernel="darwin", adapters="darwin", facts=DARWIN.facts, isolation=DARWIN.isolation,
                             supervision=DARWIN.supervision, providers=FromData(path), seams=DARWIN.seams)
     with machine.use(built):
-        assert setup_cli._chosen_providers(["search", "voice"]) == {"voice": "whisper-cpp-kokoro-mps"}
+        assert setup_cli._chosen_providers(["search", "model"]) == {"model": "vllm-metal"}
 

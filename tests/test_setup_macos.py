@@ -48,14 +48,15 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
         pytest.fail("recorded tests/data/setup_macos/plan-fresh.txt: review the diff, then run again without "
                     "NSF_FREEZE_RECORD")
     assert text == (GOLDEN / "plan-fresh.txt").read_text(encoding="utf-8")
-    for label, package in (("the local model", "package MS-24a builds"),
-                           ("voice", "packages MS-21 and MS-22 build")):
-        assert f"{label} is not built for a Mac yet: {package} it" in text
+    assert "the local model is not built for a Mac yet: package MS-24a builds it" in text
     assert "the search engine is blocked on a Mac until" in text and "(decision D1)" in text
+    voice = text[text.index("  Voice: "):text.index("  The vision model: ")]             # built by MS-21
+    assert "Runs on: whisper.cpp's whisper-server (speech recognition only)" in voice
+    assert "Limitation: it runs on the processor, not on Apple's GPU" in voice and "Homebrew" not in voice
     memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
     assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
     assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory
-    rest = text.replace(memory, "")
+    rest = text.replace(memory, "").replace(voice, "")
     for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing else is available here
         assert word not in rest
     assert "your Spark" not in text and "equal" not in text
@@ -64,14 +65,16 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
 def test_a_provider_that_serves_here_shows_its_terms_and_that_setup_never_switches(
         capsys, monkeypatch, home, computer, tmp_path):
     data = json.loads(DATA.read_text(encoding="utf-8"))
-    data["services"]["voice"][0]["built"] = True                     # as once MS-21 and MS-22 have landed
+    data["services"]["voice"][0]["built"] = True
+    data["services"]["voice"][0]["prerequisites"].append(           # a step that needs an administrator, as a later one may
+        {"what": "a tool from a package manager", "licence": "GPL-3.0", "pinned": False, "admin": True})
     data["services"]["voice"].append(dict(data["services"]["voice"][0], id="runner-up"))
     path = tmp_path / "providers.json"
     path.write_text(json.dumps(data))
     text = mac_plan(capsys, monkeypatch, home, computer, {}, path=path, weights_of=(), images=set())
     voice = text[text.index("  Voice: "):text.index("  The vision model: ")]
-    assert "      Runs on: whisper.cpp" in voice and "(licence: MIT (whisper.cpp), Apache-2.0 (Kokoro))" in voice
-    assert "      Needs first: espeak-ng" in voice and "its current version (not pinned)" in voice
+    assert "      Runs on: whisper.cpp" in voice and "(licence: MIT (whisper.cpp), BSD-3-Clause (CMake), MIT" in voice
+    assert "      Needs first: a tool from a package manager" in voice and "its current version (not pinned)" in voice
     assert "which asks for an administrator's password" in voice
     assert "      Limitation: speech recognition uses whisper.cpp" in voice
     assert "it never moves to another way of running it on its own" in voice                   # D23
@@ -108,7 +111,7 @@ def test_a_core_install_on_a_mac_says_why_each_service_is_not_there(capsys, monk
     report = json.loads(capsys.readouterr().out)
     said = {s["step"]: s["detail"] for s in report["steps"]}
     assert "the search engine is blocked on a Mac until" in said["search"] and "(decision D1)" in said["search"]
-    assert "voice is not built for a Mac yet: packages MS-21 and MS-22 build it" in said["voice"]
+    assert said["voice"] == "--core: not part of the core install (nsf setup --full adds it, or nsf setup --with voice)"
     assert "the vision model has no provider for a Mac yet" in said["vision"]
     assert said["memory"] == ("memory is ranked by its words: the memory models are not installed here (optional: "
                               "nsf setup --with memory)")                  # built (MS-20), and left to the owner

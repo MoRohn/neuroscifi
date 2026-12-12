@@ -63,6 +63,7 @@ def check_x4(ctx) -> Result:
 def check_x5(ctx) -> Result:
     from ..weights import catalog
     entry = ctx.expected.get(ctx.endpoint) or ""
+    served = (catalog().get(entry) or {}).get("served", entry)      # a catalog entry may serve under another name
     if ctx.endpoint != "tts":                  # speech synthesis names no model
         reply = ctx.get("/v1/models")
         try:
@@ -70,9 +71,9 @@ def check_x5(ctx) -> Result:
         except (ValueError, AttributeError):
             listed = None
         ids = [m.get("id") for m in listed if isinstance(m, dict)] if isinstance(listed, list) else []
-        if reply.status != 200 or ids != [entry]:
+        if reply.status != 200 or ids != [served]:
             found = ", ".join(client.bounded_id(i) for i in ids[:4]) or "nothing"
-            return Result("fail", f"the service serves {found}, not {client.bounded_id(entry)}")
+            return Result("fail", f"the service serves {found}, not {client.bounded_id(served)}")
     found = ctx.health.headers.get("x-nsf-loaded-sha256")
     if not found:
         return Result("cannot_check", NO_HASH)

@@ -1,0 +1,3 @@
+2026-12-12T19:07:56 launch.py: front: starting
+2026-12-12T19:07:57 front for asr (whisper-large-v3-turbo) on 127.0.0.1:18431
+2026-12-12T19:08:58 launch.py: front: stopping (signal 15)
