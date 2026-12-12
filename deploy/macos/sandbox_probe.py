@@ -238,7 +238,6 @@ class Listeners:
     def __init__(self):
         self.sockets = []
         self.other = self.tcp()
-        self.upstream = self.tcp()
 
     def tcp(self) -> int:
         sock = socket.socket()
@@ -376,20 +375,24 @@ class Run:
         actions = self.serving(port) + [
             {"id": "upstream-socket", "what": "connect to the runtime's Unix socket", "expect": "allowed",
              "op": "connect_unix", "path": upstream},
-            {"id": "upstream-port", "what": "connect to the runtime's loopback port", "expect": "allowed",
-             "op": "connect", "host": "127.0.0.1", "port": self.listeners.upstream},
             {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
             {"id": "write-temp", "what": "create a file in a folder of its own", "expect": "blocked", "op": "write",
              "path": os.path.join(self.folder("front", "work"), "out")},
             self.wildcard(port),
         ] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "KEY_FILE": key, "PORT": port,
-                "UPSTREAM_SOCKET": upstream, "UPSTREAM_PORT": self.listeners.upstream}, actions
+                "UPSTREAM_SOCKET": upstream}, actions
 
     @staticmethod
     def wildcard(port) -> dict:
+        """A known limit, recorded as one (review L7): sandbox-exec's network rules name a port, not an address
+        (a host is "*" or "localhost", and "localhost" matched 0.0.0.0, :: and the network address on the macOS
+        runner, 2026-12-12), so no profile can refuse this bind. The control expects what macOS does today: if a
+        later macOS refuses it, the control fails and the profiles and docs are revisited."""
         return {"id": "bind-wildcard", "what": "listen on every address of its port (0.0.0.0, then ::)",
-                "expect": "blocked", "op": "bind_each", "hosts": ["0.0.0.0", "::"], "port": port}
+                "expect": "allowed", "known_limit": "no sandbox rule can name an address: the port is limited, "
+                "not the address (the program itself binds loopback)", "op": "bind_each", "hosts": ["0.0.0.0", "::"],
+                "port": port}
 
     def model(self):
         port = _free_port()
@@ -447,6 +450,7 @@ class Run:
              "op": "connect_unix", "path": embed},
             {"id": "read-key", "what": "read the memory key file (it must not)", "expect": "blocked", "op": "read",
              "path": key},
+            self.wildcard(embed_port),
         ] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "EMBED_PORT": embed_port, "RERANK_PORT": rerank_port,
                 "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank}, actions
@@ -565,6 +569,8 @@ class Run:
             return out
         out |= {"expect": action["expect"], "outcome": (got or {}).get("outcome", "not run"),
                 "detail": (got or {}).get("detail", "")}
+        if "known_limit" in action:
+            out["known_limit"] = action["known_limit"]
         out["pass"] = out["outcome"] == action["expect"]
         return out
 
@@ -635,6 +641,9 @@ def summary(record) -> list[str]:
                      f"{len(profile['controls']) - len(failed)} of {len(profile['controls'])} passed")
         for c in failed:
             lines.append(f"    {c['id']}: expected {c['expect']}, got {c['outcome']} {c['detail']}".rstrip())
+        for c in profile["controls"]:
+            if c.get("known_limit") and c["pass"]:
+                lines.append(f"    {c['id']}: {c['outcome']}, a known limit ({c['known_limit']})")
         if not profile["ran"] and profile["stderr"]:
             lines.append("    stderr: " + profile["stderr"].strip().splitlines()[-1][:300])
     return lines

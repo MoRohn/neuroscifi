@@ -218,6 +218,9 @@ def test_the_network_is_loopback_or_a_named_socket_only(name):
     assert outbound <= {"front.sb", "forward.sb"}
     assert not _network("decode.sb")                         # the decode child has no network of any kind
     assert not [f for ops, fs in _network("memory.sb") for f in fs if f[1] == "ip"]   # memory: its sockets only
+    # out by IP nowhere: a port rule would reach that port on every host (front.sb, the runner's finding)
+    assert not [f for name in FILES for ops, fs in _network(name) if "network-outbound" in ops for f in fs
+                if f[1] == "ip"]
 
 
 @pytest.mark.parametrize("name", FILES)
@@ -288,9 +291,8 @@ def test_contain_gives_every_declared_parameter_resolved_and_derives_the_program
                           "-D", f"INPUT={real / 'in'}", "-D", f"WORK={real}"]
     assert argv[15:] == [sys.executable, "-I", "x.py"]
     front = contain.contain(["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/usr", "KEY_FILE": "/k",
-                                                         "PORT": 18431, "UPSTREAM_SOCKET": tmp_path / "a.sock",
-                                                         "UPSTREAM_PORT": "0"})
-    assert "PORT=18431" in front and "UPSTREAM_PORT=0" in front
+                                                         "PORT": 18431, "UPSTREAM_SOCKET": tmp_path / "a.sock"})
+    assert "PORT=18431" in front
 
 
 def test_contain_refuses_what_the_profile_does_not_declare_or_a_value_of_the_wrong_kind(tmp_path):
@@ -303,9 +305,9 @@ def test_contain_refuses_what_the_profile_does_not_declare_or_a_value_of_the_wro
             (["true"], "decode", good, "absolute path"),
             (["/usr/bin/true"], "decode", good | {"LAUNCH": "/bin/sh"}, "unexpected \\['LAUNCH'\\]"),
             (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/c", "KEY_FILE": "/k", "PORT": "x",
-                                          "UPSTREAM_SOCKET": "/a", "UPSTREAM_PORT": 1}, "port number"),
+                                          "UPSTREAM_SOCKET": "/a"}, "port number"),
             (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/c", "KEY_FILE": "/k", "PORT": 70000,
-                                          "UPSTREAM_SOCKET": "/a", "UPSTREAM_PORT": 1}, "port number"),
+                                          "UPSTREAM_SOCKET": "/a"}, "port number"),
             (["/usr/bin/true"], "search", good, "no sandbox profile")):
         with pytest.raises(ValueError, match=message):
             contain.contain(argv, name, values)
@@ -479,8 +481,8 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and not control["pass"], (name, control)
             else:
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
-    assert negatives == 5 * (10 + mach + execv) + 6          # 10 common to every profile, 6 of single profiles
-    assert record["passed"] is False and record["summary"]["controls"] == negatives + 24
+    assert negatives == 5 * (10 + mach + execv) + 4          # 10 common to every profile, 4 of single profiles
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 26
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 
@@ -492,18 +494,23 @@ def test_the_design_controls_are_all_there(tmp_path):
         no_sandbox, home, public, name, cap_mib, allocate_mib = True, str(tmp_path), "1.1.1.1:443", "example.com", 1, 1
     run = probe.Run(Args)
     try:
-        ids = {name: [a["id"] for a in getattr(run, name)()[1]] for name in probe.ORDER}
+        actions = {name: getattr(run, name)()[1] for name in probe.ORDER}
     finally:
         run.close()
+    ids = {name: [a["id"] for a in found] for name, found in actions.items()}
+    wildcard = [a for found in actions.values() for a in found if a["id"] == "bind-wildcard"]
+    assert len(wildcard) == 3                                 # front, model, forward: each of them listens on a port
     common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home", "read-other-key",
               "procargs", "fork", "exec-sh"]
     assert all(found[-len(common) - 1:-1] == common and found[-1] == "execv-runtime" for found in ids.values())
     assert {"write-own", "read-input", "read-code"} <= set(ids["decode"])
-    assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "upstream-port"} <= set(ids["front"])
+    assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "read-key"} <= set(ids["front"])
     assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard"} <= \
         set(ids["model"])
     assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
-    assert {"read-key", "to-server"} <= set(ids["forward"])
+    assert {"read-key", "to-server", "bind-wildcard"} <= set(ids["forward"])
+    assert all(a["expect"] == "allowed" and a["known_limit"] and a["hosts"] == ["0.0.0.0", "::"]
+               for a in wildcard)
 
 
 def test_the_probe_refuses_what_it_cannot_run(tmp_path):

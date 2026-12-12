@@ -160,12 +160,6 @@ jobs:
           cat sandbox-summary.txt
           cat sandbox-summary.txt >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ]
-      - name: TEMPORARY bind experiment (which rule refuses 0.0.0.0 and ::)
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          .venv/bin/python deploy/macos/bind_experiment.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: the tests of the front and the sandbox profiles on macOS (informational)
         if: always()
         continue-on-error: true
@@ -190,7 +184,6 @@ jobs:
             sandbox-controls.json
             sandbox-summary.txt
             machine.json
-            bind-experiment.json
             sandbox-refusals.txt
 
   plan:

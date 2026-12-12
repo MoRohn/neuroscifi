@@ -60,5 +60,6 @@
 (allow file-write* (subpath (param "CACHE")) (subpath (param "LOGS")) (literal (param "SOCKET"))
                    (literal "/dev/null"))
 
+;; its port: "localhost" limits the PORT only, not the address (see front.sb); behind the front it uses SOCKET
 (allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
 (allow network-bind network-inbound (local unix-socket (path-literal (param "SOCKET"))))

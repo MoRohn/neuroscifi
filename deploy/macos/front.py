@@ -29,7 +29,9 @@ cached_tokens, the runtime's template rendering, the vLLM histograms `nsf resour
 those rows stay the runtime's, or are named limitations.
 
 A runtime on a loopback port can be reached by any program of any account on this computer without the key: only
-a Unix socket in a folder no other account can enter keeps the key the one way in. The front logs no request and no
+a Unix socket in a folder no other account can enter keeps the key the one way in. Under its sandbox profile
+(deploy/macos/sandbox/front.sb) the front reaches the runtime by its Unix socket only: macOS's sandbox rules cannot
+name a loopback address, so a rule for a port would open that port on every host. The front logs no request and no
 reply. The standard library only, so it runs as `python3 -I -S front.py ...` and under the strictest service
 sandbox profile (deploy/macos/sandbox/front.sb).
 

@@ -53,6 +53,7 @@
 
 (allow file-write* (literal "/dev/null"))
 
+;; its two ports: "localhost" limits the PORT only, not the address (see front.sb); forward.py binds loopback
 (allow network-bind network-inbound
        (local ip (string-append "localhost:" (param "EMBED_PORT")))
        (local ip (string-append "localhost:" (param "RERANK_PORT"))))

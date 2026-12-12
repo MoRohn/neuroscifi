@@ -1,17 +1,19 @@
 ;; NeuroSciFi on macOS: the generic front (deploy/macos/front.py; Mac Studio design §6.3 and §8 row 3; MS-26p).
 ;; The strictest service profile: it reads only its program, its runtime, its code and its key file, writes nothing,
-;; listens on one loopback port, and reaches only the runtime it fronts (a Unix socket, or a loopback port). No
-;; other network, no new process.
-;; params: PROGRAM LAUNCH RUNTIME CODE KEY_FILE PORT UPSTREAM_SOCKET UPSTREAM_PORT
+;; listens on its port, and reaches only the runtime it fronts, by that runtime's Unix socket. No other network, no
+;; new process. Under this profile the runtime is on a Unix socket, never on a port: the sandbox cannot tell a
+;; loopback address from any other (a rule's host is "*" or "localhost", and "localhost:PORT" let a child connect to
+;; this machine's network address on PORT and bind 0.0.0.0, :: and that address: the macOS runner, 2026-12-12), so
+;; an outbound port rule would reach that port on every host.
+;; params: PROGRAM LAUNCH RUNTIME CODE KEY_FILE PORT UPSTREAM_SOCKET
 ;;   PROGRAM          the program's own file (resolved)
 ;;   LAUNCH           the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME          the folder of the interpreter's installation (resolved)
 ;;   CODE             the folder of its code (resolved)
 ;;   KEY_FILE         its key file (resolved)
-;;   PORT             the loopback port it listens on
-;;   UPSTREAM_SOCKET  the runtime's Unix socket (resolved; a path never created when the runtime is on a port).
-;;                    The folders above it may be stat-ed: the front checks who owns them before it starts
-;;   UPSTREAM_PORT    the runtime's loopback port (0 when the runtime is on a Unix socket: no connection is made to 0)
+;;   PORT             the port it listens on (front.py binds it on a loopback address; see the note below)
+;;   UPSTREAM_SOCKET  the runtime's Unix socket (resolved). The folders above it may be stat-ed: the front checks
+;;                    who owns them before it starts
 (version 1)
 (deny default)
 (import "system.sb")
@@ -55,6 +57,7 @@
 
 (allow file-write* (literal "/dev/null"))
 
+;; its port. "localhost" here limits the PORT only: a bind of 0.0.0.0 or :: on it is not refused (the probe's
+;; bind-wildcard control records it); front.py itself binds 127.0.0.1 or ::1 only.
 (allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
 (allow network-outbound (remote unix-socket (path-literal (param "UPSTREAM_SOCKET"))))
-(allow network-outbound (remote ip (string-append "localhost:" (param "UPSTREAM_PORT"))))
