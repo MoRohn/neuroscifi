@@ -85,14 +85,15 @@ that place.
 **How it gets onto the page.** [`pages.yml`](../../.github/workflows/pages.yml) has four jobs (below, "How it
 deploys"); the release and the count are made in the first two, with the workflow's `GITHUB_TOKEN`:
 
-1. **release** (only on `main`; the only job with `contents: write`, the token given to its one step, the checkout
-   keeping no credentials): `releases.py files` writes the release's four files, the same bytes the build serves, and
+1. **release** (only on `main`; the only job with `contents: write`, the token given to its one step and not to
+   `setup-python`, the checkout keeping no credentials): `releases.py files` writes the release's four files, the same bytes the build serves, and
    prints the tag. If no release has that tag (`gh api …/releases/tags/<tag>` answers 404), it first warns about any
    draft release of that name (see "A creation that stops halfway"), then `gh release create` makes it (a draft until
    the four files are uploaded, then published). Then, or if it existed, `releases.py verify` checks through the API
    that its assets are exactly those four files, uploaded, with the same sizes and, where GitHub gives one, the same
    sha256 `digest`. Nothing is downloaded. The checked tag is the job's output.
-2. **build** (`contents: read`): `gh api --paginate "repos/OWNER/NAME/releases?per_page=100"` lists every release and
+2. **build** (`contents: read`, `pages: read` for `actions/configure-pages`, which without `enablement`
+   only reads the Pages site): `gh api --paginate "repos/OWNER/NAME/releases?per_page=100"` lists every release and
    `releases.py count` sums the counts into a small JSON file (total, Linux, Mac, how many releases, since, counted
    at). If either fails, or no installer release exists, the site is built without it.
    `build_site.py --downloads FILE --repo OWNER/NAME --release-tag TAG` writes the line into `get/` at build time (no
@@ -109,20 +110,22 @@ other jobs are skipped.
 minutes, so the number is usually 10 to 15 minutes behind, and later when GitHub starts scheduled runs late, which it
 does under load. A push or a run by hand always builds and deploys. A scheduled run builds (without the link check)
 and then compares its `downloads.json` with the live one (`releases.py decide`). It deploys when the live site shows
-no count, or another release tag, or other site inputs, or another count, or a count more than 23 hours old;
+no count, or another release tag, or other site inputs, or another count, or a count more than 20 hours old;
 otherwise it stops. The site inputs are one sha256 (`build_site.inputs_digest`) over every file the site is made
 from (each output path with the sha256 of its source bytes: `site/`, the entity modules and design files, the brand
 files, the screenshots, `install.sh` and the zips made from it), `build_site.py` itself, the address, the repository
 and the tag; the count is not in it. So a commit to `main` that changes nothing the site is made from never causes a
 deployment, while a push whose own deployment failed is repaired by the next scheduled run, because the live site
-still carries the old inputs. The 23-hour rule keeps "Counted" honest: while counting works, the live time is never
-more than about a day old, so a "Counted" date older than a day means counting has stopped, and the note in the
-terminal way says so.
+still carries the old inputs. The 20-hour rule keeps "Counted" honest: while counting works, the live time stays
+under about 20 hours 15 minutes, with hours to spare for scheduled runs GitHub starts late, so a "Counted" date older
+than a day means counting has stopped, and the note in the terminal way says so.
 
-**A scheduled run never goes red for GitHub's API.** If it cannot look up, make or check the release (a rate limit,
-an outage, a mismatch), cannot count, or the live `downloads.json` does not answer (anything but 200 or 404), it
-writes a warning and does not deploy; the live page keeps its line and its own "Counted" time. On a push or a run by
-hand the same failures stop the run with an error, and a release whose files are not this build's always does. GitHub
+**A scheduled run never goes red for GitHub's API.** If it cannot look up, make or read back the release (a rate
+limit, an outage), cannot count, or the live `downloads.json` does not answer (anything but 200 or 404), it writes a
+warning and does not deploy; the live page keeps its line and its own "Counted" time. On a push or a run by hand the
+same failures stop the run with an error. A release whose files are not this build's (`verify` finds a missing,
+extra, resized or different file) is an error on every run, scheduled ones included: that is never GitHub's weather,
+it means the release or the build changed and someone must look. GitHub
 turns a public repository's schedules off after 60 days without activity in the repository; the "Counted" time then
 stops moving until the workflow is turned on again.
 

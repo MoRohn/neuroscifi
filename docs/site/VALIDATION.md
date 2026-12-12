@@ -341,9 +341,9 @@ against the local site and read the release through the stand-in API only.
 *After the independent review (same day):* the release moved to its own job, the only one with `contents: write`,
 run only on `main` (another branch: a `not-main` job fails with a message, nothing is made); the build job is
 `contents: read` and needs the release job's checked tag (`--release-tag`); every action is pinned by commit SHA. A
-scheduled run warns instead of failing on any lookup, creation, check or count failure, or a live site that does not
-answer, skips the link check, and decides on the live `downloads.json`'s tag, inputs digest and count (no longer the
-commit), deploying also when the live count is more than 23 hours old; the note says a "Counted" date more than a day
+scheduled run warns instead of failing on any lookup, creation, read-back or count failure, or a live site that does
+not answer, skips the link check, and decides on the live `downloads.json`'s tag, inputs digest and count (no longer the
+commit), deploying also when the live count is more than 20 hours old (23 at first; lowered at the second review); the note says a "Counted" date more than a day
 old means counting has stopped. The `reason=` output is one quoted line; the Download links carry `rel="nofollow"`;
 `page-tag` reads the buttons with an HTML parser; the release job warns about a leftover draft named like the tag;
 the no-release-fetch search covers every workflow, every script under `scripts/` and every browser test. Rerun:
@@ -361,9 +361,16 @@ would: a first push with a leftover draft named like the tag (warned about, then
 commit outside the site's inputs (no deploy, no link check), with two new downloads, with a changed `site/` file whose
 push deployment had failed, and with a live count 25 hours old (each deployed); a rate limit (HTTP 403) on the release
 lookup and on the release list in a scheduled run (a warning, nothing built or deployed, exit 0) and on the lookup in
-a push (an error, exit 1); a live site that does not answer (a warning, no deploy); a release one byte longer (a push:
-errors and exit 1; a scheduled run: warnings only, exit 0); a run by hand on another branch (the `not-main` job's
+a push (an error, exit 1); a live site that does not answer (a warning, no deploy); a release one byte longer (an error
+and exit 1 on a push and on a scheduled run alike, after the second review); a run by hand on another branch (the `not-main` job's
 error, nothing else). The smoke script passed against the deployed local site.
+
+*After the second review (same day):* a release whose files are not this build's is an error on every run, scheduled
+ones included (API failures stay warnings on a schedule); the release job gives `setup-python` no token
+(`token: ""`); the build job has `pages: read` (configure-pages v5.0.0 without `enablement` only calls
+`GET /repos/OWNER/NAME/pages`: `src/api-client.js` at the pinned SHA); a count is redeployed after 20 hours. Rerun:
+`ruff check .` clean; `pytest -q tests/test_site.py tests/test_site_downloads.py` 81 passed (28 + 53); shellcheck on the seven `run:` blocks clean; the dry run's
+scheduled mismatch case: two `::error::` lines and exit 1 (a push: the same), while a rate limit on a scheduled lookup stays a warning with exit 0.
 
 **Screenshots** (`get/` with a count of 1,284 at 1440 × 900 for Linux and a Mac in dark, at 390 × 844 for the same,
 and the same four without a count, and the terminal way's verification block) were captured and looked at. The line
