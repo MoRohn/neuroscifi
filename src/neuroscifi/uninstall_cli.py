@@ -745,7 +745,8 @@ def stop_processes(w: Where) -> str | None:
     rest = [p["pid"] for p in find_processes(w.app / ".venv")]
     _signal(rest, signal.SIGTERM)
     left = _wait_gone(rest, 5.0)
-    _signal(left, signal.SIGKILL)
+    still = {p["pid"] for p in find_processes(w.app / ".venv")}      # a process id reused since is left alone
+    _signal([pid for pid in left if pid in still], signal.SIGKILL)
     left = _wait_gone(left, 5.0)
     return f"process {', '.join(map(str, left))} did not stop" if left else None
 
