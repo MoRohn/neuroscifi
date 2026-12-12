@@ -3,9 +3,9 @@ name: macos (informational)
 # built against, and the suite's failure list on macOS. It never touches ci.yml's result: ci.yml is the gate.
 #
 # What runs when:
-# - every push, any branch, main too: the `probes` job only (one macOS job); `plan`, `suite` and `summary` are
-#   skipped. GitHub's free macOS machines are few: when every push to main started 13 suite jobs, GitHub cancelled
-#   some of them for lack of a machine, and the run ended "failure" for that alone;
+# - every push, any branch, main too: the `probes` job and the `sandboxes` job (two macOS jobs); `plan`, `suite`
+#   and `summary` are skipped. GitHub's free macOS machines are few: when every push to main started 13 suite jobs,
+#   GitHub cancelled some of them for lack of a machine, and the run ended "failure" for that alone;
 # - the nightly schedule (it always runs on main) and a run by hand (workflow_dispatch): `probes`, then the suite as
 #   ci.yml cuts it (scripts/ci_shards.py tests: 13 macOS jobs, at most 4 at a time), then `summary`.
 # The suite's evidence for one merge: the next nightly run, or at once by hand after the push:
@@ -25,7 +25,10 @@ name: macos (informational)
 # where a step times out (look at the suite job's conclusion). If that fails the job anyway, the lead replaces the
 # step's timeout-minutes with a time limit inside the command, so the step ends as an ordinary failure.
 # The one assertion that fails now: the probe job fails when a probe CRASHES or passes its time limit
-# (scripts/machine_probes/run_all.py), so a broken probe cannot pass as a recorded fact.
+# (scripts/machine_probes/run_all.py), so a broken probe cannot pass as a recorded fact. The `sandboxes` job
+# (packages MS-25p, MS-26p, MS-34) fails when deploy/macos/sandbox_probe.py crashes AND when a sandbox control is not
+# met (review L9: a profile that lets through what it must refuse is a red job, recorded in sandbox-controls.json);
+# its tests of the front and the profiles are informational.
 # Concurrency: every run on main is its own group (the run id), so no run on main cancels another: a cancelled run
 # reads as not successful on its commit, the noise this workflow must not make. A push to main starts one job, so
 # overlapping push runs cost little and every merge keeps its probe record. Two suite runs overlap only when a run by
@@ -112,6 +115,76 @@ jobs:
             probe-out/
             machine.json
             extras-failed.txt
+
+  sandboxes:
+    name: sandbox profiles and the front (macOS)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: record the machine (the image changes weekly)
+        env:
+          JOB: sandboxes
+        run: |
+          # written to RUNNER_TEMP: the checkout below empties the workspace; copied into it after the checkout
+          j() { printf '%s' "$1" | tr -d '"\\\n\r\t'; }
+          printf '{"ImageOS": "%s", "ImageVersion": "%s", "ProductName": "%s", "ProductVersion": "%s", "BuildVersion": "%s", "uname_m": "%s", "hw_memsize": "%s", "cpu_brand_string": "%s", "date": "%s", "job": "%s"}\n' \
+            "$(j "${ImageOS:-}")" "$(j "${ImageVersion:-}")" "$(j "$(sw_vers -productName)")" \
+            "$(j "$(sw_vers -productVersion)")" "$(j "$(sw_vers -buildVersion)")" "$(j "$(uname -m)")" \
+            "$(j "$(sysctl -n hw.memsize)")" "$(j "$(sysctl -n machdep.cpu.brand_string)")" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(j "$JOB")" > "$RUNNER_TEMP/machine.json"
+          cat "$RUNNER_TEMP/machine.json"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cp "$RUNNER_TEMP/machine.json" machine.json
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      # the interpreter setup-python installed, by its path: `uv venv -p 3.12` would pick one by uv's own search
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - name: record the venv's Python in machine.json
+        run: .venv/bin/python -c 'import json, sys; m = json.load(open("machine.json")); m["python"] = sys.version; open("machine.json", "w").write(json.dumps(m) + "\n")'
+      # A short folder of the account's own group, as the suite's (its socket paths are at most 103 bytes).
+      - run: mkdir -p /tmp/n && chgrp "$(id -gn)" /tmp/n && chmod 700 /tmp/n
+      - name: the sandbox controls under sandbox-exec (a control not met fails the job, as a crash does)
+        timeout-minutes: 10
+        run: |
+          set +e
+          TMPDIR=/tmp/n .venv/bin/python deploy/macos/sandbox_probe.py run --out sandbox-controls.json \
+            > sandbox-summary.txt
+          code=$?
+          cat sandbox-summary.txt
+          cat sandbox-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: the tests of the front and the sandbox profiles on macOS (informational)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          uv pip install -p .venv/bin/python -e '.[dev]'
+          TMPDIR=/tmp/n .venv/bin/python -m pytest -q tests/test_front.py tests/test_macos_sandbox.py --basetemp=/tmp/n/b
+      # what the sandbox itself logged as refused while the controls ran: the name of a rule a start-up needs
+      - name: the sandbox's own log of what it refused (informational)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          log show --last 20m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "Python("' \
+            2>&1 | tail -n 600 > sandbox-refusals.txt
+          wc -l sandbox-refusals.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-sandboxes
+          path: |
+            sandbox-controls.json
+            sandbox-summary.txt
+            machine.json
+            sandbox-refusals.txt
 
   plan:
     name: plan the macOS test jobs

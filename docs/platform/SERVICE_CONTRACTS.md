@@ -222,3 +222,6 @@ and where a row checks two things, a second change breaks the other one the same
 - `recording`: recorded from a running service, with machine, date, commit and command.
 
 When the probe runs on the reference machine (MS-00a), recordings replace the documentation replies.
+
+The same probe checks the generic front of the Mac services (`deploy/macos/front.py`), which supplies X1, X2, X4
+and the model list for a native server that lacks them: see [MACOS_FRONT_AND_SANDBOXES.md](MACOS_FRONT_AND_SANDBOXES.md).
