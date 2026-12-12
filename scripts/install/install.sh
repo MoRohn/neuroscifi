@@ -1540,8 +1540,9 @@ rm_protected() {
 }
 
 rm_holding() {    # rm_holding PATH LEVEL: the first kept path that is PATH or inside it; nothing when none is
+    RG_PATH=$(norm "$1") || RG_PATH=$1          # as the kept paths are: a linked folder above it resolved
     rm_protected "$2" | while IFS= read -r RG_KEPT; do
-        case $RG_KEPT in "$1"|"$1"/*) printf '%s' "$RG_KEPT"; break ;; esac
+        case $RG_KEPT in "$RG_PATH"|"$RG_PATH"/*) printf '%s' "$RG_KEPT"; break ;; esac
     done
 }
 

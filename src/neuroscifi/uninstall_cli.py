@@ -734,14 +734,16 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
             continue
         removed_here = entry["level"] == APP or level == EVERYTHING
         for path in _glob(entry["path"], roots):
-            keep = [p for p in (protected if removed_here else [w.log_path(level)]) if _inside(p, path)]
+            real = _real(path.parent) / path.name      # as the kept paths are: a linked folder above it resolved
+            keep = [path / p.relative_to(real) for p in (protected if removed_here else [w.log_path(level)])
+                    if _inside(p, real)]
             if w.is_app and _inside(w.app, path):
                 keep.append(w.app)          # removed last and apart (it holds the running program), or yours: kept
             exclude = [Path(i.target) for i in items if i.kind in ("path", "final") and i.level == APP
                        and _inside(Path(i.target), path)] + keep
             item = Item(entry["key"], "path", entry["what"], str(path), entry["level"], size_of(path, exclude),
                         note=entry.get("note", ""), keep=tuple(str(k) for k in keep))
-            if removed_here and entry["level"] != KEPT and path in protected:
+            if removed_here and entry["level"] != KEPT and real in protected:
                 item.level, item.note = KEPT, "kept: it is what stays (your individual, its files or the removal's log)"
             if entry["key"] == "data" and w.db and _inside(w.db, path):
                 item.note = f"your individual: {_short(w.db)}"

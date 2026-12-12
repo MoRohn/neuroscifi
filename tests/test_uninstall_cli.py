@@ -1014,3 +1014,42 @@ def test_an_install_path_with_a_pattern_is_refused_by_the_reader():
     for bad in ("~/Library/Logs/x*", "~/a?b", "~/a[1]", "~/{a,b}"):
         with pytest.raises(ValueError):
             providers._installs([{"role": "log", "what": "x", "path": bad}], "t")
+
+
+def _relink(path, to):
+    shutil.move(str(path), str(to))
+    path.symlink_to(to)
+
+
+def _set_db(box, db):
+    record = box.config / "neuroscifi" / "setup.json"
+    data = json.loads(record.read_text())
+    data["db"] = str(db)
+    record.write_text(json.dumps(data))
+    record.chmod(0o600)
+
+
+@pytest.mark.parametrize("above, db_at, outside", [
+    ("Library/Caches", "Library/Caches/neuroscifi/memory/mine.sqlite", "extcaches/neuroscifi/memory/mine.sqlite"),
+    (".local", ".local/share/neuroscifi/venvs/memory/mine.sqlite", "extlocal/share/neuroscifi/venvs/memory/mine.sqlite")])
+def test_an_individual_is_kept_when_a_folder_above_the_removed_one_is_a_link(box, above, db_at, outside):
+    box.install()
+    mac_memory_install(box)
+    _relink(box.home / above, box.base / outside.split("/")[0])
+    db = box.home / db_at
+    db.write_text("memory")
+    _set_db(box, db)
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert (box.base / outside).read_text() == "memory"
+
+
+def test_a_linked_dot_local_with_the_usual_layout_removes_at_both_levels(box):
+    box.install()
+    mac_memory_install(box)
+    _relink(box.home / ".local", box.base / "extlocal")
+    assert box.run("--yes")[0] == 0
+    assert (box.base / "extlocal/share/neuroscifi/individual.sqlite").exists()
+    assert not (box.base / "extlocal/share/neuroscifi/venvs/memory").exists()
+    assert box.run("--everything", "--yes")[0] == 0
+    assert not (box.base / "extlocal/share/neuroscifi").exists()

@@ -1760,3 +1760,18 @@ def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(
     assert (".local/share/neuroscifi/individual.sqlite" in left) == (not level)
     assert "Library/Logs/neuroscifi" not in left and "Library/Caches/neuroscifi" not in left
     assert ".local/state/neuroscifi/run" not in left
+
+
+def test_the_installers_removal_keeps_an_individual_when_a_folder_above_the_removed_one_is_a_link(machine):
+    installed(machine)
+    mac_memory_files(machine)
+    caches = machine.home / "Library" / "Caches"
+    shutil.move(str(caches), str(machine.base / "extcaches"))
+    caches.symlink_to(machine.base / "extcaches")
+    db = machine.home / "Library/Caches/neuroscifi/memory/mine.sqlite"
+    _write(db, "memory", 0o644)
+    _record_db(machine, db)
+    machine.env["FAKE_NSF_OLD"] = "1"
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (machine.base / "extcaches/neuroscifi/memory/mine.sqlite").read_text() == "memory"
