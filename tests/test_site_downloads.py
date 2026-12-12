@@ -176,9 +176,6 @@ def test_downloads_verify_command_fails_loudly_on_a_mismatch(tmp_path, capsys):
     good.write_text(json.dumps(_api_release(other)))
     assert releases.main(["verify", "--release", str(good), "--dir", str(tmp_path)]) == 1
     assert capsys.readouterr().out.count("::error::") == 6         # each zip: size and digest; each .sha256: digest
-    assert releases.main(["verify", "--release", str(good), "--dir", str(tmp_path), "--annotate", "warning"]) == 1
-    out = capsys.readouterr().out                                  # a scheduled run: warnings, never an error
-    assert out.count("::warning::") == 6 and "::error::" not in out
 
 
 # ---- the build: the buttons, the line, downloads.json -----------------------------------------------------------------
@@ -260,15 +257,15 @@ def test_downloads_with_a_count_the_line_and_the_note_are_there(counted):
     html = (counted / "get" / "index.html").read_text(encoding="utf-8")
     line = re.search(r'<p class="dl-count" id="dl-count">.*?</p>', html)[0]
     assert line == ('<p class="dl-count" id="dl-count"><span class="dl-n">1,284</span> downloads of the installer since '
-                    '<time datetime="2026-12-12">12 Dec 2026</time> <span class="dl-at">Counted '
-                    '<time datetime="2026-12-12T14:07Z">12 Dec 2026, 14:07 UTC</time></span></p>')
+                    '<time datetime="2026-12-12">12\u00a0Dec\u00a02026</time> <span class="dl-at">Counted '
+                    '<time datetime="2026-12-12T14:07Z">12\u00a0Dec\u00a02026, 14:07\u00a0UTC</time></span></p>')
     assert html.index('id="dl-count"') > html.index('id="beta-note"')          # under the download and its meta
     assert html.index('id="dl-count"') < html.index('id="os-switch"')
     assert html.count("downloads of the installer") == 1                         # on get/ only, once
     assert "downloads of the installer" not in (counted / "index.html").read_text(encoding="utf-8")
     note = re.search(r'<p class="dl-src">(.*?)</p>', html, re.S)[1]
     for words in ("not people or installs", "repeated and automated downloads are in it",
-                  "published on 12 Dec 2026", "before that first release are not", "15&nbsp;minutes",
+                  "published on 12\u00a0Dec\u00a02026", "before that first release are not", "15&nbsp;minutes",
                   "at least once a day", "more than a day old means counting has stopped"):
         assert words in note, words
     record = json.loads((counted / "downloads.json").read_text())
@@ -307,8 +304,8 @@ def test_downloads_words_have_a_singular_and_a_comma_between_thousands(n, words)
     line, note = build_site.downloads_html(counts)
     number, rest = words.split(" ")
     assert f'<span class="dl-n">{number}</span> {rest} of the installer since ' in line
-    assert '<time datetime="2026-01-05">5 Jan 2026</time>' in line
-    assert '<time datetime="2026-12-31T23:59Z">31 Dec 2026, 23:59 UTC</time>' in line
+    assert '<time datetime="2026-01-05">5\u00a0Jan\u00a02026</time>' in line
+    assert '<time datetime="2026-12-31T23:59Z">31\u00a0Dec\u00a02026, 23:59\u00a0UTC</time>' in line
     assert build_site.downloads_html(None) == ("", "")
 
 
@@ -346,8 +343,8 @@ LIVE = {**NEW, "counted_at": "2026-12-12T13:45:00Z"}
     ("schedule", NEW, {**LIVE, "inputs": "2" * 64}, True),                # a push whose deployment failed: repaired
     ("schedule", NEW, {**LIVE, "tag": "installer-bbbbbbbbbbbb"}, True),   # another release on the page
     ("schedule", NEW, {**LIVE, "commit": "another"}, False),              # a commit outside the site's inputs: nothing
-    ("schedule", NEW, {**LIVE, "counted_at": "2026-12-11T15:01:00Z"}, False),   # 23 h old: not yet
-    ("schedule", NEW, {**LIVE, "counted_at": "2026-12-11T14:59:00Z"}, True),    # over 23 h: "Counted" kept honest
+    ("schedule", NEW, {**LIVE, "counted_at": "2026-12-11T18:01:00Z"}, False),   # just under 20 h old: not yet
+    ("schedule", NEW, {**LIVE, "counted_at": "2026-12-11T17:59:00Z"}, True),    # over 20 h: "Counted" kept honest
     ("schedule", NEW, {**LIVE, "counted_at": "yesterday"}, True),
     ("schedule", NEW, None, True),                                        # the live site shows no count
     ("schedule", None, LIVE, False),                                      # not counted: keep what is live
@@ -438,7 +435,7 @@ def test_downloads_pages_workflow_scopes_the_write_token_to_the_release_job_on_m
     release, build = _job(workflow, "release"), _job(workflow, "build")
     assert workflow.count("contents: write") == 1 and "contents: write" in release
     assert "contents: write" not in workflow[:workflow.index("\njobs:")]
-    assert "contents: read" in build
+    assert "contents: read" in build and "pages: read" in build and "pages: write" not in build
     assert "    if: github.ref == 'refs/heads/main'\n" in release
     not_main = _job(workflow, "not-main")
     assert "    if: github.ref != 'refs/heads/main'\n" in not_main and "exit 1" in not_main
@@ -462,7 +459,11 @@ def test_downloads_pages_workflow_makes_the_release_counts_and_refreshes_on_a_sc
     assert "tag: ${{ steps.release.outputs.tag }}" in release
     # a scheduled run warns instead of failing on GitHub's API, and does not deploy
     assert 'if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::warning::' in release
-    assert '--annotate "$level"' in release and '[ "$GITHUB_EVENT_NAME" = schedule ] && level=warning' in release
+    # but a release whose files are not this build's is an error on every run, scheduled ones included
+    verify = [line for line in _logical_lines(release) if "releases.py verify" in line]
+    assert len(verify) == 1 and verify[0].rstrip().endswith(
+        """|| { echo "::error::the release $tag does not hold this build's files"; exit 1; }"""), verify
+    assert "--annotate" not in workflow and 'token: ""' in release
     assert "needs: release" in build and "RELEASE_TAG: ${{ needs.release.outputs.tag }}" in build
     assert '--repo "$GITHUB_REPOSITORY" --release-tag "$RELEASE_TAG" $COUNT_ARGS' in build
     assert 'gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100"' in build

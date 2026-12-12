@@ -8,7 +8,8 @@
 # its count) or checks it against this build through the API. The build job sums the download counts of every
 # installer release into the page. A scheduled run every 15 minutes refreshes the count; it deploys only when the count,
 # the release or the site's inputs differ from the live site's, or the live count is about a day old, and it never
-# fails for GitHub's API: it warns and does not deploy. Nothing in CI downloads a release file: it would add to the
+# fails for GitHub's API: it warns and does not deploy (a release whose files are not this build's is an error on
+# every run). Nothing in CI downloads a release file: it would add to the
 # count (tests/test_site_downloads.py checks every workflow, script and browser test for it).
 name: pages
 
@@ -61,14 +62,15 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
+          token: ""      # the job's write token is not handed to setup-python (it only reads public Python builds)
       - name: The installer's release (made once for each installer, never replaced; otherwise checked through the API)
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -u
-          # a scheduled run does not go red for GitHub's API: it warns, gives no tag, and the build job stops
-          level=error; [ "$GITHUB_EVENT_NAME" = schedule ] && level=warning
+          # a scheduled run does not go red for GitHub's API (a lookup, the creation, the read-back): it warns, gives no
+          # tag, and the build job stops. A release whose files are not this build's is an error on every run.
           stop() {
               if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::warning::$1 (this scheduled run does not deploy)"; exit 0; fi
               echo "::error::$1"; exit 1
@@ -96,8 +98,8 @@ jobs:
           else
               stop "could not look up the release $tag: $(tr '\n' ' ' < "$RUNNER_TEMP/release.err" | head -c 300)"
           fi
-          python scripts/site/releases.py verify --release "$RUNNER_TEMP/release.json" --dir "$dir" --annotate "$level" \
-              || stop "the release $tag does not hold this build's files"
+          python scripts/site/releases.py verify --release "$RUNNER_TEMP/release.json" --dir "$dir" \
+              || { echo "::error::the release $tag does not hold this build's files"; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   build:
@@ -106,7 +108,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pages: write       # actions/configure-pages reads the Pages site's address
+      pages: read        # actions/configure-pages without enablement only reads the Pages site (GET .../pages)
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
     steps:

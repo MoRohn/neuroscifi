@@ -4,7 +4,7 @@ counter"). .github/workflows/pages.yml runs it; GitHub itself is reached only th
     python scripts/site/releases.py files --out DIR
         the release's four files (each zip and its .sha256, the bytes the site serves) and notes.md into DIR; prints
         the tag, then the title
-    python scripts/site/releases.py verify --release RELEASE.json --dir DIR [--annotate warning]
+    python scripts/site/releases.py verify --release RELEASE.json --dir DIR
         RELEASE.json is GET /repos/OWNER/NAME/releases/tags/TAG: its assets must be exactly DIR's four files, uploaded,
         each of the same size and, where GitHub gives one, the same sha256 digest. Nothing is downloaded.
     python scripts/site/releases.py page-tag --page get.html --repo OWNER/NAME
@@ -34,9 +34,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_site  # noqa: E402  (beside this file)
 
 ASSET = re.compile(r"^NeuroSF-Installer-([A-Za-z0-9]+)\.zip$")
-# a scheduled run deploys a count this old even when it is unchanged, so "Counted" is never more than about a day old
-# while counting works (the schedule runs every 15 minutes, so the page's time stays under about 23 h 15 min)
-STALE = dt.timedelta(hours=23)
+# a scheduled run deploys a count this old even when it is unchanged, so while counting works the page's "Counted" time
+# stays under about 20 h 15 min (the schedule runs every 15 minutes), and a date more than a day old means it stopped,
+# with hours to spare for scheduled runs GitHub starts late
+STALE = dt.timedelta(hours=20)
 
 
 def release_title(script: bytes, tag: str) -> str:
@@ -211,8 +212,6 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("verify")
     p.add_argument("--release", type=Path, required=True)
     p.add_argument("--dir", type=Path, required=True)
-    p.add_argument("--annotate", choices=("error", "warning"), default="error",
-                   help="how a mismatch is annotated (a scheduled run warns)")
     p = sub.add_parser("page-tag")
     p.add_argument("--page", type=Path, required=True)
     p.add_argument("--repo", required=True)
@@ -245,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
         files = {name: (args.dir / name).read_bytes() for name in names}
         problems = check_release(release, files)
         for problem in problems:
-            print(f"::{args.annotate}::release {release.get('tag_name')}: {problem}")
+            print(f"::error::release {release.get('tag_name')}: {problem}")
         unchecked = [a["name"] for a in release.get("assets") or [] if a.get("name") in files and a.get("digest") is None]
         for name in unchecked:
             print(f"::warning::release {release.get('tag_name')}: GitHub gives no digest for {name}; its size matched")
