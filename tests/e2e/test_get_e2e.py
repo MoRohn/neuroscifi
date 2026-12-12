@@ -51,7 +51,7 @@ def site(tmp_path_factory):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     (root / "downloads-count.json").write_text(json.dumps(COUNTS))
-    module.build(root / SUBPATH, base, installer=INSTALLER, downloads=root / "downloads-count.json", commit="e2e")
+    module.build(root / SUBPATH, base, installer=INSTALLER, downloads=root / "downloads-count.json")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield base
@@ -140,7 +140,7 @@ def test_get_download_links_reach_the_zips_and_say_their_size(new_page, site, os
     expect(link).to_have_text("Download for Linux" if os_ == "linux" else "Download for Mac (beta)")
     href = link.get_attribute("href")
     assert RELEASE.match(href) and RELEASE.match(href)[1] == ZIPS[os_], href     # the installer's GitHub release
-    assert link.get_attribute("download") is not None
+    assert link.get_attribute("download") is not None and link.get_attribute("rel") == "nofollow"
     size = size_of(site, ZIPS[os_])
     words = f"{-(-size // 1000)}\xa0kB"
     expect(page.locator(f".for-{os_} .dl-meta")).to_contain_text(f"{ZIPS[os_]} · {words}")

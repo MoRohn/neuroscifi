@@ -26,8 +26,12 @@ drift apart:
   to the zips' bytes makes a new release and an old one is never replaced. scripts/site/releases.py makes and checks the
   release and counts the downloads (.github/workflows/pages.yml).
 - the count (--downloads PATH, the JSON releases.py count writes): one line under the download, "N downloads of the
-  installer since DATE", and a sentence in the terminal way; the same numbers, with the tag and --commit, go to
-  downloads.json at the site root. Without --downloads neither the line nor the sentence nor downloads.json is there.
+  installer since DATE", and a sentence in the terminal way; the same numbers, with the tag and the build's inputs
+  digest, go to downloads.json at the site root. Without --downloads neither the line nor the sentence nor
+  downloads.json is there. The inputs digest (inputs_digest()) covers every file the site is made from, this script,
+  the address and the repository, but not the count: a scheduled run compares it with the live site's to tell whether
+  the site itself would change. --release-tag names the tag the workflow's release job made and checked; the build
+  fails if this build's own tag is another.
 
 Standard library only. Every reference in the output is relative, so the site works under the repository's
 /neuroscifi/ path on GitHub Pages and from any local folder; --base-url is used only for the absolute addresses that
@@ -177,9 +181,10 @@ def downloads_html(counts: dict | None) -> tuple[str, str]:
             f' <span class="dl-at">Counted <time datetime="{at:%Y-%m-%dT%H:%MZ}">{_day(at)}, {at:%H:%M}\u00a0UTC</time>'
             f'</span></p>')
     note = (" The count under the button adds up GitHub's download count of every installer release, from the first one, "
-            f"published on {_day(since)}; it is refreshed about every 15&nbsp;minutes, sometimes later. It counts "
-            "downloads, not people or installs: repeated and automated downloads are in it, and downloads from this "
-            "site before that first release are not.")
+            f"published on {_day(since)}. It is checked about every 15&nbsp;minutes (sometimes later), and the page "
+            "is updated when it changes and at least once a day, so a <q>Counted</q> time more than a day old means "
+            "counting has stopped. It counts downloads, not people or installs: repeated and automated downloads are "
+            "in it, and downloads from this site before that first release are not.")
     return line, note
 
 
@@ -188,12 +193,20 @@ def size_words(n: int) -> str:
     return f"{-(-n // 1000)}\u00a0kB"
 
 
+def inputs_digest(sources: dict[str, str], base_url: str, repo: str, tag: str) -> str:
+    """One sha256 for what the site is made from: each output path with the sha256 of the bytes it was made from, this
+    script's own bytes, the address, the repository and the release tag. The count is not part of it."""
+    record = {"files": dict(sorted(sources.items())), "build_site.py": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+              "base_url": base_url, "repo": repo, "tag": tag}
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+
+
 def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path | None = None,
-          repo: str = DEFAULT_REPO, commit: str | None = None) -> list[str]:
+          repo: str = DEFAULT_REPO, release: str | None = None) -> list[str]:
     """Build the site into `out` (emptied first). `installer`: the install script to serve as install.sh and, with its
     FROM_DOWNLOAD line set to 1, as the two downloads; the build fails without it. `downloads`: the count to show (none:
-    no counter); `repo`: the GitHub repository whose release the Download buttons point at; `commit`: recorded in
-    downloads.json, so that a scheduled run can tell whether the live site is this build."""
+    no counter); `repo`: the GitHub repository whose release the Download buttons point at; `release`: the tag that
+    release was checked under, which must be this build's own."""
     if not base_url.endswith("/"):
         base_url += "/"
     if not installer.is_file():
@@ -203,11 +216,14 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
     script = installer.read_bytes()
     files = installer_files(script)
     tag = release_tag(files)
+    if release is not None and release != tag:
+        raise SystemExit(f"build_site: the release checked is {release}, but this build's downloads are {tag}")
     counts = load_counts(downloads) if downloads is not None else None
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     written: list[str] = []
+    sources: dict[str, str] = {}      # output path -> sha256 of what it was made from (inputs_digest)
 
     def put(src: Path, rel: str, text_sub: dict[str, str] | None = None) -> None:
         dst = out / rel
@@ -220,6 +236,7 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
         else:
             shutil.copyfile(src, dst)
         written.append(rel)
+        sources[rel] = hashlib.sha256(src.read_bytes()).hexdigest()
 
     def served(rel: str, data: bytes) -> str:
         """`data` at `rel`, with `rel`.sha256 beside it in the form sha256sum -c and shasum -a 256 -c read."""
@@ -227,6 +244,7 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
         (out / rel).write_bytes(data)
         (out / f"{rel}.sha256").write_text(f"{sha}  {rel}\n", encoding="utf-8")
         written.extend([rel, f"{rel}.sha256"])
+        sources[rel] = sha
         return sha
 
     line, note = downloads_html(counts)
@@ -238,10 +256,6 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
         data = files[zip_name]
         subs[f"{{{{{key}_ZIP_SHA256}}}}"] = served(zip_name, data)
         subs[f"{{{{{key}_ZIP_SIZE}}}}"] = size_words(len(data))
-    if counts is not None:
-        record = {**counts, "tag": tag, "commit": commit}
-        (out / "downloads.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-        written.append("downloads.json")
     for src in sorted(SITE.rglob("*")):
         if src.is_file():
             rel = src.relative_to(SITE).as_posix()
@@ -258,6 +272,10 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
             put(SHOTS / f"{stem}-{theme}.webp", f"img/{stem}-{theme}.webp")
     (out / ".nojekyll").write_text("", encoding="utf-8")   # serve app/ and every file as is
     written.append(".nojekyll")
+    if counts is not None:
+        record = {**counts, "tag": tag, "inputs": inputs_digest(sources, base_url, repo, tag)}
+        (out / "downloads.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        written.append("downloads.json")
     return sorted(written)
 
 
@@ -267,9 +285,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default=DEFAULT_BASE)
     parser.add_argument("--downloads", type=Path, help="the downloads count (scripts/site/releases.py count)")
     parser.add_argument("--repo", default=DEFAULT_REPO, help="OWNER/NAME of the repository with the releases")
-    parser.add_argument("--commit", help="the commit built, recorded in downloads.json")
+    parser.add_argument("--release-tag", help="the tag of the release checked for this build (must be its own)")
     args = parser.parse_args(argv)
-    files = build(args.out.resolve(), args.base_url, downloads=args.downloads, repo=args.repo, commit=args.commit)
+    files = build(args.out.resolve(), args.base_url, downloads=args.downloads, repo=args.repo, release=args.release_tag)
     print(f"built {len(files)} files into {args.out}")
     return 0
 

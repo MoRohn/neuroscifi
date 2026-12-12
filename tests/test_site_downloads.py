@@ -176,6 +176,9 @@ def test_downloads_verify_command_fails_loudly_on_a_mismatch(tmp_path, capsys):
     good.write_text(json.dumps(_api_release(other)))
     assert releases.main(["verify", "--release", str(good), "--dir", str(tmp_path)]) == 1
     assert capsys.readouterr().out.count("::error::") == 6         # each zip: size and digest; each .sha256: digest
+    assert releases.main(["verify", "--release", str(good), "--dir", str(tmp_path), "--annotate", "warning"]) == 1
+    out = capsys.readouterr().out                                  # a scheduled run: warnings, never an error
+    assert out.count("::warning::") == 6 and "::error::" not in out
 
 
 # ---- the build: the buttons, the line, downloads.json -----------------------------------------------------------------
@@ -190,8 +193,7 @@ def _counts(path, **over):
 @pytest.fixture(scope="module")
 def counted(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("counted")
-    build_site.build(tmp / "site", BASE, installer=INSTALLER, downloads=_counts(tmp / "downloads.json"),
-                     commit="0123abc")
+    build_site.build(tmp / "site", BASE, installer=INSTALLER, downloads=_counts(tmp / "downloads.json"))
     return tmp / "site"
 
 
@@ -205,7 +207,7 @@ def uncounted(tmp_path_factory):
 def test_downloads_buttons_point_at_the_installers_github_release(uncounted):
     html = (uncounted / "get" / "index.html").read_text(encoding="utf-8")
     tag = build_site.release_tag(build_site.installer_files(INSTALLER.read_bytes()))
-    hrefs = dict(re.findall(r'id="(dl-[a-z]+)" href="([^"]+)" download>', html))
+    hrefs = dict(re.findall(r'id="(dl-[a-z]+)" href="([^"]+)" rel="nofollow" download>', html))
     assert hrefs == {"dl-linux": f"https://github.com/{REPO}/releases/download/{tag}/NeuroSF-Installer-Linux.zip",
                      "dl-mac": f"https://github.com/{REPO}/releases/download/{tag}/NeuroSF-Installer-Mac.zip"}
     assert f'<a href="https://github.com/{REPO}/releases/tag/{tag}">GitHub release</a>' in html
@@ -213,6 +215,15 @@ def test_downloads_buttons_point_at_the_installers_github_release(uncounted):
     for zip_name in ZIPS:                              # the site's own copies stay, for the terminal way
         assert (uncounted / zip_name).is_file() and (uncounted / f"{zip_name}.sha256").is_file()
     assert "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh" in html
+
+
+def test_downloads_page_tag_reads_the_buttons_whatever_the_order_of_their_attributes(uncounted):
+    html = (uncounted / "get" / "index.html").read_text(encoding="utf-8")
+    tag = releases.page_release_tag(html, REPO)
+    shuffled = re.sub(r'<a class="(btn btn-primary btn-dl)" id="(dl-[a-z]+)" href="([^"]+)" rel="nofollow" download>',
+                      r'<a download href="\3" data-x="1" rel="nofollow" id="\2" class="\1">', html)
+    assert shuffled != html and shuffled.count('data-x="1"') == 2
+    assert releases.page_release_tag(shuffled, REPO) == tag
 
 
 def test_downloads_buttons_follow_the_repository_and_a_page_with_mixed_releases_is_refused(tmp_path):
@@ -229,6 +240,13 @@ def test_downloads_buttons_follow_the_repository_and_a_page_with_mixed_releases_
         build_site.build(tmp_path / "bad", BASE, installer=INSTALLER, repo="no slash")
 
 
+def test_downloads_build_refuses_a_release_that_is_not_its_own(tmp_path):
+    tag = build_site.release_tag(build_site.installer_files(INSTALLER.read_bytes()))
+    build_site.build(tmp_path / "ok", BASE, installer=INSTALLER, release=tag)
+    with pytest.raises(SystemExit, match="the release checked is installer-000000000000"):
+        build_site.build(tmp_path / "no", BASE, installer=INSTALLER, release="installer-000000000000")
+
+
 def test_downloads_without_a_count_the_line_is_absent(uncounted):
     html = (uncounted / "get" / "index.html").read_text(encoding="utf-8")
     assert 'id="dl-count"' not in html and "downloads of the installer" not in html
@@ -242,20 +260,42 @@ def test_downloads_with_a_count_the_line_and_the_note_are_there(counted):
     html = (counted / "get" / "index.html").read_text(encoding="utf-8")
     line = re.search(r'<p class="dl-count" id="dl-count">.*?</p>', html)[0]
     assert line == ('<p class="dl-count" id="dl-count"><span class="dl-n">1,284</span> downloads of the installer since '
-                    '<time datetime="2026-12-12">12\u00a0Dec\u00a02026</time> <span class="dl-at">Counted '
-                    '<time datetime="2026-12-12T14:07Z">12\u00a0Dec\u00a02026, 14:07\u00a0UTC</time></span></p>')
+                    '<time datetime="2026-12-12">12 Dec 2026</time> <span class="dl-at">Counted '
+                    '<time datetime="2026-12-12T14:07Z">12 Dec 2026, 14:07 UTC</time></span></p>')
     assert html.index('id="dl-count"') > html.index('id="beta-note"')          # under the download and its meta
     assert html.index('id="dl-count"') < html.index('id="os-switch"')
     assert html.count("downloads of the installer") == 1                         # on get/ only, once
     assert "downloads of the installer" not in (counted / "index.html").read_text(encoding="utf-8")
     note = re.search(r'<p class="dl-src">(.*?)</p>', html, re.S)[1]
     for words in ("not people or installs", "repeated and automated downloads are in it",
-                  "published on 12\u00a0Dec\u00a02026", "before that first release are not", "15&nbsp;minutes"):
+                  "published on 12 Dec 2026", "before that first release are not", "15&nbsp;minutes",
+                  "at least once a day", "more than a day old means counting has stopped"):
         assert words in note, words
     record = json.loads((counted / "downloads.json").read_text())
-    assert record["total"] == 1284 and record["commit"] == "0123abc"
+    assert record["total"] == 1284 and re.fullmatch(r"[0-9a-f]{64}", record["inputs"])
     assert record["tag"] == build_site.release_tag(build_site.installer_files(INSTALLER.read_bytes()))
 
+
+def test_downloads_inputs_digest_follows_the_sites_inputs_not_the_count(tmp_path, monkeypatch, counted):
+    inputs = json.loads((counted / "downloads.json").read_text())["inputs"]
+
+    def digest(out, **over):
+        build_site.build(tmp_path / out, over.pop("base", BASE), installer=INSTALLER,
+                         downloads=_counts(tmp_path / f"{out}.json", **over))
+        return json.loads((tmp_path / out / "downloads.json").read_text())["inputs"]
+
+    assert digest("recount", total=99999, linux=1, mac=2, counted_at="2027-01-01T00:00:00Z") == inputs
+    assert digest("elsewhere", base="https://example.test/other/") != inputs
+    site = tmp_path / "site-src"
+    import shutil
+    shutil.copytree(build_site.SITE, site)
+    monkeypatch.setattr(build_site, "SITE", site)
+    assert digest("same-copy") == inputs                                  # a copy of the same files: the same
+    (site / "get" / "get.css").write_text((site / "get" / "get.css").read_text() + "\n/* changed */\n")
+    assert digest("changed") != inputs                                    # one byte of one input: another
+
+
+# ---- the words -----------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("n,words", [(0, "0 downloads"), (1, "1 download"), (2, "2 downloads"), (999, "999 downloads"),
                                      (1000, "1,000 downloads"), (1284, "1,284 downloads"),
@@ -267,8 +307,8 @@ def test_downloads_words_have_a_singular_and_a_comma_between_thousands(n, words)
     line, note = build_site.downloads_html(counts)
     number, rest = words.split(" ")
     assert f'<span class="dl-n">{number}</span> {rest} of the installer since ' in line
-    assert '<time datetime="2026-01-05">5\u00a0Jan\u00a02026</time>' in line
-    assert '<time datetime="2026-12-31T23:59Z">31\u00a0Dec\u00a02026, 23:59\u00a0UTC</time>' in line
+    assert '<time datetime="2026-01-05">5 Jan 2026</time>' in line
+    assert '<time datetime="2026-12-31T23:59Z">31 Dec 2026, 23:59 UTC</time>' in line
     assert build_site.downloads_html(None) == ("", "")
 
 
@@ -282,48 +322,71 @@ def test_downloads_build_refuses_a_count_that_is_not_one(tmp_path, bad):
         build_site.build(tmp_path / "out", BASE, installer=INSTALLER, downloads=tmp_path / "e.json")
 
 
-def test_downloads_build_takes_the_count_from_the_command_line(tmp_path):
+def test_downloads_build_takes_the_count_and_the_release_from_the_command_line(tmp_path):
     out = tmp_path / "site"
+    tag = build_site.release_tag(build_site.installer_files(build_site.INSTALLER.read_bytes()))   # the real installer
     assert build_site.main(["--out", str(out), "--base-url", BASE, "--downloads", str(_counts(tmp_path / "d.json")),
-                            "--commit", "feed"]) == 0
-    assert json.loads((out / "downloads.json").read_text())["commit"] == "feed"
+                            "--release-tag", tag]) == 0
+    assert json.loads((out / "downloads.json").read_text())["tag"] == tag
     assert "1,284" in (out / "get" / "index.html").read_text(encoding="utf-8")
 
 
 # ---- when a run deploys -------------------------------------------------------------------------------------------------
 
-NEW = {"total": 12, "linux": 10, "mac": 2}
+NEW = {"total": 12, "linux": 10, "mac": 2, "tag": "installer-aaaaaaaaaaaa", "inputs": "1" * 64,
+       "counted_at": "2026-12-12T14:00:00Z"}
+LIVE = {**NEW, "counted_at": "2026-12-12T13:45:00Z"}
 
 
 @pytest.mark.parametrize("event,new,live,deploy", [
     ("push", None, None, True),
-    ("workflow_dispatch", NEW, {**NEW, "commit": "abc"}, True),
-    ("schedule", NEW, {**NEW, "commit": "abc"}, False),                  # nothing changed: no pointless deploy
-    ("schedule", NEW, {**NEW, "total": 11, "linux": 9, "commit": "abc"}, True),
-    ("schedule", NEW, {**NEW, "commit": "old"}, True),                   # the live site is another build
+    ("workflow_dispatch", NEW, LIVE, True),
+    ("schedule", NEW, LIVE, False),                                       # nothing changed: no pointless deploy
+    ("schedule", NEW, {**LIVE, "total": 11, "linux": 9}, True),           # the count changed
+    ("schedule", NEW, {**LIVE, "inputs": "2" * 64}, True),                # a push whose deployment failed: repaired
+    ("schedule", NEW, {**LIVE, "tag": "installer-bbbbbbbbbbbb"}, True),   # another release on the page
+    ("schedule", NEW, {**LIVE, "commit": "another"}, False),              # a commit outside the site's inputs: nothing
+    ("schedule", NEW, {**LIVE, "counted_at": "2026-12-11T15:01:00Z"}, False),   # 23 h old: not yet
+    ("schedule", NEW, {**LIVE, "counted_at": "2026-12-11T14:59:00Z"}, True),    # over 23 h: "Counted" kept honest
+    ("schedule", NEW, {**LIVE, "counted_at": "yesterday"}, True),
     ("schedule", NEW, None, True),                                        # the live site shows no count
-    ("schedule", None, {**NEW, "commit": "abc"}, False),                 # not counted: keep what is live
+    ("schedule", None, LIVE, False),                                      # not counted: keep what is live
     ("schedule", NEW, {"message": "not json we wrote"}, True),
+    ("schedule", NEW, ["a list"], True),
 ])
 def test_downloads_scheduled_runs_deploy_only_when_something_changed(event, new, live, deploy):
-    assert releases.should_deploy(event, "abc", new, live)[0] is deploy
+    assert releases.should_deploy(event, new, live, NOW - dt.timedelta(minutes=7))[0] is deploy
 
 
-def test_downloads_decide_command_prints_the_step_outputs(tmp_path, capsys):
+def test_downloads_decide_command_prints_safe_step_outputs(tmp_path, capsys):
     (tmp_path / "new.json").write_text(json.dumps(NEW))
     (tmp_path / "live.json").write_text("<html>not found</html>")
-    assert releases.main(["decide", "--event", "schedule", "--commit", "abc", "--downloads", str(tmp_path / "new.json"),
+    assert releases.main(["decide", "--event", "schedule", "--new", str(tmp_path / "new.json"),
                           "--live", str(tmp_path / "live.json")]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "deploy=true" and out[1].startswith("reason=")
-    assert releases.main(["decide", "--event", "schedule", "--commit", "abc",
-                          "--downloads", str(tmp_path / "missing.json")]) == 0
-    assert capsys.readouterr().out.startswith("deploy=false\n")
+    assert out[0] == "deploy=true" and len(out) == 2
+    assert json.loads(out[1].removeprefix("reason=")) == "the live site shows no count"
+    assert releases.main(["decide", "--event", "schedule", "--new", str(tmp_path / "missing.json")]) == 0
+    assert capsys.readouterr().out.startswith("deploy=false\nreason=\"")
+
+
+def test_downloads_drafts_named_like_the_release_are_warned_about(tmp_path, capsys):
+    listed = [release("installer-aaaaaaaaaaaa", draft=True, rid=7, **assets()),
+              release("installer-bbbbbbbbbbbb", draft=True, rid=8, **assets()),
+              release("installer-aaaaaaaaaaaa", rid=9, **assets())]
+    warnings = releases.draft_warnings(listed, "installer-aaaaaaaaaaaa")
+    assert len(warnings) == 1 and "id 7" in warnings[0] and "not counted" in warnings[0]
+    (tmp_path / "all.json").write_text(json.dumps(listed))
+    assert releases.main(["drafts", "--releases", str(tmp_path / "all.json"), "--tag", "installer-aaaaaaaaaaaa"]) == 0
+    assert capsys.readouterr().out.count("::warning::") == 1
 
 
 # ---- the workflow, and our own traffic ------------------------------------------------------------------------------------
 
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+SCANNED = [*WORKFLOWS,
+           *sorted(p for p in (ROOT / "scripts").rglob("*") if p.suffix in {".py", ".sh", ".mjs", ".js", ".yml"}),
+           *sorted((ROOT / "tests" / "e2e").rglob("*.py"))]
 FETCH = re.compile(r"\b(curl|wget|urlopen|urlretrieve|Invoke-WebRequest|requests\.get|httpx|fetch|aria2c|goto|"
                    r"gh\s+release\s+download)\b")
 
@@ -335,16 +398,19 @@ def _logical_lines(text):
 
 def test_downloads_nothing_in_ci_fetches_a_release_file():
     """A release file fetched by CI would add to the count the page shows. The Pages smoke check reads the release's
-    metadata (gh api .../releases/tags/TAG) and downloads only the site's own copies."""
-    assert WORKFLOWS, "no workflow found"
+    metadata (gh api .../releases/tags/TAG) and downloads only the site's own copies; the browser tests answer release
+    requests themselves. Every workflow, every script under scripts/ and every browser test is searched."""
+    assert WORKFLOWS and len(SCANNED) > 50, "the search saw almost nothing"
     found = []
-    for path in [*WORKFLOWS, *sorted((ROOT / "scripts" / "site").glob("*.py"))]:
-        text = path.read_text(encoding="utf-8")
+    for path in SCANNED:
+        text = path.read_text(encoding="utf-8", errors="replace")
         for n, line in enumerate(_logical_lines(text), 1):
             if "releases/download" in line and FETCH.search(line):
-                found.append(f"{path.name}:{n}: {line.strip()}")
-            if re.search(r"gh\s+release\s+download|browser_download_url|application/octet-stream", line):
-                found.append(f"{path.name}:{n}: {line.strip()}")
+                found.append(f"{path.relative_to(ROOT)}:{n}: {line.strip()}")
+            if re.search(r"gh\s+release\s+download|browser_download_url", line):
+                found.append(f"{path.relative_to(ROOT)}:{n}: {line.strip()}")
+            if path.suffix == ".yml" and "application/octet-stream" in line:
+                found.append(f"{path.relative_to(ROOT)}:{n}: {line.strip()}")
     assert found == []
 
 
@@ -361,24 +427,52 @@ def test_downloads_e2e_tests_never_reach_github_for_a_release_file():
     assert 'page.route("**/releases/download/**"' in source
 
 
+def _job(workflow, name):
+    start = workflow.index(f"\n  {name}:\n")
+    following = re.search(r"\n  [a-z-]+:\n", workflow[start + 1:])
+    return workflow[start:start + 1 + following.start()] if following else workflow[start:]
+
+
+def test_downloads_pages_workflow_scopes_the_write_token_to_the_release_job_on_main():
+    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    release, build = _job(workflow, "release"), _job(workflow, "build")
+    assert workflow.count("contents: write") == 1 and "contents: write" in release
+    assert "contents: write" not in workflow[:workflow.index("\njobs:")]
+    assert "contents: read" in build
+    assert "    if: github.ref == 'refs/heads/main'\n" in release
+    not_main = _job(workflow, "not-main")
+    assert "    if: github.ref != 'refs/heads/main'\n" in not_main and "exit 1" in not_main
+    # the token reaches one step of the release job, and no checkout keeps credentials on disk
+    assert release.count("GH_TOKEN") == 1
+    assert release.index("GH_TOKEN") > release.index("id: release") > release.index("setup-python")
+    assert workflow.count("persist-credentials: false") == 3            # release, build, smoke
+    for line in re.findall(r"^\s*(?:- )?uses: .*$", workflow, re.M):
+        assert re.fullmatch(r"\s*(?:- )?uses: [\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+", line), line
+
+
 def test_downloads_pages_workflow_makes_the_release_counts_and_refreshes_on_a_schedule():
     workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     assert 'cron: "7,22,37,52 * * * *"' in workflow
-    build = workflow[workflow.index("\n  build:"):workflow.index("\n  deploy:")]
-    rest = workflow[workflow.index("\n  deploy:"):]
-    assert "contents: write" in build and "contents: write" not in rest
-    assert "contents: write" not in workflow[:workflow.index("\njobs:")]
-    lines = _logical_lines(build)
-    create = [line for line in lines if "gh release create" in line]
+    release, build, rest = _job(workflow, "release"), _job(workflow, "build"), workflow[workflow.index("\n  deploy:"):]
+    create = [line for line in _logical_lines(release) if "gh release create" in line]
     assert len(create) == 1 and "--latest=false" in create[0] and '--target "$GITHUB_SHA"' in create[0]
     assert "--clobber" not in workflow and "gh release upload" not in workflow and "gh release delete" not in workflow
-    assert build.index("releases.py files") < build.index("gh release create") < build.index("releases.py verify")
-    assert build.index("releases.py verify") < build.index("build_site.py")
+    assert release.index("releases.py files") < release.index("releases.py drafts") < release.index(
+        "gh release create") < release.index("releases.py verify") < release.index('echo "tag=$tag"')
+    assert "tag: ${{ steps.release.outputs.tag }}" in release
+    # a scheduled run warns instead of failing on GitHub's API, and does not deploy
+    assert 'if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::warning::' in release
+    assert '--annotate "$level"' in release and '[ "$GITHUB_EVENT_NAME" = schedule ] && level=warning' in release
+    assert "needs: release" in build and "RELEASE_TAG: ${{ needs.release.outputs.tag }}" in build
+    assert '--repo "$GITHUB_REPOSITORY" --release-tag "$RELEASE_TAG" $COUNT_ARGS' in build
     assert 'gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100"' in build
-    assert "releases.py decide" in build and "$GITHUB_EVENT_NAME" in build
-    assert 'if: steps.decide.outputs.deploy == \'true\'' in build
+    assert "github.event_name != 'schedule' || steps.count.outputs.args != ''" in build
+    links = build[build.index("check_links.py") - 200:build.index("check_links.py")]
+    assert "github.event_name != 'schedule'" in links                    # no link check on a scheduled run
+    assert "releases.py decide --event \"$GITHUB_EVENT_NAME\" --new _site/downloads.json" in build
+    assert "deploy=false" in build                                       # the live site unreachable: no deploy
+    assert "if: steps.decide.outputs.deploy == 'true'" in build
     assert "if: needs.build.outputs.deploy == 'true'" in rest
-    assert '--repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" $COUNT_ARGS' in build
-    smoke = workflow[workflow.index("\n  smoke:"):]
+    smoke = _job(workflow, "smoke")
     assert "releases.py page-tag --page get.html" in smoke and "releases.py verify --release release.json" in smoke
     assert 'gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag"' in smoke

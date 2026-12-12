@@ -4,16 +4,18 @@ counter"). .github/workflows/pages.yml runs it; GitHub itself is reached only th
     python scripts/site/releases.py files --out DIR
         the release's four files (each zip and its .sha256, the bytes the site serves) and notes.md into DIR; prints
         the tag, then the title
-    python scripts/site/releases.py verify --release RELEASE.json --dir DIR
+    python scripts/site/releases.py verify --release RELEASE.json --dir DIR [--annotate warning]
         RELEASE.json is GET /repos/OWNER/NAME/releases/tags/TAG: its assets must be exactly DIR's four files, uploaded,
         each of the same size and, where GitHub gives one, the same sha256 digest. Nothing is downloaded.
     python scripts/site/releases.py page-tag --page get.html --repo OWNER/NAME
         the tag both Download buttons of a built guided page point at (they must agree); prints it
+    python scripts/site/releases.py drafts --releases PAGES.json --tag TAG
+        warns (::warning::) about draft releases named TAG: what a `gh release create` stopped halfway leaves behind
     python scripts/site/releases.py count --releases PAGES.json --out downloads.json
         PAGES.json is `gh api --paginate repos/OWNER/NAME/releases?per_page=100`; exits 1 when nothing was counted
-    python scripts/site/releases.py decide --event EVENT --commit SHA [--downloads FILE] [--live FILE]
-        prints deploy=true or deploy=false, then reason=...: a scheduled run deploys only when the count or the commit
-        differs from the live site's downloads.json
+    python scripts/site/releases.py decide --event EVENT [--new _site/downloads.json] [--live FILE]
+        prints deploy=true or deploy=false, then reason="...": a scheduled run deploys only when the live site's
+        downloads.json shows another count, another tag or other site inputs, or was counted more than STALE ago
 
 A release is made once per installer and kept: replacing an asset would reset GitHub's count of it. The tag is
 build_site.release_tag(), so the page and the release always agree. Standard library only."""
@@ -25,12 +27,16 @@ import hashlib
 import json
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_site  # noqa: E402  (beside this file)
 
 ASSET = re.compile(r"^NeuroSF-Installer-([A-Za-z0-9]+)\.zip$")
+# a scheduled run deploys a count this old even when it is unchanged, so "Counted" is never more than about a day old
+# while counting works (the schedule runs every 15 minutes, so the page's time stays under about 23 h 15 min)
+STALE = dt.timedelta(hours=23)
 
 
 def release_title(script: bytes, tag: str) -> str:
@@ -76,19 +82,42 @@ def check_release(release: dict, files: dict[str, bytes]) -> list[str]:
     return problems
 
 
+class _Buttons(HTMLParser):
+    """The href of every <a> whose class list holds btn-dl, whatever the order of its attributes."""
+
+    def __init__(self, html: str):
+        super().__init__(convert_charrefs=True)
+        self.hrefs: list[str] = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        if tag == "a" and "btn-dl" in a.get("class", "").split():
+            self.hrefs.append(a.get("href", ""))
+
+
 def page_release_tag(html: str, repo: str) -> str:
     """The tag both Download buttons point at, https://github.com/REPO/releases/download/TAG/ZIP."""
+    address = re.compile(r"https://github\.com/" + re.escape(repo) + r"/releases/download/("
+                         + re.escape(build_site.TAG_PREFIX) + r"[0-9a-f]{12})/(.+)")
+    hrefs = _Buttons(html).hrefs
     tags = set()
     for zip_name, _ in build_site.DOWNLOADS.values():
-        found = re.findall(r'class="btn btn-primary btn-dl" id="dl-[a-z]+" href="https://github\.com/'
-                           + re.escape(repo) + r'/releases/download/(' + re.escape(build_site.TAG_PREFIX)
-                           + r'[0-9a-f]{12})/' + re.escape(zip_name) + '"', html)
+        found = [m[1] for m in map(address.fullmatch, hrefs) if m and m[2] == zip_name]
         if len(found) != 1:
             raise SystemExit(f"releases: the page has {len(found)} Download buttons for {zip_name} on {repo}'s releases")
         tags.update(found)
     if len(tags) != 1:
         raise SystemExit(f"releases: the Download buttons point at different releases: {sorted(tags)}")
     return tags.pop()
+
+
+def draft_warnings(releases: list[dict], tag: str) -> list[str]:
+    """Draft releases named `tag`. `gh release create` makes a draft, uploads the files, then publishes it; stopped in
+    between, it leaves a draft that GET .../releases/tags/TAG does not see (a draft has no tag yet), so the next run
+    makes the release again and the draft stays behind, uncounted, until someone deletes it."""
+    return [f"a draft release named {tag} (id {r.get('id')}) is left over from a creation that stopped halfway: "
+            "it is not counted; delete it on GitHub" for r in releases if r.get("draft") and r.get("tag_name") == tag]
 
 
 def parse_pages(text: str) -> list[dict]:
@@ -136,22 +165,32 @@ def count_downloads(releases: list[dict], now: dt.datetime) -> dict | None:
             "counted_at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
-def should_deploy(event: str, commit: str, new: dict | None, live: dict | None) -> tuple[bool, str]:
-    """A push or a run by hand always deploys. A scheduled run deploys only when it has a count and the live site shows
-    another one, or was built from another commit (or shows none)."""
+def should_deploy(event: str, new: dict | None, live: dict | None, now: dt.datetime) -> tuple[bool, str]:
+    """A push or a run by hand always deploys. A scheduled run (new: the downloads.json it built) deploys only when the
+    live site's downloads.json shows no count, another release tag, other site inputs (a commit that changed nothing
+    the site is made from does not count; a push whose deployment failed does), another count, or a count older than
+    STALE."""
     if event != "schedule":
         return True, f"a {event} run always deploys"
     if new is None:
         return False, "nothing was counted: the live site keeps what it shows"
     if not isinstance(live, dict) or "total" not in live:
         return True, "the live site shows no count"
-    if live.get("commit") != commit:
-        return True, f"the live site was built from {live.get('commit')}, not {commit}"
+    if live.get("tag") != new["tag"]:
+        return True, f"the live site points at {live.get('tag')}, this build at {new['tag']}"
+    if live.get("inputs") != new["inputs"]:
+        return True, "the site's inputs changed since the live site was built"
     shown = tuple(live.get(k) for k in ("total", "linux", "mac"))
     counted = tuple(new[k] for k in ("total", "linux", "mac"))
     if shown != counted:
         return True, f"the count changed: {shown} -> {counted}"
-    return False, f"the live site already shows {new['total']} for {commit}"
+    try:
+        age = now - build_site._when(live.get("counted_at"))
+    except ValueError:
+        return True, "the live site's count has no readable time"
+    if age > STALE:
+        return True, f"the live count is {age.total_seconds() / 3600:.1f} h old"
+    return False, f"the live site already shows {new['total']}, counted {age.total_seconds() / 60:.0f} min ago"
 
 
 def _json_or_none(path: Path | None) -> dict | None:
@@ -172,16 +211,20 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("verify")
     p.add_argument("--release", type=Path, required=True)
     p.add_argument("--dir", type=Path, required=True)
+    p.add_argument("--annotate", choices=("error", "warning"), default="error",
+                   help="how a mismatch is annotated (a scheduled run warns)")
     p = sub.add_parser("page-tag")
     p.add_argument("--page", type=Path, required=True)
     p.add_argument("--repo", required=True)
+    p = sub.add_parser("drafts")
+    p.add_argument("--releases", type=Path, required=True)
+    p.add_argument("--tag", required=True)
     p = sub.add_parser("count")
     p.add_argument("--releases", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("decide")
     p.add_argument("--event", required=True)
-    p.add_argument("--commit", required=True)
-    p.add_argument("--downloads", type=Path)
+    p.add_argument("--new", type=Path)
     p.add_argument("--live", type=Path)
     args = parser.parse_args(argv)
 
@@ -202,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         files = {name: (args.dir / name).read_bytes() for name in names}
         problems = check_release(release, files)
         for problem in problems:
-            print(f"::error::release {release.get('tag_name')}: {problem}")
+            print(f"::{args.annotate}::release {release.get('tag_name')}: {problem}")
         unchecked = [a["name"] for a in release.get("assets") or [] if a.get("name") in files and a.get("digest") is None]
         for name in unchecked:
             print(f"::warning::release {release.get('tag_name')}: GitHub gives no digest for {name}; its size matched")
@@ -211,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if problems else 0
     if args.cmd == "page-tag":
         print(page_release_tag(args.page.read_text(encoding="utf-8"), args.repo))
+        return 0
+    if args.cmd == "drafts":
+        for warning in draft_warnings(parse_pages(args.releases.read_text(encoding="utf-8")), args.tag):
+            print(f"::warning::{warning}")
         return 0
     if args.cmd == "count":
         counts = count_downloads(parse_pages(args.releases.read_text(encoding="utf-8")), dt.datetime.now(dt.timezone.utc))
@@ -221,9 +268,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{counts['total']} downloads ({counts['linux']} Linux, {counts['mac']} Mac) over "
               f"{counts['releases']} release(s) since {counts['since']}")
         return 0
-    deploy, reason = should_deploy(args.event, args.commit, _json_or_none(args.downloads), _json_or_none(args.live))
+    deploy, reason = should_deploy(args.event, _json_or_none(args.new), _json_or_none(args.live),
+                                   dt.datetime.now(dt.timezone.utc))
     print(f"deploy={'true' if deploy else 'false'}")
-    print(f"reason={reason}")
+    print(f"reason={json.dumps(' '.join(reason.split()))}")      # one line, quoted: a safe step output
     return 0
 
 
