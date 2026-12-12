@@ -1,0 +1,79 @@
+{
+ "path": "<HOME>/config/neuroscifi/setup.json",
+ "record": {
+  "console_url_file": "<HOME>/ind.console.url",
+  "db": "<HOME>/ind.sqlite",
+  "on_demand": [
+   "vision"
+  ],
+  "pocket_db": "<HOME>/ind.pocket.sqlite",
+  "profile": "full",
+  "services": [
+   {
+    "argv": [
+     "web",
+     "work",
+     "--db",
+     "<HOME>/ind.sqlite"
+    ],
+    "name": "research",
+    "what": "research worker"
+   },
+   {
+    "argv": [
+     "console",
+     "--db",
+     "<HOME>/ind.sqlite",
+     "--url-file",
+     "<HOME>/ind.console.url",
+     "--pocket-db",
+     "<HOME>/ind.pocket.sqlite"
+    ],
+    "name": "console",
+    "what": "owner console (open the URL written to the file, on this computer)"
+   },
+   {
+    "argv": [
+     "pocket",
+     "serve",
+     "--bind",
+     "192.0.2.10",
+     "--port",
+     "8765",
+     "--cert",
+     "<HOME>/config/neuroscifi/pocket/tls/fullchain.pem",
+     "--key",
+     "<HOME>/config/neuroscifi/pocket/tls/privkey.pem",
+     "--db",
+     "<HOME>/ind.pocket.sqlite",
+     "--instance-db",
+     "<HOME>/ind.sqlite",
+     "--allowed-host",
+     "spark",
+     "--allowed-host",
+     "spark.local",
+     "--allowed-host",
+     "localhost",
+     "--allowed-host",
+     "192.0.2.10",
+     "--allowed-host",
+     "127.0.0.1",
+     "--setup-port",
+     "8764",
+     "--ca-file",
+     "<HOME>/config/neuroscifi/pocket/neuroscifi-ca.crt"
+    ],
+    "name": "pocket",
+    "what": "Pocket bridge"
+   }
+  ],
+  "stack": [
+   "search",
+   "model",
+   "memory",
+   "voice"
+  ],
+  "version": 2,
+  "without": []
+ }
+}

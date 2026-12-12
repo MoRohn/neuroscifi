@@ -26,10 +26,12 @@ from neuroscifi import machine, stack
 from neuroscifi.machine import select
 from neuroscifi.resources import idle
 from stack_fakes import everything_running
+import test_resources_idle
 import test_stack_setup
 from test_stack_setup import Wizard
 
 home, computer = test_stack_setup.home, test_stack_setup.computer      # its fixtures: the computer setup sees
+fake = test_resources_idle.fake           # resources.idle's fake host (docker, systemctl, run.sh) and policy maker
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = Path(__file__).resolve().parent / "spark"
@@ -156,3 +158,45 @@ def test_the_plan_screen_of_a_fresh_machine_is_unchanged(capsys, monkeypatch, ho
 def test_the_plan_screen_of_a_machine_with_everything_running_is_unchanged(capsys, monkeypatch, home, computer):
     text = plan_screen(capsys, monkeypatch, home, computer, everything_running())
     assert text == golden("plan-running.txt", text)
+
+
+# ---- the systemd argv of a recorded start, stop and idle unload, and the setup record (review, MEDIUM 6) --------
+
+def test_the_systemctl_argv_of_a_start_a_stop_and_an_idle_unload_are_unchanged(tmp_path, fake):
+    idle_host = fake
+    from stack_fakes import FakeDocker
+    from test_stack_services import all_images, install, make_host
+    models = tmp_path / "models"
+    install(models, "model")
+    started = FakeDocker({}, all_images(tmp_path))
+    started.enabled.add("neuroscifi-vllm.service")
+    stopped = FakeDocker(everything_running(), all_images(tmp_path))
+    stopped.active.add("neuroscifi-vllm.service")
+    with machine.use(select.build("linux")):
+        stack.services.ensure("model", make_host(tmp_path, started, models=models))
+        stack.services.stop("model", make_host(tmp_path, stopped, models=models))
+        idle_host.units.add("neuroscifi-vllm.service")
+        policy = idle_host.make()
+        policy.unload("vllm", reason="recorded")
+        policy.load("vllm", reason="recorded")
+    lines = [f"{what}: {' '.join(argv)}" for what, calls in (("start", started.calls), ("stop", stopped.calls),
+                                                            ("idle", idle_host.calls))
+             for argv in calls if argv and argv[0] == "systemctl"]
+    text = "\n".join(lines) + "\n"
+    assert text == golden("systemctl.txt", text)
+
+
+def test_the_setup_record_written_on_linux_is_unchanged(capsys, monkeypatch, home, computer):
+    """The record a full setup writes (captured, not written) on the computer of the plan goldens, everything
+    running: its keys and values, with the home folder as <HOME>."""
+    from neuroscifi import cli, setup_cli
+    computer(everything_running())
+    written = []
+    monkeypatch.setattr(setup_cli, "_write_record", lambda path, record: written.append((path, record)))
+    with machine.use(select.build("linux")):
+        cli.main(["setup", "--yes", "--db", str(home / "ind.sqlite"), "--model-url", "http://127.0.0.1:9/v1"])
+    capsys.readouterr()
+    assert len(written) == 1
+    text = json.dumps({"path": str(written[0][0]), "record": written[0][1]}, indent=1, sort_keys=True)
+    text = text.replace(str(home), "<HOME>") + "\n"
+    assert text == golden("setup-record.json", text)
