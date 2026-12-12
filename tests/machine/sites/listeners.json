@@ -1,0 +1,19 @@
+{
+ "class": "pending",
+ "package": "MS-10",
+ "about": "listener owners and network facts: /proc/net tables, LAN addresses, interface names",
+ "sites": {
+  "neuroscifi.pocket.tls:<module>": {
+   "tool:docker": 1
+  },
+  "neuroscifi.pocket.tls:lan_addresses": {
+   "tool:ip": 1
+  },
+  "neuroscifi.webcortex.providers.openwebsearch:<module>": {
+   "path:/proc": 4
+  },
+  "neuroscifi.webcortex.providers.openwebsearch:_listens": {
+   "path:/proc": 2
+  }
+ }
+}

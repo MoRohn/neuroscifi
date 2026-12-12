@@ -1,0 +1,50 @@
+{
+ "class": "pending",
+ "package": "MS-12",
+ "about": "process identity (start times), descendants, lock holders, the lifeline (prctl), process lists",
+ "sites": {
+  "neuroscifi.archive:_start_time": {
+   "path:/proc": 1
+  },
+  "neuroscifi.internal_state:_locks": {
+   "path:/proc": 1
+  },
+  "neuroscifi.internal_state:_proc_locks": {
+   "path:/proc": 1
+  },
+  "neuroscifi.internal_state:snapshot": {
+   "path:/proc": 1
+  },
+  "neuroscifi.learning.cycle:_in_use": {
+   "path:/proc": 1
+  },
+  "neuroscifi.presence.activity:process_started": {
+   "path:/proc": 1
+  },
+  "neuroscifi.sleep.cli:_commands": {
+   "path:/proc": 2,
+   "read:sys.platform": 1
+  },
+  "neuroscifi.start_cli:_orphan_guard": {
+   "name:prctl": 3
+  },
+  "neuroscifi.start_cli:_orphan_guard.child": {
+   "name:prctl": 2
+  },
+  "neuroscifi.webcortex.browser:_descendants": {
+   "path:/proc": 2
+  },
+  "neuroscifi.webcortex.providers.openwebsearch:Daemon._recorded_pid": {
+   "path:/proc": 1
+  },
+  "neuroscifi.webcortex.providers.openwebsearch:_alive": {
+   "path:/proc": 1
+  },
+  "neuroscifi.webcortex.providers.openwebsearch:_starttime": {
+   "path:/proc": 1
+  },
+  "neuroscifi.webcortex.services:process_start": {
+   "path:/proc": 1
+  }
+ }
+}

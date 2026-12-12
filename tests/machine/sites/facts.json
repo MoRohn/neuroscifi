@@ -1,0 +1,38 @@
+{
+ "class": "pending",
+ "package": "MS-09",
+ "about": "machine facts: memory, pressure, load, GPU, the memory a process holds, the machine's name for its OS",
+ "sites": {
+  "neuroscifi.acceptance.nervous.bench.common:host": {
+   "read:platform.system": 1
+  },
+  "neuroscifi.acceptance.scenarios:_host": {
+   "tool:nvidia-smi": 1
+  },
+  "neuroscifi.learning.adapter.train:_memory": {
+   "path:/sys/": 1
+  },
+  "neuroscifi.nervous.mesh.embody:Embodiment.advert": {
+   "read:sys.platform": 1
+  },
+  "neuroscifi.resources.monitor:<module>": {
+   "path:/proc": 5
+  },
+  "neuroscifi.resources.monitor:gpu": {
+   "tool:nvidia-smi": 3
+  },
+  "neuroscifi.resources.monitor:pressure": {
+   "path:/proc": 1
+  },
+  "neuroscifi.sleep.cycle:_resident": {
+   "path:/proc": 1,
+   "read:sys.platform": 1
+  },
+  "neuroscifi.stack.contract:probe": {
+   "read:platform.system": 1
+  },
+  "neuroscifi.webcortex.cli:node_info": {
+   "path:/proc": 2
+  }
+ }
+}

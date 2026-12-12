@@ -1,0 +1,22 @@
+This is what setup will do:
+
+  NeuroSciFi itself: your individual, the owner console and Pocket for your phones.
+      Setup: will set it up.
+  The search engine: research looks things up on the web through your own search engine.
+      Now: ready. Setup: nothing to do.
+  The local model: answers and research are written on this computer.
+      Now: ready. Setup: nothing to do.
+  Memory by meaning: memory finds a fact asked in other words.
+      Now: ready. Setup: nothing to do.
+  Voice: you can talk to your Neuro agent and hear the answers.
+      Now: ready. Setup: nothing to do.
+  The vision model: a step on a screen with nothing to read but its picture can find a control by its look.
+      Now: installed. Setup: will set it up (it starts only when a step needs it).
+  Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.
+      Setup: will turn it on (you can turn it off at any time).
+  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust.
+      Setup: will turn it on (you can turn it off at any time).
+
+  Nothing to download.
+  Memory: all of them together hold about 58 GB, and they are loaded already.
+  Time: about a minute; it also checks the model files already here, once.

@@ -1,0 +1,34 @@
+{
+ "class": "pending",
+ "package": "MS-17",
+ "about": "systemctl: is-active, is-enabled, start, stop of the units",
+ "sites": {
+  "neuroscifi.resources.idle:Idle._stop_after_failure": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.resources.idle:Idle._systemd": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.resources.idle:Idle.load": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.resources.idle:Idle.unload": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.sleep.cli:_timer_enabled": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.stack.services:_active": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.stack.services:_enabled": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.stack.services:_start_parts": {
+   "tool:systemctl": 1
+  },
+  "neuroscifi.stack.services:stop": {
+   "tool:systemctl": 1
+  }
+ }
+}

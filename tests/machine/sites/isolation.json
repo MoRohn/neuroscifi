@@ -1,0 +1,78 @@
+{
+ "class": "pending",
+ "package": "MS-25",
+ "about": "bounds and sandboxes of child processes: RLIMIT_AS, child environments, the NERVOUS sandbox, forbidden roots",
+ "sites": {
+  "neuroscifi.acceptance.learning.arms:Relay.expected": {
+   "name:C.UTF-8": 2
+  },
+  "neuroscifi.acceptance.learning.arms:_links_and_attach": {
+   "path:/proc": 4
+  },
+  "neuroscifi.acceptance.learning.arms:_named_checkouts": {
+   "path:/proc": 1
+  },
+  "neuroscifi.acceptance.learning.arms:_parent_process": {
+   "path:/proc": 1
+  },
+  "neuroscifi.acceptance.learning.arms:fence": {
+   "path:/proc": 1
+  },
+  "neuroscifi.acceptance.learning.arms:separate": {
+   "name:prctl": 1,
+   "read:sys.platform": 2
+  },
+  "neuroscifi.acceptance.learning.learned:FreshTest.__init__": {
+   "name:C.UTF-8": 2
+  },
+  "neuroscifi.acceptance.omni.hostile:build": {
+   "path:/tmp/": 1
+  },
+  "neuroscifi.acceptance.omni.isolate:main": {
+   "name:RLIMIT_AS": 1
+  },
+  "neuroscifi.acceptance.omni.isolate:run_isolated": {
+   "name:C.UTF-8": 1
+  },
+  "neuroscifi.artifacts.guarded:_bound_kernel": {
+   "read:sys.platform": 1
+  },
+  "neuroscifi.artifacts.guarded:_child": {
+   "read:sys.platform": 2
+  },
+  "neuroscifi.artifacts.guarded:_memory_bound": {
+   "name:RLIMIT_AS": 1
+  },
+  "neuroscifi.artifacts.guarded:_set_limits": {
+   "name:RLIMIT_AS": 1
+  },
+  "neuroscifi.artifacts.guarded:check": {
+   "name:C.UTF-8": 1
+  },
+  "neuroscifi.learning.candidate:test": {
+   "name:C.UTF-8": 2
+  },
+  "neuroscifi.nervous.authority:<module>": {
+   "path:/proc": 1
+  },
+  "neuroscifi.nervous.levels.mobile:AdbRunner.environ": {
+   "name:C.UTF-8": 1
+  },
+  "neuroscifi.nervous.levels.sandbox:<module>": {
+   "name:C.UTF-8": 1,
+   "name:XDG_RUNTIME_DIR": 1,
+   "path:/dev/shm": 2,
+   "path:/tmp/": 1
+  },
+  "neuroscifi.nervous.levels.sandbox:Limits.rlimits": {
+   "name:RLIMIT_AS": 1
+  },
+  "neuroscifi.nervous.levels.sandbox:command": {
+   "path:/proc": 1,
+   "path:/usr/bin/": 1
+  },
+  "neuroscifi.nervous.levels.structure_web:<module>": {
+   "name:XDG_RUNTIME_DIR": 1
+  }
+ }
+}

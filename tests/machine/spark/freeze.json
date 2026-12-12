@@ -1,0 +1,217 @@
+{
+ "about": "The Spark's deploy files and catalog entries at the freeze; a change names its package (by) and reason (why).",
+ "files": {
+  "deploy/vllm/run.sh": {
+   "sha256": "2ef60aaaeab583571cf54b4617ff5ace821a504b9743bc07eec4329fa35bc9b8",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/vllm/vllm.env": {
+   "sha256": "f1309bfbc76376695e28c66e091b02f921df53ea8a6c479203a903e6d068f4f4",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/voice/Dockerfile.asr": {
+   "sha256": "a26a2f46e4d7d239ecbc858626f5062971f22d058823607d04b8551e54545b70",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/voice/Dockerfile.tts": {
+   "sha256": "bbcd14e33402753a303fee2f70fc02795722ae1943ad70a98f249205db0171d6",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/voice/constraints.txt": {
+   "sha256": "d9a93b1994aca11284316f8b8e78244370078fa8be858e85d9c5437b399a6a41",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/voice/run.sh": {
+   "sha256": "3b2e5fdde625911897aa817e997089d6023b57c43ab61f04da504449915f3842",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/voice/tts_server.py": {
+   "sha256": "37eb081c87fae0d432bc9ada7a28c6427bc9c9554903a4d81cb8e1efa6596d1b",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/voice/voice.env": {
+   "sha256": "428fc1858cf8e1b9662a4ae9a92801cba9d2417ec658468edd4340b24562e4a1",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/memory/forward.py": {
+   "sha256": "04fdf46f19bb1352b8df381254411c1d77de2dce64ca2a6943ca34518198731e",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/memory/memory.env": {
+   "sha256": "9a9aaf62a0fd93d73382690681496aaf004eeed750d7ea9558c9ad1dafaf9f8f",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/memory/run.sh": {
+   "sha256": "d3247956a6a7db3ad76090935ad39649e0cfee34367b11a2a2b76421b1c2b9f5",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/memory/server.py": {
+   "sha256": "af3e92fbdf4f77216d137fa154bc9bb5de951bbb825090b4a31637881c4a403e",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/vision/run.sh": {
+   "sha256": "a00eaf868b1b95d8c47acad623cbd304acfaba50b92a8c367bf201ce685fd507",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/vision/vision.env": {
+   "sha256": "e054961ccf2df8586d18e61fbffee514d180b12a5189a248b660da306b22cef6",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/hardening_probe.py": {
+   "sha256": "c65d735b64ad80dbafaa0e578a7fafafc1ce7f6b31883ed1d8afb35a68f31b5f",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-checkpoint.service": {
+   "sha256": "e1507a5e6d815b5b83e526f523c5fbdf96795112c0a4c47494db37736dfbb501",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-checkpoint.timer": {
+   "sha256": "cb47dfbf783b9e56cea2926bbda37d4517b4ec003dffffdddbd09a49178ef2aa",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-console.service": {
+   "sha256": "f9b8faba88cc83c66eff835e99e47d0b863449932ae4429f294f37047a32df48",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-idle.service": {
+   "sha256": "1f4f5135ac6a2b92adf440ab73c51f59f23bb7f9fb796287f177e62184423959",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-idle.timer": {
+   "sha256": "75f43a64fa9db7dba43ca4a808500f49f837dafa6037219e7f18e8c59244302c",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-memory-embed.service": {
+   "sha256": "0010949f72272bec70b99ea1ac9b9fdde5d0b0c62eb93398cbf5205576e0ff6a",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-memory-rerank.service": {
+   "sha256": "80a05bd06e10739fe9c2a225e4f4765f54fa155b25c723a44c62627496cc8f72",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-memory.service": {
+   "sha256": "37f0661b82ff74981988aa62f007bb115fa1fbf353ef7394251f1d0ecfca43c1",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-pocket.service": {
+   "sha256": "5dcca2eab28345f9a10c33d6bde4faf0486a270d6b68cc3897df78f93a2eb44a",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-searxng.service": {
+   "sha256": "6938d61c93a3dfd3519ed8f23a22e2e2d9106e0d1a2bd5b902b5a4a8f4e44710",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-vllm.service": {
+   "sha256": "e2ee0a5c5401f13488fddc084b5bfee4636d3d472c929fdb92a075d465b89ecb",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-voice-asr.service": {
+   "sha256": "b697e283732f7cba7113dd3a9b5b2bcb34437b7d1adb07708aae633ac4bb5715",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-voice-tts.service": {
+   "sha256": "d9a5315d17db11745bb5de227206cef8a3b8aad70df634095f7383f2ae23aeec",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-wake.path": {
+   "sha256": "b0b2e0ee602e96f19d5015924c017a0b4d27934f91652600e08e4212468f5f0f",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-wake.service": {
+   "sha256": "0e3d7687b67742c1d29dde4c2ea7a412c5ffe138d19c2cc141404d6f6b914bba",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-webcortex-tick.service": {
+   "sha256": "fef230ec08a71b3f795f55d7dacee2c3dc5f8485ddfe86052d0a2ad6f313ac55",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-webcortex-tick.timer": {
+   "sha256": "3746b8732d08ed9ee2eb5e26f292759f252102cd53ac1897286340a9170c2441",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-webcortex.service": {
+   "sha256": "e86d25a29407a23ebf27f6757d854936afb19b0dc139653f84ff7dd9b08c1324",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/systemd/neuroscifi-websearch.service": {
+   "sha256": "47ff0c4e4d7cd1ed949aac29d23a714bd27a93e0d34ea65371823428e13297bb",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/install.sh": {
+   "sha256": "6af9206a069cd8ec134b998af2b33b367f081c2abdc040019757391046da4c3c",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "deploy/searxng/settings.yml": {
+   "sha256": "4c97858d6549df41ea4a410df60349c819e8d69201a9fa94d18dabda7a0de9fb",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  }
+ },
+ "catalog": {
+  "qwen3-30b-a3b-instruct-2507-fp8": {
+   "sha256": "2b3cb2388d30a55dc88f8bf30505f4a41b14feae527212e307a1dc1475750ed9",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "qwen3-embedding-0.6b": {
+   "sha256": "221ff9023766c97b559a209e3f6a6c1c7bf3f9e4a54315a6c7df504b8735f9e4",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "qwen3-reranker-0.6b": {
+   "sha256": "20b153bbb4bc023657fd50107144b5a7ffff4b03569d86eca577ec8ef3680cb5",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "whisper-large-v3-turbo": {
+   "sha256": "3d93b1b9abd715edea90f631c41dc99a45474c4c0da2aacaaa01adab77fb1e7c",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "kokoro-82m": {
+   "sha256": "15d2e1000cac00b4da4f64b6b92d44f193a6522a3f53faaa974e6ad265266300",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  },
+  "holo-3.1-9b": {
+   "sha256": "729d4a6fe31924819b12f0e59155a590166e7c5474c57b06e95e7b7e581839b1",
+   "by": "MS-06",
+   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+  }
+ }
+}

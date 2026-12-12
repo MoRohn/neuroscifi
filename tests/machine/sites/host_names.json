@@ -1,0 +1,13 @@
+{
+ "class": "pending",
+ "package": "MS-29b",
+ "about": "the host's name read through os.uname() (the machine id replaces it)",
+ "sites": {
+  "neuroscifi.acceptance.mcs.seal:_private": {
+   "read:os.uname": 1
+  },
+  "neuroscifi.nervous.runner:executed_on": {
+   "read:os.uname": 1
+  }
+ }
+}

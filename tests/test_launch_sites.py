@@ -166,6 +166,8 @@ SITES = {
         (1, "request", "reloads a service a voice session or call is about to use"),
     ("neuroscifi.resources.monitor:_run", "process"):
         (1, "request", "one read-only system query (nvidia-smi, docker ps) for `nsf resources`, with a timeout"),
+    ("neuroscifi.machine.facts:run", "process"):
+        (1, "request", "one read-only fact query of the machine layer (nvidia-smi, sysctl), with a timeout"),
     ("neuroscifi.resources.policy:background_model_slot", "loop"):
         (1, "request", "waiting, bounded by a deadline, for a model slot one background call needs"),
     ("neuroscifi.voice.hub:VoiceHub._write_later", "thread"):
