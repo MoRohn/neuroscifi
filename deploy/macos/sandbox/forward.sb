@@ -69,5 +69,5 @@
       (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
       (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
       (global-name "com.apple.system.notification_center"))
-(deny sysctl-read (sysctl-name "kern.procargs") (sysctl-name "kern.procargs2"))
+(deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
 (deny process-info* (target others))
