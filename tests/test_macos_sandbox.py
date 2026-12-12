@@ -17,6 +17,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 
 import pytest
 
@@ -238,17 +239,73 @@ def test_contain_refuses_what_the_profile_does_not_declare_or_a_value_of_the_wro
 
 def test_the_watchdog_kills_past_the_cap_or_the_time_and_lets_a_small_child_finish():
     sleeper = [sys.executable, "-c", "import time; time.sleep(30)"]
-    proc = subprocess.Popen(sleeper)
+    proc = subprocess.Popen(sleeper, start_new_session=True)
     readings = iter([10, 20, 101, 5])
     result = contain.watch(proc, 100, poll=0.01, read=lambda pid: next(readings))
     assert result == {"verdict": "resource_limit", "why": "memory", "peak": 101, "readings": 3,
                       "returncode": result["returncode"]} and result["returncode"] != 0
-    proc = subprocess.Popen(sleeper)
+    proc = subprocess.Popen(sleeper, start_new_session=True)
     result = contain.watch(proc, 1 << 40, seconds=0.3, poll=0.01)
     assert result["verdict"] == "resource_limit" and result["why"] == "time" and result["peak"] > 0
-    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     result = contain.watch(proc, 1 << 40, seconds=30)
     assert result["verdict"] == "finished" and result["why"] is None and result["returncode"] == 0
+
+
+def test_the_watchdog_fails_closed_when_it_cannot_measure_and_kills_the_whole_group(tmp_path):
+    sleeper = [sys.executable, "-c", "import time; time.sleep(30)"]
+
+    def unreadable(pid):
+        raise OSError("no reading")
+
+    proc = subprocess.Popen(sleeper, start_new_session=True)
+    started = time.monotonic()
+    result = contain.watch(proc, 1 << 40, poll=0.01, read=unreadable)
+    assert result["verdict"] == "unmeasured" and result["why"] == "unmeasured" and result["readings"] == 0
+    assert time.monotonic() - started < 5 and result["returncode"] != 0
+    readings = iter([10, None, None, 10, None, 10] + [10] * 1000)       # short gaps are forgiven
+
+    def gappy(pid):
+        now = next(readings)
+        if now is None:
+            raise OSError("no reading")
+        return now
+
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.5)"], start_new_session=True)
+    assert contain.watch(proc, 100, poll=0.01, read=gappy)["verdict"] == "finished"
+    record = tmp_path / "grandchild"                # a child that started one of its own: both are killed
+    parent = ("import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; "
+              "time.sleep(60)']); open(sys.argv[1], 'w').write(str(p.pid)); time.sleep(60)")
+    proc = subprocess.Popen([sys.executable, "-c", parent, str(record)], start_new_session=True)
+    assert wait_until(lambda: record.exists() and record.read_text())
+    grandchild = int(record.read_text())
+    assert contain.watch(proc, 1 << 40, seconds=0.5, poll=0.01)["why"] == "time"
+    assert wait_until(lambda: not alive(grandchild))
+    proc = subprocess.Popen(sleeper)                # not leading its own group: refused, and not left running
+    with pytest.raises(ValueError, match="start_new_session"):
+        contain.watch(proc, 1 << 40)
+    assert proc.returncode is not None
+
+
+def wait_until(condition, seconds=10.0) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def alive(pid) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:                                            # a zombie no one has reaped yet is not running
+        with open(f"/proc/{pid}/stat") as fh:
+            return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
 
 
 def test_the_footprint_of_a_process_is_read_on_this_platform():

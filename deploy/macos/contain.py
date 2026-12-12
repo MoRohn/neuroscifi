@@ -5,10 +5,13 @@ Studio design §8 rows 1-3; packages MS-25p and MS-26p).
                                every parameter the profile declares given, and paths resolved: the sandbox compares
                                real paths (/private/tmp, never /tmp), so a path given through a link would match
                                nothing;
-  watch(proc, cap)             polls a child's physical footprint every 20 ms and kills it past `cap` bytes: macOS
-                               accepts no RLIMIT_AS (the macOS runner's probe, 2026-12-05), so this is the decode
-                               child's memory bound there. Not a hard ceiling: an allocation between two readings
-                               can pass the cap by (allocation rate x 20 ms) before the kill.
+  watch(proc, cap)             polls a child's physical footprint every 20 ms and kills its process group past `cap`
+                               bytes: macOS accepts no RLIMIT_AS (the macOS runner's probe, 2026-12-05), so this is
+                               the decode child's memory bound there. Not a hard ceiling: an allocation between two
+                               readings can pass the cap by (allocation rate x 20 ms) before the kill. It fails
+                               closed: when the footprint cannot be read for UNMEASURED seconds, the child is killed
+                               with the verdict "unmeasured". The child must lead its own process group
+                               (Popen(..., start_new_session=True)), so the kill reaches whatever it started.
 
 Nothing here is wired into a launcher or into artifacts/guarded.py yet: MS-25 and MS-26 do that, after the
 negative controls of deploy/macos/sandbox_probe.py have passed on macOS. `sandbox-exec` is deprecated by Apple but
@@ -19,6 +22,7 @@ import ctypes
 import os
 from pathlib import Path
 import re
+import signal
 import sys
 import time
 
@@ -29,7 +33,8 @@ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "service.sb", "asr": "service.sb",
             "tts": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
 DERIVED = ("PROGRAM",)          # set by contain() from argv[0], never by the caller
-POLL = 0.02                     # seconds between two readings of the footprint (DESIGN §8: 20 ms)
+POLL = 0.02
+UNMEASURED = 0.1            # seconds of failed readings after which the child is killed, unmeasured                     # seconds between two readings of the footprint (DESIGN §8: 20 ms)
 _DECLARED = re.compile(r"^;; params:((?: [A-Z_]+)+)$", re.M)
 _PARAM = re.compile(r'\(param "([A-Z_]+)"\)')
 
@@ -128,19 +133,33 @@ def footprint(pid) -> int:
     return _darwin_footprint(pid) if sys.platform == "darwin" else _linux_footprint(pid)
 
 
-def watch(proc, cap, *, seconds=None, poll=POLL, read=footprint) -> dict:
-    """Wait for `proc` (a subprocess.Popen), killing it when its footprint passes `cap` bytes or it runs past
-    `seconds`. {"verdict": "finished" | "resource_limit", "why": None | "memory" | "time", "peak": the largest
-    footprint read, "readings", "returncode"}."""
+def watch(proc, cap, *, seconds=None, poll=POLL, read=footprint, unmeasured=UNMEASURED) -> dict:
+    """Wait for `proc` (a subprocess.Popen started with start_new_session=True), killing its process group when its
+    footprint passes `cap` bytes, when it runs past `seconds`, or when its footprint cannot be read for `unmeasured`
+    seconds. {"verdict": "finished" | "resource_limit" | "unmeasured", "why": None | "memory" | "time" |
+    "unmeasured", "peak": the largest footprint read, "readings", "returncode"}."""
+    try:
+        leads = os.getpgid(proc.pid) == proc.pid
+    except ProcessLookupError:
+        leads = proc.poll() is not None
+    if not leads:
+        proc.kill()
+        proc.wait()
+        raise ValueError("watch() needs a child that leads its own process group (start_new_session=True)")
     end = None if seconds is None else time.monotonic() + seconds
     peak = readings = 0
-    why = None
+    why = failing = None
     while proc.poll() is None:
         try:
             now = read(proc.pid)
         except (OSError, ValueError, IndexError):
             now = None
-        if now is not None:
+        if now is None:
+            failing = failing or time.monotonic()
+            if time.monotonic() - failing >= unmeasured:
+                why = "unmeasured"
+        else:
+            failing = None
             readings += 1
             peak = max(peak, now)
             if now > cap:
@@ -148,9 +167,12 @@ def watch(proc, cap, *, seconds=None, poll=POLL, read=footprint) -> dict:
         if why is None and end is not None and time.monotonic() > end:
             why = "time"
         if why is not None:
-            proc.kill()
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             break
         time.sleep(poll)
     proc.wait()
-    return {"verdict": "resource_limit" if why else "finished", "why": why, "peak": peak, "readings": readings,
-            "returncode": proc.returncode}
+    verdict = "finished" if why is None else "unmeasured" if why == "unmeasured" else "resource_limit"
+    return {"verdict": verdict, "why": why, "peak": peak, "readings": readings, "returncode": proc.returncode}

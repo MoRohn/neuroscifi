@@ -341,7 +341,8 @@ class Run:
             argv = _contain_module().contain(argv, profile, params)
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": self.home}
         return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                env=env, cwd="/", text=True, preexec_fn=_decode_limits if limits else None)
+                                env=env, cwd="/", text=True, start_new_session=True,
+                                preexec_fn=_decode_limits if limits else None)
 
     def profile(self, name) -> dict:
         params, actions = getattr(self, name)()
