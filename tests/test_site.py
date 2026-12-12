@@ -320,7 +320,9 @@ def test_site_guided_page_is_one_screen_with_two_downloads_steps_the_terminal_wa
     html = (built / "get" / "index.html").read_text(encoding="utf-8")
     page = Page(html)
     links = {a.get("id"): a["href"] for t, a in page.tags if t == "a" and "btn-dl" in a.get("class", "").split()}
-    assert links == {"dl-linux": "../NeuroSF-Installer-Linux.zip", "dl-mac": "../NeuroSF-Installer-Mac.zip"}
+    release = "https://github.com/MoRohn/neuroscifi/releases/download/installer-"      # tests/test_site_downloads.py
+    assert {k: re.sub(r"installer-[0-9a-f]{12}/", "installer-", v) for k, v in links.items()} == {
+        "dl-linux": f"{release}NeuroSF-Installer-Linux.zip", "dl-mac": f"{release}NeuroSF-Installer-Mac.zip"}
     assert all("download" in a for t, a in page.tags if t == "a" and "btn-dl" in a.get("class", "").split())
     assert not [a for t, a in page.tags if "stage" in a.get("class", "").split()], "no wizard stages are left"
     radios = [a["value"] for t, a in page.tags if t == "input" and a.get("name") == "os"]

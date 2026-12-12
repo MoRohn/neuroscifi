@@ -57,11 +57,11 @@
 
       <div class="dl" aria-live="polite">
         <div class="for-linux">
-          <a class="btn btn-primary btn-dl" id="dl-linux" href="../NeuroSF-Installer-Linux.zip" download>Download for Linux</a>
+          <a class="btn btn-primary btn-dl" id="dl-linux" href="{{RELEASE_DOWNLOAD}}NeuroSF-Installer-Linux.zip" rel="nofollow" download>Download for Linux</a>
           <p class="dl-meta">NeuroSF-Installer-Linux.zip · {{LINUX_ZIP_SIZE}} · for a 64-bit Linux computer (x86_64 or aarch64)</p>
         </div>
         <div class="for-mac">
-          <a class="btn btn-primary btn-dl" id="dl-mac" href="../NeuroSF-Installer-Mac.zip" download>Download for Mac (beta)</a>
+          <a class="btn btn-primary btn-dl" id="dl-mac" href="{{RELEASE_DOWNLOAD}}NeuroSF-Installer-Mac.zip" rel="nofollow" download>Download for Mac (beta)</a>
           <p class="dl-meta">NeuroSF-Installer-Mac.zip · {{MAC_ZIP_SIZE}} · for a Mac with Apple silicon</p>
           <p class="beta-note" id="beta-note"><span class="badge beta">Beta only on Mac Studio</span> Built for the Mac&nbsp;Studio, not yet verified on a real one, no guarantee.</p>
         </div>
@@ -69,6 +69,7 @@
           <p class="notyet-h">Windows: not yet.</p>
           <p>Nothing installs on Windows today, so there is nothing to download. If you have a Linux computer, or a Mac&nbsp;Studio for the beta, choose it below. To hear when more computers arrive, watch the repository's <a href="https://github.com/MoRohn/neuroscifi/releases">releases</a>.</p>
         </div>
+        {{DOWNLOADS_LINE}}
         <p class="phone-note" id="phone-note" hidden>You seem to be on a phone or tablet. Download it on the computer your Neuro agent will live on.</p>
       </div>
 
@@ -155,6 +156,7 @@
             <div><dt><code>NeuroSF-Installer-Mac.zip</code></dt><dd><code id="sha-mac">{{MAC_ZIP_SHA256}}</code></dd></div>
           </dl>
           <p>The file in each zip is <code>install.sh</code> with one line changed, <code>FROM_DOWNLOAD=1</code>: opened with a double-click, it finds itself a terminal window.</p>
+          <p class="dl-src">The Download buttons fetch the zips from this installer's <a href="{{RELEASE_PAGE}}">GitHub release</a>, which is never replaced. The same files sit beside <code>install.sh</code> on this site for the terminal way, where nothing is counted.{{DOWNLOADS_NOTE}}</p>
         </div>
 
         <h3>Afterwards</h3>

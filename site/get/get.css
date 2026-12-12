@@ -37,6 +37,11 @@
 .btn-dl { min-height: 56px; padding: 14px 32px; font-size: 1.0625rem; border-radius: var(--r-pill); }
 .dl-meta { margin: 12px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .beta-note { margin: 10px 0 0; font-size: .85rem; color: var(--ink-muted); }
+/* the count (rendered at build time, absent without one): one quiet line, its time smaller beneath it */
+.dl-count { margin: 14px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.dl-n { color: var(--ink); font-weight: 600; }
+.dl-at { display: block; font-size: var(--fs-xs); }
+.js[data-os="windows"] .dl-count { display: none; }   /* nothing to download there */
 .badge.beta { margin-right: 6px; font-weight: 600; letter-spacing: .02em; color: var(--ink); border-color: var(--line-strong); }
 .phone-note { margin: 14px 0 0; font-size: var(--fs-sm); color: var(--ink); }
 .notyet { padding: 20px 22px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
@@ -109,6 +114,7 @@ html:not(.js) .os-switch { display: none; }   /* without script every download a
 @media (max-width: 559px) { .review-steps li { grid-template-columns: 1.6em 1fr; } .review-steps code { grid-column: 2; } }
 .verify { margin: 18px 0 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-muted); }
 .verify p { margin: 0; font-size: .92rem; color: var(--ink-muted); }
+.verify .dl-src { margin-top: 10px; }
 .shas { margin: 10px 0 12px; display: grid; gap: 8px; }
 .shas > div { display: grid; gap: 2px; }
 .shas dd { margin: 0; }

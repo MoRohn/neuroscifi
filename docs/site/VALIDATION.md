@@ -297,6 +297,95 @@ were captured and looked at.
 platform guess on a real Mac, Windows computer or DGX Spark (simulated by overriding `navigator.platform`); a real
 download opened by a double-click (see [the installer's validation](../install/VALIDATION.md#the-downloads)).
 
+## The downloads counter (get/), 2026-12-12
+
+The Download buttons now point at the installer's GitHub release, and `get/` shows GitHub's download count of it
+([README.md](README.md#the-downloads-counter)). Measured on a local build of the `worktree-agent-a21435bb363e3fbb1`
+branch (stand-in installer for the browser tests, the real one for `build_site.py`), served under `/neuroscifi/`
+from `127.0.0.1`, Chromium on the ARM reference workstation. No release was made and no workflow was run.
+
+**Tests**
+
+| Command | Result |
+|---|---|
+| `ruff check .` | clean |
+| `pytest -q tests/test_site.py tests/test_site_downloads.py tests/test_install_script.py tests/test_check_cli.py tests/test_unique_test_names.py tests/test_ci_shards.py` | 219 passed in 121 s |
+| `pytest -q -p nsf_nospeech tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 42 passed in 64 s (27 + 15, Chromium) |
+| `NSF_E2E_FONT_ADJUST=0.56 pytest -q -p nsf_nospeech tests/e2e/test_get_e2e.py` | 27 passed in 19 s |
+| `shellcheck -s bash -e SC2086` on every `run:` block of `pages.yml` (`koalaman/shellcheck:stable`) | clean (SC2086 left out: `$COUNT_ARGS` is unquoted on purpose) |
+| `python scripts/site/build_site.py --downloads SAMPLE` / without | 58 / 57 files; the two builds differ only in `get/index.html` and `downloads.json` |
+| `python scripts/site/check_links.py` | 19 files, 0 broken links |
+
+[`tests/test_site_downloads.py`](../../tests/test_site_downloads.py) (new, 42 tests): the sum (other releases, a
+prefix that is not `installer-`, `.sha256` and other assets, drafts, two pages of `gh api --paginate` output with a
+release on both, no release at all, a counted zero, a negative count refused); the tag (the sha256 of the two
+`.sha256` files, the same twice, a new one for a changed installer) and the release's name and notes; the release
+check (exact files, sizes, digests, a missing or extra asset, a draft, an asset not fully uploaded, no digest);
+the buttons' release addresses (and another repository's); the build with and without a count (no line, no
+sentence, no `downloads.json` without one); the line's words for 0, 1, 2, 999, 1,000, 1,284 and 1,234,567, its
+`<time>` elements; counts the build refuses; when a run deploys (eight cases); and that no workflow or site script
+fetches a `releases/download` address, uses `gh release download`, or reads `browser_download_url`.
+`tests/e2e/test_get_e2e.py`: every `releases/download` request is answered from the build's own copy (`page.route`),
+the click downloads the file with the site copy's sha256 and reaches nothing else; the counter line under the
+download on Linux and the Mac (two lines of text, both `datetime`s, tabular figures, no animation, under the meta and
+aligned with the button), hidden for Windows; the note in the terminal way.
+
+**The workflow, dry-run here.** The `run:` blocks of the build and smoke jobs were run in order with a stand-in `gh`
+(a script that keeps one fake repository's releases in a file) and a local server as the live site: a first push
+made the release with `--latest=false` and `--target`, checked it and built "0 downloads"; a second push only looked
+it up; scheduled runs skipped the deploy when nothing changed, deployed when two downloads appeared or the commit
+differed, and skipped when the count could not be fetched (with a warning); a release whose Mac zip was one byte
+longer failed the run (`::error::… 75282 bytes on the release, 75281 in this build`); the smoke script passed
+against the local site and read the release through the stand-in API only.
+
+*After the independent review (same day):* the release moved to its own job, the only one with `contents: write`,
+run only on `main` (another branch: a `not-main` job fails with a message, nothing is made); the build job is
+`contents: read` and needs the release job's checked tag (`--release-tag`); every action is pinned by commit SHA. A
+scheduled run warns instead of failing on any lookup, creation, read-back or count failure, or a live site that does
+not answer, skips the link check, and decides on the live `downloads.json`'s tag, inputs digest and count (no longer the
+commit), deploying also when the live count is more than 20 hours old (23 at first; lowered at the second review); the note says a "Counted" date more than a day
+old means counting has stopped. The `reason=` output is one quoted line; the Download links carry `rel="nofollow"`;
+`page-tag` reads the buttons with an HTML parser; the release job warns about a leftover draft named like the tag;
+the no-release-fetch search covers every workflow, every script under `scripts/` and every browser test. Rerun:
+
+| Command | Result |
+|---|---|
+| `ruff check .` | clean |
+| `pytest -q tests/test_site.py tests/test_site_downloads.py tests/test_unique_test_names.py` | 83 passed (28 + 53 + 2) |
+| `pytest -q -p nsf_nospeech tests/e2e/test_get_e2e.py tests/e2e/test_site_e2e.py` | 42 passed in 64 s (27 + 15, Chromium) |
+| `shellcheck -s bash -e SC2086` on every `run:` block of `pages.yml` (seven) | clean |
+
+The dry run was repeated against the new jobs, with a harness that evaluates each job's and step's `if:` as GitHub
+would: a first push with a leftover draft named like the tag (warned about, then the release made with
+`--latest=false`, deployed); a second push (looked up, deployed); scheduled runs with nothing changed and with a main
+commit outside the site's inputs (no deploy, no link check), with two new downloads, with a changed `site/` file whose
+push deployment had failed, and with a live count 25 hours old (each deployed); a rate limit (HTTP 403) on the release
+lookup and on the release list in a scheduled run (a warning, nothing built or deployed, exit 0) and on the lookup in
+a push (an error, exit 1); a live site that does not answer (a warning, no deploy); a release one byte longer (an error
+and exit 1 on a push and on a scheduled run alike, after the second review); a run by hand on another branch (the `not-main` job's
+error, nothing else). The smoke script passed against the deployed local site.
+
+*After the second review (same day):* a release whose files are not this build's is an error on every run, scheduled
+ones included (API failures stay warnings on a schedule); the release job gives `setup-python` no token
+(`token: ""`); the build job has `pages: read` (configure-pages v5.0.0 without `enablement` only calls
+`GET /repos/OWNER/NAME/pages`: `src/api-client.js` at the pinned SHA); a count is redeployed after 20 hours. Rerun:
+`ruff check .` clean; `pytest -q tests/test_site.py tests/test_site_downloads.py` 81 passed (28 + 53); shellcheck on the seven `run:` blocks clean; the dry run's
+scheduled mismatch case: two `::error::` lines and exit 1 (a push: the same), while a rate limit on a scheduled lookup stays a warning with exit 0.
+
+**Screenshots** (`get/` with a count of 1,284 at 1440 × 900 for Linux and a Mac in dark, at 390 × 844 for the same,
+and the same four without a count, and the terminal way's verification block) were captured and looked at. The line
+sits under the download's file name and size (under the beta note on a Mac), one size smaller in muted ink, the
+number in the ink colour; the time beneath it one size smaller again.
+
+**The product page.** The count is not repeated near Begin's "Get NeuroSF" button. Begin is one heading, two sentences
+and one button; a bare number there would read as a sales figure without the words that keep it honest (downloads,
+not people; automated downloads included), which live on `get/`, beside the files it counts.
+
+**Not validated:** the workflow on GitHub (it has not run: the pinned actions' behaviour at those SHAs, the first release, `gh release create` with
+`--latest=false` when the repository has no other release, the API's `digest` field on real assets, the schedule and
+how late GitHub starts it, the Pages environment accepting a scheduled deployment); real Safari, Firefox and phones;
+a screen reader reading the two-line counter.
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site

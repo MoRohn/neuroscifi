@@ -2,11 +2,16 @@
 it, with a stand-in installer (tests/data/site/install.sh) from which the build makes the two downloads. One screen:
 the download picked from the browser's platform (Linux, the Mac beta, Windows not yet), the switch to choose another,
 the downloads' addresses and sizes, the five steps, the terminal way folded away (Copy, the options, every sha256),
-the questions; reduced motion; phone and desktop layouts; axe in light and dark. tests/test_site.py checks the build."""
+the questions; reduced motion; phone and desktop layouts; axe in light and dark. The build is given a downloads count,
+so the counter line shows; the Download buttons point at the installer's GitHub release, and every request for a release
+file is answered here from the build's own copy (page.route), never by GitHub: a test's click must not add to the count.
+tests/test_site.py and tests/test_site_downloads.py check the build."""
 import functools
 import hashlib
 import http.server
 import importlib.util
+import json
+import re
 import threading
 import urllib.request
 from pathlib import Path
@@ -22,6 +27,9 @@ INSTALLER = ROOT / "tests" / "data" / "site" / "install.sh"
 ZIPS = {"linux": "NeuroSF-Installer-Linux.zip", "mac": "NeuroSF-Installer-Mac.zip"}
 # what a browser on each computer says (navigator.platform; userAgentData is hidden so that the platform decides)
 PLATFORMS = {"linux": "Linux x86_64", "mac": "MacIntel", "windows": "Win32"}
+RELEASE = re.compile(r"^https://github\.com/MoRohn/neuroscifi/releases/download/installer-[0-9a-f]{12}/(NeuroSF-Installer-(?:Linux|Mac)\.zip)$")
+COUNTS = {"total": 1284, "linux": 900, "mac": 384, "releases": 2, "since": "2026-12-12T09:14:02Z",
+          "counted_at": "2026-12-12T14:07:31Z"}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -42,7 +50,8 @@ def site(tmp_path_factory):
     spec = importlib.util.spec_from_file_location("site_build_get_e2e", ROOT / "scripts" / "site" / "build_site.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.build(root / SUBPATH, base, installer=INSTALLER)
+    (root / "downloads-count.json").write_text(json.dumps(COUNTS))
+    module.build(root / SUBPATH, base, installer=INSTALLER, downloads=root / "downloads-count.json")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield base
@@ -50,8 +59,27 @@ def site(tmp_path_factory):
     server.server_close()
 
 
+def answer_release(page, site):
+    """Every request for a release file is answered from the build's own copy of that file, never by GitHub (whose
+    count would go up), and recorded in page.release_requests."""
+    page.release_requests = []
+
+    def answer(route):
+        page.release_requests.append(route.request.url)
+        match = RELEASE.match(route.request.url)
+        if not match:
+            route.abort()
+            return
+        with urllib.request.urlopen(f"{site}{match[1]}") as resp:
+            body = resp.read()
+        route.fulfill(status=200, body=body, headers={"Content-Type": "application/zip",
+                                                      "Content-Disposition": f'attachment; filename="{match[1]}"'})
+    page.route("**/releases/download/**", answer)
+
+
 def opened(new_page, site, width=1440, height=900, platform="Linux x86_64", touch=0, ua=None, **options):
-    page = new_page(width, height, **options)
+    page = new_page(width, height, routed=True, **options)
+    answer_release(page, site)
     script = (f"Object.defineProperty(navigator, 'userAgentData', {{get: () => undefined}});"
               f"Object.defineProperty(navigator, 'platform', {{get: () => {platform!r}}});"
               f"Object.defineProperty(navigator, 'maxTouchPoints', {{get: () => {touch}}});")
@@ -110,10 +138,9 @@ def test_get_download_links_reach_the_zips_and_say_their_size(new_page, site, os
     page = opened(new_page, site, platform=PLATFORMS[os_])
     link = page.locator(f"#dl-{os_}")
     expect(link).to_have_text("Download for Linux" if os_ == "linux" else "Download for Mac (beta)")
-    expect(link).to_have_attribute("href", f"../{ZIPS[os_]}")
-    assert link.get_attribute("download") is not None
-    absolute = page.evaluate("a => a.href", link.element_handle())
-    assert absolute == f"{site}{ZIPS[os_]}"
+    href = link.get_attribute("href")
+    assert RELEASE.match(href) and RELEASE.match(href)[1] == ZIPS[os_], href     # the installer's GitHub release
+    assert link.get_attribute("download") is not None and link.get_attribute("rel") == "nofollow"
     size = size_of(site, ZIPS[os_])
     words = f"{-(-size // 1000)}\xa0kB"
     expect(page.locator(f".for-{os_} .dl-meta")).to_contain_text(f"{ZIPS[os_]} · {words}")
@@ -121,6 +148,34 @@ def test_get_download_links_reach_the_zips_and_say_their_size(new_page, site, os
     with page.expect_download() as info:
         link.click()
     assert info.value.suggested_filename == ZIPS[os_]
+    assert page.release_requests == [href]                    # answered here, from the site's copy: not by GitHub
+    with urllib.request.urlopen(f"{site}{ZIPS[os_]}.sha256") as resp:
+        assert hashlib.sha256(Path(info.value.path()).read_bytes()).hexdigest() == resp.read().decode().split()[0]
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("os_", ["linux", "mac", "windows"])
+def test_get_counter_line_says_the_counted_downloads_under_the_download(new_page, site, os_):
+    page = opened(new_page, site, platform=PLATFORMS[os_])
+    line = page.locator("#dl-count")
+    if os_ == "windows":                                        # nothing to download there, so no count either
+        expect(line).to_be_hidden()
+        assert page.problems == []
+        return
+    expect(line).to_be_visible()
+    assert line.inner_text().replace("\xa0", " ").split("\n") == [
+        "1,284 downloads of the installer since 12 Dec 2026", "Counted 12 Dec 2026, 14:07 UTC"]
+    times = line.locator("time")
+    assert [times.nth(i).get_attribute("datetime") for i in range(times.count())] == ["2026-12-12", "2026-12-12T14:07Z"]
+    style = line.evaluate("e => ({nums: getComputedStyle(e).fontVariantNumeric, anim: e.getAnimations({subtree: true}).length})")
+    assert style == {"nums": "tabular-nums", "anim": 0}, style
+    meta, button = page.locator(f".for-{os_} .dl-meta").bounding_box(), page.locator(f"#dl-{os_}").bounding_box()
+    box = line.bounding_box()
+    assert box["y"] >= meta["y"] + meta["height"] and abs(box["x"] - button["x"]) <= 1   # under the meta, aligned
+    page.locator("#adv summary").click()
+    note = page.locator("#verify .dl-src")
+    expect(note).to_contain_text("not people or installs")
+    expect(note).to_contain_text("repeated and automated downloads are in it")
     assert page.problems == []
 
 

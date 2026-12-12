@@ -19,6 +19,7 @@ made from the installer) and the installer itself (`install.sh`), and a 404 page
 | [`site/404.html`](../../site/404.html), [`robots.txt`](../../site/robots.txt), [`sitemap.xml`](../../site/sitemap.xml) | the rest of what Pages serves |
 | [`site/img/`](../../site/img) | the hero picture, in three widths |
 | [`scripts/site/build_site.py`](../../scripts/site/build_site.py) | the build |
+| [`scripts/site/releases.py`](../../scripts/site/releases.py) | the installer's GitHub release (its files, checked through the API) and the downloads count |
 | [`scripts/site/check_links.py`](../../scripts/site/check_links.py) | the relative-link checker for the README and the guide |
 | [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) | the deployment |
 
@@ -33,7 +34,8 @@ itself recommends the install and asks for it.
   gets "Windows: not yet" and nothing to download, anything else **Download for Linux**; a phone or tablet gets the
   Linux download and a note to download on the computer instead. Each button names its file and size. "Not this
   computer?" (three radios) chooses another; nothing is kept between visits. Without script both downloads and both
-  ways of opening them show.
+  ways of opening them show. The buttons download from the installer's GitHub release, which counts them; under the
+  download one quiet line says how often (below, [The downloads counter](#the-downloads-counter)).
 - **Five steps** in plain words, each following the computer chosen: Download; Open it (GNOME's "Run as a Program",
   Dolphin's "Launch"; on a Mac, a double-click, and "Open Anyway" if macOS refuses it); the window sets everything
   up (what it asks, how long, about 94 GB only for the standard install); Say hello (keep the window open: closing it
@@ -45,6 +47,104 @@ itself recommends the install and asks for it.
 - **The figure** is the product's own planner, motion engine, renderer and gestures (`behavior.mjs`), present, as an
   illustration: it nods when another computer is chosen and lifts when a download is clicked. The page never talks
   to the machine and shows no progress: the installer's window does. Under reduced motion it is drawn once.
+
+## The downloads counter
+
+GitHub Pages counts nothing, so the Download buttons do not point at the site's copies of the zips: they point at the
+same files on the repository's GitHub release for this installer,
+`https://github.com/MoRohn/neuroscifi/releases/download/<tag>/NeuroSF-Installer-{Linux,Mac}.zip`, and GitHub counts
+each download of a release file (`download_count`). Under the download, `get/` then says, for example:
+
+> **1,284** downloads of the installer since 12 Dec 2026<br>
+> Counted 12 Dec 2026, 14:07 UTC
+
+**What it counts.** The sum of `download_count` over the assets named `NeuroSF-Installer-*.zip` of every published
+release whose tag starts with `installer-`: both zips, every installer version. "Since" is the date the first of those
+releases was published. It counts downloads, not people or installs: a person who downloads twice counts twice, and
+bots and other automated downloads count too. Not counted: the `.sha256` files, the copies of the zips beside
+`install.sh` on this site (kept for the terminal way and for checking), the `curl … | sh` command, and every download
+from this site before the first release. **Counting started with the first installer release; earlier downloads from
+Pages were never counted and are not in the number.** The terminal way's verification block says this in two
+sentences; the main line does not.
+
+**One release per installer, kept forever.** Replacing a release file resets its count, so a release is never
+replaced or edited: a changed installer gets a new release, and the total adds them all up. The tag is
+`installer-` followed by the first 12 hex digits of the sha256 of the two `.sha256` files, Linux then Mac
+(`build_site.release_tag`), which anyone can check:
+
+```sh
+cat NeuroSF-Installer-Linux.zip.sha256 NeuroSF-Installer-Mac.zip.sha256 | sha256sum | cut -c1-12
+```
+
+It is made from the zips' bytes rather than from `install.sh` alone, so a change to how the zips are made (not only
+to the installer) also gets its own release instead of a mismatch. The release is named "Installer
+`INSTALLER_VERSION` (`<12 hex>`)", for example "Installer 2026-12-11 (a9660b364850)", carries the two zips and their
+`.sha256` files, and is never marked the repository's latest release (`--latest=false`), so a product release keeps
+that place.
+
+**How it gets onto the page.** [`pages.yml`](../../.github/workflows/pages.yml) has four jobs (below, "How it
+deploys"); the release and the count are made in the first two, with the workflow's `GITHUB_TOKEN`:
+
+1. **release** (only on `main`; the only job with `contents: write`, the token given to its one step and not to
+   `setup-python`, the checkout keeping no credentials): `releases.py files` writes the release's four files, the same bytes the build serves, and
+   prints the tag. If no release has that tag (`gh api …/releases/tags/<tag>` answers 404), it first warns about any
+   draft release of that name (see "A creation that stops halfway"), then `gh release create` makes it (a draft until
+   the four files are uploaded, then published). Then, or if it existed, `releases.py verify` checks through the API
+   that its assets are exactly those four files, uploaded, with the same sizes and, where GitHub gives one, the same
+   sha256 `digest`. Nothing is downloaded. The checked tag is the job's output.
+2. **build** (`contents: read`, `pages: read` for `actions/configure-pages`, which without `enablement`
+   only reads the Pages site): `gh api --paginate "repos/OWNER/NAME/releases?per_page=100"` lists every release and
+   `releases.py count` sums the counts into a small JSON file (total, Linux, Mac, how many releases, since, counted
+   at). If either fails, or no installer release exists, the site is built without it.
+   `build_site.py --downloads FILE --repo OWNER/NAME --release-tag TAG` writes the line into `get/` at build time (no
+   script reads or fetches anything) and the same numbers, with the tag and the inputs digest (below), to
+   `downloads.json` at the site root; the build fails if its own tag is not the one the release job checked. Without
+   `--downloads` there is no line, no sentence about the count and no `downloads.json`: never a placeholder, a zero
+   nobody counted, or an old number presented as current. A release with no downloads yet is a counted zero and shows
+   as "0 downloads".
+
+A run by hand on another branch makes no release and deploys nothing: a `not-main` job says so and fails, and the
+other jobs are skipped.
+
+**The lag, and when a scheduled run deploys.** A schedule (`7,22,37,52 * * * *`) runs the workflow about every 15
+minutes, so the number is usually 10 to 15 minutes behind, and later when GitHub starts scheduled runs late, which it
+does under load. A push or a run by hand always builds and deploys. A scheduled run builds (without the link check)
+and then compares its `downloads.json` with the live one (`releases.py decide`). It deploys when the live site shows
+no count, or another release tag, or other site inputs, or another count, or a count more than 20 hours old;
+otherwise it stops. The site inputs are one sha256 (`build_site.inputs_digest`) over every file the site is made
+from (each output path with the sha256 of its source bytes: `site/`, the entity modules and design files, the brand
+files, the screenshots, `install.sh` and the zips made from it), `build_site.py` itself, the address, the repository
+and the tag; the count is not in it. So a commit to `main` that changes nothing the site is made from never causes a
+deployment, while a push whose own deployment failed is repaired by the next scheduled run, because the live site
+still carries the old inputs. The 20-hour rule keeps "Counted" honest: while counting works, the live time stays
+under about 20 hours 15 minutes, with hours to spare for scheduled runs GitHub starts late, so a "Counted" date older
+than a day means counting has stopped, and the note in the terminal way says so.
+
+**A scheduled run never goes red for GitHub's API.** If it cannot look up, make or read back the release (a rate
+limit, an outage), cannot count, or the live `downloads.json` does not answer (anything but 200 or 404), it writes a
+warning and does not deploy; the live page keeps its line and its own "Counted" time. On a push or a run by hand the
+same failures stop the run with an error. A release whose files are not this build's (`verify` finds a missing,
+extra, resized or different file) is an error on every run, scheduled ones included: that is never GitHub's weather,
+it means the release or the build changed and someone must look. GitHub
+turns a public repository's schedules off after 60 days without activity in the repository; the "Counted" time then
+stops moving until the workflow is turned on again.
+
+**A creation that stops halfway.** `gh release create` makes a draft, uploads the four files, then publishes it. If
+it stops in between (a network failure, a cancelled job), a draft named like the tag is left behind. A draft has no
+tag yet, so the next run's lookup does not see it and makes the release again; the draft is never counted (drafts are
+skipped), but it stays in the repository's releases until someone deletes it. The release job warns about it
+(`releases.py drafts`) each time it is about to make a release; delete the draft on GitHub.
+
+**Our own traffic is not counted.** Nothing in CI downloads a release file: the deployment's smoke check reads the
+release's metadata through the API (`releases.py page-tag`, then `verify`) and downloads only the site's own copies;
+`mac-install.yml` unzips the zip it builds itself; the browser tests answer every `releases/download` request from the
+build's copy (`page.route`). `tests/test_site_downloads.py` fails if any workflow, any script under `scripts/` or any
+browser test under `tests/e2e/` fetches a `releases/download` address, uses `gh release download` or reads a
+`browser_download_url`. The Download links carry `rel="nofollow"`, so search engines' crawlers are asked not to follow
+them.
+
+**Privacy.** The page itself still contacts nothing (CSP `connect-src 'self'`); the number is part of the HTML. A
+click on Download is a request to GitHub, as any download from a GitHub release is.
 
 ## How it reuses the product
 
@@ -62,7 +162,9 @@ product at build time, unchanged:
   it. The zips are byte-reproducible: stored, dated by the installer's `INSTALLER_VERSION`, mode 0755 recorded for Unix
   (`create_system` 3) so Archive Utility and GNOME's extractor keep the file runnable. `get/` gets the sha256 of each
   file (`{{INSTALL_SHA256}}`, `{{LINUX_ZIP_SHA256}}`, `{{MAC_ZIP_SHA256}}`) and the zips' sizes (`{{LINUX_ZIP_SIZE}}`,
-  `{{MAC_ZIP_SIZE}}`). Without the script, or without its marker line, the build fails.
+  `{{MAC_ZIP_SIZE}}`). Without the script, or without its marker line, the build fails. The Download buttons get the
+  release's address (`{{RELEASE_DOWNLOAD}}`, `{{RELEASE_PAGE}}`), and the counter its line and sentence
+  (`{{DOWNLOADS_LINE}}`, `{{DOWNLOADS_NOTE}}`, empty without a count).
 
 So a change to the entity or to the design system reaches the site on the next deployment. `tests/test_site.py`
 fails if a copied module differs from its source by one byte.
@@ -80,11 +182,15 @@ python -m http.server 8000 --bind 127.0.0.1 --directory /tmp/site
 # open http://127.0.0.1:8000/neuroscifi/
 ```
 
-Serve the build's parent folder, so the page is under `/neuroscifi/` as on Pages. Then run the checks:
+Add `--downloads FILE` to see the counter, with a file shaped like the one `releases.py count` writes:
+`{"total": 1284, "linux": 900, "mac": 384, "releases": 2, "since": "2026-12-12T09:14:02Z", "counted_at":
+"2026-12-12T14:07:31Z"}`. Serve the build's parent folder, so the page is under `/neuroscifi/` as on Pages. Then run
+the checks:
 
 ```sh
 python scripts/site/check_links.py               # README.md, docs/README.md, docs/guide/*.md
 .venv/bin/python -m pytest -q tests/test_site.py               # the build, no browser
+.venv/bin/python -m pytest -q tests/test_site_downloads.py     # the release, the count, the counter line
 .venv/bin/python -m pytest -q tests/e2e/test_site_e2e.py       # the page in Chromium
 .venv/bin/python -m pytest -q tests/e2e/test_get_e2e.py        # the guided page in Chromium
 ```
@@ -93,17 +199,24 @@ python scripts/site/check_links.py               # README.md, docs/README.md, do
 
 [`pages.yml`](../../.github/workflows/pages.yml) runs on a push to `main` that changes `site/**`, `scripts/site/**`, `scripts/install/**`,
 `src/neuroscifi/presence/web/**`, `docs/assets/**` or the workflow itself. It can also be started by hand
-(`workflow_dispatch`). It has three jobs:
+(`workflow_dispatch`), and it runs on a schedule for the downloads count (above). Every action is pinned by its full
+commit SHA, with its version in a comment. The workflow's token is read-only except in the release job. Its jobs:
 
-1. **build**: builds into `_site` with the address Pages reports, checks the links, and uploads the Pages artifact.
-2. **deploy**: publishes the artifact to the `github-pages` environment.
-3. **smoke**: in each try, for up to about two minutes (the CDN may serve a new page before the new installer), it
+1. **release** (on `main` only): makes or checks the installer's release (above). On another branch, **not-main**
+   runs instead and fails with a message; nothing is made or deployed.
+2. **build**: counts the downloads, builds into `_site` with the address Pages reports and the release job's tag,
+   checks the links (not on a scheduled run), decides whether to deploy (a scheduled run only when something
+   changed, above), and uploads the Pages artifact.
+3. **deploy**: publishes the artifact to the `github-pages` environment (skipped when the build decided not to).
+4. **smoke**: in each try, for up to about two minutes (the CDN may serve a new page before the new installer), it
    fetches the page, `get/`, `install.sh` and both zips with their `.sha256` files, and checks for HTTP 200, the hero's
    heading ("One developing artificial"), "Get NeuroSF", an installer that starts with `#!/bin/sh`, that the sha256
    `get/` shows for each file is the `sha256sum` of the file served, and that each zip passes `sha256sum -c` against
-   its `.sha256`. Then it checks that `app/planner.mjs` answers 200.
+   its `.sha256`. Then it checks that `app/planner.mjs` answers 200, and that both Download buttons point at one
+   release whose files, by the API's sizes and digests, are the ones the site serves (never downloading them).
 
-One deployment runs at a time, and a running one is never cancelled. The repository's Pages source must be set to
+One deployment runs at a time, and a running one is never cancelled (a waiting one can be replaced by a newer run,
+which builds the newest commit). The repository's Pages source must be set to
 "GitHub Actions".
 
 ## Fallbacks
@@ -130,5 +243,7 @@ The page must not claim more than the product does:
 - **The brain picture is an illustration.** It is not a map of any real network, and nothing in the shader reads or
   stands for system state.
 - **Screenshots are of the real console and Pocket**, taken on test instances.
+- **The downloads count is GitHub's**, summed as [above](#the-downloads-counter): downloads, never "users" or
+  "installs", and never shown when it was not counted.
 - **Measured claims** (the nervous system's success rate, what is experimental or off) must match the status documents
   they link to. If a figure in the product's documents changes, change the page with it.
