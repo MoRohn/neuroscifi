@@ -156,6 +156,9 @@ case $1 in
   check) echo "NeuroSciFi check: is it ready for its first question?"; echo "Your Neuro agent: Hello."
          exit "${FAKE_CHECK_EXIT:-0}" ;;
   start) echo "nsf start ran"; [ -t 0 ] && echo "start has a terminal"; exit "${FAKE_START_EXIT:-0}" ;;
+  uninstall) [ "${FAKE_NSF_OLD:-0}" = 1 ] && { echo "nsf: invalid choice: 'uninstall'" >&2; exit 2; }
+             [ "$2" = --help ] && exit 0
+             echo "nsf uninstall ran"; [ -t 0 ] && echo "uninstall has a terminal"; exit "${FAKE_UNINSTALL_EXIT:-0}" ;;
 esac
 """
 
@@ -1317,7 +1320,8 @@ def test_the_terminal_way_and_a_download_that_succeeds_or_is_stopped_never_wait_
     downloaded(machine)
     code, text = _pty_run(machine, [("Go ahead? [Y/n]", "\n")], "--repo", str(machine.repo), "--core")
     assert code == 0 and "nsf start ran" in text and "Press Return" not in text
-    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo), "--core")
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "1\n"), ("Go ahead? [Y/n]", "n\n")], "--repo",
+                          str(machine.repo), "--core")                      # opened again: Update, then no
     assert code == 0 and "Stopped. Nothing was changed." in text and "Press Return" not in text
 
 
@@ -1341,3 +1345,131 @@ def test_the_installer_says_that_closing_its_window_stops_your_neuro_agent(machi
     assert code == 0 and "nsf start ran" in text
     assert "Keep this window open while you use it: closing it, or Ctrl-C here, stops your Neuro agent." in text
     assert text.index("closing it") < text.index("nsf start ran")
+
+
+
+# ---- removing it: --uninstall, and a download opened again ----------------------------------------------------------
+
+def installed(m, *args):
+    """A complete install made by the installer (uv included), as the person has it afterwards."""
+    code, text = m.install("--core", *args)
+    assert code == 0, text
+    assert json.loads((m.state / "install.json").read_text())["complete"] is True
+    return text
+
+
+def test_a_download_opened_again_on_a_complete_install_asks_update_remove_or_cancel(machine):
+    installed(machine)
+    downloaded(machine)
+    before = tree(machine.home)
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "3\n")], "--repo", str(machine.repo))
+    assert code == 0, text
+    assert "NeuroSciFi is already on this machine." in text
+    assert "1) Update it" in text and "2) Remove it" in text and "3) Cancel" in text
+    assert "Nothing was changed." in text and tree(machine.home) == before
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "2\n"), ("Press Return", "\n")], "--repo", str(machine.repo))
+    assert code == 0, text
+    assert "nsf uninstall ran" in text and "uninstall has a terminal" in text
+    assert f"nsf uninstall --dir {machine.app}" in machine.calls()
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "1\n"), ("Go ahead? [Y/n]", "\n")], "--repo",
+                          str(machine.repo))
+    assert code == 0 and "installed here before" in text and "nsf start ran" in text, text
+
+
+def test_the_menu_is_only_for_a_download_with_a_complete_install(machine):
+    installed(machine)
+    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo))   # sh install.sh
+    assert "already on this machine" not in text and "installed here before" in text
+    downloaded(machine)
+    code, text = machine.run("--repo", str(machine.repo), "--yes", "--no-start")     # no terminal, or --yes
+    assert code == 0 and "already on this machine" not in text
+    state = machine.state / "install.json"
+    state.write_text(state.read_text().replace('"complete": true', '"complete": false'))
+    code, text = _pty_run(machine, [("Go ahead? [Y/n]", "n\n")], "--repo", str(machine.repo))
+    assert "already on this machine" not in text and "Resuming the installation" in text
+
+
+def test_uninstall_delegates_to_nsf_uninstall_with_the_recorded_app_folder(machine):
+    installed(machine, "--dir", str(machine.home / "apps" / "nsf"))
+    code, text = machine.run("--uninstall", "--yes")
+    assert code == 0 and "nsf uninstall ran" in text
+    assert machine.calls()[-1] == f"nsf uninstall --yes --dir {machine.home / 'apps' / 'nsf'}"
+    code, text = machine.run("--uninstall", "--everything", "--dry-run", "--json")
+    assert machine.calls()[-1] == f"nsf uninstall --everything --dry-run --json --dir {machine.home / 'apps' / 'nsf'}"
+    code, text = machine.run("--uninstall", "--yes", FAKE_UNINSTALL_EXIT=2)
+    assert code == 2
+
+
+@pytest.mark.parametrize("args, why", [
+    (("--everything",), "--everything goes with --uninstall"),
+    (("--uninstall", "--core"), "--uninstall goes only with"),
+    (("--uninstall", "--check"), "--uninstall goes only with"),
+    (("--json",), "--json goes with --check or --uninstall")])
+def test_uninstall_options_that_do_not_go_together_are_refused(machine, args, why):
+    code, text = machine.run(*args)
+    assert code == 2 and why in text
+
+
+def home_files(m):
+    return sorted(str(p.relative_to(m.home)) for p in m.home.rglob("*"))
+
+
+def test_without_a_working_nsf_the_installer_removes_the_known_paths_itself(machine):
+    installed(machine)
+    db = machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite"
+    db.write_text("memory")
+    (machine.home / ".local" / "share" / "neuroscifi" / "models" / "kokoro-82m").mkdir(parents=True)
+    (machine.home / ".cache" / "neuroscifi").mkdir(parents=True)
+    before = home_files(machine)
+    code, text = machine.run("--uninstall", "--dry-run", FAKE_NSF_OLD=1)
+    assert code == 0 and "Dry run: nothing was changed." in text and home_files(machine) == before
+    assert "the app folder, with its Python environment: ~/.local/share/neuroscifi/app" in text
+    assert "uv, which the installer put here: ~/.local/bin/uv" in text
+    code, text = machine.run("--uninstall", FAKE_NSF_OLD=1)
+    assert code == 2 and "no terminal to ask in" in text and home_files(machine) == before
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert "this install's nsf does not run" in text and "Space freed: about" in text
+    assert home_files(machine) == [".cache", ".config", ".config/neuroscifi", ".config/neuroscifi/setup.json", ".local",
+                                   ".local/bin", ".local/share", ".local/share/neuroscifi",
+                                   ".local/share/neuroscifi/individual.sqlite", ".local/state",
+                                   ".local/state/neuroscifi", ".local/state/neuroscifi/uninstall.log"]
+    assert "Reinstalling later finds the kept memory of your Neuro agent in place" in text
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0 and "Nothing of NeuroSciFi is left to remove on your machine." in text
+    code, text = machine.run("--uninstall", "--everything", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert home_files(machine) == [".cache", ".config", ".local", ".local/bin", ".local/share", ".local/state",
+                                   ".local/state/neuroscifi-uninstall.log"]
+
+
+def test_the_installers_own_removal_asks_and_needs_the_word_for_everything(machine):
+    installed(machine)
+    (machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite").write_text("memory")
+    before = home_files(machine)
+    machine.env["FAKE_NSF_OLD"] = "1"
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "2\n"), ("Type everything to confirm:", "yes\n")],
+                          "--uninstall")
+    assert code == 0 and "Not confirmed. Nothing was changed." in text and home_files(machine) == before
+    code, text = _pty_run(machine, [("Choose [1/2/3]:", "2\n"), ("Type everything to confirm:", "everything\n")],
+                          "--uninstall")
+    assert code == 0, text
+    assert home_files(machine) == [".config", ".local", ".local/bin", ".local/share", ".local/state",
+                                   ".local/state/neuroscifi-uninstall.log"]
+
+
+def test_uv_that_was_there_before_the_install_is_kept(machine):
+    machine.with_uv()
+    _write(machine.home / ".local" / "bin" / "uv", "#!/bin/sh\necho mine\n")
+    installed(machine)
+    assert json.loads((machine.state / "install.json").read_text())["uv_by_installer"] is False
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0 and (machine.home / ".local" / "bin" / "uv").read_text() == "#!/bin/sh\necho mine\n"
+
+
+def test_the_installer_remembers_it_put_uv_here_across_runs(machine):
+    installed(machine)
+    assert json.loads((machine.state / "install.json").read_text())["uv_by_installer"] is True
+    installed(machine)                                   # the second run finds uv present: still the installer's
+    data = json.loads((machine.state / "install.json").read_text())
+    assert "uv" not in data["done"] and data["uv_by_installer"] is True
