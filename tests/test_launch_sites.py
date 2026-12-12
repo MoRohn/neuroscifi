@@ -243,6 +243,14 @@ SITES = {
     ("neuroscifi.pocket.setup_page:start", "thread"): (1, "owner", "`nsf setup`'s phone setup page, while it runs"),
     ("neuroscifi.pocket.tls:lan_addresses", "process"):
         (1, "owner", "`ip -o addr show` once, for the certificate of `nsf pocket serve`"),
+    ("neuroscifi.uninstall_cli:_act", "process"):
+        (1, "owner", "`nsf uninstall`: stops the services, Docker items and agents the owner chose to remove, bounded"),
+    ("neuroscifi.uninstall_cli:_processes", "process"):
+        (1, "owner", "`nsf uninstall`: one `ps` (macOS, no /proc) to find NeuroSciFi's own processes, 30 s cap"),
+    ("neuroscifi.uninstall_cli:_parent", "process"):
+        (1, "owner", "`nsf uninstall`: one `ps -o ppid=` (macOS) to keep its own parents off the stop list, 10 s cap"),
+    ("neuroscifi.uninstall_cli:_wait_gone", "loop"):
+        (1, "owner", "`nsf uninstall`: waits, bounded by STOP_GRACE, for the processes it stopped to end"),
     ("neuroscifi.start_cli:_start", "process"): (1, "owner", "`nsf start`: the services the owner starts"),
     ("neuroscifi.start_cli:_start", "thread"):
         (2, "owner", "`nsf start`: one reader per service's output, and the watcher that starts the stack services"),
