@@ -238,9 +238,14 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
     nothing listening, no address to send to, uid 65534 (an account this user namespace cannot identify: neither
     trusted, even as the key file's owner, nor refused; so under PrivateUsers=yes the check refuses nobody),
     NSF_LISTENER_CHECK=0 in the environment (the owner runs the service under another account on purpose, or
-    accepts sending without this check), and a failure of the check's own code (an injected table in the wrong
-    shape, any other exception): a failure of the check's own code is not a refusal; an unreadable table is."""
+    accepts sending without this check), and, where the listeners are attributed negatively (Linux: every listener
+    is visible), a failure of the check's own code (an injected table in the wrong shape, any other exception).
+    Where the machine's own table attributes them positively (a Mac: only this account's listeners can be seen,
+    machine/darwin/listeners.py), the check fails closed: nothing visible that would take the connection, or any
+    exception in the check, is a refusal. The mode is the machine's seam, whatever table is given."""
     import ipaddress
+    seam = _seam()                             # never raises
+    positive = seam is not None and getattr(seam, "attribution", None) == "positive"
     try:
         if (os.environ if environ is None else environ).get("NSF_LISTENER_CHECK", "").strip() == "0":
             return None
@@ -249,8 +254,6 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
             entries = (table or listeners)(port)
         except OSError:
             entries = None
-        seam = _seam() if table is None or table is listeners else None
-        positive = seam is not None and getattr(seam, "attribution", None) == "positive"
         if entries is None:
             for candidate in addresses:
                 try:
@@ -295,8 +298,12 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
                 return (f"{host}:{int(port)} on this computer is held by a process of another account (uid "
                         f"{', '.join(map(str, strangers))}), not by {what}: nothing was sent to it "
                         "(NSF_LISTENER_CHECK=0 if that account runs the service on purpose)")
-    except Exception:                          # the check must never be the reason a call fails
-        return None
+    except Exception as error:
+        if positive:                           # fails closed where a stranger cannot be seen
+            return (f"who holds port {port} on this computer could not be checked ({type(error).__name__}), so "
+                    f"nothing was sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts sending without this "
+                    "check)")
+        return None                            # the check must never be the reason a call fails
     return None
 
 

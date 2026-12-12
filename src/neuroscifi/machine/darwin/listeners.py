@@ -10,9 +10,17 @@ for that reason). That a process of another account cannot bind the same address
 listener, or a more specific address under its wildcard, is XNU's own rule in in_pcbbind (the uid check for a port
 already bound): MS-10 is to confirm it with a control on a Mac.
 
-Never raises: a reading that cannot be had is an Unreadable (lsof missing, it timed out, output not in its format)."""
+Never raises: a reading that cannot be had, for any reason (lsof missing, it timed out, its output not in its format,
+any exception in this reader), is an Unreadable, which resources.monitor.stranger takes as a refusal. Its output is
+decoded with errors="replace", so bytes that are not UTF-8 give a name this reader then refuses, never an exception.
+
+An assumption left to MS-10: resources.monitor.accepting counts a listener on the IPv6 wildcard (::) as taking a
+connection to 127.0.0.1, which holds for a dual-stack socket (IPV6_V6ONLY off, the macOS default). A socket of this
+account on :: with IPV6_V6ONLY set would be counted although it does not take IPv4: whether to read that option
+(lsof does not show it) is MS-10's to decide. The forwarder binds 127.0.0.1, so memory by meaning does not rely on it."""
 from __future__ import annotations
 
+import ipaddress
 import subprocess
 
 from .. import Unreadable
@@ -23,7 +31,8 @@ NOTHING = 1                         # lsof's exit status when it found nothing (
 
 
 def _run(argv, timeout):
-    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    return subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout,
+                          stdin=subprocess.DEVNULL)
 
 
 def _address(name: str, kind: str) -> str | None:
@@ -34,7 +43,10 @@ def _address(name: str, kind: str) -> str | None:
         return None
     if host == "*":
         return "::" if kind == "IPv6" else "0.0.0.0"
-    return host.strip("[]") or None
+    try:
+        return str(ipaddress.ip_address(host.strip("[]").split("%", 1)[0]))
+    except ValueError:                          # not an address: the reading is refused, never guessed
+        return None
 
 
 class Listeners:
@@ -49,10 +61,15 @@ class Listeners:
     def table(self, port):
         """[(address, uid)] of this account's processes listening on TCP `port` ([] when none), or Unreadable."""
         try:
-            done = self.run(self.argv(port), TIMEOUT)
-        except (OSError, subprocess.SubprocessError) as error:
-            return Unreadable(f"lsof could not be run ({type(error).__name__})")
+            return self._table(port)
+        except Exception as error:                  # never a reason to send: Unreadable is a refusal
+            return Unreadable(f"the listeners could not be read ({type(error).__name__})")
+
+    def _table(self, port):
+        done = self.run(self.argv(port), TIMEOUT)
         text = done.stdout or ""
+        if not isinstance(text, str):
+            return Unreadable("lsof's output is not text")
         if done.returncode == NOTHING and not text.strip():
             return []
         if done.returncode != 0:

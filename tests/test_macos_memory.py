@@ -507,3 +507,54 @@ def test_a_launcher_that_has_not_written_its_pid_file_yet_reads_as_starting(mac_
     monkeypatch.setattr(mac, "_health", lambda port: False)
     now = stack.status("memory", mac_host)
     assert now["state"] == "starting" and "on the processor" in now["detail"]
+
+
+# ---- review of 9fd12e60: the Mac's listener check fails closed (M1, L5) --------------------------------------------
+
+def raising(error):
+    def run(argv, timeout):
+        raise error
+    return run
+
+
+@pytest.mark.parametrize("error", [UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+                                   ValueError("x"), RuntimeError("x"), OSError("no lsof"),
+                                   subprocess.TimeoutExpired(["lsof"], 5)])
+def test_any_failure_of_lsof_is_unreadable_never_an_exception(error):
+    assert isinstance(Listeners(raising(error)).table(18441), machine.Unreadable)
+
+
+def test_undecodable_lsof_output_is_read_with_replacement_and_refused():
+    assert isinstance(Listeners(lsof("p1\nu501\ntIPv4\nn127.0.0.1�:18441\n")).table(18441), machine.Unreadable)
+    assert isinstance(Listeners(lambda argv, timeout: SimpleNamespace(returncode=0, stdout=b"\xff")).table(18441),
+                      machine.Unreadable)
+
+
+def mac_with_run(run):
+    real = select.build("darwin")
+    return machine.Machine(kernel="darwin", adapters="darwin", facts=real.facts, isolation=real.isolation,
+                           supervision=real.supervision, providers=real.providers, seams=real.seams,
+                           listeners=Listeners(run))
+
+
+def test_on_a_mac_a_raising_lsof_keeps_the_key_home():
+    with machine.use(mac_with_run(raising(UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")))):
+        why = monitor.stranger(("127.0.0.1",), 18441, what="memory by meaning")
+    assert why and "nothing was sent to memory by meaning" in why
+
+
+def test_on_a_mac_an_exception_in_the_checks_own_code_refuses():
+    def broken(port):
+        raise TypeError("a table in the wrong shape")
+    with machine.use(with_listeners([("127.0.0.1", os.getuid())])):
+        why = monitor.stranger(("127.0.0.1",), 18441, table=broken, what="memory by meaning")
+        assert why and "could not be checked (TypeError)" in why
+        # positive mode comes from the seam, whatever table is given: nothing seen is a refusal (L5)
+        assert "no process of this account" in monitor.stranger(("127.0.0.1",), 18441, table=lambda port: [])
+
+
+def test_on_linux_an_exception_in_the_checks_own_code_still_sends():
+    def broken(port):
+        raise TypeError("a table in the wrong shape")
+    with machine.use(select.build("linux")):
+        assert monitor.stranger(("127.0.0.1",), 9, table=broken) is None
