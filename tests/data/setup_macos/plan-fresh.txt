@@ -3,14 +3,14 @@ This is what setup will do:
   NeuroSciFi itself: your individual, the owner console and Pocket for your phones.
       Setup: will set it up.
   The search engine: research looks things up on the web through your own search engine.
-      Now: not installed (missing the image). Setup: will download about 395 MB, then start it.
+      Now: cannot run here (the search engine is blocked on a Mac until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal) (decision D1)). Setup: leaves it out for now; NeuroSciFi works without it.
       Needs first: Docker, already installed and running (Docker Desktop, or Colima with the docker command), its current version (not pinned). Licence: Docker Desktop: free for personal use and small businesses, paid for larger ones; Colima: MIT.
       Limitation: the search engine runs inside the Linux virtual machine of your Docker; whether that machine can reach this Mac's own services is not checked yet (control M7, package MS-19).
       If it does not work here, setup says why and leaves it out; it never moves to another way of running it on its own.
   The local model: answers and research are written on this computer.
       Now: cannot run here (the local model is not built for a Mac yet: package MS-24a builds it). Setup: leaves it out for now; NeuroSciFi works without it.
   Memory by meaning: memory finds a fact asked in other words.
-      Now: cannot run here (memory by meaning is not built for a Mac yet: package MS-20 builds it; once built, it stays off until its isolation (no network for the process that holds your texts) passes its tests on a Mac; memory is ranked by its words meanwhile (decision D5)). Setup: leaves it out for now; NeuroSciFi works without it.
+      Now: cannot run here (memory by meaning is not built for a Mac yet: package MS-20 builds it). Setup: leaves it out for now; NeuroSciFi works without it.
   Voice: you can talk to your Neuro agent and hear the answers.
       Now: cannot run here (voice is not built for a Mac yet: packages MS-21 and MS-22 build it). Setup: leaves it out for now; NeuroSciFi works without it.
   The vision model: a step on a screen with nothing to read but its picture can find a control by its look.
@@ -20,5 +20,5 @@ This is what setup will do:
   Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust.
       Setup: will turn it on (you can turn it off at any time).
 
-  To download: about 395 MB from the internet.
-  Time: about 10 minutes, most of it the download.
+  Nothing to download.
+  Time: about a minute.

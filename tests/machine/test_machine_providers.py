@@ -66,7 +66,7 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     every = providers.from_data(mac_data())
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
-    assert built == [("search", "containers")]                # today's path, kept first: what a Mac installs today
+    assert built == [("search", "containers")]                # the pinned image in a Docker already running
     for service, found in every.items():
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
@@ -78,8 +78,9 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
 def test_a_mac_never_says_available_for_what_is_not_built():
     for name in services.STACK:
         out = DARWIN.providers.availability(name, label=services.STACK[name].label, memory_total=lambda: 192 * 10 ** 9)
-        if name == "search":
-            assert out.ok
+        if name == "search":                                   # built, and blocked by D1 until the control passes
+            assert out.status == providers.BLOCKED and "(decision D1)" in out.detail
+            assert "host.docker.internal" in out.detail
             continue
         assert not out.ok and out.status in (providers.NOT_BUILT, providers.NONE)
         assert "available" not in out.detail and ("not built for a Mac yet" in out.detail or name == "vision")
@@ -100,9 +101,10 @@ def test_the_owner_decisions_are_in_the_data():
     every = providers.from_data(mac_data())
     assert [p.id for p in every["model"]] == ["vllm-metal", "llama-cpp"]                   # DESIGN §6.2 order
     assert all(p.min_memory_gb == 96 and p.memory_decision == "D6" for p in every["model"])
-    assert every["memory"][0].off["decision"] == "D5" and every["memory"][0].off["until"] == "MS-26"
-    colima = next(p for p in every["search"] if p.id == "searxng-colima")
-    assert colima.blocked["decision"] == "D1" and not colima.built
+    memory = every["memory"][0]                    # D5 changed by the owner: built by MS-20, under its sandbox
+    assert memory.package == "MS-20" and not memory.built and memory.off is None and "sandbox" in memory.runtime
+    assert [(p.id, p.blocked["decision"], p.blocked["until"]) for p in every["search"]] == \
+        [("containers", "D1", "AM-6.11"), ("searxng-colima", "D1", "AM-6.11")]
     homebrew = [pre for found in every.values() for p in found for pre in p.prerequisites if "Homebrew" in pre.what]
     assert homebrew and all("D2" in pre.what and not pre.pinned for pre in homebrew)
     assert every["vision"] == ()
@@ -136,7 +138,7 @@ def test_the_mac_list_is_read_at_every_call(tmp_path):
     (lambda d: d["services"]["model"][0].pop("package"), "names the package"),
     (lambda d: d["services"]["model"][0].update(built="no"), "true or false"),
     (lambda d: d["services"]["model"][0].update(min_memory_gb=96.5), "whole GB"),
-    (lambda d: d["services"]["memory"][0]["off"].pop("why"), "its decision"),
+    (lambda d: d["services"]["search"][0]["blocked"].pop("why"), "its decision"),
     (lambda d: d["services"]["voice"][0]["prerequisites"][0].pop("admin"), "pinned and admin"),
     (lambda d: d["services"]["voice"][0].update(colour="red"), "unknown keys"),
 ])
@@ -163,11 +165,12 @@ def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path
     assert fake.calls == []                                                # Docker was never asked
 
 
-def test_on_a_mac_the_search_engine_keeps_todays_path(tmp_path):
-    fake = FakeDocker({}, set(), info="Cannot connect to the Docker daemon")
+def test_on_a_mac_the_search_engine_is_blocked_whichever_docker_runs(tmp_path):
+    """Owner decision D1: blocked until the M7 control (AM-6.11) passes, so a Mac's --full setup leaves it out."""
+    fake = FakeDocker({}, set())
     with machine.use(DARWIN):
         check = services.preflight("search", make_host(tmp_path, fake))
-    assert check["code"] == "docker_down"                                  # exactly as before MS-18a
+    assert check["code"] == "blocked" and "control M7" in check["detail"] and fake.calls == []
 
 
 def test_on_linux_the_checks_are_as_before(tmp_path):

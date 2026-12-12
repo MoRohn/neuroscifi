@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: none is built yet. The search engine keeps today's path first (a Docker already running on the Mac), so what a Mac installs does not change until MS-19. Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: none is built yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
    {
@@ -76,16 +76,11 @@
   "memory": [
    {
     "id": "memory-server-mps",
-    "runtime": "NeuroSciFi's own memory server (deploy/memory/server.py) on Apple's GPU (mps)",
+    "runtime": "NeuroSciFi's own memory server (deploy/memory/server.py) on Apple's GPU (PyTorch, mps), under its sandbox profile (no network for the process that holds your texts)",
     "licence": "AGPL-3.0-or-later",
     "built": false,
     "package": "MS-20",
     "accelerator": "metal",
-    "off": {
-     "decision": "D5",
-     "until": "MS-26",
-     "why": "until its isolation (no network for the process that holds your texts) passes its tests on a Mac; memory is ranked by its words meanwhile"
-    },
     "prerequisites": [],
     "limitations": [
      "scores are computed on Apple's GPU; not measured against the Spark's"
@@ -148,7 +143,12 @@
     "limitations": [
      "the search engine runs inside the Linux virtual machine of your Docker; whether that machine can reach this Mac's own services is not checked yet (control M7, package MS-19)"
     ],
-    "optional_rows": []
+    "optional_rows": [],
+    "blocked": {
+     "decision": "D1",
+     "until": "AM-6.11",
+     "why": "until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal)"
+    }
    },
    {
     "id": "searxng-colima",
@@ -160,7 +160,7 @@
     "blocked": {
      "decision": "D1",
      "until": "AM-6.11",
-     "why": "until a test on a Mac shows its virtual machine cannot reach this Mac's own services"
+     "why": "until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal)"
     },
     "prerequisites": [
      {
