@@ -336,3 +336,21 @@ nsf web autonomy enable                       # research on its own, recorded as
 | Brave: `"key": "missing"`, `"insecure"`, `off` or `rate_limited` | Store the key as the worker's user; `chmod 600` it; raise `daily_provider_queries.brave` from 0; or wait for the next UTC day |
 
 </details>
+
+## Removing NeuroSciFi
+
+*Added 2026-12-12.*
+
+**The usual way, on Linux (the DGX Spark included) and on a Mac (beta):** open the installer you downloaded again (**Install-NeuroSF**). On a complete install it asks first: **1) Update it, 2) Remove it, 3) Cancel**. Update is the re-run it always was; an install that stopped part-way continues without asking, and the one-line command never shows the question. **Remove it** lists every part with its folder and size, then asks:
+
+1. **Remove NeuroSciFi, keep your Neuro agent's memory** (the default). Removed: running processes first (`nsf start` stops its research worker, console and Pocket, then the services stop), the services' containers and their images (the vLLM image alone is about 39 GB), the model weights, the practice phone's downloads, the caches, the installer's record, the `nsf` link, `uv` and the Python it downloaded (only when the installer put `uv` there), then the app folder and its environment. Kept where they are: the individual and every file beside it (Pocket's pairings among them) in `~/.local/share/neuroscifi`, and your settings and keys in `~/.config/neuroscifi` (Pocket's certificate and its authority among them). A later install finds them.
+2. **Remove everything, including your Neuro agent's memory, settings and keys.** You type `everything` to confirm. Afterwards a new install starts afresh.
+3. **Cancel.** Nothing changes.
+
+At the end it says what was removed and the space freed, what was kept and where, and where its log is: `~/.local/state/neuroscifi/uninstall.log`, or `~/.local/state/neuroscifi-uninstall.log` after removing everything (outside what was removed).
+
+**In a terminal:** `nsf uninstall` (options `--everything`, `--yes`, `--dry-run`, `--json`, `--dir DIR`), or `curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh -s -- --uninstall` with the same options; the command hands the work to `nsf uninstall` and, when that does not run (an install cut short, or one older than the command), removes the same folders itself and prints the Docker commands for any containers still there. `--yes` alone never removes the memory: that takes `--everything --yes`. Exit codes 0 (done, nothing left, or cancelled), 2 (an error, or a part that could not be removed: the message says which and why), 130 (stopped with Ctrl-C; running it again finishes).
+
+**What it never does.** It touches nothing outside NeuroSciFi's own folders (`/`, your home folder and any path with `..` are refused), follows no link (a link is removed, not what it leads to), and removes only the containers and images NeuroSciFi names: an image another container of yours still uses is kept and said so. A weights folder your settings put elsewhere, an individual outside `~/.local/share/neuroscifi`, and a NeuroSciFi folder the installer did not make (your own clone: only the `.venv` the installer made goes) are kept, with the command to remove them by hand. It never uses `sudo`: for the hardened system install (`deploy/install.sh`: units under `/etc/systemd/system`, `/opt/neuroscifi`) it prints the exact administrator commands. On a Mac it never touches your Ollama or LM Studio. A second run says there is nothing left.
+
+**Your phone.** A phone cannot be reached from your machine: remove Pocket from its home screen yourself (touch and hold its icon, then remove it), and after removing everything also the NeuroSciFi certificate you installed in its settings.

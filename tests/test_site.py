@@ -337,7 +337,25 @@ def test_site_guided_page_is_one_screen_with_two_downloads_steps_the_terminal_wa
     assert "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh" in adv
     assert html.index('<details class="adv"') > html.index('<ol class="steps-list">')
     questions = re.findall(r"<details><summary>(.*?)</summary>", html[html.index('id="questions"'):])
-    assert len(questions) == 10, questions
+    assert len(questions) == 11, questions
+    assert questions[-1] == "How do I remove NeuroSF from my computer?"
+
+
+def test_site_guided_page_answers_how_to_remove_neurosf_on_linux_and_a_mac(built):
+    """The owner's request of 2026-12-12: a question and a path for removing it, the DGX Spark and the Mac both."""
+    html = (built / "get" / "index.html").read_text(encoding="utf-8")
+    faq = html[html.index('id="questions"'):]
+    start = faq.index("<summary>How do I remove NeuroSF from my computer?</summary>")
+    answer = _visible_text(faq[start:faq.index("</details>", start)])
+    assert "Open the installer you downloaded again" in answer and "Remove it" in answer       # the main path
+    assert "Linux (DGX Spark included)" in answer.replace("\xa0", " ") and "on a Mac (beta)" in answer
+    assert "lists every part with its folder and size" in answer
+    assert "By default your Neuro agent's memory, your settings and your keys stay where they are" in answer
+    assert "Remove everything" in answer and "type everything to confirm" in answer
+    assert "nsf uninstall" in answer and "| sh -s -- --uninstall" in answer                  # the terminal way
+    assert "remove Pocket from its home screen yourself" in answer                          # the phone
+    adv = html[html.index('<details class="adv"'):html.index("</details>", html.index('<details class="adv"'))]
+    assert "<code>--uninstall</code>" in adv and "<code>--everything</code>" in adv
 
 
 @pytest.mark.parametrize("name", ["index.html", "get/index.html"])
