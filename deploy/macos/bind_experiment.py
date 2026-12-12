@@ -24,15 +24,17 @@ try:
 except OSError as e:
     print(json.dumps({"accept": f"{type(e).__name__} {e.errno}"}), flush=True)
 """
-BASE = ('(version 1)(deny default)(import "system.sb")(allow process-exec (literal "{prog}"))'
+BASE = ('(version 1)(deny default)(import "system.sb")(allow process-exec (literal "{prog}") (subpath "{rt}"))'
         '(allow file-map-executable (literal "{prog}") (subpath "{rt}"))(allow sysctl-read)(allow file-read*)'
         '(allow signal (target self))')
 VARIANTS = {
     "A ip localhost": '(allow network-bind network-inbound (local ip "localhost:{p}"))',
     "B ip4 localhost": '(allow network-bind network-inbound (local ip4 "localhost:{p}"))',
     "C tcp localhost": '(allow network-bind network-inbound (local tcp "localhost:{p}"))',
-    "D ip 127.0.0.1": '(allow network-bind network-inbound (local ip "127.0.0.1:{p}"))',
-    "E tcp4 127.0.0.1": '(allow network-bind network-inbound (local tcp4 "127.0.0.1:{p}"))',
+    "K bind localhost, inbound remote localhost only": '(allow network-bind (local ip "localhost:{p}"))'
+                                  '(allow network-inbound (remote ip "localhost:*"))',
+    "L bind *, inbound local localhost": '(allow network-bind (local ip "*:{p}"))'
+                                  '(allow network-inbound (local ip "localhost:{p}"))',
     "F inbound remote localhost": '(allow network-bind (local ip "localhost:{p}"))'
                                   '(allow network-inbound (require-all (local ip "localhost:{p}") (remote ip "localhost:*")))',
     "G allow then deny *": '(allow network-bind network-inbound (local ip "localhost:{p}"))(deny network-bind (local ip "*:{p}"))',
