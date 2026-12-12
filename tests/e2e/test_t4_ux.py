@@ -265,6 +265,15 @@ def test_an_owner_assertion_is_labelled_by_its_provenance_not_as_verified_t1_18(
 AXE_ALL = "axe.run(document,{resultTypes:['violations']}).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(' | ')))"
 
 
+def axe_all(page):
+    """axe's violations after the page has settled: it reads the colour of the moment, so a fade-in (the answer frame,
+    opacity 0 to 1 over 320 ms) is waited out first (bounded, as test_console_shell_e2e does), or the text blends with the
+    page behind it and reads below 4.5:1."""
+    page.wait_for_function("() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && "
+                           "a.effect.getComputedTiming().endTime !== Infinity)")
+    return page.evaluate(AXE_ALL)
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 1280])
 def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
@@ -285,7 +294,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
                 detail: {label: 'Model-written summary by m from the collected evidence; each sentence was checked against its cited sources, and a sentence that independent sources do not support is marked',
                          sources: [{n: 1, title: 'Zephyr', url: 'http://news.example/z', domain: 'news.example'}]}})""")
             expect(page.locator("[data-seg='991']")).to_contain_text("not independently confirmed")
-        assert page.evaluate(AXE_ALL) == [], view
+        assert axe_all(page) == [], view
     page.goto(spark.url)
     pair(page)
     nav.go(page, "research")                       # the composer and the report (package 3C)
@@ -295,7 +304,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     expect(page.locator("#objective")).to_have_attribute("aria-invalid", "true")
     # R2-05 (R4): an e-mail address is refused on the phone before sending; the refused state is what axe checks
     expect(page.locator("#researchmsg")).to_contain_text("Nothing was sent. The question contains an e-mail address.")
-    assert page.evaluate(AXE_ALL) == []
+    assert axe_all(page) == []
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # R2-06: the evidence review with each no-basis wording
     page.route("**/api/research_evidence*", lambda r: spark.fulfill_signed(r, {"subjects": 3, "evidence": [
@@ -310,5 +319,5 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
     page.get_by_role("button", name="Review evidence").click()
     expect(page.locator(".revbasis").first).to_contain_text("stated by one source only")
-    assert page.evaluate(AXE_ALL) == []
+    assert axe_all(page) == []
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

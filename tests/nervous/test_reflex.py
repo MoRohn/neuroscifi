@@ -65,6 +65,22 @@ def test_reflex_makes_no_model_call(eligible):
     assert ep["intent_class"] == row["intent_class"]
 
 
+def test_reflex_event_names_a_skill_whose_id_holds_a_card_like_digit_run(place, monkeypatch):
+    # fixed id: its hex holds the Luhn-valid run 1000000000009, which a random id has about once in a few hundred
+    fixed = "nk_ee" + "1000000000009" + "d6e96052642f6fe15"
+    made = record.new_id
+    monkeypatch.setattr(record, "new_id", lambda kind: fixed if kind == "skill" else made(kind))
+    db, path, ws, clock = place
+    out, _actions = episodes_then_induce(db, path, ws, clock)
+    assert out["skill"] == fixed
+    assert tried_and_settled(db, path, fixed, clock)["state"] == "eligible"
+    skills.promote(db, fixed, clock())
+    task_id, action, _gateway = rename(db, path, ws, "memo.txt", "letter.txt", clock=clock, turns=[])
+    assert action["outcome"] == "verified"
+    (measured,) = [d for k, d in events(db, task_id) if k == "stage" and d.get("phase") == "reflex"]
+    assert measured["skill"] == fixed
+
+
 def test_no_reflex_when_the_policy_or_settings_say_no(eligible):
     (db, path, ws, clock), skill_id, _ = eligible
     skills.promote(db, skill_id, clock())

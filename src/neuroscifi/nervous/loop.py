@@ -82,6 +82,7 @@ from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import os
+import re
 import stat
 
 from ..inference import tools as itools
@@ -145,6 +146,9 @@ STEP_SYSTEM = (
     + ". A service's tool (a control of role tool) is used with how call, the tool's handle as target, and value "
     "{\"text\": \"...\"}: its arguments as one JSON object written inside that string, as the tool's input schema "
     "says.")
+# event fields that hold the product's own id (prefix + 32 random hex), by vocab.ID_PREFIXES kind: the digits of a random
+# id pass a card's Luhn check now and then, and redaction would rewrite the id ("nk_ee[redacted:card]...")
+_OWN_ID_FIELDS = {"skill": "skill", "episode": "episode", "grant": "grant"}
 _PREDICATE = pr.schema()                  # lane N24: anyOf one object per predicate name, generated from the grammar
 PLAN_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["intentions", "goal"],
@@ -535,7 +539,13 @@ class Loop:
 
     def event(self, kind: str, detail: dict) -> None:
         with record.transaction(self.db):
-            state.log_event(self.db, self.task_id, kind, self.redact(detail), self.now())
+            clean = self.redact(detail)
+            if isinstance(detail, dict):
+                for key, id_kind in _OWN_ID_FIELDS.items():
+                    original = detail.get(key)
+                    if isinstance(original, str) and re.fullmatch(re.escape(vocab.ID_PREFIXES[id_kind]) + "[0-9a-f]{32}", original):
+                        clean[key] = original
+            state.log_event(self.db, self.task_id, kind, clean, self.now())
 
     def track(self, act: str, purpose: str, secondary=()):
         return activity.track(act, subsystem="nervous", purpose=purpose, task_id=self.task_id, priority="tool",

@@ -151,3 +151,27 @@ def test_no_secret_looking_value_survives_into_any_summary():
         for s in secrets:
             core = s.split()[-1]
             assert core not in rendered, (trial, s)
+
+
+def test_an_event_keeps_the_products_own_id_in_its_id_fields_and_masks_everything_else():
+    # nk_ + 32 hex holding the Luhn-valid 13-digit run 1000000000009: hygiene reads it as a card (about one id in a few
+    # hundred has such a run), which turned a stage event's skill id into "nk_ee[redacted:card]..." in CI
+    from types import SimpleNamespace
+    from neuroscifi.nervous import loop
+    own = "nk_ee" + "1000000000009" + "d6e96052642f6fe15"
+    assert hygiene.clean(own)[0] != own                            # the premise: the raw redactor does mask it
+    logged = []
+    stand_in = SimpleNamespace(s=SimpleNamespace(secrets={}), db=None, task_id="t", now=lambda: 1)
+    stand_in.redact = lambda v: loop.Loop.redact(stand_in, v)
+    import contextlib
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(loop.record, "transaction", lambda db: contextlib.nullcontext())
+        mp.setattr(loop.state, "log_event", lambda db, task, kind, detail, at: logged.append(detail))
+        loop.Loop.event(stand_in, "stage", {"phase": "reflex", "skill": own, "note": own, "text": "card " + CARD})
+        loop.Loop.event(stand_in, "stage", {"skill": "nk_" + "1000000000009" + "x", "episode": "ne_" + "1000000000009" + "d" * 18})
+    assert logged[0]["skill"] == own                               # the id field is kept whole
+    assert logged[0]["note"] != own                                # another field holding the same text is still masked
+    assert "4111" not in logged[0]["text"]                         # a real card in free text is still masked
+    assert "[redacted:card]" in logged[0]["text"]
+    assert logged[1]["skill"] != "nk_" + "1000000000009" + "x"     # not an id (not 32 hex): masked as before
+    assert logged[1]["episode"] != "ne_" + "1000000000009" + "d" * 18   # the wrong length: masked
