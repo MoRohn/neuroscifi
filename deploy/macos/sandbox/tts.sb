@@ -28,9 +28,9 @@
 ;; bundle's interpreter; PROGRAM again otherwise): the only things it may start (sandbox-exec itself starts PROGRAM).
 ;; Code may be mapped from those and from its runtime's folder (the interpreter's libraries).
 (allow process-exec (literal (param "PROGRAM")) (literal (param "LAUNCH")))
-;; and from its cache folder: phonemizer copies libespeak-ng there before it loads it
+;; and from its temporary folder (CACHE/tmp): phonemizer copies libespeak-ng there before it loads it
 (allow file-map-executable (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
-       (subpath (param "VENV")) (subpath (param "CACHE")))
+       (subpath (param "VENV")) (subpath (string-append (param "CACHE") "/tmp")))
 ;; the system values the interpreter and uname() read; no process table, no other process's arguments
 (allow sysctl-read
        (sysctl-name "hw.activecpu") (sysctl-name "hw.logicalcpu") (sysctl-name "hw.logicalcpu_max")
@@ -64,7 +64,9 @@
                 (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "VENV") (param "CODE") (param "NATIVE")
                 (param "MODELS") (param "KEY_FILE") (param "CACHE")))
 
-(allow file-write* (subpath (param "CACHE")) (literal "/dev/null"))
+;; the cache folder's contents, never the folder itself: a compromised server must not be able to replace it with a
+;; link (to the home folder) that the launcher would resolve and open to the next start
+(allow file-write* (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE")))) (literal "/dev/null"))
 
 ;; its port: "localhost" limits the PORT only, not the address (see service.sb and front.sb)
 (allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))

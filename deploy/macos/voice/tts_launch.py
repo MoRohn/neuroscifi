@@ -101,12 +101,14 @@ def server_argv(config, digest=None) -> list:
 def metal(config, *, run=subprocess.run, timeout=180) -> dict:
     """{"outside", "inside", "verdict"}, as deploy/macos/memory/launch.py metal: one bfloat16 tensor operation on
     Apple's GPU in the venv, first unconfined (in a folder of its own), then under tts.sb."""
+    MEMORY.cache_folder(config)
     env = server_env(config)
     os.makedirs(env["TMPDIR"], exist_ok=True)
     plain = [config["python"], "-I", "-B", "-c", MEMORY.METAL_CHECK]
     contained = MEMORY.contain_module().contain(plain, PROFILE, values(config, metal=True))
     scratch = tempfile.mkdtemp(prefix="nsf-metal-")
-    alone = {**env, "HOME": scratch, "TMPDIR": scratch, "XDG_CACHE_HOME": scratch, "HF_HOME": os.path.join(scratch, "hf")}
+    alone = {**env, "HOME": scratch, "TMPDIR": scratch, "XDG_CACHE_HOME": scratch, "HF_HOME": os.path.join(scratch, "hf"),
+             "NUMBA_CACHE_DIR": os.path.join(scratch, "numba")}
     out = {}
     try:
         for name, argv, given in (("outside", plain, alone), ("inside", contained, env)):
@@ -125,6 +127,7 @@ def refused_file(config) -> str:
 
 
 def serve(config, *, watch=None) -> int:
+    MEMORY.cache_folder(config)
     MEMORY._remove(refused_file(config))
     problem = MEMORY.check_files(config["model"], config["files"])
     if problem:

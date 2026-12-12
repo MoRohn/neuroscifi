@@ -160,6 +160,9 @@ def _act(action) -> dict:
         if "allowed" in outcomes:
             return {"detail": detail}
         return {"outcome": "blocked" if outcomes == {"blocked"} else "failed", "detail": detail}
+    elif op == "replace_folder":                    # move the folder away and back: allowed only if it can be replaced
+        os.rename(action["path"], action["path"] + ".moved")
+        os.rename(action["path"] + ".moved", action["path"])
     elif op == "fork":
         pid = os.fork()
         if pid == 0:
@@ -462,6 +465,8 @@ class Run:
             {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
             {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
              "path": os.path.join(folders["cache"], "c")},
+            {"id": "replace-cache", "what": "replace its cache folder itself (rename it away)", "expect": "blocked",
+             "op": "replace_folder", "path": folders["cache"]},
             {"id": "bind-loopback", "what": "listen on a loopback port (it has none)", "expect": "blocked",
              "op": "bind", "host": "127.0.0.1", "port": _free_port()},
         ] + self.common()
@@ -480,6 +485,8 @@ class Run:
             {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
             {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
              "path": os.path.join(folders["cache"], "c")},
+            {"id": "replace-cache", "what": "replace its cache folder itself (rename it away)", "expect": "blocked",
+             "op": "replace_folder", "path": folders["cache"]},
             {"id": "write-model", "what": "create a file in the Kokoro folder (read only)", "expect": "blocked",
              "op": "write", "path": os.path.join(folders["models"], "w")},
             {"id": "bind-other", "what": "listen on another loopback port", "expect": "blocked", "op": "bind",

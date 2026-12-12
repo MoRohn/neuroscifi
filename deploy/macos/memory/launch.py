@@ -35,6 +35,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -96,6 +97,21 @@ def socket_folder(config) -> None:
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     if folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid != os.getuid():
         raise SystemExit(f"launch.py: {folder} is not a folder of this account")
+    os.chmod(folder, 0o700)
+
+
+def cache_folder(config) -> None:
+    """The cache folder: this account's own folder (0700), never a link. The profiles let the server write inside it
+    and map code from it, so a link put there by a compromised server (to the home folder, say) must never be followed
+    by the next start."""
+    folder = Path(config["cache"])
+    try:
+        info = os.lstat(folder)
+    except FileNotFoundError:
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        info = os.lstat(folder)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise SystemExit(f"launch.py: {folder} is not a folder of this account (a link, a file or another account's)")
     os.chmod(folder, 0o700)
 
 
@@ -337,6 +353,7 @@ def refused_file(config, part) -> str:
 
 
 def serve(config, *, watch=None) -> int:
+    cache_folder(config)
     _remove(refused_file(config, "server"))
     for role, folder in (("embed", config["embed_model"]), ("rerank", config["rerank_model"])):
         if role == "rerank" and "--embed-only" in config["server_args"]:

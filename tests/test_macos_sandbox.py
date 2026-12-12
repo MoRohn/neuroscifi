@@ -264,13 +264,21 @@ def test_the_network_is_loopback_or_a_named_socket_only(name):
                 if f[1] == "ip"]
 
 
+# the cache folder's contents, never the folder itself (review M1 of MS-22)
+CACHE_CONTENTS = ["require-all", ["subpath", ["param", ("str", "CACHE")]],
+                  ["require-not", ["literal", ["param", ("str", "CACHE")]]]]
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
     for _, ops, filters in rules(name):
         if any(op.startswith("file-write") for op in ops):
             for f in filters:
-                assert (f[0] in ("subpath", "literal") and f[1][0] == "param") or f == ["literal", ("str", "/dev/null")]
-    writes = {f[1][1][1] for _, ops, fs in rules(name) if "file-write*" in ops for f in fs if f[1][0] == "param"}
+                assert (f[0] in ("subpath", "literal") and f[1][0] == "param") or f == ["literal", ("str", "/dev/null")] \
+                    or f == CACHE_CONTENTS
+    writes = {f[1][1][1] for _, ops, fs in rules(name) if "file-write*" in ops for f in fs
+              if f != CACHE_CONTENTS and f[1][0] == "param"} | \
+        ({"CACHE"} if any(f == CACHE_CONTENTS for _, ops, fs in rules(name) if "file-write*" in ops for f in fs) else set())
     assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
                       "service.sb": {"CACHE", "LOGS", "SOCKET"}, "runtime.sb": {"CACHE", "LOGS", "SOCKET"},
                       "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}, "tts.sb": {"CACHE"}}[name]
@@ -557,7 +565,7 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
     data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
     assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
-    assert negatives == 7 * (10 + data + mach + execv) + 8   # 10 common to every profile, 8 of single profiles
+    assert negatives == 7 * (10 + data + mach + execv) + 10   # 10 common to every profile, 10 of single profiles
     assert record["passed"] is False and record["summary"]["controls"] == negatives + 36
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's

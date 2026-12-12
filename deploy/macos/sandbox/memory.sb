@@ -63,8 +63,10 @@
                 (param "MODEL_EMBED") (param "MODEL_RERANK") (param "KEY_FILE") (param "CACHE")
                 (param "EMBED_SOCKET") (param "RERANK_SOCKET")))
 
-(allow file-write* (subpath (param "CACHE")) (literal (param "EMBED_SOCKET")) (literal (param "RERANK_SOCKET"))
-                   (literal "/dev/null"))
+;; the cache folder's contents, never the folder itself: a compromised server must not be able to replace it with a
+;; link (to the home folder) that the launcher would resolve and open to the next start
+(allow file-write* (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))
+                   (literal (param "EMBED_SOCKET")) (literal (param "RERANK_SOCKET")) (literal "/dev/null"))
 
 (allow network-bind network-inbound
        (local unix-socket (path-literal (param "EMBED_SOCKET")))

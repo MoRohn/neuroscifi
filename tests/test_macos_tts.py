@@ -458,3 +458,136 @@ def test_the_document_says_what_is_unproven_and_answers_espeak_and_the_port():
                    "not measured", "unproven", "cannot run here: needs Homebrew (D2)"):
         assert needle in flat, needle
     assert " equal to the Spark" not in flat and "same speed" not in flat
+
+
+# ---- review of fe6abc0a: the cache folder, the Host, the connections, the key ------------------------------------------
+
+def _raw(port, host, path="/health"):
+    import http.client
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    conn.putrequest("GET", path, skip_host=True)
+    if host is not None:
+        conn.putheader("Host", host)
+    conn.endheaders()
+    answer = conn.getresponse()
+    return answer.status
+
+
+def test_a_request_naming_another_host_gets_nothing_not_even_health(tmp_path, monkeypatch):
+    server, _ = serve(tmp_path, monkeypatch)
+    try:
+        port = server.server_port
+        for ok in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"):
+            assert _raw(port, ok) == 200, ok
+        for bad in ("evil.example", f"evil.example:{port}", "127.0.0.1", f"127.0.0.1:{port + 1}", None):
+            assert _raw(port, bad) == 400, bad
+    finally:
+        server.shutdown()
+
+
+def test_connections_are_bounded_and_a_slot_is_given_back(tmp_path, monkeypatch):
+    import socket
+    monkeypatch.setattr(native, "MAX_CONNECTIONS", 1)
+    server, _ = serve(tmp_path, monkeypatch)
+    try:
+        port = server.server_port
+        holder = socket.create_connection(("127.0.0.1", port))          # takes the one slot, says nothing
+        try:
+            extra = socket.create_connection(("127.0.0.1", port), timeout=5)
+            extra.sendall(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1:%d\r\n\r\n" % port)
+            assert extra.recv(100) == b""                               # closed unanswered
+            extra.close()
+        finally:
+            holder.close()
+        for _ in range(50):                                            # the slot comes back when the holder is gone
+            try:
+                if _raw(port, f"127.0.0.1:{port}") == 200:
+                    break
+            except OSError:
+                pass
+            import time
+            time.sleep(0.2)
+        else:
+            raise AssertionError("the slot was never given back")
+    finally:
+        server.shutdown()
+
+
+def test_the_key_is_read_with_the_fronts_checks(tmp_path):
+    front = _module(ROOT / "deploy" / "macos" / "front.py", "nsf_front")
+    good = tmp_path / "good"
+    good.write_text("nsfv-abc\n")
+    good.chmod(0o600)
+    loose = tmp_path / "loose"
+    loose.write_text("nsfv-abc\n")
+    loose.chmod(0o644)
+    empty = tmp_path / "empty"
+    empty.write_text("\n")
+    empty.chmod(0o600)
+    odd = tmp_path / "odd"
+    odd.write_bytes(b"nsfv abc\x01\n")
+    odd.chmod(0o600)
+    link = tmp_path / "link"
+    link.symlink_to(good)
+    folder = tmp_path / "dir"
+    folder.mkdir()
+    assert native.read_key(good) == "nsfv-abc" == front.read_key(good).decode()
+    for bad in (loose, empty, odd, link, folder, tmp_path / "missing"):
+        with pytest.raises(native.Refused):
+            native.read_key(bad)
+        with pytest.raises(front.Refused):
+            front.read_key(bad)
+
+
+@pytest.mark.parametrize("module", [launch.MEMORY, launch])
+def test_a_cache_folder_that_is_a_link_or_not_a_folder_is_refused_and_a_good_one_made_0700(tmp_path, module):
+    cache = tmp_path / "c"
+    c = {"cache": str(cache)}
+    module.cache_folder(c) if module is launch.MEMORY else launch.MEMORY.cache_folder(c)        # created
+    assert oct(cache.stat().st_mode & 0o777) == "0o700"
+    cache.chmod(0o755)
+    launch.MEMORY.cache_folder(c)
+    assert oct(cache.stat().st_mode & 0o777) == "0o700"
+    cache.rmdir()
+    cache.symlink_to(tmp_path)                                         # the attack: a link to a folder above
+    with pytest.raises(SystemExit, match="not a folder of this account"):
+        launch.MEMORY.cache_folder(c)
+    cache.unlink()
+    cache.write_text("x")
+    with pytest.raises(SystemExit, match="not a folder of this account"):
+        launch.MEMORY.cache_folder(c)
+
+
+def test_the_launchers_refuse_a_linked_cache_before_any_profile_is_made(tmp_path):
+    c = config(tmp_path)
+    cache = Path(c["cache"])
+    cache.rmdir()
+    cache.symlink_to(tmp_path)
+    ran = []
+    with pytest.raises(SystemExit):
+        launch.serve(c, watch=lambda *a, **k: ran.append(a))
+    with pytest.raises(SystemExit):
+        launch.metal(c, run=lambda *a, **k: ran.append(a))
+    assert not ran
+    import test_macos_memory as memory_tests          # the memory launcher: the same check
+    m = memory_tests.config(tmp_path / "m")
+    Path(m["cache"]).rmdir()
+    Path(m["cache"]).symlink_to(tmp_path)
+    with pytest.raises(SystemExit):
+        memory_tests.launch.serve(m, watch=lambda *a, **k: ran.append(a))
+    assert not ran
+
+
+@pytest.mark.parametrize("name", ["tts.sb", "memory.sb"])
+def test_the_profile_never_lets_the_server_write_its_cache_folder_itself(name):
+    text = (ROOT / "deploy" / "macos" / "sandbox" / name).read_text()
+    assert '(require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))' in text
+    assert '(allow file-write* (subpath (param "CACHE"))' not in text
+    probe = (ROOT / "deploy" / "macos" / "sandbox_probe.py").read_text()
+    assert probe.count('"id": "replace-cache"') == 2 and "replace_folder" in probe
+
+
+def test_the_executable_mapping_of_tts_is_its_temporary_folder_only():
+    text = (ROOT / "deploy" / "macos" / "sandbox" / "tts.sb").read_text()
+    assert '(subpath (string-append (param "CACHE") "/tmp"))' in text
+    assert '(subpath (param "VENV")) (subpath (param "CACHE")))' not in text

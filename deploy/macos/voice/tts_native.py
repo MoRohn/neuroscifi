@@ -17,10 +17,42 @@ import argparse
 import importlib.util
 import os
 from pathlib import Path
+import stat
 import sys
 import threading
 
 LOOPBACK = "127.0.0.1"
+MAX_CONNECTIONS = 16            # at most this many connections served at once (the front's own bound is of this order)
+KEY_MAX = 4096
+
+
+class Refused(Exception):
+    pass
+
+
+def read_key(path) -> str:
+    """The key of a 0600 file of this account: a regular file, not a link, owned by this user, that no other account
+    can read or write, one line of printable characters. A copy of deploy/macos/front.py's read_key (the sandbox lets
+    this process read this folder, not that one)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as error:
+        raise Refused(f"the key file cannot be opened ({error.strerror})") from None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("the key file is not a regular file")
+        if info.st_uid != os.geteuid():
+            raise Refused("the key file belongs to another account")
+        if info.st_mode & 0o077:
+            raise Refused("other accounts can reach the key file (its mode must be 0600)")
+        data = os.read(fd, KEY_MAX + 1)
+    finally:
+        os.close(fd)
+    key = data.strip()
+    if not key or len(data) > KEY_MAX or any(b < 0x21 or b > 0x7e for b in key):
+        raise Refused("the key file holds no key (one line of printable characters)")
+    return key.decode("ascii")
 
 
 def load_server(code):
@@ -35,11 +67,49 @@ def load_server(code):
 def handler_with_digest(base, digest):
     """The Spark's Handler, whose /health also says which files were loaded (X-NSF-Loaded-Sha256)."""
     class Native(base):
+        def parse_request(self):
+            """The Host a request names is this server's own (127.0.0.1, [::1] or localhost, and its port): a web
+            page that renamed itself to a loopback address (DNS rebinding) gets nothing, not even /health."""
+            if not super().parse_request():
+                return False
+            port = self.server.server_port
+            hosts = self.headers.get_all("Host") or []
+            if len(hosts) == 1 and hosts[0] in (f"127.0.0.1:{port}", f"[::1]:{port}", f"localhost:{port}"):
+                return True
+            self.close_connection = True
+            self.reply(400, {"error": "this server answers only requests for its own loopback address and port"})
+            return False
+
         def reply(self, code, body, mime="application/json", extra=None):
             if digest and self.path == "/health":
                 extra = {**(extra or {}), "X-NSF-Loaded-Sha256": digest}
             return super().reply(code, body, mime, extra)
     return Native
+
+
+def bounded(base, limit):
+    """The Spark's Server, taking at most `limit` connections at once: another is closed unanswered."""
+    class Bounded(base):
+        def __init__(self, *args, **kwargs):
+            self.slots = threading.BoundedSemaphore(limit)
+            super().__init__(*args, **kwargs)
+
+        def process_request(self, request, client_address):
+            if not self.slots.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except BaseException:
+                self.slots.release()
+                raise
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self.slots.release()
+    return Bounded
 
 
 def build(code, *, model_dir, device, key, port, digest=None, threads=None, host=LOOPBACK):
@@ -52,7 +122,7 @@ def build(code, *, model_dir, device, key, port, digest=None, threads=None, host
         import torch
         torch.set_num_threads(int(threads))
     state = tts.State(key, lambda: tts.Engine(model_dir, device))
-    server = tts.Server((host, int(port)), handler_with_digest(tts.Handler, digest))
+    server = bounded(tts.Server, MAX_CONNECTIONS)((host, int(port)), handler_with_digest(tts.Handler, digest))
     server.daemon_threads = True
     server.state = state
     return server, state
@@ -68,9 +138,10 @@ def main(argv=None) -> int:
     ap.add_argument("--loaded-digest", default=None, help="the catalog digest of the files the launcher checked")
     ap.add_argument("--threads", type=int, default=None)
     a = ap.parse_args(argv)
-    key = Path(a.key_file).read_text(encoding="utf-8").strip()
-    if not key:
-        print("tts: the key file is empty", file=sys.stderr)
+    try:
+        key = read_key(a.key_file)
+    except Refused as why:
+        print(f"tts: {why}", file=sys.stderr)
         return 2
     if a.device == "mps":                   # the steps Apple's GPU lacks run on the processor, as the design says
         os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
