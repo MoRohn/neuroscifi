@@ -16,6 +16,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import time
 
 import pytest
@@ -68,6 +69,7 @@ exit "${FAKE_GPU_EXIT:-0}"
 # FAKE_DOCKER_KIND=podman: podman-docker's docker; rootless: a rootless daemon's socket; FAKE_DOCKER_ROOT: its folder
 DOCKER = """#!/bin/sh
 echo "docker $*" >> "$FAKE_LOG"
+if [ "$1" = ps ]; then for name in ${FAKE_DOCKER_PS:-}; do echo "$name"; done; exit 0; fi
 if [ "$1" = --version ]; then
   if [ "$FAKE_DOCKER_KIND" = podman ]; then echo 'podman version 5.2.2'; else echo 'Docker version 28.3.0'; fi
   exit 0
@@ -1474,3 +1476,133 @@ def test_the_installer_remembers_it_put_uv_here_across_runs(machine):
     installed(machine)                                   # the second run finds uv present: still the installer's
     data = json.loads((machine.state / "install.json").read_text())
     assert "uv" not in data["done"] and data["uv_by_installer"] is True
+
+
+# ---- the review of 9741ca7d: what is kept never goes with the app folder; paths are checked again -------------------
+
+def _record_db(m, db):
+    record = m.home / ".config" / "neuroscifi" / "setup.json"
+    record.write_text(f'{{\n  "db": "{db}",\n  "profile": "core",\n  "version": 2\n}}\n')
+
+
+@pytest.mark.parametrize("level", [(), ("--everything",)])
+def test_the_installers_removal_keeps_an_app_folder_that_holds_the_individual(machine, level):
+    app = machine.home / "apps" / "nsf"
+    installed(machine, "--dir", str(app))
+    db = app / "mine" / "individual.sqlite"
+    _write(db, "memory", 0o600)
+    _write(app / "mine" / "individual.pocket.sqlite", "pairings", 0o600)
+    _record_db(machine, db)
+    code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert db.read_text() == "memory" and (app / "mine" / "individual.pocket.sqlite").exists()
+    assert (app / "pyproject.toml").exists() and not (app / ".venv").exists()
+    assert "the app folder: ~/apps/nsf (it holds what stays (~/apps/nsf/mine/individual.sqlite)" in text
+    assert "only its Python environment is removed" in text and "the app's Python environment: ~/apps/nsf/.venv" in text
+
+
+def test_the_installers_removal_of_an_app_folder_that_is_the_data_folder_keeps_the_individual(machine):
+    """An install made with --dir ~/.local/share/neuroscifi before the installer refused it."""
+    installed(machine)
+    data = machine.home / ".local" / "share" / "neuroscifi"
+    for name in ("pyproject.toml", "src", ".git"):                  # the app's pieces, now in the data folder
+        shutil.move(str(machine.app / name), str(data / name))
+    shutil.move(str(machine.app / ".venv"), str(data / ".venv"))
+    shutil.rmtree(machine.app)
+    state = machine.state / "install.json"
+    state.write_text(state.read_text().replace(f'"dir": "{machine.app}"', f'"dir": "{data}"'))
+    (data / "individual.sqlite").write_text("memory")
+    _record_db(machine, data / "individual.sqlite")
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert (data / "individual.sqlite").read_text() == "memory" and not (data / ".venv").exists()
+    assert "it holds what stays" in text
+
+
+def test_the_installer_refuses_a_dir_that_holds_the_memory_settings_or_record(machine):
+    for folder in (".local/share/neuroscifi", ".local/share", ".config", ".local/state", "."):
+        code, text = machine.install("--core", "--dir", str(machine.home / folder))
+        assert code == 2 and "choose a folder of its own" in text, folder
+    assert not (machine.home / ".local" / "share" / "neuroscifi").exists()
+
+
+def test_a_path_with_a_line_break_is_never_split_into_paths_to_remove(machine):
+    """The reviewer's case: --dir "~/my<newline>./app" removed ~/my and ./app."""
+    installed(machine)
+    (machine.home / "my").mkdir()
+    (machine.home / "my" / "notes.txt").write_text("mine")
+    (machine.base / "app").mkdir()
+    for args, extra in ((("--dir", f"{machine.home}/my\n./app"), {}),
+                        ((), {"XDG_DATA_HOME": f"{machine.home}/my\n{machine.home}/.local/share"})):
+        code, text = machine.run("--uninstall", "--yes", "--everything", *args, FAKE_NSF_OLD=1, **extra)
+        assert code == 2, text
+        assert (machine.home / "my" / "notes.txt").exists() and (machine.base / "app").is_dir(), text
+    assert machine.app.is_dir()
+
+
+def test_the_installers_removal_takes_only_the_python_the_app_runs_and_keeps_uvs_folders(machine):
+    installed(machine)
+    pythons = machine.home / ".local" / "share" / "uv" / "python"
+    _write(pythons / "cpython-3.12.11-linux-x" / "bin" / "python3.12", "p")
+    (pythons / "cpython-3.12-linux-x").symlink_to("cpython-3.12.11-linux-x")
+    _write(pythons / "cpython-3.11.9-linux-x" / "bin" / "python3.11", "other")
+    _write(machine.app / ".venv" / "pyvenv.cfg", f"home = {pythons}/cpython-3.12-linux-x/bin\n", 0o644)
+    _write(machine.home / ".cache" / "uv" / "CACHEDIR.TAG", "tag", 0o644)
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert sorted(p.name for p in pythons.iterdir()) == ["cpython-3.11.9-linux-x"]
+    assert (machine.home / ".cache" / "uv" / "CACHEDIR.TAG").exists()
+    assert "the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12-linux-x" in text
+    assert "uv's download cache: ~/.cache/uv (shared with other projects of yours; to empty it: uv cache clean" in text
+
+
+def test_the_installers_removal_leaves_the_hardened_system_installs_containers_and_lists_its_steps(machine):
+    installed(machine)
+    machine.env.update(FAKE_DOCKER="usable", FAKE_DOCKER_PS="neuroscifi-vllm my-postgres")
+    _write(machine.sysroot / "etc" / "systemd" / "system" / "neuroscifi-pocket.service", "", 0o644)
+    _write(machine.sysroot / "var" / "lib" / "neuroscifi" / "individual.sqlite", "", 0o644)
+    _write(machine.sysroot / "etc" / "group", "neuroscifi:x:998:pat\n", 0o644)
+    _write(machine.sysroot / "etc" / "passwd", "neuroscifi:x:998:998::/var/lib/neuroscifi:/bin/false\n", 0o644)
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert "the hardened system install runs them, so they stay" in text and "docker rm -f" not in text
+    assert "sudo gpasswd -d pat neuroscifi" in text and "userdel" not in text
+    assert "Installed with a --prefix or --unit-dir of its own" in text
+    code, text = machine.run("--uninstall", "--yes", "--everything", FAKE_NSF_OLD=1)
+    assert f"sudo rm -rf {machine.sysroot}/var/lib/neuroscifi" in text and "sudo userdel neuroscifi" in text
+    assert {c for c in machine.calls() if c.startswith("docker ")} == {"docker ps -a --format {{.Names}}"}
+
+
+def test_the_installers_removal_prints_docker_commands_with_the_label_check(machine):
+    installed(machine)
+    machine.env.update(FAKE_DOCKER="usable", FAKE_DOCKER_PS="neuroscifi-searxng neuroscifi-vllm my-postgres")
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    assert "docker rm -f neuroscifi-searxng neuroscifi-vllm" in text and "my-postgres" not in text
+    assert "neuroscifi.component" in text
+    assert [c for c in machine.calls() if c.startswith("docker ")] == ["docker ps -a --format {{.Names}}"]
+
+
+def test_the_installers_removal_kills_only_a_process_still_running_the_apps_environment(machine):
+    """TERM to each; after its wait, KILL only while its command still starts with the app's environment."""
+    installed(machine)
+    python = machine.app / ".venv" / "bin" / "python3"
+    python.symlink_to(sys.executable)
+    stubborn = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('up', flush=True)\n" \
+               "time.sleep(120)\n"
+    becomes = "import os, signal, time\nsignal.signal(signal.SIGTERM, lambda *a: os.execv('" + \
+              shutil.which("sleep") + "', ['sleep', '120']))\nprint('up', flush=True)\ntime.sleep(120)\n"
+    procs = [subprocess.Popen([str(python), "-c", code], stdout=subprocess.PIPE, text=True)
+             for code in (stubborn, becomes)]
+    try:
+        for p in procs:
+            assert p.stdout.readline().strip() == "up"
+        code, text = machine.run("--uninstall", "--yes", timeout=90, FAKE_NSF_OLD=1)
+        assert code == 0, text
+        assert procs[0].wait(timeout=10) == -9                 # still the app's: killed after its wait
+        assert procs[1].poll() is None                         # now another program: left alone
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()

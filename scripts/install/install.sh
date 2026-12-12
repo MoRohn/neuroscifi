@@ -1421,7 +1421,8 @@ rm_what() {
         "$BIN_DIR/nsf") printf 'the nsf command' ;;
         "$BIN_DIR/uv") printf 'uv, which the installer put here' ;;
         "$BIN_DIR/uvx") printf 'uvx, which came with uv' ;;
-        "$DATA_HOME/uv") printf 'the Python 3.12 uv downloaded for NeuroSciFi' ;;
+        "$DATA_HOME/uv/python/"*) printf 'the Python 3.12 uv downloaded for NeuroSciFi' ;;
+        "$DATA_HOME/uv") printf "uv's other Pythons and tools" ;;
         "$CACHE_HOME/uv") printf "uv's download cache" ;;
         "$CONFIG_HOME/uv/uv-receipt.json") printf "uv's install receipt" ;;
         "$DATA_HOME/neuroscifi/models") printf 'the model weights' ;;
@@ -1430,7 +1431,6 @@ rm_what() {
         "$STATE_DIR"/install.json) printf "the installer's record of this install" ;;
         "$STATE_DIR"/install.log) printf "the installer's log" ;;
         "$STATE_DIR"/weights-verified.json) printf 'the record of the weights already checked' ;;
-        "$CONFIG_HOME/systemd/user/"*) printf 'a systemd user unit of NeuroSciFi' ;;
         "$STATE_DIR") printf "the installer's folder" ;;
         "$CONFIG_HOME/neuroscifi") printf "your settings and keys (Pocket's certificate and its authority among them)" ;;
         "$DATA_HOME/neuroscifi") printf "your Neuro agent's memory: the individual, Pocket's pairings and your files there" ;;
@@ -1438,19 +1438,20 @@ rm_what() {
     esac
 }
 
-# rm_safe PATH: PATH is absolute and plain, inside one of NeuroSciFi's folders (never /, HOME or a folder above it),
-# and no link leads to it below that folder
+# rm_safe PATH: PATH is absolute and plain (no newline, no . or ..), inside one of NeuroSciFi's folders (never /, HOME
+# or a folder above it), and no link leads to it below that folder. Asked again right before each removal.
 rm_safe() {
     case $1 in /*) ;; *) return 1 ;; esac
+    case $1 in *"$NL"*) return 1 ;; esac
     case $1/ in */../*|*/./*) return 1 ;; esac
     [ "$1" = / ] || [ "$1" = "$HOME" ] && return 1
     case $HOME/ in "$1"/*) return 1 ;; esac
     for RS_ROOT in "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR" "$CACHE_HOME/neuroscifi" \
-            "$CONFIG_HOME/systemd/user" "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv" \
-            "$CACHE_HOME/uv" "$CONFIG_HOME/uv/uv-receipt.json"; do
+            "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv/python" \
+            "$CONFIG_HOME/uv/uv-receipt.json"; do
         [ -n "$RS_ROOT" ] || continue
         case $RS_ROOT in
-            "$BIN_DIR/uv"|"$BIN_DIR/uvx"|"$DATA_HOME/uv"|"$CACHE_HOME/uv"|"$CONFIG_HOME/uv/uv-receipt.json")
+            "$BIN_DIR/uv"|"$BIN_DIR/uvx"|"$DATA_HOME/uv/python"|"$CONFIG_HOME/uv/uv-receipt.json")
                 [ "$UV_OURS" = 1 ] || continue ;;
         esac
         case $1 in
@@ -1464,9 +1465,38 @@ rm_safe() {
     return 1
 }
 
-rm_add() {    # rm_add LIST PATH: PATH, when it is there and may be removed, onto the list (RM_APP_LIST or RM_ALL_LIST)
-    { [ -e "$2" ] || [ -L "$2" ]; } && rm_safe "$2" && lines_add "$1" "$2"
+# rm_protected LEVEL: what a removal at LEVEL keeps, one per line (kept_paths in uninstall_cli.py): the removal's log;
+# the individual named by setup's record with the files beside it (at "app"; at "everything" when it lies outside
+# ~/.local/share/neuroscifi); at "app" also the data, settings and state folders
+rm_protected() {
+    if [ "$1" = everything ]; then printf '%s\n' "${STATE_DIR%/neuroscifi}/neuroscifi-uninstall.log"
+    else printf '%s\n' "$STATE_DIR/uninstall.log" "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR"; fi
+    [ -n "$RM_DB" ] || return 0
+    case $RM_DB in "$DATA_HOME/neuroscifi"/*) [ "$1" = everything ] && return 0 ;; esac
+    printf '%s\n' "$RM_DB"
+    RP_STEM=${RM_DB##*/}
+    for RP_FILE in "${RM_DB%/*}/${RP_STEM%.*}"*; do
+        { [ -e "$RP_FILE" ] || [ -L "$RP_FILE" ]; } && printf '%s\n' "$RP_FILE"
+    done
     return 0
+}
+
+rm_holding() {    # rm_holding PATH LEVEL: the first kept path that is PATH or inside it; nothing when none is
+    rm_protected "$2" | while IFS= read -r RG_KEPT; do
+        case $RG_KEPT in "$1"|"$1"/*) printf '%s' "$RG_KEPT"; break ;; esac
+    done
+}
+
+# rm_add LIST PATH: PATH, when it is there, may be removed and holds nothing kept, onto the list (RM_APP_LIST or
+# RM_ALL_LIST); one that holds something kept is said in RM_HELD
+rm_add() {
+    { [ -e "$2" ] || [ -L "$2" ]; } && rm_safe "$2" || return 0
+    RA_HELD=$(rm_holding "$2" "$RM_LEVEL")
+    if [ -n "$RA_HELD" ] && { [ "$1" = RM_APP_LIST ] || [ "$RM_LEVEL" = everything ]; }; then
+        lines_add RM_HELD "$2: kept, it holds $(short "$RA_HELD")"
+        return 0
+    fi
+    lines_add "$1" "$2"
 }
 
 rm_kb() {    # the KB under a path, links counted as links
@@ -1489,7 +1519,7 @@ $1
 EOF
 }
 
-rm_one() {    # rm_one PATH: removed without following a link; a NeuroSciFi folder the installer did not make stays
+rm_one() {    # rm_one PATH: removed without following a link; the app folder, when it is kept, stays inside it
     if [ -n "$RM_KEEP" ]; then
         case $RM_KEEP in "$1"/*)
             for RO_CHILD in "$1"/* "$1"/.[!.]* "$1"/..?*; do
@@ -1502,24 +1532,86 @@ rm_one() {    # rm_one PATH: removed without following a link; a NeuroSciFi fold
     rm -rf -- "$1"
 }
 
+# rm_plan LEVEL: what goes at LEVEL ("app" or "everything"). The app folder goes whole only when the installer made
+# it and it holds nothing kept (an individual typed inside it, or --dir ~/.local/share/neuroscifi); else only the
+# environment the installer made goes, and RM_KEEP_WHY says why the folder stays.
+rm_plan() {
+    RM_LEVEL=$1 RM_APP_ROOT='' RM_KEEP='' RM_KEEP_WHY='' RM_APP_LIST='' RM_ALL_LIST='' RM_HELD=''
+    if is_app "$APP" && [ "$APP" != "$HOME" ] && [ "$APP" != / ]; then
+        RP_HOLD=$(rm_holding "$APP" "$1")
+        [ -z "$RP_HOLD" ] && [ -n "$RM_DB_ODD" ] && RP_HOLD="the individual setup's record names ($(short "$RECORD"))"
+        if [ -z "$RP_HOLD" ] && { [ -f "$APP/.git/neuroscifi-installed" ] || [ -f "$APP/.neuroscifi-archive" ]; }; then
+            RM_APP_ROOT=$APP
+        else
+            RM_KEEP=$APP
+            if [ -n "$RP_HOLD" ]; then
+                RM_KEEP_WHY="it holds what stays ($(case $RP_HOLD in /*) short "$RP_HOLD" ;; *) printf '%s' "$RP_HOLD" ;; esac)); only its Python environment is removed"
+            else
+                RM_KEEP_WHY="the installer did not make it"
+            fi
+            if { [ -f "$APP/.venv/.neuroscifi-installer" ] || [ -f "$APP/.git/neuroscifi-installed" ] \
+                    || [ -f "$APP/.neuroscifi-archive" ]; } && [ -z "$(rm_holding "$APP/.venv" "$1")" ]; then
+                RM_APP_ROOT=$APP/.venv
+            fi
+        fi
+    fi
+    for RP_PATH in "$DATA_HOME/neuroscifi/models" "$DATA_HOME/neuroscifi/mobile" "$CACHE_HOME/neuroscifi" \
+            "$STATE_DIR/install.json" "$STATE_DIR/install.log" "$STATE_DIR/weights-verified.json" "$RM_LINK" \
+            "$BIN_DIR/uv" "$BIN_DIR/uvx" "$RM_UV_PY1" "$RM_UV_PY2" "$CONFIG_HOME/uv/uv-receipt.json" "$RM_APP_ROOT"; do
+        [ -n "$RP_PATH" ] && rm_add RM_APP_LIST "$RP_PATH"
+    done
+    for RP_PATH in "$STATE_DIR" "$CONFIG_HOME/neuroscifi" "$DATA_HOME/neuroscifi"; do rm_add RM_ALL_LIST "$RP_PATH"; done
+    return 0
+}
+
 # Without a working nsf (an install cut short, or one older than nsf uninstall): the processes of the app's
 # environment, then the known paths, at the same two levels as nsf uninstall. Docker's containers and images and the
 # hardened system install are not touched here: their exact commands are printed.
 remove_here() {
-    RM_APP_ROOT='' RM_KEEP='' RM_LINK='' RM_APP_LIST='' RM_ALL_LIST=''
-    if is_app "$APP" && [ "$APP" != "$HOME" ] && [ "$APP" != / ]; then
-        if [ -f "$APP/.git/neuroscifi-installed" ] || [ -f "$APP/.neuroscifi-archive" ]; then RM_APP_ROOT=$APP
-        else RM_KEEP=$APP; [ -f "$APP/.venv/.neuroscifi-installer" ] && RM_APP_ROOT=$APP/.venv; fi
-    fi
-    [ -L "$BIN_DIR/nsf" ] && [ "$(readlink "$BIN_DIR/nsf")" = "$APP/.venv/bin/nsf" ] && RM_LINK=$BIN_DIR/nsf
-    for RH_UNIT in "$CONFIG_HOME"/systemd/user/neuroscifi-*; do rm_add RM_APP_LIST "$RH_UNIT"; done
-    for RH_PATH in "$DATA_HOME/neuroscifi/models" "$DATA_HOME/neuroscifi/mobile" "$CACHE_HOME/neuroscifi" \
-            "$STATE_DIR/install.json" "$STATE_DIR/install.log" "$STATE_DIR/weights-verified.json" "$RM_LINK" \
-            "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv" "$CACHE_HOME/uv" "$CONFIG_HOME/uv/uv-receipt.json" \
-            "$RM_APP_ROOT"; do
-        [ -n "$RH_PATH" ] && rm_add RM_APP_LIST "$RH_PATH"
+    for RH_ROOT in "$HOME" "$DATA_HOME" "$CONFIG_HOME" "$STATE_DIR" "$CACHE_HOME" "$APP"; do
+        case $RH_ROOT in
+            /*) case $RH_ROOT in *"$NL"*) RH_ROOT=bad ;; esac ;;
+            *) RH_ROOT=bad ;;
+        esac
+        if [ "$RH_ROOT" = bad ]; then
+            printf 'install.sh: --uninstall: HOME, XDG_*_HOME and the app folder must be plain absolute paths; nothing was changed\n' >&2
+            return 2
+        fi
     done
-    for RH_PATH in "$STATE_DIR" "$CONFIG_HOME/neuroscifi" "$DATA_HOME/neuroscifi"; do rm_add RM_ALL_LIST "$RH_PATH"; done
+    RM_LINK=''
+    [ -L "$BIN_DIR/nsf" ] && [ "$(readlink "$BIN_DIR/nsf")" = "$APP/.venv/bin/nsf" ] && RM_LINK=$BIN_DIR/nsf
+    # the individual setup's record names; one it cannot read plainly keeps the app folder whole
+    RM_DB='' RM_DB_ODD=''
+    if [ -f "$RECORD" ]; then
+        RM_DB=$(sed -n 's/^ *"db": *"\(.*\)",\{0,1\} *$/\1/p' "$RECORD" 2>/dev/null | head -n 1)
+        case $RM_DB in
+            '') grep -q '"db"' "$RECORD" 2>/dev/null && RM_DB_ODD=1 ;;
+            *\\*|*'"'*) RM_DB='' RM_DB_ODD=1 ;;
+            /*) ;;
+            *) RM_DB='' RM_DB_ODD=1 ;;
+        esac
+    fi
+    # uv's Python that the app's environment runs (pyvenv.cfg's home), and the folder uv's minor-version link leads to
+    RM_UV_PY1='' RM_UV_PY2=''
+    if [ "$UV_OURS" = 1 ] && [ -f "$APP/.venv/pyvenv.cfg" ]; then
+        RH_HOME=$(sed -n 's/^home *= *//p' "$APP/.venv/pyvenv.cfg" 2>/dev/null | head -n 1)
+        case $RH_HOME in
+            *..*) ;;
+            "$DATA_HOME/uv/python/"?*)
+                RH_REST=${RH_HOME#"$DATA_HOME/uv/python/"}
+                RH_ONE=$DATA_HOME/uv/python/${RH_REST%%/*}
+                { [ -e "$RH_ONE" ] || [ -L "$RH_ONE" ]; } && RM_UV_PY1=$RH_ONE
+                if [ -L "$RH_ONE" ]; then
+                    RH_TO=$(readlink "$RH_ONE")
+                    case $RH_TO in */*|.*) RH_TO='' ;; esac       # uv's link names a folder beside it
+                    [ -n "$RH_TO" ] && [ -d "$DATA_HOME/uv/python/$RH_TO" ] && [ ! -L "$DATA_HOME/uv/python/$RH_TO" ] \
+                        && RM_UV_PY2=$DATA_HOME/uv/python/$RH_TO
+                fi ;;
+        esac
+    fi
+    RH_LEVEL=app
+    [ "$EVERYTHING" = 1 ] && RH_LEVEL=everything
+    rm_plan "$RH_LEVEL"
     RH_PIDS=$(rm_pids)
     RH_LEFT=$RM_APP_LIST
     [ "$EVERYTHING" = 1 ] && RH_LEFT="$RM_APP_LIST$RM_ALL_LIST"
@@ -1527,22 +1619,7 @@ remove_here() {
         printf 'install.sh: --uninstall --json asks nothing, so it needs --yes or --dry-run\n' >&2
         return 2
     fi
-    if [ "$QUIET" != 1 ]; then
-        out "NeuroSciFi removal (by the installer: this install's nsf does not run)"
-        [ "$DRY_RUN" = 1 ] && out "Dry run: every item is shown, nothing is changed."
-        if [ -n "$RM_APP_LIST$RH_PIDS" ]; then
-            out "NeuroSciFi on your machine:"
-            [ -n "$RH_PIDS" ] && out "  nsf, running: process$RH_PIDS"
-            rm_show "$RM_APP_LIST"
-        fi
-        if [ -n "$RM_ALL_LIST" ]; then
-            if [ "$EVERYTHING" = 1 ]; then out ""; out "Your Neuro agent's memory, settings and keys:"
-            else out ""; out "Your Neuro agent's memory, settings and keys (kept unless you remove everything):"; fi
-            rm_show "$RM_ALL_LIST"
-        fi
-        [ -n "$RM_KEEP" ] && { out ""; out "Kept in any case: your own NeuroSciFi folder $(short "$RM_KEEP") (the installer did not make it)"; }
-        rm_admin_steps
-    fi
+    [ "$QUIET" = 1 ] || rm_show_plan
     # nothing at the level asked for (the question still offers the kept memory, when there is some)
     if [ -z "$RH_LEFT$RH_PIDS" ] && { [ -z "$RM_ALL_LIST" ] || [ "$YES" = 1 ] || [ "$DRY_RUN" = 1 ] \
             || [ "$EVERYTHING" = 1 ]; }; then
@@ -1561,8 +1638,6 @@ remove_here() {
         rm_json dry-run ""
         return 0
     fi
-    RH_LEVEL=app
-    [ "$EVERYTHING" = 1 ] && RH_LEVEL=everything
     if [ "$YES" != 1 ]; then
         if ! has_tty; then
             out ""
@@ -1592,6 +1667,7 @@ remove_here() {
             if [ "$RH_ANSWER" != everything ]; then out "Not confirmed. Nothing was changed."; return 0; fi
         fi
     fi
+    rm_plan "$RH_LEVEL"           # what is kept follows the level
     RH_LOG=$STATE_DIR/uninstall.log
     RH_LIST=$RM_APP_LIST
     if [ "$RH_LEVEL" = everything ]; then RH_LOG=${STATE_DIR%/neuroscifi}/neuroscifi-uninstall.log; RH_LIST="$RM_APP_LIST$NL$RM_ALL_LIST"; fi
@@ -1602,8 +1678,12 @@ remove_here() {
     while IFS= read -r RH_PATH; do
         [ -n "$RH_PATH" ] || continue
         { [ -e "$RH_PATH" ] || [ -L "$RH_PATH" ]; } || continue
+        # asked again right before it goes: still a plain path inside NeuroSciFi's folders, still holding nothing kept
+        if ! rm_safe "$RH_PATH" || [ -n "$(rm_holding "$RH_PATH" "$RH_LEVEL")" ]; then
+            lines_add RH_FAILED "$RH_PATH"
+            continue
+        fi
         RH_ONE=$(rm_kb "$RH_PATH")
-        case $RH_PATH in "$CONFIG_HOME/systemd/user/"*) have systemctl && systemctl --user disable --now "${RH_PATH##*/}" >/dev/null 2>&1 ;; esac
         rm_one "$RH_PATH"
         if [ -e "$RH_PATH" ] && [ "$RH_PATH" != "$DATA_HOME/neuroscifi" ]; then lines_add RH_FAILED "$RH_PATH"
         else lines_add RH_REMOVED "$RH_PATH"; RH_KB=$((RH_KB + RH_ONE)); fi
@@ -1617,6 +1697,8 @@ EOF
             "$INSTALLER_VERSION" "$RH_LEVEL"
         printf '%s\n' "$RH_REMOVED" | sed -n 's/^./removed &/p'
         printf '%s\n' "$RH_FAILED" | sed -n 's/^./failed &/p'
+        printf '%s\n' "$RM_HELD" | sed -n 's/^./kept &/p'
+        [ -n "$RM_KEEP" ] && printf 'kept %s: %s\n' "$RM_KEEP" "$RM_KEEP_WHY"
     } >>"$RH_LOG") 2>/dev/null
     rm_json "$RH_LEVEL" "$RH_LOG"
     [ "$QUIET" = 1 ] && { [ -z "$RH_FAILED" ] || return 2; return 0; }
@@ -1635,6 +1717,7 @@ EOF
 $RH_FAILED
 EOF
     fi
+    rm_kept_here
     rm_docker_left
     if [ "$RH_LEVEL" = app ]; then
         if [ -n "$RM_ALL_LIST" ]; then
@@ -1665,11 +1748,53 @@ EOF
     [ -z "$RH_FAILED" ]
 }
 
+rm_show_plan() {    # every item before anything is asked or changed
+    out "NeuroSciFi removal (by the installer: this install's nsf does not run)"
+    [ "$DRY_RUN" = 1 ] && out "Dry run: every item is shown, nothing is changed."
+    if [ -n "$RM_APP_LIST$RH_PIDS" ]; then
+        out "NeuroSciFi on your machine:"
+        [ -n "$RH_PIDS" ] && out "  nsf, running: process$RH_PIDS"
+        rm_show "$RM_APP_LIST"
+    fi
+    if [ -n "$RM_ALL_LIST" ]; then
+        if [ "$EVERYTHING" = 1 ]; then out ""; out "Your Neuro agent's memory, settings and keys:"
+        else out ""; out "Your Neuro agent's memory, settings and keys (kept unless you remove everything):"; fi
+        rm_show "$RM_ALL_LIST"
+    fi
+    rm_kept_here
+    rm_admin_steps
+}
+
+rm_kept_here() {    # what stays in any case, and why
+    [ -n "$RM_KEEP$RM_HELD" ] || { [ "$UV_OURS" = 1 ] && { [ -d "$DATA_HOME/uv" ] || [ -d "$CACHE_HOME/uv" ]; }; } || return 0
+    out ""
+    out "Kept in any case:"
+    [ -n "$RM_KEEP" ] && out "  $([ -f "$APP/.git/neuroscifi-installed" ] || [ -f "$APP/.neuroscifi-archive" ] \
+        && printf 'the app folder' || printf 'your own NeuroSciFi folder'): $(short "$RM_KEEP") ($RM_KEEP_WHY)"
+    while IFS= read -r RK_LINE; do [ -n "$RK_LINE" ] && out "  $RK_LINE"; done <<EOF
+$RM_HELD
+EOF
+    if [ "$UV_OURS" = 1 ]; then
+        [ -d "$DATA_HOME/uv" ] && out "  uv's other Pythons and tools: $(short "$DATA_HOME/uv") (other projects of yours may use them; to remove them: rm -rf $(short "$DATA_HOME/uv"))"
+        [ -d "$CACHE_HOME/uv" ] && out "  uv's download cache: $(short "$CACHE_HOME/uv") (shared with other projects of yours; to empty it: uv cache clean, or once uv is removed: rm -rf $(short "$CACHE_HOME/uv"))"
+    fi
+    return 0
+}
+
 rm_json() {    # rm_json LEVEL LOG: with --json, the one object nsf uninstall --json would give in its place
     [ "$JSON" = 1 ] || return 0
     printf '{"by":"installer","level":%s,"removed":%s,"failed":%s,"kept":%s,"log":%s}\n' "$(json_s "$1")" \
         "$(json_list "${RH_REMOVED:-}")" "$(json_list "${RH_FAILED:-}")" \
-        "$(if [ "$1" = everything ]; then json_list ''; else json_list "$RM_ALL_LIST"; fi)" "$(json_s "$2")"
+        "$(if [ "$1" = everything ]; then json_list "$RM_KEEP"; else json_list "$RM_ALL_LIST${RM_KEEP:+$NL$RM_KEEP}"; fi)" \
+        "$(json_s "$2")"
+}
+
+rm_cmd() {    # rm_cmd PID: the command line of this account's process PID (one line; nothing when it is gone or not ours)
+    if [ -r /proc/self/cmdline ]; then
+        mine "/proc/$1" && tr '\000' ' ' <"/proc/$1/cmdline" 2>/dev/null
+    elif have ps; then
+        ps -ww -o uid=,command= -p "$1" 2>/dev/null | awk -v u="$(id -u)" '$1 == u { sub(/^ *[0-9]+ +/, ""); print; exit }'
+    fi
 }
 
 rm_pids() {    # this account's processes run by the app environment's Python (never this script)
@@ -1687,11 +1812,16 @@ rm_pids() {    # this account's processes run by the app environment's Python (n
     fi
 }
 
-rm_stop() {    # TERM, up to 12 seconds, then KILL
-    kill -TERM "$@" 2>/dev/null
-    RS_WAIT=0
-    while [ "$RS_WAIT" -lt 12 ] && kill -0 "$@" 2>/dev/null; do sleep 1; RS_WAIT=$((RS_WAIT + 1)); done
-    kill -KILL "$@" 2>/dev/null
+# rm_stop PID...: TERM to each, then each is waited for up to 12 seconds; one still there gets KILL only while its
+# command still starts with the app's environment (a process id reused by another program is left alone)
+rm_stop() {
+    for RS_PID in "$@"; do kill -TERM "$RS_PID" 2>/dev/null; done
+    for RS_PID in "$@"; do
+        RS_WAIT=0
+        while [ "$RS_WAIT" -lt 12 ] && kill -0 "$RS_PID" 2>/dev/null; do sleep 1; RS_WAIT=$((RS_WAIT + 1)); done
+        kill -0 "$RS_PID" 2>/dev/null || continue
+        case $(rm_cmd "$RS_PID") in "$APP/.venv/bin/"*) kill -KILL "$RS_PID" 2>/dev/null ;; esac
+    done
     return 0
 }
 
@@ -1706,12 +1836,29 @@ rm_docker_left() {    # the containers stack/services.py names, when Docker show
     done
     [ -n "$RD_OURS" ] || return 0
     out ""
-    out "Docker still holds containers of NeuroSciFi (without a working nsf they are not removed here). To remove them:"
+    if rm_system_found; then
+        out "Docker holds containers of NeuroSciFi ($RD_OURS ): the hardened system install runs them, so they stay."
+        return 0
+    fi
+    out "Docker still holds containers named for NeuroSciFi (without a working nsf they are not removed here). Check"
+    out "first that each is NeuroSciFi's: the search engine's carries a label, which this shows (searxng when it is):"
+    out "  docker inspect --format '{{index .Config.Labels \"neuroscifi.component\"}}' neuroscifi-searxng"
+    out "and that you started none of the others yourself (docker ps -a). Then, to remove them:"
     out "  docker rm -f$RD_OURS"
     out "Then the images they ran, if nothing else of yours uses them: docker image ls, then docker image rm NAME"
 }
 
+rm_system_found() {    # the hardened system install (deploy/install.sh) is on this machine
+    for RF_PATH in "$SYSROOT"/etc/systemd/system/neuroscifi-* "$SYSROOT"/opt/neuroscifi "$SYSROOT"/etc/neuroscifi \
+            "$SYSROOT"/var/lib/neuroscifi "$SYSROOT"/var/lib/neuroscifi-wake \
+            "$SYSROOT"/etc/polkit-1/rules.d/49-neuroscifi-idle.rules; do
+        { [ -e "$RF_PATH" ] || [ -L "$RF_PATH" ]; } && return 0
+    done
+    grep -q '^neuroscifi:' "$SYSROOT/etc/passwd" 2>/dev/null
+}
+
 rm_admin_steps() {    # the hardened system install (deploy/install.sh): the administrator's steps, never sudo here
+    rm_system_found || return 0
     RA_UNITS=''
     for RA_PATH in "$SYSROOT"/etc/systemd/system/neuroscifi-*; do
         [ -e "$RA_PATH" ] && RA_UNITS="$RA_UNITS $RA_PATH"
@@ -1721,7 +1868,9 @@ rm_admin_steps() {    # the hardened system install (deploy/install.sh): the adm
             "$SYSROOT"/etc/polkit-1/rules.d/49-neuroscifi-idle.rules; do
         [ -e "$RA_PATH" ] && RA_OTHER="$RA_OTHER $RA_PATH"
     done
-    [ -n "$RA_UNITS$RA_OTHER" ] || return 0
+    # the accounts deploy/install.sh --idle-access put in the service account's group (gpasswd -a)
+    RA_MEMBERS=$(awk -F: '$1 == "neuroscifi" && NF == 4 { gsub(/,/, " ", $4); print $4; exit }' "$SYSROOT/etc/group" \
+        2>/dev/null | tr -cd 'A-Za-z0-9._ -')
     out ""
     out "The hardened system install (deploy/install.sh) needs an administrator (nothing here uses sudo). To remove it, run:"
     if [ -n "$RA_UNITS" ]; then
@@ -1730,6 +1879,14 @@ rm_admin_steps() {    # the hardened system install (deploy/install.sh): the adm
         out "  sudo systemctl daemon-reload"
     fi
     [ -n "$RA_OTHER" ] && out "  sudo rm -rf$RA_OTHER"
+    for RA_MEMBER in $RA_MEMBERS; do out "  sudo gpasswd -d $RA_MEMBER neuroscifi"; done
+    if [ "$EVERYTHING" = 1 ]; then
+        [ -e "$SYSROOT/var/lib/neuroscifi" ] && out "  sudo rm -rf $SYSROOT/var/lib/neuroscifi"
+        grep -q '^neuroscifi:' "$SYSROOT/etc/passwd" 2>/dev/null && out "  sudo userdel neuroscifi"
+    elif [ -e "$SYSROOT/var/lib/neuroscifi" ]; then
+        out "  (its individual, $SYSROOT/var/lib/neuroscifi, is kept: removing everything lists that step too)"
+    fi
+    out "  (Installed with a --prefix or --unit-dir of its own, those folders are not found here: remove them too.)"
     return 0
 }
 
@@ -1804,6 +1961,21 @@ main() {
             case $APP in /*) ;; *) APP=$(pwd)/$APP ;; esac
         fi
     fi
+    case $APP in *"$NL"*)
+        printf 'install.sh: the app folder may not have a line break in its name\n' >&2
+        exit 2 ;;
+    esac
+    # the app folder never holds the individual's folder, the settings or the installer's record: a removal of the
+    # app would take them with it (--uninstall still removes an install made so before, keeping them)
+    if [ -n "$DIR_ARG" ] && [ "$UNINSTALL" != 1 ]; then
+        for MN_ROOT in "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR"; do
+            case $MN_ROOT/ in "${APP%/}"/*)
+                printf 'install.sh: --dir %s holds %s, where your Neuro agent'"'"'s memory, settings or the installer'"'"'s record are kept; choose a folder of its own (the usual one: %s)\n' \
+                    "$DIR_ARG" "$MN_ROOT" "$DATA_HOME/neuroscifi/app" >&2
+                exit 2 ;;
+            esac
+        done
+    fi
 
     # an earlier run for this same app folder (the state names it); uv stays the installer's once it put it there
     ST_DIR=$(sed -n 's/.*"choices": {"profile": "[^"]*", "without": \[[^]]*\], "dir": "\([^"]*\)".*/\1/p' \
@@ -1812,7 +1984,18 @@ main() {
             || grep -q '"done": \[[^]]*"uv"' "$STATE_FILE" 2>/dev/null; then UV_OURS=1; fi
     if [ "$UNINSTALL" = 1 ]; then
         # the app the installer recorded, unless --dir names one (or the script runs from a NeuroSciFi folder)
-        [ -z "$DIR_ARG" ] && [ -z "$IN_PLACE" ] && [ -n "$ST_DIR" ] && APP=$ST_DIR
+        if [ -z "$DIR_ARG" ] && [ -z "$IN_PLACE" ] && [ -n "$ST_DIR" ]; then
+            case $ST_DIR in
+                *\\*) APP='' ;;                         # a JSON escape: not the folder as written
+                /*) APP=$ST_DIR ;;
+                *) APP='' ;;
+            esac
+            case $APP in
+                /*) ;;
+                *) printf 'install.sh: the installer'"'"'s record names the app folder as %s, not a plain absolute path; nothing was changed (name the folder with --dir)\n' "$ST_DIR" >&2
+                   exit 2 ;;
+            esac
+        fi
         remove
     fi
     if [ "$QUIET" != 1 ]; then
