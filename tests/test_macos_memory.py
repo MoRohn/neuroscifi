@@ -647,3 +647,10 @@ def test_the_documents_say_what_is_unproven_and_what_x5_means_on_a_mac():
     for text in (needs, (ROOT / "docs" / "CAPABILITIES.md").read_text()):
         assert "where it runs on Apple's GPU, its scores are not yet measured against the Spark's" in text
         assert "scores are computed on Apple's GPU" not in text
+
+
+def test_the_macos_workflow_runs_setup_uv_by_commit():
+    text = (ROOT / ".github" / "workflows" / "macos.yml").read_text()
+    refs = re.findall(r"^\s*- uses: astral-sh/setup-uv@(\S+)(.*)$", text, re.M)
+    assert refs and all(re.fullmatch(r"[0-9a-f]{40}", ref) and re.fullmatch(r" # v\d+\.\d+\.\d+", note)
+                        for ref, note in refs), refs
