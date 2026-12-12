@@ -1,8 +1,11 @@
 ;; NeuroSciFi on macOS: the memory models' server (deploy/memory/server.py; Mac Studio design §8 row 2; MS-26p).
 ;; It holds the key and the individual's memory texts, so it has no network at all but its two Unix sockets (no
 ;; TCP, no name resolution), reads only its runtime, its code, the two model folders and its key file (and the
-;; system's libraries), and writes only into its cache folder and its two sockets. No new process.
-;; params: PROGRAM LAUNCH RUNTIME VENV CODE MODEL_EMBED MODEL_RERANK KEY_FILE CACHE EMBED_SOCKET RERANK_SOCKET
+;; system's libraries), and writes only into its cache folder and its two sockets. No new process. With METAL "1"
+;; (MS-20: the launcher's GPU steps) it may also open Apple's GPU: the rules at the end, a CANDIDATE set not yet
+;; shown on a Mac with a GPU (GitHub's macOS runner has none); the launcher's `metal` check says whether they suffice,
+;; and where they do not, the memory server runs on the processor with METAL "0".
+;; params: PROGRAM LAUNCH RUNTIME VENV CODE MODEL_EMBED MODEL_RERANK KEY_FILE CACHE EMBED_SOCKET RERANK_SOCKET METAL
 ;;   PROGRAM       the program's own file (resolved)
 ;;   LAUNCH        the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME       the folder of the interpreter's installation (resolved)
@@ -14,6 +17,7 @@
 ;;   CACHE         its cache folder (resolved)
 ;;   EMBED_SOCKET  the embedding model's Unix socket (resolved)
 ;;   RERANK_SOCKET the reranker's Unix socket (resolved)
+;;   METAL         "1": Apple's GPU may be opened (the candidate rules below); "0": not
 (version 1)
 (deny default)
 (import "system.sb")
@@ -43,7 +47,8 @@
 (allow file-read*
        (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
        (subpath (param "VENV")) (subpath (param "CODE")) (subpath (param "MODEL_EMBED"))
-       (subpath (param "MODEL_RERANK")) (literal (param "KEY_FILE")) (subpath (param "CACHE")))
+       (subpath (param "MODEL_RERANK")) (literal (param "KEY_FILE")) (subpath (param "CACHE"))
+       (literal (param "EMBED_SOCKET")) (literal (param "RERANK_SOCKET")))
 ;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
 ;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
 (define (ancestors path)
@@ -55,7 +60,8 @@
           (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
                 "/private/etc/localtime" "/dev/null"
                 (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "VENV") (param "CODE")
-                (param "MODEL_EMBED") (param "MODEL_RERANK") (param "KEY_FILE") (param "CACHE")))
+                (param "MODEL_EMBED") (param "MODEL_RERANK") (param "KEY_FILE") (param "CACHE")
+                (param "EMBED_SOCKET") (param "RERANK_SOCKET")))
 
 (allow file-write* (subpath (param "CACHE")) (literal (param "EMBED_SOCKET")) (literal (param "RERANK_SOCKET"))
                    (literal "/dev/null"))
@@ -63,6 +69,17 @@
 (allow network-bind network-inbound
        (local unix-socket (path-literal (param "EMBED_SOCKET")))
        (local unix-socket (path-literal (param "RERANK_SOCKET"))))
+
+;; Apple's GPU (METAL "1" only): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
+;; service. A CANDIDATE set (the classes Metal compute is known to open on Apple silicon), not yet shown on a Mac
+;; with a GPU: no network, no file, no other service is opened by it.
+(if (string=? (param "METAL") "1")
+    (begin
+      (allow iokit-open
+             (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+             (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+      (allow iokit-get-properties)
+      (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
 
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach

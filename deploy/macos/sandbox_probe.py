@@ -467,7 +467,7 @@ class Run:
         ] + self.common()
         return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "MODEL_EMBED": folders["embed"],
                 "MODEL_RERANK": folders["rerank"], "KEY_FILE": key, "CACHE": folders["cache"],
-                "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank}, actions
+                "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank, "METAL": "1"}, actions
 
     def forward(self):
         embed_port, rerank_port = _free_port(), _free_port()
