@@ -1,6 +1,13 @@
 # The product website on GitHub Pages (docs/site/README.md). Built from site/ plus the product's own entity modules
 # and design files (scripts/site/build_site.py), so the site never drifts from the app. Repository settings: Pages,
 # source "GitHub Actions".
+#
+# The guided page's Download buttons point at the installer's GitHub release, where GitHub counts each download
+# (docs/site/README.md, "The downloads counter"). Each run makes that release if it is missing (one per installer,
+# never replaced: replacing a file would reset its count) or checks it against this build through the API, then sums
+# the download counts of every installer release into the page. A scheduled run every 15 minutes refreshes the count
+# and deploys only when it changed. Nothing in CI downloads a release file: it would add to the count
+# (tests/test_site.py checks every workflow for it).
 name: pages
 
 on:
@@ -14,6 +21,8 @@ on:
       - "docs/assets/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"   # the downloads count; odd minutes, away from the top of the hour's rush
 
 permissions:
   contents: read
@@ -29,6 +38,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write    # the installer's release: created once, its files uploaded
+      pages: write
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,20 +52,73 @@ jobs:
           python-version: "3.12"
       - id: pages
         uses: actions/configure-pages@v5
+      - name: The installer's release (made once for each installer, never replaced; otherwise checked through the API)
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/release"
+          python scripts/site/releases.py files --out "$dir" > "$RUNNER_TEMP/release.txt"
+          tag=$(sed -n 1p "$RUNNER_TEMP/release.txt")
+          title=$(sed -n 2p "$RUNNER_TEMP/release.txt")
+          api="repos/$GITHUB_REPOSITORY/releases/tags/$tag"
+          if gh api "$api" > "$RUNNER_TEMP/release.json" 2> "$RUNNER_TEMP/release.err"; then
+              echo "$tag exists: its files must be this build's (sizes and digests, nothing downloaded)"
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/release.err"; then
+              # gh makes it a draft, uploads the four files, then publishes it; never marked the repository's latest
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" \
+                  --notes-file "$dir/notes.md" --latest=false \
+                  "$dir/NeuroSF-Installer-Linux.zip" "$dir/NeuroSF-Installer-Linux.zip.sha256" \
+                  "$dir/NeuroSF-Installer-Mac.zip" "$dir/NeuroSF-Installer-Mac.zip.sha256"
+              gh api "$api" > "$RUNNER_TEMP/release.json"
+          else
+              cat "$RUNNER_TEMP/release.err"
+              echo "::error::could not look up the release $tag"; exit 1
+          fi
+          python scripts/site/releases.py verify --release "$RUNNER_TEMP/release.json" --dir "$dir"
+      - name: Count the installer's downloads (GitHub's download_count, every installer release)
+        id: count
+        run: |
+          # without a count the page has no counter line: never a placeholder or an old number
+          if gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json" &&
+             python scripts/site/releases.py count --releases "$RUNNER_TEMP/releases.json" --out "$RUNNER_TEMP/downloads.json"; then
+              echo "args=--downloads $RUNNER_TEMP/downloads.json" >> "$GITHUB_OUTPUT"
+          else
+              rm -f "$RUNNER_TEMP/downloads.json"
+              echo "::warning::the downloads were not counted: the site is built without the counter"
+          fi
+      - name: Deploy or not (a scheduled run only when the count or the commit differs from the live site's)
+        id: decide
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          live="${BASE_URL:-https://morohn.github.io/neuroscifi}/downloads.json"
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              curl -fsS -o "$RUNNER_TEMP/live.json" "$live?run=$GITHUB_RUN_ID" || rm -f "$RUNNER_TEMP/live.json"
+          fi
+          decision=$(python scripts/site/releases.py decide --event "$GITHUB_EVENT_NAME" --commit "$GITHUB_SHA" \
+              --downloads "$RUNNER_TEMP/downloads.json" --live "$RUNNER_TEMP/live.json")
+          echo "$decision" | tee -a "$GITHUB_OUTPUT"
       - name: Build the site
+        if: steps.decide.outputs.deploy == 'true'
         env:
           # the address Pages serves the site at (a custom domain included); the build's default when it is empty
           BASE_URL: ${{ steps.pages.outputs.base_url }}
+          COUNT_ARGS: ${{ steps.count.outputs.args }}
         # the guided page (get/) hands out install.sh and the two downloads made from it: the build fails without it
-        run: python scripts/site/build_site.py --out _site --base-url "${BASE_URL:-https://morohn.github.io/neuroscifi}/"
+        run: |
+          # COUNT_ARGS is empty or "--downloads PATH", left unquoted on purpose
+          python scripts/site/build_site.py --out _site --base-url "${BASE_URL:-https://morohn.github.io/neuroscifi}/" \
+              --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" $COUNT_ARGS
       - name: Check the README's and the guide's relative links
+        if: steps.decide.outputs.deploy == 'true'
         run: python scripts/site/check_links.py
       - uses: actions/upload-pages-artifact@v3
+        if: steps.decide.outputs.deploy == 'true'
         with:
           path: _site
 
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -65,10 +134,17 @@ jobs:
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/site
+          persist-credentials: false
       - name: The deployed page answers, says what it should and serves the entity, the guided page, the installer and both downloads
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           url="${PAGE_URL%/}/"
@@ -115,4 +191,9 @@ jobs:
           [ -z "$why" ] || { echo "::error::$why"; exit 1; }
           module=$(curl -sS -o /dev/null -w '%{http_code}' "${url}app/planner.mjs")
           test "$module" = 200 || { echo "::error::${url}app/planner.mjs answered HTTP $module"; exit 1; }
-          echo "ok: $url, ${url}app/planner.mjs, ${url}get/, ${url}install.sh and both downloads answer 200; get/ shows each file's sha256"
+          # the Download buttons point at the installer's GitHub release: checked through the API, never downloaded
+          # (a download would add to the count the page shows); its files must be the ones this site serves
+          tag=$(python3 scripts/site/releases.py page-tag --page get.html --repo "$GITHUB_REPOSITORY")
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > release.json
+          python3 scripts/site/releases.py verify --release release.json --dir .
+          echo "ok: $url, ${url}app/planner.mjs, ${url}get/, ${url}install.sh and both downloads answer 200; get/ shows each file's sha256; the buttons' release $tag holds the same files"

@@ -19,6 +19,15 @@ drift apart:
   extractor keep the file runnable), each with a <zip>.sha256 beside it. The guided page gets every sha256 and the
   zips' sizes in place of {{INSTALL_SHA256}}, {{LINUX_ZIP_SHA256}}, {{MAC_ZIP_SHA256}}, {{LINUX_ZIP_SIZE}} and
   {{MAC_ZIP_SIZE}}. The page's main action is a download, so a build without the installer fails.
+- the release: the Download buttons do not point at the site's copies but at the same zips on the repository's GitHub
+  release for this installer, https://github.com/<repo>/releases/download/<tag>/<zip>, where GitHub counts each
+  download. The tag is release_tag(): "installer-" and the first 12 hex digits of the sha256 of the two .sha256 files,
+  Linux then Mac (`cat NeuroSF-Installer-Linux.zip.sha256 NeuroSF-Installer-Mac.zip.sha256 | sha256sum`), so a change
+  to the zips' bytes makes a new release and an old one is never replaced. scripts/site/releases.py makes and checks the
+  release and counts the downloads (.github/workflows/pages.yml).
+- the count (--downloads PATH, the JSON releases.py count writes): one line under the download, "N downloads of the
+  installer since DATE", and a sentence in the terminal way; the same numbers, with the tag and --commit, go to
+  downloads.json at the site root. Without --downloads neither the line nor the sentence nor downloads.json is there.
 
 Standard library only. Every reference in the output is relative, so the site works under the repository's
 /neuroscifi/ path on GitHub Pages and from any local folder; --base-url is used only for the absolute addresses that
@@ -26,8 +35,10 @@ social cards and the sitemap need."""
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import hashlib
 import io
+import json
 import re
 import shutil
 import sys
@@ -41,6 +52,8 @@ BRAND = ROOT / "docs" / "assets" / "brand"
 SHOTS = ROOT / "docs" / "assets" / "screenshots"
 INSTALLER = ROOT / "scripts" / "install" / "install.sh"
 DEFAULT_BASE = "https://morohn.github.io/neuroscifi/"
+DEFAULT_REPO = "MoRohn/neuroscifi"
+TAG_PREFIX = "installer-"
 
 # The entity modules the page imports; their own imports are followed (import_closure).
 ENTRY_MODULES = ("planner.mjs", "motion.mjs", "renderer.mjs", "behavior.mjs", "contracts.mjs", "theme.mjs")
@@ -100,22 +113,97 @@ def zip_one(name: str, data: bytes, date: tuple[int, int, int]) -> bytes:
     return buf.getvalue()
 
 
+def installer_files(script: bytes) -> dict[str, bytes]:
+    """The two downloads made from install.sh, each with its .sha256 (the form sha256sum -c reads): the four files the
+    site serves beside install.sh and the installer's GitHub release carries, byte for byte."""
+    copy = downloadable(script)
+    stamp = re.search(rb"^INSTALLER_VERSION=(\d{4})-(\d{2})-(\d{2})$", script, re.M)
+    date = tuple(int(x) for x in stamp.groups()) if stamp else (1980, 1, 1)
+    files: dict[str, bytes] = {}
+    for zip_name, inner in DOWNLOADS.values():
+        data = zip_one(inner, copy, date)
+        files[zip_name] = data
+        files[f"{zip_name}.sha256"] = f"{hashlib.sha256(data).hexdigest()}  {zip_name}\n".encode()
+    return files
+
+
+def release_tag(files: dict[str, bytes]) -> str:
+    """The release's tag: "installer-" and the first 12 hex digits of the sha256 of the two .sha256 files, Linux then
+    Mac. Anyone can check it: cat NeuroSF-Installer-Linux.zip.sha256 NeuroSF-Installer-Mac.zip.sha256 | sha256sum."""
+    sums = b"".join(files[f"{zip_name}.sha256"] for zip_name, _ in DOWNLOADS.values())
+    return TAG_PREFIX + hashlib.sha256(sums).hexdigest()[:12]
+
+
+def load_counts(path: Path) -> dict:
+    """The count releases.py wrote: whole numbers total >= linux + mac, the first release's and the count's times."""
+    try:
+        counts = json.loads(path.read_text(encoding="utf-8"))
+        numbers = [counts[k] for k in ("total", "linux", "mac", "releases")]
+        for key in ("since", "counted_at"):
+            _when(counts[key])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SystemExit(f"build_site: {path} is not a downloads count ({error})") from error
+    if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in numbers) or \
+            counts["linux"] + counts["mac"] > counts["total"] or counts["releases"] < 1:
+        raise SystemExit(f"build_site: {path} holds impossible numbers")
+    return counts
+
+
+def _when(stamp: str) -> dt.datetime:
+    """A GitHub time (2026-12-12T14:07:31Z) as an aware UTC datetime."""
+    if not isinstance(stamp, str) or not stamp.endswith("Z"):
+        raise ValueError(f"not a UTC time: {stamp!r}")
+    return dt.datetime.fromisoformat(stamp[:-1]).replace(tzinfo=dt.timezone.utc)
+
+
+def _day(when: dt.datetime) -> str:
+    return f"{when.day}\u00a0{when:%b}\u00a0{when:%Y}"
+
+
+def downloads_words(n: int) -> str:
+    """1 download, 2 downloads, 1,284 downloads (a comma between thousands)."""
+    return f"{n:,} download{'' if n == 1 else 's'}"
+
+
+def downloads_html(counts: dict | None) -> tuple[str, str]:
+    """The line under the download and the sentence in the terminal way; both empty without a count."""
+    if counts is None:
+        return "", ""
+    since, at = _when(counts["since"]), _when(counts["counted_at"])
+    total = downloads_words(counts["total"])
+    number, words = total.split(" ", 1)
+    line = (f'<p class="dl-count" id="dl-count"><span class="dl-n">{number}</span> {words} of the installer since '
+            f'<time datetime="{since:%Y-%m-%d}">{_day(since)}</time>'
+            f' <span class="dl-at">Counted <time datetime="{at:%Y-%m-%dT%H:%MZ}">{_day(at)}, {at:%H:%M}\u00a0UTC</time>'
+            f'</span></p>')
+    note = (" The count under the button adds up GitHub's download count of every installer release, from the first one, "
+            f"published on {_day(since)}; it is refreshed about every 15&nbsp;minutes, sometimes later. It counts "
+            "downloads, not people or installs: repeated and automated downloads are in it, and downloads from this "
+            "site before that first release are not.")
+    return line, note
+
+
 def size_words(n: int) -> str:
     """A download's size as the page says it: kB, rounded up (1 kB = 1000 bytes)."""
     return f"{-(-n // 1000)}\u00a0kB"
 
 
-def build(out: Path, base_url: str, installer: Path = INSTALLER) -> list[str]:
+def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path | None = None,
+          repo: str = DEFAULT_REPO, commit: str | None = None) -> list[str]:
     """Build the site into `out` (emptied first). `installer`: the install script to serve as install.sh and, with its
-    FROM_DOWNLOAD line set to 1, as the two downloads; the build fails without it."""
+    FROM_DOWNLOAD line set to 1, as the two downloads; the build fails without it. `downloads`: the count to show (none:
+    no counter); `repo`: the GitHub repository whose release the Download buttons point at; `commit`: recorded in
+    downloads.json, so that a scheduled run can tell whether the live site is this build."""
     if not base_url.endswith("/"):
         base_url += "/"
     if not installer.is_file():
         raise SystemExit(f"build_site: {installer} is missing (the guided page's downloads are made from it)")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise SystemExit(f"build_site: {repo!r} is not a GitHub repository (OWNER/NAME)")
     script = installer.read_bytes()
-    copy = downloadable(script)
-    stamp = re.search(rb"^INSTALLER_VERSION=(\d{4})-(\d{2})-(\d{2})$", script, re.M)
-    date = tuple(int(x) for x in stamp.groups()) if stamp else (1980, 1, 1)
+    files = installer_files(script)
+    tag = release_tag(files)
+    counts = load_counts(downloads) if downloads is not None else None
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -141,11 +229,19 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER) -> list[str]:
         written.extend([rel, f"{rel}.sha256"])
         return sha
 
-    subs = {"{{BASE_URL}}": base_url, "{{INSTALL_SHA256}}": served("install.sh", script)}
-    for key, (zip_name, inner) in DOWNLOADS.items():
-        data = zip_one(inner, copy, date)
+    line, note = downloads_html(counts)
+    subs = {"{{BASE_URL}}": base_url, "{{INSTALL_SHA256}}": served("install.sh", script),
+            "{{RELEASE_DOWNLOAD}}": f"https://github.com/{repo}/releases/download/{tag}/",
+            "{{RELEASE_PAGE}}": f"https://github.com/{repo}/releases/tag/{tag}",
+            "{{DOWNLOADS_LINE}}": line, "{{DOWNLOADS_NOTE}}": note}
+    for key, (zip_name, _inner) in DOWNLOADS.items():
+        data = files[zip_name]
         subs[f"{{{{{key}_ZIP_SHA256}}}}"] = served(zip_name, data)
         subs[f"{{{{{key}_ZIP_SIZE}}}}"] = size_words(len(data))
+    if counts is not None:
+        record = {**counts, "tag": tag, "commit": commit}
+        (out / "downloads.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        written.append("downloads.json")
     for src in sorted(SITE.rglob("*")):
         if src.is_file():
             rel = src.relative_to(SITE).as_posix()
@@ -169,8 +265,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=ROOT / "_site")
     parser.add_argument("--base-url", default=DEFAULT_BASE)
+    parser.add_argument("--downloads", type=Path, help="the downloads count (scripts/site/releases.py count)")
+    parser.add_argument("--repo", default=DEFAULT_REPO, help="OWNER/NAME of the repository with the releases")
+    parser.add_argument("--commit", help="the commit built, recorded in downloads.json")
     args = parser.parse_args(argv)
-    files = build(args.out.resolve(), args.base_url)
+    files = build(args.out.resolve(), args.base_url, downloads=args.downloads, repo=args.repo, commit=args.commit)
     print(f"built {len(files)} files into {args.out}")
     return 0
 
