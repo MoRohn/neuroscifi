@@ -29,6 +29,16 @@ class Containers:
     def availability(self, name, *, label) -> common.Availability:
         return common.availability(self.for_service(name), label=label, machine="your machine")
 
+    def fix(self, code, *, which) -> str | None:
+        """The command that mends a preflight code on Linux (moved from stack/services.py's _verdict), or None."""
+        if code == "docker_denied":
+            return "sudo usermod -aG docker $USER   (then log out and in again)"
+        if code == "docker_down":
+            return "sudo systemctl start docker"
+        if code == "no_gpu" and which("nvidia-ctk"):
+            return "sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml"
+        return None
+
     def gpu(self, info) -> dict:
         """{"ok", "detail", "how"}: whether Docker can give a container the NVIDIA GPU as the deploy scripts ask for
         it (CDI: --device nvidia.com/gpu=all). Docker 28.2 and later list the CDI devices it knows

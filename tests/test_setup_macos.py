@@ -1,8 +1,13 @@
 """The plan screen of `nsf setup` on a Mac, from provider data (DESIGN §6.4, package MS-18b), on a fake darwin
-machine (machine.use: the macOS adapter set, deploy/macos/providers.json) and the same fake computer as the Linux
-goldens (tests/machine/test_spark_unchanged.py). On Linux nothing is added: those goldens stay as they are.
+machine (machine.use: the macOS adapter set, deploy/macos/providers.json, the Mac's memory given) and the same fake
+computer as the Linux goldens (tests/machine/test_spark_unchanged.py). On Linux nothing is added: those goldens stay
+as they are.
 
-What only a Mac can show: its real memory, its own Docker (if any), and whether the services named here run there."""
+What a real Mac would print that these tests cannot show: the memory sysctl reports (here it is given), so whether
+the D6 sentence appears; whether Docker Desktop or Colima is installed and answering; the model step's own Mac
+branch (sys.platform == "darwin": Ollama, then LM Studio, setup_cli._model), which these runs on Linux never take;
+the install script's default there (the core install, scripts/install/install.sh); and paths under the person's real
+home and Library folders."""
 import json
 import os
 from pathlib import Path
@@ -82,3 +87,37 @@ def test_linux_gets_no_provider_lines(capsys, monkeypatch, home, computer, kerne
     out = capsys.readouterr().out
     for word in ("Runs on:", "Needs first:", "Limitation:", "never moves to another way"):
         assert word not in out
+
+
+def mac_machine(memory=128 * 1024 ** 3):
+    real = select.build("darwin")
+    return machine.Machine(kernel="darwin", adapters="darwin", facts=real.facts, isolation=real.isolation,
+                           supervision=real.supervision, providers=FromData(memory=lambda: memory), seams=real.seams)
+
+
+def test_a_core_install_on_a_mac_says_why_each_service_is_not_there(capsys, monkeypatch, home, computer):
+    """The core install's sentences come from the providers, not from 'needs Docker with an NVIDIA GPU'."""
+    computer({}, weights_of=(), images=set())
+    with machine.use(mac_machine()):
+        assert cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--model-url", "http://127.0.0.1:9/v1",
+                         "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    said = {s["step"]: s["detail"] for s in report["steps"]}
+    assert "the search engine is blocked on a Mac until" in said["search"] and "(decision D1)" in said["search"]
+    assert "voice is not built for a Mac yet: packages MS-21 and MS-22 build it" in said["voice"]
+    assert "the vision model has no provider for a Mac yet" in said["vision"]
+    assert "memory by meaning is not built for a Mac yet: package MS-20 builds it" in said["memory"]
+    assert "NVIDIA" not in json.dumps(said)
+
+
+def test_a_docker_problem_on_a_mac_is_mended_without_sudo(tmp_path):
+    from neuroscifi.stack import services
+    from stack_fakes import FakeDocker
+    from test_stack_services import make_host
+    host = make_host(tmp_path, FakeDocker({}, set(), info="Cannot connect to the Docker daemon"))
+    with machine.use(mac_machine()):
+        fix = services._verdict("search", host, "docker_down", "Docker is not running", [])["fix"]
+        assert services._verdict("model", host, "no_gpu", "no GPU", [])["fix"] == "nsf setup --without model"
+    assert "sudo" not in fix and "systemctl" not in fix and "colima start" in fix
+    with machine.use(select.build("linux")):
+        assert services._verdict("search", host, "docker_down", "", [])["fix"] == "sudo systemctl start docker"

@@ -608,15 +608,14 @@ def on_demand_preflight(name, host=None, *, db=None) -> dict:
 
 
 def _verdict(name, host, code, detail, checks) -> dict:
-    if code == "docker_denied":
-        fix = "sudo usermod -aG docker $USER   (then log out and in again)"
-    elif code == "docker_down":
-        fix = "sudo systemctl start docker"
-    elif code == "no_gpu" and host.which("nvidia-ctk"):
-        fix = "sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml"
-    else:
-        fix = f"nsf setup --without {name}"
-    return {"ok": False, "code": code, "detail": detail, "fix": fix, "checks": checks}
+    """The fix of a code: the machine's own (its providers' container runtime: on Linux `sudo systemctl start
+    docker` and the like; machine/, MS-18a), else leaving the service out."""
+    try:
+        fix = machine.current().providers.fix(code, which=host.which)
+    except machine.NotOnThisMachine:
+        fix = None
+    return {"ok": False, "code": code, "detail": detail, "fix": fix or f"nsf setup --without {name}",
+            "checks": checks}
 
 
 # ---- status ---------------------------------------------------------------------------------------------------------

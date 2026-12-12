@@ -466,14 +466,20 @@ def _model(report, a, db):
           model=model)
 
 
+def _served_here(name):
+    """Whether a provider serves `name` on this computer (stack.provider: the machine layer's one rule), with the
+    sentence that says why not (on a Mac: not built yet, blocked, or too little memory)."""
+    from . import stack
+    return stack.provider(name)
+
+
 def _chosen_providers(names) -> dict:
     """{service: provider id} for the services served here by a provider other than today's containers (machine/,
     MS-18a), by the one rule `nsf services` uses (stack.provider: available here); empty on Linux, and on a Mac until
     a Metal provider is built."""
-    from . import stack
     out = {}
     for name in names:
-        found = stack.provider(name)
+        found = _served_here(name)
         if found.ok and not found.provider.containers:
             out[name] = found.provider.id
     return out
@@ -788,9 +794,9 @@ def _memory_step(report, a, db, where):
         if ours:
             _step(report, "memory", "already done", "memory is ranked by the embedding model alone")
         else:
+            served = _served_here("memory")
             _step(report, "memory", "skipped", "memory is ranked by its words: the memory models are not installed "
-                  + ("here (they do not run on a Mac: they need Docker with an NVIDIA GPU)" if sys.platform == "darwin"
-                     else f"here ({hint})"))
+                  + (f"here ({hint})" if served.ok else f"here: {served.detail}"))
         return
     found = {}
     for provider in (("rerank",) if ours else ("embed", "rerank")):
@@ -1740,8 +1746,7 @@ def _provider_lines(name) -> list[str]:
     `nsf services` uses (stack.provider: available here): what runs and its licence, what it needs first, what it
     cannot promise, and that setup does not move to another runtime on its own (owner decision D23). None for today's
     containers without such data (Linux), nor where no provider is available (the service's own line says why)."""
-    from . import stack
-    found = stack.provider(name)
+    found = _served_here(name)
     if not found.ok:
         return []
     first, lines = found.provider, []
@@ -1923,9 +1928,11 @@ def _context(a) -> dict:
     vision = None if VISION in why else "core" if core else "full"
     if core:                       # the model and memory are still configured when they answer
         said = "--core: not part of the core install" if flag_core else "not part of the core install you chose"
-        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})" if sys.platform != "darwin"
-                    else f"{said}: it does not run on a Mac (it needs Docker with an NVIDIA GPU)"
-                    for name in ("search", "voice", VISION) if name not in why})
+        for name in ("search", "voice", VISION):
+            if name not in why:
+                served = _served_here(name)
+                why[name] = f"{said} (nsf setup --full adds it, or nsf setup --with {name})" if served.ok \
+                    else f"{said}: {served.detail}"
     included = [] if core else [name for name in stack.NAMES if name not in why]
     host = stack_host() if included or vision == "full" else None
     if host is not None:

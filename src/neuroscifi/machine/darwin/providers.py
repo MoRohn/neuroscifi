@@ -39,5 +39,11 @@ class FromData:
         return common.availability(found, label=label, machine="a Mac", this="this Mac",
                                    memory_total_bytes=self.memory() if needs else None)
 
+    def fix(self, code, *, which) -> str | None:
+        """On a Mac, Docker is an app of the person's own account (no system service, no docker group)."""
+        if code in ("docker_down", "docker_denied"):
+            return "start Docker Desktop (or run: colima start), then run the same command again"
+        return None
+
     def gpu(self, info) -> dict:
         return dict(NOT_NVIDIA)

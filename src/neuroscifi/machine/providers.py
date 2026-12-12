@@ -10,6 +10,7 @@ Each adapter set gives an object with
                                               memory minimum is weighed against the memory the adapter itself
                                               reads; unknown memory refuses);
   gpu(info) -> {"ok", "detail", "how"}        whether the container runtime can hand a container the NVIDIA GPU;
+  fix(code, *, which) -> str | None           the command that mends a preflight code here (None: leave it out);
   priority_by_probe                           whether the model's "send priority?" answer also needs the contract's
                                               L7 row to pass on the configured endpoint (a Mac), beyond what that
                                               endpoint says of itself (owned_by == "vllm", on every machine).
