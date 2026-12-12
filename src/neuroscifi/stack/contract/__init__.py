@@ -322,6 +322,15 @@ def _where(host, port) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
 
+def _provided_entries() -> dict:
+    """{endpoint: catalog key} of what this computer's own providers load instead of rows.json's entry: speech
+    recognition on a Mac loads whisper.cpp's file, not the Spark's checkpoint (MS-21). Nothing on Linux."""
+    from ..services import provider
+    found = provider("voice")
+    return {"asr": "whisper-large-v3-turbo-ggml"} if found.ok and getattr(found.provider, "id", "") == \
+        "whisper-cpp-asr" else {}
+
+
 def probe(names, *, offline=False, endpoints=None, listeners=None, limits=None, reference=None, expected=None,
           only=None, searxng_config_dir=None, keys=None) -> dict:
     """The report of the rows of the services `names` (stack service names) against their providers. `endpoints`
@@ -341,7 +350,7 @@ def probe(names, *, offline=False, endpoints=None, listeners=None, limits=None, 
         from ...resources import monitor
         listeners = monitor.listeners
     run = _Run(data, offline=offline, listeners=listeners, limits=limits, reference=reference,
-               expected={**data["entries"], **(expected or {})}, wanted=_wanted(data["rows"], only),
+               expected={**data["entries"], **_provided_entries(), **(expected or {})}, wanted=_wanted(data["rows"], only),
                config_dir=searxng_config_dir, given=dict(keys or {}))
     given = dict(endpoints or {})
     services = []

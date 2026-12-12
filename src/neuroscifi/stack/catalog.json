@@ -333,6 +333,21 @@
     }
    ]
   },
+  "whisper-large-v3-turbo-ggml": {
+   "service": "voice",
+   "only": "macos",
+   "served": "whisper-large-v3-turbo",
+   "repo": "ggerganov/whisper.cpp",
+   "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "ggml-large-v3-turbo.bin",
+     "size": 1624555275,
+     "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"
+    }
+   ]
+  },
   "holo-3.1-9b": {
    "service": "vision",
    "repo": "Hcompany/Holo-3.1-9B",

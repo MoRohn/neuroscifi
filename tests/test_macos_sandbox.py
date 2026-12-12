@@ -536,7 +536,7 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
     assert done.returncode == 1, done.stderr
     record = json.loads(done.stdout)
     assert record["format"] == "nsf-sandbox-controls/1" and record["sandboxed"] is False
-    assert list(record["profiles"]) == ["decode", "front", "model", "service-tcp", "memory", "forward"]
+    assert list(record["profiles"]) == ["decode", "front", "model", "asr", "service-tcp", "memory", "forward"]
     negatives, mach = 0, sum(1 for found in record["mach_services"].values() if found)
     execv = int(any(c["id"] == "execv-runtime" for c in record["profiles"]["decode"]["controls"]))
     assert execv or sys.platform == "darwin"                 # /usr/bin/true is under this runtime here
@@ -583,6 +583,7 @@ def test_the_design_controls_are_all_there(tmp_path):
     assert ids["model"][:5] == ["serve-socket", "write-cache", "write-logs", "read-model", "bind-tcp"]
     assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard",
             "bind-other"} <= set(ids["service-tcp"])
+    assert ids["asr"][:5] == ["serve-socket", "write-cache", "read-weights", "write-weights-folder", "bind-tcp"]
     tcp = next(a for a in actions["model"] if a["id"] == "bind-tcp")
     assert tcp["expect"] == "blocked" and tcp["hosts"] == ["127.0.0.1", "0.0.0.0", "::"]
     assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])

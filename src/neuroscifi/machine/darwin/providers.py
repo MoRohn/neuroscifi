@@ -49,11 +49,16 @@ class FromData:
         return dict(NOT_NVIDIA)
 
     def runner(self, provider, *, repo=None, home=None):
-        """What runs a provider that is not today's containers, or None (only memory by meaning is built: MS-20).
+        """What runs a provider that is not today's containers, or None (memory by meaning, MS-20; speech recognition, MS-21).
         `home`: the account folder its agents, logs and settings go under (a Host's)."""
         if provider.id == "memory-server-mps":
             from .launchd import Launchd
             from .memory import MemoryServer
             return MemoryServer(provider, repo=repo or REPO, memory=self.memory,
                                 supervision=Launchd(home=home) if home is not None else None)
+        if provider.id == "whisper-cpp-asr":
+            from .asr import AsrServer
+            from .launchd import Launchd
+            return AsrServer(provider, repo=repo or REPO,
+                             supervision=Launchd(home=home) if home is not None else None)
         return None
