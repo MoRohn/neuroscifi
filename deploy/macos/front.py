@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""The generic front of a native Mac service (Mac Studio design §6.3, package MS-34).
+
+A native Mac server (whisper.cpp's whisper-server, llama.cpp's llama-server) answers the requests NeuroSciFi sends,
+but lacks part of what the product and the service contract (docs/platform/SERVICE_CONTRACTS.md) need. This small
+process sits in front of it, on the port the product calls, and supplies that part:
+
+  X1  it listens on a loopback address only (127.0.0.1 or ::1) and refuses any other;
+  X2  every request but /health and /metrics needs the service's key (`Authorization: Bearer`), compared in constant
+      time with the key read once from its 0600 file (never from the environment). The key is never passed on;
+  V2, L1  GET /v1/models names the configured served model;
+  X4  GET /metrics holds the three figures the idle policy reads, under vLLM's names, labelled source="front":
+      vllm:num_requests_running (passed to the runtime, not finished), vllm:num_requests_waiting (queued here for a
+      slot) and vllm:request_success_total (answered 2xx and relayed whole). Every request passes through the front,
+      so the counts are exact for what the front sees; they are not the runtime's own figures;
+  X5  GET /health carries X-NSF-Loaded-Sha256: the digest the launcher computed of the files it passed to the
+      runtime before starting it (--loaded-sha256), or, without one, the runtime's own header if it sends one;
+  L7  (approximated) the runtime's slots (--slots) are admitted by priority, as vLLM orders them (a lower number
+      first, then by arrival); a request already running is never pre-empted. A priority that is not a whole number
+      is refused with 400, as vLLM refuses it. The field is removed before the request is passed on;
+  X3  (approximated) when a client goes away, the front closes its connection to the runtime at once. Whether the
+      runtime then stops working on the request is the runtime's: the front's own running figure drops when the
+      front has closed the connection, not when the runtime has stopped.
+
+It relays only the routes of the contract (ROUTES), to the runtime over a Unix socket in a private folder
+(unix:/path) or a loopback port (http://127.0.0.1:PORT), and caps the size of a request and of a reply as the
+product's clients cap them. What a front cannot supply (schema enforced while decoding, true streaming,
+cached_tokens, the runtime's template rendering, the vLLM histograms `nsf resources` reads) it does not pretend to:
+those rows stay the runtime's, or are named limitations.
+
+A runtime on a loopback port can be reached by any program of any account on this computer without the key: only
+a Unix socket in a folder no other account can enter keeps the key the one way in. The front logs no request and no
+reply. The standard library only, so it runs as `python3 -I -S front.py ...` and under the strictest service
+sandbox profile (deploy/macos/sandbox/front.sb).
+
+  front.py --kind asr --port 18431 --served-name whisper-large-v3-turbo \\
+           --key-file ~/.config/neuroscifi/voice/api_key --upstream unix:/path/to/asr.sock \\
+           --loaded-sha256 <64 hex digits>
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+import heapq
+import hmac
+import http.client
+import http.server
+import ipaddress
+import itertools
+import json
+import os
+import re
+import select
+import signal
+import socket
+import socketserver
+import stat
+import sys
+import threading
+import time
+
+# The routes relayed per kind, the runtime's health path, and the size caps of the product's own clients:
+#   model  inference/gateway.py MAX_RESPONSE (8 MiB) for a reply; a request is a conversation of at most the
+#          model's context (tens of KiB) plus tools: 8 MiB is far above it;
+#   asr    voice/hub.py sends at most 30 s of 16 kHz 16-bit audio (960 000 bytes) as multipart: 4 MiB; a reply is
+#          at most voice/engines.py MAX_REPLY (1 MiB).
+# /tokenize and /apply-template are the routes the contract's X6 row asks of a runtime (DESIGN §6.1).
+KINDS = {
+    "model": {"routes": ("/v1/chat/completions", "/tokenize", "/apply-template"), "health": "/health",
+              "max_request": 8 << 20, "max_reply": 8 << 20, "priority": True},
+    "asr": {"routes": ("/v1/audio/transcriptions",), "health": "/health",
+            "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False},
+}
+LOOPBACK = ("127.0.0.1", "::1")
+SUN_PATH_MAX = 103          # bytes of a Unix socket path: macOS's sun_path holds 104 with the closing NUL
+MAX_CONNECTIONS = 64        # handled at once; one more is closed at once
+MAX_WAITING = 256           # requests queued for a slot; one more is answered 503
+HEAD_TIMEOUT = 60.0         # seconds of silence while a request's head or body arrives
+CONNECT_TIMEOUT = 5.0       # seconds to reach the runtime
+HEALTH_TIMEOUT = 5.0        # seconds for the runtime's health answer
+RUNTIME_TIMEOUT = 900.0     # seconds of silence from the runtime while it answers (a long prompt's first token)
+WATCH_POLL = 0.1            # seconds between two looks at whether a client is still there
+DRAIN_SECONDS = 2.0         # after refusing a request whose body was not read: what still comes is read and dropped
+DRAIN_BYTES = 16 << 20      # ... for this long and this much at most (so the close does not reset the answer)
+CHUNK = 65536
+KEY_MAX = 4096
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+FORWARDED = ("content-type", "accept")                 # request headers passed to the runtime
+RETURNED = ("content-type", "cache-control")           # reply headers passed back to the client
+
+
+class Refused(SystemExit):
+    """A configuration the front will not start with; the message says which."""
+
+    def __init__(self, message):
+        super().__init__(f"front.py: {message}")
+
+
+def log(message):
+    print(time.strftime("%Y-%m-%dT%H:%M:%S"), message, flush=True)
+
+
+# ---- configuration --------------------------------------------------------------------------------------------------
+
+def read_key(path) -> bytes:
+    """The key of a 0600 file of this account: a regular file, not a link, owned by this user, that no other account
+    can read or write. Refused otherwise, as a key other accounts can read is not a key."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as error:
+        raise Refused(f"the key file cannot be opened ({error.strerror})") from None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("the key file is not a regular file")
+        if info.st_uid != os.geteuid():
+            raise Refused("the key file belongs to another account")
+        if info.st_mode & 0o077:
+            raise Refused("other accounts can reach the key file (its mode must be 0600)")
+        data = os.read(fd, KEY_MAX + 1)
+    finally:
+        os.close(fd)
+    key = data.strip()
+    if not key or len(data) > KEY_MAX or any(b < 0x21 or b > 0x7e for b in key):
+        raise Refused("the key file holds no key (one line of printable characters)")
+    return key
+
+
+@dataclass(frozen=True)
+class Upstream:
+    """Where the runtime listens: a Unix socket (`path`) or a loopback port (`host`, `port`)."""
+    path: str | None = None
+    host: str | None = None
+    port: int | None = None
+
+    def connect(self, timeout) -> http.client.HTTPConnection:
+        if self.path is not None:
+            return _UnixConnection(self.path, timeout)
+        return http.client.HTTPConnection(self.host, self.port, timeout=timeout)
+
+
+class _UnixConnection(http.client.HTTPConnection):
+    def __init__(self, path, timeout):
+        super().__init__("localhost", timeout=timeout)
+        self.unix_path = path
+
+    def connect(self):
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(self.timeout)
+        try:
+            sock.connect(self.unix_path)
+        except OSError:
+            sock.close()
+            raise
+        self.sock = sock
+
+
+def parse_upstream(text) -> Upstream:
+    """unix:/absolute/path in a folder of this account that no other account can enter, or http://127.0.0.1:PORT
+    (http://[::1]:PORT). Anything else is refused: the runtime is on this computer, reached by number."""
+    text = str(text)
+    if text.startswith("unix:"):
+        path = text[len("unix:"):]
+        if not os.path.isabs(path):
+            raise Refused("--upstream unix: wants an absolute path")
+        if len(os.fsencode(path)) > SUN_PATH_MAX:
+            raise Refused(f"the runtime's socket path is longer than {SUN_PATH_MAX} bytes (macOS cannot bind it)")
+        folder = os.path.dirname(path)
+        try:
+            info = os.stat(folder)
+        except OSError:
+            raise Refused("the folder of the runtime's socket does not exist") from None
+        if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise Refused("the folder of the runtime's socket must be this account's alone (mode 0700)")
+        return Upstream(path=path)
+    found = re.fullmatch(r"http://(127\.0\.0\.1|\[::1\]):(\d{1,5})", text)
+    if not found or not 0 < int(found.group(2)) < 65536:
+        raise Refused("--upstream wants unix:/path or http://127.0.0.1:PORT (or http://[::1]:PORT)")
+    return Upstream(host=found.group(1).strip("[]"), port=int(found.group(2)))
+
+
+def check_host(host) -> str:
+    """X1: a loopback address given by number; 0.0.0.0, ::, a LAN address or a name are refused."""
+    try:
+        address = ipaddress.ip_address(str(host))
+    except ValueError:
+        raise Refused(f"refusing to listen on {host!r}: give 127.0.0.1 or ::1") from None
+    if str(address) not in LOOPBACK:
+        raise Refused(f"refusing to listen on {address}: only 127.0.0.1 or ::1")
+    return str(address)
+
+
+@dataclass
+class Config:
+    kind: str
+    served_name: str
+    key: bytes
+    upstream: Upstream
+    loaded_sha256: str | None = None
+    slots: int = 1
+    max_waiting: int = MAX_WAITING
+    max_request: int = 0                 # 0: the kind's cap
+    max_reply: int = 0
+    started: float = field(default_factory=time.time)
+
+    def __post_init__(self):
+        if self.kind not in KINDS:
+            raise Refused(f"--kind is one of {', '.join(KINDS)}")
+        if not NAME.fullmatch(self.served_name or ""):
+            raise Refused("--served-name is 1-128 letters, digits and . _ : -, starting with a letter or digit")
+        if self.loaded_sha256 is not None and not SHA256.fullmatch(self.loaded_sha256):
+            raise Refused("--loaded-sha256 is 64 lower-case hexadecimal digits")
+        if not 1 <= self.slots <= 256:
+            raise Refused("--slots is from 1 to 256")
+        if not self.key:
+            raise Refused("no key")
+        spec = KINDS[self.kind]
+        self.max_request = self.max_request or spec["max_request"]
+        self.max_reply = self.max_reply or spec["max_reply"]
+
+    @property
+    def routes(self):
+        return KINDS[self.kind]["routes"]
+
+
+# ---- the admission queue and the figures ----------------------------------------------------------------------------
+
+class Admission:
+    """The runtime's slots, given by priority (lower first, then arrival), and the three figures of /metrics."""
+
+    def __init__(self, slots, max_waiting):
+        self.slots, self.max_waiting = slots, max_waiting
+        self.cond = threading.Condition()
+        self.running = self.success = 0
+        self.queue: list = []
+        self.order = itertools.count()
+
+    @property
+    def waiting(self) -> int:
+        return len(self.queue)
+
+    def enter(self, priority, gone) -> bool | None:
+        """True once a slot is this request's; False when its client went away while it waited (`gone()`); None
+        when the queue is full."""
+        with self.cond:
+            if self.running < self.slots and not self.queue:
+                self.running += 1
+                return True
+            if len(self.queue) >= self.max_waiting:
+                return None
+            entry = (priority, next(self.order))
+            heapq.heappush(self.queue, entry)
+            while True:
+                if self.queue[0] == entry and self.running < self.slots:
+                    heapq.heappop(self.queue)
+                    self.running += 1
+                    self.cond.notify_all()
+                    return True
+                self.cond.wait(WATCH_POLL)
+                if gone():
+                    self.queue.remove(entry)
+                    heapq.heapify(self.queue)
+                    self.cond.notify_all()
+                    return False
+
+    def leave(self, succeeded):
+        with self.cond:
+            self.running -= 1
+            self.success += bool(succeeded)
+            self.cond.notify_all()
+
+    def metrics(self, served_name) -> str:
+        labels = f'{{model_name="{served_name}",source="front"}}'
+        with self.cond:
+            running, waiting, success = self.running, len(self.queue), self.success
+        return (
+            "# HELP vllm:num_requests_running Requests the NeuroSciFi front passed to the runtime and has not seen "
+            "finish (counted by the front, not by the runtime).\n"
+            "# TYPE vllm:num_requests_running gauge\n"
+            f"vllm:num_requests_running{labels} {float(running)}\n"
+            "# HELP vllm:num_requests_waiting Requests the NeuroSciFi front holds until a slot of the runtime is free "
+            "(counted by the front).\n"
+            "# TYPE vllm:num_requests_waiting gauge\n"
+            f"vllm:num_requests_waiting{labels} {float(waiting)}\n"
+            "# HELP vllm:request_success_total Requests the runtime answered with success and the NeuroSciFi front "
+            "relayed whole (counted by the front).\n"
+            "# TYPE vllm:request_success_total counter\n"
+            f"vllm:request_success_total{labels} {float(success)}\n")
+
+
+# ---- the server -----------------------------------------------------------------------------------------------------
+
+class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, host, port, config: Config):
+        self.address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
+        self.config = config
+        self.admission = Admission(config.slots, config.max_waiting)
+        self.active = 0
+        self.active_lock = threading.Lock()
+        super().__init__((check_host(host), port), Handler)
+
+    def server_bind(self):
+        """Bind without the reverse name lookup HTTPServer.server_bind makes (it can take seconds on macOS)."""
+        host = self.server_address[0]
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = host, self.server_address[1]
+
+    def process_request(self, request, client_address):
+        with self.active_lock:
+            full = self.active >= MAX_CONNECTIONS
+            if not full:
+                self.active += 1
+        if full:
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            with self.active_lock:
+                self.active -= 1
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self.active_lock:
+                self.active -= 1
+
+
+def _gone(sock) -> bool:
+    """Whether the client has closed its side (a read would end) or broken the connection. Data waiting (a client
+    that sends more) is not gone."""
+    try:
+        readable, _, _ = select.select([sock], [], [], 0)
+        if not readable:
+            return False
+        return sock.recv(1, socket.MSG_PEEK) == b""
+    except (OSError, ValueError):
+        return True
+
+
+class _Watch:
+    """While the runtime answers: when the client goes away, close the connection to the runtime (X3)."""
+
+    def __init__(self, client, runtime):
+        self.client, self.runtime = client, runtime
+        self.done = threading.Event()
+        self.left = False
+        self.thread = threading.Thread(target=self.run, name="nsf-front-watch", daemon=True)
+
+    def run(self):
+        while not self.done.wait(WATCH_POLL):
+            try:
+                readable, _, _ = select.select([self.client], [], [], 0)
+            except (OSError, ValueError):
+                readable = [self.client]
+            if not readable:
+                continue
+            try:
+                ended = self.client.recv(1, socket.MSG_PEEK) == b""
+            except OSError:
+                ended = True
+            if not ended:
+                return                     # the client sends more: it is there; nothing more to watch
+            self.left = True
+            try:
+                self.runtime.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            return
+
+    def stop(self):
+        self.done.set()
+        if self.thread.is_alive():
+            self.thread.join()
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "nsf-front"
+    sys_version = ""
+    timeout = HEAD_TIMEOUT
+
+    def log_message(self, *args):        # nothing about a request is logged
+        return
+
+    @property
+    def config(self) -> Config:
+        return self.server.config
+
+    # -- replies --
+    def reply(self, status, body, headers=None):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.close_connection = True
+        self.send_response(status)
+        sent = {"Content-Type": "application/json", **(headers or {}), "Content-Length": str(len(data)),
+                "Connection": "close"}
+        for name, value in sent.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def error(self, status, message):
+        self.reply(status, {"error": {"message": message, "type": http.client.responses.get(status, "Error"),
+                                      "code": status}})
+
+    def refuse(self, status, message):
+        """An error for a request whose body was not read: answered first, then what the client still sends is read
+        and dropped (bounded) until it closes, so that closing does not reset the connection before the client has
+        read the answer."""
+        self.error(status, message)
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            end, left = time.monotonic() + DRAIN_SECONDS, DRAIN_BYTES
+            while left > 0 and time.monotonic() < end:
+                self.connection.settimeout(max(0.01, end - time.monotonic()))
+                data = self.connection.recv(CHUNK)
+                if not data:
+                    break
+                left -= len(data)
+        except OSError:
+            pass
+
+    def keyed(self) -> bool:
+        given = self.headers.get("Authorization") or ""
+        scheme, _, token = given.partition(" ")
+        return scheme.lower() == "bearer" and hmac.compare_digest(token.strip().encode("latin-1", "replace"),
+                                                                  self.config.key)
+
+    # -- routes --
+    def do_GET(self):                    # noqa: N802 - the base class's naming
+        path = self.path.split("?", 1)[0]
+        if path == "/health":
+            return self.health()
+        if path == "/metrics":
+            return self.reply(200, self.server.admission.metrics(self.config.served_name).encode(),
+                              {"Content-Type": "text/plain; version=0.0.4; charset=utf-8"})
+        if not self.keyed():
+            return self.error(401, "a valid key is required")
+        if path == "/v1/models":
+            return self.reply(200, {"object": "list", "data": [
+                {"id": self.config.served_name, "object": "model", "created": int(self.config.started),
+                 "owned_by": "neuroscifi-front"}]})
+        if path in self.config.routes:
+            return self.error(405, "this route takes POST")
+        return self.error(404, "no such route")
+
+    def do_POST(self):                   # noqa: N802
+        path = self.path.split("?", 1)[0]
+        if not self.keyed():
+            return self.refuse(401, "a valid key is required")
+        if path not in self.config.routes:
+            if path in ("/health", "/metrics", "/v1/models"):
+                return self.refuse(405, "this route takes GET")
+            return self.refuse(404, "no such route")
+        self.relay(path)
+
+    def do_PUT(self):                    # noqa: N802
+        self.refuse(405, "not allowed")
+
+    do_DELETE = do_PATCH = do_PUT
+
+    def health(self):
+        """The runtime's own health, asked now: 200 when it answers 200, 503 otherwise (loading or not answering).
+        X-NSF-Loaded-Sha256: the launcher's digest, else the runtime's own."""
+        status, loaded = 503, None
+        conn = self.config.upstream.connect(HEALTH_TIMEOUT)
+        try:
+            conn.request("GET", KINDS[self.config.kind]["health"])
+            answer = conn.getresponse()
+            answer.read(CHUNK)
+            status = 200 if answer.status == 200 else 503
+            loaded = (answer.getheader("X-NSF-Loaded-Sha256") or "").strip().lower()
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            conn.close()
+        sha = self.config.loaded_sha256 or (loaded if loaded and SHA256.fullmatch(loaded) else None)
+        self.reply(status, {"status": "ok" if status == 200 else "the runtime is not ready"},
+                   {"X-NSF-Loaded-Sha256": sha} if sha else None)
+
+    def body(self) -> bytes | None:
+        """The request's body (Content-Length, at most the cap), or None after answering why not."""
+        size = self.headers.get("Content-Length")
+        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower() or size is None or not size.isdigit():
+            self.refuse(411, "a request body needs a Content-Length")
+            return None
+        if int(size) > self.config.max_request:
+            self.refuse(413, f"a request is at most {self.config.max_request} bytes")
+            return None
+        data = self.rfile.read(int(size))
+        if len(data) != int(size):
+            self.close_connection = True
+            return None
+        return data
+
+    def priority(self, data) -> tuple[int, bytes] | None:
+        """(priority, the body without it) for a model request; None after refusing a priority that is not a
+        whole number. A body that is not a JSON object passes unchanged (the runtime answers it)."""
+        if not KINDS[self.config.kind]["priority"] or b'"priority"' not in data:
+            return 0, data
+        try:
+            payload = json.loads(data)
+        except ValueError:
+            return 0, data
+        if not isinstance(payload, dict) or "priority" not in payload:
+            return 0, data
+        value = payload.pop("priority")
+        if not isinstance(value, int) or isinstance(value, bool):
+            self.error(400, "priority must be a whole number")
+            return None
+        return value, json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    def relay(self, path):
+        data = self.body()
+        if data is None:
+            return
+        ranked = self.priority(data)
+        if ranked is None:
+            return
+        priority, data = ranked
+        admission = self.server.admission
+        admitted = admission.enter(priority, lambda: _gone(self.connection))
+        if admitted is None:
+            return self.error(503, "too many requests are waiting")
+        if not admitted:
+            self.close_connection = True
+            return
+        succeeded = False
+        conn = self.config.upstream.connect(CONNECT_TIMEOUT)
+        self.watch = answer = None
+        self.head_sent = False
+        try:
+            conn.connect()
+            conn.sock.settimeout(RUNTIME_TIMEOUT)
+            self.watch = _Watch(self.connection, conn.sock)
+            self.watch.thread.start()
+            headers = {name: self.headers[name] for name in FORWARDED if self.headers.get(name)}
+            headers["Content-Length"] = str(len(data))
+            conn.request("POST", path, body=data, headers=headers)
+            answer = conn.getresponse()
+            succeeded = self.relay_reply(answer)
+        except (OSError, http.client.HTTPException):
+            if not self.head_sent and not (self.watch and self.watch.left):
+                try:
+                    self.error(502, "the runtime did not answer")
+                except OSError:
+                    pass
+        finally:
+            if self.watch is not None:
+                self.watch.stop()
+            if answer is not None:
+                answer.close()             # the reply holds the socket open too: both, so the runtime sees the end
+            conn.close()
+            admission.leave(succeeded and not (self.watch and self.watch.left))
+            self.close_connection = True
+
+    def relay_reply(self, answer) -> bool:
+        """Pass the runtime's reply on; whether it was relayed whole with a 2xx status."""
+        cap = self.config.max_reply
+        headers = {name.title(): answer.getheader(name) for name in RETURNED if answer.getheader(name)}
+        size = answer.length               # what is left to read: it falls as the body is read
+        if size is not None and not answer.chunked:
+            if size > cap:
+                self.head_sent = True
+                self.error(502, f"the runtime's reply is larger than {cap} bytes")
+                return False
+            data = answer.read(size)
+            if len(data) != size:
+                raise http.client.IncompleteRead(data, size - len(data))
+            self.head_sent = True
+            self.reply(answer.status, data, headers | {"Content-Type": headers.get("Content-Type",
+                                                                                  "application/octet-stream")})
+            return 200 <= answer.status < 300
+        self.close_connection = True
+        self.head_sent = True
+        self.send_response(answer.status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        sent = 0
+        while True:
+            piece = answer.read1(CHUNK)
+            if not piece:
+                break
+            sent += len(piece)
+            if sent > cap:
+                self.connection.shutdown(socket.SHUT_RDWR)      # no closing chunk: the client sees a cut reply
+                return False
+            self.wfile.write(b"%x\r\n%s\r\n" % (len(piece), piece))
+            self.wfile.flush()
+        if self.watch.left:                                     # the runtime's side was closed for a client gone
+            return False
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()
+        return 200 <= answer.status < 300
+
+
+# ---- running it -----------------------------------------------------------------------------------------------------
+
+def serve(host, port, config) -> FrontServer:
+    """A FrontServer bound (port 0: any free port), not yet serving: call serve_forever()."""
+    return FrontServer(host, port, config)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    ap.add_argument("--kind", required=True, choices=sorted(KINDS))
+    ap.add_argument("--port", required=True, type=int)
+    ap.add_argument("--host", default="127.0.0.1", help="127.0.0.1 (default) or ::1; nothing else")
+    ap.add_argument("--served-name", required=True, help="the name /v1/models answers")
+    ap.add_argument("--key-file", required=True, help="the service's key, a 0600 file of this account")
+    ap.add_argument("--upstream", required=True, help="unix:/path (preferred) or http://127.0.0.1:PORT")
+    ap.add_argument("--loaded-sha256", help="the digest the launcher computed of the files it passed (X5)")
+    ap.add_argument("--slots", type=int, default=1, help="requests the runtime works on at once (its --parallel)")
+    a = ap.parse_args(argv)
+    if not 0 < a.port < 65536:
+        raise Refused("--port is from 1 to 65535")
+    config = Config(kind=a.kind, served_name=a.served_name, key=read_key(os.path.expanduser(a.key_file)),
+                    upstream=parse_upstream(a.upstream), loaded_sha256=a.loaded_sha256, slots=a.slots)
+    server = serve(a.host, a.port, config)
+    stop = threading.Event()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda *_: stop.set())
+    thread = threading.Thread(target=server.serve_forever, name="nsf-front", daemon=True)
+    thread.start()
+    log(f"front for {config.kind} ({config.served_name}) on {a.host}:{server.server_port}")
+    stop.wait()
+    server.shutdown()
+    server.server_close()
+    thread.join()
+    log("stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
