@@ -32,7 +32,7 @@ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 # the profile of each contained process: model, speech recognition and speech synthesis share one text today
 PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "service.sb", "asr": "service.sb",
             "tts": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
-DERIVED = ("PROGRAM",)          # set by contain() from argv[0], never by the caller
+DERIVED = ("PROGRAM", "LAUNCH")     # set by contain() from argv[0], never by the caller
 POLL = 0.02
 UNMEASURED = 0.1            # seconds of failed readings after which the child is killed, unmeasured                     # seconds between two readings of the footprint (DESIGN §8: 20 ms)
 _DECLARED = re.compile(r"^;; params:((?: [A-Z_]+)+)$", re.M)
@@ -71,10 +71,21 @@ def _value(key, value) -> str:
     return os.path.realpath(path)
 
 
+def launch(program) -> str:
+    """The one binary `program` hands over to, resolved: a Python framework build's bin/pythonX.Y is a launcher that
+    re-executes Resources/Python.app/Contents/MacOS/Python of the same version (that is what a profile must let it
+    start, and nothing else). `program` itself for any other program."""
+    bundle = os.path.join(os.path.dirname(os.path.dirname(program)), "Resources", "Python.app", "Contents", "MacOS",
+                          "Python")
+    if os.path.basename(os.path.dirname(program)) == "bin" and os.path.isfile(bundle):
+        return os.path.realpath(bundle)
+    return program
+
+
 def contain(argv, name, values) -> list[str]:
     """`argv` under the sandbox profile of `name`: [sandbox-exec, -f, profile, -D KEY=VALUE ..., *argv]. `values`
     gives every parameter the profile declares except PROGRAM, which is argv[0] resolved (argv[0] must be an
-    absolute path). Refused (ValueError): an unknown name, a parameter missing or not declared, a relative path, a
+    absolute path), and LAUNCH, which is launch(PROGRAM). Refused (ValueError): an unknown name, a parameter missing or not declared, a relative path, a
     port that is not one."""
     argv = [os.fspath(a) for a in argv]
     if not argv or not os.path.isabs(argv[0]):
@@ -85,7 +96,8 @@ def contain(argv, name, values) -> list[str]:
         missing, extra = sorted(wanted - given), sorted(given - wanted)
         raise ValueError(f"the {PROFILES[name]} parameters differ: missing {missing or 'none'}, unexpected "
                          f"{extra or 'none'}")
-    resolved = {"PROGRAM": os.path.realpath(argv[0])} | {k: _value(k, v) for k, v in values.items()}
+    program = os.path.realpath(argv[0])
+    resolved = {"PROGRAM": program, "LAUNCH": launch(program)} | {k: _value(k, v) for k, v in values.items()}
     out = [SANDBOX_EXEC, "-f", str(profile_path(name))]
     for key in declared(name):
         out += ["-D", f"{key}={resolved[key]}"]

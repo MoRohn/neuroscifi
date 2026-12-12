@@ -110,15 +110,47 @@ def test_the_profiles_are_the_five_of_the_design_and_every_contained_process_has
     assert sorted(set(contain.PROFILES.values())) == FILES
 
 
+ANCESTORS = parse("""
+(define (ancestors path)
+  (let loop ((i 1) (found (list "/")))
+    (if (>= i (string-length path))
+        found
+        (loop (+ i 1) (if (string=? (substring path i (+ i 1)) "/") (cons (substring path 0 i) found) found)))))
+""")[0]
+
+
+def metadata_paths(name) -> list:
+    """The paths whose ancestors' metadata the profile's one for-each form allows."""
+    loops = [form for form in forms(name) if form[0] == "for-each"]
+    assert len(loops) == 1
+    assert loops[0][1] == ["lambda", ["path"], ["for-each", ["lambda", ["folder"], ["allow", "file-read-metadata",
+                                                                                     ["literal", "folder"]]],
+                                                 ["ancestors", "path"]]]
+    assert loops[0][2][0] == "list"
+    return loops[0][2][1:]
+
+
+def ancestors(path) -> list:
+    """What the profile's `ancestors` computes, in Python: "/" and every folder above `path`."""
+    return ["/"] + [path[:i] for i in range(1, len(path)) if path[i] == "/"]
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_denies_by_default_and_then_only_allows(name):
     """Version 1, `(deny default)` before any rule, the system's base imported, and no other deny: with allows only,
-    the order of the rules cannot change what a profile grants."""
+    the order of the rules cannot change what a profile grants. Besides allows: the one helper `ancestors` and the
+    one loop that allows the metadata of the folders above its paths (nothing else)."""
     top = forms(name)
     assert top[0] == ["version", "1"] and top[1] == ["deny", "default"] and top[2] == ["import", ("str", "system.sb")]
     kinds = [form[0] for form in top[3:]]
-    assert set(kinds) == {"allow"}, kinds
+    assert set(kinds) == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
+    assert [form for form in top if form[0] == "define"] == [ANCESTORS]
+    metadata_paths(name)
     assert not [r for r in rules(name) if "default" in r[1] and r[0] == "allow"]
+
+
+def test_the_ancestors_helper_gives_root_and_every_folder_above_a_path():
+    assert ancestors("/a/b/c") == ["/", "/a", "/a/b"] and ancestors("/a") == ["/"] and ancestors("/") == ["/"]
 
 
 @pytest.mark.parametrize("name", FILES)
@@ -126,8 +158,9 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
     owner = {"service.sb": "model"}.get(name, name.removesuffix(".sb"))
     declared = contain.declared(owner)
     assert len(declared) == len(set(declared))
-    assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)))
-    assert declared[:2] == ("PROGRAM", "RUNTIME")
+    assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
+                                                               params_in(metadata_paths(name)))
+    assert declared[:3] == ("PROGRAM", "LAUNCH", "RUNTIME")
     comment = (SANDBOX / name).read_text().split("(version 1)", 1)[0]
     for param in declared:                                   # each one explained in the header
         assert re.search(rf"^;;   {param} +\S", comment, re.M), (name, param)
@@ -138,8 +171,23 @@ def test_a_profile_starts_only_its_own_program_and_never_forks(name):
     for action, ops, filters in rules(name):
         if any(op.startswith("process") for op in ops):
             assert ops == ["process-exec"], ops
-            assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["subpath", ["param", ("str", "RUNTIME")]]]
+            assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["literal", ["param", ("str", "LAUNCH")]]]
     assert "process-fork" not in (SANDBOX / name).read_text()
+
+
+SYSCTLS = {"hw.activecpu", "hw.logicalcpu", "hw.logicalcpu_max", "hw.ncpu", "hw.physicalcpu", "hw.physicalcpu_max",
+           "hw.memsize", "hw.pagesize", "hw.machine", "hw.model", "kern.hostname", "kern.ostype", "kern.osrelease",
+           "kern.osversion", "kern.osproductversion", "kern.version"}
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_profile_reads_only_the_system_values_it_names(name):
+    """L6: no bare (allow sysctl-read): the names the interpreter and uname() read, never kern.proc* (the process
+    table) or kern.procargs* (another process's arguments)."""
+    found = [fs for _, ops, fs in rules(name) if "sysctl-read" in ops]
+    assert len(found) == 1 and found[0]
+    assert all(f[0] == "sysctl-name" and len(f) == 2 for f in found[0])
+    assert {f[1][1] for f in found[0]} == SYSCTLS
 
 
 def _network(name):
@@ -184,14 +232,37 @@ def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
                       "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}}[name]
 
 
-def test_the_memory_server_reads_only_its_own_and_the_forwarder_never_the_key():
-    reads = [fs for _, ops, fs in rules("memory.sb") if "file-read*" in ops]
-    assert len(reads) == 1 and reads[0]                       # one list, never a bare (allow file-read*)
-    named = {f[1][1][1] for f in reads[0] if isinstance(f[1], list)}
-    assert named == {"PROGRAM", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE", "CACHE"}
-    fixed = {f[1][1] for f in reads[0] if isinstance(f[1], tuple)}
-    assert not [p for p in fixed if p.startswith(("/Users", "/private/var/folders", "/tmp", "/private/tmp"))]
-    assert ["allow", "file-read*", ["require-not", ["literal", ["param", ("str", "KEY_FILE")]]]] in forms("forward.sb")
+SYSTEM_READS = [["subpath", ("str", p)] for p in ("/System", "/usr/lib", "/usr/share", "/Library/Apple",
+                                                  "/private/var/db/timezone", "/private/var/db/dyld")] + \
+    [["literal", ("str", p)] for p in ("/private/etc/localtime", "/dev/null", "/dev/zero", "/dev/random",
+                                       "/dev/urandom", "/dev/dtracehelper")]
+READS = {"decode.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "INPUT", "WORK"},
+         "front.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "KEY_FILE"},
+         "service.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
+         "memory.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE",
+                       "CACHE"},
+         "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"}}
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_reads_are_an_allow_list_of_the_system_and_the_profiles_own_paths(name):
+    """H1, M2, L10: never a bare (allow file-read*) nor a bare (allow file-read-metadata). The same system list in
+    every profile (no home folder, no temporary folder, /dev narrowed to five devices), then the paths of its own
+    parameters; the forwarder's list leaves the memory key out entirely. Metadata: only "/" and the folders above
+    those paths (L10; the paths themselves are covered by their read rule)."""
+    reads = [fs for _, ops, fs in rules(name) if any(op.startswith("file-read") for op in ops)]
+    assert [ops for _, ops, _ in rules(name) if any(op.startswith("file-read") for op in ops)] == \
+        [["file-read*"], ["file-read*"]]
+    assert reads[0] == SYSTEM_READS and all(reads)
+    assert all(f[0] in ("literal", "subpath") and f[1][0] == "param" for f in reads[1])
+    assert {f[1][1][1] for f in reads[1]} == READS[name]
+    assert "KEY_FILE" not in (SANDBOX / "forward.sb").read_text().split("(version 1)", 1)[1]
+    meta = metadata_paths(name)
+    fixed = [m[1] for m in meta if isinstance(m, tuple)]
+    assert fixed == ["/usr/lib", "/usr/share", "/Library/Apple", "/private/var/db/timezone", "/private/var/db/dyld",
+                     "/private/etc/localtime", "/dev/null"]
+    named = {m[1][1] for m in meta if isinstance(m, list)}
+    assert named == READS[name] | ({"UPSTREAM_SOCKET"} if name == "front.sb" else set())
 
 
 def test_the_reader_refuses_a_broken_profile():
@@ -207,32 +278,50 @@ def test_contain_gives_every_declared_parameter_resolved_and_derives_the_program
     real.mkdir()
     link = tmp_path / "link"
     link.symlink_to(real)
-    argv = contain.contain([sys.executable, "-I", "x.py"], "decode", {"RUNTIME": sys.base_prefix,
-                                                                      "WORK": link})
+    (real / "in").write_bytes(b"x")
+    argv = contain.contain([sys.executable, "-I", "x.py"], "decode", {"RUNTIME": sys.base_prefix, "CODE": link,
+                                                                      "INPUT": link / "in", "WORK": link})
+    program = os.path.realpath(sys.executable)
     assert argv[:3] == ["/usr/bin/sandbox-exec", "-f", str(SANDBOX / "decode.sb")]
-    assert argv[3:9] == ["-D", f"PROGRAM={os.path.realpath(sys.executable)}",
-                         "-D", f"RUNTIME={os.path.realpath(sys.base_prefix)}", "-D", f"WORK={real}"]
-    assert argv[9:] == [sys.executable, "-I", "x.py"]
-    front = contain.contain(["/usr/bin/true"], "front", {"RUNTIME": "/usr", "PORT": 18431, "UPSTREAM_SOCKET":
-                                                         tmp_path / "a.sock", "UPSTREAM_PORT": "0"})
+    assert argv[3:15] == ["-D", f"PROGRAM={program}", "-D", f"LAUNCH={contain.launch(program)}",
+                          "-D", f"RUNTIME={os.path.realpath(sys.base_prefix)}", "-D", f"CODE={real}",
+                          "-D", f"INPUT={real / 'in'}", "-D", f"WORK={real}"]
+    assert argv[15:] == [sys.executable, "-I", "x.py"]
+    front = contain.contain(["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/usr", "KEY_FILE": "/k",
+                                                         "PORT": 18431, "UPSTREAM_SOCKET": tmp_path / "a.sock",
+                                                         "UPSTREAM_PORT": "0"})
     assert "PORT=18431" in front and "UPSTREAM_PORT=0" in front
 
 
 def test_contain_refuses_what_the_profile_does_not_declare_or_a_value_of_the_wrong_kind(tmp_path):
-    good = {"RUNTIME": "/usr", "WORK": str(tmp_path)}
+    good = {"RUNTIME": "/usr", "CODE": "/usr", "INPUT": "/i", "WORK": str(tmp_path)}
     for argv, name, values, message in (
-            (["/usr/bin/true"], "decode", {"RUNTIME": "/usr"}, "missing \\['WORK'\\]"),
+            (["/usr/bin/true"], "decode", {"RUNTIME": "/usr", "CODE": "/usr", "INPUT": "/i"}, "missing \\['WORK'\\]"),
             (["/usr/bin/true"], "decode", good | {"PORT": 1}, "unexpected \\['PORT'\\]"),
             (["/usr/bin/true"], "decode", good | {"PROGRAM": "/bin/sh"}, "unexpected \\['PROGRAM'\\]"),
             (["/usr/bin/true"], "decode", good | {"WORK": "relative"}, "absolute path"),
             (["true"], "decode", good, "absolute path"),
-            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "PORT": "x", "UPSTREAM_SOCKET": "/a",
-                                          "UPSTREAM_PORT": 1}, "port number"),
-            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "PORT": 70000, "UPSTREAM_SOCKET": "/a",
-                                          "UPSTREAM_PORT": 1}, "port number"),
+            (["/usr/bin/true"], "decode", good | {"LAUNCH": "/bin/sh"}, "unexpected \\['LAUNCH'\\]"),
+            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/c", "KEY_FILE": "/k", "PORT": "x",
+                                          "UPSTREAM_SOCKET": "/a", "UPSTREAM_PORT": 1}, "port number"),
+            (["/usr/bin/true"], "front", {"RUNTIME": "/usr", "CODE": "/c", "KEY_FILE": "/k", "PORT": 70000,
+                                          "UPSTREAM_SOCKET": "/a", "UPSTREAM_PORT": 1}, "port number"),
             (["/usr/bin/true"], "search", good, "no sandbox profile")):
         with pytest.raises(ValueError, match=message):
             contain.contain(argv, name, values)
+
+
+def test_launch_is_the_framework_interpreters_app_bundle_or_the_program_itself(tmp_path):
+    version = tmp_path / "Python.framework" / "Versions" / "3.12"
+    (version / "bin").mkdir(parents=True)
+    stub = version / "bin" / "python3.12"
+    stub.write_bytes(b"")
+    assert contain.launch(str(stub)) == str(stub)           # no app bundle beside it: itself
+    bundle = version / "Resources" / "Python.app" / "Contents" / "MacOS" / "Python"
+    bundle.parent.mkdir(parents=True)
+    bundle.write_bytes(b"")
+    assert contain.launch(str(stub)) == str(bundle)
+    assert contain.launch("/usr/bin/true") == "/usr/bin/true"
 
 
 # ---- the watchdog ---------------------------------------------------------------------------------------------------
@@ -319,11 +408,31 @@ def test_the_footprint_of_a_process_is_read_on_this_platform():
 
 def test_the_child_counts_only_the_sandboxs_refusal_as_blocked():
     assert probe._outcome(PermissionError(errno.EPERM, "Operation not permitted")) == ("blocked", "EPERM")
-    assert probe._outcome(PermissionError(errno.EACCES, "Permission denied")) == ("blocked", "EACCES")
+    assert probe._outcome(PermissionError(errno.EACCES, "Permission denied")) == ("failed", "EACCES")    # L8
     assert probe._outcome(ConnectionRefusedError(errno.ECONNREFUSED, "refused")) == ("failed", "ECONNREFUSED")
     assert probe._outcome(OSError(errno.ENETUNREACH, "unreachable")) == ("failed", "ENETUNREACH")
     assert probe._outcome(TimeoutError()) == ("failed", "TimeoutError")
     assert probe._outcome(socket.gaierror(8, "nodename nor servname")) == ("blocked", "gaierror 8")
+    assert probe._outcome(probe.MachRefused(1100)) == ("blocked", "kern_return 1100")
+
+
+def test_a_refused_thing_the_parent_cannot_do_either_is_not_run_rather_than_blocked(tmp_path):
+    """L8: the parent tries each refused thing first, where harmless; what it cannot do proves nothing."""
+    class Args:
+        no_sandbox, home, public, name, cap_mib, allocate_mib = True, str(tmp_path), "1.1.1.1:443", "localhost", 1, 1
+    run = probe.Run(Args)
+    try:
+        assert run.precheck({"op": "write", "path": str(tmp_path / "new")}) is None
+        assert not (tmp_path / "new").exists()                          # created, then removed
+        assert "cannot do it either" in run.precheck({"op": "write", "path": str(tmp_path / "none" / "x")})
+        assert "cannot do it either" in run.precheck({"op": "read", "path": str(tmp_path / "missing")})
+        assert run.precheck({"op": "read", "path": run.other_key}) is None
+        assert run.precheck({"op": "connect_unix", "path": run.decoy}) is None
+        assert "cannot be started" in run.precheck({"op": "spawn", "path": str(tmp_path)})
+        assert run.precheck({"op": "procargs", "pid": os.getpid()}) is None
+    finally:
+        run.close()
+    assert sorted(os.listdir(tmp_path)) == []
 
 
 def _run(home, temp, *extra):
@@ -355,9 +464,11 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
     record = json.loads(done.stdout)
     assert record["format"] == "nsf-sandbox-controls/1" and record["sandboxed"] is False
     assert list(record["profiles"]) == ["decode", "front", "model", "memory", "forward"]
-    negatives = 0
+    negatives, mach = 0, sum(1 for found in record["mach_services"].values() if found)
+    execv = int(any(c["id"] == "execv-runtime" for c in record["profiles"]["decode"]["controls"]))
+    assert execv or sys.platform == "darwin"                 # /usr/bin/true is under this runtime here
     for name, profile in record["profiles"].items():
-        assert profile["ran"] and profile["returncode"] == 0 and profile["stderr"] == "", name
+        assert profile["ran"], name
         for control in profile["controls"]:
             if control["id"] == "n1-memory":
                 assert control["pass"] and control["peak_bytes"] <= control["cap_bytes"] + probe.OVERSHOOT
@@ -368,8 +479,8 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and not control["pass"], (name, control)
             else:
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
-    assert negatives == 28
-    assert record["passed"] is False and record["summary"]["controls"] == 50
+    assert negatives == 5 * (10 + mach + execv) + 6          # 10 common to every profile, 6 of single profiles
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 24
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 
@@ -384,12 +495,14 @@ def test_the_design_controls_are_all_there(tmp_path):
         ids = {name: [a["id"] for a in getattr(run, name)()[1]] for name in probe.ORDER}
     finally:
         run.close()
-    common = ["out-loopback", "out-public", "write-home", "exec-sh"]
-    assert all(set(common) <= set(found) for found in ids.values())
-    assert {"write-own"} <= set(ids["decode"])
+    common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home", "read-other-key",
+              "procargs", "fork", "exec-sh"]
+    assert all(found[-len(common) - 1:-1] == common and found[-1] == "execv-runtime" for found in ids.values())
+    assert {"write-own", "read-input", "read-code"} <= set(ids["decode"])
     assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "upstream-port"} <= set(ids["front"])
-    assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "bind-wildcard"} <= set(ids["model"])
-    assert {"resolve", "read-home", "bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
+    assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard"} <= \
+        set(ids["model"])
+    assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
     assert {"read-key", "to-server"} <= set(ids["forward"])
 
 

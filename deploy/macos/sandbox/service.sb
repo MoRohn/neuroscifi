@@ -2,11 +2,15 @@
 ;; row 3; MS-26p). One text for the three today: they need the same rules. A runtime that needs a rule the others
 ;; must not get (Apple's GPU, for instance: not in this profile yet, added by MS-26 with the real runtime on a Mac
 ;; and its own negative controls) gets a profile of its own.
-;; Writes only into its cache and log folders and its own Unix socket; listens only on its loopback port or its
-;; Unix socket; no outbound network (the runtimes run offline); no new process.
-;; params: PROGRAM RUNTIME CACHE LOGS SOCKET PORT
+;; Reads only its program, its runtime, its code, its models and its own folders; writes only into its cache and
+;; log folders and its own Unix socket; listens only on its loopback port or its Unix socket; no outbound network
+;; (the runtimes run offline); no new process.
+;; params: PROGRAM LAUNCH RUNTIME CODE MODELS CACHE LOGS SOCKET PORT
 ;;   PROGRAM  the program's own file (resolved)
+;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME  the folder of its installation (an interpreter's sys.base_prefix, or the folder of a native server)
+;;   CODE     the folder of its code (resolved; RUNTIME again for a native server)
+;;   MODELS   the folder of the model it serves (resolved)
 ;;   CACHE    its cache folder (resolved)
 ;;   LOGS     its log folder (resolved)
 ;;   SOCKET   the Unix socket it listens on (resolved; a path never created when it listens on a port)
@@ -15,12 +19,44 @@
 (deny default)
 (import "system.sb")
 
-(allow process-exec (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
-(allow file-map-executable (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
-(allow sysctl-read)
+;; the program, and the one binary it hands over to (LAUNCH: the Python framework's launcher re-executes its app
+;; bundle's interpreter; PROGRAM again otherwise): the only things it may start (sandbox-exec itself starts PROGRAM).
+;; Code may be mapped from those and from its runtime's folder (the interpreter's libraries).
+(allow process-exec (literal (param "PROGRAM")) (literal (param "LAUNCH")))
+(allow file-map-executable (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME")))
+;; the system values the interpreter and uname() read; no process table, no other process's arguments
+(allow sysctl-read
+       (sysctl-name "hw.activecpu") (sysctl-name "hw.logicalcpu") (sysctl-name "hw.logicalcpu_max")
+       (sysctl-name "hw.ncpu") (sysctl-name "hw.physicalcpu") (sysctl-name "hw.physicalcpu_max")
+       (sysctl-name "hw.memsize") (sysctl-name "hw.pagesize") (sysctl-name "hw.machine") (sysctl-name "hw.model")
+       (sysctl-name "kern.hostname") (sysctl-name "kern.ostype") (sysctl-name "kern.osrelease")
+       (sysctl-name "kern.osversion") (sysctl-name "kern.osproductversion") (sysctl-name "kern.version"))
 (allow signal (target self))
 
-(allow file-read*)
+;; reading: an allow-list. The system's own files (libraries, the shared cache, time zones, a few devices), the
+;; same in every profile, then the paths of its parameters below.
+(allow file-read*
+       (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share") (subpath "/Library/Apple")
+       (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld") (literal "/private/etc/localtime")
+       (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+       (literal "/dev/dtracehelper"))
+(allow file-read*
+       (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "CODE")) (subpath (param "MODELS")) (subpath (param "CACHE"))
+       (subpath (param "LOGS")))
+;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
+;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
+(define (ancestors path)
+  (let loop ((i 1) (found (list "/")))
+    (if (>= i (string-length path))
+        found
+        (loop (+ i 1) (if (string=? (substring path i (+ i 1)) "/") (cons (substring path 0 i) found) found)))))
+(for-each (lambda (path) (for-each (lambda (folder) (allow file-read-metadata (literal folder))) (ancestors path)))
+          (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
+                "/private/etc/localtime" "/dev/null"
+                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "CODE") (param "MODELS") (param "CACHE")
+                (param "LOGS")))
+
 (allow file-write* (subpath (param "CACHE")) (subpath (param "LOGS")) (literal (param "SOCKET"))
                    (literal "/dev/null"))
 

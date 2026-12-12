@@ -1,22 +1,58 @@
 ;; NeuroSciFi on macOS: the generic front (deploy/macos/front.py; Mac Studio design §6.3 and §8 row 3; MS-26p).
-;; The strictest service profile: it writes nothing, listens on one loopback port, and reaches only the runtime it
-;; fronts (a Unix socket, or a loopback port). No other network, no new process.
-;; params: PROGRAM RUNTIME PORT UPSTREAM_SOCKET UPSTREAM_PORT
+;; The strictest service profile: it reads only its program, its runtime, its code and its key file, writes nothing,
+;; listens on one loopback port, and reaches only the runtime it fronts (a Unix socket, or a loopback port). No
+;; other network, no new process.
+;; params: PROGRAM LAUNCH RUNTIME CODE KEY_FILE PORT UPSTREAM_SOCKET UPSTREAM_PORT
 ;;   PROGRAM          the program's own file (resolved)
+;;   LAUNCH           the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME          the folder of the interpreter's installation (resolved)
+;;   CODE             the folder of its code (resolved)
+;;   KEY_FILE         its key file (resolved)
 ;;   PORT             the loopback port it listens on
-;;   UPSTREAM_SOCKET  the runtime's Unix socket (resolved; a path never created when the runtime is on a port)
+;;   UPSTREAM_SOCKET  the runtime's Unix socket (resolved; a path never created when the runtime is on a port).
+;;                    The folders above it may be stat-ed: the front checks who owns them before it starts
 ;;   UPSTREAM_PORT    the runtime's loopback port (0 when the runtime is on a Unix socket: no connection is made to 0)
 (version 1)
 (deny default)
 (import "system.sb")
 
-(allow process-exec (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
-(allow file-map-executable (literal (param "PROGRAM")) (subpath (param "RUNTIME")))
-(allow sysctl-read)
+;; the program, and the one binary it hands over to (LAUNCH: the Python framework's launcher re-executes its app
+;; bundle's interpreter; PROGRAM again otherwise): the only things it may start (sandbox-exec itself starts PROGRAM).
+;; Code may be mapped from those and from its runtime's folder (the interpreter's libraries).
+(allow process-exec (literal (param "PROGRAM")) (literal (param "LAUNCH")))
+(allow file-map-executable (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME")))
+;; the system values the interpreter and uname() read; no process table, no other process's arguments
+(allow sysctl-read
+       (sysctl-name "hw.activecpu") (sysctl-name "hw.logicalcpu") (sysctl-name "hw.logicalcpu_max")
+       (sysctl-name "hw.ncpu") (sysctl-name "hw.physicalcpu") (sysctl-name "hw.physicalcpu_max")
+       (sysctl-name "hw.memsize") (sysctl-name "hw.pagesize") (sysctl-name "hw.machine") (sysctl-name "hw.model")
+       (sysctl-name "kern.hostname") (sysctl-name "kern.ostype") (sysctl-name "kern.osrelease")
+       (sysctl-name "kern.osversion") (sysctl-name "kern.osproductversion") (sysctl-name "kern.version"))
 (allow signal (target self))
 
-(allow file-read*)
+;; reading: an allow-list. The system's own files (libraries, the shared cache, time zones, a few devices), the
+;; same in every profile, then the paths of its parameters below.
+(allow file-read*
+       (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share") (subpath "/Library/Apple")
+       (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld") (literal "/private/etc/localtime")
+       (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+       (literal "/dev/dtracehelper"))
+(allow file-read*
+       (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "CODE")) (literal (param "KEY_FILE")))
+;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
+;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
+(define (ancestors path)
+  (let loop ((i 1) (found (list "/")))
+    (if (>= i (string-length path))
+        found
+        (loop (+ i 1) (if (string=? (substring path i (+ i 1)) "/") (cons (substring path 0 i) found) found)))))
+(for-each (lambda (path) (for-each (lambda (folder) (allow file-read-metadata (literal folder))) (ancestors path)))
+          (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
+                "/private/etc/localtime" "/dev/null"
+                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "CODE") (param "KEY_FILE")
+                (param "UPSTREAM_SOCKET")))
+
 (allow file-write* (literal "/dev/null"))
 
 (allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
