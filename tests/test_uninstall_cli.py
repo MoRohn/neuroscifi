@@ -175,6 +175,8 @@ class Box:
             (self.bin / "uvx").write_text("uvx")
             (self.data / "uv" / "python").mkdir(parents=True)
             (self.data / "uv" / "python" / "python3.12").write_text("p" * 5000)
+            (self.config / "uv").mkdir(parents=True)
+            (self.config / "uv" / "uv-receipt.json").write_text("{}")             # astral's installer writes it
         (self.state / "neuroscifi").mkdir(parents=True, exist_ok=True)
         if record:
             (self.state / "neuroscifi" / "install.json").write_text(json.dumps(
@@ -501,6 +503,14 @@ def test_uv_goes_only_when_the_installer_put_it_there(box):
     (box.bin / "uv").write_text("someone else's uv")
     assert box.run("--yes")[0] == 0
     assert (box.bin / "uv").read_text() == "someone else's uv"
+
+
+def test_uvs_receipt_goes_with_the_installers_uv_and_a_uv_setting_of_yours_stays(box):
+    """(Without one, the folder goes too: the level (a) test lists every file left.)"""
+    box.install()
+    (box.config / "uv" / "uv.toml").write_text("native-tls = true\n")
+    assert box.run("--yes")[0] == 0
+    assert sorted(os.listdir(box.config / "uv")) == ["uv.toml"]
 
 
 # ---- processes, units, the system install --------------------------------------------------------------------------

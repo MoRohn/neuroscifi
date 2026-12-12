@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install" / "install.sh"
 TOOLS = ("awk", "sed", "grep", "cat", "mkdir", "rm", "mv", "ln", "chmod", "date", "tr", "head", "tail", "dirname",
          "basename", "id", "tar", "gzip", "mktemp", "cp", "touch", "readlink", "env", "ls", "sleep", "sh", "git",
-         "sha256sum")
+         "sha256sum", "du", "rmdir")
 GIB_KB = 1024 * 1024
 SCHEMA = {"os", "arch", "machine", "machine_label", "memory_gib", "disk_free_gb", "gpu", "docker", "cdi", "python312",
           "uv", "git", "network", "recommend", "reasons", "fixes", "existing"}
@@ -1420,6 +1420,7 @@ def test_without_a_working_nsf_the_installer_removes_the_known_paths_itself(mach
     db.write_text("memory")
     (machine.home / ".local" / "share" / "neuroscifi" / "models" / "kokoro-82m").mkdir(parents=True)
     (machine.home / ".cache" / "neuroscifi").mkdir(parents=True)
+    _write(machine.home / ".config" / "uv" / "uv-receipt.json", "{}")       # astral's installer writes it with uv
     before = home_files(machine)
     code, text = machine.run("--uninstall", "--dry-run", FAKE_NSF_OLD=1)
     assert code == 0 and "Dry run: nothing was changed." in text and home_files(machine) == before

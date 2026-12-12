@@ -1419,13 +1419,17 @@ rm_what() {
         "$APP") printf 'the app folder, with its Python environment' ;;
         "$APP/.venv") printf "the app's Python environment" ;;
         "$BIN_DIR/nsf") printf 'the nsf command' ;;
-        "$BIN_DIR/uv"|"$BIN_DIR/uvx") printf 'uv, which the installer put here' ;;
+        "$BIN_DIR/uv") printf 'uv, which the installer put here' ;;
+        "$BIN_DIR/uvx") printf 'uvx, which came with uv' ;;
         "$DATA_HOME/uv") printf 'the Python 3.12 uv downloaded for NeuroSciFi' ;;
         "$CACHE_HOME/uv") printf "uv's download cache" ;;
+        "$CONFIG_HOME/uv/uv-receipt.json") printf "uv's install receipt" ;;
         "$DATA_HOME/neuroscifi/models") printf 'the model weights' ;;
         "$DATA_HOME/neuroscifi/mobile") printf "the practice phone's downloads" ;;
         "$CACHE_HOME/neuroscifi") printf "the services' caches" ;;
-        "$STATE_DIR"/install.json|"$STATE_DIR"/install.log|"$STATE_DIR"/weights-verified.json) printf "the installer's record" ;;
+        "$STATE_DIR"/install.json) printf "the installer's record of this install" ;;
+        "$STATE_DIR"/install.log) printf "the installer's log" ;;
+        "$STATE_DIR"/weights-verified.json) printf 'the record of the weights already checked' ;;
         "$CONFIG_HOME/systemd/user/"*) printf 'a systemd user unit of NeuroSciFi' ;;
         "$STATE_DIR") printf "the installer's folder" ;;
         "$CONFIG_HOME/neuroscifi") printf "your settings and keys (Pocket's certificate and its authority among them)" ;;
@@ -1443,9 +1447,12 @@ rm_safe() {
     case $HOME/ in "$1"/*) return 1 ;; esac
     for RS_ROOT in "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR" "$CACHE_HOME/neuroscifi" \
             "$CONFIG_HOME/systemd/user" "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv" \
-            "$CACHE_HOME/uv"; do
+            "$CACHE_HOME/uv" "$CONFIG_HOME/uv/uv-receipt.json"; do
         [ -n "$RS_ROOT" ] || continue
-        case $RS_ROOT in "$BIN_DIR/uv"|"$BIN_DIR/uvx"|"$DATA_HOME/uv"|"$CACHE_HOME/uv") [ "$UV_OURS" = 1 ] || continue ;; esac
+        case $RS_ROOT in
+            "$BIN_DIR/uv"|"$BIN_DIR/uvx"|"$DATA_HOME/uv"|"$CACHE_HOME/uv"|"$CONFIG_HOME/uv/uv-receipt.json")
+                [ "$UV_OURS" = 1 ] || continue ;;
+        esac
         case $1 in
             "$RS_ROOT") return 0 ;;
             "$RS_ROOT"/*) [ -L "$RS_ROOT" ] && return 1
@@ -1508,7 +1515,8 @@ remove_here() {
     for RH_UNIT in "$CONFIG_HOME"/systemd/user/neuroscifi-*; do rm_add RM_APP_LIST "$RH_UNIT"; done
     for RH_PATH in "$DATA_HOME/neuroscifi/models" "$DATA_HOME/neuroscifi/mobile" "$CACHE_HOME/neuroscifi" \
             "$STATE_DIR/install.json" "$STATE_DIR/install.log" "$STATE_DIR/weights-verified.json" "$RM_LINK" \
-            "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv" "$CACHE_HOME/uv" "$RM_APP_ROOT"; do
+            "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv" "$CACHE_HOME/uv" "$CONFIG_HOME/uv/uv-receipt.json" \
+            "$RM_APP_ROOT"; do
         [ -n "$RH_PATH" ] && rm_add RM_APP_LIST "$RH_PATH"
     done
     for RH_PATH in "$STATE_DIR" "$CONFIG_HOME/neuroscifi" "$DATA_HOME/neuroscifi"; do rm_add RM_ALL_LIST "$RH_PATH"; done
@@ -1602,6 +1610,7 @@ remove_here() {
     done <<EOF
 $RH_LIST
 EOF
+    rmdir "$CONFIG_HOME/uv" 2>/dev/null          # the folder uv's installer made for its receipt, once empty
     trap - INT TERM
     (umask 077 && mkdir -p "$(dirname "$RH_LOG")" && {
         printf '==== %s  NeuroSciFi installer %s --uninstall (%s; nsf did not run)\n' "$(date '+%Y-%m-%d %H:%M:%S')" \

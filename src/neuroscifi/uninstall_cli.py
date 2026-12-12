@@ -31,6 +31,7 @@ error, or an item that could not be removed (the message says which and why); 13
 from __future__ import annotations
 
 import argparse
+import contextlib
 from dataclasses import asdict, dataclass
 import fnmatch
 import json
@@ -84,6 +85,8 @@ PATHS = [
      "when": "uv_ours", "by": "uv venv -p 3.12 (install.sh install_python)"},
     {"key": "uv-cache", "what": "uv's download cache", "level": APP, "path": "{cache}/uv", "when": "uv_ours",
      "by": "uv pip install (install.sh install_python)"},
+    {"key": "uv-receipt", "what": "uv's install receipt", "level": APP, "path": "{config}/uv/uv-receipt.json",
+     "when": "uv_ours", "by": "astral's uv installer (its receipt)"},
     {"key": "state", "what": "the installer's folder (and the removal's log)", "level": EVERYTHING, "path": "{state}/neuroscifi",
      "by": "scripts/install/install.sh STATE_DIR"},
     {"key": "config", "what": "your settings and keys (Pocket's certificate and its authority among them)",
@@ -245,7 +248,7 @@ def allowed_roots(w: Where) -> list[Path]:
     if w.link_ours:
         roots.append(w.bin / "nsf")
     if w.uv_ours:
-        roots += [w.bin / "uv", w.bin / "uvx", w.data / "uv", w.cache / "uv"]
+        roots += [w.bin / "uv", w.bin / "uvx", w.data / "uv", w.cache / "uv", w.config / "uv" / "uv-receipt.json"]
     return roots
 
 
@@ -773,6 +776,9 @@ def execute(w: Where, items, level, host=None) -> list[Item]:
         if item.keep and item.status == "removed" and os.path.isdir(item.target) \
                 and not os.path.islink(item.target) and not os.listdir(item.target):
             os.rmdir(item.target)
+        if item.key == "uv-receipt" and item.status == "removed":     # the folder uv's installer made for it, if empty
+            with contextlib.suppress(OSError):
+                os.rmdir(os.path.dirname(item.target))
     for item in items:
         if item.status == "planned":
             item.status = "kept" if item.level in (KEPT, EVERYTHING) else item.status
@@ -934,7 +940,7 @@ def run(a, host=None) -> tuple[dict, int]:
                   f"{_size(report['would_free_bytes']) or '0 bytes'}. Nothing was changed.")
         return report, 0
     if not a.json:
-        print(f"\n{LEVEL_WORDS[level]}:")
+        print(f"\n{LEVEL_WORDS[level]}: removing\u2026", flush=True)
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     try:
         execute(w, items, level, host)
