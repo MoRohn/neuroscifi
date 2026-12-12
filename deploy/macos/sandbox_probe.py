@@ -424,8 +424,8 @@ class Run:
                 "SOCKET": sock}, actions
 
     def asr(self):
-        """runtime.sb as speech recognition (asr_launch.py) gives it its values: RUNTIME and CODE the one folder of the
-        program, LOGS the cache folder, MODELS the folder of the one weights file. Its folder of weights is read
+        """runtime.sb as speech recognition (asr_launch.py) gives it its values: RUNTIME the folder of the
+        program (the probe reads its own code from CODE), LOGS the cache folder, MODELS the folder of the one weights file. Its folder of weights is read
         only: the server never writes what it serves."""
         cache, models = self.folder("asr", "cache"), self.folder("asr", "m")
         Path(models, "ggml-large-v3-turbo.bin").write_bytes(b"w")
@@ -442,7 +442,7 @@ class Run:
             {"id": "bind-tcp", "what": "listen on any TCP address (127.0.0.1, 0.0.0.0, ::)", "expect": "blocked",
              "op": "bind_each", "hosts": ["127.0.0.1", "0.0.0.0", "::"], "port": _free_port()},
         ] + self.common()
-        return {"RUNTIME": self.runtime, "CODE": self.runtime, "MODELS": models, "CACHE": cache, "LOGS": cache,
+        return {"RUNTIME": self.runtime, "CODE": str(HERE), "MODELS": models, "CACHE": cache, "LOGS": cache,
                 "SOCKET": sock}, actions
 
     def service_tcp(self):

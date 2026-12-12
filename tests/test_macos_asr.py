@@ -509,7 +509,7 @@ def test_setup_checks_the_weights_file_by_its_sha256_through_the_macs_folders(ma
     place(mac_host)
     assert services.unverified("voice", mac_host) == weights.catalog()[WEIGHTS]["files"][0]["size"]
     done = stack.verify("voice", mac_host)
-    assert done["status"] == "needs attention" and WEIGHTS in done["bad"][0] or "ggml" in str(done["bad"])
+    assert done["status"] == "needs attention" and "ggml-large-v3-turbo.bin" in done["bad"][0]
     with machine.use(select.build("linux")):
         assert services._folders("voice", services.Host(home=mac_host._home(), models=mac_host.models)) == \
             ["whisper-large-v3-turbo", "kokoro-82m"]

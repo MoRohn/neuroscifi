@@ -1,0 +1,20 @@
+{
+  "action": "fetch",
+  "db": null,
+  "record": null,
+  "results": [
+    {
+      "detail": "speech recognition has everything it needs on this computer (downloaded 1.6 GB)",
+      "fetched_bytes": 1624555275,
+      "fix": null,
+      "service": "voice",
+      "status": "done"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

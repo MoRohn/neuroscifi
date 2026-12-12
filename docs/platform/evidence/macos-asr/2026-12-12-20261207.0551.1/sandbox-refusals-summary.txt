@@ -1,0 +1,4 @@
+     15 whisper-server(5296) deny(1) file-read-metadata /.VolumeIcon.icns
+     15 whisper-server(5296) deny(1) file-read-metadata /private/tmp
+     15 whisper-server(5296) deny(1) file-read-metadata /home
+      1 whisper-server(5296) deny(1) file-read-data /Users/runner/.CFUserTextEncoding

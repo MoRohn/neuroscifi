@@ -38,7 +38,7 @@ SERVER, FRONT = "asr", "asr-front"                          # the launchd parts 
 PYTHON = "3.12.16"                  # the environment's interpreter: uv's own CPython build, as the memory server's
 RUNTIME_DOWNLOAD = 93_000_000       # bytes to download: the source archive (10 MB), the CMake wheel (57 MB) and uv's
 #                                     CPython 3.12.16 (25 MB)
-RUNTIME_DISK = 700_000_000          # bytes on disk while it builds (the build tree is removed afterwards)
+RUNTIME_DISK = 223_000_000          # bytes on disk: the venv with the server and its bytecode (149 MB, measured on the runner) and uv's CPython (71 MB, as MS-20 measured it)
 INSTALL_TIMEOUT = 1800.0
 BUILD_TIMEOUT = 3600.0
 START_WINDOW = 300.0                # seconds a started server may take to answer (it reads the 1.6 GB file first)

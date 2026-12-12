@@ -325,8 +325,11 @@ def _where(host, port) -> str:
 def _provided_entries() -> dict:
     """{endpoint: catalog key} of what this computer's own providers load instead of rows.json's entry: speech
     recognition on a Mac loads whisper.cpp's file, not the Spark's checkpoint (MS-21). Nothing on Linux."""
-    from ..services import provider
-    found = provider("voice")
+    from ... import machine
+    try:
+        found = machine.current().providers.availability("voice", label="voice")
+    except machine.NotOnThisMachine:
+        return {}
     return {"asr": "whisper-large-v3-turbo-ggml"} if found.ok and getattr(found.provider, "id", "") == \
         "whisper-cpp-asr" else {}
 

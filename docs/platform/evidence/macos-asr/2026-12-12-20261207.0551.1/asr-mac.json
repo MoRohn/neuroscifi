@@ -1,0 +1,27 @@
+{
+ "cache": "/Users/runner/Library/Caches/neuroscifi/asr",
+ "cap_bytes": 8589934592,
+ "files": [
+  {
+   "path": "ggml-large-v3-turbo.bin",
+   "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+   "size": 1624555275
+  }
+ ],
+ "format": 1,
+ "front_cap_bytes": 268435456,
+ "key_file": "/Users/runner/.config/neuroscifi/voice/api_key",
+ "model": "/Users/runner/.local/share/neuroscifi/models/whisper-large-v3-turbo-ggml",
+ "pid_files": {
+  "front": "/Users/runner/.local/state/neuroscifi/run/neuroscifi.asr-front.pid",
+  "server": "/Users/runner/.local/state/neuroscifi/run/neuroscifi.asr.pid"
+ },
+ "port": 18431,
+ "python": "/Users/runner/.local/share/neuroscifi/venvs/asr/bin/python",
+ "served_name": "whisper-large-v3-turbo",
+ "server": "/Users/runner/.local/share/neuroscifi/venvs/asr/server/whisper-server",
+ "service": "asr",
+ "sockets": "/Users/runner/Library/Caches/neuroscifi/a",
+ "threads": 3,
+ "venv": "/Users/runner/.local/share/neuroscifi/venvs/asr"
+}

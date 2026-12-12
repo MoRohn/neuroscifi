@@ -1,0 +1,25 @@
+{
+  "action": "status",
+  "db": null,
+  "record": null,
+  "services": [
+    {
+      "containers": {},
+      "detail": "speech recognition runs and answers, on the processor; speech synthesis is a separate step",
+      "fix": null,
+      "gives": "you can talk to your Neuro agent and hear the answers",
+      "label": "voice",
+      "memory_bytes": 8589934592,
+      "plain": "ready",
+      "provider": "whisper-cpp-asr",
+      "service": "voice",
+      "state": "ready"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}
