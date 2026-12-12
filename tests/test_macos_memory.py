@@ -131,7 +131,7 @@ def test_the_server_runs_under_memory_sb_with_its_checked_files_digests(tmp_path
     assert p["EMBED_SOCKET"] == os.path.realpath(tmp_path) + "/s/embed.sock"
     assert p["RUNTIME"] == os.path.realpath(Path(sys.executable).parent.parent)
     inner = argv[argv.index(c["python"]):]
-    assert inner[:3] == [c["python"], "-I", str(ROOT / "deploy" / "memory" / "server.py")]
+    assert inner[:4] == [c["python"], "-I", "-B", str(ROOT / "deploy" / "memory" / "server.py")]
     assert inner[inner.index("--unix-dir") + 1] == c["sockets"] and "--device" in inner
     assert [inner[k + 1] for k, a in enumerate(inner) if a == "--loaded-digest"] == ["embed=" + "a" * 64,
                                                                                     "rerank=" + "b" * 64]
@@ -226,7 +226,7 @@ def test_the_metal_check_runs_outside_then_under_the_profile(tmp_path, outside, 
         return subprocess.CompletedProcess(argv, 0, json.dumps(found) + "\n", "")
     out = launch.metal(config(tmp_path), run=run)
     assert out["verdict"] == verdict
-    assert calls[0][:2] == [config(tmp_path)["python"], "-I"] and calls[1][0] == "/usr/bin/sandbox-exec"
+    assert calls[0][:3] == [config(tmp_path)["python"], "-I", "-B"] and calls[1][0] == "/usr/bin/sandbox-exec"
     assert params(calls[1])["METAL"] == "1"
 
 
@@ -350,6 +350,7 @@ def test_the_venv_is_made_with_uv_from_the_hashed_lock(tmp_path):
     assert calls[0] == ["/opt/uv", "venv", "--quiet", "--allow-existing", "-p", "3.12",
                         str(home / ".local" / "share" / "neuroscifi" / "venvs" / "memory")]
     assert calls[1][1:3] == ["pip", "install"] and "--require-hashes" in calls[1] and calls[1][-1] == str(runner.lock())
+    assert "--compile-bytecode" in calls[1]
     assert runner.runtime_missing(home) == 0
     failing = lambda argv, timeout: subprocess.CompletedProcess(argv, 2, "", "no network\n")    # noqa: E731
     assert "no network" in runner.install_runtime(home, run=failing, which=lambda n: "/opt/uv")
@@ -485,3 +486,24 @@ def test_an_owner_step_that_is_not_one_is_refused_with_the_steps(mac_host):
     (folder / "memory.env").write_text("NSF_MEMORY_MAC_STEP=turbo\n")
     now = stack.status("memory", mac_host)
     assert now["state"] == "cannot_run" and "not one of gpu, gpu-capped" in now["detail"]
+
+
+def test_a_launcher_that_has_not_written_its_pid_file_yet_reads_as_starting(mac_host, monkeypatch):
+    """The runner's first run, 2026-12-12: launchd starts the forwarder a moment before the server's launcher writes
+    its pid file; that moment read as "runs but does not answer", and the start gave up."""
+    place_weights(mac_host)
+    venv = mac_host._home() / ".local" / "share" / "neuroscifi" / "venvs" / "memory"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "python").write_text("")
+    lock = ROOT / "deploy" / "macos" / "memory" / "requirements.lock"
+    (venv / ".neuroscifi-memory").write_text(hashlib.sha256(lock.read_bytes()).hexdigest() + "\n")
+    folder = mac_host._home() / ".config" / "neuroscifi" / "memory"
+    folder.mkdir(parents=True)
+    (folder / "memory.env").write_text("NSF_MEMORY_MAC_STEP=cpu\n")
+    runner = native.runner("memory", mac_host)
+    runner.configure(mac_host._home(), native.where(mac_host), run=lambda argv, timeout: None, override="cpu")
+    monkeypatch.setattr(mac._launchd.Launchd, "state", lambda self, name, alive=None, home=None:
+                        "running" if name.endswith("memory-ports") else "stopped")
+    monkeypatch.setattr(mac, "_health", lambda port: False)
+    now = stack.status("memory", mac_host)
+    assert now["state"] == "starting" and "on the processor" in now["detail"]

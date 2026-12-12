@@ -75,9 +75,15 @@
 ;; with a GPU: no network, no file, no other service is opened by it.
 (if (string=? (param "METAL") "1")
     (begin
-      (allow iokit-open
-             (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-             (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+      ;; macOS 26 names the opening of a user client iokit-open-user-client (the runner's sandbox log, 2026-12-12);
+      ;; iokit-open where the profile language has no such name
+      (if (defined? 'iokit-open-user-client)
+          (allow iokit-open-user-client
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+          (allow iokit-open
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
       (allow iokit-get-properties)
       (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
 

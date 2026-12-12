@@ -38,8 +38,8 @@ from . import launchd as _launchd
 GIB = 1 << 30
 SERVER, FORWARD = "memory", "memory-ports"                  # the launchd parts (labels neuroscifi.<part>)
 RUNTIME_DOWNLOAD = 180_000_000      # bytes the venv's wheels take to download (PyPI sizes of the lock, 2026-12-12)
-RUNTIME_DISK = 650_000_000          # bytes the venv takes once installed (an estimate; the runner's figure is in
-#                                     docs/platform/MACOS_MEMORY.md)
+RUNTIME_DISK = 780_000_000          # bytes the venv takes once installed, its bytecode included (777 MB on GitHub's
+#                                     macOS runner, 2026-12-12: docs/platform/MACOS_MEMORY.md)
 INSTALL_TIMEOUT = 1800.0
 METAL_TIMEOUT = 420.0               # two interpreter starts that import torch, the second under the sandbox
 START_WINDOW = 600.0                # seconds a started server may take to answer before it reads as not answering
@@ -170,7 +170,7 @@ class MemoryServer:
         _remove(self.marker(home))
         for argv in ([uv, "venv", "--quiet", "--allow-existing", "-p", "3.12", str(venv)],
                      [uv, "pip", "install", "--quiet", "--python", str(self.python(home)), "--require-hashes",
-                      "--no-deps", "--only-binary", ":all:", "-r", str(self.lock())]):
+                      "--no-deps", "--only-binary", ":all:", "--compile-bytecode", "-r", str(self.lock())]):
             done = run(argv, INSTALL_TIMEOUT)
             if getattr(done, "returncode", 1) != 0:
                 why = ((getattr(done, "stderr", "") or "").strip().splitlines() or [""])[-1][:200]
@@ -303,7 +303,7 @@ class MemoryServer:
             pass
         try:
             out["started"] = time.time() - self.supervision.pid_file(labels["server"], home=home).stat().st_mtime
-        except OSError:
+        except OSError:                           # the server's launcher has not written it yet
             pass
         roles = ("embed",) if "--embed-only" in (config.get("server_args") or ()) else ("embed", "rerank")
         if out["server"] == "running" and out["forward"] == "running":

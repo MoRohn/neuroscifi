@@ -8,9 +8,8 @@ name: macos memory (informational)
 #
 # The runner has 3 processors, 7 GB of memory and, by GitHub's documentation, no GPU for Metal: the server runs at
 # the processor's step (NSF_MEMORY_MAC_STEP=cpu in the owner's override file), and the Metal check is expected to
-# say "cannot check". When launchd will not load the agents (no login session), the next step starts the same
-# launcher commands by hand, so the contract rows still run against the same contained processes; which of the two
-# ran is in the step summary.
+# say "cannot check". launchd loads the agents in the runner's login session (first run, 2026-12-12), so nothing is
+# started by hand: what runs is what `nsf services start memory` starts.
 #
 # Runs: a push to the branch mac-memory, and by hand (workflow_dispatch). No secrets; a read-only token that no
 # checkout keeps (persist-credentials: false); no expression spliced into a shell command.
@@ -42,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: mkdir -p evidence && cp "$RUNNER_TEMP/machine.json" evidence/machine.json
+      - run: mkdir -p memory-evidence && cp "$RUNNER_TEMP/machine.json" memory-evidence/machine.json
       - uses: actions/setup-python@v5
         id: python
         with:
@@ -59,70 +58,55 @@ jobs:
       - name: nsf services fetch memory (the models and the Python packages)
         timeout-minutes: 25
         run: |
-          .venv/bin/nsf services fetch memory --yes --json | tee evidence/fetch.json
-          du -sk "$HOME/.local/share/neuroscifi/venvs/memory" | tee evidence/venv-size.txt
+          .venv/bin/nsf services fetch memory --yes --json | tee memory-evidence/fetch.json
+          du -sk "$HOME/.local/share/neuroscifi/venvs/memory" | tee memory-evidence/venv-size.txt
       - name: nsf services start memory (launchd, the sandbox profiles, the contract rows)
-        id: start
-        continue-on-error: true
         timeout-minutes: 20
         run: |
           set +e
-          .venv/bin/nsf services start memory --timeout 900 --json > evidence/start.json
+          .venv/bin/nsf services start memory --timeout 900 --json > memory-evidence/start.json
           code=$?
-          cat evidence/start.json
-          echo "nsf services start memory: exit $code (launchd)" >> "$GITHUB_STEP_SUMMARY"
+          cat memory-evidence/start.json
+          echo "nsf services start memory: exit $code" >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ]
-      - name: when launchd did not load the agents, the launcher's own commands by hand
-        if: steps.start.outcome == 'failure'
-        timeout-minutes: 20
-        run: |
-          VPY="$HOME/.local/share/neuroscifi/venvs/memory/bin/python"
-          CFG="$HOME/.config/neuroscifi/memory/mac.json"
-          "$VPY" -I -S deploy/macos/memory/launch.py server --config "$CFG" > evidence/server-by-hand.log 2>&1 &
-          "$VPY" -I -S deploy/macos/memory/launch.py forward --config "$CFG" > evidence/forward-by-hand.log 2>&1 &
-          for i in $(seq 1 180); do
-            curl -fsS http://127.0.0.1:18441/health > /dev/null 2>&1 && curl -fsS http://127.0.0.1:18442/health > /dev/null 2>&1 && break
-            sleep 5
-          done
-          echo "started by hand (launchd did not): after $((i * 5)) s" >> "$GITHUB_STEP_SUMMARY"
       - name: nsf services probe memory (the contract rows)
         if: always()
         timeout-minutes: 10
         run: |
           set +e
-          .venv/bin/nsf services probe memory --json --out evidence/contract.json > /dev/null
+          .venv/bin/nsf services probe memory --json --out memory-evidence/contract.json > /dev/null
           code=$?
-          .venv/bin/nsf services probe memory | tee evidence/contract.txt
+          .venv/bin/nsf services probe memory | tee memory-evidence/contract.txt
           echo "nsf services probe memory: exit $code" >> "$GITHUB_STEP_SUMMARY"
-          cat evidence/contract.txt >> "$GITHUB_STEP_SUMMARY"
+          cat memory-evidence/contract.txt >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ]
       - name: Apple's GPU, outside and under memory.sb
         if: always()
         timeout-minutes: 10
         run: |
           "$HOME/.local/share/neuroscifi/venvs/memory/bin/python" -I -S deploy/macos/memory/launch.py metal \
-            --config "$HOME/.config/neuroscifi/memory/mac.json" | tee evidence/metal.json
-          echo "Apple's GPU under memory.sb: $(cat evidence/metal.json)" >> "$GITHUB_STEP_SUMMARY"
+            --config "$HOME/.config/neuroscifi/memory/mac.json" | tee memory-evidence/metal.json
+          echo "Apple's GPU under memory.sb: $(cat memory-evidence/metal.json)" >> "$GITHUB_STEP_SUMMARY"
       - name: status, then stop
         if: always()
         timeout-minutes: 5
         continue-on-error: true
         run: |
-          .venv/bin/nsf services status memory --json > evidence/status.json; cat evidence/status.json
-          .venv/bin/nsf services stop memory --json > evidence/stop.json; cat evidence/stop.json
+          .venv/bin/nsf services status memory --json > memory-evidence/status.json; cat memory-evidence/status.json
+          .venv/bin/nsf services stop memory --json > memory-evidence/stop.json; cat memory-evidence/stop.json
       - name: the logs, the settings and what the sandbox refused
         if: always()
         timeout-minutes: 5
         continue-on-error: true
         run: |
-          cp "$HOME"/Library/Logs/neuroscifi/memory*.log evidence/ 2>/dev/null || true
-          cp "$HOME/.config/neuroscifi/memory/mac.json" evidence/ 2>/dev/null || true
-          cp "$HOME"/Library/LaunchAgents/neuroscifi.memory*.plist evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/Logs/neuroscifi/memory*.log memory-evidence/ 2>/dev/null || true
+          cp "$HOME/.config/neuroscifi/memory/mac.json" memory-evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/LaunchAgents/neuroscifi.memory*.plist memory-evidence/ 2>/dev/null || true
           log show --last 40m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
-            > evidence/sandbox-refusals.txt
-          wc -l evidence/sandbox-refusals.txt
+            > memory-evidence/sandbox-refusals.txt
+          wc -l memory-evidence/sandbox-refusals.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: macos-memory
-          path: evidence/
+          path: memory-evidence/

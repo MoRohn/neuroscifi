@@ -99,7 +99,8 @@ def status(name, host, native, *, db=None) -> dict:
     if len(running) == 2 and now["answers"] and all(now["answers"].values()):
         return s._with_state(out, "ready", f"{stack.label} runs and answers, {said}", None)
     if running:
-        if now["started"] is not None and now["started"] < native.START_WINDOW:
+        # a launcher that has not written its pid file yet is still starting (launchd starts the two one by one)
+        if now["started"] is None or now["started"] < native.START_WINDOW:
             return s._with_state(out, "starting", f"{stack.label} is starting, {said}", f"nsf services wait {name}")
         log = next(i["path"] for i in native.provider.installs if i["role"] == "log")
         return s._with_state(out, "failing", f"{stack.label} runs but does not answer; see {log}",

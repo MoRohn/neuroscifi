@@ -82,7 +82,17 @@ def metal_block(name):
     assert name == "memory.sb" and len(blocks) == 1
     test, then = blocks[0][1], blocks[0][2:]
     assert test == ["string=?", ["param", ("str", "METAL")], ("str", "1")] and len(then) == 1 and then[0][0] == "begin"
-    return then[0][1:]
+    out = []
+    for form in then[0][1:]:          # one inner choice: the operation's name where the profile language defines it
+        if form[0] == "if":
+            assert form[1] == ["defined?", "'iokit-open-user-client"] and len(form) == 4
+            assert [form[2][0], form[2][1], form[3][0], form[3][1]] == ["allow", "iokit-open-user-client", "allow",
+                                                                        "iokit-open"]
+            assert form[2][2:] == form[3][2:]                     # the same classes either way
+            out += [form[2], form[3]]
+        else:
+            out.append(form)
+    return out
 
 
 def rules(name):
@@ -306,8 +316,8 @@ def test_apples_gpu_is_opened_only_with_metal_on_and_only_its_drivers_clients_an
     block = metal_block("memory.sb")
     assert [r[1] for r in rules("memory.sb") if r in [(f[0], [x for x in f[1:] if isinstance(x, str)],
                                                         [x for x in f[1:] if isinstance(x, list)]) for f in block]] \
-        == [["iokit-open"], ["iokit-get-properties"], ["mach-lookup"]]
-    opens = [f for f in block if f[1] == "iokit-open"][0][2:]
+        == [["iokit-open-user-client"], ["iokit-open"], ["iokit-get-properties"], ["mach-lookup"]]
+    opens = [f for f in block if f[1] == "iokit-open-user-client"][0][2:]
     assert {x[0] for x in opens} == {"iokit-user-client-class"}
     assert {x[1][1] for x in opens} == {"AGXDeviceUserClient", "AGXSharedUserClient", "IOSurfaceRootUserClient",
                                         "IOSurfaceSendRight"}

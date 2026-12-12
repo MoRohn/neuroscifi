@@ -48,6 +48,9 @@ SOCKET_MAX = 103                # bytes of a Unix socket path on macOS (sun_path
 POLL = 0.1                      # seconds between two readings of the footprint: a long-running service
 FORMAT = 1
 CHUNK = 1 << 20
+# -B: the venv's bytecode is compiled when it is installed (uv --compile-bytecode); under the profile the venv is
+# read-only, and -I ignores PYTHONDONTWRITEBYTECODE, so without -B every start tried to write it (the runner's
+# sandbox log, 2026-12-12)
 
 
 def contain_module():
@@ -160,7 +163,7 @@ def memory_values(config, *, metal=None) -> dict:
 def server_argv(config, digests=None) -> list:
     """server.py under memory.sb (contain.contain), with the step's options and the checked files' digests."""
     socks = sockets(config)
-    argv = [config["python"], "-I", str(CODE / "server.py"), "--unix-dir", config["sockets"],
+    argv = [config["python"], "-I", "-B", str(CODE / "server.py"), "--unix-dir", config["sockets"],
             "--embed-model", config["embed_model"], "--embed-name", config["embed_name"],
             "--rerank-model", config["rerank_model"], "--rerank-name", config["rerank_name"],
             "--key-file", config["key_file"], "--max-len", str(config["max_len"]), *config["server_args"]]
@@ -208,7 +211,7 @@ def metal(config, *, run=subprocess.run, timeout=180) -> dict:
     older macOS, a PyTorch without mps)."""
     env = server_env(config)
     os.makedirs(env["TMPDIR"], exist_ok=True)
-    plain = [config["python"], "-I", "-c", METAL_CHECK]
+    plain = [config["python"], "-I", "-B", "-c", METAL_CHECK]
     contained = contain_module().contain(plain, "memory", memory_values(config, metal=True))
     out = {}
     for name, argv in (("outside", plain), ("inside", contained)):
