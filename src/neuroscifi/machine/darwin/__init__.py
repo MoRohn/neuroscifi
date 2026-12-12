@@ -7,10 +7,11 @@ from .. import Machine
 from .facts import Facts
 from .isolation import Isolation
 from .launchd import Launchd
+from .providers import FromData
 
-SEAMS = ("facts", "isolation", "supervision")
+SEAMS = ("facts", "isolation", "supervision", "providers")
 
 
 def machine(kernel: str) -> Machine:
     return Machine(kernel=kernel, adapters="darwin", facts=Facts(), isolation=Isolation(), supervision=Launchd(),
-                   seams=SEAMS)
+                   providers=FromData(), seams=SEAMS)

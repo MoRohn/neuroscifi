@@ -43,9 +43,11 @@ OLD_RECORD = ("this setup is from an earlier version, without the search engine,
 
 
 def read_record(path) -> dict:
-    """{"stack", "on_demand", "db", "record", "version", "profile", "without", "problem"?}: what a setup record
-    chose. Version 2: its profile, its stack, the on-demand services it installed ("on_demand": the vision model,
-    listed but never started by `nsf start`) and the parts the owner left out ("without"). Version 1 (written before
+    """{"stack", "on_demand", "db", "record", "version", "profile", "without", "providers", "problem"?}: what a
+    setup record chose. Version 2: its profile, its stack, the on-demand services it installed ("on_demand": the
+    vision model, listed but never started by `nsf start`), the parts the owner left out ("without") and the provider
+    chosen for a service that does not run as today's containers ("providers", {service: provider id}; none in a
+    record written before MS-18a, or on Linux). Version 1 (written before
     the stack services were part of setup) is a core install that chose nothing ("without" None), as `nsf start`
     reads it. No record, or one that cannot be read or is not used (setup_record.read_setup_record: `nsf start`'s
     own check, a file of this account others cannot write): all four services, no on-demand one, nothing chosen, and
@@ -53,7 +55,7 @@ def read_record(path) -> dict:
     from ..setup_record import RecordRefused, read_setup_record
     from .services import NAMES, ON_DEMAND
     out = {"stack": list(NAMES), "on_demand": [], "db": None, "record": None, "version": None, "profile": None,
-           "without": None}
+           "without": None, "providers": {}}
     try:
         data = read_setup_record(path)
     except FileNotFoundError:
@@ -79,6 +81,10 @@ def read_record(path) -> dict:
     out["profile"] = "core" if data.get("profile") == "core" else "full"
     without = data.get("without")
     out["without"] = [str(name) for name in without if isinstance(name, str)] if isinstance(without, list) else []
+    chosen = data.get("providers")
+    if isinstance(chosen, dict):
+        out["providers"] = {name: chosen[name] for name in (*NAMES, *ON_DEMAND)
+                            if isinstance(chosen.get(name), str) and chosen[name]}
     return out
 
 

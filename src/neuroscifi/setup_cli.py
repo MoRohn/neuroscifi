@@ -453,13 +453,62 @@ def _model(report, a, db):
     # A vLLM server says so in /models. deploy/vllm runs it with priority scheduling, and vLLM accepts the request's
     # `priority` under either policy, so background research is sent behind the owner's questions. Any other
     # server is sent nothing it may not know (nsf llm config --set background_priority=N to change either way).
+    # Where the machine's providers ask for it (a Mac: vLLM's Metal plugin may not read it), the endpoint must also
+    # pass the service contract's L7 row; a provider's declaration never replaces the endpoint's answer (MS-18a).
     vllm = str(served[0].get("owned_by") or "").lower() == "vllm"
+    if vllm and _priority_by_probe():
+        vllm = _reads_priority(cfg)
     if vllm:
         changes["background_priority"] = BACKGROUND_PRIORITY
     iconfig.set_config(db, changes, time.time())
     _step(report, "model", "done", f"configured {cfg.base_url} with model {model}"
           + (f"; background research is sent with priority {BACKGROUND_PRIORITY}, behind your questions" if vllm else ""),
           model=model)
+
+
+def _chosen_providers(names) -> dict:
+    """{service: provider id} for the services that run on a provider other than today's containers (machine/,
+    MS-18a): the first candidate, built; empty on Linux, and on a Mac until a Metal provider is built."""
+    from . import machine
+    out = {}
+    for name in names:
+        try:
+            found = machine.current().providers.for_service(name)
+        except (machine.NotOnThisMachine, OSError, ValueError):
+            continue
+        if found and found[0].built and not found[0].containers:
+            out[name] = found[0].id
+    return out
+
+
+def _priority_by_probe() -> bool:
+    from . import machine
+    try:
+        return bool(machine.current().providers.priority_by_probe)
+    except machine.NotOnThisMachine:
+        return True                    # no adapters for this computer: proven by the probe, or not sent
+
+
+def _reads_priority(cfg) -> bool:
+    """Whether the configured endpoint passes the contract's L7 row (it reads a request's priority and refuses one
+    that is not a number), asked of that endpoint alone. False when it cannot be asked (a host name rather than an
+    address, the probe failing): nothing is sent that a server may not know."""
+    import ipaddress
+    from urllib.parse import urlsplit
+    from .inference import config as iconfig
+    from .stack import contract
+    try:
+        parts = urlsplit(cfg.base_url)
+        host = "127.0.0.1" if parts.hostname == "localhost" else parts.hostname
+        ipaddress.ip_address(host or "")
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        key = iconfig.read_key(cfg)
+        report = contract.probe(["model"], endpoints={"model": (host, port)}, only=["L7"],
+                                keys={"model": key} if key else None)
+    except Exception:                  # a probe that cannot run proves nothing
+        return False
+    rows = [r for s in report.get("services", ()) for r in s.get("results", ()) if r.get("row") == "L7"]
+    return bool(rows) and all(r.get("status") == "pass" for r in rows)
 
 
 def _names(a):
@@ -1757,6 +1806,9 @@ def _next(report, a, paths, cert_names, fingerprint):
     record = {"version": 2, "db": db, "pocket_db": str(paths["pocket_db"]),
               "console_url_file": str(paths["console_url"]), "services": services, "profile": report["profile"],
               "stack": list(report["stack"]), "on_demand": list(report["on_demand"]), "without": list(report["without"])}
+    chosen = _chosen_providers([*report["stack"], *report["on_demand"]])
+    if chosen:                     # written only when a service runs other than as today's containers (never on Linux)
+        record["providers"] = chosen
     report["record"] = str(setup_record_path())
     if not a.dry_run:
         _write_record(setup_record_path(), record)

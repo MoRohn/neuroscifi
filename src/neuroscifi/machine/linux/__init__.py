@@ -6,10 +6,11 @@ from .. import Machine
 from .facts import Facts
 from .isolation import Isolation
 from .supervise import Systemd
+from .providers import Containers
 
-SEAMS = ("facts", "isolation", "supervision")
+SEAMS = ("facts", "isolation", "supervision", "providers")
 
 
 def machine(kernel: str) -> Machine:
     return Machine(kernel=kernel, adapters="linux", facts=Facts(), isolation=Isolation(), supervision=Systemd(),
-                   seams=SEAMS)
+                   providers=Containers(), seams=SEAMS)
