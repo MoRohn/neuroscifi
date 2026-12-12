@@ -1,5 +1,7 @@
-"""TEMPORARY experiment (removed once read): which sandbox rule lets a child bind 127.0.0.1 but not 0.0.0.0 or ::,
-and whether an inbound rule on the remote address keeps a wildcard-bound server from taking a LAN connection."""
+"""TEMPORARY experiment (removed once read): run 2 showed that `(local ip "localhost:PORT")` lets a child bind
+0.0.0.0, :: and the LAN address and accept a LAN connection, and that a host other than * or localhost is not
+accepted. This run asks whether a rule on the REMOTE address can keep a wildcard-bound server from taking a LAN
+connection, and whether `(remote ip "localhost:PORT")` lets a child connect to the LAN address on that port."""
 import json
 import os
 import socket
@@ -8,8 +10,14 @@ import sys
 
 CHILD = r"""
 import json, socket, sys
-host, port, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+mode, host, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
 fam = socket.AF_INET6 if ":" in host else socket.AF_INET
+if mode == "connect":
+    try:
+        socket.create_connection((host, port), timeout=4).close(); print(json.dumps({"connect": "ok"}))
+    except OSError as e:
+        print(json.dumps({"connect": f"errno {e.errno}"}))
+    sys.exit(0)
 s = socket.socket(fam, socket.SOCK_STREAM)
 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 try:
@@ -27,20 +35,21 @@ except OSError as e:
 BASE = ('(version 1)(deny default)(import "system.sb")(allow process-exec (literal "{prog}") (subpath "{rt}"))'
         '(allow file-map-executable (literal "{prog}") (subpath "{rt}"))(allow sysctl-read)(allow file-read*)'
         '(allow signal (target self))')
-VARIANTS = {
-    "A ip localhost": '(allow network-bind network-inbound (local ip "localhost:{p}"))',
-    "B ip4 localhost": '(allow network-bind network-inbound (local ip4 "localhost:{p}"))',
-    "C tcp localhost": '(allow network-bind network-inbound (local tcp "localhost:{p}"))',
-    "K bind localhost, inbound remote localhost only": '(allow network-bind (local ip "localhost:{p}"))'
-                                  '(allow network-inbound (remote ip "localhost:*"))',
-    "L bind *, inbound local localhost": '(allow network-bind (local ip "*:{p}"))'
-                                  '(allow network-inbound (local ip "localhost:{p}"))',
-    "F inbound remote localhost": '(allow network-bind (local ip "localhost:{p}"))'
-                                  '(allow network-inbound (require-all (local ip "localhost:{p}") (remote ip "localhost:*")))',
-    "G allow then deny *": '(allow network-bind network-inbound (local ip "localhost:{p}"))(deny network-bind (local ip "*:{p}"))',
-    "H deny * then allow": '(deny network-bind (local ip "*:{p}"))(allow network-bind network-inbound (local ip "localhost:{p}"))',
-    "I inbound remote only": '(allow network-bind)(allow network-inbound (remote ip "localhost:*"))',
-    "J network* localhost": '(allow network* (local ip "localhost:{p}"))',
+BIND = '(allow network-bind network-inbound (local ip "localhost:{p}"))'
+SERVE = {
+    "M deny inbound remote *, allow remote localhost": BIND + '(deny network-inbound (remote ip "*:*"))'
+                                                         '(allow network-inbound (remote ip "localhost:*"))',
+    "N deny inbound remote *": BIND + '(deny network-inbound (remote ip "*:*"))',
+    "O deny inbound remote * (tcp)": BIND + '(deny network-inbound (remote tcp "*:*"))'
+                                            '(allow network-inbound (remote tcp "localhost:*"))',
+    "P inbound local only, deny bind-less inbound": '(allow network-bind (local ip "localhost:{p}"))'
+                                                    '(allow network-inbound (local ip "localhost:{p}"))'
+                                                    '(deny network-inbound (require-all (local ip "*:{p}") '
+                                                    '(require-not (remote ip "localhost:*")) (remote ip "*:*")))',
+}
+CONNECT = {
+    "Q outbound remote ip localhost:port": '(allow network-outbound (remote ip "localhost:{p}"))',
+    "R outbound remote tcp localhost:port": '(allow network-outbound (remote tcp "localhost:{p}"))',
 }
 
 
@@ -56,45 +65,65 @@ def free():
         return s.getsockname()[1]
 
 
-def one(profile, host, target):
-    port = free()
+def spawn(rules, port, *args):
     prog = os.path.realpath(sys.executable)
-    text = BASE.format(prog=prog, rt=os.path.realpath(sys.base_prefix)) + profile.format(p=port)
-    proc = subprocess.Popen(["/usr/bin/sandbox-exec", "-p", text, prog, "-I", "-S", "-c", CHILD, host, str(port), "x"],
+    text = BASE.format(prog=prog, rt=os.path.realpath(sys.base_prefix)) + rules.format(p=port)
+    return subprocess.Popen(["/usr/bin/sandbox-exec", "-p", text, prog, "-I", "-S", "-c", CHILD, *args, str(port)],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    out = {}
-    first = proc.stdout.readline()
+
+
+def read(proc, out):
+    line = proc.stdout.readline()
     try:
-        out.update(json.loads(first))
+        out.update(json.loads(line))
+        return True
     except ValueError:
-        out["start"] = (first + proc.stderr.read())[-300:]
-    if out.get("bind") == "ok":
+        out["start"] = (line + proc.stderr.read())[-300:]
+        return False
+
+
+def serve(rules, host, target):
+    port = free()
+    proc = spawn(rules, port, "serve", host)
+    out = {}
+    if read(proc, out) and out.get("bind") == "ok":
         try:
             with socket.create_connection((target, port), timeout=3) as c:
                 c.settimeout(3)
                 out["peer"] = c.recv(2).decode() or "closed"
         except OSError as e:
             out["peer"] = f"{type(e).__name__} {e.errno}"
-        line = proc.stdout.readline()
-        try:
-            out.update(json.loads(line))
-        except ValueError:
-            pass
+        read(proc, out)
     proc.kill()
     proc.communicate()
     return out
 
 
+def connect(rules, target):
+    with socket.socket() as listener:
+        listener.bind(("0.0.0.0", 0))
+        listener.listen(4)
+        port = listener.getsockname()[1]
+        proc = spawn(rules, port, "connect", target)
+        out = {}
+        read(proc, out)
+        proc.kill()
+        proc.communicate()
+        return out
+
+
 def main():
     address = lan()
-    cases = [("127.0.0.1", "127.0.0.1"), ("::1", "::1"), ("0.0.0.0", "127.0.0.1"), ("0.0.0.0", address),
-             ("::", "::1"), ("::", address), (address, address)]
-    result = {"lan": "found", "variants": {}}
-    for name, profile in VARIANTS.items():
-        result["variants"][name] = {f"bind {h} <- {'LAN' if t == address else t}": one(profile, h, t) for h, t in cases}
+    result = {}
+    for name, rules in SERVE.items():
+        result[name] = {f"bind {h} <- {'LAN' if t == address else t}": serve(rules, h, t)
+                        for h, t in (("127.0.0.1", "127.0.0.1"), ("0.0.0.0", "127.0.0.1"), ("0.0.0.0", address),
+                                     ("::", address), (address, address))}
+    for name, rules in CONNECT.items():
+        result[name] = {f"connect {'LAN' if t == address else t}": connect(rules, t) for t in ("127.0.0.1", address)}
     with open("bind-experiment.json", "w") as fh:
         json.dump(result, fh, indent=1)
-    for name, rows in result["variants"].items():
+    for name, rows in result.items():
         print(name)
         for case, out in rows.items():
             print(f"   {case}: {out}")
