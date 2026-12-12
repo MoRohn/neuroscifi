@@ -1462,10 +1462,34 @@ rm_what() {
         "$STATE_DIR"/install.log) printf "the installer's log" ;;
         "$STATE_DIR"/weights-verified.json) printf 'the record of the weights already checked' ;;
         "$STATE_DIR") printf "the installer's folder" ;;
+        */Library/LaunchAgents/neuroscifi.*.plist) printf "a launchd agent of the memory service" ;;
+        */Library/Logs/neuroscifi/*) printf "a log of the memory service" ;;
+        "$HOME_REAL/.local/share/neuroscifi/venvs/memory") printf "the memory server's Python environment" ;;
+        "$HOME_REAL/Library/Caches/neuroscifi/"*) printf "the memory server's cache or sockets" ;;
+        "$HOME_REAL/.local/state/neuroscifi/run/"*) printf "the memory launchers' process numbers" ;;
         "$CONFIG_HOME/neuroscifi") printf "your settings and keys (Pocket's certificate and its authority among them)" ;;
         "$DATA_HOME/neuroscifi") printf "your Neuro agent's memory: the individual, Pocket's pairings and your files there" ;;
         *) printf 'a part of NeuroSciFi' ;;
     esac
+}
+
+# What the Mac memory service puts on the computer (deploy/macos/providers.json, the `installs` of memory-server-mps:
+# nsf uninstall reads it; this list is its sh copy, and tests/test_uninstall_cli.py holds the two to agree). Removed at
+# both levels, the agents first. The settings, the key and the weights are covered by the paths above and below.
+rm_mac_apps() {
+    printf '%s\n' "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory.plist" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" \
+        "$HOME_REAL/Library/Logs/neuroscifi/memory.log" "$HOME_REAL/Library/Logs/neuroscifi/memory.log.1" \
+        "$HOME_REAL/Library/Logs/neuroscifi/memory-ports.log" "$HOME_REAL/Library/Logs/neuroscifi/memory-ports.log.1" \
+        "$HOME_REAL/.local/share/neuroscifi/venvs/memory" "$HOME_REAL/Library/Caches/neuroscifi/memory" \
+        "$HOME_REAL/Library/Caches/neuroscifi/m" "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory.pid" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.memory-ports.pid"
+}
+
+# the folders that held only those, each removed once it is empty
+rm_mac_parents() {
+    printf '%s\n' "$HOME_REAL/.local/share/neuroscifi/venvs" "$HOME_REAL/.local/state/neuroscifi/run" \
+        "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/Library/Logs/neuroscifi"
 }
 
 # rm_safe PATH: PATH is absolute and plain (no newline, no . or ..), inside one of NeuroSciFi's folders (never /, HOME
@@ -1479,7 +1503,10 @@ rm_safe() {
     case $HOME_REAL/ in "$1"/*) return 1 ;; esac
     for RS_ROOT in "$DATA_HOME/neuroscifi" "$CONFIG_HOME/neuroscifi" "$STATE_DIR" "$CACHE_HOME/neuroscifi" \
             "$RM_APP_ROOT" "$RM_LINK" "$BIN_DIR/uv" "$BIN_DIR/uvx" "$DATA_HOME/uv/python" \
-            "$CONFIG_HOME/uv/uv-receipt.json"; do
+            "$CONFIG_HOME/uv/uv-receipt.json" "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
+            "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/.local/share/neuroscifi" \
+            "$HOME_REAL/.local/state/neuroscifi"; do
         [ -n "$RS_ROOT" ] || continue
         case $RS_ROOT in
             "$BIN_DIR/uv"|"$BIN_DIR/uvx"|"$DATA_HOME/uv/python"|"$CONFIG_HOME/uv/uv-receipt.json")
@@ -1598,6 +1625,9 @@ rm_plan() {
             fi
         fi
     fi
+    while IFS= read -r RP_PATH; do rm_add RM_APP_LIST "$RP_PATH"; done <<EOF
+$(rm_mac_apps)
+EOF
     for RP_PATH in "$DATA_HOME/neuroscifi/models" "$DATA_HOME/neuroscifi/mobile" "$CACHE_HOME/neuroscifi" \
             "$STATE_DIR/install.json" "$STATE_DIR/install.log" "$STATE_DIR/weights-verified.json" "$RM_LINK" \
             "$BIN_DIR/uv" "$BIN_DIR/uvx" "$RM_UV_PY1" "$RM_UV_PY2" "$CONFIG_HOME/uv/uv-receipt.json" "$RM_APP_ROOT"; do
@@ -1733,6 +1763,11 @@ remove_here() {
             continue
         fi
         RH_ONE=$(rm_kb "$RH_PATH")
+        case $RH_PATH in    # a launchd agent is booted out by its exact label before its plist goes
+            "$HOME_REAL"/Library/LaunchAgents/neuroscifi.*.plist)
+                RH_LABEL=${RH_PATH##*/}
+                have launchctl && launchctl bootout "gui/$(id -u)/${RH_LABEL%.plist}" >/dev/null 2>&1 ;;
+        esac
         rm_one "$RH_PATH"
         if [ -e "$RH_PATH" ] && [ "$RH_PATH" != "$DATA_HOME/neuroscifi" ]; then lines_add RH_FAILED "$RH_PATH"
         else lines_add RH_REMOVED "$RH_PATH"; RH_KB=$((RH_KB + RH_ONE)); fi
@@ -1740,6 +1775,11 @@ remove_here() {
 $RH_LIST
 EOF
     rmdir "$CONFIG_HOME/uv" 2>/dev/null          # the folder uv's installer made for its receipt, once empty
+    while IFS= read -r RH_PATH; do
+        { [ -d "$RH_PATH" ] && [ ! -L "$RH_PATH" ] && rm_safe "$RH_PATH"; } && rmdir "$RH_PATH" 2>/dev/null
+    done <<EOF
+$(rm_mac_parents)
+EOF
     trap - INT TERM
     (umask 077 && mkdir -p "$(dirname "$RH_LOG")" && {
         printf '==== %s  NeuroSciFi installer %s --uninstall (%s; nsf did not run)\n' "$(date '+%Y-%m-%d %H:%M:%S')" \
