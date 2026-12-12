@@ -73,8 +73,9 @@ TEXT_MAX = 256 << 10                # the text layer the store keeps (store.TEXT
 _HEADER = struct.Struct(">I")
 _SRC = str(Path(__file__).resolve().parents[2])     # the directory that holds this `neuroscifi` package
 # Kernels on which RLIMIT_AS is known to bound a process's memory. Not "setrlimit accepted it": a kernel may accept
-# and not enforce. Another kernel is added only with evidence (MS-25). MS-06 moves this into the machine layer.
-MEMORY_BOUND_KERNELS = ("linux",)
+# and not enforce. Another kernel is added only with evidence (MS-25). It lives in the machine layer (MS-06), where
+# Isolation.decode_bounds() reads it; this name stays so the child's header and the tests keep one value.
+from ..machine import MEMORY_BOUND_KERNELS  # noqa: E402
 NO_MEMORY_BOUND = ("this file was not read: on this computer no memory limit is known to work for the separate "
                    "process that reads files safely, and without one a file could use all of its memory; the file is "
                    "kept, not read")

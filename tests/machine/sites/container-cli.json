@@ -1,0 +1,40 @@
+{
+ "class": "container-cli",
+ "about": "docker argv: allowed behind a provider (DESIGN 3.3)",
+ "sites": {
+  "neuroscifi.learning.adapter.runner:_stop_container": {
+   "tool:docker": 1
+  },
+  "neuroscifi.learning.adapter.runner:command": {
+   "tool:docker": 1
+  },
+  "neuroscifi.learning.adapter.runner:main": {
+   "tool:docker": 1
+  },
+  "neuroscifi.resources.idle:Idle.answers": {
+   "tool:docker": 1
+  },
+  "neuroscifi.resources.idle:Idle.container": {
+   "tool:docker": 1
+  },
+  "neuroscifi.resources.monitor:cold_starts": {
+   "tool:docker": 3
+  },
+  "neuroscifi.resources.monitor:containers": {
+   "tool:docker": 2
+  },
+  "neuroscifi.stack.services:Host.containers": {
+   "tool:docker": 1
+  },
+  "neuroscifi.stack.services:Host.docker": {
+   "tool:docker": 1,
+   "which:docker": 1
+  },
+  "neuroscifi.stack.services:Host.has_image": {
+   "tool:docker": 1
+  },
+  "neuroscifi.stack.services:_pull": {
+   "tool:docker": 1
+  }
+ }
+}

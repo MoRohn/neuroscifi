@@ -1,0 +1,49 @@
+"""The providers of a Mac with Apple silicon: deploy/macos/providers.json, read at every call (DESIGN §6.4: the
+order can change after the first real run by an edit of that file, reviewed like a pin change). None of its Metal
+providers is built yet (MS-19..MS-24b), so each says "not built yet" with its package; the search engine is blocked
+until the M7 control passes (owner decision D1). A memory minimum (D6) is weighed against the Mac's own memory
+(sysctl hw.memsize, darwin/facts.py), read when a candidate has one; memory that cannot be read refuses."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from .. import providers as common
+from . import facts
+
+REPO = Path(os.environ.get("NSF_REPO") or Path(__file__).resolve().parents[4])   # as resources.idle.REPO
+NOT_NVIDIA = {"ok": False, "how": "macOS",
+              "detail": "a Mac has no NVIDIA GPU for a container (its GPU serves Metal programs, not containers)"}
+
+
+class FromData:
+    priority_by_probe = True
+
+    def __init__(self, path=None, *, memory=None):
+        self.path = Path(path) if path is not None else REPO / "deploy" / "macos" / "providers.json"
+        self.memory = memory or facts.memory          # () -> bytes | Unreadable
+
+    def _all(self) -> dict:
+        return common.read(self.path)
+
+    def for_service(self, name, host=None) -> tuple:
+        return self._all().get(name, ())
+
+    def availability(self, name, *, label) -> common.Availability:
+        try:
+            found = self.for_service(name)
+        except (OSError, ValueError) as error:      # a broken or missing list serves nothing, and says why
+            return common.Availability(common.NONE, f"{label} has no provider on a Mac: {self.path.name} cannot "
+                                                    f"be used ({type(error).__name__}: {error})")
+        needs = found and found[0].min_memory_gb
+        return common.availability(found, label=label, machine="a Mac", this="this Mac",
+                                   memory_total_bytes=self.memory() if needs else None)
+
+    def fix(self, code, *, which) -> str | None:
+        """On a Mac, Docker is an app of the person's own account (no system service, no docker group)."""
+        if code in ("docker_down", "docker_denied"):
+            return "start Docker Desktop (or run: colima start), then run the same command again"
+        return None
+
+    def gpu(self, info) -> dict:
+        return dict(NOT_NVIDIA)

@@ -453,13 +453,66 @@ def _model(report, a, db):
     # A vLLM server says so in /models. deploy/vllm runs it with priority scheduling, and vLLM accepts the request's
     # `priority` under either policy, so background research is sent behind the owner's questions. Any other
     # server is sent nothing it may not know (nsf llm config --set background_priority=N to change either way).
+    # Where the machine's providers ask for it (a Mac: vLLM's Metal plugin may not read it), the endpoint must also
+    # pass the service contract's L7 row; a provider's declaration never replaces the endpoint's answer (MS-18a).
     vllm = str(served[0].get("owned_by") or "").lower() == "vllm"
+    if vllm and _priority_by_probe():
+        vllm = _reads_priority(cfg)
     if vllm:
         changes["background_priority"] = BACKGROUND_PRIORITY
     iconfig.set_config(db, changes, time.time())
     _step(report, "model", "done", f"configured {cfg.base_url} with model {model}"
           + (f"; background research is sent with priority {BACKGROUND_PRIORITY}, behind your questions" if vllm else ""),
           model=model)
+
+
+def _served_here(name):
+    """Whether a provider serves `name` on this computer (stack.provider: the machine layer's one rule), with the
+    sentence that says why not (on a Mac: not built yet, blocked, or too little memory)."""
+    from . import stack
+    return stack.provider(name)
+
+
+def _chosen_providers(names) -> dict:
+    """{service: provider id} for the services served here by a provider other than today's containers (machine/,
+    MS-18a), by the one rule `nsf services` uses (stack.provider: available here); empty on Linux, and on a Mac until
+    a Metal provider is built."""
+    out = {}
+    for name in names:
+        found = _served_here(name)
+        if found.ok and not found.provider.containers:
+            out[name] = found.provider.id
+    return out
+
+
+def _priority_by_probe() -> bool:
+    from . import machine
+    try:
+        return bool(machine.current().providers.priority_by_probe)
+    except machine.NotOnThisMachine:
+        return True                    # no adapters for this computer: proven by the probe, or not sent
+
+
+def _reads_priority(cfg) -> bool:
+    """Whether the configured endpoint passes the contract's L7 row (it reads a request's priority and refuses one
+    that is not a number), asked of that endpoint alone. False when it cannot be asked (a host name rather than an
+    address, the probe failing): nothing is sent that a server may not know."""
+    import ipaddress
+    from urllib.parse import urlsplit
+    from .inference import config as iconfig
+    from .stack import contract
+    try:
+        parts = urlsplit(cfg.base_url)
+        host = "127.0.0.1" if parts.hostname == "localhost" else parts.hostname
+        ipaddress.ip_address(host or "")
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        key = iconfig.read_key(cfg)
+        report = contract.probe(["model"], endpoints={"model": (host, port)}, only=["L7"],
+                                keys={"model": key} if key else None)
+    except Exception:                  # a probe that cannot run proves nothing
+        return False
+    rows = [r for s in report.get("services", ()) for r in s.get("results", ()) if r.get("row") == "L7"]
+    return bool(rows) and all(r.get("status") == "pass" for r in rows)
 
 
 def _names(a):
@@ -741,9 +794,9 @@ def _memory_step(report, a, db, where):
         if ours:
             _step(report, "memory", "already done", "memory is ranked by the embedding model alone")
         else:
+            served = _served_here("memory")
             _step(report, "memory", "skipped", "memory is ranked by its words: the memory models are not installed "
-                  + ("here (they do not run on a Mac: they need Docker with an NVIDIA GPU)" if sys.platform == "darwin"
-                     else f"here ({hint})"))
+                  + (f"here ({hint})" if served.ok else f"here: {served.detail}"))
         return
     found = {}
     for provider in (("rerank",) if ours else ("embed", "rerank")):
@@ -1620,12 +1673,14 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
         looks.append(look)
         lines += [f"  {_cap_first(stack.STACK[name].label)}: {stack.STACK[name].gives}.",
                   f"      Now: {look['now']}. Setup: {look['todo']}."]
+        if look["status"] != "skipped":
+            lines += _provider_lines(name)
     vision = {"download": 0, "check": 0}
     if ctx["vision"] == "full":                  # set up, never started (_vision)
         vision = _read_only(ctx["db_path"], lambda conn: _vision_look(a, ctx, conn, first=True), None) or \
             _vision_look(a, ctx, None, first=True)
         lines += [f"  {_cap_first(stack.STACK[VISION].label)}: {stack.STACK[VISION].gives}.",
-                  f"      Now: {vision['now']}. Setup: {vision['todo']}."]
+                  f"      Now: {vision['now']}. Setup: {vision['todo']}.", *_provider_lines(VISION)]
     left = [stack.STACK[name].label for name in (*stack.NAMES, VISION)
             if name not in ctx["included"] and not (name == VISION and ctx["vision"] == "full")]
     if left:
@@ -1684,6 +1739,28 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     else:
         lines.append(f"  Time: {'a few minutes' if starts else 'about a minute'}{also}.")
     return lines, looks
+
+
+def _provider_lines(name) -> list[str]:
+    """The plan screen's lines of the provider that serves `name` here (machine/, MS-18b), by the one rule
+    `nsf services` uses (stack.provider: available here): what runs and its licence, what it needs first, what it
+    cannot promise, and that setup does not move to another runtime on its own (owner decision D23). None for today's
+    containers without such data (Linux), nor where no provider is available (the service's own line says why)."""
+    found = _served_here(name)
+    if not found.ok:
+        return []
+    first, lines = found.provider, []
+    if not first.containers:
+        lines.append(f"      Runs on: {first.runtime} (licence: {first.licence}).")
+    for need in first.prerequisites:
+        lines.append(f"      Needs first: {need.what}" + ("" if need.pinned else ", its current version (not pinned)")
+                     + (", which asks for an administrator's password" if need.admin else "")
+                     + f". Licence: {need.licence}.")
+    lines += [f"      Limitation: {text}." for text in first.limitations]
+    if found.others and lines:
+        lines.append("      If it does not work here, setup says why and leaves it out; it never moves to another "
+                     "way of running it on its own.")
+    return lines
 
 
 def _ask_plan(a, ctx) -> bool:
@@ -1757,6 +1834,9 @@ def _next(report, a, paths, cert_names, fingerprint):
     record = {"version": 2, "db": db, "pocket_db": str(paths["pocket_db"]),
               "console_url_file": str(paths["console_url"]), "services": services, "profile": report["profile"],
               "stack": list(report["stack"]), "on_demand": list(report["on_demand"]), "without": list(report["without"])}
+    chosen = _chosen_providers([*report["stack"], *report["on_demand"]])
+    if chosen:                     # written only when a service runs other than as today's containers (never on Linux)
+        record["providers"] = chosen
     report["record"] = str(setup_record_path())
     if not a.dry_run:
         _write_record(setup_record_path(), record)
@@ -1848,9 +1928,11 @@ def _context(a) -> dict:
     vision = None if VISION in why else "core" if core else "full"
     if core:                       # the model and memory are still configured when they answer
         said = "--core: not part of the core install" if flag_core else "not part of the core install you chose"
-        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})" if sys.platform != "darwin"
-                    else f"{said}: it does not run on a Mac (it needs Docker with an NVIDIA GPU)"
-                    for name in ("search", "voice", VISION) if name not in why})
+        for name in ("search", "voice", VISION):
+            if name not in why:
+                served = _served_here(name)
+                why[name] = f"{said} (nsf setup --full adds it, or nsf setup --with {name})" if served.ok \
+                    else f"{said}: {served.detail}"
     included = [] if core else [name for name in stack.NAMES if name not in why]
     host = stack_host() if included or vision == "full" else None
     if host is not None:

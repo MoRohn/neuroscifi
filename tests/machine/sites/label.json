@@ -1,0 +1,46 @@
+{
+ "class": "label",
+ "about": "platform.machine() / platform.platform(): evidence labels, allowed (DESIGN 3.3)",
+ "sites": {
+  "neuroscifi.acceptance.bench:host_info": {
+   "label:platform.machine": 1,
+   "label:platform.platform": 1
+  },
+  "neuroscifi.acceptance.cognition:environment": {
+   "label:platform.machine": 1,
+   "label:platform.platform": 1
+  },
+  "neuroscifi.acceptance.mcs.pinned:_os_release": {
+   "label:platform.platform": 2
+  },
+  "neuroscifi.acceptance.nervous.bench.common:host": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.lab.compression_bench:run": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.lab.profile_device:run": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.learning.adapter.train:_versions": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.nervous.mesh.embody:Embodiment.advert": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.stack.contract:probe": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.stack.services:phone_preflight": {
+   "label:platform.machine": 1
+  },
+  "neuroscifi.voice.selftest:run_terminal": {
+   "label:platform.machine": 1,
+   "label:platform.platform": 1
+  },
+  "neuroscifi.webcortex.bench:environment": {
+   "label:platform.machine": 1,
+   "label:platform.platform": 1
+  }
+ }
+}

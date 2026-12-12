@@ -1,0 +1,62 @@
+{
+ "class": "pending",
+ "package": "MS-13",
+ "about": "fsync of the individual, archives and keys; local socket paths",
+ "sites": {
+  "neuroscifi.acceptance.cognition.sleep_bench:_append": {
+   "call:os.fsync": 2
+  },
+  "neuroscifi.acceptance.cognition.sleep_bench:_mark_opened": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.acceptance.mcs.seal:_append": {
+   "call:os.fsync": 2
+  },
+  "neuroscifi.acceptance.nervous.run:_append": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.archive:convert": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.artifacts.store:export": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.instance.checkpoints:_fsync_dir": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.instance.checkpoints:_mark": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.instance.checkpoints:rewrite": {
+   "call:os.fsync": 2
+  },
+  "neuroscifi.nervous.grants:set_secret": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.nervous.levels.cli:CliProvider._write_file": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.pocket.push:load_key": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.pocket.server:control_path": {
+   "name:XDG_RUNTIME_DIR": 1,
+   "path:/tmp/": 1
+  },
+  "neuroscifi.stack.weights:_fetch": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.stack.weights:adopt": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.webcortex.providers.keys:Ledger._edit": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.webcortex.providers.keys:write_key": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.webcortex.signing:SparkKey.load_or_create": {
+   "call:os.fsync": 1
+  }
+ }
+}

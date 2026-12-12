@@ -1,0 +1,30 @@
+{
+ "class": "pending",
+ "package": "MS-27",
+ "about": "the MCS acceptance looks' isolation and platform record (a look refuses on a Mac, D7)",
+ "sites": {
+  "neuroscifi.acceptance.mcs.pinned:<module>": {
+   "name:C.UTF-8": 2,
+   "name:XDG_RUNTIME_DIR": 1,
+   "path:/dev/shm": 1,
+   "path:/proc": 1
+  },
+  "neuroscifi.acceptance.mcs.pinned:_os_release": {
+   "path:/etc/os-release": 1
+  },
+  "neuroscifi.acceptance.mcs.pinned:end": {
+   "path:/proc": 2
+  },
+  "neuroscifi.acceptance.mcs.pinned:stray_roots": {
+   "path:/dev/shm": 1,
+   "path:/run/": 1
+  },
+  "neuroscifi.acceptance.mcs.pinned:system": {
+   "read:platform.libc_ver": 1,
+   "read:platform.release": 1
+  },
+  "neuroscifi.mcs.promotion:required": {
+   "name:C.UTF-8": 2
+  }
+ }
+}

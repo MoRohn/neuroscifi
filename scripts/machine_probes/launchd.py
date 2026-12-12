@@ -2,8 +2,10 @@
 KeepAlive = {SuccessfulExit = false}. A trivial agent is bootstrapped in gui/<uid> (falling back to user/<uid>) three
 times: its program exits 0; exits 1 on its first two starts; or waits and is killed with SIGKILL. For each, when it
 was started again (seconds after the first start, as this probe saw its log grow) and what `launchctl print` says
-(runs, last exit code). The agent is booted out at the end of each case, always. Worst case 225 s: per case two
-bootstraps, a print and a bootout of at most 10 s each, plus the watch (15, 40, 45)."""
+(runs, last exit code). The agent is booted out at the end of each case, always. Each agent's plist is the one
+NeuroSciFi's launchd adapter renders (neuroscifi.machine.darwin.launchd, MS-17), and the three are checked by
+`plutil -lint` first. Worst case 235 s: the lint 10, then per case two bootstraps, a print and a bootout of at most
+10 s each, plus the watch (15, 40, 45)."""
 from _common import emit, require_hosted_runner, run, tail
 
 NAME = "launchd"
@@ -24,14 +26,15 @@ WATCH_SECONDS = {"exit0": 15, "exit1": 40, "sigkill": 30}
 def main():
     require_hosted_runner(NAME)
     import os
-    import plistlib
     import re
     import shutil
     import signal
     import tempfile
     import time
+    from neuroscifi.machine.darwin.launchd import Launchd
 
     uid = os.getuid()
+    adapter = Launchd(uid=uid)
     folder = tempfile.mkdtemp(prefix="nsf-launchd-")
     agent = os.path.join(folder, "agent.sh")
     with open(agent, "w") as handle:
@@ -45,12 +48,7 @@ def main():
     def one_case(case):
         label = f"{LABEL}.{case}"               # one label per case: a bootout and a new bootstrap never collide
         log = os.path.join(folder, f"{case}.log")
-        open(log, "w").close()
         plist = os.path.join(folder, f"{case}.plist")
-        with open(plist, "wb") as handle:
-            plistlib.dump({"Label": label, "ProgramArguments": ["/bin/sh", agent, log, case], "RunAtLoad": True,
-                           "KeepAlive": {"SuccessfulExit": False}, "StandardOutPath": "/dev/null",
-                           "StandardErrorPath": "/dev/null"}, handle)
         out, domain = {}, None
         for candidate in (f"gui/{uid}", f"user/{uid}"):
             done = run(["launchctl", "bootstrap", candidate, plist], timeout=10)
@@ -87,8 +85,23 @@ def main():
             run(["launchctl", "bootout", f"{domain}/{label}"], timeout=10)
         return out
 
+    def render(case):
+        """The adapter's agent for this case (its own label; output to /dev/null, not the person's log folder)."""
+        log = os.path.join(folder, f"{case}.log")
+        open(log, "w").close()
+        rendered = adapter.plist(f"probe.launchd.{case}", ["/bin/sh", agent, log, case])
+        rendered.update(Label=f"{LABEL}.{case}", StandardOutPath="/dev/null", StandardErrorPath="/dev/null")
+        with open(os.path.join(folder, f"{case}.plist"), "wb") as handle:
+            handle.write(adapter.render(rendered))
+        return rendered
+
     try:
-        facts = {"KeepAlive": {"SuccessfulExit": False}, "cases": {case: one_case(case) for case in WATCH_SECONDS}}
+        agents = {case: render(case) for case in WATCH_SECONDS}
+        lint = run(["plutil", "-lint", *(os.path.join(folder, f"{case}.plist") for case in WATCH_SECONDS)],
+                   timeout=10)
+        facts = {"KeepAlive": agents["exit0"]["KeepAlive"], "ThrottleInterval": agents["exit0"]["ThrottleInterval"],
+                 "rendered_by": "neuroscifi.machine.darwin.launchd", "plutil_lint_ok": lint["returncode"] == 0,
+                 "cases": {case: one_case(case) for case in WATCH_SECONDS}}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     emit(NAME, "ok", facts)

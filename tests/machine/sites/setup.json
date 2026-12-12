@@ -1,0 +1,13 @@
+{
+ "class": "pending",
+ "package": "MS-28",
+ "about": "setup and check on a Mac: their darwin branches",
+ "sites": {
+  "neuroscifi.check_cli:_services": {
+   "read:sys.platform": 1
+  },
+  "neuroscifi.setup_cli:_model": {
+   "read:sys.platform": 1
+  }
+ }
+}

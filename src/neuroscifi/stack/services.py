@@ -36,6 +36,7 @@ import subprocess
 import sys
 import time
 
+from .. import machine
 from ..agent_words import words
 from ..resources import idle, monitor
 from . import weights
@@ -206,35 +207,8 @@ class Host:
 
     def gpu(self) -> dict:
         """{"ok", "detail", "how"}: whether Docker can give a container the NVIDIA GPU as the deploy scripts ask for
-        it (CDI: --device nvidia.com/gpu=all). Docker 28.2 and later list the CDI devices it knows
-        (`docker info` DiscoveredDevices); an older one is asked through its CDI spec folders."""
-        info = self.docker()["info"]
-        devices = info.get("DiscoveredDevices")
-        if isinstance(devices, list):
-            ids = {str(d.get("ID")) for d in devices if isinstance(d, dict) and d.get("Source") == "cdi"}
-            ok = "nvidia.com/gpu=all" in ids
-            return {"ok": ok, "how": "docker info: DiscoveredDevices",
-                    "detail": "Docker can give the NVIDIA GPU to a container" if ok else
-                    "Docker has no NVIDIA GPU device to give a container (CDI nvidia.com/gpu=all)"}
-        folders = info.get("CDISpecDirs") or ["/etc/cdi", "/var/run/cdi"]
-        for folder in folders:
-            try:
-                names = sorted(os.listdir(folder))
-            except OSError:
-                continue
-            for name in names:
-                if not name.endswith((".yaml", ".yml", ".json")):
-                    continue
-                try:
-                    text = (Path(folder) / name).read_text(encoding="utf-8", errors="replace")[:4 << 20]
-                except OSError:
-                    continue
-                if re.search(r'"?kind"?\s*:\s*"?nvidia\.com/gpu"?', text) and \
-                        re.search(r'"?name"?\s*:\s*"?all"?\s*[,\n}]', text):
-                    return {"ok": True, "how": f"CDI spec {Path(folder) / name}",
-                            "detail": "Docker can give the NVIDIA GPU to a container"}
-        return {"ok": False, "how": "CDI spec folders " + ", ".join(map(str, folders)),
-                "detail": "Docker has no NVIDIA GPU device to give a container (CDI nvidia.com/gpu=all)"}
+        it (CDI: --device nvidia.com/gpu=all); asked of the machine's providers (machine/, MS-18a)."""
+        return machine.current().providers.gpu(self.docker()["info"])
 
     def containers(self, names) -> dict:
         """{name: {"status", "health", "restarts", "published": ["host:port", ...]}} for the containers that exist
@@ -518,13 +492,30 @@ def _existing(path) -> Path:
     return path
 
 
+def provider(name):
+    """Whether this computer has a provider for `name` (machine.providers.Availability; machine/, MS-18a), re-read at
+    every call: on Linux, today's containers, always; on a Mac, deploy/macos/providers.json's first candidate (a Metal
+    one says "not built yet"; a memory minimum is weighed against the Mac's own memory). The one rule setup and
+    `nsf services` use for whether a provider serves here."""
+    from ..machine import providers
+    try:
+        return machine.current().providers.availability(name, label=STACK[name].label)
+    except machine.NotOnThisMachine as refused:
+        return providers.Availability(providers.NONE, str(refused))
+
+
 def preflight(name, host=None, *, db=None, running=None, reserved=0, run=None) -> dict:
     """Can `name` run here? {"ok", "code", "detail", "fix", "checks": [{"check", "ok", "detail"}]}.
-    code: ok | no_docker | docker_denied | docker_down | no_gpu | low_memory | low_disk.
+    code: ok | not_built | off | blocked | no_provider | no_docker | docker_denied | docker_down | no_gpu |
+    low_memory | low_disk (the first four: this computer has no provider for it yet, machine/ MS-18a; never on Linux).
     `reserved`: memory the services started just before (still loading, so not yet missing from the free memory)
     will take. `run`: a dict shared by the looks of one run ({} to begin): the disk and the images earlier services
     of the run would take are counted once, with this one's added when it fits."""
     host = host or Host()
+    found = provider(name)
+    if not found.ok:
+        return _verdict(name, host, found.code, found.detail, [{"check": "provider", "ok": False,
+                                                                "detail": found.detail}])
     checks = []
     docker = host.docker()
     checks.append({"check": "docker", "ok": docker["code"] == "ok", "detail": docker["detail"]})
@@ -581,9 +572,14 @@ def on_demand_preflight(name, host=None, *, db=None) -> dict:
     """Can the on-demand service `name` run on your machine at all, whenever a step asks for it? Nothing is started
     now, so the memory it takes while it runs is weighed against the machine's whole memory (what is free when it
     starts is resources.idle's check then, which refuses with the reason). {"ok", "code", "detail", "fix", "checks"};
-    code: ok | no_docker | docker_denied | docker_down | no_gpu | low_memory."""
+    code: ok | not_built | off | blocked | no_provider | no_docker | docker_denied | docker_down | no_gpu |
+    low_memory."""
     host = host or Host()
     label = STACK[name].label
+    found = provider(name)
+    if not found.ok:
+        return _verdict(name, host, found.code, found.detail, [{"check": "provider", "ok": False,
+                                                                "detail": found.detail}])
     checks = []
     docker = host.docker()
     checks.append({"check": "docker", "ok": docker["code"] == "ok", "detail": docker["detail"]})
@@ -612,15 +608,14 @@ def on_demand_preflight(name, host=None, *, db=None) -> dict:
 
 
 def _verdict(name, host, code, detail, checks) -> dict:
-    if code == "docker_denied":
-        fix = "sudo usermod -aG docker $USER   (then log out and in again)"
-    elif code == "docker_down":
-        fix = "sudo systemctl start docker"
-    elif code == "no_gpu" and host.which("nvidia-ctk"):
-        fix = "sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml"
-    else:
-        fix = f"nsf setup --without {name}"
-    return {"ok": False, "code": code, "detail": detail, "fix": fix, "checks": checks}
+    """The fix of a code: the machine's own (its providers' container runtime: on Linux `sudo systemctl start
+    docker` and the like; machine/, MS-18a), else leaving the service out."""
+    try:
+        fix = machine.current().providers.fix(code, which=host.which)
+    except machine.NotOnThisMachine:
+        fix = None
+    return {"ok": False, "code": code, "detail": detail, "fix": fix or f"nsf setup --without {name}",
+            "checks": checks}
 
 
 # ---- status ---------------------------------------------------------------------------------------------------------
@@ -638,11 +633,15 @@ def _part_state(box) -> str:
 def status(name, host=None, *, db=None) -> dict:
     """What `name` is now, read only: {"service", "state", "plain", "label", "gives", "detail", "fix",
     "containers", "missing"?, "reason"?}. state: ready | starting | stopped | unloaded | failing | not_installed |
-    cannot_run."""
+    cannot_run (reason: a preflight code, such as not_built on a Mac)."""
     host = host or Host()
     stack = STACK[name]
     out = {"service": name, "label": stack.label, "gives": stack.gives, "containers": {},
            "memory_bytes": _need_memory(name, host, db, set())}
+    found = provider(name)
+    if not found.ok:
+        verdict = _verdict(name, host, found.code, found.detail, [])
+        return _with_state(out, "cannot_run", found.detail, verdict["fix"], reason=found.code)
     docker = host.docker()
     if docker["code"] != "ok":
         verdict = _verdict(name, host, docker["code"], docker["detail"], [])
@@ -747,12 +746,23 @@ def _argv(argv, db, host) -> list[str]:
     return [str(a).format(repo=host.repo, db=db, py=sys.executable) for a in argv]
 
 
+def _supervision():
+    """The machine's supervisor of units (systemd on Linux, launchd on a Mac; machine/, MS-17)."""
+    return machine.current().supervision
+
+
 def _enabled(host, svc) -> bool:
-    return bool(svc.unit) and host.run(["systemctl", "is-enabled", "--quiet", svc.unit], 10).returncode == 0
+    try:
+        return _supervision().is_enabled(svc.unit, run=host.run, home=host._home())
+    except machine.NotOnThisMachine:       # no supervisor on this computer: no unit, as without systemctl
+        return False
 
 
 def _active(host, svc) -> bool:
-    return bool(svc.unit) and host.run(["systemctl", "is-active", "--quiet", svc.unit], 10).returncode == 0
+    try:
+        return _supervision().is_active(svc.unit, run=host.run, home=host._home())
+    except machine.NotOnThisMachine:
+        return False
 
 
 def _tail(done) -> str:
@@ -874,7 +884,7 @@ def _start_parts(name, host, db, progress) -> tuple[dict | None, bool]:
                     continue
                 argv = _argv(svc.start, db, host)
             elif _enabled(host, svc):
-                argv, by_unit = ["systemctl", "--no-ask-password", "start", svc.unit], True
+                argv, by_unit = _supervision().start_argv(svc.unit), True
             else:
                 argv = _argv(svc.start, db, host)
             _say(progress, name, "start", f"starting {svc.label}")
@@ -1121,7 +1131,7 @@ def stop(name, host=None, *, db=None) -> dict:
             continue
         stopped.add(svc.container)
         if _active(host, svc):
-            done = host.run(["systemctl", "--no-ask-password", "stop", svc.unit], COMMAND_TIMEOUT)
+            done = host.run(_supervision().stop_argv(svc.unit), COMMAND_TIMEOUT)
         elif name == "search" and not db:
             done = _stop_search(host)
         else:

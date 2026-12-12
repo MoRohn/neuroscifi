@@ -197,6 +197,14 @@ def test_the_probes_are_the_briefs_and_five_of_them_change_the_machine():
     assert probe_text("bash32", "sh") and probe_text("bash32_guard", "sh")
 
 
+def test_the_launchd_probe_renders_its_agents_with_neuroscifis_adapter_and_lints_them():
+    """MS-17: the runner's restart facts are about the plists the launchd adapter writes
+    (neuroscifi.machine.darwin.launchd), each checked by plutil -lint."""
+    text = probe_text("launchd")
+    assert "from neuroscifi.machine.darwin.launchd import Launchd" in text and '"plutil", "-lint"' in text
+    assert "adapter.render(" in text and "plistlib.dump" not in text
+
+
 @pytest.mark.parametrize("name", common.DESTRUCTIVE)
 def test_run_probe_refuses_a_destructive_probe_with_a_path_that_finds_commands(name, tmp_path):
     for env in (probe_env(tmp_path),                                                   # the real PATH

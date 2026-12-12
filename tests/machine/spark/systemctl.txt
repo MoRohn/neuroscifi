@@ -1,0 +1,9 @@
+start: systemctl is-active --quiet neuroscifi-vllm.service
+start: systemctl is-enabled --quiet neuroscifi-vllm.service
+start: systemctl --no-ask-password start neuroscifi-vllm.service
+stop: systemctl is-active --quiet neuroscifi-vllm.service
+stop: systemctl --no-ask-password stop neuroscifi-vllm.service
+idle: systemctl is-active --quiet neuroscifi-vllm.service
+idle: systemctl --no-ask-password stop neuroscifi-vllm.service
+idle: systemctl is-active --quiet neuroscifi-vllm.service
+idle: systemctl --no-ask-password start neuroscifi-vllm.service

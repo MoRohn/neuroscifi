@@ -1,0 +1,30 @@
+{
+ "class": "identity",
+ "about": "socket.gethostname(): pending until MS-29b replaces it with the machine id",
+ "sites": {
+  "neuroscifi.acceptance.mcs.seal:_private": {
+   "identity": 1
+  },
+  "neuroscifi.pocket.server:public_host": {
+   "identity": 1
+  },
+  "neuroscifi.pocket.tls:default_names": {
+   "identity": 1
+  },
+  "neuroscifi.pocket.tls:init": {
+   "identity": 1
+  },
+  "neuroscifi.setup_cli:_names": {
+   "identity": 1
+  },
+  "neuroscifi.webcortex.bench:environment": {
+   "identity": 1
+  },
+  "neuroscifi.webcortex.orchestrator:executed_on": {
+   "identity": 1
+  },
+  "neuroscifi.webcortex.services:host_digest": {
+   "identity": 1
+  }
+ }
+}
