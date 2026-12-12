@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-12T16:23:00Z",
+  "exit": 0,
+  "format": "nsf-services-probe/1",
+  "limitations": [],
+  "neuroscifi": "0.7.0",
+  "offline": false,
+  "platform": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "required_not_passed": [],
+  "rows_version": 1,
+  "services": [
+    {
+      "endpoints": {
+        "embed": "127.0.0.1:18441",
+        "rerank": "127.0.0.1:18442"
+      },
+      "results": [
+        {
+          "detail": "",
+          "endpoint": "embed",
+          "ms": 0,
+          "required": true,
+          "row": "M4",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "embed",
+          "ms": 2,
+          "required": true,
+          "row": "M3",
+          "shape": {
+            "data": [
+              {
+                "id": "string",
+                "max_model_len": "integer",
+                "object": "string",
+                "owned_by": "string"
+              }
+            ],
+            "object": "string"
+          },
+          "status": "pass"
+        },
+        {
+          "detail": "1024 numbers a vector",
+          "endpoint": "embed",
+          "ms": 5278,
+          "required": true,
+          "row": "M1",
+          "shape": {
+            "data": [
+              {
+                "embedding": "array",
+                "index": "integer",
+                "object": "string"
+              }
+            ],
+            "model": "string",
+            "object": "string",
+            "usage": {
+              "prompt_tokens": "integer",
+              "total_tokens": "integer"
+            }
+          },
+          "status": "pass"
+        },
+        {
+          "detail": "1 listening sockets, all for this computer only",
+          "endpoint": "embed",
+          "ms": 41,
+          "required": true,
+          "row": "X1",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "embed",
+          "ms": 18,
+          "required": true,
+          "row": "X2",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "embed",
+          "ms": 3,
+          "required": false,
+          "row": "X4",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "embed",
+          "ms": 4,
+          "required": true,
+          "row": "X5",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 0,
+          "required": true,
+          "row": "M4",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 6,
+          "required": true,
+          "row": "M3",
+          "shape": {
+            "data": [
+              {
+                "id": "string",
+                "max_model_len": "integer",
+                "object": "string",
+                "owned_by": "string"
+              }
+            ],
+            "object": "string"
+          },
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 8740,
+          "required": true,
+          "row": "M2",
+          "shape": {
+            "model": "string",
+            "results": [
+              {
+                "index": "integer",
+                "relevance_score": "number"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": "integer",
+              "total_tokens": "integer"
+            }
+          },
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 2,
+          "required": false,
+          "row": "M5",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "1 listening sockets, all for this computer only",
+          "endpoint": "rerank",
+          "ms": 211,
+          "required": true,
+          "row": "X1",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 22,
+          "required": true,
+          "row": "X2",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 5,
+          "required": false,
+          "row": "X4",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "rerank",
+          "ms": 20,
+          "required": true,
+          "row": "X5",
+          "shape": {},
+          "status": "pass"
+        }
+      ],
+      "service": "memory",
+      "state": "running"
+    }
+  ],
+  "summary": {
+    "cannot_check": 0,
+    "fail": 0,
+    "not_applicable": 0,
+    "not_run": 0,
+    "pass": 15,
+    "skipped": 0
+  },
+  "tokenize": []
+}

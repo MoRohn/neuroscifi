@@ -1,0 +1,20 @@
+{
+  "action": "stop",
+  "db": null,
+  "record": null,
+  "results": [
+    {
+      "detail": "memory by meaning is stopped",
+      "fix": null,
+      "service": "memory",
+      "state": "stopped",
+      "status": "done"
+    }
+  ],
+  "stack": [
+    "search",
+    "model",
+    "memory",
+    "voice"
+  ]
+}

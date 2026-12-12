@@ -1,0 +1,56 @@
+2026-12-12T16:19:39 launch.py: server: starting (--device cpu), memory cap 10.0 GiB
+W1212 16:19:49.276000 2052 torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+2026-12-12T16:22:26 models loaded in 160.4s on cpu (float32)
+2026-12-12T16:22:26 listening: embeddings on /Users/runner/Library/Caches/neuroscifi/m/embed.sock, reranker on /Users/runner/Library/Caches/neuroscifi/m/rerank.sock
+2026-12-12T16:22:28 embed GET /health 200 items=0 3ms
+2026-12-12T16:22:28 rerank GET /health 200 items=0 0ms
+2026-12-12T16:22:28 embed GET /health 200 items=0 0ms
+2026-12-12T16:22:28 rerank GET /health 200 items=0 0ms
+2026-12-12T16:22:28 embed GET /health 200 items=0 0ms
+2026-12-12T16:22:28 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:28 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:32 embed POST /v1/embeddings 200 items=2 4006ms
+2026-12-12T16:22:32 embed GET /v1/models 401 items=0 1ms
+2026-12-12T16:22:32 embed GET /metrics 200 items=0 1ms
+2026-12-12T16:22:32 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:32 rerank GET /health 200 items=0 1ms
+2026-12-12T16:22:33 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:33 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:43 rerank POST /v1/rerank 200 items=2 10217ms
+2026-12-12T16:22:43 rerank GET /v1/models 401 items=0 1ms
+2026-12-12T16:22:43 rerank GET /metrics 200 items=0 0ms
+2026-12-12T16:22:43 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:46 embed GET /health 200 items=0 0ms
+2026-12-12T16:22:46 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:46 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:51 embed POST /v1/embeddings 200 items=2 5270ms
+2026-12-12T16:22:51 embed GET /v1/models 401 items=0 1ms
+2026-12-12T16:22:51 embed GET /metrics 200 items=0 0ms
+2026-12-12T16:22:51 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:51 rerank GET /health 200 items=0 0ms
+2026-12-12T16:22:51 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:22:51 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:00 rerank POST /v1/rerank 200 items=2 8725ms
+2026-12-12T16:23:00 rerank GET /v1/models 401 items=0 0ms
+2026-12-12T16:23:00 rerank GET /metrics 200 items=0 0ms
+2026-12-12T16:23:00 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:04 embed GET /health 200 items=0 1ms
+2026-12-12T16:23:04 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:04 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:09 embed POST /v1/embeddings 200 items=2 5310ms
+2026-12-12T16:23:09 embed GET /v1/models 401 items=0 0ms
+2026-12-12T16:23:09 embed GET /metrics 200 items=0 0ms
+2026-12-12T16:23:09 embed GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:09 rerank GET /health 200 items=0 0ms
+2026-12-12T16:23:09 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:09 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:19 rerank POST /v1/rerank 200 items=2 9849ms
+2026-12-12T16:23:19 rerank GET /v1/models 401 items=0 1ms
+2026-12-12T16:23:19 rerank GET /metrics 200 items=0 0ms
+2026-12-12T16:23:19 rerank GET /v1/models 200 items=0 0ms
+2026-12-12T16:23:35 embed GET /health 200 items=0 1ms
+2026-12-12T16:23:35 rerank GET /health 200 items=0 0ms
+2026-12-12T16:23:35 embed GET /health 200 items=0 0ms
+2026-12-12T16:23:35 rerank GET /health 200 items=0 0ms
+2026-12-12T16:23:35 launch.py: server: stopping (signal 15)
+2026-12-12T16:23:36 stopped

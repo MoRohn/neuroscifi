@@ -1,0 +1,15 @@
+      6 Sandbox: Python(N) deny(N) mach-lookup com.apple.lsd.modifydb
+      3 Sandbox: python3.12(N) deny(N) file-read-data /Users/runner/.CFUserTextEncoding
+      2 Sandbox: Python(N) deny(N) mach-lookup com.apple.lsd.mapdb
+      2 Sandbox: Python(N) deny(N) mach-lookup com.apple.DiskArbitration.diskarbitrationd
+      2 Sandbox: Python(N) deny(N) iokit-open-user-client AppleParavirtDeviceUserClient
+      2 Sandbox: Python(N) deny(N) file-read-metadata /Users/runner/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist
+      2 Sandbox: Python(N) deny(N) file-read-metadata /private/var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C
+      1 Sandbox: Python(N) deny(N) mach-lookup com.apple.CoreServices.coreservicesd
+      1 Sandbox: Python(N) deny(N) ipc-posix-sem-create /mp-u6h6_esq
+      1 Sandbox: Python(N) deny(N) file-read-metadata /Applications/Xcode.app
+      1 Sandbox: Python(N) deny(N) file-read-data /Users/runner/Library/Preferences/.GlobalPreferences.plist
+      1 Sandbox: Python(N) deny(N) file-read-data /Users/runner/Library/Preferences/.GlobalPreferences_m.plist
+      1 Sandbox: Python(N) deny(N) file-read-data /Users/runner/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist
+      1 Sandbox: Python(N) deny(N) file-read-data /Users/runner/Library/Preferences/ByHost/.GlobalPreferences.923FEE77-D7D8-52A1-9F23-B8FC299663FB.plist
+      1 Sandbox: Python(N) deny(N) file-read-data /Library/Preferences/.GlobalPreferences.plist
