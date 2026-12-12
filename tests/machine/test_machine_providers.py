@@ -15,7 +15,7 @@ from neuroscifi.machine.darwin.providers import FromData
 from neuroscifi.stack import cli as stack_cli
 from neuroscifi.stack import services
 from stack_fakes import FakeDocker
-from test_stack_services import GIB, make_host
+from test_stack_services import make_host
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "deploy" / "macos" / "providers.json"
