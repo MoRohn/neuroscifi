@@ -156,6 +156,8 @@ class Where:
     uv_ours: bool              # the installer's record says the installer put uv here
     link_ours: bool            # ~/.local/bin/nsf is a link to this app's nsf
     db: Path | None            # the individual the setup record names
+    record_unread: Path | None = None    # a setup record that is there but cannot be read: where the individual is
+                                         # is not known, so the app folder is never removed whole
 
     def roots(self) -> dict:
         return {"home": self.home, "data": self.data, "config": self.config, "state": self.state,
@@ -167,9 +169,15 @@ class Where:
         return self.state / "neuroscifi" / "uninstall.log"
 
 
+def _real(path) -> Path:
+    """`path` as the file system has it: links followed, // /. and .. resolved, no trailing / (the paths compared to
+    decide what is kept, so that no spelling of a folder passes for another)."""
+    return Path(os.path.realpath(path))
+
+
 def _xdg(name, default) -> Path:
     value = os.environ.get(name)
-    return Path(value) if value and value.startswith("/") else default
+    return _real(value if value and value.startswith("/") and "\n" not in value else default)
 
 
 def is_app(path) -> bool:
@@ -208,7 +216,7 @@ class Refused(Exception):
 
 
 def where(dir_arg=None) -> Where:
-    home = account_home()
+    home = _real(account_home())
     data = _xdg("XDG_DATA_HOME", home / ".local" / "share")
     config = _xdg("XDG_CONFIG_HOME", home / ".config")
     state = _xdg("XDG_STATE_HOME", home / ".local" / "state")
@@ -220,28 +228,33 @@ def where(dir_arg=None) -> Where:
     if recorded and not dir_arg and (not recorded.startswith("/") or "\n" in recorded):
         raise Refused(f"the installer's record names the app folder as {recorded!r}, not a plain absolute path; "
                       "name the folder with --dir")
-    app = Path(os.path.abspath(os.path.expanduser(str(dir_arg or recorded or data / "neuroscifi" / "app"))))
+    app = _real(os.path.expanduser(str(dir_arg or recorded or data / "neuroscifi" / "app")))
     done = record.get("done") if isinstance(record.get("done"), list) else []
     uv_ours = record.get("uv_by_installer") is True or "uv" in done
     link = bin_dir / "nsf"
     try:
-        link_ours = link.is_symlink() and os.readlink(link) == str(app / ".venv" / "bin" / "nsf")
+        link_ours = link.is_symlink() and _real(link) == _real(app / ".venv" / "bin" / "nsf")
     except OSError:
         link_ours = False
-    db = None
-    try:
-        from .setup_record import read_setup_record, setup_record_path
-        found = read_setup_record(setup_record_path())
-        if isinstance(found, dict) and isinstance(found.get("db"), str) and found["db"].startswith("/"):
-            db = Path(found["db"])
-    except Exception:          # no record, or one that is not used: the default place is looked at
-        db = None
+    db, unread = None, None
+    from .setup_record import read_setup_record, setup_record_path
+    record_path = setup_record_path()
+    if os.path.lexists(record_path):          # none: setup's default place, which is kept with the data folder
+        try:
+            found = read_setup_record(record_path)
+        except Exception:      # another account's, writable by others, not JSON: what it names is not known
+            found = None
+        value = found.get("db", "") if isinstance(found, dict) else None
+        if isinstance(value, str) and value.startswith("/") and "\n" not in value:
+            db = _real(value)
+        elif value != "":
+            unread = record_path
     made = is_app(app)
     return Where(home=home, data=data, config=config, state=state, cache=cache, bin=bin_dir, app=app, is_app=made,
                  app_made=made and ((app / ".git" / "neuroscifi-installed").is_file()
                                     or (app / ".neuroscifi-archive").is_file()),
                  venv_made=made and (app / ".venv" / ".neuroscifi-installer").is_file(),
-                 uv_ours=uv_ours, link_ours=link_ours, db=db)
+                 uv_ours=uv_ours, link_ours=link_ours, db=db, record_unread=unread)
 
 
 # ---- safety ----------------------------------------------------------------------------------------------------------
@@ -610,7 +623,10 @@ def _uv_python(w: Where) -> list[Path]:
                  if line.split("=", 1)[0].strip() == "home" and "=" in line), "")
     if not home.startswith(str(root) + "/") or ".." in Path(home).parts:
         return []
-    first = root / Path(home).relative_to(root).parts[0]
+    parts = Path(home).relative_to(root).parts
+    if not parts:
+        return []
+    first = root / parts[0]
     out = [first] if os.path.lexists(first) else []
     if os.path.islink(first):
         target = Path(os.path.normpath(root / os.readlink(first)))
@@ -683,7 +699,8 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
     # something kept (the individual, the settings or the state folder: --dir ~/.local/share/neuroscifi, or a db
     # typed inside it) is never removed whole: only the environment the installer made goes.
     going = [w.data / "neuroscifi", w.config / "neuroscifi", w.state / "neuroscifi"] if level == EVERYTHING else []
-    holds = ([p for p in protected if _inside(p, w.app)] or _databases(w.app, going)) if w.is_app else []
+    holds = ([p for p in protected if _inside(p, w.app)] or _databases(w.app, going)
+             or ([w.record_unread] if w.record_unread else [])) if w.is_app else []
     shown = [p for p in holds if not (w.db and p != w.db and p.parent == w.db.parent and p.name.startswith(w.db.stem))]
     venv = w.app / ".venv"
     if w.is_app and w.app_made and not holds:
@@ -693,6 +710,9 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
         if (w.venv_made or w.app_made) and not any(_inside(p, venv) for p in holds):
             items.append(Item("venv", "final", "the app's Python environment", str(venv), APP, size_of(venv)))
         why = "kept: the installer did not make it" if not w.app_made else \
+            (f"kept: the setup record {_short(w.record_unread)} cannot be read (it must be yours, readable JSON, "
+             "writable by you alone: chmod 600), so where the individual is is not known; only its Python "
+             "environment is removed") if holds == [w.record_unread] else \
             "kept: it holds what stays (" + ", ".join(_short(p) for p in shown[:3]) + \
             (", …" if len(shown) > 3 else "") + "); only its Python environment is removed"
         items.append(Item("app", "path", "the app folder" if w.app_made else "your own NeuroSciFi folder",
@@ -702,7 +722,8 @@ def plan(w: Where, level, host=None, notes=None) -> list[Item]:
         for path in pythons:
             if not any(_inside(p, path) for p in protected):
                 items.append(Item("uv-python", "final", "the Python 3.12 uv downloaded for NeuroSciFi", str(path),
-                                  APP, size_of(path)))
+                                  APP, size_of(path), note="other uv environments of yours made with Python 3.12 "
+                                  "may use it too: they would need `uv python install 3.12` again"))
         for template, what, note in UV_KEPT:
             path = Path(template.format(**roots))
             if os.path.lexists(path):
@@ -843,7 +864,7 @@ def _act(item, host, w, stopped, services) -> str | None:
 
 
 def _short(path) -> str:
-    text, home = str(path), str(account_home())
+    text, home = str(path), str(_real(account_home()))
     return "~" + text[len(home):] if home not in ("", "/") and (text == home or text.startswith(home + "/")) else text
 
 

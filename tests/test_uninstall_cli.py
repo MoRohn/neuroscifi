@@ -696,6 +696,70 @@ def test_settings_or_state_inside_the_app_folder_keep_the_folder(box, monkeypatc
     assert "kept: it holds what stays" in text
 
 
+# ---- the re-review of 8370d221 ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("level", [(), ("--everything",)])
+@pytest.mark.parametrize("record", ["writable by others", "db not a path", "not JSON"])
+def test_a_setup_record_that_cannot_be_read_keeps_the_app_folder_whole(box, record, level):
+    """An individual inside the app folder with no database name (~/apps/nsf/memory), named by a record that is not
+    used: where the individual is is not known, so only the environment goes."""
+    app = box.home / "apps" / "nsf"
+    box.install(app)
+    (app / "memory").write_text("an individual")
+    path = box.config / "neuroscifi" / "setup.json"
+    if record == "writable by others":
+        path.write_text(json.dumps({"version": 2, "db": str(app / "memory")}))
+        path.chmod(0o666)
+    elif record == "db not a path":
+        path.write_text(json.dumps({"version": 2, "db": 5}))
+    else:
+        path.write_text("{not json")
+    code, text = box.run("--yes", *level)
+    assert code == 0, text
+    assert (app / "memory").read_text() == "an individual" and not (app / ".venv").exists()
+    assert "kept: the setup record ~/.config/neuroscifi/setup.json cannot be read" in text
+
+
+@pytest.mark.parametrize("spelling", ["{config}//neuroscifi", "{config}/neuroscifi/.", "{config}/x/../neuroscifi",
+                                      "{config}/neuroscifi/", "LINK"])
+def test_an_app_recorded_with_another_spelling_of_the_settings_folder_keeps_the_keys(box, spelling):
+    """The reviewer's case: an app recorded as ~/.config//neuroscifi took the keys at the default level."""
+    box.install()
+    config = box.config / "neuroscifi"
+    (config / "src" / "neuroscifi").mkdir(parents=True)        # the app's pieces, in the settings folder
+    (config / "src" / "neuroscifi" / "cli.py").write_text("")
+    (config / "pyproject.toml").write_text('[project]\nname = "neuroscifi"\n')
+    (config / ".git").mkdir()
+    (config / ".git" / "neuroscifi-installed").write_text("abc\n")
+    (config / ".venv").mkdir()
+    (config / ".venv" / ".neuroscifi-installer").write_text("")
+    (box.config / "x").mkdir()
+    link = box.home / "link"
+    link.symlink_to(config)
+    dir_ = str(link) if spelling == "LINK" else spelling.format(config=box.config)
+    record = box.state / "neuroscifi" / "install.json"
+    data = json.loads(record.read_text())
+    data["choices"]["dir"] = dir_
+    record.write_text(json.dumps(data))
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert (config / "pocket" / "server.key").read_text() == "key" and (config / "setup.json").exists()
+    assert "kept: it holds what stays" in text
+
+
+def test_a_pyvenv_cfg_naming_uvs_folder_itself_removes_nothing_and_does_not_fail(box):
+    app = box.install()
+    (app / ".venv" / "pyvenv.cfg").write_text(f"home = {box.data / 'uv' / 'python'}/\n")
+    assert box.run("--yes")[0] == 0
+    assert (box.data / "uv" / "python" / "cpython-3.12.11-linux-x").is_dir()
+
+
+def test_the_plan_says_uvs_python_may_be_used_by_other_environments(box):
+    box.install()
+    code, text = box.run("--dry-run")
+    assert "other uv environments of yours made with Python 3.12 may use it too" in text
+
+
 # ---- uv's folders (review of 9741ca7d: MEDIUM) -------------------------------------------------------------------------
 
 def test_only_the_python_the_app_runs_goes_and_the_rest_of_uvs_folders_stay(box):
