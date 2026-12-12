@@ -1669,12 +1669,14 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
         looks.append(look)
         lines += [f"  {_cap_first(stack.STACK[name].label)}: {stack.STACK[name].gives}.",
                   f"      Now: {look['now']}. Setup: {look['todo']}."]
+        if look["status"] != "skipped":
+            lines += _provider_lines(name)
     vision = {"download": 0, "check": 0}
     if ctx["vision"] == "full":                  # set up, never started (_vision)
         vision = _read_only(ctx["db_path"], lambda conn: _vision_look(a, ctx, conn, first=True), None) or \
             _vision_look(a, ctx, None, first=True)
         lines += [f"  {_cap_first(stack.STACK[VISION].label)}: {stack.STACK[VISION].gives}.",
-                  f"      Now: {vision['now']}. Setup: {vision['todo']}."]
+                  f"      Now: {vision['now']}. Setup: {vision['todo']}.", *_provider_lines(VISION)]
     left = [stack.STACK[name].label for name in (*stack.NAMES, VISION)
             if name not in ctx["included"] and not (name == VISION and ctx["vision"] == "full")]
     if left:
@@ -1733,6 +1735,32 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     else:
         lines.append(f"  Time: {'a few minutes' if starts else 'about a minute'}{also}.")
     return lines, looks
+
+
+def _provider_lines(name) -> list[str]:
+    """The plan screen's lines of the provider that would serve `name` (machine/, MS-18b): what runs and its
+    licence, what it needs first, what it cannot promise, and that setup does not move to another runtime on its own
+    (owner decision D23). None for today's containers without such data (Linux), nor for a provider not built (the
+    service's own line already says so)."""
+    from . import machine
+    try:
+        found = machine.current().providers.for_service(name)
+    except (machine.NotOnThisMachine, OSError, ValueError):
+        return []
+    if not found or not found[0].built:
+        return []
+    first, lines = found[0], []
+    if not first.containers:
+        lines.append(f"      Runs on: {first.runtime} (licence: {first.licence}).")
+    for need in first.prerequisites:
+        lines.append(f"      Needs first: {need.what}" + ("" if need.pinned else ", its current version (not pinned)")
+                     + (", which asks for an administrator's password" if need.admin else "")
+                     + f". Licence: {need.licence}.")
+    lines += [f"      Limitation: {text}." for text in first.limitations]
+    if len(found) > 1 and lines:
+        lines.append("      If it does not work here, setup says why and leaves it out; it never moves to another "
+                     "way of running it on its own.")
+    return lines
 
 
 def _ask_plan(a, ctx) -> bool:
