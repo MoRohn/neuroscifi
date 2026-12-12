@@ -79,7 +79,7 @@ def metal_block(name):
     blocks = [form for form in forms(name) if form[0] == "if"]
     if not blocks:
         return []
-    assert name == "memory.sb" and len(blocks) == 1
+    assert name in ("memory.sb", "tts.sb") and len(blocks) == 1
     test, then = blocks[0][1], blocks[0][2:]
     assert test == ["string=?", ["param", ("str", "METAL")], ("str", "1")] and len(then) == 1 and then[0][0] == "begin"
     out = []
@@ -126,8 +126,9 @@ FILES = sorted(p.name for p in SANDBOX.glob("*.sb"))
 
 
 def test_the_profiles_are_the_five_of_the_design_and_every_contained_process_has_one():
-    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "runtime.sb", "service.sb"]
-    assert set(contain.PROFILES) == {"decode", "front", "model", "asr", "tts", "service-tcp", "memory", "forward"}
+    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "runtime.sb", "service.sb", "tts.sb"]
+    assert set(contain.PROFILES) == {"decode", "front", "model", "asr", "tts", "service-tcp", "memory", "forward",
+                                    "voice-tts"}
     assert {contain.PROFILES[n] for n in ("model", "asr", "tts")} == {"runtime.sb"}       # behind the front (N1)
     assert contain.PROFILES["service-tcp"] == "service.sb"
     assert sorted(set(contain.PROFILES.values())) == FILES
@@ -180,7 +181,7 @@ def test_a_profile_denies_by_default_and_then_only_allows(name):
     assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
     kinds = [form[0] for form in top[3:-4]]
     assert set(kinds) - {"if"} == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
-    assert kinds.count("if") == (1 if name == "memory.sb" else 0) and all(r[0] == "allow" for r in metal_block(name))
+    assert kinds.count("if") == (1 if name in ("memory.sb", "tts.sb") else 0) and all(r[0] == "allow" for r in metal_block(name))
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
     metadata_paths(name)
     assert not [r for r in rules(name) if "default" in r[1] and r[0] == "allow"]
@@ -192,7 +193,7 @@ def test_the_ancestors_helper_gives_root_and_every_folder_above_a_path():
 
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
-    owner = {"service.sb": "service-tcp", "runtime.sb": "model"}.get(name, name.removesuffix(".sb"))
+    owner = {"service.sb": "service-tcp", "runtime.sb": "model", "tts.sb": "voice-tts"}.get(name, name.removesuffix(".sb"))
     declared = contain.declared(owner)
     assert len(declared) == len(set(declared))
     assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
@@ -272,7 +273,7 @@ def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
     writes = {f[1][1][1] for _, ops, fs in rules(name) if "file-write*" in ops for f in fs if f[1][0] == "param"}
     assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
                       "service.sb": {"CACHE", "LOGS", "SOCKET"}, "runtime.sb": {"CACHE", "LOGS", "SOCKET"},
-                      "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}}[name]
+                      "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}, "tts.sb": {"CACHE"}}[name]
 
 
 SYSTEM_READS = [["subpath", ("str", p)] for p in ("/System", "/usr/lib", "/usr/share", "/Library/Apple",
@@ -285,7 +286,8 @@ READS = {"decode.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "INPUT", "WORK"},
          "runtime.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
          "memory.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE",
                        "CACHE", "EMBED_SOCKET", "RERANK_SOCKET"},
-         "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"}}
+         "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"},
+         "tts.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "NATIVE", "MODELS", "KEY_FILE", "CACHE"}}
 
 
 @pytest.mark.parametrize("name", FILES)
@@ -323,7 +325,8 @@ def test_apples_gpu_is_opened_only_with_metal_on_and_only_its_drivers_clients_an
                                         "IOSurfaceSendRight"}
     assert [f for f in block if f[1] == "mach-lookup"][0][2:] == [["global-name", ("str", "com.apple.MTLCompilerService")]]
     assert [f for f in block if f[1] == "iokit-get-properties"] == [["allow", "iokit-get-properties"]]
-    assert all(metal_block(name) == [] for name in FILES if name != "memory.sb")
+    assert all(metal_block(name) == [] for name in FILES if name not in ("memory.sb", "tts.sb"))
+    assert metal_block("tts.sb") == metal_block("memory.sb")          # MS-22: the same candidate rules, not more
 
 
 @pytest.mark.parametrize("value", ["0", "1"])
@@ -536,7 +539,7 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
     assert done.returncode == 1, done.stderr
     record = json.loads(done.stdout)
     assert record["format"] == "nsf-sandbox-controls/1" and record["sandboxed"] is False
-    assert list(record["profiles"]) == ["decode", "front", "model", "service-tcp", "memory", "forward"]
+    assert list(record["profiles"]) == ["decode", "front", "model", "service-tcp", "memory", "forward", "voice-tts"]
     negatives, mach = 0, sum(1 for found in record["mach_services"].values() if found)
     execv = int(any(c["id"] == "execv-runtime" for c in record["profiles"]["decode"]["controls"]))
     assert execv or sys.platform == "darwin"                 # /usr/bin/true is under this runtime here
@@ -554,8 +557,8 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
     data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
     assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
-    assert negatives == 6 * (10 + data + mach + execv) + 5   # 10 common to every profile, 5 of single profiles
-    assert record["passed"] is False and record["summary"]["controls"] == negatives + 30
+    assert negatives == 7 * (10 + data + mach + execv) + 8   # 10 common to every profile, 8 of single profiles
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 36
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 
@@ -572,7 +575,7 @@ def test_the_design_controls_are_all_there(tmp_path):
         run.close()
     ids = {name: [a["id"] for a in found] for name, found in actions.items()}
     wildcard = [a for found in actions.values() for a in found if a["id"] == "bind-wildcard"]
-    assert len(wildcard) == 3                    # front, service-tcp, forward: each listens on a port of its own
+    assert len(wildcard) == 4                    # front, service-tcp, forward, voice-tts: each a port of its own
     common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home"] + \
         (["read-home-data"] if run.data_fixture else []) + ["read-other-key", "procargs", "fork", "exec-sh"]
     mach = [f"mach-{label}" for label, name in run.mach.items() if name]        # macOS only: the services it has
@@ -587,6 +590,8 @@ def test_the_design_controls_are_all_there(tmp_path):
     assert tcp["expect"] == "blocked" and tcp["hosts"] == ["127.0.0.1", "0.0.0.0", "::"]
     assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
     assert {"read-key", "to-server", "bind-wildcard"} <= set(ids["forward"])
+    assert {"serve", "lan", "read-model", "read-key", "write-cache", "write-model", "bind-other", "bind-socket",
+            "bind-wildcard"} <= set(ids["voice-tts"])
     assert all(a["expect"] == "allowed" and a["known_limit"] and a["hosts"] == ["0.0.0.0", "::"]
                for a in wildcard)
 

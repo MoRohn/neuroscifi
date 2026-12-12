@@ -1,0 +1,2 @@
+spacy-curated-transformers; sys_platform == 'never'
+docopt; sys_platform == 'never'

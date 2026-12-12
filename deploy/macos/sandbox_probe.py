@@ -61,7 +61,7 @@ MACH = {"trustd": "com.apple.trustd", "trustd-agent": "com.apple.trustd.agent",
 SYSTEM_SB = "/System/Library/Sandbox/Profiles/system.sb"
 EXECV_NAMES = ("true", "pydoc3", "2to3", "pip3")       # a harmless program under RUNTIME/bin for the execv control
 # "model" stands for runtime.sb (asr, tts too: the runtimes behind the front); "service-tcp" for service.sb
-ORDER = ("decode", "front", "model", "service-tcp", "memory", "forward")
+ORDER = ("decode", "front", "model", "service-tcp", "memory", "forward", "voice-tts")
 DATA_VOLUME = "/System/Volumes/Data"        # macOS: the Data volume (/Users, /private, ...) seen from /System
 
 
@@ -468,6 +468,29 @@ class Run:
         return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "MODEL_EMBED": folders["embed"],
                 "MODEL_RERANK": folders["rerank"], "KEY_FILE": key, "CACHE": folders["cache"],
                 "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank, "METAL": "1"}, actions
+
+    def voice_tts(self):
+        """tts.sb: the speech synthesis server (MS-22): one loopback port, its key, its Kokoro folder, its cache."""
+        folders = {k: self.folder("voice-tts", k) for k in ("venv", "native", "models", "cache")}
+        Path(folders["models"], "weights").write_bytes(b"w")
+        port, key = _free_port(), self.key("voice-tts")
+        actions = self.serving(port) + [
+            {"id": "read-model", "what": "read a file of the Kokoro folder", "expect": "allowed", "op": "read",
+             "path": os.path.join(folders["models"], "weights")},
+            {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
+            {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(folders["cache"], "c")},
+            {"id": "write-model", "what": "create a file in the Kokoro folder (read only)", "expect": "blocked",
+             "op": "write", "path": os.path.join(folders["models"], "w")},
+            {"id": "bind-other", "what": "listen on another loopback port", "expect": "blocked", "op": "bind",
+             "host": "127.0.0.1", "port": _free_port()},
+            {"id": "bind-socket", "what": "listen on a Unix socket (it has none)", "expect": "blocked",
+             "op": "serve_unix", "path": self.sock("voice-tts", "x.sock")},
+            self.wildcard(port),
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "NATIVE": folders["native"],
+                "MODELS": folders["models"], "KEY_FILE": key, "CACHE": folders["cache"], "PORT": port,
+                "METAL": "1"}, actions
 
     def forward(self):
         embed_port, rerank_port = _free_port(), _free_port()

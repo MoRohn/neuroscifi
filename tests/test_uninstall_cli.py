@@ -830,6 +830,12 @@ def mac_memory_install(box):
     (box.fakes / "launchctl").chmod(0o755)
 
 
+def agent_bootouts():
+    """What the removal asks launchd, once per agent of every provider (the labels are the plist names)."""
+    labels = sorted(Path(i["path"]).stem for i in mac_installs() if i["role"] == "agent")
+    return [f"launchctl bootout gui/{os.getuid()}/{label}" for label in labels]
+
+
 def bootouts(box):
     log = box.base / "docker.log.launchctl"
     return sorted(log.read_text().splitlines()) if log.exists() else []
@@ -861,15 +867,17 @@ def test_the_default_removes_the_memory_service_and_keeps_what_is_the_users(box)
     code, text = box.run("--yes")
     assert code == 0, text
     home = box.home
-    assert bootouts(box) == [f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory",
-                             f"launchctl bootout gui/{os.getuid()}/neuroscifi.memory-ports"]
+    assert bootouts(box) == agent_bootouts() and len(agent_bootouts()) >= 3     # memory, its forwarder, speech synthesis
     left = box.files()
     for gone in ("Library/LaunchAgents/neuroscifi.memory.plist", "Library/LaunchAgents/neuroscifi.memory-ports.plist",
                  "Library/Logs/neuroscifi", "Library/Caches/neuroscifi", ".local/share/neuroscifi/venvs/memory",
-                 ".local/state/neuroscifi/run/neuroscifi.memory.pid", ".local/share/neuroscifi/models"):
+                 ".local/state/neuroscifi/run/neuroscifi.memory.pid", ".local/share/neuroscifi/models",
+                 "Library/LaunchAgents/neuroscifi.tts.plist", "Library/Logs/neuroscifi", ".local/share/neuroscifi/venvs/tts",
+                 "Library/Caches/neuroscifi/tts", ".local/state/neuroscifi/run/neuroscifi.tts.pid"):
         assert gone not in left, gone
     # the settings, the key, the individual stay; so does what is not NeuroSciFi's (and the folders it sits in)
     for kept in (".config/neuroscifi/memory/mac.json", ".config/neuroscifi/memory/api_key",
+                 ".config/neuroscifi/voice/tts.mac.json", ".config/neuroscifi/voice/api_key",
                  ".local/share/neuroscifi/individual.sqlite", "Library/LaunchAgents/com.example.plist",
                  "Library/Logs/other.log", "Library/Caches/other/f", ".local/share/neuroscifi/venvs/mine/f",
                  ".local/state/neuroscifi/run/mine.pid"):
@@ -898,7 +906,7 @@ def test_everything_removes_the_memory_services_settings_and_key_too(box):
     left = box.files()
     assert not [f for f in left if f.startswith((".config/neuroscifi", ".local/share/neuroscifi"))]
     assert "Library/LaunchAgents/com.example.plist" in left and "Library/Caches/other/f" in left
-    assert len(bootouts(box)) == 2
+    assert bootouts(box) == agent_bootouts()
 
 
 def test_dry_run_lists_the_memory_service_and_changes_nothing(box):
@@ -908,9 +916,11 @@ def test_dry_run_lists_the_memory_service_and_changes_nothing(box):
     code, text = box.run("--dry-run")
     assert code == 0 and box.files() == before and bootouts(box) == []
     for line in ("neuroscifi.memory.plist", "neuroscifi.memory-ports.plist", "venvs/memory", "Library/Caches/neuroscifi/m",
-                 "memory.log", "neuroscifi.memory-ports.pid"):
+                 "memory.log", "neuroscifi.memory-ports.pid", "neuroscifi.tts.plist", "venvs/tts", "Library/Logs/neuroscifi/tts.log",
+                 "Library/Caches/neuroscifi/tts", "neuroscifi.tts.pid"):
         assert line in text, line
     assert "mac.json" not in text.split("kept unless")[0]          # the settings and key are the user's: not removed
+    assert "api_key" not in text.split("kept unless")[0]
 
 
 def test_nothing_outside_the_listed_paths_is_touched_and_a_second_run_is_idle(box):
@@ -929,7 +939,7 @@ def test_nothing_outside_the_listed_paths_is_touched_and_a_second_run_is_idle(bo
                  ".local/state/neuroscifi/weights", ".local/share/uv/python/cpython", ".config/uv")), path
     code, text = box.run("--yes")
     assert code == 0 and "nothing" in text.lower()
-    assert len(bootouts(box)) == 2
+    assert bootouts(box) == agent_bootouts()
 
 
 def test_without_launchctl_the_plists_are_still_removed(box):
@@ -947,6 +957,8 @@ def test_a_linux_machine_has_none_of_it_to_list(box):
 
 
 KEPT_FILE_LAYOUTS = [".local/share/neuroscifi/venvs/memory/mine.sqlite", "Library/Caches/neuroscifi/memory/mine.sqlite",
+                     ".local/share/neuroscifi/venvs/tts/mine.sqlite", "Library/Caches/neuroscifi/tts/mine.sqlite",
+                     "Library/Logs/neuroscifi/tts.log.sqlite",
                      "Library/Caches/neuroscifi/m/mine.sqlite", "Library/Logs/neuroscifi/memory.log.sqlite",
                      ".cache/neuroscifi/mine.sqlite"]
 
@@ -1053,3 +1065,49 @@ def test_a_linked_dot_local_with_the_usual_layout_removes_at_both_levels(box):
     assert not (box.base / "extlocal/share/neuroscifi/venvs/memory").exists()
     assert box.run("--everything", "--yes")[0] == 0
     assert not (box.base / "extlocal/share/neuroscifi").exists()
+
+
+# ---- what the Mac speech synthesis server installs (MS-22): both levels, nothing the user keeps is deleted ---------
+
+TTS_GONE = ("Library/LaunchAgents/neuroscifi.tts.plist", "Library/Logs/neuroscifi/tts.log",
+            "Library/Logs/neuroscifi/tts.log.1", "Library/Caches/neuroscifi/tts", ".local/share/neuroscifi/venvs/tts",
+            ".local/state/neuroscifi/run/neuroscifi.tts.pid")
+TTS_USERS = (".config/neuroscifi/voice/tts.mac.json", ".config/neuroscifi/voice/api_key")
+
+
+def test_speech_synthesis_default_level_removes_the_app_and_keeps_its_settings_and_key(box):
+    box.install()
+    mac_memory_install(box)
+    for other in ("Library/Caches/neuroscifi/tts-mine/f", ".local/share/neuroscifi/venvs/tts-mine/f"):
+        (box.home / other).parent.mkdir(parents=True, exist_ok=True)
+        (box.home / other).write_text("mine")
+    code, text = box.run("--yes")
+    assert code == 0, text
+    left = box.files()
+    for gone in TTS_GONE:
+        assert gone not in left and not any(f.startswith(gone + "/") for f in left), gone
+    for kept in TTS_USERS + ("Library/Caches/neuroscifi/tts-mine/f", ".local/share/neuroscifi/venvs/tts-mine/f"):
+        assert kept in left, kept
+    assert f"launchctl bootout gui/{os.getuid()}/neuroscifi.tts" in bootouts(box)
+    assert "the speech server's Python environment: ~/.local/share/neuroscifi/venvs/tts" in text
+
+
+def test_speech_synthesis_everything_level_removes_its_settings_and_the_shared_key_too(box):
+    box.install()
+    mac_memory_install(box)
+    code, text = box.run("--everything", "--yes")
+    assert code == 0, text
+    left = box.files()
+    for gone in TTS_GONE + TTS_USERS:
+        assert gone not in left, gone
+    assert "Library/LaunchAgents/com.example.plist" in left
+
+
+def test_speech_synthesis_install_paths_are_the_providers_and_only_those(box):
+    from neuroscifi.machine import providers
+    mine = [p for p in providers.read(PROVIDERS)["voice"] if p.id == "kokoro-tts-cpu-mps"]
+    assert len(mine) == 1
+    paths = {i["role"]: i["path"] for i in mine[0].installs}
+    assert paths["agent"] == "~/Library/LaunchAgents/neuroscifi.tts.plist"
+    assert paths["venv"].endswith("/venvs/tts") and paths["cache"].endswith("/neuroscifi/tts")
+    assert all(p.startswith("~/") and not any(c in p for c in "*?[]{}") for p in paths.values())

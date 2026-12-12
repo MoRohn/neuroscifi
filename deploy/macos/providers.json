@@ -208,6 +208,78 @@
     "optional_rows": [
      "X3"
     ]
+   },
+   {
+    "id": "kokoro-tts-cpu-mps",
+    "runtime": "NeuroSciFi's own speech synthesis server (deploy/voice/tts_server.py, Kokoro-82M, imported as it is) with PyTorch on Apple's GPU or on the processor, under its sandbox profile (no network but its one loopback port, 18432), with espeak-ng from its Python package (no Homebrew)",
+    "licence": "Apache-2.0 (Kokoro, misaki); AGPL-3.0-or-later (NeuroSciFi's server); BSD-3-Clause (PyTorch); GPL-3.0 (espeak-ng, loaded as a library)",
+    "built": true,
+    "package": "MS-22",
+    "accelerator": "metal",
+    "prerequisites": [
+     {
+      "what": "the speech server's Python packages and the Python they run on, about 240 MB to download and 1.3 GB on disk: PyTorch 2.15.0 (not the DGX Spark's version: it has 2.14.0+cu130, a CUDA build with no Mac wheel), and Kokoro 0.9.4, misaki 0.9.4, spaCy 3.8.7 with its English model, phonemizer-fork 3.3.2 and espeakng-loader 0.2.4 (the DGX Spark image's versions), each pinned by its sha256, in a Python environment of their own on CPython 3.12.16 (Apple's GPU needs macOS 15 or later)",
+      "licence": "BSD-3-Clause (PyTorch), Apache-2.0, MIT and GPL-3.0 (the others, espeak-ng among them)",
+      "pinned": true,
+      "admin": false
+     },
+     {
+      "what": "the Kokoro-82M voice model and its twelve voices, about 330 MB, each file checked against its sha256",
+      "licence": "Apache-2.0",
+      "pinned": true,
+      "admin": false
+     }
+    ],
+    "limitations": [
+     "where it runs on Apple's GPU, some of its steps run on the processor (Apple's GPU lacks them); its speed and its sound are not measured against the DGX Spark's",
+     "whether Apple's GPU works under the speech server's sandbox profile is checked at setup: where it does not, the server runs on the processor (slower), and says so",
+     "pronunciation of unusual words uses espeak-ng from its Python package, the same version as the DGX Spark's; whether macOS lets it load here is shown by the first start, and the server refuses to run without it (it would drop every unknown word)",
+     "its sandbox profile limits the port, not the address: the program itself listens on this Mac's loopback address only, and the contract's check X1 looks at it",
+     "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
+    ],
+    "optional_rows": [],
+    "installs": [
+     {
+      "role": "agent",
+      "what": "the speech server's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.tts.plist"
+     },
+     {
+      "role": "log",
+      "what": "the speech server's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/tts.log"
+     },
+     {
+      "role": "venv",
+      "what": "the speech server's Python environment",
+      "path": "~/.local/share/neuroscifi/venvs/tts"
+     },
+     {
+      "role": "cache",
+      "what": "the speech server's cache folder (the only folder it may write)",
+      "path": "~/Library/Caches/neuroscifi/tts"
+     },
+     {
+      "role": "config",
+      "what": "the launcher's settings",
+      "path": "~/.config/neuroscifi/voice/tts.mac.json"
+     },
+     {
+      "role": "pid",
+      "what": "the launcher's process number",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.tts.pid"
+     },
+     {
+      "role": "key",
+      "what": "the speech key (shared with speech recognition; read by the server only)",
+      "path": "~/.config/neuroscifi/voice/api_key"
+     },
+     {
+      "role": "weights",
+      "what": "the Kokoro-82M files (the catalog's)",
+      "path": "~/.local/share/neuroscifi/models/kokoro-82m"
+     }
+    ]
    }
   ],
   "search": [

@@ -1,0 +1,460 @@
+"""Speech synthesis on a Mac (package MS-22), on Linux with fakes: the Spark's tts_server.py classes served on
+loopback by deploy/macos/voice/tts_native.py, the launcher (deploy/macos/voice/tts_launch.py), the runner and its
+agent (machine/darwin/tts.py), the provider's data, the hashed lock, and the workflow.
+
+What only a Mac shows: sandbox-exec running these argv (the macos-tts workflow runs them on GitHub's runner), whether
+Apple's GPU works under tts.sb (that runner has none), whether macOS lets libespeak-ng load from the cache folder,
+launchctl loading the agent, and the sound and speed of the voices."""
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from neuroscifi.machine import providers as common
+from neuroscifi.machine.darwin import tts as mac
+from neuroscifi.stack import weights
+from neuroscifi.stack.contract import client
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "deploy" / "macos" / "providers.json"
+VOICE = ROOT / "deploy" / "macos" / "voice"
+GIB = 1 << 30
+
+
+def _module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+native = _module(VOICE / "tts_native.py", "nsf_tts_native")
+launch = _module(VOICE / "tts_launch.py", "nsf_tts_launch")
+
+
+def provider():
+    return next(p for p in common.read(DATA)["voice"] if p.id == "kokoro-tts-cpu-mps")
+
+
+# ---- the provider's data, and what it does not claim ----------------------------------------------------------------
+
+def test_the_provider_is_built_on_loopback_without_homebrew_and_claims_nothing_equal_to_the_spark():
+    p = provider()
+    assert p.built and p.package == "MS-22" and not p.containers and p.accelerator == "metal"
+    words = " ".join([*p.limitations, *(x.what for x in p.prerequisites)])        # nothing to install first
+    assert "Homebrew" not in words and "brew" not in words           # D2: nothing is installed with Homebrew
+    assert "no Homebrew" in p.runtime and "18432" in p.runtime
+    assert not [x for x in p.limitations + (p.runtime,) if " equal" in x or "same as the Spark" in x]
+    assert "its speed and its sound are not measured against the DGX Spark's" in " ".join(p.limitations)
+    assert all(x.pinned and not x.admin for x in p.prerequisites)
+    assert {i["role"] for i in p.installs} == {"agent", "log", "venv", "cache", "config", "pid", "key", "weights"}
+    assert all(i["path"].startswith("~/") and not any(c in i["path"] for c in "*?[]{}") for i in p.installs)
+    paths = {i["role"]: i["path"] for i in p.installs}
+    assert paths["agent"] == "~/Library/LaunchAgents/neuroscifi.tts.plist"
+    assert paths["key"] == "~/.config/neuroscifi/voice/api_key"                # the Spark layout's, shared with ASR
+    assert paths["weights"] == "~/.local/share/neuroscifi/models/kokoro-82m"   # the catalog's folder
+    for pin in ("torch==2.15.0", "kokoro==0.9.4", "misaki[en]==0.9.4", "espeakng-loader==0.2.4"):
+        assert pin in (VOICE / "tts" / "requirements.in").read_text()
+
+
+def test_its_own_entry_leaves_speech_recognitions_alone():
+    voice = common.read(DATA)["voice"]
+    assert [p.id for p in voice][:1] == ["whisper-cpp-kokoro-mps"] and not voice[0].built     # MS-21's: untouched
+    assert "kokoro-tts-cpu-mps" in [p.id for p in voice]
+
+
+def test_the_kokoro_files_are_the_catalogs_pinned_by_sha256():
+    entry = weights.catalog()["kokoro-82m"]
+    names = {f["path"] for f in entry["files"]}
+    assert {"config.json", "kokoro-v1_0.pth"} <= names and len(names) == 14
+    assert all(re.fullmatch(r"[0-9a-f]{64}", f["sha256"]) for f in entry["files"])
+    assert launch.MEMORY.catalog_digest(entry["files"]) == client.catalog_digest(entry)
+
+
+# ---- the hashed lock: the Spark's Kokoro stack, and espeak-ng without Homebrew --------------------------------------
+
+def lock_pins():
+    text = (VOICE / "tts" / "requirements.lock").read_text()
+    pins = {}
+    lines = text.splitlines()
+    for k, line in enumerate(lines):
+        if line and not line.startswith((" ", "#")) and "==" in line:
+            name, version = line.split(" ")[0].split("==")
+            assert lines[k + 1].strip().startswith("--hash=sha256:"), line     # every package carries its hashes
+            pins[name.lower().replace("_", "-")] = version
+    return pins, text
+
+
+def test_the_lock_holds_the_sparks_kokoro_stack_by_hash():
+    pins, text = lock_pins()
+    spark = {}
+    docker = (ROOT / "deploy" / "voice" / "Dockerfile.tts").read_text()
+    for name, version in re.findall(r'"([A-Za-z0-9_.\[\]-]+)==([0-9][^"\s]*)"', docker) + \
+            re.findall(r"^([A-Za-z0-9_.-]+)==(\S+)$", (ROOT / "deploy" / "voice" / "constraints.txt").read_text(), re.M):
+        spark[re.sub(r"\[.*\]", "", name).lower().replace("_", "-")] = version
+    assert {"kokoro", "misaki", "spacy", "phonemizer-fork", "espeakng-loader", "soundfile", "loguru", "addict",
+            "num2words", "regex", "numpy", "transformers", "huggingface-hub", "safetensors"} <= set(spark)
+    for name, version in spark.items():
+        assert pins.get(name) == version, (name, version, pins.get(name))     # the Spark's version, to the digit
+    assert pins["torch"] == "2.15.0"                                          # the one named difference
+    assert "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/" in text
+    assert "#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85" in text
+
+
+def test_espeak_ng_comes_from_the_wheel_for_macos_arm64_and_nothing_from_homebrew():
+    pins, text = lock_pins()
+    block = text.split("espeakng-loader==0.2.4", 1)[1].split("\n    # via", 1)[0]
+    # the wheel PyPI names espeakng_loader-0.2.4-py3-none-macosx_11_0_arm64.whl (9 892 565 bytes) carries the
+    # library: its sha256 is among the hashes the venv is checked against
+    assert "d27cdca31112" in block
+    assert "docopt" not in pins and "spacy-curated-transformers" not in pins        # left out as the Spark's image does
+    for name in ("tts_native.py", "tts_launch.py"):
+        assert not re.search(r"\bbrew\b|/opt/homebrew|homebrew", (VOICE / name).read_text(), re.I), name
+    assert "/opt/homebrew" not in (ROOT / "src" / "neuroscifi" / "machine" / "darwin" / "tts.py").read_text()
+
+
+def test_a_missing_espeak_fallback_keeps_the_server_from_serving_and_health_says_why():
+    """The Spark's own guard (tts_server.require_fallback) is the Mac's: with no fallback no unknown word is dropped
+    silently, the server refuses to say ready."""
+    tts = native.load_server(ROOT / "deploy" / "voice")
+    pipes = {"a": type("P", (), {"g2p": type("G", (), {"fallback": None})()})()}
+    with pytest.raises(RuntimeError, match="espeak-ng fallback unavailable"):
+        tts.require_fallback(pipes)
+
+
+# ---- tts_server.py's classes, bound by tts_native.py ------------------------------------------------------------------
+
+class FakeEngine:
+    device = "cpu"
+
+    def __init__(self, *_):
+        pass
+
+    def synthesize(self, text, voice, speed=1.0):
+        return [0.1] * int(24000 * (0.5 + len(text) / 100))
+
+
+def serve(tmp_path, monkeypatch, digest="d" * 64, key="nsfv-test-key"):
+    real = native.load_server
+
+    def load(code):
+        module = real(code)
+        module.Engine = FakeEngine
+        return module
+    monkeypatch.setattr(native, "load_server", load)
+    server, state = native.build(ROOT / "deploy" / "voice", model_dir=tmp_path, device="cpu", key=key, port=0,
+                                 digest=digest)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    state.load()
+    return server, state
+
+
+def call(server, path, body=None, key="nsfv-test-key"):
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    req = urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", headers=headers, method="POST" if body else "GET",
+                                 data=json.dumps(body).encode() if body else None)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as answer:
+            return answer.status, dict(answer.headers), answer.read()
+    except urllib.error.HTTPError as error:
+        return error.code, dict(error.headers), error.read()
+
+
+def test_the_server_is_the_sparks_on_loopback_and_reports_the_loaded_files_digest(tmp_path, monkeypatch):
+    server, state = serve(tmp_path, monkeypatch)
+    try:
+        assert server.server_address[0] == "127.0.0.1" and state.status == "ready"
+        code, headers, body = call(server, "/health", key=None)
+        assert code == 200 and json.loads(body)["status"] == "ready"
+        assert headers["X-NSF-Loaded-Sha256"] == "d" * 64                              # X5
+        assert call(server, "/v1/voices", key=None)[0] == 401                          # X2
+        assert call(server, "/v1/voices", key="wrong")[0] == 401
+        code, _, body = call(server, "/v1/voices")
+        voices = json.loads(body)["voices"]
+        tts = native.load_server(ROOT / "deploy" / "voice")
+        assert voices == list(tts.VOICES) and len(voices) == 12                         # V4
+        code, headers, wav = call(server, "/v1/audio/speech", {"input": "Hello there.", "voice": "af_heart"})
+        assert code == 200 and wav[:4] == b"RIFF" and float(headers["X-Audio-Seconds"]) > 0   # V3
+        assert "X-NSF-Loaded-Sha256" not in headers                                     # only /health says it
+        assert call(server, "/v1/audio/speech", {"input": "x", "voice": "../../etc/passwd"})[0] == 400
+    finally:
+        server.shutdown()
+
+
+def test_without_a_digest_health_carries_no_header(tmp_path, monkeypatch):
+    server, _ = serve(tmp_path, monkeypatch, digest=None)
+    try:
+        assert "X-NSF-Loaded-Sha256" not in call(server, "/health", key=None)[1]
+    finally:
+        server.shutdown()
+
+
+def test_only_a_loopback_address_is_bound(tmp_path):
+    for host in ("0.0.0.0", "::", "192.168.1.5", ""):
+        with pytest.raises(ValueError, match="loopback"):
+            native.build(ROOT / "deploy" / "voice", model_dir=tmp_path, device="cpu", key="k", port=0, host=host)
+
+
+def test_the_sparks_server_file_is_imported_not_copied_or_edited():
+    source = (VOICE / "tts_native.py").read_text()
+    assert "tts_server.py" in source and "class Engine" not in source and "class State" not in source
+    assert "def synthesize" not in source and "KPipeline" not in source
+    assert native.load_server(ROOT / "deploy" / "voice").__file__ == str(ROOT / "deploy" / "voice" / "tts_server.py")
+
+
+# ---- the launcher -----------------------------------------------------------------------------------------------------
+
+def config(tmp_path, **changes) -> dict:
+    venv = tmp_path / "venv"
+    (venv / "bin").mkdir(parents=True, exist_ok=True)
+    python = venv / "bin" / "python"
+    if not python.exists():
+        python.symlink_to(sys.executable)
+    (venv / "pyvenv.cfg").write_text(f"home = {Path(sys.executable).parent}\n")
+    for name in ("model", "cache"):
+        (tmp_path / name).mkdir(exist_ok=True)
+    (tmp_path / "key").write_text("nsfv-x\n")
+    out = {"format": 1, "venv": str(venv), "python": str(python), "model": str(tmp_path / "model"),
+           "key_file": str(tmp_path / "key"), "cache": str(tmp_path / "cache"), "port": 18432, "device": "cpu",
+           "cap_bytes": 4 * GIB, "pid_file": str(tmp_path / "run" / "neuroscifi.tts.pid"), "files": [], "threads": 4}
+    out.update(changes)
+    return out
+
+
+def params(argv) -> dict:
+    return dict(argv[k + 1].split("=", 1) for k, a in enumerate(argv) if a == "-D")
+
+
+def test_the_server_runs_under_tts_sb_on_the_sparks_port_with_its_checked_files_digest(tmp_path):
+    c = config(tmp_path)
+    argv = launch.server_argv(c, "a" * 64)
+    assert argv[:3] == ["/usr/bin/sandbox-exec", "-f", str(ROOT / "deploy" / "macos" / "sandbox" / "tts.sb")]
+    p = params(argv)
+    assert p["PORT"] == "18432" and p["METAL"] == "0" and p["KEY_FILE"] == os.path.realpath(c["key_file"])
+    assert p["CODE"] == str(ROOT / "deploy" / "voice") and p["NATIVE"] == str(VOICE)
+    inner = argv[argv.index(c["python"]):]
+    assert inner[:4] == [c["python"], "-I", "-B", str(VOICE / "tts_native.py")]
+    assert inner[inner.index("--device") + 1] == "cpu" and inner[inner.index("--port") + 1] == "18432"
+    assert inner[inner.index("--loaded-digest") + 1] == "a" * 64 and inner[inner.index("--threads") + 1] == "4"
+    assert params(launch.server_argv(config(tmp_path, device="mps")))["METAL"] == "1"
+
+
+def test_the_server_is_given_nothing_of_the_launchers_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRET_THING", "x")
+    env = launch.server_env(config(tmp_path))
+    assert "SECRET_THING" not in env and env["HOME"] == str(tmp_path / "cache") and env["HF_HUB_OFFLINE"] == "1"
+    assert env["PYTORCH_ENABLE_MPS_FALLBACK"] == "0"
+    assert launch.server_env(config(tmp_path, device="mps"))["PYTORCH_ENABLE_MPS_FALLBACK"] == "1"
+
+
+def test_the_settings_file_is_refused_when_it_is_not_this_launchers(tmp_path):
+    path = tmp_path / "c.json"
+    for text in ('{"format": 2}', "[]", json.dumps({"format": 1}), json.dumps({**config(tmp_path), "device": "cuda"})):
+        path.write_text(text)
+        with pytest.raises(SystemExit):
+            launch.read_config(path)
+    path.write_text(json.dumps(config(tmp_path)))
+    assert launch.read_config(path)["config_file"] == str(path)
+
+
+def test_a_damaged_file_keeps_the_server_from_starting_and_launchd_from_retrying(tmp_path):
+    c = config(tmp_path, files=[{"path": "w.bin", "size": 1, "sha256": "0" * 64}])
+    ran = []
+    assert launch.serve(c, watch=lambda *a, **k: ran.append(a)) == 0 and not ran
+    assert "is missing" in Path(c["pid_file"][:-4] + ".refused").read_text()
+
+
+def test_a_runtime_that_would_open_the_key_or_the_cache_is_refused(tmp_path):
+    c = config(tmp_path)
+    bad = config(tmp_path, key_file=str(Path(launch.MEMORY.runtime_of(c["python"])) / "key"))
+    assert launch.values(c)["RUNTIME"]
+    with pytest.raises(SystemExit, match="key file"):
+        launch.values(bad)
+
+
+@pytest.mark.parametrize("outside,inside,verdict", [({"ok": True}, {"ok": True}, "works"),
+                                                    ({"ok": True}, {"error": "x"}, "refused under the profile"),
+                                                    ({"available": False}, {"available": False}, "cannot check")])
+def test_the_metal_check_runs_outside_then_under_the_profile(tmp_path, outside, inside, verdict):
+    calls = []
+
+    def run(argv, **kw):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, json.dumps(outside if len(calls) == 1 else inside) + "\n", "")
+    out = launch.metal(config(tmp_path), run=run)
+    assert out["verdict"] == verdict
+    assert calls[0][:3] == [config(tmp_path)["python"], "-I", "-B"] and calls[1][0] == "/usr/bin/sandbox-exec"
+    assert params(calls[1])["METAL"] == "1" and params(calls[1])["PORT"] == "18432"
+
+
+# ---- the runner: the step, the settings, the agent, the venv --------------------------------------------------------------
+
+@pytest.mark.parametrize("metal,device", [("works", "mps"), ("refused under the profile", "cpu"),
+                                          ("cannot check", "cpu"), (None, "cpu")])
+def test_the_device_follows_whether_apples_gpu_works_under_the_profile(metal, device):
+    step, why = mac.choose(metal)
+    assert step.device == device and why
+    assert mac.choose("works", "cpu")[0].device == "cpu" and "NSF_VOICE_TTS_DEVICE=cpu" in mac.choose("works", "cpu")[1]
+    assert mac.choose("cannot check", "mps")[0].device == "mps"
+
+
+class FakeSupervision:
+    def __init__(self, home):
+        from neuroscifi.machine.darwin.launchd import Launchd
+        self.real = Launchd(home=home)
+        self.calls, self.states = [], {}
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+    def install(self, part, argv, environment=None):
+        self.calls.append(("install", part, list(argv)))
+        return self.real.install(part, argv, environment=environment)
+
+    def start(self, name, run):
+        self.calls.append(("start", name))
+        return {"ok": True, "did": "bootstrap", "detail": "loaded and started"}
+
+    def stop(self, name, run):
+        self.calls.append(("stop", name))
+        return {"ok": True, "did": "bootout", "detail": "stopped"}
+
+    def state(self, name, home=None):
+        return self.states.get(name, "stopped")
+
+
+def runner(tmp_path, health=None):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    return mac.TtsServer(provider(), repo=ROOT, supervision=FakeSupervision(home), health=health or (lambda port: True)), home
+
+
+def where(tmp_path):
+    return {"model": tmp_path / "kokoro", "key_file": tmp_path / "cfg" / "api_key", "files": []}
+
+
+def metal_run(verdict, calls):
+    def run(argv, timeout):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, json.dumps({"verdict": verdict}) + "\n", "")
+    return run
+
+
+def test_configure_writes_the_settings_and_the_agent_and_asks_about_the_gpu_once(tmp_path):
+    r, home = runner(tmp_path)
+    r.place("venv", home).mkdir(parents=True)
+    r.marker(home).write_text("lock\n")
+    calls = []
+    got = r.configure(home, where(tmp_path), run=metal_run("works", calls), threads=6)
+    assert got["step"].name == "gpu" and got["metal"] == "works" and len(calls) == 1
+    assert calls[0][-3:] == ["metal", "--config", str(r.place("config", home))]
+    settings = json.loads(r.place("config", home).read_text())
+    assert settings["device"] == "mps" and settings["port"] == 18432 and settings["threads"] == 6
+    assert settings["cap_bytes"] == 6 * GIB and settings["metal"]["venv"] == "lock"
+    assert oct(r.place("config", home).stat().st_mode & 0o777) == "0o600"
+    assert oct(Path(where(tmp_path)["key_file"]).stat().st_mode & 0o777) == "0o600"
+    assert Path(where(tmp_path)["key_file"]).read_text().startswith("nsfv-")           # the voice key's shape
+    installs = [c for c in r.supervision.calls if c[0] == "install"]
+    assert [c[1] for c in installs] == ["tts"]
+    assert installs[0][2] == [str(r.python(home)), "-I", "-S", str(VOICE / "tts_launch.py"), "server", "--config",
+                              str(r.place("config", home))]
+    assert (home / "Library" / "LaunchAgents" / "neuroscifi.tts.plist").is_file()
+    r.configure(home, where(tmp_path), run=metal_run("works", calls))
+    assert len(calls) == 1                                       # the verdict is kept for the same venv
+    r.marker(home).write_text("another lock\n")
+    r.configure(home, where(tmp_path), run=metal_run("refused under the profile", calls))
+    assert len(calls) == 2 and r.step(home)[0].name == "cpu"
+
+
+def test_an_owners_device_skips_the_check_and_an_existing_key_is_kept(tmp_path):
+    r, home = runner(tmp_path)
+    key = where(tmp_path)["key_file"]
+    key.parent.mkdir(parents=True)
+    key.write_text("nsfv-already-there\n")
+    calls = []
+    got = r.configure(home, where(tmp_path), run=metal_run("works", calls), override="cpu")
+    assert got["step"].name == "cpu" and not calls and key.read_text() == "nsfv-already-there\n"
+
+
+def test_the_venv_is_made_with_uv_from_the_hashed_lock(tmp_path):
+    r, home = runner(tmp_path)
+    calls = []
+
+    def run(argv, timeout):
+        calls.append(argv)
+        if argv[1] == "venv":
+            Path(argv[-1], "bin").mkdir(parents=True)
+            Path(argv[-1], "bin", "python").write_text("")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    assert r.runtime_missing(home) == mac.RUNTIME_DOWNLOAD
+    assert r.install_runtime(home, run=run, which=lambda n: "/opt/uv") is None
+    assert calls[0] == ["/opt/uv", "venv", "--quiet", "--allow-existing", "--managed-python", "-p", "3.12.16",
+                        str(home / ".local" / "share" / "neuroscifi" / "venvs" / "tts")]
+    assert calls[1][1:3] == ["pip", "sync"] and "--require-hashes" in calls[1] and calls[1][-1] == str(r.lock())
+    assert "--only-binary" in calls[1] and "-r" not in calls[1]
+    assert r.lock() == VOICE / "tts" / "requirements.lock"
+    assert r.runtime_missing(home) == 0
+    assert r.marker(home).read_text().split() == [hashlib.sha256(r.lock().read_bytes()).hexdigest(), "cpython-3.12.16"]
+
+
+def test_the_state_reads_the_pid_the_health_and_a_refusal(tmp_path):
+    r, home = runner(tmp_path)
+    r.place("config", home).parent.mkdir(parents=True)
+    r.place("config", home).write_text(json.dumps({"pid_file": str(tmp_path / "run" / "neuroscifi.tts.pid"), "port": 18432}))
+    assert r.state(home) == {"server": "stopped", "ready": False, "refused": None, "started": None}
+    r.supervision.states["neuroscifi.tts"] = "running"
+    assert r.state(home)["ready"] is True
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "neuroscifi.tts.refused").write_text("a file is missing\n")
+    assert r.state(home)["refused"] == "a file is missing"
+    assert r.start(run=None)["ok"] and r.stop(run=None)["ok"]
+    assert [c for c in r.supervision.calls if c[0] in ("start", "stop")] == [("start", "neuroscifi.tts"),
+                                                                              ("stop", "neuroscifi.tts")]
+
+
+def test_health_means_ready_not_merely_answering(tmp_path, monkeypatch):
+    server, state = serve(tmp_path, monkeypatch)
+    try:
+        assert mac._health(server.server_port) is True
+        state.status = "loading"
+        assert mac._health(server.server_port) is False          # the Spark's 503 while loading
+    finally:
+        server.shutdown()
+
+
+def test_the_runner_is_found_by_the_providers_adapter(tmp_path):
+    from neuroscifi.machine.darwin.providers import FromData
+    found = FromData(DATA).runner(provider(), repo=ROOT, home=tmp_path)
+    assert isinstance(found, mac.TtsServer)
+
+
+# ---- the workflow and the documents ----------------------------------------------------------------------------------
+
+def test_the_tts_workflow_runs_actions_by_commit_and_never_homebrew():
+    text = (ROOT / ".github" / "workflows" / "macos-tts.yml").read_text()
+    uses = re.findall(r"^\s*- uses: (\S+)(.*)$", text, re.M)
+    assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref) and re.fullmatch(r" # v\d+\.\d+\.\d+", note)
+                        for ref, note in uses), uses
+    pin = re.search(r"^UV_PIN=(\S+)$", (ROOT / "scripts" / "install" / "install.sh").read_text(), re.M).group(1)
+    assert f'version: "{pin}"' in text
+    assert not re.search(r"\bbrew (install|upgrade)", text) and "tts_ci.py" in text and "mac-tts" in text
+
+
+def test_the_document_says_what_is_unproven_and_answers_espeak_and_the_port():
+    flat = " ".join((ROOT / "docs" / "platform" / "MACOS_TTS.md").read_text().split())
+    for needle in ("espeakng-loader 0.2.4", "no Homebrew", "127.0.0.1:18432", "not behind the front", "X1",
+                   "not measured", "unproven", "cannot run here: needs Homebrew (D2)"):
+        assert needle in flat, needle
+    assert " equal to the Spark" not in flat and "same speed" not in flat

@@ -49,11 +49,15 @@ class FromData:
         return dict(NOT_NVIDIA)
 
     def runner(self, provider, *, repo=None, home=None):
-        """What runs a provider that is not today's containers, or None (only memory by meaning is built: MS-20).
+        """What runs a provider that is not today's containers, or None (memory by meaning, MS-20, and speech synthesis, MS-22, are built).
         `home`: the account folder its agents, logs and settings go under (a Host's)."""
         if provider.id == "memory-server-mps":
             from .launchd import Launchd
             from .memory import MemoryServer
             return MemoryServer(provider, repo=repo or REPO, memory=self.memory,
                                 supervision=Launchd(home=home) if home is not None else None)
+        if provider.id == "kokoro-tts-cpu-mps":
+            from .launchd import Launchd
+            from .tts import TtsServer
+            return TtsServer(provider, repo=repo or REPO, supervision=Launchd(home=home) if home is not None else None)
         return None

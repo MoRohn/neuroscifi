@@ -34,7 +34,7 @@ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 # the front, on a Unix socket: runtime.sb, which allows no TCP at all. service.sb is for a runtime that must listen
 # on a TCP port itself, a named limitation (no profile can refuse a wildcard bind on a port it allows).
 PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "runtime.sb", "asr": "runtime.sb",
-            "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
+            "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb", "voice-tts": "tts.sb"}
 DERIVED = ("PROGRAM", "LAUNCH")     # set by contain() from argv[0], never by the caller
 SWITCHES = ("METAL",)               # parameters that are "0" or "1" (memory.sb: Apple's GPU may be opened)
 POLL = 0.02                 # seconds between two readings of the footprint (DESIGN §8: 20 ms)
