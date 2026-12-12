@@ -1,0 +1,91 @@
+{
+ "cache": "/Users/runner/Library/Caches/neuroscifi/tts",
+ "cap_bytes": 4294967296,
+ "device": "cpu",
+ "files": [
+  {
+   "path": "config.json",
+   "sha256": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+   "size": 2351
+  },
+  {
+   "path": "kokoro-v1_0.pth",
+   "sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+   "size": 327212226
+  },
+  {
+   "path": "voices/af_bella.pt",
+   "sha256": "8cb64e02fcc8de0327a8e13817e49c76c945ecf0052ceac97d3081480e8e48d6",
+   "size": 523425
+  },
+  {
+   "path": "voices/af_heart.pt",
+   "sha256": "0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff",
+   "size": 523425
+  },
+  {
+   "path": "voices/af_nicole.pt",
+   "sha256": "c5561808bcf5250fe8c5f5de32caf2d94f27e57e95befdb098c5c85991d4c5da",
+   "size": 523430
+  },
+  {
+   "path": "voices/af_sarah.pt",
+   "sha256": "49bd364ea3be9eb3e9685e8f9a15448c4883112a7c0ff7ab139fa4088b08cef9",
+   "size": 523425
+  },
+  {
+   "path": "voices/af_sky.pt",
+   "sha256": "c799548aed06e0cb0d655a85a01b48e7f10484d71663f9a3045a5b9362e8512c",
+   "size": 523351
+  },
+  {
+   "path": "voices/am_adam.pt",
+   "sha256": "ced7e284aba12472891be1da3ab34db84cc05cc02b5889535796dbf2d8b0cb34",
+   "size": 523420
+  },
+  {
+   "path": "voices/am_michael.pt",
+   "sha256": "9a443b79a4b22489a5b0ab7c651a0bcd1a30bef675c28333f06971abbd47bd37",
+   "size": 523435
+  },
+  {
+   "path": "voices/am_onyx.pt",
+   "sha256": "e8452be16cd0f6da7b4579eaf7b1e4506e92524882053d86d72b96b9a7fed584",
+   "size": 523420
+  },
+  {
+   "path": "voices/bf_emma.pt",
+   "sha256": "d0a423deabf4a52b4f49318c51742c54e21bb89bbbe9a12141e7758ddb5da701",
+   "size": 523420
+  },
+  {
+   "path": "voices/bf_isabella.pt",
+   "sha256": "cdd4c37003805104d1d08fb1e05855c8fb2c68de24ca6e71f264a30aaa59eefd",
+   "size": 523440
+  },
+  {
+   "path": "voices/bm_george.pt",
+   "sha256": "f1bc812213dc59774769e5c80004b13eeb79bd78130b11b2d7f934542dab811b",
+   "size": 523430
+  },
+  {
+   "path": "voices/bm_lewis.pt",
+   "sha256": "b5204750dcba01029d2ac9cec17aec3b20a6d64073c579d694a23cb40effbd0e",
+   "size": 523425
+  }
+ ],
+ "format": 1,
+ "key_file": "/Users/runner/.config/neuroscifi/voice/api_key",
+ "metal": {
+  "venv": "eaad3a82b95d6b56b25a83faca806ec42c35812485210d0769113c9a65097606 cpython-3.12.16",
+  "verdict": null
+ },
+ "model": "/Users/runner/.local/share/neuroscifi/models/kokoro-82m",
+ "pid_file": "/Users/runner/.local/state/neuroscifi/run/neuroscifi.tts.pid",
+ "port": 18432,
+ "python": "/Users/runner/.local/share/neuroscifi/venvs/tts/bin/python",
+ "step": "cpu",
+ "threads": 3,
+ "venv": "/Users/runner/.local/share/neuroscifi/venvs/tts",
+ "why": "as set in voice.env (NSF_VOICE_TTS_DEVICE=cpu)"
+}

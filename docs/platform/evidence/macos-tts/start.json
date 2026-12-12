@@ -1,0 +1,1 @@
+{"metal": null, "ok": true, "seconds": 21.5, "state": {"ready": "True", "refused": "None", "server": "running", "started": "20.51675844192505"}, "step": "cpu", "why": "as set in voice.env (NSF_VOICE_TTS_DEVICE=cpu)"}

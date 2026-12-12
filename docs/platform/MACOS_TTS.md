@@ -4,6 +4,8 @@ A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac S
 guarantee. Where it runs on Apple's GPU, some of its steps run on the processor, and its speed and its sound are not
 measured against the Spark's. Nothing here claims equality with the DGX Spark (owner decision D10 is unsigned).
 
+Run 49013269910 (head b4ed20e1, macOS 26 runner, processor): fetch, launchd start (ready after 21 s), V3 V4 V5 X1 X2 X5 pass, 28 of 28 sandbox controls, LAN address refused; the venv is 1.18 GB with 71 MB of CPython and the weights 335 MB. Record: `docs/platform/evidence/macos-tts/`.
+
 Setup does not plan it yet: `nsf setup`'s `voice` step covers speech recognition and synthesis together, and the Mac's
 speech recognition (MS-21) lands separately. Until both are wired into that step, this package's server is started by
 `deploy/macos/voice/tts_ci.py` and by the runner's workflow (`.github/workflows/macos-tts.yml`); `nsf setup --core`

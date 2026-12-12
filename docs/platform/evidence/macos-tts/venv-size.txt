@@ -1,0 +1,3 @@
+1152188	/Users/runner/.local/share/neuroscifi/venvs/tts
+69188	/Users/runner/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none
+334852	/Users/runner/.local/share/neuroscifi/models/kokoro-82m
