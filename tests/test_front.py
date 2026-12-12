@@ -240,6 +240,43 @@ def test_a_wrong_or_missing_key_is_refused_before_anything_reaches_the_runtime(w
     assert "os.environ" not in source and "getenv" not in source
 
 
+def raw(server, head: bytes) -> int:
+    """The status the front answers to a request written byte for byte."""
+    with socket.create_connection(("127.0.0.1", server.server_port), timeout=10) as sock:
+        sock.sendall(head)
+        answer = b""
+        while b"\r\n" not in answer:
+            piece = sock.recv(4096)
+            if not piece:
+                break
+            answer += piece
+    return int(answer.split(b" ", 2)[1])
+
+
+def test_a_foreign_host_a_header_that_is_not_plain_or_a_malformed_length_is_refused(world):
+    runtime, upstream = recording(world)
+    runtime.state.gate.set()
+    server = world.run.front("model", upstream, world.model_key)
+    port, key = server.server_port, world.keys["model"].encode()
+    for host in (b"127.0.0.1:%d" % port, b"[::1]:%d" % port, b"localhost:%d" % port):
+        assert raw(server, b"GET /metrics HTTP/1.1\r\nHost: %s\r\n\r\n" % host) == 200
+    for host in (b"evil.example:%d" % port, b"127.0.0.1", b"localhost:1", b"127.0.0.1:%d.evil" % port):
+        assert raw(server, b"GET /health HTTP/1.1\r\nHost: %s\r\n\r\n" % host) == 400, host     # L3
+    assert raw(server, b"GET /metrics HTTP/1.1\r\n\r\n") == 400                                    # no Host
+    assert raw(server, b"GET /metrics HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nHost: 127.0.0.1:%d\r\n\r\n"
+               % (port, port)) == 400
+    post = b"POST /tokenize HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: Bearer %s\r\n" % (port, key)
+    for value in (b"application/json\x01", b"application/json\tx", b"application/json\xe9", b" "):        # L1
+        assert raw(server, post + b"Content-Type: %s\r\nContent-Length: 2\r\n\r\n{}" % value) == 400, value
+    for length in (b"+2", b"2 2", b"0x2", b"12345678901", b"\xd9\xa2"):                                   # L2
+        assert raw(server, post + b"Content-Length: %s\r\n\r\n{}" % length) == 411, length
+    assert raw(server, post + b"Content-Length: 2\r\nContent-Length: 2\r\n\r\n{}") == 411
+    assert raw(server, post + b"Content-Length: 2\r\nTransfer-Encoding: identity\r\n\r\n{}") == 411
+    assert runtime.state.seen == []
+    assert raw(server, post + b"Content-Type: application/json; charset=utf-8\r\nContent-Length: 2\r\n\r\n{}") \
+        == 200
+
+
 def test_only_the_contracts_routes_are_relayed(world):
     upstream = world.run.stub(world.up, "model")
     server = world.run.front("model", upstream, world.model_key)
@@ -339,7 +376,7 @@ class Recording(BaseHTTPRequestHandler):
         with state.lock:
             state.seen.append((self.path, raw))
             first = len(state.seen) == 1
-        if first:
+        if first or state.hold_all:
             state.gate.wait(20)
         data = state.reply
         self.send_response(200)
@@ -370,7 +407,7 @@ def recording(world, **kw):
     runtime = ThreadingHTTPServer(("127.0.0.1", 0), Recording)
     runtime.daemon_threads = True
     runtime.state = SimpleNamespace(lock=threading.Lock(), seen=[], gate=threading.Event(), reply=b'{"ok": true}',
-                                    chunked=False, health=200, health_headers={})
+                                    chunked=False, health=200, health_headers={}, hold_all=False)
     for name, value in kw.items():
         setattr(runtime.state, name, value)
     world.run.start(runtime, "recording")
@@ -440,7 +477,7 @@ def test_a_priority_that_is_not_a_whole_number_is_refused_and_a_waiting_client_t
     assert wait_for(lambda: len(runtime.state.seen) == 1)
     waiting = socket.create_connection(("127.0.0.1", server.server_port))
     payload = b'{"n": 2}'
-    waiting.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + key.encode() +
+    waiting.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: Bearer " % server.server_port + key.encode() +
                     b"\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s" % (len(payload), payload))
     assert wait_for(lambda: figures(server)["vllm:num_requests_waiting"] == 1.0)
     waiting.close()
@@ -501,9 +538,23 @@ def test_it_reaches_the_runtime_only_on_this_computer_and_only_through_a_private
     try:
         with pytest.raises(SystemExit, match="longer than 103 bytes"):
             front.parse_upstream(f"unix:{folder}/{'s' * 120}.sock")
-        assert front.parse_upstream(f"unix:{folder}/x.sock").path == f"{folder}/x.sock"
+        assert front.parse_upstream(f"unix:{folder}/x.sock").path == f"{os.path.realpath(folder)}/x.sock"
+        link = f"{folder}-link"
+        os.symlink(folder, link)
+        try:                                        # a link to the folder is followed, then the real folder checked
+            assert front.parse_upstream(f"unix:{link}/x.sock").path == f"{os.path.realpath(folder)}/x.sock"
+        finally:
+            os.unlink(link)
     finally:
         os.rmdir(folder)
+    above = tmp_path / "open"                       # a folder above it that anyone can change, not sticky
+    above.mkdir()
+    os.chmod(above, 0o777)
+    (above / "private").mkdir(mode=0o700)
+    with pytest.raises(SystemExit, match="can be changed by another account"):
+        front.parse_upstream(f"unix:{above}/private/x.sock")
+    os.chmod(above, 0o1777)                         # sticky, as /tmp is: no one else can rename what is ours
+    assert front.parse_upstream(f"unix:{above}/private/x.sock").path.endswith("/private/x.sock")
 
 
 def test_the_key_file_must_be_this_accounts_alone(tmp_path):
@@ -536,22 +587,87 @@ def test_the_configuration_is_checked_before_it_starts():
                             ({"key": b""}, "no key")):
         with pytest.raises(SystemExit, match=message):
             front.Config(**(good | change))
+    assert "k'" not in repr(front.Config(**good)) and "key=" not in repr(front.Config(**good))
 
 
-def test_more_connections_than_it_holds_are_closed_at_once(world, monkeypatch):
-    monkeypatch.setattr(front, "MAX_CONNECTIONS", 2)
+def closed(sock, seconds=5.0) -> bool:
+    """The front closed `sock` (end of input or a reset) within `seconds`."""
+    sock.settimeout(seconds)
+    try:
+        return sock.recv(1) == b""
+    except ConnectionResetError:
+        return True
+    except TimeoutError:
+        return False
+
+
+def test_64_idle_connections_do_not_lock_the_front_out(world):
+    """M1: the attack the review made. 64 connections that never send a head fill the front's room; the next
+    request evicts the oldest of them and is answered, and all are closed by the head deadline."""
     runtime, upstream = recording(world)
     server = world.run.front("asr", upstream, world.voice_key)
-    idle = [socket.create_connection(("127.0.0.1", server.server_port)) for _ in range(2)]
+    idle = [socket.create_connection(("127.0.0.1", server.server_port)) for _ in range(front.MAX_CONNECTIONS)]
     try:
-        assert wait_for(lambda: server.active == 2)
-        third = socket.create_connection(("127.0.0.1", server.server_port))
-        third.settimeout(5)
-        assert third.recv(1) == b""                      # closed without an answer
-        third.close()
+        assert wait_for(lambda: server.active == front.MAX_CONNECTIONS)
+        started = time.monotonic()
+        assert request(server, "GET", "/metrics")[0] == 200
+        assert time.monotonic() - started < 2
+        assert closed(idle[0])                           # the oldest made room
+        assert all(closed(sock, front.HEAD_SECONDS + 2) for sock in idle[1:])
     finally:
         for sock in idle:
             sock.close()
+    assert wait_for(lambda: server.active == 0, 10)
+
+
+def test_a_head_or_a_body_that_arrives_too_slowly_is_cut(world, monkeypatch):
+    monkeypatch.setattr(front, "HEAD_SECONDS", 0.6)
+    monkeypatch.setattr(front, "BODY_SECONDS", 0.6)
+    runtime, upstream = recording(world)
+    server = world.run.front("asr", upstream, world.voice_key)
+    port, key = server.server_port, world.keys["voice"]
+    drip = socket.create_connection(("127.0.0.1", port))      # a head a byte at a time, never finished
+    started, cut = time.monotonic(), False
+    for byte in b"GET /metrics HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Slow: " % port + b"a" * 40:
+        try:
+            drip.sendall(bytes([byte]))
+        except OSError:
+            cut = True
+            break
+        time.sleep(0.05)
+        if time.monotonic() - started > 3:
+            break
+    assert cut or closed(drip, 1)
+    assert time.monotonic() - started < 3
+    drip.close()
+    slow = socket.create_connection(("127.0.0.1", port))      # a whole head, then a body that never comes
+    slow.sendall(b"POST /v1/audio/transcriptions HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: Bearer %s\r\n"
+                 b"Content-Type: multipart/form-data; boundary=b\r\nContent-Length: 100\r\n\r\nabc"
+                 % (port, key.encode()))
+    started = time.monotonic()
+    assert closed(slow, 3) and time.monotonic() - started < 3
+    slow.close()
+    assert runtime.state.seen == []
+
+
+def test_more_connections_than_it_holds_are_closed_when_none_can_make_room(world, monkeypatch):
+    monkeypatch.setattr(front, "MAX_CONNECTIONS", 2)
+    runtime, upstream = recording(world, hold_all=True)
+    server = world.run.front("asr", upstream, world.voice_key, slots=2)
+    key = world.keys["voice"]
+    holders = [threading.Thread(target=request, args=(server, "POST", "/v1/audio/transcriptions"),
+                                kwargs={"key": key, "body": b"x", "timeout": 30,
+                                        "headers": {"Content-Type": "multipart/form-data; boundary=b"}})
+               for _ in range(2)]
+    for holder in holders:                              # two requests at the runtime: their heads are in
+        holder.start()
+    assert wait_for(lambda: len(runtime.state.seen) == 2)
+    third = socket.create_connection(("127.0.0.1", server.server_port))
+    assert closed(third)                                # nothing to evict: closed without an answer
+    third.close()
+    runtime.state.gate.set()
+    for holder in holders:
+        holder.join(30)
     assert wait_for(lambda: server.active == 0, 10)
     assert request(server, "GET", "/metrics")[0] == 200
 

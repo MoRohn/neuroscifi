@@ -73,9 +73,12 @@ KINDS = {
 }
 LOOPBACK = ("127.0.0.1", "::1")
 SUN_PATH_MAX = 103          # bytes of a Unix socket path: macOS's sun_path holds 104 with the closing NUL
-MAX_CONNECTIONS = 64        # handled at once; one more is closed at once
+MAX_CONNECTIONS = 64        # handled at once; one more evicts the oldest whose head is still arriving, or is closed
 MAX_WAITING = 256           # requests queued for a slot; one more is answered 503
-HEAD_TIMEOUT = 60.0         # seconds of silence while a request's head or body arrives
+HEAD_SECONDS = 10.0         # a request's whole head (request line and headers) must arrive within this
+BODY_SECONDS = 30.0         # its whole body within this (the largest, 8 MiB, takes milliseconds on loopback)
+READ_TIMEOUT = 30.0         # seconds of silence on one read (a bound under the two deadlines above)
+REAP_POLL = 0.25            # seconds between two looks for connections past their deadline
 CONNECT_TIMEOUT = 5.0       # seconds to reach the runtime
 HEALTH_TIMEOUT = 5.0        # seconds for the runtime's health answer
 RUNTIME_TIMEOUT = 900.0     # seconds of silence from the runtime while it answers (a long prompt's first token)
@@ -87,6 +90,8 @@ KEY_MAX = 4096
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 FORWARDED = ("content-type", "accept")                 # request headers passed to the runtime
+HEADER_VALUE = re.compile(r"[\x21-\x7e][\x20-\x7e]*")    # a forwarded header's value: printable ASCII, no CR/LF
+LENGTH = re.compile(r"[0-9]{1,10}")
 RETURNED = ("content-type", "cache-control")           # reply headers passed back to the client
 
 
@@ -166,18 +171,38 @@ def parse_upstream(text) -> Upstream:
             raise Refused("--upstream unix: wants an absolute path")
         if len(os.fsencode(path)) > SUN_PATH_MAX:
             raise Refused(f"the runtime's socket path is longer than {SUN_PATH_MAX} bytes (macOS cannot bind it)")
-        folder = os.path.dirname(path)
-        try:
-            info = os.stat(folder)
-        except OSError:
-            raise Refused("the folder of the runtime's socket does not exist") from None
-        if info.st_uid != os.geteuid() or info.st_mode & 0o077:
-            raise Refused("the folder of the runtime's socket must be this account's alone (mode 0700)")
+        folder = os.path.realpath(os.path.dirname(path))
+        check_folder(folder)
+        path = os.path.join(folder, os.path.basename(path))
+        if len(os.fsencode(path)) > SUN_PATH_MAX:
+            raise Refused(f"the runtime's socket path is longer than {SUN_PATH_MAX} bytes (macOS cannot bind it)")
         return Upstream(path=path)
     found = re.fullmatch(r"http://(127\.0\.0\.1|\[::1\]):(\d{1,5})", text)
     if not found or not 0 < int(found.group(2)) < 65536:
         raise Refused("--upstream wants unix:/path or http://127.0.0.1:PORT (or http://[::1]:PORT)")
     return Upstream(host=found.group(1).strip("[]"), port=int(found.group(2)))
+
+
+def check_folder(folder):
+    """The (resolved) folder of the runtime's socket: a real folder of this account that no other account can
+    enter, and every folder above it owned by root or this account and writable by no one else, unless sticky (as
+    /tmp is: there no one else can rename or remove what is ours). So no other account can put its own socket in
+    the runtime's place."""
+    try:
+        info = os.lstat(folder)
+    except OSError:
+        raise Refused("the folder of the runtime's socket does not exist") from None
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise Refused("the folder of the runtime's socket must be this account's alone (mode 0700)")
+    parent = os.path.dirname(folder)
+    while True:
+        info = os.lstat(parent)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.geteuid()) or (
+                info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX):
+            raise Refused(f"a folder above the runtime's socket ({parent}) can be changed by another account")
+        if parent == os.path.dirname(parent):
+            return
+        parent = os.path.dirname(parent)
 
 
 def check_host(host) -> str:
@@ -195,7 +220,7 @@ def check_host(host) -> str:
 class Config:
     kind: str
     served_name: str
-    key: bytes
+    key: bytes = field(repr=False)
     upstream: Upstream
     loaded_sha256: str | None = None
     slots: int = 1
@@ -301,7 +326,53 @@ class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self.admission = Admission(config.slots, config.max_waiting)
         self.active = 0
         self.active_lock = threading.Lock()
+        self.deadlines: dict = {}       # connection -> (deadline, evictable: its head is still arriving), in order
+        self.reaped = threading.Event()
         super().__init__((check_host(host), port), Handler)
+        self.reaper = threading.Thread(target=self.reap, name="nsf-front-reaper", daemon=True)
+        self.reaper.start()
+
+    def handle_error(self, request, client_address):
+        """Only the kind of the failure: never a traceback, which can hold a request's text."""
+        log(f"a connection failed: {sys.exc_info()[0].__name__}")
+
+    def server_close(self):
+        self.reaped.set()
+        if self.reaper.is_alive():
+            self.reaper.join()
+        super().server_close()
+
+    def due(self, sock, seconds, evictable):
+        """`sock` is closed if what it must send has not all arrived within `seconds` from now."""
+        with self.active_lock:
+            self.deadlines.pop(sock, None)
+            self.deadlines[sock] = (time.monotonic() + seconds, evictable)
+
+    def arrived(self, sock):
+        with self.active_lock:
+            self.deadlines.pop(sock, None)
+
+    @staticmethod
+    def _cut(sock):
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def reap(self):
+        """M1: a connection whose head or body has not arrived by its deadline is closed, so idle or dripping
+        connections cannot hold the front's room for long."""
+        while not self.reaped.wait(REAP_POLL):
+            now = time.monotonic()
+            with self.active_lock:      # cut under the lock: shutdown_request forgets a connection before closing it
+                for sock in [sock for sock, (deadline, _) in self.deadlines.items() if deadline <= now]:
+                    del self.deadlines[sock]
+                    self._cut(sock)
+
+    def shutdown_request(self, request):
+        with self.active_lock:
+            self.deadlines.pop(request, None)
+        super().shutdown_request(request)
 
     def server_bind(self):
         """Bind without the reverse name lookup HTTPServer.server_bind makes (it can take seconds on macOS)."""
@@ -312,8 +383,15 @@ class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     def process_request(self, request, client_address):
         with self.active_lock:
             full = self.active >= MAX_CONNECTIONS
+            if full:            # room is made by the oldest connection whose head is still arriving, if any
+                evicted = next((sock for sock, (_, evictable) in self.deadlines.items() if evictable), None)
+                if evicted is not None:
+                    del self.deadlines[evicted]
+                    self._cut(evicted)          # its thread sees the end of its input and leaves
+                    full = False
             if not full:
                 self.active += 1
+                self.deadlines[request] = (time.monotonic() + HEAD_SECONDS, True)
         if full:
             self.shutdown_request(request)
             return
@@ -384,7 +462,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "nsf-front"
     sys_version = ""
-    timeout = HEAD_TIMEOUT
+    timeout = READ_TIMEOUT
 
     def log_message(self, *args):        # nothing about a request is logged
         return
@@ -392,6 +470,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
     @property
     def config(self) -> Config:
         return self.server.config
+
+    def parse_request(self):
+        parsed = super().parse_request()
+        if parsed:
+            self.server.arrived(self.connection)          # the head is in: its deadline is met
+        return parsed
+
+    def addressed(self) -> bool:
+        """L3: the Host a request names is this front's own (127.0.0.1, [::1] or localhost, and its port), so a web
+        page that renamed itself to a loopback address (DNS rebinding) gets nothing, not even /health."""
+        port = self.server.server_port
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) == 1 and hosts[0] in (f"127.0.0.1:{port}", f"[::1]:{port}", f"localhost:{port}"):
+            return True
+        self.refuse(400, "this front answers only requests for its own loopback address and port")
+        return False
 
     # -- replies --
     def reply(self, status, body, headers=None):
@@ -434,6 +528,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     # -- routes --
     def do_GET(self):                    # noqa: N802 - the base class's naming
+        if not self.addressed():
+            return
         path = self.path.split("?", 1)[0]
         if path == "/health":
             return self.health()
@@ -451,6 +547,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.error(404, "no such route")
 
     def do_POST(self):                   # noqa: N802
+        if not self.addressed():
+            return
         path = self.path.split("?", 1)[0]
         if not self.keyed():
             return self.refuse(401, "a valid key is required")
@@ -461,7 +559,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.relay(path)
 
     def do_PUT(self):                    # noqa: N802
-        self.refuse(405, "not allowed")
+        if self.addressed():
+            self.refuse(405, "not allowed")
 
     do_DELETE = do_PATCH = do_PUT
 
@@ -486,15 +585,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def body(self) -> bytes | None:
         """The request's body (Content-Length, at most the cap), or None after answering why not."""
-        size = self.headers.get("Content-Length")
-        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower() or size is None or not size.isdigit():
-            self.refuse(411, "a request body needs a Content-Length")
+        sizes = self.headers.get_all("Content-Length") or []
+        if self.headers.get("Transfer-Encoding") is not None or len(sizes) != 1 or not LENGTH.fullmatch(sizes[0]):
+            self.refuse(411, "a request body needs one Content-Length")
             return None
-        if int(size) > self.config.max_request:
+        size = int(sizes[0])
+        if size > self.config.max_request:
             self.refuse(413, f"a request is at most {self.config.max_request} bytes")
             return None
-        data = self.rfile.read(int(size))
-        if len(data) != int(size):
+        self.server.due(self.connection, BODY_SECONDS, False)
+        try:
+            data = self.rfile.read(size)
+        except OSError:
+            data = b""
+        self.server.arrived(self.connection)
+        if len(data) != size:
             self.close_connection = True
             return None
         return data
@@ -517,6 +622,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return value, json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
     def relay(self, path):
+        for name in FORWARDED:                # L1: only a plain printable value is passed on
+            value = self.headers.get(name)
+            if value is not None and not HEADER_VALUE.fullmatch(value):
+                return self.refuse(400, f"the {name} header is not a plain printable value")
         data = self.body()
         if data is None:
             return
