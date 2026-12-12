@@ -1679,6 +1679,8 @@ def test_the_installers_removal_keeps_the_app_whole_when_the_setup_record_cannot
     assert code == 0, text
     assert (app / "memory").read_text() == "an individual" and not (app / ".venv").exists()
     assert "the individual setup's record names (~/.config/neuroscifi/setup.json)" in text
+    assert "Nothing of your Neuro agent's memory was kept" not in text
+    assert "Your Neuro agent's memory may still be in the app folder kept above" in text
 
 
 def test_an_app_folder_with_glob_characters_still_leaves_its_environment_out_of_the_search(machine):

@@ -718,6 +718,9 @@ def test_a_setup_record_that_cannot_be_read_keeps_the_app_folder_whole(box, reco
     assert code == 0, text
     assert (app / "memory").read_text() == "an individual" and not (app / ".venv").exists()
     assert "kept: the setup record ~/.config/neuroscifi/setup.json cannot be read" in text
+    if level:                          # nor does --everything say that nothing of the memory was kept
+        assert "Nothing of your Neuro agent's memory was kept" not in text
+        assert "Your Neuro agent's memory may still be in what is kept above" in text
 
 
 @pytest.mark.parametrize("spelling", ["{config}//neuroscifi", "{config}/neuroscifi/.", "{config}/x/../neuroscifi",

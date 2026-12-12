@@ -995,6 +995,9 @@ def show_end(items, level, log) -> None:
         if kept:
             print("To remove the kept memory, settings and keys too:")
             print(f"  {PAGE_COMMAND} -s -- --uninstall --everything")
+    elif any(i.status == "kept" and (i.key == "individual" or (i.key == "app" and "only its Python" in i.note))
+             for i in items):
+        print(words("\n{Agent's} memory may still be in what is kept above; nothing else of it was kept."))
     else:
         print(words("\nNothing of {agent's} memory was kept: a new install starts afresh."))
     print("\nOn your phone: Pocket cannot reach your machine any more, and a phone cannot be reached from the computer."
