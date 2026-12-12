@@ -27,7 +27,8 @@
    "tool:docker": 1
   },
   "neuroscifi.stack.services:Host.docker": {
-   "tool:docker": 1
+   "tool:docker": 1,
+   "which:docker": 1
   },
   "neuroscifi.stack.services:Host.has_image": {
    "tool:docker": 1

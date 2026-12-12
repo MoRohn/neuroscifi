@@ -6,6 +6,9 @@
   "neuroscifi.acceptance.doctor:_crypt_uuid": {
    "path:/sys/": 1
   },
+  "neuroscifi.acceptance.doctor:_lsblk_chain": {
+   "which:lsblk": 1
+  },
   "neuroscifi.acceptance.doctor:_mount": {
    "path:/proc": 1
   },
@@ -17,6 +20,9 @@
   },
   "neuroscifi.nervous.levels.input_mac:reason": {
    "read:sys.platform": 1
+  },
+  "neuroscifi.nervous.levels.input_wlr:WlrInput.available": {
+   "which:wtype": 1
   },
   "neuroscifi.nervous.levels.structure_ax:reason": {
    "read:sys.platform": 1
@@ -31,7 +37,9 @@
    "tool:parecord": 1
   },
   "neuroscifi.webcortex.browser:BrowserRenderer._executable": {
-   "path:/usr/bin/": 1
+   "path:/usr/bin/": 1,
+   "which:chromium": 1,
+   "which:chromium-browser": 1
   }
  }
 }

@@ -20,7 +20,8 @@
    "path:/run/": 1
   },
   "neuroscifi.acceptance.mcs.pinned:system": {
-   "read:platform.libc_ver": 1
+   "read:platform.libc_ver": 1,
+   "read:platform.release": 1
   },
   "neuroscifi.mcs.promotion:required": {
    "name:C.UTF-8": 2

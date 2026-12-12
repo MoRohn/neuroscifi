@@ -5,13 +5,17 @@ count changed, fails too, so the registry shrinks only on purpose (each seam's p
 and deletes its rows). The registry is one file per seam so parallel packages never edit the same file.
 
 A site is (module:qualname, kind), kind one of:
-  read:<what>     sys.platform, platform.system(), os.uname(), platform.mac_ver(), platform.libc_ver()
+  read:<what>     sys.platform, platform.system(), os.uname(), platform.uname(), platform.release(),
+                  platform.version(), os.name, platform.mac_ver(), platform.libc_ver()
   path:<prefix>   a string constant beginning with a machine path (/proc, /sys/, /run/, /dev/shm, /etc/cdi, ...)
   name:<name>     the names SO_PEERCRED, LOCAL_PEERCRED, prctl, PR_SET_PDEATHSIG, RLIMIT_AS, F_FULLFSYNC (an
                   identifier, an attribute or a string), XDG_RUNTIME_DIR, C.UTF-8
   call:os.fsync   a call of os.fsync
-  tool:<tool>     a list or tuple literal whose first item is a machine tool (an argv): nvidia-smi, systemctl, ...;
-                  tool:docker is the class container-cli
+  tool:<tool>     a list or tuple literal whose first item is a machine tool (an argv): nvidia-smi, systemctl, sudo,
+                  ...; tool:docker is the class container-cli
+  which:<tool>    a call of which("<tool>") (shutil.which, a Host's which, ...): looking for a machine's tool;
+                  which:docker is the class container-cli
+  layer:<what>    a read of the layer's selection outside it: .adapters, .kernel, or neuroscifi.machine.select
   label:<call>    platform.machine(), platform.platform() (evidence labels, class label)
   identity        socket.gethostname() (class identity, until MS-29b)
 Classes (one per file): pending (bound code still outside the layer, owned by the package the file names),
@@ -36,15 +40,18 @@ CLASSES = ("pending", "container-cli", "label", "identity")
 
 READS = {("sys", "platform"): "read:sys.platform", ("platform", "system"): "read:platform.system",
          ("os", "uname"): "read:os.uname", ("platform", "mac_ver"): "read:platform.mac_ver",
-         ("platform", "libc_ver"): "read:platform.libc_ver"}
+         ("platform", "libc_ver"): "read:platform.libc_ver", ("platform", "uname"): "read:platform.uname",
+         ("platform", "release"): "read:platform.release", ("platform", "version"): "read:platform.version",
+         ("os", "name"): "read:os.name"}
+LAYER = ("adapters", "kernel")         # a Machine's fields that say which adapter set was chosen
 LABELS = {("platform", "machine"): "label:platform.machine", ("platform", "platform"): "label:platform.platform"}
 PATHS = ("/proc", "/sys/", "/run/", "/dev/shm", "/etc/cdi", "/var/run/cdi", "/Library/", "~/Library",
-         "/etc/os-release", "/usr/bin/", "/tmp/")
+         "/etc/os-release", "/usr/bin/", "/tmp/", "/etc/systemd", "/opt/homebrew")
 NAMES = ("SO_PEERCRED", "LOCAL_PEERCRED", "prctl", "PR_SET_PDEATHSIG", "RLIMIT_AS", "F_FULLFSYNC")
 STRINGS = ("XDG_RUNTIME_DIR", "C.UTF-8")
 TOOLS = ("nvidia-smi", "nvidia-ctk", "systemctl", "launchctl", "ip", "lsof", "sysctl", "vm_stat", "pmset", "fdesetup",
          "diskutil", "lsblk", "parecord", "arecord", "paplay", "aplay", "afplay", "sox", "bwrap", "unshare",
-         "sandbox-exec", "ss", "free", "getent", "useradd", "sysadminctl", "dscl", "docker")
+         "sandbox-exec", "ss", "free", "getent", "useradd", "sysadminctl", "dscl", "docker", "sudo")
 
 
 def sealed(path: Path) -> bool:
@@ -82,6 +89,10 @@ def scan(tree, module) -> Counter:
         elif isinstance(node, ast.ImportFrom) and node.module in ("sys", "os", "platform", "socket"):
             for a in node.names:
                 froms[a.asname or a.name] = (node.module, a.name)
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[-1] == "machine":
+            for a in node.names:               # from ..machine import select (the layer's selection)
+                if a.name == "select":
+                    aliases[a.asname or a.name] = "neuroscifi.machine.select"
     skip = _docstrings(tree)
     suffixes = set()
 
@@ -101,6 +112,10 @@ def scan(tree, module) -> Counter:
             target = ref(node)
             if target in READS:
                 kinds.append(READS[target])
+            elif target and target[0] == "neuroscifi.machine.select":
+                kinds.append("layer:select")
+            elif isinstance(node, ast.Attribute) and node.attr in LAYER:
+                kinds.append(f"layer:.{node.attr}")
             name = node.attr if isinstance(node, ast.Attribute) else node.id
             if name in NAMES:
                 kinds.append(f"name:{name}")
@@ -112,6 +127,10 @@ def scan(tree, module) -> Counter:
                 kinds.append("call:os.fsync")
             elif target == ("socket", "gethostname"):
                 kinds.append("identity")
+            called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+            if called == "which" and node.args and isinstance(node.args[0], ast.Constant) and \
+                    isinstance(node.args[0].value, str):
+                kinds.append(f"which:{node.args[0].value}")
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip:
             text = node.value
             kinds += [f"path:{p}" for p in PATHS if text.startswith(p)][:1]
@@ -184,8 +203,8 @@ def test_the_classes_follow_their_kinds():
     classes = {p.name: json.loads(p.read_text(encoding="utf-8"))["class"] for p in SITES.glob("*.json")}
     wrong = []
     for (site, kind), name in owner.items():
-        want = (("container-cli", "pending") if kind == "tool:docker" else ("label",) if kind.startswith("label:")
-                else ("identity",) if kind == "identity" else ("pending",))
+        want = (("container-cli", "pending") if kind in ("tool:docker", "which:docker") else
+                ("label",) if kind.startswith("label:") else ("identity",) if kind == "identity" else ("pending",))
         if classes[name] not in want:
             wrong.append(f"{site} {kind} is {classes[name]} in {name}; it belongs to the class {' or '.join(want)}")
     assert not wrong, "\n".join(wrong)
@@ -218,13 +237,28 @@ def f(fd):
     subprocess.run(("docker", "ps"))
     os.fsync(fd)
     return socket.gethostname(), platform.machine(), getattr(os, "prctl", None), {"LC_ALL": "C.UTF-8"}
+
+def g(host, m):
+    from neuroscifi.machine import select
+    import shutil
+    platform.uname(), platform.release(), platform.version(), os.name
+    shutil.which("brew"), host.which("docker")
+    subprocess.run(["sudo", "nvidia-ctk", "cdi", "generate"])
+    open("/etc/systemd/system/x.service"), open("/opt/homebrew/bin/colima")
+    return m.adapters, m.kernel, select.kernel()
 '''
     found = scan(ast.parse(text), "m")
     assert found == Counter({("m:f", "read:sys.platform"): 1, ("m:f", "read:platform.system"): 1,
                              ("m:f", "read:os.uname"): 1, ("m:f", "path:/proc"): 1, ("m:f", "tool:systemctl"): 1,
                              ("m:f", "tool:docker"): 1, ("m:f", "call:os.fsync"): 1, ("m:f", "identity"): 1,
                              ("m:f", "label:platform.machine"): 1, ("m:f", "name:prctl"): 1,
-                             ("m:f", "name:C.UTF-8"): 1}), found
+                             ("m:f", "name:C.UTF-8"): 1,
+                             ("m:g", "read:platform.uname"): 1, ("m:g", "read:platform.release"): 1,
+                             ("m:g", "read:platform.version"): 1, ("m:g", "read:os.name"): 1,
+                             ("m:g", "which:brew"): 1, ("m:g", "which:docker"): 1, ("m:g", "tool:sudo"): 1,
+                             ("m:g", "path:/etc/systemd"): 1, ("m:g", "path:/opt/homebrew"): 1,
+                             ("m:g", "layer:.adapters"): 1, ("m:g", "layer:.kernel"): 1,
+                             ("m:g", "layer:select"): 1}), found
 
 
 def test_sealed_files_are_never_opened(monkeypatch):
