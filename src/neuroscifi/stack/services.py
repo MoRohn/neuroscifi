@@ -753,14 +753,14 @@ def _supervision():
 
 def _enabled(host, svc) -> bool:
     try:
-        return _supervision().is_enabled(svc.unit, run=host.run)
+        return _supervision().is_enabled(svc.unit, run=host.run, home=host._home())
     except machine.NotOnThisMachine:       # no supervisor on this computer: no unit, as without systemctl
         return False
 
 
 def _active(host, svc) -> bool:
     try:
-        return _supervision().is_active(svc.unit, run=host.run)
+        return _supervision().is_active(svc.unit, run=host.run, home=host._home())
     except machine.NotOnThisMachine:
         return False
 

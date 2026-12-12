@@ -15,10 +15,10 @@ class Systemd:
     kind = "systemd"
     said = "systemd"
 
-    def is_active(self, unit, *, run) -> bool:
+    def is_active(self, unit, *, run, home=None) -> bool:
         return bool(unit) and _ok(run(["systemctl", "is-active", "--quiet", unit], ASK_TIMEOUT))
 
-    def is_enabled(self, unit, *, run) -> bool:
+    def is_enabled(self, unit, *, run, home=None) -> bool:
         return bool(unit) and _ok(run(["systemctl", "is-enabled", "--quiet", unit], ASK_TIMEOUT))
 
     def start_argv(self, unit) -> list:

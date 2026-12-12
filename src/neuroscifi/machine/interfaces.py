@@ -62,7 +62,11 @@ class Isolation(Protocol):
 class Supervision(Protocol):               # MS-17
     kind: str                              # "systemd" | "launchd"
 
-    def is_active(self, label, *, run=None) -> bool: ...
+    def is_active(self, label, *, run=None, home=None) -> bool:
+        """Whether it runs, asked with the caller's runner (systemd) or from the pid file under the caller's home
+        (launchd, which never runs a command for it)."""
+
+    def is_enabled(self, label, *, run=None, home=None) -> bool: ...
 
     def start_argv(self, label) -> list: ...
 

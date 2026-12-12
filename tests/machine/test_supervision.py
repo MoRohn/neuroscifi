@@ -56,11 +56,11 @@ class Recording:
     def __init__(self, active=False):
         self.asked, self.active = [], active
 
-    def is_active(self, unit, *, run):
+    def is_active(self, unit, *, run, home=None):
         self.asked.append(("active", unit, run))
         return self.active
 
-    def is_enabled(self, unit, *, run):
+    def is_enabled(self, unit, *, run, home=None):
         self.asked.append(("enabled", unit, run))
         return False
 
@@ -187,16 +187,136 @@ def test_state_comes_from_the_launchers_pid_file_never_from_launchctl(tmp_path):
     assert a.state(None) == "stopped" and not a.is_enabled(None)
 
 
-def test_a_log_past_its_size_is_rotated_once(tmp_path):
+def test_a_log_past_its_size_is_copied_then_emptied_while_its_writer_keeps_it_open(tmp_path):
+    """launchd keeps the file it opened (for appending): a rename would leave the agent writing to <log>.1."""
     a = agent(tmp_path)
     a.install("asr", ["/bin/true"])
     log = a.logs_dir() / "asr.log"
-    log.write_bytes(b"x" * 100)
-    assert not a.rotate("asr", keep=100)
-    log.write_bytes(b"y" * 101)
-    assert a.rotate("asr", keep=100) and not log.exists()
-    assert (a.logs_dir() / "asr.log.1").read_bytes() == b"y" * 101
+    with open(log, "ab", buffering=0) as writer:                   # the agent's open log, as launchd holds it
+        writer.write(b"x" * 100)
+        assert not a.rotate("asr", keep=100)
+        writer.write(b"y")
+        assert a.rotate("asr", keep=100)
+        writer.write(b"after\n")
+    assert (a.logs_dir() / "asr.log.1").read_bytes() == b"x" * 100 + b"y"
+    assert log.read_bytes() == b"after\n"                          # the same file, emptied and written on
+    assert stat.S_IMODE((a.logs_dir() / "asr.log.1").stat().st_mode) == 0o600
     assert not a.rotate("missing")
+
+
+class FakeLaunchctl:
+    """launchctl as a fake: `loaded` is what launchd holds; bootstrap of a loaded agent fails as launchd's does
+    (exit 5, 'Input/output error'), and bootout of an unloaded one with 113."""
+
+    def __init__(self, loaded=(), fail=()):
+        self.loaded, self.fail, self.calls = set(loaded), set(fail), []
+
+    def __call__(self, argv, timeout):
+        self.calls.append(list(argv))
+        verb, target = argv[1], argv[-1]
+        label = target.rsplit("/", 1)[-1].removesuffix(".plist")
+        if verb in self.fail:
+            return subprocess.CompletedProcess(argv, 1, "", f"{verb} failed: 1: Operation not permitted")
+        if verb == "print":
+            return subprocess.CompletedProcess(argv, 0 if label in self.loaded else 113, "", "")
+        if verb == "bootstrap":
+            if label in self.loaded:
+                return subprocess.CompletedProcess(argv, 5, "", "Bootstrap failed: 5: Input/output error")
+            self.loaded.add(label)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if verb == "bootout":
+            if label not in self.loaded:
+                return subprocess.CompletedProcess(argv, 113, "", "Boot-out failed: 113: Could not find service")
+            self.loaded.discard(label)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if verb == "kickstart":
+            return subprocess.CompletedProcess(argv, 0 if label in self.loaded else 113, "", "")
+        raise AssertionError(argv)
+
+
+def test_start_bootstraps_an_unloaded_agent_and_kickstarts_a_loaded_one(tmp_path):
+    a = agent(tmp_path)
+    a.install("tts", ["/bin/true"])
+    fake = FakeLaunchctl()
+    out = a.start("neuroscifi.tts", run=fake)
+    assert out == {"ok": True, "did": "bootstrap", "detail": "loaded and started"}
+    assert fake.calls == [["launchctl", "print", "gui/501/neuroscifi.tts"], a.start_argv("neuroscifi.tts")]
+    fake.calls.clear()
+    again = a.start("neuroscifi.tts", run=fake)
+    assert again["ok"] and again["did"] == "kickstart"
+    assert fake.calls[-1] == ["launchctl", "kickstart", "gui/501/neuroscifi.tts"]          # no -k: never killed
+
+
+def test_already_loaded_counts_as_started(tmp_path):
+    """Loaded between the question and the bootstrap (another start, or a login): bootstrap fails, launchd has it."""
+    a = agent(tmp_path)
+    a.install("tts", ["/bin/true"])
+    fake = FakeLaunchctl()
+    answers = iter([113])                                  # print says not loaded once, then the truth
+
+    def racing(argv, timeout):
+        if argv[1] == "print" and (code := next(answers, None)) is not None:
+            fake.loaded.add("neuroscifi.tts")
+            return subprocess.CompletedProcess(argv, code, "", "")
+        return fake(argv, timeout)
+    out = a.start("neuroscifi.tts", run=racing)
+    assert out == {"ok": True, "did": "bootstrap", "detail": "already loaded"}
+
+
+def test_stop_boots_out_whenever_installed_and_not_loaded_counts_as_stopped(tmp_path):
+    a = agent(tmp_path)
+    fake = FakeLaunchctl(loaded={"neuroscifi.asr"})
+    assert a.stop("neuroscifi.asr", run=fake) == {"ok": True, "did": None, "detail": "not installed"}
+    assert fake.calls == []                                # nothing asked of launchd for an agent not installed
+    a.install("asr", ["/bin/true"])
+    assert a.stop("neuroscifi.asr", run=fake)["detail"] == "stopped" and "neuroscifi.asr" not in fake.loaded
+    assert a.stop("neuroscifi.asr", run=fake) == {"ok": True, "did": "bootout", "detail": "was not loaded"}
+
+
+def test_a_launchctl_failure_is_said_not_hidden(tmp_path):
+    a = agent(tmp_path)
+    a.install("asr", ["/bin/true"])
+    out = a.start("neuroscifi.asr", run=FakeLaunchctl(fail={"bootstrap"}))
+    assert not out["ok"] and "exit status 1" in out["detail"] and "Operation not permitted" in out["detail"]
+    stopped = a.stop("neuroscifi.asr", run=FakeLaunchctl(loaded={"neuroscifi.asr"}, fail={"bootout"}))
+    assert not stopped["ok"] and "bootout gave exit status 1" in stopped["detail"]
+    assert not a.start("neuroscifi.missing", run=FakeLaunchctl())["ok"]
+
+
+def test_loaded_reads_the_exit_status_only(tmp_path):
+    a = agent(tmp_path)
+    says = lambda code, out="": (lambda argv, timeout: subprocess.CompletedProcess(argv, code, out, ""))  # noqa: E731
+    assert a.loaded("neuroscifi.x", run=says(0)) is True
+    assert a.loaded("neuroscifi.x", run=says(113, "state = running")) is False
+    assert isinstance(a.loaded("neuroscifi.x", run=says(125)), Unreadable)
+    assert not a.is_active("neuroscifi.x", run=says(0))           # loaded is never "running"
+
+
+def test_the_pid_file_follows_xdg_state_home_and_a_callers_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    a = launchd.Launchd(uid=501)
+    assert a.pid_file("neuroscifi.model") == tmp_path / "state" / "neuroscifi" / "run" / "neuroscifi.model.pid"
+    given = tmp_path / "other"
+    assert a.pid_file("neuroscifi.model", home=given) == given / ".local" / "state" / "neuroscifi" / "run" / \
+        "neuroscifi.model.pid"
+    pid = a.pid_file("neuroscifi.model", home=given)
+    pid.parent.mkdir(parents=True)
+    pid.write_text(str(os.getpid()))
+    assert a.is_active("neuroscifi.model", home=given) and not a.is_active("neuroscifi.model")
+    assert launchd.Launchd(uid=501, state=tmp_path / "s").pid_file("x") == tmp_path / "s" / "neuroscifi" / "run" / \
+        "x.pid"
+
+
+def test_the_stack_asks_launchd_with_its_hosts_home_and_never_runs_a_command(tmp_path):
+    """On a Mac the stack's units (systemd names, or none) are not launchd labels: nothing is read or run."""
+    fake = FakeDocker(everything_running(), all_images(tmp_path))
+    host = make_host(tmp_path, fake)
+    mac = machine.Machine(kernel="darwin", adapters="darwin", facts=None, isolation=None,
+                          supervision=launchd.Launchd(uid=501, home=tmp_path / "nowhere"), seams=("supervision",))
+    with machine.use(mac):
+        assert services._active(host, idle._services()["vllm"]) is False
+        assert services._enabled(host, idle._services()["vllm"]) is False
+    assert fake.calls == []
 
 
 def test_the_darwin_machine_supplies_supervision():
