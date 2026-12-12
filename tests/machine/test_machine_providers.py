@@ -75,8 +75,8 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     every = providers.from_data(mac_data())
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
-    assert built == [("search", "containers")]                # the pinned image in a Docker already running
-    for service, found in every.items():
+    assert sorted(built) == [("memory", "memory-server-mps"), ("search", "containers")]   # the pinned image in a Docker
+    for service, found in every.items():                         # already running; memory by meaning (MS-20)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
             assert p.containers == (p.id == "containers")
@@ -90,6 +90,9 @@ def test_a_mac_never_says_available_for_what_is_not_built():
         if name == "search":                                   # built, and blocked by D1 until the control passes
             assert out.status == providers.BLOCKED and "(decision D1)" in out.detail
             assert "host.docker.internal" in out.detail
+            continue
+        if name == "memory":                                   # built by MS-20: available, and says what serves it
+            assert out.ok and "NeuroSciFi's own memory server" in out.detail
             continue
         assert not out.ok and out.status in (providers.NOT_BUILT, providers.NONE)
         assert "available" not in out.detail and ("not built for a Mac yet" in out.detail or name == "vision")
@@ -111,7 +114,7 @@ def test_the_owner_decisions_are_in_the_data():
     assert [p.id for p in every["model"]] == ["vllm-metal", "llama-cpp"]                   # DESIGN §6.2 order
     assert all(p.min_memory_gb == 96 and p.memory_decision == "D6" for p in every["model"])
     memory = every["memory"][0]                    # D5 changed by the owner: built by MS-20, under its sandbox
-    assert memory.package == "MS-20" and not memory.built and memory.off is None and "sandbox" in memory.runtime
+    assert memory.package == "MS-20" and memory.built and memory.off is None and "sandbox" in memory.runtime
     assert [(p.id, p.blocked["decision"], p.blocked["until"]) for p in every["search"]] == \
         [("containers", "D1", "AM-6.11"), ("searxng-colima", "D1", "AM-6.11")]
     homebrew = [pre for found in every.values() for p in found for pre in p.prerequisites if "Homebrew" in pre.what]
@@ -287,7 +290,7 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
     with machine.use(LINUX):
         assert setup_cli._chosen_providers(list(services.STACK)) == {}
     with machine.use(DARWIN):
-        assert setup_cli._chosen_providers(list(services.STACK)) == {}    # nothing Metal is built yet
+        assert setup_cli._chosen_providers(list(services.STACK)) == {"memory": "memory-server-mps"}   # MS-20
     data = mac_data()
     data["services"]["voice"][0]["built"] = True
     path = tmp_path / "providers.json"

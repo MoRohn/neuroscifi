@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: none is built yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20) is built; none is shown on a real Mac Studio yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
    {
@@ -76,16 +76,101 @@
   "memory": [
    {
     "id": "memory-server-mps",
-    "runtime": "NeuroSciFi's own memory server (deploy/memory/server.py) on Apple's GPU (PyTorch, mps), under its sandbox profile (no network for the process that holds your texts)",
-    "licence": "AGPL-3.0-or-later",
-    "built": false,
+    "runtime": "NeuroSciFi's own memory server (deploy/memory/server.py) with PyTorch on Apple's GPU, under its sandbox profile (no network for the process that holds your texts), published on this Mac's loopback address by its forwarder under a profile of its own (which never reads the key)",
+    "licence": "AGPL-3.0-or-later (NeuroSciFi's server); BSD-3-Clause (PyTorch); Apache-2.0 (transformers, tokenizers, safetensors, and the two models)",
+    "built": true,
     "package": "MS-20",
     "accelerator": "metal",
-    "prerequisites": [],
-    "limitations": [
-     "scores are computed on Apple's GPU; not measured against the Spark's"
+    "prerequisites": [
+     {
+      "what": "the memory server's Python packages, about 180 MB to download and 0.6 GB on disk: PyTorch 2.15.0, and transformers 5.22.1, tokenizers 0.23.3 and safetensors 0.8.0 (the DGX Spark image's versions), each pinned by its sha256, in a Python environment of their own (Apple's GPU needs macOS 15 or later)",
+      "licence": "BSD-3-Clause (PyTorch), Apache-2.0 (the others)",
+      "pinned": true,
+      "admin": false
+     },
+     {
+      "what": "the two memory models, Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B, about 2.4 GB, each file checked against its sha256",
+      "licence": "Apache-2.0",
+      "pinned": true,
+      "admin": false
+     }
     ],
-    "optional_rows": []
+    "limitations": [
+     "scores are computed on Apple's GPU; not yet measured against the Spark's",
+     "whether Apple's GPU works under the memory server's sandbox profile is checked at setup: where it does not, the server runs on the processor (slower), and says so",
+     "on a Mac with less memory it steps down, each step shown as its status: a memory cap on Apple's GPU, then smaller passes, then the embedding model alone, then ranking memory by its words",
+     "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
+    ],
+    "optional_rows": [
+     "X4"
+    ],
+    "installs": [
+     {
+      "role": "agent",
+      "what": "the memory server's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.memory.plist"
+     },
+     {
+      "role": "agent",
+      "what": "the forwarder's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.memory-ports.plist"
+     },
+     {
+      "role": "log",
+      "what": "the memory server's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/memory.log"
+     },
+     {
+      "role": "log",
+      "what": "the forwarder's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/memory-ports.log"
+     },
+     {
+      "role": "venv",
+      "what": "the memory server's Python environment",
+      "path": "~/.local/share/neuroscifi/venvs/memory"
+     },
+     {
+      "role": "cache",
+      "what": "the memory server's cache folder (the only folder it may write)",
+      "path": "~/Library/Caches/neuroscifi/memory"
+     },
+     {
+      "role": "sockets",
+      "what": "the folder of its two Unix sockets",
+      "path": "~/Library/Caches/neuroscifi/m"
+     },
+     {
+      "role": "config",
+      "what": "the launcher's settings",
+      "path": "~/.config/neuroscifi/memory/mac.json"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.memory.pid"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.memory-ports.pid"
+     },
+     {
+      "role": "key",
+      "what": "the memory models' key (read by the server only)",
+      "path": "~/.config/neuroscifi/memory/api_key"
+     },
+     {
+      "role": "weights",
+      "what": "the embedding model's files (the catalog's)",
+      "path": "~/.local/share/neuroscifi/models/qwen3-embedding-0.6b"
+     },
+     {
+      "role": "weights",
+      "what": "the reranker's files (the catalog's)",
+      "path": "~/.local/share/neuroscifi/models/qwen3-reranker-0.6b"
+     }
+    ]
    }
   ],
   "voice": [

@@ -47,3 +47,13 @@ class FromData:
 
     def gpu(self, info) -> dict:
         return dict(NOT_NVIDIA)
+
+    def runner(self, provider, *, repo=None, home=None):
+        """What runs a provider that is not today's containers, or None (only memory by meaning is built: MS-20).
+        `home`: the account folder its agents, logs and settings go under (a Host's)."""
+        if provider.id == "memory-server-mps":
+            from .launchd import Launchd
+            from .memory import MemoryServer
+            return MemoryServer(provider, repo=repo or REPO, memory=self.memory,
+                                supervision=Launchd(home=home) if home is not None else None)
+        return None
