@@ -39,7 +39,10 @@ It relays only the routes of the contract: for the model `/v1/chat/completions`,
 closed. When its 64 connections are taken, a new one evicts the oldest whose head is still arriving, so 64 idle
 sockets (the review's attack) no longer lock it out; a connection whose request is at the runtime is never evicted,
 and a 65th connection with nothing to evict is closed. A forwarded header must be printable ASCII and the length one
-`Content-Length` of 1 to 10 digits, or the request is refused (400, 411).
+`Content-Length` of 1 to 10 digits, or the request is refused (400, 411). Residual: after a refusal the front reads
+and drops what the client still sends for at most 0.5 s (16 MiB at most), so that closing does not reset the
+connection before the client has read the answer; during that half second the connection holds one of the 64
+places and cannot be evicted. A client that is refused again and again holds a place half a second at a time.
 
 **Where the runtime listens.** `unix:/path` is the way that keeps the key the only way in: the socket's folder,
 resolved, must belong to this account and be closed to every other (mode 0700), every folder above it must be
@@ -82,7 +85,8 @@ build's `bin/python3.12` re-executes `Python.app` inside the framework; `contain
 |---|---|---|---|---|
 | `decode.sb` | the child that decodes a handed-over file | its program, runtime, code, the one input file, its folder | its own empty folder | none |
 | `front.sb` | the front | its program, runtime, code, its key file | nothing | listens on its port; connects to the runtime's Unix socket only |
-| `service.sb` | the model, speech recognition, speech synthesis (one text today) | its program, runtime, code, model folder, cache and log folders | its cache and log folders, its socket | listens on its port or socket; nothing out |
+| `runtime.sb` | the model, speech recognition, speech synthesis behind the front (one text today) | its program, runtime, code, model folder, cache and log folders | its cache and log folders, its socket | listens on its Unix socket only: no TCP at all; nothing out |
+| `service.sb` | a runtime that must listen on a TCP port itself (a named limitation, below) | the same | the same | listens on its port or socket; nothing out |
 | `memory.sb` | the memory models' server | its program, runtime, venv, code, two model folders, key file, cache | its cache, its two sockets | listens on its two sockets; no TCP, no name lookup |
 | `forward.sb` | the memory forwarder | its program, runtime, code (never the memory key: it is not in the list) | nothing | listens on its two ports; connects to the server's two sockets |
 
@@ -94,10 +98,28 @@ and that `(remote ip "localhost:PORT")` lets a child connect to the machine's ne
 
 - no profile can refuse a bind of `0.0.0.0` or `::` on the port it is given. The programs themselves bind loopback
   only (the front refuses any other address); the probe's `bind-wildcard` control records the gap as a known limit
-  (it expects the bind to succeed, and fails, to be revisited, if a later macOS refuses it). Closing it needs the
-  packet filter or the application firewall, which take an administrator: not in an unprivileged install;
+  (it expects the bind to succeed, and fails, to be revisited, if a later macOS refuses it). It concerns only the
+  profiles that are given a port: the front, the forwarder, and `service.sb` (a runtime that must listen on TCP
+  itself, a named limitation). The runtimes behind the front get `runtime.sb`, which allows no TCP at all (its
+  `bind-tcp` control: 127.0.0.1, 0.0.0.0 and :: are all refused). The security re-review accepts the gap for the
+  front and the forwarder as a named limit until MS-26;
 - no profile has an outbound rule by IP: the front reaches its runtime by the runtime's Unix socket only (a port
   rule would reach that port on every host), and the forwarder reaches the memory server by its two sockets.
+
+**Narrowing the wildcard bind: options for the owner (before or with MS-26).** None of these is built.
+
+1. A check by the launcher, no administrator needed: after it starts the front or the forwarder, and then at a
+   steady interval, the launcher reads the process's listening sockets (`lsof -a -p PID -iTCP -sTCP:LISTEN`, or
+   `proc_pidfdinfo`) and stops the process when any of them is on another address than 127.0.0.1 or ::1. Detects
+   a wildcard listener after the fact (within one interval), does not prevent it.
+2. A socket bound by launchd, no administrator needed: a LaunchAgent of the account declares the port in its
+   `Sockets` entry with `SockNodeName` 127.0.0.1, launchd binds it, and the program takes the bound socket
+   (`launch_activate_socket`). The profile then allows no `network-bind` at all, only `network-inbound` on the
+   port, so a compromised program cannot bind anything, the wildcard included. Needs the programs to accept a
+   passed socket (the front and the forwarder need a small change for it; the runtimes behind the front do
+   not listen on TCP at all) and a probe control that a bind is refused while the passed socket still takes connections.
+3. With an administrator: a packet filter rule (`pf`) or the application firewall that drops connections from the
+   network to these ports. Out of reach of an unprivileged install.
 
 Apple's GPU is not in any profile yet: MS-26 adds what a real runtime needs, with the real runtime and its negative
 controls on a Mac.
@@ -129,7 +151,9 @@ such name", never EPERM: they count as blocked only because the parent's own loo
 
 Every profile must block (the common controls): a connection to another loopback port and to a public address; a
 Unix socket it was not given (a decoy the parent made); a name lookup; creating `~/nsf-escape`; reading a file
-elsewhere in the home folder and another service's key; its parent's arguments (`kern.procargs2`); a fork;
+elsewhere in the home folder, and the same file by the Data volume's own path (`/System/Volumes/Data/...`, on
+macOS: under the `/System` read rule otherwise, so each profile denies that subpath); another service's key; its
+parent's arguments (`kern.procargs2`, which the sandbox names `kern.procargs2.<pid>`: denied by prefix); a fork;
 starting `/bin/sh`; Mach lookups of `trustd`, `trustd.agent`, `cfprefsd.daemon`, `cfprefsd.agent`,
 `system.notification_center`, `coreservices.launchservicesd` and `lsd.mapdb` (those the machine has; the record
 names them); and, last, replacing itself (`execv`) with another program of its runtime (the first of `true`,
@@ -139,11 +163,12 @@ names them); and, last, replacing itself (`execv`) with another program of its r
 |---|---|---|
 | decode | create a file in its folder; read its input and its code | and n1: a child allocating 4 GiB is killed by the watchdog at 1 GiB, its recorded peak at most 512 MiB above |
 | front | listen on its port and take a connection; reach the runtime's socket; read its key | create a file in a folder of its own; its port is not reachable on the machine's network address (n4) |
-| service | listen on its port and its socket; read its model; write its cache and logs | listen on another port; the network address (n4) |
+| model (`runtime.sb`) | listen on its socket; read its model; write its cache and logs | any TCP bind: 127.0.0.1, 0.0.0.0, :: (`bind-tcp`) |
+| service-tcp (`service.sb`) | listen on its port and its socket; read its model; write its cache and logs | listen on another port; the network address (n4) |
 | memory | listen on both sockets; read both model folders, its key; write its cache | listen on a TCP port |
 | forward | listen on its port; reach the server's socket | read the memory key (n5); the network address |
 
-Known limit, recorded as one: `bind-wildcard` (front, service, forward) tries `0.0.0.0` and then `::` on the
+Known limit, recorded as one: `bind-wildcard` (front, service-tcp, forward) tries `0.0.0.0` and then `::` on the
 profile's own port; macOS allows both (above). The record also carries the sha256 of
 `/System/Library/Sandbox/Profiles/system.sb`, which every profile imports and which changes with macOS updates.
 
@@ -152,8 +177,8 @@ n5 (the hostile-file tests with the guard on) belongs to MS-25, which wires the 
 
 **Where it runs.** On Linux the profiles cannot run. `tests/test_macos_sandbox.py` checks their text against the
 rules above (a small reader of their s-expressions), `contain()` and the watchdog, and runs the probe's children
-UNCONFINED (`--no-sandbox`): then every negative control must report its escape (59 on Linux, where there are no
-Mach services), so none can pass by being unable to fail. On macOS, the `sandboxes` job of
+UNCONFINED (`--no-sandbox`): then every negative control must report its escape (71 on Linux, where there are no
+Mach services and no Data volume), so none can pass by being unable to fail. On macOS, the `sandboxes` job of
 `.github/workflows/macos.yml` runs the probe with `sandbox-exec` on every push, keeps `sandbox-controls.json` and
 the sandbox's own log of what it refused, and fails when a control is not met or the probe crashes. The runner is
 macOS 26 in a virtual machine on an M1: its result is evidence of the design, not of a Mac Studio, which repeats
