@@ -101,6 +101,8 @@ args = sys.argv[1:]
 assert args[:2] == ["-t", "mangle"], args
 op, chain, rest = args[2], args[3] if len(args) > 3 else None, args[4:]
 st["commands"].append(" ".join(args[2:]))
+if op in ("-N", "-F", "-X", "-A", "-I", "-D") and not os.path.exists(os.environ["FAKE_IPT_STATE"] + ".locked"):
+    st["violations"].append(f"`{' '.join(args[2:])}` without the lock")
 chains, code, out = st["chains"], 0, ""
 if op == "-N":
     if chain in chains:
@@ -159,10 +161,16 @@ def test_applying_again_never_leaves_a_moment_without_the_rules(tmp_path):
     (bin_dir / "ip").write_text(FAKE_IP)
     (bin_dir / "ip").chmod(0o755)
     state = tmp_path / "ipt.json"
-    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "FAKE_IPT_STATE": str(state)}
+    lock = tmp_path / "guard.lock"
+    # flock stand-in (macOS has none): it must be asked to lock fd 9, open on the lock file, before any rule changes
+    (bin_dir / "flock").write_text(f'#!/bin/sh\n[ "$1" = 9 ] && [ "$#" = 1 ] && [ -e "{lock}" ] || exit 64\n'
+                                   f'touch "{state}.locked"\n')
+    (bin_dir / "flock").chmod(0o755)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "FAKE_IPT_STATE": str(state), "NSF_GUARD_LOCK": str(lock)}
     for _ in range(3):
         done = subprocess.run(["sh", str(SEARCH / "guard.sh"), "apply"], env=env, capture_output=True, text=True)
         assert done.returncode == 0, done.stderr
+        Path(f"{state}.locked").unlink()                           # released when the script exits
     for tool in ("iptables", "ip6tables"):
         st = json.loads(Path(f"{state}.{tool}").read_text())
         assert st["violations"] == [], tool

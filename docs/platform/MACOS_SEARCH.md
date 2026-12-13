@@ -138,7 +138,8 @@ address.
 
 The guard adds one chain to the mangle table's `PREROUTING`, which a container's packets pass before routing. Applied
 again, it builds the rules whole in a second chain (`NSF-SEARCH-A`, `NSF-SEARCH-B` in turn), makes `PREROUTING` jump to
-it first, and only then removes the old one, so there is no moment without the rules:
+it first, and only then removes the old one, so there is no moment without the rules. One apply runs at a time (a
+lock in `/run`):
 
 | Packets | Rule |
 |---|---|

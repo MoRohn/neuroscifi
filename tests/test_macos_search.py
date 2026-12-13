@@ -59,8 +59,9 @@ def done(code=0, out="", err=""):
 class Engine:
     """The docker command of the machine (and `colima ssh`), as subprocess.run: answers from a small state."""
 
-    def __init__(self, *, answers=True, image=True, box="running", boot=BOOT, df=None):
+    def __init__(self, *, answers=True, image=True, box="running", boot=BOOT, df=None, update_fails=False):
         self.answers, self.image, self.box, self.boot = answers, image, box, boot
+        self.update_fails = update_fails
         self.df = df if df is not None else (RECORDED / "df.txt").read_text()
         self.calls = []
 
@@ -93,6 +94,11 @@ class Engine:
             return done(0, "c0ntainer-0000-4000-8000-000000000000\n")
         if cmd[:2] == ["run", "--rm"] and "boot_id" in argv[-1]:   # Docker Desktop: a throwaway container
             return done(0, f"{self.boot}\n")
+        if cmd[:1] == ["update"] and self.update_fails:
+            return done(1, "", "Error response from daemon: cannot update container")
+        if cmd[:2] == ["rm", "--force"]:
+            self.box = None
+            return done(0)
         if cmd[:1] in (["update"], ["stop"], ["start"]):
             if cmd[:1] == ["stop"] and self.box:
                 self.box = "stopped"
@@ -517,6 +523,25 @@ def test_the_control_runs_before_the_search_engine_starts_and_only_a_pass_of_thi
     else:
         assert events == ["control"] and box.started == 0 and updates == []
         assert out["status"] == "needs attention" and out["state"] == "cannot_run" and out["reason"] == "blocked"
+
+
+def test_a_search_engine_whose_restart_policy_cannot_be_set_is_removed(home, monkeypatch):
+    """L-new-1: left with the Spark's `unless-stopped`, it would start unchecked with the machine."""
+    engine = Engine(box=None, update_fails=True)
+    vm = runtime(home, engine=engine)
+    installed(vm, home)
+    running(vm, home)
+
+    class Started(Box):
+        def start(self, timeout=60.0):
+            engine.box = "running"
+            return super().start(timeout)
+    monkeypatch.setattr(native_search, "container", lambda host, native, url=None: Started())
+    out = native_search.ensure("search", host_of(home, Sysctl(control={"verdict": "pass", "detail": "passed",
+                                                                       "boot_id": BOOT})), vm, consent=True)
+    assert out["status"] == "needs attention" and out["state"] != "ready"
+    assert "could not be set" in out["detail"] and "cannot update container" in out["detail"]
+    assert engine.box is None and ["rm", "--force", "neuroscifi-searxng"] in [a[1:] for a, e in engine.calls]
 
 
 def test_a_search_engine_left_running_is_stopped_when_the_control_does_not_pass(home, monkeypatch):

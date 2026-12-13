@@ -333,7 +333,13 @@ def ensure(name, host, native, *, db=None, consent=False, progress=None, timeout
                          fetched_bytes=fetched)
     # Docker never starts it on its own on a Mac: after each start of the machine, the launcher does, once the
     # control passed again (vm_launch.py); with Docker Desktop, nsf services start search does
-    native.docker_run(home, ["update", "--restart", "no", "neuroscifi-searxng"], 30)
+    updated = native.docker_run(home, ["update", "--restart", "no", "neuroscifi-searxng"], 30)
+    if updated.returncode != 0:     # it would start unchecked with the machine: removed, never left so
+        native.docker_run(home, ["rm", "--force", "neuroscifi-searxng"], 60)
+        why = ((updated.stderr or "").strip().splitlines() or [""])[-1][:200]
+        return s._result(name, "needs attention", f"{LABEL} was stopped and removed: its restart policy could not be "
+                         f"set to \"no\"{' (' + why + ')' if why else ''}", f"nsf services restart {name}",
+                         state=status(name, host, native)["state"], fetched_bytes=fetched)
     return s._result(name, "done", f"{LABEL} is ready, in a small Linux virtual machine; {report['detail']}"
                      + (f" (downloaded {s._gb(fetched)})" if fetched else ""), state="ready", fetched_bytes=fetched,
                      control="pass")

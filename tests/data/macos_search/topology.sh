@@ -59,6 +59,7 @@ set +e
 ip netns exec h "$PY" -I "$LOOPBACK" --docker "$OUT/docker" --target 192.168.5.2 --public 203.0.113.1 --json \
     > "$OUT/before.json"
 echo "before $?" > "$OUT/codes"
+export NSF_GUARD_LOCK="$OUT/guard.lock"         # /run is not ours in this namespace; the real flock
 sh "$GUARD" apply > "$OUT/guard.txt" 2>&1 || echo "guard failed $?" >> "$OUT/codes"
 sh "$GUARD" apply > /dev/null 2>&1
 iptables -t mangle -S > "$OUT/rules.txt"

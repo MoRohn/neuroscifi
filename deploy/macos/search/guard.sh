@@ -16,7 +16,7 @@
 # (a container's bridge) to a name server's port 53 returns; one to any address of an uplink's network, or to the
 # default gateway, is dropped. IPv6 from a container is dropped whole (Docker's default bridge gives none). Applied
 # again, the rules are built whole in the other chain, PREROUTING jumps to it first, and only then is the old jump
-# and chain removed: there is no moment without the rules.
+# and chain removed: there is no moment without the rules. One apply runs at a time (flock on /run).
 #
 #   guard.sh            install: this script as /usr/local/sbin/neuroscifi-search-guard and a systemd unit that runs
 #                       it at every boot before docker.service, which requires it (if the rules cannot be made,
@@ -29,6 +29,7 @@ set -eu
 UNIT=/etc/systemd/system/neuroscifi-search-guard.service
 SELF=/usr/local/sbin/neuroscifi-search-guard
 CHAIN=NSF-SEARCH          # NSF-SEARCH-A and NSF-SEARCH-B, used in turn
+LOCK=${NSF_GUARD_LOCK:-/run/neuroscifi-search-guard.lock}     # one apply at a time (the override: tests only)
 
 uplinks() {     # interfaces that are not the loopback and not Docker's (bridges, veth pairs)
     ip -o link show | awk -F': ' '{print $2}' | sed 's/@.*//' | while read -r dev; do
@@ -61,6 +62,8 @@ swap() {        # $1: iptables or ip6tables, $2: the old chain, $3: the new chai
 }
 
 apply() {
+    exec 9>"$LOCK"          # held until this script exits
+    flock 9
     gateway=$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "via") {print $(i + 1); exit}}')
     if [ -z "$gateway" ]; then
         echo "neuroscifi-search-guard: the virtual machine has no default route yet; no rule made" >&2
