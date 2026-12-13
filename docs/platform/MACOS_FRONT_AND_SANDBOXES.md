@@ -153,8 +153,10 @@ bind TCP: PyTorch's gloo, which vLLM's Metal worker always starts, listens on a 
 on 127.0.0.1, with `GLOO_SOCKET_IFNAME=lo0`), and no environment variable or engine setting removes it. The profile
 therefore allows `network-bind` and `network-inbound` for `(local tcp "localhost:*")`, which on macOS does not refuse
 `0.0.0.0` or `::`. Behind it: the listeners' backstop above, and the launcher's own socket guard, which every second
-reads every IP socket (TCP and UDP, listening or not) of vLLM's group and of the processes that left it and kills
-them on one not on 127.0.0.1 or ::1 (`docs/platform/MACOS_MODEL.md`). A named limitation for the owner to decide. The GPU rules are unchanged (below).
+reads every IP socket (TCP and UDP, listening or not) of vLLM's group and of the processes under its sandbox that left
+it and kills them on one not on 127.0.0.1 or ::1 (`docs/platform/MACOS_MODEL.md`). Both sample: a listener opened and
+closed between two readings is not seen, and failed readings can delay the kill to about 55 s. A named limitation for
+the owner to decide. The GPU rules are unchanged (below).
 
 Apple's GPU is not in any profile yet: MS-26 adds what a real runtime needs, with the real runtime and its negative
 controls on a Mac.

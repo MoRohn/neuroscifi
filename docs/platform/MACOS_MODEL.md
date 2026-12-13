@@ -80,13 +80,15 @@ environment, and four more, each one seen needed on GitHub's runner:
 
 - it may fork: vLLM's API server cannot run its engine in its own process (vLLM 0.35 builds the engine client of its
   asynchronous server as a second process whatever `VLLM_ENABLE_V1_MULTIPROCESSING` says), so the engine is a second
-  process of the same interpreter. A process can leave the group with `setsid()`, so the launcher also finds every
-  process of your account running the environment's interpreter (the launchers themselves run on the resolved
-  CPython, never by the environment's name): they count in the memory cap, the socket guard watches them, and they are
-  killed before each start, after each stop, and by `nsf services stop model` and a switch of provider once launchd
-  has stopped the agents (on GitHub's runner a vLLM outlived its launcher when launchd killed the launcher first; the
-  launcher now kills vLLM's group 10 s after its SIGTERM, and launchd waits 30). One that starts the interpreter under
-  another name is not found;
+  process of the same interpreter. A process can leave the group with `setsid()` and give itself any name or
+  arguments, so the launcher finds the server's processes by their sandbox, which no process can change or drop: every
+  process of your account that `sandbox_check()` finds sandboxed, and whose sandbox lets it create a file in the
+  server's cache folder (which only `model-vllm.sb` allows). They count in the memory cap, the socket guard watches
+  them, and they are killed before each start, after each stop, by `nsf services stop model`, by a switch of provider
+  and by `nsf uninstall` once launchd has stopped the agents, each checked again just before it is killed (a process
+  number may have been used again). On GitHub's runner a vLLM outlived its launcher when launchd killed the launcher
+  first; the launcher now kills vLLM's group 10 s after its SIGTERM, and launchd waits 30. Where the sandbox cannot be
+  asked, vLLM is not started;
 - it may start Apple's `/usr/bin/vm_stat` (vllm-metal reads the swap counters before it sizes the KV cache, its check
   that the cache can be held without swapping), and no other program but its own interpreter;
 - it may use POSIX semaphores named `/mp-…` (multiprocessing's locks between the two processes);
@@ -99,8 +101,12 @@ environment, and four more, each one seen needed on GitHub's runner:
   a row); launchd starts it again. The listeners' backstop every launcher has since MS-26 runs beside it (the TCP
   listeners of the server's process group, every five seconds: `docs/platform/MACOS_FRONT_AND_SANDBOXES.md`); the
   guard is the stricter of the two (every second, UDP and connected sockets too, and the processes that left the
-  group). Between two readings, up to about a second, such a listener can be reached from your network: a named
-  limitation, which the owner decides on. `model-vllm.sb` is the only profile that may bind TCP; every other one is
+  group). **What remains, a named limitation the owner decides on:** the guard samples; it does not refuse. A listener
+  opened and closed between two readings (about a second apart) is never seen, and such short openings can be
+  repeated. A listener that stays is killed at the next reading, but each reading may take up to 10 s, and a server
+  that slows lsof down can make readings fail: after 5 failed readings in a row it is killed, so the kill can come as
+  late as about 55 s. No process under the server's sandbox escapes the watching, whatever its group, name or
+  program. `model-vllm.sb` is the only profile that may bind TCP; every other one is
   handed its socket by launchd and denied every bind.
 
 It connects to nothing by TCP or UDP; its other sockets are Unix sockets in its own folder
@@ -217,8 +223,8 @@ memory out while it reserved it (run 49116421148); the workflow uses 256 MiB and
 
 Runs 49113087230 and 49114893459 also showed that stopping the agents could leave vLLM running: launchd ended the
 server's launcher before the launcher had stopped vLLM, which runs as a session of its own. The server's agent now
-gives its launcher 30 seconds (`ExitTimeOut`), and `nsf services stop model` and a switch of provider kill what still
-runs the environment's interpreter once launchd has stopped the agents. From run 49116421148 on, the launcher logs
+gives its launcher 30 seconds (`ExitTimeOut`), and `nsf services stop model`, a switch of provider and `nsf uninstall`
+kill what still runs under the server's sandbox once launchd has stopped the agents. From run 49116421148 on, the launcher logs
 "stopped" one second after its signal.
 
 Two of the environment's pinned packages have published advisories. orjson 3.13.0: they concern input that the
