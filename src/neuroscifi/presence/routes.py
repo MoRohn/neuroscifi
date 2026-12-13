@@ -5,8 +5,9 @@ re-derives every POLL_STEP seconds on the server and answers as soon as the vers
 {"unchanged": true} after `wait` seconds; the page keeps exactly one such request open while it is visible.
 
 Pocket (paired devices, 512-byte bodies, 10 s request deadline): POST /api/presence {"since": <version>} is a
-conditional poll answered at once; the page asks every 2 s while something runs and every 10 s when idle, and not
-at all while hidden. Family scope: only the family's own tasks.
+conditional poll answered at once; the page asks every 2 s while something runs and every 10 s when idle (every 2 s
+for 30 s after it sends a question), and not at all while hidden. Family scope: only the family's own tasks.
+Each state carries `seq` (aggregator._seq): the clients drop a reading numbered at or below the last one applied.
 """
 from __future__ import annotations
 

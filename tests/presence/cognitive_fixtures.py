@@ -8,7 +8,8 @@ aggregator derives now (tests/presence/test_cognitive_states.py runs the same co
 
 Determinism: the clock is NOW; three host readings are replaced at their seams (memory pressure, the disk check of
 write regulation, the idle policy's loading services), task ids become task-1, task-2, ... in creation order, and the
-voice hub's wall-clock `updated_at` becomes NOW. The reply's `version` (a digest) and `ts` are not part of a fixture.
+voice hub's wall-clock `updated_at` becomes NOW. The reply's `version` (a digest), `seq` (its number, which depends on
+what the process issued before) and `ts` are not part of a fixture.
 """
 from __future__ import annotations
 
@@ -97,7 +98,7 @@ class Scene:
 
 def _normal(state, ids):
     """The fixture form of a derived state: stable task ids, no reply digest or reply time, the hub's times at NOW."""
-    out = {k: v for k, v in state.items() if k not in ("version", "ts")}
+    out = {k: v for k, v in state.items() if k not in ("version", "seq", "ts")}
     text = json.dumps(out, sort_keys=True)
     for n, task_id in enumerate(ids, 1):
         text = text.replace(task_id, f"task-{n}")

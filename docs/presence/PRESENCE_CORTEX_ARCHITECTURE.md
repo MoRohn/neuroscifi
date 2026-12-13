@@ -73,7 +73,14 @@ subsystems ──► Cognitive State Aggregator ──► channel ──► Sema
   Measured: at most 2 completed requests in 10 idle seconds (`PERFORMANCE_RESULTS.md`).
 - **Pocket** (pairing token, 512-byte bodies, 10 s request deadline, so no long-poll):
   `POST /api/presence {"since": v}`, sent every 2 s while something runs and every 10 s when idle, and never while
-  the page is hidden. The family scope only sees the family's own tasks (see `COGNITIVE_STATE_MAPPING.md`).
+  the page is hidden. For 30 s after the ask box sends a question (or its task is accepted) it is sent every 2 s even
+  when idle, and the send ends an idle wait at once, so a task that finishes between two idle polls is seen (a finish
+  shows for 8 s). The family scope only sees the family's own tasks (see `COGNITIVE_STATE_MAPPING.md`).
+- **Order** (V1 P-c): each state carries `seq` beside `version` (a content hash). `seq` rises with every new reading
+  and stays the same for the same reading; it is `max(last + 1, the clock in ms)` per individual and scope, so after a
+  restart it carries on from the clock above every number issued before, as long as the system clock is not set back.
+  Both clients drop a reading whose `seq` is below the last one applied (stale) or equal to it (a duplicate), so no
+  event fires for it and the newest state stays drawn (`tests/presence/ordering_check.mjs`).
 - **Tier C**: `POST /api/presence/scene {"concept": "..."}` (console only). The server calls the model through
   `neuroscifi.inference` and validates the result.
 - Static modules are served under `/presence/` by both servers with their own CSP. The console also serves the
