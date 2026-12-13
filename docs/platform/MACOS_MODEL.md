@@ -166,6 +166,20 @@ llama-server under `model.sb` on the processor, behind the front under `front.sb
 L1-L11 and X1-X6; L12 failed (llama-server's `/metrics` lacks 17 of the 20 figures `nsf resources` reads; the row is
 optional for this provider). Apple's GPU was not there, so the Metal build was compiled, not run.
 
+**vLLM with its Metal plugin on the runner.** `.github/workflows/macos-model-metal.yml` (informational) does the same
+for `vllm-metal`: it installs the environment from the lock exactly as setup does (75 seconds, 2.55 GB), makes the
+tiny file, runs one MLX operation on the GPU outside any sandbox and under `model-vllm.sb`, starts vLLM and the front
+through the launcher, the profiles and launchd, and runs the contract rows with `--random-weights`. GitHub's runner
+has a GPU for Metal (MLX sees an "Apple Paravirtual device"), so vLLM ran on it. Run 49110793598 (macos-26,
+2026-12-13): MLX worked under the profile; vLLM loaded the tiny file on the GPU and answered behind the front about 80
+seconds after its start; L1-L3, L6-L11 and X1-X6 passed. **L4 and L5 did not pass**: with random weights both answers
+ran out of their 320 tokens inside the structure vLLM's grammar holds them to (L4: the JSON object opened, then only
+white space, which vLLM's grammar allows without limit; L5: the hermes tool call and the tool's name, then an
+argument that never ended), so the rows cannot tell, with random weights, whether a real model's JSON and tool calls
+come back as they should; llama.cpp's grammar passed both on the same file. L12 failed as it does for llama.cpp
+(optional). Runs 49102690341, 49105877524 and 49107742965 found the four rules `model-vllm.sb` adds (above), one at a
+time. None of this is a real Mac Studio.
+
 `nsf services probe model --random-weights` asks the same of any model server; it is for a test model only.
 
 ## Removing it
@@ -183,8 +197,10 @@ to the first one's hash.
 
 ## What is not known yet
 
-For vLLM with its Metal plugin, the same as for llama.cpp, and: whether it runs on a real Mac Studio, its speed and
-memory use there, and how its answers compare with llama.cpp's on the same file.
+For vLLM with its Metal plugin, the same as for llama.cpp, and: whether it runs on a real Mac Studio (its GPU's
+classes under the profile included), its speed and memory use there (the cap of 60 GiB is an estimate), how its
+answers compare with llama.cpp's on the same file, and whether its JSON and tool calls pass L4 and L5 with the real
+model (with random weights they did not).
 
 - Whether it runs on a real Mac Studio at all, and on Apple's GPU under `model.sb`.
 - Its speed, its memory use (the watchdog's cap of 60 GiB is an estimate: the file, the KV cache and work buffers), and

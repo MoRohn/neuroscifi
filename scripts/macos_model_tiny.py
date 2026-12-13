@@ -345,9 +345,6 @@ def _answers(a) -> dict:
     asks = {"L4": rows._chat(ctx, messages=[{"role": "user", "content": rows.L4_PROMPT}], response_format=fmt,
                              max_tokens=rows.RANDOM_TOKENS),
             "L5": rows._l5_payload(ctx, False)}
-    # the same L4 request with the grammar's white space off (vLLM's per-request structured_outputs): whether the
-    # schema holds once random weights cannot spend their tokens on white space
-    asks["L4 compact"] = {**asks["L4"], "structured_outputs": {"disable_any_whitespace": True}}
     key = Path(a.key or Path.home() / ".config" / "neuroscifi" / "inference" / "api_key").read_text().strip()
     out, opener = {}, urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for row, payload in asks.items():
