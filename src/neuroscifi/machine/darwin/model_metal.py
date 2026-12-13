@@ -25,6 +25,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 import tarfile
 
 from . import asr as _asr
@@ -107,6 +108,10 @@ class VllmMetal(_model.LlamaServer):
         if not uv:
             return "uv is not on this Mac (the NeuroSciFi installer puts it in ~/.local/bin): run the installer again"
         venv = self.place("venv", home)
+        if venv.exists() and self.launcher_of(home) == self.LAUNCHER:      # never change the environment of a
+            stopped = self.stop(run=run, home=home)                        # server that may run: stopped first
+            if not stopped["ok"]:
+                return f"the local model could not be stopped before its environment is changed: {stopped['detail']}"
         venv.parent.mkdir(parents=True, exist_ok=True)
         _asr._remove(self.marker(home))
         for argv in ([uv, "venv", "--quiet", "--allow-existing", "--managed-python", "-p", _model.PYTHON, str(venv)],
@@ -168,9 +173,9 @@ class VllmMetal(_model.LlamaServer):
 
     # ---- the settings file and the agents ---------------------------------------------------------------------
     def stop(self, *, run, home=None) -> dict:
-        """Both agents stopped (launchctl bootout), then every process still running this environment's interpreter
-        killed (kill_strays): a vLLM that outlived its launcher, or left its process group, holds its memory and the
-        GPU until it is."""
+        """Both agents stopped (launchctl bootout), then every process still under the server's sandbox killed
+        (kill_strays): a vLLM that outlived its launcher, or left its process group, holds its memory, the GPU and
+        perhaps a listener until it is."""
         done = super().stop(run=run)
         if done["ok"]:
             done["strays"] = kill_strays(home or Path.home(), self, run=run)
@@ -220,14 +225,11 @@ __all__ = ["VllmMetal", "CONFIG_ENTRY"]
 
 
 def kill_strays(home, native, *, run):
-    """The launcher's `strays` command (its own rule: vllm_metal_launch.strays), run by the environment's CPython:
-    the processes it killed, [] when none or when there are no settings to read (nothing installed)."""
-    config = native.place("config", home)
-    python = native.python(home)
-    if not config.is_file() or not python.exists():
-        return []
-    done = run([os.path.realpath(python), "-I", "-S", str(native.folder() / LAUNCHER), "strays", "--config",
-                str(config)], 60)
+    """The launcher's `strays` command run by nsf's own Python (it needs neither the environment nor the settings,
+    which may be gone): the processes under the server's sandbox (vllm_metal_launch.server_process) killed, [] when
+    none."""
+    done = run([sys.executable, "-I", "-S", str(native.folder() / LAUNCHER), "strays", "--cache",
+                str(native.place("cache", home))], 60)
     try:
         return json.loads((getattr(done, "stdout", "") or "").strip().splitlines()[-1])["killed"]
     except (ValueError, IndexError, KeyError, TypeError):

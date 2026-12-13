@@ -32,16 +32,21 @@ watchdog of deploy/macos/contain.py reads the footprint of the whole process gro
 What its profile cannot hold, the launcher watches (MS-24a, the security review of a27baa6e): model-vllm.sb lets it
 listen on a TCP port, because PyTorch's gloo does even for one process, and a rule cannot name the address. Every
 second the launcher lists the internet sockets (TCP and UDP, lsof) of the server's process group and of every other
-process of this account still running the environment's interpreter (one that left the group with setsid()); on one
-not on 127.0.0.1 or ::1, or when they cannot be read 5 times in a row, it kills them all and launchd starts the server
-again. Those other processes are counted in the memory cap too, and killed before each start and after each stop. A
-process that starts the interpreter under another name (argv[0]) is not found this way: a named limitation.
+process of this account that runs under the server's sandbox (one that left the group with setsid(), whatever name it
+gives itself); on one not on 127.0.0.1 or ::1, or when they cannot be read 5 times in a row, it kills them all and
+launchd starts the server again. Those other processes are counted in the memory cap too, and killed before each start
+and after each stop (and by nsf when it stops or switches the model, and at uninstall).
+
+A process is the server's when its sandbox says so, which a process cannot change or drop (the security re-review of
+a1487f2a: a name or an executable path is the process's own choice): sandbox_check() finds it sandboxed, and its
+sandbox lets it create a file in the server's cache folder, which only model-vllm.sb allows (server_process()). Its
+identity is checked again immediately before each kill, so a process number used again since is left alone.
 
 Before each start the cache folder is emptied whole (shutil.rmtree, which does not follow links on macOS), so nothing
 the server wrote in one run is there for the next.
 
-The standard library only; run by the environment's CPython itself (the venv's python resolved, -I -S), so that only
-the server's processes go by the environment's name."""
+The standard library only; run by the environment's CPython itself (the venv's python resolved, -I -S); the `strays`
+command (nsf's, after the agents are stopped) runs on any Python 3 of this account."""
 from __future__ import annotations
 
 import argparse
@@ -67,6 +72,9 @@ KEYS = ("venv", "python", "model", "file", "config_dir", "config_files", "key_fi
 SOCKET_NAME = "model.sock"
 ZMQ_NAME = 36                   # vLLM names its ZeroMQ sockets by a uuid4: 36 characters in the socket folder
 PROC_PGRP_ONLY = 2              # <libproc.h>: proc_listpids() of one process group
+PROC_UID_ONLY = 4               # <libproc.h>: proc_listpids() of one effective user
+SANDBOX_FILTER_NONE = 0         # libsystem_sandbox's enum sandbox_filter_type: no filter (is it sandboxed at all)
+SANDBOX_FILTER_PATH = 1         # the same: the argument is a path
 LSOF = "/usr/sbin/lsof"
 LOOPBACK = ("127.0.0.1", "::1")
 IP_POLL = 1.0                   # seconds between two readings of the server's internet sockets
@@ -296,59 +304,86 @@ def _group_pids(pgid) -> list:
     return found
 
 
-def _processes():
-    """(pid, argv[0], the path it was started by) of the processes whose arguments this account may read: macOS's
-    proc_listallpids and sysctl KERN_PROCARGS2 (another account's are refused), /proc on Linux (the tests' stand-in)."""
+def _processes() -> list:
+    """The processes of this account (its effective user): proc_listpids(PROC_UID_ONLY) on macOS, /proc on Linux (the
+    tests' stand-in)."""
     if sys.platform == "darwin":
         lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
-        count = lib.proc_listallpids(None, 0)
-        buffer = (ctypes.c_int * (max(count, 0) + 256))()
-        got = lib.proc_listallpids(buffer, ctypes.sizeof(buffer))
-        argmax, size = ctypes.c_int(0), ctypes.c_size_t(ctypes.sizeof(ctypes.c_int))
-        if got <= 0 or lib.sysctl((ctypes.c_int * 2)(1, 8), 2, ctypes.byref(argmax), ctypes.byref(size), None, 0):
-            raise OSError(ctypes.get_errno(), "the processes could not be listed")
-        for pid in buffer[:got]:
-            if pid <= 0:
-                continue
-            raw = ctypes.create_string_buffer(argmax.value)
-            size = ctypes.c_size_t(argmax.value)
-            if lib.sysctl((ctypes.c_int * 3)(1, 49, pid), 3, raw, ctypes.byref(size), None, 0):
-                continue                                    # another account's, or it ended
-            data = raw.raw[4:size.value]                    # argc, then the path it was started by, then argv
-            path, _, rest = data.partition(b"\0")
-            yield pid, os.fsdecode(rest.lstrip(b"\0").split(b"\0", 1)[0]), os.fsdecode(path)
-        return
+        lib.proc_listpids.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_int]
+        lib.proc_listpids.restype = ctypes.c_int
+        buffer = (ctypes.c_int * 16384)()
+        got = lib.proc_listpids(PROC_UID_ONLY, os.geteuid(), buffer, ctypes.sizeof(buffer))
+        if got <= 0:
+            raise OSError(ctypes.get_errno(), "the processes of this account could not be listed")
+        return [pid for pid in buffer[:got // ctypes.sizeof(ctypes.c_int)] if pid > 0]
+    found = []
     for entry in os.listdir("/proc"):
-        if not entry.isdigit():
-            continue
         try:
-            if os.stat(f"/proc/{entry}").st_uid != os.getuid():
-                continue
-            with open(f"/proc/{entry}/cmdline", "rb") as fh:
-                first = fh.read().split(b"\0", 1)[0]
+            if entry.isdigit() and os.stat(f"/proc/{entry}").st_uid == os.geteuid():
+                found.append(int(entry))
         except OSError:
             continue
-        yield int(entry), os.fsdecode(first), os.fsdecode(first)
+    return found
 
 
-def strays(config, *, processes=_processes) -> list:
-    """The processes of this account running the environment's interpreter (argv[0] or the path it was started by
-    inside the environment's folder) other than this launcher: the server's, in its group or not."""
-    venv = os.path.abspath(config["venv"]) + os.sep
-    return [pid for pid, first, path in processes() if pid != os.getpid()
-            and (os.path.abspath(first).startswith(venv) or os.path.abspath(path).startswith(venv))]
+_SANDBOX = []
 
 
-def kill_strays(config, when, *, processes=_processes) -> list:
-    """Kill (SIGKILL) every process strays() finds, saying so in the log; [] when there is none."""
-    found = strays(config, processes=processes)
-    for pid in found:
+def _sandbox_check():
+    """libsystem_sandbox's sandbox_check(pid, operation, type, ...) and its SANDBOX_CHECK_NO_REPORT (no refusal written
+    to the system log for the question). OSError when this Mac has neither."""
+    if not _SANDBOX:
+        if sys.platform != "darwin":
+            raise OSError("no sandbox_check() on this system")
+        lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
         try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+            check = lib.sandbox_check
+            no_report = ctypes.c_int.in_dll(lib, "SANDBOX_CHECK_NO_REPORT").value
+        except (AttributeError, ValueError) as error:
+            raise OSError(f"sandbox_check() is not there: {error}") from None
+        check.restype = ctypes.c_int
+        check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]      # the path goes as a variadic argument
+        _SANDBOX.append((check, no_report))
+    return _SANDBOX[0]
+
+
+def server_process(pid, cache, *, check=None) -> bool:
+    """True when process `pid` runs under the server's sandbox: sandboxed at all (sandbox_check with no operation: 1),
+    and its sandbox lets it create a file in the server's cache folder (0), which only model-vllm.sb allows. Neither
+    can the process change: not by its name, its arguments, its session or the program it starts."""
+    check = check or _sandbox_check
+    call, no_report = check()
+    if call(int(pid), None, SANDBOX_FILTER_NONE) != 1:
+        return False
+    probe = os.fsencode(os.path.join(os.path.realpath(cache), "x"))
+    return call(int(pid), b"file-write-create", SANDBOX_FILTER_PATH | no_report, ctypes.c_char_p(probe)) == 0
+
+
+def strays(config, *, processes=_processes, identify=server_process) -> list:
+    """The processes of this account under the server's sandbox (server_process) other than this launcher: the
+    server's, in its group or not. OSError when they cannot be listed or asked."""
+    return [pid for pid in processes() if pid != os.getpid() and identify(pid, config["cache"])]
+
+
+def _kill_if_server(pid, config, identify) -> bool:
+    """SIGKILL `pid` if it is still the server's (its identity checked again just before: a process number may have
+    been used again since it was listed). True when it was killed."""
+    try:
+        if not identify(pid, config["cache"]):
+            return False
+        os.kill(pid, signal.SIGKILL)
+    except (ProcessLookupError, OSError):
+        return False
+    return True
+
+
+def kill_strays(config, when, *, processes=_processes, identify=server_process) -> list:
+    """Kill (SIGKILL) every process strays() finds, each checked again just before, saying so in the log; [] when
+    there is none."""
+    found = [pid for pid in strays(config, processes=processes, identify=identify)
+             if _kill_if_server(pid, config, identify)]
     if found:
-        base.log(f"server: {len(found)} process(es) of its environment still running {when}, killed: {found}")
+        base.log(f"server: {len(found)} process(es) under its sandbox still running {when}, killed: {found}")
     return found
 
 
@@ -369,7 +404,7 @@ def on_loopback(name) -> bool:
 
 
 def guard(pgid, config, done, found, seen, *, pids=None, others=None, read=ip_sockets, poll=IP_POLL,
-          unread=IP_UNREAD) -> None:
+          unread=IP_UNREAD, identify=server_process) -> None:
     """Until `done` is set, every `poll` seconds: the members (the group `pgid` and strays()) into seen["strays"],
     then their internet sockets; on one not on 127.0.0.1 or ::1, or after `unread` readings in a row that failed,
     append why to `found` and kill them all. Run in a thread of its own beside the memory watchdog."""
@@ -394,10 +429,7 @@ def guard(pgid, config, done, found, seen, *, pids=None, others=None, read=ip_so
             found.append(f"it held an internet socket on {', '.join(sorted(set(outside)))}, not on 127.0.0.1 or ::1")
         base._kill(pgid)
         for pid in extra:
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            _kill_if_server(pid, config, identify)
         return
 
 
@@ -442,6 +474,11 @@ def serve(config, *, watch=None) -> int:
     base._remove(refused_file(config))
     problem = base.check_files(config["model"], config["files"]) or \
         base.check_files(config["config_dir"], config["config_files"])
+    if not problem:
+        try:
+            _processes() and _sandbox_check()
+        except OSError as error:            # without them nothing that leaves its group could be found: not started
+            problem = f"the processes under its sandbox cannot be found on this Mac ({error})"
     if problem:
         base.log(f"server: not started: {problem}. Make the files again: nsf services fetch model --yes")
         Path(refused_file(config)).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -480,15 +517,19 @@ def front(config, *, watch=None, take=None) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     ap.add_argument("what", choices=("server", "front", "strays"))
-    ap.add_argument("--config", required=True, help="the settings file darwin/model_metal.py writes")
+    ap.add_argument("--config", help="the settings file darwin/model_metal.py writes (server, front)")
+    ap.add_argument("--cache", help="strays: the server's cache folder, by which its sandbox is known")
     a = ap.parse_args(argv)
+    if a.what == "strays":                  # after the agents are stopped (model_metal.VllmMetal.stop, nsf uninstall)
+        if not a.cache:
+            ap.error("strays needs --cache")
+        print(json.dumps({"killed": kill_strays({"cache": a.cache}, "after the agents were stopped")}))
+        return 0
+    if not a.config:
+        ap.error(f"{a.what} needs --config")
     if a.what == "front":                       # the part with a Sockets entry: a refusal holds it closed
         return base.holding(("listen",), "front", lambda: front(read_config(a.config)), watch_paths=(a.config,))
-    config = read_config(a.config)
-    if a.what == "strays":                  # after the agents are stopped (model_metal.VllmMetal.stop)
-        print(json.dumps({"killed": kill_strays(config, "after the agents were stopped")}))
-        return 0
-    return serve(config)
+    return serve(read_config(a.config))
 
 
 if __name__ == "__main__":

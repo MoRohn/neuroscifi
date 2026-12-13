@@ -8,6 +8,7 @@ What only a Mac shows: sandbox-exec and launchd running these argv, MLX on Apple
 serving the file, and the speed. The macos-model-metal workflow runs the tiny model on GitHub's runner."""
 import hashlib
 import importlib.util
+import functools
 import json
 import plistlib
 import os
@@ -313,24 +314,79 @@ def test_the_cache_folder_is_emptied_whole_without_following_a_link(tmp_path):
     assert cache.is_dir() and not cache.is_symlink() and (keep / "precious").exists()
 
 
-def test_the_processes_of_the_environment_are_the_strays_whatever_their_group(tmp_path):
+class FakeSandbox:
+    """sandbox_check() as the kernel answers it: `sandboxed` pids are under a sandbox, `writers` may create a file in
+    the folder `folder` (the server's cache)."""
+    def __init__(self, folder, sandboxed, writers, *, no_report=0x40000000):
+        self.folder, self.sandboxed, self.writers, self.no_report, self.asked = folder, sandboxed, writers, no_report, []
+
+    def __call__(self):
+        return self.call, self.no_report
+
+    def call(self, pid, operation, kind, *args):
+        self.asked.append((pid, operation, kind, *[a.value for a in args]))
+        if operation is None:
+            assert kind == launch.SANDBOX_FILTER_NONE and not args
+            return 1 if pid in self.sandboxed else 0
+        assert operation == b"file-write-create" and kind == launch.SANDBOX_FILTER_PATH | self.no_report
+        allowed = pid in self.writers and args[0].value == os.fsencode(os.path.join(os.path.realpath(self.folder),
+                                                                                     "x"))
+        return 0 if allowed else 1
+
+
+def test_the_servers_processes_are_known_by_their_sandbox_not_by_their_name_group_or_program(tmp_path):
     config = settings(tmp_path)
-    venv = config["venv"]
-    listing = [(101, f"{venv}/bin/python", f"{venv}/bin/python"),          # the API server, the engine
-               (102, f"{venv}/bin/python", "/u/cpython/bin/python3.12"),
-               (103, "/u/cpython/bin/python3.12", f"{venv}/bin/python"),
-               (104, "/u/cpython/bin/python3.12", "/u/cpython/bin/python3.12"),   # the launchers, the front
-               (105, f"{venv}-other/bin/python", f"{venv}-other/bin/python"),
-               (os.getpid(), f"{venv}/bin/python", f"{venv}/bin/python")]
-    assert launch.strays(config, processes=lambda: iter(listing)) == [101, 102, 103]
+    # 101, 102: vLLM's (one renamed, out of its group, its program any CPython: the sandbox is the same); 103: a
+    # process under another sandbox (the front's, which may not write in the cache); 104: not sandboxed at all (the
+    # launchers, nsf, uv) though it may write there
+    sandbox = FakeSandbox(config["cache"], sandboxed={101, 102, 103, os.getpid()}, writers={101, 102, 104,
+                                                                                            os.getpid()})
+    identify = functools.partial(launch.server_process, check=sandbox)
+    listing = [101, 102, 103, 104, os.getpid()]
+    assert launch.strays(config, processes=lambda: listing, identify=identify) == [101, 102]
+    assert (104, None, launch.SANDBOX_FILTER_NONE) in sandbox.asked
+    assert not [a for a in sandbox.asked if a[0] == 104 and a[1]]           # an unsandboxed one is not asked further
     victim = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
-        assert launch.kill_strays(config, "before its start",
-                                  processes=lambda: iter([(victim.pid, f"{venv}/bin/python", "")])) == [victim.pid]
+        sandbox.sandboxed.add(victim.pid)
+        sandbox.writers.add(victim.pid)
+        assert launch.kill_strays(config, "before its start", processes=lambda: [victim.pid],
+                                  identify=identify) == [victim.pid]
         assert victim.wait(timeout=10) == -9
     finally:
         victim.kill()
-    assert launch.kill_strays(config, "after it ended", processes=lambda: iter([])) == []
+    assert launch.kill_strays(config, "after it ended", processes=lambda: [], identify=identify) == []
+
+
+def test_a_process_is_checked_again_just_before_it_is_killed(tmp_path):
+    config = settings(tmp_path)
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    answers = iter([True, False])                     # listed as the server's; by the kill, its number is another's
+    try:
+        assert launch.kill_strays(config, "before its start", processes=lambda: [other.pid],
+                                  identify=lambda pid, cache: next(answers)) == []
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_the_sandbox_question_fails_closed_where_it_cannot_be_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "_SANDBOX", [])
+    monkeypatch.setattr(launch.sys, "platform", "linux")
+    with pytest.raises(OSError, match="no sandbox_check"):
+        launch.strays(settings(tmp_path), processes=lambda: [1])
+
+
+def test_the_strays_command_needs_only_the_cache_folder(tmp_path, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(launch, "kill_strays", lambda config, when: seen.append(config) or [7])
+    assert launch.main(["strays", "--cache", str(tmp_path / "c")]) == 0
+    assert seen == [{"cache": str(tmp_path / "c")}] and json.loads(capsys.readouterr().out) == {"killed": [7]}
+    with pytest.raises(SystemExit):
+        launch.main(["strays"])
+    with pytest.raises(SystemExit):
+        launch.main(["server"])
 
 
 def test_vllms_group_is_killed_inside_launchds_exit_timeout_and_only_in_this_launchers_copy():
@@ -340,11 +396,6 @@ def test_vllms_group_is_killed_inside_launchds_exit_timeout_and_only_in_this_lau
     module = importlib.util.module_from_spec(other)
     other.loader.exec_module(module)
     assert module.STOP_SECONDS == 20.0
-
-
-def test_the_launchers_run_on_the_resolved_interpreter_so_only_the_server_goes_by_the_environments_name(tmp_path):
-    source = (ROOT / "src" / "neuroscifi" / "machine" / "darwin" / "model_metal.py").read_text()
-    assert "launcher = [os.path.realpath(self.python(home)), \"-I\", \"-S\"" in source
 
 
 @pytest.mark.parametrize("names,kept", [
@@ -362,7 +413,8 @@ def test_the_socket_guard_kills_the_server_on_any_internet_socket_off_loopback(t
         return names
     try:
         thread = threading.Thread(target=launch.guard, args=(child.pid, settings(tmp_path), done, found, seen),
-                                  kwargs={"others": lambda: [stray.pid], "read": read, "poll": 0.05})
+                                  kwargs={"others": lambda: [stray.pid], "read": read, "poll": 0.05,
+                                          "identify": lambda pid, cache: pid == stray.pid})
         thread.start()
         if kept:
             import time
@@ -441,15 +493,29 @@ def test_good_files_start_vllm_under_the_group_watchdog_with_its_cap(tmp_path, s
     def supervise(argv, env, cap, pid_file, what, *, watch=None):
         seen.update(cap=cap, what=what, env=env, watch=watch, argv=argv)
         return 0
+    kills = []
     launch.base.supervise, original = supervise, launch.base.supervise
+    kill, launch.kill_strays = launch.kill_strays, lambda config, when: kills.append(when) or []
+    asked, launch._sandbox_check = launch._sandbox_check, lambda: (None, 0)
     try:
         assert launch.serve(settings(tmp_path, sockets=str(sockets))) == 0
     finally:
-        launch.base.supervise = original
+        launch.base.supervise, launch.kill_strays, launch._sandbox_check = original, kill, asked
+    assert kills == ["before its start", "after it ended"]
     assert seen["what"] == "server" and seen["cap"] == 60 * GIB and seen["watch"].__qualname__ == \
         "guarded_watch.<locals>.run"
     assert seen["env"] == launch.server_env(settings(tmp_path, sockets=str(sockets)))
     assert (tmp_path / "cache" / "tmp").is_dir() and stat.S_IMODE(sockets.stat().st_mode) == 0o700
+
+
+def test_vllm_is_not_started_where_the_processes_under_its_sandbox_cannot_be_found(tmp_path, sockets, monkeypatch):
+    _files(tmp_path)
+    monkeypatch.setattr(launch, "_SANDBOX", [])
+    monkeypatch.setattr(launch.sys, "platform", "linux")
+    monkeypatch.setattr(launch.base, "supervise", lambda *a, **k: pytest.fail("started"))
+    config = settings(tmp_path, sockets=str(sockets))
+    assert launch.serve(config) == 0                           # launchd does not start it again every 10 s
+    assert "cannot be found on this Mac" in Path(launch.refused_file(config)).read_text()
 
 
 def test_model_vllm_sb_opens_multiprocessings_semaphores_by_their_prefix_and_no_other_ipc():
@@ -607,21 +673,60 @@ def test_switching_providers_stops_the_other_ones_agents_first_and_each_knows_it
                                                                                             '{"killed": [7]}', ""))
     assert sorted(c for c in srv.supervision.calls if c[0] == "stop") == [("stop", "neuroscifi.model"),
                                                                           ("stop", "neuroscifi.model-front")]
-    assert ran == [[os.path.realpath(srv.python(home)), "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays",
-                    "--config", str(srv.place("config", home))]]
+    assert ran == [[sys.executable, "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays",
+                    "--cache", str(srv.place("cache", home))]]
 
 
-def test_stopping_vllm_metal_kills_what_still_runs_its_interpreter(tmp_path):
+def test_stopping_vllm_metal_kills_what_still_runs_under_its_sandbox(tmp_path):
     srv, home = metal_runner(tmp_path)
     srv.configure(home, _where(tmp_path))
     ran = []
-    assert srv.stop(run=lambda argv, timeout: ran.append(argv), home=home)["strays"] == []    # nothing installed
-    srv.python(home).parent.mkdir(parents=True, exist_ok=True)
-    srv.python(home).write_text("")
+    assert srv.stop(run=lambda argv, timeout: ran.append(argv), home=home)["strays"] == []      # no answer: none
     done = srv.stop(run=lambda argv, timeout: ran.append(argv) or subprocess.CompletedProcess(
         argv, 0, '{"killed": [41, 42]}\n', ""), home=home)
-    assert done == {"ok": True, "detail": "stopped", "strays": [41, 42]} and ran[-1][-3:] == [
-        "strays", "--config", str(srv.place("config", home))]
+    assert done == {"ok": True, "detail": "stopped", "strays": [41, 42]}
+    assert ran[-1] == [sys.executable, "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays", "--cache",
+                       str(srv.place("cache", home))]
+
+
+def test_uninstall_kills_what_still_runs_under_vllm_metals_sandbox_once_the_models_agent_is_stopped(tmp_path,
+                                                                                                    monkeypatch):
+    from neuroscifi import uninstall_cli
+    from neuroscifi.machine.darwin import model_metal
+    ran, killed = [], []
+    host = type("Host", (), {"which": staticmethod(lambda name: "/bin/launchctl"),
+                             "run": staticmethod(lambda argv, timeout: ran.append(argv))})()
+    monkeypatch.setattr(uninstall_cli, "refused", lambda target, w: None)
+    monkeypatch.setattr(model_metal, "kill_strays", lambda home, native, run: killed.append(
+        (type(native).__name__, native.place("cache", home))) or [])
+    for label in ("neuroscifi.model-front", "neuroscifi.model"):
+        plist = tmp_path / f"{label}.plist"
+        plist.write_text("")
+        item = uninstall_cli.Item(f"install:{label}", "launchd", "an agent", str(plist), uninstall_cli.APP)
+        assert uninstall_cli._act(item, host, None, {}, None) is None and not plist.exists()
+    assert [a[:2] for a in ran] == [["launchctl", "bootout"]] * 2
+    assert killed == [("VllmMetal", Path.home() / "Library" / "Caches" / "neuroscifi" / "model-metal")]
+
+
+def test_its_environment_is_never_changed_under_a_server_that_may_run(tmp_path):
+    srv, home = metal_runner(tmp_path)
+    srv.configure(home, _where(tmp_path))
+    srv.place("venv", home).mkdir(parents=True, exist_ok=True)
+    order = []
+    srv.supervision.stop = lambda name, run: order.append(("stop", name)) or {"ok": True, "detail": "stopped"}
+    srv._uv = lambda home, which: "/x/uv"
+
+    def run(argv, timeout):
+        order.append(tuple(argv[:3]))
+        return subprocess.CompletedProcess(argv, 1, "", "no")
+    assert srv.install_runtime(home, run=run, which=lambda n: None)
+    assert order[:2] == [("stop", "neuroscifi.model-front"), ("stop", "neuroscifi.model")]
+    assert order[2] == (sys.executable, "-I", "-S")                                      # strays killed next
+    assert order[3][:2] == ("/x/uv", "venv")                                             # then the environment
+    order.clear()
+    (home / "Library" / "LaunchAgents" / "neuroscifi.model.plist").unlink()             # not vllm-metal's agents
+    srv.install_runtime(home, run=run, which=lambda n: None)
+    assert order[0][:2] == ("/x/uv", "venv")
 
 
 # ---- the person's choice at setup (D23) -------------------------------------------------------------------------------
