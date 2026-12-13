@@ -328,9 +328,39 @@ def probe(a) -> int:
            "other_rows": {k: v for k, v in rows.items() if k not in ROWS}, "exit": report["exit"],
            "tokenize_count": len(report.get("tokenize", []))}
     out["provider"] = a.provider
+    if {"L4", "L5"} & set(bad):
+        out["answers"] = _answers(a)
     _write(a.evidence, "probe.json", out)
     (Path(a.evidence) / "probe-report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     return 0 if not bad else 1
+
+
+def _answers(a) -> dict:
+    """What the server wrote for L4 and L5's requests (random weights), when a row did not pass: the evidence of why
+    (the rows themselves keep only the answer's shape)."""
+    import types
+    from neuroscifi.stack.contract import model as rows
+    ctx = types.SimpleNamespace(served=lambda: TINY["served"], random_weights=True)
+    fmt = {"type": "json_schema", "json_schema": {"name": "nsf_contract_l4", "schema": rows.L4_SCHEMA, "strict": True}}
+    asks = {"L4": rows._chat(ctx, messages=[{"role": "user", "content": rows.L4_PROMPT}], response_format=fmt,
+                             max_tokens=rows.RANDOM_TOKENS),
+            "L5": rows._l5_payload(ctx, False)}
+    key = Path(a.key or Path.home() / ".config" / "neuroscifi" / "inference" / "api_key").read_text().strip()
+    out, opener = {}, urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for row, payload in asks.items():
+        request = urllib.request.Request(f"http://127.0.0.1:{a.port}/v1/chat/completions",
+                                         data=json.dumps(payload).encode(), method="POST",
+                                         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        try:
+            with opener.open(request, timeout=120) as reply:
+                body = json.loads(reply.read())
+            choice = body["choices"][0]
+            out[row] = {"finish_reason": choice.get("finish_reason"), "usage": body.get("usage"),
+                        "content": (choice["message"].get("content") or "")[:800],
+                        "tool_calls": choice["message"].get("tool_calls")}
+        except (OSError, ValueError, KeyError, IndexError) as error:
+            out[row] = {"error": f"{type(error).__name__}: {str(error)[:300]}"}
+    return out
 
 
 def stop(a) -> int:
