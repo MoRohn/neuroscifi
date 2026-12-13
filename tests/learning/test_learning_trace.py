@@ -105,7 +105,10 @@ def _meta(rows):
     meta = {key: value for key, value in rows}
     birth = json.loads(meta.pop("birth"))
     birth.pop("schema_version")
-    return meta | {"birth": birth}
+    birth.pop("software_version")           # main's is its own (0.7.0); this tree's is the release candidate's
+    moved = json.loads(meta.pop("graph_rule_migration"))
+    moved.pop("software_version")
+    return meta | {"birth": birth, "graph_rule_migration": moved}
 
 
 @pytest.mark.parametrize("rule", ["rules-v1", "information-v1"])
