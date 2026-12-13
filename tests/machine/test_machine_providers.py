@@ -75,9 +75,9 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     every = providers.from_data(mac_data())
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
-    assert sorted(built) == [("memory", "memory-server-mps"), ("search", "searxng-vm"),
+    assert sorted(built) == [("memory", "memory-server-mps"), ("model", "llama-cpp"), ("search", "searxng-vm"),
                              ("voice", "kokoro-tts-cpu-mps"), ("voice", "whisper-cpp-asr")]   # search (MS-19), memory
-    for service, found in every.items():                                          # (MS-20), speech (MS-21, MS-22)
+    for service, found in every.items():          # (MS-20), speech (MS-21, MS-22), the local model (MS-24b)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
             assert not p.containers                      # no Mac provider runs in a Docker on the PATH
@@ -97,6 +97,9 @@ def test_a_mac_never_says_available_for_what_is_not_built():
         if name == "voice":                                    # speech recognition built by MS-21: and only that
             assert out.ok and "speech recognition only" in out.detail
             continue
+        if name == "model":                                    # llama.cpp built by MS-24b, on a Mac of 96 GiB or more
+            assert out.ok and "llama.cpp's llama-server" in out.detail and out.others == 1
+            continue
         assert not out.ok and out.status in (providers.NOT_BUILT, providers.NONE)
         assert "available" not in out.detail and ("not built for a Mac yet" in out.detail or name == "vision")
 
@@ -114,7 +117,10 @@ def test_no_mac_provider_claims_to_equal_the_spark():
 
 def test_the_owner_decisions_are_in_the_data():
     every = providers.from_data(mac_data())
-    assert [p.id for p in every["model"]] == ["vllm-metal", "llama-cpp"]                   # DESIGN §6.2 order
+    # DESIGN §6.2 put vllm-metal first; it is not built (MS-24a), so llama.cpp (MS-24b) comes first meanwhile: setup
+    # never moves to the next candidate on its own (D23), so the one that serves must be the first
+    assert [p.id for p in every["model"]] == ["llama-cpp", "vllm-metal"]
+    assert every["model"][0].built and not every["model"][1].built and every["model"][1].package == "MS-24a"
     assert all(p.min_memory_gb == 96 and p.memory_decision == "D6" for p in every["model"])
     memory = every["memory"][0]                    # D5 changed by the owner: built by MS-20, under its sandbox
     assert memory.package == "MS-20" and memory.built and memory.off is None and "sandbox" in memory.runtime
@@ -132,7 +138,7 @@ def test_the_owner_decisions_are_in_the_data():
 @pytest.mark.parametrize("gib,said", [(64, True), (36, True), (95.5, True), (96, False), (128, False)])
 def test_a_mac_below_96_gib_is_told_the_local_model_stays_off(gib, said):
     out = mac(lambda: int(gib * GIB_)).providers.availability("model", label="the local model")
-    assert out.status == providers.NOT_BUILT
+    assert out.status == (providers.OFF if said else providers.AVAILABLE)
     assert ("needs at least 96 GiB (decision D6)" in out.detail) is said
     assert (providers.OFF in out.reasons) is said
     if said and gib == 64:
@@ -187,7 +193,7 @@ def test_the_mac_list_is_read_at_every_call(tmp_path):
 @pytest.mark.parametrize("change,words", [
     (lambda d: d.update(version=2), "version 1"),
     (lambda d: d["services"].update(printer=[]), "not a stack service"),
-    (lambda d: d["services"]["model"][0].pop("package"), "names the package"),
+    (lambda d: d["services"]["model"][1].pop("package"), "names the package"),
     (lambda d: d["services"]["model"][0].update(built="no"), "true or false"),
     (lambda d: d["services"]["model"][0].update(min_memory_gb=96.5), "whole GB"),
     (lambda d: d["services"]["search"][0].update(blocked={"decision": "D1", "until": "AM-6.11"}), "its decision"),
@@ -206,7 +212,11 @@ def test_a_broken_list_is_refused_with_the_entry(change, words):
 def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path):
     fake = FakeDocker({}, set())
     host = make_host(tmp_path, fake, memory=lambda: pytest.fail("a Mac's memory is the adapter's (sysctl)"))
-    with machine.use(mac(lambda: 64 * GIB_)):
+    data = mac_data()
+    data["services"]["model"] = data["services"]["model"][1:]          # vllm-metal alone: not built (MS-24a)
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps(data))
+    with machine.use(mac(lambda: 64 * GIB_, path)):
         check = services.preflight("model", host)
         now = services.status("model", host)
         later = services.on_demand_preflight("vision", host)
@@ -304,7 +314,8 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
         assert setup_cli._chosen_providers(list(services.STACK)) == {}
     with machine.use(DARWIN):
         assert setup_cli._chosen_providers(list(services.STACK)) == {
-            "search": "searxng-vm", "memory": "memory-server-mps", "voice": "whisper-cpp-asr"}   # MS-19, MS-20, MS-21
+            "search": "searxng-vm", "memory": "memory-server-mps", "voice": "whisper-cpp-asr",   # MS-19, MS-20, MS-21
+            "model": "llama-cpp"}                                                                # MS-24b
     data = mac_data()
     data["services"]["model"][0].update(built=True, min_memory_gb=None, memory_decision=None)
     path = tmp_path / "providers.json"
@@ -312,5 +323,5 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
     built = machine.Machine(kernel="darwin", adapters="darwin", facts=DARWIN.facts, isolation=DARWIN.isolation,
                             supervision=DARWIN.supervision, providers=FromData(path), seams=DARWIN.seams)
     with machine.use(built):
-        assert setup_cli._chosen_providers(["search", "model"]) == {"search": "searxng-vm", "model": "vllm-metal"}
+        assert setup_cli._chosen_providers(["search", "model"]) == {"search": "searxng-vm", "model": "llama-cpp"}
 

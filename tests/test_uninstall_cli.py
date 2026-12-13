@@ -574,7 +574,7 @@ def test_a_launchd_agent_a_later_package_lists_is_booted_out_then_removed(box, m
     box.install()
     agents = box.home / "Library" / "LaunchAgents"
     agents.mkdir(parents=True)
-    (agents / "neuroscifi.model.plist").write_text("<plist/>")
+    (agents / "neuroscifi.later.plist").write_text("<plist/>")
     (agents / "com.example.plist").write_text("<plist/>")
     (box.fakes / "launchctl").write_text('#!/bin/sh\necho "launchctl $*" >> "$FAKE_DOCKER_LOG.launchctl"\n')
     (box.fakes / "launchctl").chmod(0o755)
@@ -582,8 +582,8 @@ def test_a_launchd_agent_a_later_package_lists_is_booted_out_then_removed(box, m
                                                   "level": "app", "path": "{home}/Library/LaunchAgents/neuroscifi.*"},
                                                  *uninstall_cli.PATHS])
     assert box.run("--yes")[0] == 0
-    assert not (agents / "neuroscifi.model.plist").exists() and (agents / "com.example.plist").exists()
-    assert f"bootout gui/{os.getuid()}/neuroscifi.model" in \
+    assert not (agents / "neuroscifi.later.plist").exists() and (agents / "com.example.plist").exists()
+    assert f"bootout gui/{os.getuid()}/neuroscifi.later" in \
         (box.base / "docker.log.launchctl").read_text()
 
 

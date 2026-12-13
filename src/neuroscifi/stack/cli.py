@@ -9,7 +9,7 @@
   nsf services fetch [NAME...] [--yes]      download the missing weights and images, and nothing else (nothing is
                                             started, no individual is needed); asks first, or --yes
   nsf services verify [NAME...]             check every weights file in place against its pinned sha256
-  nsf services probe [NAME...] [--offline] [--out FILE]
+  nsf services probe [NAME...] [--offline] [--out FILE] [--random-weights]
                                             check each running service against what NeuroSciFi needs from it
                                             (docs/platform/SERVICE_CONTRACTS.md); starts, stops and changes
                                             nothing; --offline leaves out the one search that reaches the internet;
@@ -249,7 +249,7 @@ def _probe(a, names) -> int:
               file=sys.stderr)
         return 2
     try:
-        report = contract.probe(names, offline=a.offline)
+        report = contract.probe(names, offline=a.offline, random_weights=a.random_weights)
     except KeyboardInterrupt:
         print("\nnsf services: stopped (Ctrl-C). Nothing was changed.", file=sys.stderr)
         return 130
@@ -281,8 +281,9 @@ def _main(a):
     from . import services
     from ..setup_cli import setup_record_path
     probing = a.action == "probe"
-    if not probing and (a.out is not None or a.offline):
-        print("nsf services: --out and --offline belong to probe", file=sys.stderr)
+    if not probing and (a.out is not None or a.offline or a.random_weights):
+        print("nsf services: --out and --offline belong to probe" if not a.random_weights else
+              "nsf services: --random-weights belongs to probe", file=sys.stderr)
         return 2
     if probing and (a.yes or a.timeout is not None or a.db is not None):
         print("nsf services: probe takes no --yes, --timeout or --db", file=sys.stderr)
@@ -363,4 +364,6 @@ def register(sub):
     p.add_argument("--out", type=Path, metavar="FILE", help="probe: also write the JSON report to FILE, a file that "
                                                             "does not exist yet")
     p.add_argument("--offline", action="store_true", help="probe: leave out the search that reaches the internet")
+    p.add_argument("--random-weights", action="store_true", help="probe: the model has random weights (a test model): "
+                                                                 "its tool call is required of the runtime's grammar")
     p.set_defaults(handler=_main)

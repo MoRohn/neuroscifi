@@ -203,7 +203,8 @@ def _wanted(rows, only) -> set | None:
 class _Run:
     """One probe run: the rows, the limits, the shared results and the time budget."""
 
-    def __init__(self, data, *, offline, listeners, limits, reference, expected, wanted, config_dir, given):
+    def __init__(self, data, *, offline, listeners, limits, reference, expected, wanted, config_dir, given,
+                 random_weights=False):
         self.rows, self.offline, self.listeners, self.limits = data["rows"], offline, listeners, limits
         self.health_paths = {name: p["health"] for name, p in data["endpoints"].items()}
         self.reference, self.expected, self.wanted, self.config_dir = reference, expected, wanted, config_dir
@@ -212,6 +213,7 @@ class _Run:
         self.tokenize: list = []
         self.keys: dict = {}
         self.given = given
+        self.random_weights = random_weights
         self.end = time.monotonic() + limits.budget
 
     def key(self, service):
@@ -258,7 +260,7 @@ class _Run:
         ctx = client.Context(endpoint=endpoint, service=service, http=http, key=None, limits=self.limits,
                              results=self.results, expected=self.expected, listeners=self.listeners, port=port,
                              health=health, reference=self.reference, config_dir=self.config_dir,
-                             tokenize=self.tokenize)
+                             tokenize=self.tokenize, random_weights=self.random_weights)
         owner = "unknown"
         for row in rows:
             skip = row["not_applicable"].get(endpoint)
@@ -324,25 +326,32 @@ def _where(host, port) -> str:
 
 def _provided_entries() -> dict:
     """{endpoint: catalog key} of what this computer's own providers load instead of rows.json's entry: speech
-    recognition on a Mac loads whisper.cpp's file, not the Spark's checkpoint (MS-21). Nothing on Linux."""
+    recognition on a Mac loads whisper.cpp's file, not the Spark's checkpoint (MS-21); the local model on a Mac the
+    8-bit file made there, not the Spark's FP8 file (MS-24b). Nothing on Linux."""
     from ... import machine
-    try:
-        found = machine.current().providers.availability("voice", label="voice")
-    except machine.NotOnThisMachine:
-        return {}
-    return {"asr": "whisper-large-v3-turbo-ggml"} if found.ok and getattr(found.provider, "id", "") == \
-        "whisper-cpp-asr" else {}
+    out = {}
+    for service, provider, endpoint, entry in (("voice", "whisper-cpp-asr", "asr", "whisper-large-v3-turbo-ggml"),
+                                               ("model", "llama-cpp", "model", "qwen3-30b-a3b-instruct-2507-q8_0")):
+        try:
+            found = machine.current().providers.availability(service, label=service)
+        except machine.NotOnThisMachine:
+            return {}
+        if found.ok and getattr(found.provider, "id", "") == provider:
+            out[endpoint] = entry
+    return out
 
 
 def probe(names, *, offline=False, endpoints=None, listeners=None, limits=None, reference=None, expected=None,
-          only=None, searxng_config_dir=None, keys=None) -> dict:
+          only=None, searxng_config_dir=None, keys=None, random_weights=False) -> dict:
     """The report of the rows of the services `names` (stack service names) against their providers. `endpoints`
     ({endpoint: (host, port)}, the host an IP address) replaces where the product finds them; `listeners` (port ->
     [(address, uid)] or None) replaces monitor.listeners; `reference` ({served id: reference}) replaces the packaged
     X6 references; `expected` ({endpoint: catalog key}) replaces rows.json's entries; `only` limits the rows (with
     the rows they need); `keys` ({service: key text, or a path (os.PathLike) to a key file read by the product's
     rule for that service}) replaces the key the product reads: never printed, and sent only after the same owner
-    check. Opens nothing for writing; ValueError for an unknown name or rows.json broken."""
+    check. `random_weights`: the model has random weights (the tiny test model of MS-24t): its tool-call row asks the
+    structure of the runtime's own grammar (model.py). Opens nothing for writing; ValueError for an unknown name or
+    rows.json broken."""
     names = list(dict.fromkeys(names))
     unknown = [name for name in names if name not in SERVICES]
     if unknown:
@@ -354,7 +363,7 @@ def probe(names, *, offline=False, endpoints=None, listeners=None, limits=None, 
         listeners = monitor.listeners
     run = _Run(data, offline=offline, listeners=listeners, limits=limits, reference=reference,
                expected={**data["entries"], **_provided_entries(), **(expected or {})}, wanted=_wanted(data["rows"], only),
-               config_dir=searxng_config_dir, given=dict(keys or {}))
+               config_dir=searxng_config_dir, given=dict(keys or {}), random_weights=random_weights)
     given = dict(endpoints or {})
     services = []
     for name in names:
@@ -371,6 +380,7 @@ def probe(names, *, offline=False, endpoints=None, listeners=None, limits=None, 
                          "endpoints": {p: _where(*where[p]) for p in points}, "results": results})
     every = [r for s in services for r in s["results"]]
     report = {"format": FORMAT, "rows_version": data["version"], "neuroscifi": _version(),
+              **({"random_weights": True} if random_weights else {}),
               "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "platform": {"system": platform.system(), "machine": platform.machine()}, "offline": bool(offline),
               "services": services, "tokenize": list(run.tokenize),

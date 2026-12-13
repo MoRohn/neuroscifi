@@ -1,0 +1,20 @@
+# The environment of llama.cpp's converter (convert_hf_to_gguf.py of the pinned llama.cpp v1.1.1 source, package
+# MS-23): the versions its own requirements/requirements-convert_hf_to_gguf.txt names for Python 3.12 (torch 2.11.0,
+# numpy 2.2.x, transformers 4.57.6, sentencepiece < 0.3, protobuf < 5), each pinned exactly, plus what its in-tree
+# gguf-py imports (pyyaml, tqdm, requests). gguf itself is the source tree's gguf-py, never the PyPI package. Made into
+# two hashed locks with uv 0.13.14:
+#   requirements.lock (a Mac):
+#     uv pip compile --generate-hashes --python-version 3.12 --python-platform aarch64-apple-darwin \
+#       --only-binary :all: requirements.in -o requirements.lock
+#   requirements-linux.lock (Linux, scripts/weights only; torch's CPU build, so no CUDA packages): the same with
+#     torch==2.11.0+cpu, --python-platform aarch64-unknown-linux-gnu, --index-url https://pypi.org/simple
+#     --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+# Every other version is the same in both. The environment is made, used for one conversion and removed again.
+torch==2.11.0
+numpy==2.2.6
+sentencepiece==0.2.1
+transformers==4.57.6
+protobuf==4.25.8
+pyyaml
+tqdm
+requests

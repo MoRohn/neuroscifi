@@ -1,0 +1,6 @@
+# The tool that builds llama-server on a Mac (package MS-24b): CMake, which Apple's command line tools do not carry.
+# The same pinned wheel as speech recognition's (deploy/macos/voice/asr/requirements.in), in the model's own Python
+# environment (never Homebrew: owner decision D2 is open). requirements.lock is made from this file with:
+#   uv pip compile --generate-hashes --python-version 3.12 --python-platform aarch64-apple-darwin \
+#     --only-binary :all: requirements.in -o requirements.lock
+cmake==4.5.1

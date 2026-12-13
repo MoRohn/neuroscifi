@@ -1499,6 +1499,14 @@ rm_mac_apps() {
         "$HOME_REAL/Library/Logs/neuroscifi/tts.log" "$HOME_REAL/Library/Logs/neuroscifi/tts.log.1" \
         "$HOME_REAL/.local/share/neuroscifi/venvs/tts" "$HOME_REAL/Library/Caches/neuroscifi/tts" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.tts.pid" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.model.plist" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.model-front.plist" \
+        "$HOME_REAL/Library/Logs/neuroscifi/model.log" "$HOME_REAL/Library/Logs/neuroscifi/model.log.1" \
+        "$HOME_REAL/Library/Logs/neuroscifi/model-front.log" "$HOME_REAL/Library/Logs/neuroscifi/model-front.log.1" \
+        "$HOME_REAL/.local/share/neuroscifi/venvs/model" "$HOME_REAL/.local/share/neuroscifi/venvs/model-convert" \
+        "$HOME_REAL/Library/Caches/neuroscifi/model" "$HOME_REAL/Library/Caches/neuroscifi/l" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model.pid" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model-front.pid" \
         "$HOME_REAL/Library/LaunchAgents/neuroscifi.search-vm.plist" \
         "$HOME_REAL/Library/Logs/neuroscifi/search-vm.log" "$HOME_REAL/Library/Logs/neuroscifi/search-vm.log.1" \
         "$HOME_REAL/.local/share/neuroscifi/vm" "$HOME_REAL/.local/share/neuroscifi/runtimes/search" \
@@ -1546,6 +1554,8 @@ rm_safe() {
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr.plist" "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr-front.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.model.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.model-front.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.search-vm.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
             "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/.local/share/neuroscifi" \
             "$HOME_REAL/.local/state/neuroscifi"; do

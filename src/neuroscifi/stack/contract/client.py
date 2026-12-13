@@ -231,11 +231,13 @@ class Http:
 class Context:
     """What a check gets: its endpoint and service, an Http to it, the key (or why there is none), the limits, the
     results so far ({(row, endpoint): Result}), the expected served names, the listener table, the X6 reference,
-    the health reply of the endpoint, and `deadline`, the row's own (set by the runner before each check)."""
+    the health reply of the endpoint, `random_weights` (the model under test has random weights: model.py asks
+    structure of the runtime's grammar), and `deadline`, the row's own (set by the runner before each check)."""
 
     def __init__(self, *, endpoint, service, http, key, limits, results, expected, listeners, port, health=None,
-                 reference=None, config_dir=None, tokenize=None):
+                 reference=None, config_dir=None, tokenize=None, random_weights=False):
         self.endpoint, self.service, self.http, self.key, self.limits = endpoint, service, http, key, limits
+        self.random_weights = bool(random_weights)     # the tiny test model (MS-24t): structure asked of a grammar
         self.results, self.expected, self.listeners, self.port = results, expected, listeners, port
         self.health, self.reference, self.config_dir = health, reference, config_dir
         self.tokenize = tokenize if tokenize is not None else []

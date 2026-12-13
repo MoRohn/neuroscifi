@@ -1,9 +1,8 @@
 """The providers of a Mac with Apple silicon: deploy/macos/providers.json, read at every call (DESIGN §6.4: the
 order can change after the first real run by an edit of that file, reviewed like a pin change). A provider not built
-yet (the local model, MS-23..MS-24b) says "not built yet" with its package; the search engine (MS-19) runs in a small
-Linux virtual machine and stays blocked until the M7 control passes on the Mac (owner decision D1). A memory minimum
-(D6) is weighed against the Mac's own memory (sysctl hw.memsize, darwin/facts.py), read when a candidate has one;
-memory that cannot be read refuses."""
+yet says "not built yet" with its package; the search engine (MS-19) runs in a small Linux virtual machine and stays
+blocked until the M7 control passes on the Mac (owner decision D1). A memory minimum (D6) is weighed against the Mac's
+own memory (sysctl hw.memsize, darwin/facts.py), read when a candidate has one; memory that cannot be read refuses."""
 from __future__ import annotations
 
 import os
@@ -51,7 +50,7 @@ class FromData:
 
     def runner(self, provider, *, repo=None, home=None):
         """What runs a provider that is not today's containers, or None (the search engine, MS-19; memory by meaning,
-        MS-20; speech recognition, MS-21; speech synthesis, MS-22).
+        MS-20; speech recognition, MS-21; speech synthesis, MS-22; the local model, MS-24b).
         `home`: the account folder its agents, logs and settings go under (a Host's)."""
         if provider.id == "memory-server-mps":
             from .launchd import Launchd
@@ -63,6 +62,11 @@ class FromData:
             from .launchd import Launchd
             return AsrServer(provider, repo=repo or REPO,
                              supervision=Launchd(home=home) if home is not None else None)
+        if provider.id == "llama-cpp":
+            from .launchd import Launchd
+            from .model import LlamaServer
+            return LlamaServer(provider, repo=repo or REPO,
+                               supervision=Launchd(home=home) if home is not None else None)
         if provider.id == "searxng-vm":
             from .container_runtime import SearchVm
             from .launchd import Launchd

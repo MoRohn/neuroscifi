@@ -1,0 +1,37 @@
+{
+ "about": "llama.cpp's source, built on the Mac by `nsf services fetch model` (package MS-24b), and the source of the converter that makes the 8-bit model file (convert_hf_to_gguf.py and its gguf-py, package MS-23): one pinned release for both. GitHub's own tarball of the release tag v1.1.1 (published 2026-12-04); its sha256 was taken 2026-12-12 (two downloads, the same bytes) and is checked before anything is unpacked. GitHub makes this archive on request, so its bytes are stable only as long as GitHub's archiver is: if the sha256 ever differs the build stops and says so (the pin is then re-made by a reviewed edit of this file). The options turn off every download the build could make (the prebuilt chat app from Hugging Face, OpenMP's installer, KleidiAI, llguidance, llama-connect), HTTPS (OpenSSL) and the subprocess support behind the server's built-in tools; FETCHCONTENT_FULLY_DISCONNECTED stays as a second lock.",
+ "version": "v1.1.1",
+ "url": "https://github.com/ggml-org/llama.cpp/archive/refs/tags/v1.1.1.tar.gz",
+ "sha256": "fc070bab744397dba8bff7caf1b14346ff6305418da6a456ac5b74e293e4ed7b",
+ "size": 40268788,
+ "top": "llama.cpp-1.1.1",
+ "licence": "MIT",
+ "program": "llama-server",
+ "converter": "convert_hf_to_gguf.py",
+ "cmake_args": [
+  "-DCMAKE_BUILD_TYPE=Release",
+  "-DBUILD_SHARED_LIBS=OFF",
+  "-DGGML_OPENMP=OFF",
+  "-DGGML_OPENMP_FETCH=OFF",
+  "-DGGML_CPU_KLEIDIAI=OFF",
+  "-DLLAMA_BUILD_TESTS=OFF",
+  "-DLLAMA_BUILD_EXAMPLES=OFF",
+  "-DLLAMA_BUILD_TOOLS=ON",
+  "-DLLAMA_BUILD_SERVER=ON",
+  "-DLLAMA_BUILD_APP=OFF",
+  "-DLLAMA_BUILD_UI=OFF",
+  "-DLLAMA_USE_PREBUILT_UI=OFF",
+  "-DLLAMA_CONNECT=OFF",
+  "-DLLAMA_OPENSSL=OFF",
+  "-DLLAMA_LLGUIDANCE=OFF",
+  "-DLLAMA_SUBPROCESS=OFF",
+  "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+ ],
+ "metal_args": [
+  "-DGGML_METAL=ON",
+  "-DGGML_METAL_EMBED_LIBRARY=ON"
+ ],
+ "cpu_args": [
+  "-DGGML_METAL=OFF"
+ ]
+}

@@ -77,8 +77,10 @@ from .setup_record import setup_record_path
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
 DEFAULT_PORT = 8765
 MODEL_PROBE_SECONDS = 2.0
-# On a Mac (beta) no model server is bundled: setup uses one the person already runs, on its usual loopback address,
-# when --model-url is not given. Nothing is downloaded or installed for it.
+# On a Mac (beta) the local model is a service added with `nsf setup --with model` (llama.cpp, MS-24b, on a Mac with
+# at least 96 GiB): it answers at DEFAULT_MODEL_URL, asked first when this Mac's providers serve it. Else setup uses a
+# server the person already runs, on its usual loopback address, when --model-url is not given; nothing is downloaded
+# or installed for that one.
 MAC_MODEL_SERVERS = (("Ollama", "http://127.0.0.1:11434/v1"), ("LM Studio", "http://127.0.0.1:1234/v1"))
 MAC_NO_MODEL = ("no local model server runs on this Mac (Ollama at 127.0.0.1:11434, LM Studio at 127.0.0.1:1234), "
                 "so your Neuro agent's answers quote your own sources (extractive) meanwhile; an Ollama or LM Studio "
@@ -86,6 +88,7 @@ MAC_NO_MODEL = ("no local model server runs on this Mac (Ollama at 127.0.0.1:114
 BACKGROUND_PRIORITY = 10       # the `priority` of autonomous model calls on a vLLM server (lower is served first)
 MEMORY_PROBE_SECONDS = 5.0     # one real request per memory model (its first one after a start is the slowest)
 MEMORY_SETUP_KEY = "semantic_setup"     # meta: what this command wrote, so a later run can tell the owner's edits
+MODEL_SETUP_KEY = "model_setup"         # meta: the answer model setup picked itself on a Mac (url, model, key file)
 MEMORY_START = "bash deploy/memory/run.sh start"
 RENEW_DAYS = 30
 WITHOUT = ("search", "model", "memory", "voice", "vision", "autonomy", "files")
@@ -416,13 +419,28 @@ def _model(report, a, db):
                     "set them again with nsf llm config --url URL (that starts them again), then nsf setup")
         return
     mac = sys.platform == "darwin" and a.model_url == DEFAULT_MODEL_URL
+    # this Mac's own local model first, when its providers serve it here (llama.cpp, MS-24b)
+    candidates = ([DEFAULT_MODEL_URL] if _chosen_providers(["model"]) else []) + [u for _, u in MAC_MODEL_SERVERS] \
+        if mac else [a.model_url]
     current = iconfig.get_config(db) if db is not None else None
-    if current is not None and current.configured:
-        same = current.base_url in ([u for _, u in MAC_MODEL_SERVERS] if mac else [a.model_url.rstrip("/")])
+    # a server setup chose itself on a Mac (and nobody changed since) gives way to this Mac's own local model once
+    # that answers here; until it does, it is kept, and a server or model the owner set is never replaced
+    own = mac and candidates[0] == DEFAULT_MODEL_URL and current is not None and current.configured and \
+        current.base_url in [u for _, u in MAC_MODEL_SERVERS] and _model_pick(db) == _pick_of(current)
+    here = DEFAULT_MODEL_URL.rstrip("/")
+    # this Mac's own model, served now (its name), when another server answers instead
+    ready = _answers(DEFAULT_MODEL_URL) if mac and candidates[0] == DEFAULT_MODEL_URL and current is not None and \
+        current.configured and current.base_url.rstrip("/") != here else None
+    if current is not None and current.configured and not (own and ready):
+        same = current.base_url in ([u.rstrip("/") for u in candidates] if mac else [a.model_url.rstrip("/")])
         _step(report, "model", "already done", f"configured: {current.base_url}"
-              + ("" if same else " (kept; change it with nsf llm config --url URL)"), model=current.model or None)
+              + ("" if same else " (kept; change it with nsf llm config --url URL)")
+              + (f"; this Mac's own local model is ready; to use it: nsf llm config --url {here} --model {shlex.quote(ready)}"
+                 if ready else ""), model=current.model or None)
         return
-    for url in [u for _, u in MAC_MODEL_SERVERS] if mac else [a.model_url]:
+    if own:
+        candidates = [DEFAULT_MODEL_URL]
+    for url in candidates:
         try:
             cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
                                           connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)
@@ -450,6 +468,9 @@ def _model(report, a, db):
         _step(report, "model", "would do", f"configure {cfg.base_url} with model {model}", model=model)
         return
     changes = {"base_url": cfg.base_url, "model": model}
+    replaced = f"{current.base_url} with model {current.model or 'its first'}" if own else ""
+    if own:
+        changes["key_file"] = ""        # the default key file (this Mac's own model's), not the replaced server's
     # A vLLM server says so in /models. deploy/vllm runs it with priority scheduling, and vLLM accepts the request's
     # `priority` under either policy, so background research is sent behind the owner's questions. Any other
     # server is sent nothing it may not know (nsf llm config --set background_priority=N to change either way).
@@ -460,10 +481,49 @@ def _model(report, a, db):
         vllm = _reads_priority(cfg)
     if vllm:
         changes["background_priority"] = BACKGROUND_PRIORITY
-    iconfig.set_config(db, changes, time.time())
+    saved = iconfig.set_config(db, changes, time.time())
+    if mac:
+        _remember_pick(db, saved)
     _step(report, "model", "done", f"configured {cfg.base_url} with model {model}"
+          + (f" (this Mac's own local model, in place of {replaced}, which setup chose earlier)" if own else "")
           + (f"; background research is sent with priority {BACKGROUND_PRIORITY}, behind your questions" if vllm else ""),
           model=model)
+
+
+def _pick_of(cfg) -> dict:
+    return {"base_url": cfg.base_url, "model": cfg.model, "key_file": cfg.key_file}
+
+
+def _model_pick(db) -> dict | None:
+    """What setup itself configured as the answer model on a Mac (MODEL_SETUP_KEY), or None."""
+    if db is None:
+        return None
+    row = db.execute("SELECT value FROM meta WHERE key=?", (MODEL_SETUP_KEY,)).fetchone()
+    try:
+        found = json.loads(row[0]) if row else None
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def _remember_pick(db, cfg) -> None:
+    from .instance import store
+    with store.write(db):
+        db.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                   (MODEL_SETUP_KEY, json.dumps(_pick_of(cfg), sort_keys=True)))
+
+
+def _answers(url) -> str | None:
+    """The first model a model server at `url` lists now (one short try, the key setup would send), else None."""
+    from .inference import config as iconfig
+    from .inference.gateway import Gateway, InferenceError
+    try:
+        cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
+                                      connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)
+        served = Gateway(cfg, key=iconfig.read_key(cfg)).models(retries=0)
+    except InferenceError:
+        return None
+    return str(served[0].get("id") or "") or None if served else None
 
 
 def _served_here(name):

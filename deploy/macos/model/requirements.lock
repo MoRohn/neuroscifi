@@ -1,0 +1,4 @@
+# Made from requirements.in (see there how); installed with uv pip sync --require-hashes --only-binary :all: into the
+# local model's own Python environment (src/neuroscifi/machine/darwin/model.py).
+cmake==4.5.1 \
+    --hash=sha256:0186dbbe478778bf84be5285ae3ed7efdf16cd7956aa10b150b52d3d3846c853
