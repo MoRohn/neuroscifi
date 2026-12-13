@@ -75,12 +75,12 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     every = providers.from_data(mac_data())
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
-    assert sorted(built) == [("memory", "memory-server-mps"), ("model", "llama-cpp"), ("search", "containers"),
-                             ("voice", "kokoro-tts-cpu-mps"), ("voice", "whisper-cpp-asr")]   # the pinned image in a Docker
-    for service, found in every.items():   # already running; memory (MS-20), speech (MS-21, MS-22), the model (MS-24b)
+    assert sorted(built) == [("memory", "memory-server-mps"), ("model", "llama-cpp"), ("search", "searxng-vm"),
+                             ("voice", "kokoro-tts-cpu-mps"), ("voice", "whisper-cpp-asr")]   # search (MS-19), memory
+    for service, found in every.items():          # (MS-20), speech (MS-21, MS-22), the local model (MS-24b)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
-            assert p.containers == (p.id == "containers")
+            assert not p.containers                      # no Mac provider runs in a Docker on the PATH
             if not p.built:
                 assert p.limitations, f"{service}/{p.id} names what it cannot promise"
 
@@ -88,9 +88,8 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
 def test_a_mac_never_says_available_for_what_is_not_built():
     for name in services.STACK:
         out = mac(lambda: 192 * GIB_).providers.availability(name, label=services.STACK[name].label)
-        if name == "search":                                   # built, and blocked by D1 until the control passes
-            assert out.status == providers.BLOCKED and "(decision D1)" in out.detail
-            assert "host.docker.internal" in out.detail
+        if name == "search":                    # built (MS-19): D1's control is the service's own (native_search)
+            assert out.ok and "small Linux virtual machine" in out.detail
             continue
         if name == "memory":                                   # built by MS-20: available, and says what serves it
             assert out.ok and "NeuroSciFi's own memory server" in out.detail
@@ -125,10 +124,14 @@ def test_the_owner_decisions_are_in_the_data():
     assert all(p.min_memory_gb == 96 and p.memory_decision == "D6" for p in every["model"])
     memory = every["memory"][0]                    # D5 changed by the owner: built by MS-20, under its sandbox
     assert memory.package == "MS-20" and memory.built and memory.off is None and "sandbox" in memory.runtime
-    assert [(p.id, p.blocked["decision"], p.blocked["until"]) for p in every["search"]] == \
-        [("containers", "D1", "AM-6.11"), ("searxng-colima", "D1", "AM-6.11")]
-    homebrew = [pre for found in every.values() for p in found for pre in p.prerequisites if "Homebrew" in pre.what]
-    assert homebrew and all("D2" in pre.what and not pre.pinned for pre in homebrew)
+    search = every["search"]                  # D1: one provider, blocked by its own control until M7 passes (MS-19)
+    assert [p.id for p in search] == ["searxng-vm"] and search[0].blocked is None and search[0].package == "MS-19"
+    assert any("control M7" in text and "(decision D1)" in text for text in search[0].limitations)
+    assert "Docker Desktop" in search[0].licence and "paid for larger ones" in search[0].licence
+    for found in every.values():              # D2: Homebrew waits for the owner; nothing is installed with it
+        for p in found:
+            for pre in p.prerequisites:
+                assert "Homebrew" not in pre.what.replace("no Homebrew", ""), pre.what
     assert every["vision"] == ()
 
 
@@ -193,7 +196,7 @@ def test_the_mac_list_is_read_at_every_call(tmp_path):
     (lambda d: d["services"]["model"][1].pop("package"), "names the package"),
     (lambda d: d["services"]["model"][0].update(built="no"), "true or false"),
     (lambda d: d["services"]["model"][0].update(min_memory_gb=96.5), "whole GB"),
-    (lambda d: d["services"]["search"][0]["blocked"].pop("why"), "its decision"),
+    (lambda d: d["services"]["search"][0].update(blocked={"decision": "D1", "until": "AM-6.11"}), "its decision"),
     (lambda d: d["services"]["voice"][0]["prerequisites"][0].pop("admin"), "pinned and admin"),
     (lambda d: d["services"]["voice"][0].update(colour="red"), "unknown keys"),
 ])
@@ -224,12 +227,16 @@ def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path
     assert fake.calls == []                                                # Docker was never asked
 
 
-def test_on_a_mac_the_search_engine_is_blocked_whichever_docker_runs(tmp_path):
-    """Owner decision D1: blocked until the M7 control (AM-6.11) passes, so a Mac's --full setup leaves it out."""
+def test_on_a_mac_that_cannot_run_a_virtual_machine_the_search_engine_says_so_and_docker_is_never_asked(tmp_path):
+    """MS-19: a Mac whose virtualization support cannot be read (here: no sysctl answer) refuses, never "ready"."""
     fake = FakeDocker({}, set())
     with machine.use(DARWIN):
-        check = services.preflight("search", make_host(tmp_path, fake))
-    assert check["code"] == "blocked" and "control M7" in check["detail"] and fake.calls == []
+        host = make_host(tmp_path, fake)
+        check = services.preflight("search", host)
+        now = services.status("search", host)
+    assert check["code"] == "no_provider" and "cannot start on this computer" in check["detail"]
+    assert now["state"] == "cannot_run" and "cannot start on this computer" in now["detail"]
+    assert {tuple(c) for c in fake.calls} == {("sysctl", "-n", "kern.hv_support")}
 
 
 def test_on_linux_the_checks_are_as_before(tmp_path):
@@ -306,9 +313,9 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
     with machine.use(LINUX):
         assert setup_cli._chosen_providers(list(services.STACK)) == {}
     with machine.use(DARWIN):
-        assert setup_cli._chosen_providers(list(services.STACK)) == {"memory": "memory-server-mps",   # MS-20, MS-21,
-                                                                     "voice": "whisper-cpp-asr",        # MS-24b
-                                                                     "model": "llama-cpp"}
+        assert setup_cli._chosen_providers(list(services.STACK)) == {
+            "search": "searxng-vm", "memory": "memory-server-mps", "voice": "whisper-cpp-asr",   # MS-19, MS-20, MS-21
+            "model": "llama-cpp"}                                                                # MS-24b
     data = mac_data()
     data["services"]["model"][0].update(built=True, min_memory_gb=None, memory_decision=None)
     path = tmp_path / "providers.json"
@@ -316,5 +323,5 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
     built = machine.Machine(kernel="darwin", adapters="darwin", facts=DARWIN.facts, isolation=DARWIN.isolation,
                             supervision=DARWIN.supervision, providers=FromData(path), seams=DARWIN.seams)
     with machine.use(built):
-        assert setup_cli._chosen_providers(["search", "model"]) == {"model": "llama-cpp"}
+        assert setup_cli._chosen_providers(["search", "model"]) == {"search": "searxng-vm", "model": "llama-cpp"}
 

@@ -812,7 +812,7 @@ def mac_memory_install(box):
     launchctl stand-in that records its calls."""
     for item in mac_installs():
         path = box.home / item["path"][2:]
-        if item["role"] in ("agent", "pid", "key", "config", "log"):
+        if item["role"] in ("agent", "pid", "key", "config", "log", "record"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x" * 100)
             if item["role"] == "log":
@@ -938,7 +938,7 @@ def test_nothing_outside_the_listed_paths_is_touched_and_a_second_run_is_idle(bo
     removed = before - set(box.files())
     listed = tuple(i["path"][2:] for i in mac_installs() if i["role"] not in KEPT_ROLES + ("weights",))
     parents = ("Library/Logs/neuroscifi", "Library/Caches/neuroscifi", ".local/share/neuroscifi/venvs",
-               ".local/state/neuroscifi/run")
+               ".local/share/neuroscifi/runtimes", ".local/state/neuroscifi/run")
     for path in removed:
         assert path.startswith(listed) or path in parents or path.startswith(".local/share/neuroscifi/models") or \
             path in (".local/bin/nsf", ".local/bin/uv", ".local/bin/uvx") or path.startswith(
@@ -955,6 +955,44 @@ def test_without_launchctl_the_plists_are_still_removed(box):
     (box.fakes / "launchctl").unlink()
     assert box.run("--yes")[0] == 0
     assert not (box.home / "Library/LaunchAgents/neuroscifi.memory.plist").exists()
+
+
+def test_the_search_engines_machine_is_deleted_by_its_own_colima_and_nothing_of_the_persons_is_touched(box):
+    """MS-19: `colima delete --force --data` of NeuroSciFi's own profile, with NeuroSciFi's own colima and its own
+    folders only, before the machine's folder goes; a Colima, Lima or Docker of the person's own stays."""
+    box.install()
+    mac_memory_install(box)
+    vm = box.home / ".local/share/neuroscifi/vm"
+    (vm / "nsf-search").mkdir(parents=True)
+    (vm / "nsf-search" / "colima.yaml").write_text("cpu: 2\n")
+    (vm / "_lima" / "colima-nsf-search").mkdir(parents=True)
+    (vm / "_lima" / "colima-nsf-search" / "diffdisk").write_text("disk")
+    log = box.base / "colima.log"
+    colima = box.home / ".local/share/neuroscifi/runtimes/search/bin/colima"
+    colima.parent.mkdir(parents=True)
+    colima.write_text(f'#!/bin/sh\necho "$* {{$COLIMA_HOME}} {{$LIMA_HOME}} {{$DOCKER_CONFIG}}" >> "{log}"\n')
+    colima.chmod(0o755)
+    theirs = [box.home / p for p in (".colima/default/colima.yaml", ".lima/default/lima.yaml", ".docker/config.json",
+                                     "Library/Caches/lima/download/data")]
+    for path in theirs:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("theirs")
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert log.read_text().splitlines() == [f"delete --profile nsf-search --force --data {{{vm}}} "
+                                            f"{{{vm}/_lima}} {{{vm}/_docker}}"]
+    assert not vm.exists() and not (box.home / ".local/share/neuroscifi/runtimes").exists()
+    assert all(path.read_text() == "theirs" for path in theirs)
+
+
+def test_without_its_colima_the_machines_folder_still_goes(tmp_path):
+    vm = tmp_path / "vm"
+    (vm / "nsf-search").mkdir(parents=True)
+    (vm / "nsf-search" / "colima.yaml").write_text("cpu: 2\n")
+    assert "is not there" in uninstall_cli.delete_vm(vm)
+    assert uninstall_cli.delete_vm(tmp_path / "none") is None
+    (vm / "nsf-search" / "colima.yaml").unlink()
+    assert uninstall_cli.delete_vm(vm) is None                  # no profile: nothing to ask colima
 
 
 def test_a_linux_machine_has_none_of_it_to_list(box):

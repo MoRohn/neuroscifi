@@ -96,8 +96,10 @@ PATHS = [
 # reads it, machine/darwin/memory.py installs from it); the removal derives its entries from there. The role says what
 # is done at the default level: the app (agents, venvs, the conversion environment, caches, sockets, pids, logs) goes, APP; the settings, the key
 # and the weights are covered by the entries of PATHS above ("config", "models") and so stay at this level. A role this
-# list does not know is shown, kept.
-INSTALL_ROLES = {"agent": APP, "venv": APP, "convert": APP, "cache": APP, "sockets": APP, "pid": APP, "log": APP}
+# list does not know is shown, kept. A "vm" (the search engine's virtual machine, MS-19) is deleted with its own colima
+# first (delete_vm), then its folder goes like any other.
+INSTALL_ROLES = {"agent": APP, "venv": APP, "convert": APP, "cache": APP, "sockets": APP, "pid": APP, "log": APP,
+                 "vm": APP, "runtime": APP, "record": APP}
 INSTALL_COVERED = ("config", "key", "weights")
 
 
@@ -943,6 +945,8 @@ def _act(item, host, w, stopped, services) -> str | None:
         path = Path(item.target)
         if not os.path.lexists(path):
             return None
+        if item.key.split(":")[2:3] == ["vm"]:      # the search engine's machine: stopped and deleted by colima first
+            delete_vm(path)
         if item.kind == "final":   # the program runs from here: removed by rm, with nothing left to import
             done = subprocess.run(["rm", "-rf", "--", str(path)], capture_output=True, text=True,
                                   timeout=COMMAND_TIMEOUT, cwd="/")
@@ -950,6 +954,38 @@ def _act(item, host, w, stopped, services) -> str | None:
         _remove(path, item.keep)
         return None
     return f"no way to remove a {item.kind}"
+
+
+VM_DELETE_TIMEOUT = 300.0
+
+
+def delete_vm(folder: Path) -> str | None:
+    """`colima delete --force --data` of every profile in NeuroSciFi's own Colima folder (`folder`, its COLIMA_HOME),
+    with NeuroSciFi's own colima (runtimes/search/bin beside it) and only its own folders in the environment, so a
+    Colima, Lima or Docker of the person's own is never touched. None when done or nothing to do, else why not (the
+    folder is removed after it either way: the machine's files go with it)."""
+    colima = folder.parent / "runtimes" / "search" / "bin" / "colima"
+    if not folder.is_dir() or folder.is_symlink():
+        return None
+    profiles = sorted(p.name for p in folder.iterdir() if not p.name.startswith("_") and p.is_dir()
+                      and not p.is_symlink() and (p / "colima.yaml").is_file())
+    if not profiles:
+        return None
+    if not colima.is_file():
+        return f"{colima} is not there, so the machine was not stopped first; its folder is removed"
+    from .machine.darwin.container_runtime import vm_env
+    env = vm_env(folder, colima.parent, account_home())
+    problems = []
+    for profile in profiles:
+        try:
+            done = subprocess.run([str(colima), "delete", "--profile", profile, "--force", "--data"], env=env, cwd="/",
+                                  capture_output=True, text=True, timeout=VM_DELETE_TIMEOUT, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as error:
+            problems.append(f"colima delete {profile}: {type(error).__name__}")
+            continue
+        if done.returncode != 0:
+            problems.append(f"colima delete {profile}: {_tail(done)}")
+    return "; ".join(problems) or None
 
 
 def _short(path) -> str:

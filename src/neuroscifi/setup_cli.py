@@ -1104,7 +1104,12 @@ def _search_step(report, a, db, ctx):
                                          "detail": f"{result['detail']}, and let research use it"}, ctx)
         return
     container = _searxng_container(cfg)
-    published = (ctx["host"].containers([CONTAINER_NAME]).get(CONTAINER_NAME) or {}).get("published") or []
+    native = stack.services._native("search", ctx["host"])
+    if native is not None:                   # a Mac (MS-19): asked of its own runtime, not of a Docker on the PATH
+        from .stack import native_search
+        published = native_search.published(ctx["host"], native)
+    else:
+        published = (ctx["host"].containers([CONTAINER_NAME]).get(CONTAINER_NAME) or {}).get("published") or []
     if f"{container.host}:{container.port}" not in published:
         _service_step(report, "search", {**result, "status": "needs attention", "detail": "the search engine runs on "
                                          "another port; research is not pointed at it",

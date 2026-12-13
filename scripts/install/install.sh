@@ -732,7 +732,7 @@ recommend() {
             fi
             MACHINE=mac RECOMMEND=core
             if [ "$MAC_STUDIO" = 1 ]; then MACHINE_LABEL="Mac Studio"; else MACHINE_LABEL="a Mac with Apple silicon"; fi
-            lines_add REASONS "the local model, the search engine, speech synthesis and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by meaning and speech recognition run on a Mac (beta), added after the install with: nsf setup --with memory, nsf setup --with voice"
+            lines_add REASONS "the local model and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by meaning, speech recognition and synthesis, and the search engine run on a Mac (beta), added after the install with: nsf setup --with memory, nsf setup --with voice, nsf setup --with search"
             needs
             return ;;
         windows)
@@ -1466,6 +1466,8 @@ rm_what() {
         */Library/Logs/neuroscifi/*) printf "a log of the memory service" ;;
         "$HOME_REAL/.local/share/neuroscifi/venvs/memory") printf "the memory server's Python environment" ;;
         "$HOME_REAL/.local/share/neuroscifi/venvs/asr") printf "the speech recognition's Python environment and program" ;;
+        "$HOME_REAL/.local/share/neuroscifi/vm") printf "the search engine's virtual machine and its disks" ;;
+        "$HOME_REAL/.local/share/neuroscifi/runtimes/search") printf "Colima, Lima and the docker command of the search engine's virtual machine" ;;
         "$HOME_REAL/Library/Caches/neuroscifi/"*) printf "the cache or sockets of a Mac service" ;;
         "$HOME_REAL/.local/state/neuroscifi/run/"*) printf "the memory launchers' process numbers" ;;
         "$CONFIG_HOME/neuroscifi") printf "your settings and keys (Pocket's certificate and its authority among them)" ;;
@@ -1474,9 +1476,10 @@ rm_what() {
     esac
 }
 
-# What the Mac services put on the computer (deploy/macos/providers.json, the `installs` of memory-server-mps and
-# kokoro-tts-cpu-mps: nsf uninstall reads it; this list is its sh copy, and tests/test_uninstall_cli.py holds the two to agree). Removed at
-# both levels, the agents first. The settings, the key and the weights are covered by the paths above and below.
+# What the Mac services put on the computer (deploy/macos/providers.json, the `installs` of memory-server-mps,
+# whisper-cpp-asr, kokoro-tts-cpu-mps and searxng-vm: nsf uninstall reads it; this list is its sh copy, and
+# tests/test_install_script.py holds the two to agree). Removed at both levels, the agents first; the search engine's
+# virtual machine is deleted by its own colima (rm_vm) before its folder goes, and before that colima goes. The settings, the key and the weights are covered by the paths above and below.
 rm_mac_apps() {
     printf '%s\n' "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory.plist" \
         "$HOME_REAL/Library/LaunchAgents/neuroscifi.memory-ports.plist" \
@@ -1503,12 +1506,36 @@ rm_mac_apps() {
         "$HOME_REAL/.local/share/neuroscifi/venvs/model" "$HOME_REAL/.local/share/neuroscifi/venvs/model-convert" \
         "$HOME_REAL/Library/Caches/neuroscifi/model" "$HOME_REAL/Library/Caches/neuroscifi/l" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model.pid" \
-        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model-front.pid"
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model-front.pid" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.search-vm.plist" \
+        "$HOME_REAL/Library/Logs/neuroscifi/search-vm.log" "$HOME_REAL/Library/Logs/neuroscifi/search-vm.log.1" \
+        "$HOME_REAL/.local/share/neuroscifi/vm" "$HOME_REAL/.local/share/neuroscifi/runtimes/search" \
+        "$HOME_REAL/.local/state/neuroscifi/run/search-m7.json" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.search-vm.pid"
+}
+
+# rm_vm FOLDER: `colima delete --force --data` of each profile in NeuroSciFi's own Colima folder, with NeuroSciFi's own
+# colima and only its own folders in the environment (a Colima, Lima or Docker of the person's own is never touched).
+# The folder is removed after it whatever it says (uninstall_cli.delete_vm is the same in Python).
+rm_vm() {
+    RV_COLIMA=$HOME_REAL/.local/share/neuroscifi/runtimes/search/bin/colima
+    { [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$RV_COLIMA" ] && [ -x "$RV_COLIMA" ]; } || return 0
+    for RV_YAML in "$1"/*/colima.yaml; do
+        [ -f "$RV_YAML" ] || continue
+        RV_PROFILE=${RV_YAML%/colima.yaml}
+        RV_PROFILE=${RV_PROFILE##*/}
+        case $RV_PROFILE in _*|*[!A-Za-z0-9._-]*) continue ;; esac
+        (cd / && env -i PATH="${RV_COLIMA%/colima}:/usr/bin:/bin:/usr/sbin:/sbin" HOME="$HOME_REAL" COLIMA_HOME="$1" \
+            COLIMA_CACHE_HOME="$1/_cache" LIMA_HOME="$1/_lima" DOCKER_CONFIG="$1/_docker" \
+            "$RV_COLIMA" delete --profile "$RV_PROFILE" --force --data </dev/null >/dev/null 2>&1) || :
+    done
+    return 0
 }
 
 # the folders that held only those, each removed once it is empty
 rm_mac_parents() {
-    printf '%s\n' "$HOME_REAL/.local/share/neuroscifi/venvs" "$HOME_REAL/.local/state/neuroscifi/run" \
+    printf '%s\n' "$HOME_REAL/.local/share/neuroscifi/venvs" "$HOME_REAL/.local/share/neuroscifi/runtimes" \
+        "$HOME_REAL/.local/state/neuroscifi/run" \
         "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/Library/Logs/neuroscifi"
 }
 
@@ -1528,7 +1555,8 @@ rm_safe() {
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr.plist" "$HOME_REAL/Library/LaunchAgents/neuroscifi.asr-front.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.model.plist" \
-            "$HOME_REAL/Library/LaunchAgents/neuroscifi.model-front.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.model-front.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.search-vm.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
             "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/.local/share/neuroscifi" \
             "$HOME_REAL/.local/state/neuroscifi"; do
         [ -n "$RS_ROOT" ] || continue
@@ -1788,6 +1816,7 @@ remove_here() {
             continue
         fi
         RH_ONE=$(rm_kb "$RH_PATH")
+        [ "$RH_PATH" = "$HOME_REAL/.local/share/neuroscifi/vm" ] && rm_vm "$RH_PATH"
         case $RH_PATH in    # a launchd agent is booted out by its exact label before its plist goes
             "$HOME_REAL"/Library/LaunchAgents/neuroscifi.*.plist)
                 RH_LABEL=${RH_PATH##*/}

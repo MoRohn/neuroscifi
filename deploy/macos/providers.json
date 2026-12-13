@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22) and the local model through llama.cpp (MS-24b) are built; none is shown on a real Mac Studio yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22) and the local model through llama.cpp (MS-24b) are built; none is shown on a real Mac Studio yet. The search engine (MS-19) is built: it stays blocked on a Mac, whichever virtual machine runs it, until the control M7 (AM-6.11) passes on that Mac, at setup and after every start of its machine (owner decision D1); nothing of it is installed with Homebrew (D2). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
    {
@@ -433,59 +433,77 @@
   ],
   "search": [
    {
-    "id": "containers",
-    "runtime": "the pinned SearXNG image in a Docker already running on this Mac (setup installs none)",
-    "licence": "AGPL-3.0 (SearXNG); the Docker you run comes with its own licence",
+    "id": "searxng-vm",
+    "runtime": "SearXNG, the same pinned image with the same container settings as on the DGX Spark, in a small Linux virtual machine: NeuroSciFi's own (Colima 0.10.3 with Lima 2.2.1, Apple's Virtualization framework), or a Docker Desktop already installed on this Mac",
+    "licence": "AGPL-3.0 (SearXNG), MIT (Colima), Apache-2.0 (Lima and the docker command); a Docker Desktop of your own comes with its licence (free for personal use and small businesses, paid for larger ones)",
     "built": true,
-    "containers": true,
-    "prerequisites": [
-     {
-      "what": "Docker, already installed and running (Docker Desktop, or Colima with the docker command)",
-      "licence": "Docker Desktop: free for personal use and small businesses, paid for larger ones; Colima: MIT",
-      "pinned": false,
-      "admin": false
-     }
-    ],
-    "limitations": [
-     "the search engine runs inside the Linux virtual machine of your Docker; whether that machine can reach this Mac's own services is not checked yet (control M7, package MS-19)"
-    ],
-    "optional_rows": [],
-    "blocked": {
-     "decision": "D1",
-     "until": "AM-6.11",
-     "why": "until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal)"
-    }
-   },
-   {
-    "id": "searxng-colima",
-    "runtime": "SearXNG, the same pinned image, in a small Linux virtual machine (Colima; Docker Desktop when it is already installed)",
-    "licence": "AGPL-3.0 (SearXNG), MIT (Colima)",
-    "built": false,
     "package": "MS-19",
     "accelerator": null,
-    "blocked": {
-     "decision": "D1",
-     "until": "AM-6.11",
-     "why": "until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal)"
-    },
     "prerequisites": [
      {
-      "what": "Homebrew, a package manager (its installer is a script from the internet; it asks for an administrator's password once) (Homebrew waits for the owner's decision D2)",
-      "licence": "BSD-2-Clause",
-      "pinned": false,
-      "admin": true
+      "what": "Colima 0.10.3, Lima 2.2.1 and the docker command 29.10.2, downloaded from their publishers and each checked against its sha256 (about 64 MB), into NeuroSciFi's own folder: no Homebrew and no administrator's password",
+      "licence": "MIT (Colima), Apache-2.0 (Lima, the docker command)",
+      "pinned": true,
+      "admin": false
      },
      {
-      "what": "Colima (a small Linux virtual machine) and the docker command, from Homebrew: their current versions, not pinned (Homebrew waits for the owner's decision D2)",
-      "licence": "MIT, Apache-2.0",
+      "what": "the virtual machine's disk, about 332 MB to download (Colima checks it against the sha512 its version carries), and the search engine's image, about 395 MB; the machine's two disks may grow to 16 GB on this Mac",
+      "licence": "Ubuntu's (the machine's disk), AGPL-3.0 (SearXNG)",
+      "pinned": true,
+      "admin": false
+     },
+     {
+      "what": "a Mac with Apple silicon on macOS 13 or later that can run virtual machines (a Mac that is itself a virtual machine cannot)",
+      "licence": "Apple's",
       "pinned": false,
       "admin": false
      }
     ],
     "limitations": [
-     "the search engine runs inside a small Linux virtual machine on the Mac"
+     "the search engine runs inside a small Linux virtual machine on this Mac (2 processors and 2 GB of memory while it runs)",
+     "it is switched on only once a check on this Mac shows that its container cannot reach this Mac's own services (control M7); until then, and whenever that check does not pass, it is blocked (decision D1)",
+     "with Docker Desktop that check is expected to fail: Docker Desktop opens this Mac's own services to every container (host.docker.internal), and NeuroSciFi cannot close that inside Docker Desktop",
+     "nothing of it has run on a real Mac Studio yet",
+     "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
     ],
-    "optional_rows": []
+    "optional_rows": [],
+    "installs": [
+     {
+      "role": "agent",
+      "what": "the search engine's virtual machine's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.search-vm.plist"
+     },
+     {
+      "role": "log",
+      "what": "the search engine's virtual machine's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/search-vm.log"
+     },
+     {
+      "role": "vm",
+      "what": "the search engine's virtual machine: its disks, Colima's and Lima's folders (removed with colima delete first)",
+      "path": "~/.local/share/neuroscifi/vm"
+     },
+     {
+      "role": "runtime",
+      "what": "Colima, Lima and the docker command that run the search engine's virtual machine",
+      "path": "~/.local/share/neuroscifi/runtimes/search"
+     },
+     {
+      "role": "record",
+      "what": "the last result of the check that the search engine cannot reach this Mac's own services",
+      "path": "~/.local/state/neuroscifi/run/search-m7.json"
+     },
+     {
+      "role": "pid",
+      "what": "the launcher's process number",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.search-vm.pid"
+     },
+     {
+      "role": "config",
+      "what": "which runtime runs the search engine, and its virtual machine's launcher settings (vm.json beside it)",
+      "path": "~/.config/neuroscifi/search/mac.json"
+     }
+    ]
    }
   ],
   "vision": []

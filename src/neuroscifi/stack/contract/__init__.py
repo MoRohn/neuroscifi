@@ -429,7 +429,9 @@ def plain(report) -> list[str]:
     failed, and the result. A row that waits for another says, in the other row's own words, what it waits for."""
     titles = {row["id"]: row["title"] for row in load_rows()["rows"]}
     out = ["Checking the services against what NeuroSciFi needs from them.",
-           "Nothing is started, stopped or changed. The checks move the services' counters and caches.", ""]
+           ("Nothing is started or changed, and only a search engine that fails the control M7 is stopped "
+            "(decision D1). The checks move the services' counters and caches." if report.get("m7") else
+            "Nothing is started, stopped or changed. The checks move the services' counters and caches."), ""]
     words = {"not running": "Not running. Its checks did not run. Nothing was started.",
              "loading": "Loading. Its checks did not run. Nothing was started.",
              "not answering": "Not answering its health check. Its checks did not run.",

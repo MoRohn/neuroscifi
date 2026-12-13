@@ -1,0 +1,27 @@
+{
+ "format": 1,
+ "about": "The search engine on a Mac (package MS-19): the three programs that run its small Linux virtual machine, each downloaded from its publisher over HTTPS and kept only when its size and sha256 are these (machine/darwin/container_runtime.py), and the machine's size. No Homebrew (owner decision D2), no administrator step, unsigned (D10). Each sha256 below is the publisher's own checksum file (checksum_url), confirmed by downloading the file on 2026-12-12. The virtual machine's disk image is not downloaded by NeuroSciFi: Colima 0.10.3 downloads it and checks it against the sha512 built into that version (disk_image). Changing a pin is a reviewed edit of this file, never a program's.",
+ "profile": "nsf-search",
+ "vm": {"type": "vz", "cpus": 2, "memory_gib": 2, "root_disk_gib": 8, "disk_gib": 8},
+ "downloads": [
+  {"name": "colima", "version": "0.10.3", "licence": "MIT",
+   "url": "https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-arm64",
+   "checksum_url": "https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-arm64.sha256sum",
+   "sha256": "980ad8bf61a4ca370243f4cb41401a61276dcd2c2502bee7b9b86f9250169f34", "size": 15656320,
+   "kind": "file", "install": "bin/colima"},
+  {"name": "lima", "version": "2.2.1", "licence": "Apache-2.0",
+   "url": "https://github.com/lima-vm/lima/releases/download/v2.2.1/lima-2.2.1-Darwin-arm64.tar.gz",
+   "checksum_url": "https://github.com/lima-vm/lima/releases/download/v2.2.1/SHA256SUMS",
+   "sha256": "9e9eacce88f37e185c346bad73aa6136f738d8cdf8c3bb23cd42b071824bc66e", "size": 38328082,
+   "kind": "tar", "install": "."},
+  {"name": "docker", "version": "29.10.2", "licence": "Apache-2.0",
+   "url": "https://download.docker.com/mac/static/stable/aarch64/docker-29.10.2.tgz",
+   "checksum_url": "https://download.docker.com/mac/static/stable/aarch64/docker-29.10.2.tgz.sha256",
+   "sha256": "d014808f55a299eb8f61c8c13c47fc673bf8092a92ff87c48b33dc975fe895f6", "size": 10342428,
+   "kind": "tar", "member": "docker/docker", "install": "bin/docker"}
+ ],
+ "disk_image": {"by": "colima 0.10.3 (embedded/images/images.txt, arm64 docker)",
+  "url": "https://github.com/abiosoft/colima-core/releases/download/v0.10.4/ubuntu-24.04-minimal-cloudimg-arm64-docker.raw.gz",
+  "sha512": "32242674b046b5057e60c4aba334b51e3665f05412cda89ed081cc2de153ae5c41f6b105b5c442cbe48d78e2cc21e9ba1950e406b6fb4fc2fd1dd2259240abbd",
+  "size": 332354401, "raw_bytes": 3758096384}
+}

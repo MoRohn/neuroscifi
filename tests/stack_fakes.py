@@ -30,12 +30,15 @@ class FakeDocker:
         # reads "starting" for this many more looks
         self.health_lag = health_lag
         self.key_dir = None               # deploy/vision/run.sh key: the folder of its key file (a test sets it)
+        self.hv_support = None            # a Mac's `sysctl -n kern.hv_support` (MS-19), unanswered unless a test sets it
 
     def __call__(self, argv, timeout):
         argv = [str(a) for a in argv]
         self.calls.append(argv)
         if any(word in argv for word in self.fail):
             return done(1, "", "it failed")
+        if argv == ["sysctl", "-n", "kern.hv_support"] and self.hv_support is not None:
+            return done(0, f"{self.hv_support}\n")
         if argv[:2] == ["docker", "info"]:
             if isinstance(self.info, str):
                 return done(1, "", self.info)

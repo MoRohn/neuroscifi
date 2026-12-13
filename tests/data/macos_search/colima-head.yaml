@@ -1,0 +1,28 @@
+# Written by NeuroSciFi (machine/darwin/container_runtime.py); changed again at each nsf setup
+cpu: 2
+memory: 2
+disk: 8
+rootDisk: 8
+arch: aarch64
+runtime: docker
+vmType: vz
+mountType: virtiofs
+mountInotify: false
+rosetta: false
+binfmt: false
+nestedVirtualization: false
+forwardAgent: false
+sshConfig: false
+autoActivate: false
+portForwarder: ssh
+hostname: nsf-search
+kubernetes:
+  enabled: false
+network:
+  address: false
+  hostAddresses: false
+  dns: []
+  dnsHosts: {}
+mounts:
+  - location: "<CONFIG>"
+    writable: false

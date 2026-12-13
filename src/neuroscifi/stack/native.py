@@ -60,6 +60,9 @@ def status(name, host, native, *, db=None) -> dict:
     if name == "model":
         from . import native_model
         return native_model.status(name, host, native, db=db)
+    if name == "search":
+        from . import native_search
+        return native_search.status(name, host, native, db=db)
     if name == "voice":
         from . import native_voice
         return native_voice.status(name, host, native, db=db)
@@ -121,6 +124,9 @@ def preflight(name, host, native, *, run=None) -> dict:
     if name == "model":
         from . import native_model
         return native_model.preflight(name, host, native, run=run)
+    if name == "search":
+        from . import native_search
+        return native_search.preflight(name, host, native, run=run)
     if name == "voice":
         from . import native_voice
         return native_voice.preflight(name, host, native, run=run)
@@ -160,6 +166,9 @@ def lacking(name, host, native) -> dict:
     if name == "model":
         from . import native_model
         return native_model.lacking(name, host, native)
+    if name == "search":
+        from . import native_search
+        return native_search.lacking(name, host, native)
     if name == "voice":
         from . import native_voice
         return native_voice.lacking(name, host, native)
@@ -189,6 +198,9 @@ def fetch(name, host, native, *, progress=None, images=True) -> dict:
     if name == "model":
         from . import native_model
         return native_model.fetch(name, host, native, progress=progress, images=images)
+    if name == "search":
+        from . import native_search
+        return native_search.fetch(name, host, native, progress=progress, images=images)
     if name == "voice":
         from . import native_voice
         return native_voice.fetch(name, host, native, progress=progress, images=images)
@@ -223,6 +235,10 @@ def ensure(name, host, native, *, db=None, consent=False, progress=None, timeout
         from . import native_model
         return native_model.ensure(name, host, native, db=db, consent=consent, progress=progress, timeout=timeout,
                                    wait_ready=wait_ready)
+    if name == "search":
+        from . import native_search
+        return native_search.ensure(name, host, native, db=db, consent=consent, progress=progress, timeout=timeout,
+                                    wait_ready=wait_ready)
     if name == "voice":
         from . import native_voice
         return native_voice.ensure(name, host, native, db=db, consent=consent, progress=progress, timeout=timeout,
@@ -307,6 +323,9 @@ def wait(name, host, native, *, timeout=None, progress=None, db=None, started=Fa
     if name == "model":
         from . import native_model
         return native_model.wait(name, host, native, timeout=timeout, progress=progress, db=db, started=started)
+    if name == "search":
+        from . import native_search
+        return native_search.wait(name, host, native, timeout=timeout, progress=progress, db=db, started=started)
     if name == "voice":
         from . import native_voice
         return native_voice.wait(name, host, native, timeout=timeout, progress=progress, db=db, started=started)
@@ -336,6 +355,9 @@ def stop(name, host, native, *, db=None) -> dict:
     if name == "model":
         from . import native_model
         return native_model.stop(name, host, native, db=db)
+    if name == "search":
+        from . import native_search
+        return native_search.stop(name, host, native, db=db)
     if name == "voice":
         from . import native_voice
         return native_voice.stop(name, host, native, db=db)
