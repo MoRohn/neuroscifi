@@ -449,9 +449,10 @@ def _environments(sig, seed, generic, horizon, n=ENV_VARIANTS, again=0, used=Non
     return envs
 
 
-def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, again=0, used=None) -> dict:
+def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, again=0, used=None, stop=None) -> dict:
     """The environment experiment (module doc): {"control", "figures": {label: gain}, "baseline", "defer",
-    "decisions", "variants", "seed"}. `again`: how many ran before it tonight (each draws variants of its own)."""
+    "decisions", "variants", "seed"}. `again`: how many ran before it tonight (each draws variants of its own).
+    `stop()`, asked before each variant is lived, raises candidate.Interrupted when true (spec v1 L3)."""
     envs = _environments(sig, seed, generic, horizon, again=again, used=used)
     parent = candidate._parent(db)[1]
     spent = 0
@@ -461,6 +462,8 @@ def run_environment(db, gap, sig, seed, costs, *, generic=False, horizon=None, a
         nonlocal spent
         us = []
         for i, env in enumerate(envs):
+            if stop is not None and stop():
+                raise candidate.Interrupted(spent)
             lived = practice.run(env, params)
             spent += lived["counters"]["decisions"]
             if len(frames) < len(envs):
@@ -494,12 +497,13 @@ def run_local_rl(db, gap, sig, seed, costs, *, generic=False, horizon=None, used
 
 # ---- the night ------------------------------------------------------------------------------------------------------------------
 
-def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=None, costs=None) -> dict:
+def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=None, costs=None, stop=None) -> dict:
     """What the night does before its search (module doc), computed with no write: {"experiments": [(kind, result,
     the outcome the leading explanation predicted, the cost vector)], "spent": simulated decisions, "updates",
     "no_change": the held label or None, "starts": [(label, numbers)], "odds", "generic"}. write() writes it. Its
     variants refuse the individual's recorded real streams (practice.recorded_patterns) and one another's digests and
-    patterns (one `used` set for the night's experiments)."""
+    patterns (one `used` set for the night's experiments). `stop()` (spec v1 L3), asked before each experiment and
+    between the environment experiment's variants, raises candidate.Interrupted with the decisions spent so far."""
     from . import config
 
     out = {"experiments": [], "spent": 0, "updates": 0, "no_change": None, "starts": [], "odds": {},
@@ -521,11 +525,16 @@ def plan(db, gap, left, seed, now, *, signature=None, generic=False, horizon=Non
         if kind is None or (kind != "environment" and kind in ran) or len(ran) >= MOST:
             break
         leader = max(chosen["odds"], key=chosen["odds"].get)
+        if stop is not None and stop():
+            raise candidate.Interrupted(out["spent"])
         if kind == "replay":
             result = run_replay(db, gap)
         elif kind == "environment":
-            result = run_environment(db, gap, sig, seed, costs, horizon=horizon, again=ran.count("environment"),
-                                     used=used)
+            try:
+                result = run_environment(db, gap, sig, seed, costs, horizon=horizon, again=ran.count("environment"),
+                                         used=used, stop=stop)
+            except candidate.Interrupted as cut:
+                raise candidate.Interrupted(out["spent"] + cut.decisions) from None
         else:
             result = run_local_rl(db, gap, sig, seed, costs, horizon=horizon, used=used)
         out["experiments"].append((kind, result, predicted(leader, kind), costs))

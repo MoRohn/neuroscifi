@@ -324,16 +324,29 @@ def _signature(conn, gap, signature, generic) -> dict:
     return practice.signature(raw)
 
 
-def pool_lives(conn, gap, signature, seed, parent, *, n_train=TRAIN_VARIANTS, horizon=None) -> dict:
+class Interrupted(Exception):
+    """A stage's `stop()` seen between two variants (spec v1 L3): `decisions` the simulated decisions lived before."""
+
+    def __init__(self, decisions):
+        super().__init__(int(decisions))
+        self.decisions = int(decisions)
+
+
+def pool_lives(conn, gap, signature, seed, parent, *, n_train=TRAIN_VARIANTS, horizon=None, stop=None) -> dict:
     """The parent's pool lives (spec 20.2, 20.4): the POOL x n_train training-pool variants a search of `gap` from
     `seed` draws (the even seeds), each lived by `parent` (None: rules-v1) with the readings-only tail and its final
     settlement. They give the night its weights, its fidelity check and the early states of nearest-state seeding
     (practice.life_state), in place of the probes. Writes nothing. {"seeds", "digests", "lives": [the records of each
-    life], "states": [each variant's early state or None], "decisions", "cpu_seconds", "n_train", "horizon"}."""
+    life], "states": [each variant's early state or None], "decisions", "cpu_seconds", "n_train", "horizon"}.
+    `stop()`, asked before each variant is lived, raises Interrupted when true (spec v1 L3)."""
     started = time.process_time()
     sig = _signature(conn, gap, signature, False)
     envs, seeds = practice.variants(sig, _seeds(seed, False), POOL * n_train, horizon=horizon)
-    lives = [practice.run(env, parent, tail=True)["records"] for env in envs]
+    lives = []
+    for env in envs:
+        if stop is not None and stop():
+            raise Interrupted(sum(len(life) for life in lives))
+        lives.append(practice.run(env, parent, tail=True)["records"])
     return {"seeds": seeds, "digests": [e["digest"] for e in envs], "lives": lives, "n_train": n_train,
             "horizon": horizon,
             "states": [practice.life_state(env, life) for env, life in zip(envs, lives)],
@@ -955,7 +968,7 @@ def main(argv=None) -> int:
     return 0
 
 
-__all__ = ["DEFER_EVERYTHING", "KEEP_CONFIDENCE", "KEEP_INTERRUPTION_RATE", "KEEP_MIN_GAIN", "KEEP_RETENTION_SETS",
+__all__ = ["DEFER_EVERYTHING", "Interrupted", "KEEP_CONFIDENCE", "KEEP_INTERRUPTION_RATE", "KEEP_MIN_GAIN", "KEEP_RETENTION_SETS",
            "KEEP_RETENTION_TOLERANCE", "REJECTION_OBSERVATIONS", "RULES_LIKE", "SEARCH_ORDER", "WORDS", "keep",
            "frame", "kept_sets", "least", "payload", "search", "starts", "t_quantile", "test", "test_set", "trial"]
 
