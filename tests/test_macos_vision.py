@@ -239,6 +239,7 @@ class Seen(BaseHTTPRequestHandler):
 
     def do_POST(self):                     # noqa: N802
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.server.raw.append(body)
         self.server.seen.append(json.loads(body))
         data = b'{"choices": [{"message": {"content": "{\\"x\\": 1, \\"y\\": 2}"}}]}'
         self.send_response(200)
@@ -248,26 +249,40 @@ class Seen(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-@pytest.fixture
-def vision_front():
+def _running(kind):
     runtime = ThreadingHTTPServer(("127.0.0.1", 0), Seen)
-    runtime.daemon_threads, runtime.seen = True, []
-    config = front.Config(kind="vision", served_name="holo-3.1-9b-q8_0", key=b"k",
+    runtime.daemon_threads, runtime.seen, runtime.raw = True, [], []
+    config = front.Config(kind=kind, served_name="holo-3.1-9b-q8_0", key=b"k",
                           upstream=front.parse_upstream(f"http://127.0.0.1:{runtime.server_port}"), max_images=2)
     server = front.serve("127.0.0.1", 0, config)
-    threads = [threading.Thread(target=s.serve_forever, daemon=True) for s in (runtime, server)]
-    for t in threads:
-        t.start()
-    yield SimpleNamespace(port=server.server_port, seen=runtime.seen)
+    for s in (runtime, server):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    return runtime, server
+
+
+@pytest.fixture
+def vision_front():
+    runtime, server = _running("vision")
+    yield SimpleNamespace(port=server.server_port, seen=runtime.seen, raw=runtime.raw, server=server)
+    for s in (server, runtime):
+        s.shutdown()
+        s.server_close()
+
+
+@pytest.fixture
+def model_front():
+    runtime, server = _running("model")
+    yield SimpleNamespace(port=server.server_port, seen=runtime.seen, raw=runtime.raw, server=server)
     for s in (server, runtime):
         s.shutdown()
         s.server_close()
 
 
 def post(port, body):
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    data = body if isinstance(body, bytes) else json.dumps(body).encode()
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
     try:
-        conn.request("POST", "/v1/chat/completions", body=json.dumps(body).encode(),
+        conn.request("POST", "/v1/chat/completions", body=data,
                      headers={"Authorization": "Bearer k", "Content-Type": "application/json"})
         answer = conn.getresponse()
         return answer.status, answer.read()
@@ -275,7 +290,18 @@ def post(port, body):
         conn.close()
 
 
-IMAGE = {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}
+def _png(width=4, height=3):
+    import numpy as np
+    from neuroscifi.artifacts.make import png_write
+    return png_write.png(np.zeros((height, width, 3), np.uint8))
+
+
+def _url(data, kind="png"):
+    import base64
+    return f"data:image/{kind};base64," + base64.b64encode(data).decode("ascii")
+
+
+IMAGE = {"type": "image_url", "image_url": {"url": _url(_png())}}
 SCHEMA = {"type": "object", "properties": {"x": {"type": "integer"}}, "required": ["x"]}
 
 
@@ -319,6 +345,148 @@ def test_what_the_spark_refuses_is_refused_before_llama_server(vision_front, cha
     assert status == 400 and word in answer and vision_front.seen == []
 
 
+MANY = {"model": "holo-3.1-9b-q8_0", "messages": [{"role": "user", "content": [IMAGE] * 12 + [
+    {"type": "image_url", "image_url": {"url": "http://10.0.0.1/a.png"}},
+    {"type": "video_url", "video_url": {"url": "data:video/mp4;base64,AAAA"}}]}]}
+
+
+@pytest.mark.parametrize("body", [
+    json.dumps(MANY).encode() + b"\x00",                 # llama-server's parser stops at the NUL, Python's refuses
+    json.dumps(MANY).encode() + b"\xff",                 # bytes no UTF-8 holds
+    b"\xef\xbb\xbf" + json.dumps(MANY).encode(),         # a byte-order mark
+    json.dumps([MANY]).encode(),                         # not an object
+    b'{"messages": []}{"messages": []}',                 # two objects
+    b'{"a": ' * 100_000 + b"1" + b"}" * 100_000,         # nesting deeper than Python follows
+    b'{"messages": [], "x": "\\ud800"}',                 # a lone surrogate
+    b'{"messages": [], "x": "\xed\xa0\x80"}',            # one written as UTF-8 bytes
+    b'{"messages": [], "temperature": NaN}',
+    json.dumps(MANY).encode().decode().encode("utf-16"),
+], ids=["nul", "bad-utf8", "bom", "array", "two", "deep", "surrogate", "surrogate-bytes", "nan", "utf16"])
+def test_a_body_read_otherwise_by_llama_server_never_reaches_it(vision_front, body):
+    status, answer = post(vision_front.port, body)
+    assert status == 400 and vision_front.raw == [], answer
+
+
+def test_what_reaches_llama_server_is_the_checked_request_written_again(vision_front):
+    body = (b'{"model": "holo-3.1-9b-q8_0",   "messages": [{"role": "user", "content": [{"type": "text", '
+            b'"text": "caf\\u00e9"}]}], "messages": [{"role": "user", "content": "the last one"}]}')
+    assert post(vision_front.port, body)[0] == 200
+    sent = vision_front.raw[-1]
+    assert sent == json.dumps(json.loads(body), ensure_ascii=False).encode("utf-8")
+    assert json.loads(sent)["messages"] == [{"role": "user", "content": "the last one"}]
+
+
+@pytest.mark.parametrize("body", [b"[1]", b'{"messages": []}\x00', b'{"priority": 1}{}', b"x"])
+def test_a_model_request_is_read_strictly_too(model_front, body):
+    status, _ = post(model_front.port, body)
+    assert status == 400 and model_front.raw == []
+
+
+def test_a_model_requests_priority_is_read_whatever_its_spelling_and_never_passed_on(model_front):
+    assert post(model_front.port, b'{"messages": [], "\\u0070riority": 3}')[0] == 200
+    assert post(model_front.port, b'{"messages": [], "\\u0070riority": "high"}')[0] == 400
+    assert model_front.seen == [{"messages": []}]
+
+
+def _jpeg(width, height, *, marker=0xC0, before=b""):
+    frame = bytes([0xFF, marker]) + (17).to_bytes(2, "big") + b"\x08" + height.to_bytes(2, "big") + \
+        width.to_bytes(2, "big") + b"\x03" + b"\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    app0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    return b"\xff\xd8" + app0 + before + frame + b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00" + b"\x00" * 16 + b"\xff\xd9"
+
+
+def _png_header(width, height, first=b"IHDR"):
+    return front.PNG_SIGNATURE + (13).to_bytes(4, "big") + first + width.to_bytes(4, "big") + \
+        height.to_bytes(4, "big") + b"\x08\x02\x00\x00\x00" + b"\x00" * 4
+
+
+@pytest.mark.parametrize("data, kind, word", [
+    (_png_header(100_000, 100_000), "png", b"at most 4194304 pixels (100000x100000"),   # a few bytes, 30 GB decoded
+    (_png_header(2049, 2048), "png", b"at most 4194304 pixels"),
+    (_png_header(0, 10), "png", b"at most 4194304 pixels"),
+    (_png_header(10, 10, first=b"tEXt"), "png", b"a PNG or a JPEG"),
+    (_jpeg(30_000, 30_000), "jpeg", b"at most 4194304 pixels (30000x30000"),
+    (_jpeg(3000, 3000, marker=0xC2), "jpeg", b"at most 4194304 pixels"),             # progressive
+    (_jpeg(3000, 3000, before=b"\xff\xff\xff\xe1\x00\x04ab"), "jpeg", b"at most 4194304 pixels"),  # fill, APP1
+    (_jpeg(10, 0), "jpeg", b"at most 4194304 pixels"),                              # height from a later DNL
+    (b"\xff\xd8\xff\xda\x00\x02", "jpeg", b"a PNG or a JPEG"),                     # a scan before any frame
+    (b"GIF89a\x10\x27\x10\x27\x00\x00\x00", "gif", b"a PNG or a JPEG"),
+    (b"BM" + b"\x00" * 64, "bmp", b"a PNG or a JPEG"),
+    (b"\x00\x00\x00\x0cjP  \r\n\x87\n", "jp2", b"a PNG or a JPEG"),
+    (b"RIFF\x00\x00\x00\x00WAVEfmt ", "png", b"a PNG or a JPEG"),                  # audio, whatever it says
+])
+def test_an_image_is_measured_from_its_header_before_llama_server_decodes_it(vision_front, data, kind, word):
+    body = {"model": "m", "messages": [{"role": "user", "content": [{"type": "image_url",
+                                                                     "image_url": {"url": _url(data, kind)}}]}]}
+    status, answer = post(vision_front.port, body)
+    assert status == 400 and word in answer and vision_front.raw == [], answer
+
+
+def test_images_within_the_gateways_limits_pass(vision_front):
+    for data, kind in ((_png(2048, 2048), "png"), (_jpeg(2048, 2048), "jpeg"), (_jpeg(1000, 400, marker=0xC2),
+                                                                                    "jpeg")):
+        body = {"model": "m", "messages": [{"role": "user", "content": [{"type": "image_url",
+                                                                         "image_url": {"url": _url(data, kind)}}]}]}
+        assert post(vision_front.port, body)[0] == 200
+    assert len(vision_front.raw) == 3
+    for bad in (_url(_png())[:-4] + "\n" + _url(_png())[-4:], _url(_png()).rstrip("=") + "A", _url(_png()) + "#"):
+        body = {"model": "m", "messages": [{"role": "user", "content": [{"type": "image_url",
+                                                                         "image_url": {"url": bad}}]}]}
+        assert post(vision_front.port, body) == (400, b'{"error": {"message": "an image\'s base64 cannot be read", '
+                                                      b'"type": "Bad Request", "code": 400}}')
+    assert front.image_refusal(_url(b"\x00" * (front.MAX_IMAGE_BYTES + 1))) == \
+        f"an image is at most {front.MAX_IMAGE_BYTES} bytes"
+
+
+def test_the_fronts_image_limits_are_the_gateways():
+    from neuroscifi.inference import gateway
+    assert (front.MAX_IMAGE_PIXELS, front.MAX_IMAGE_BYTES) == (gateway.MAX_IMAGE_PIXELS, gateway.MAX_IMAGE_BYTES)
+    assert front.PNG_SIGNATURE == gateway.PNG_SIGNATURE
+
+
+def test_the_bodies_held_at_once_are_capped_and_given_back(vision_front):
+    server = vision_front.server
+    assert server.config.body_budget == 96 << 20 and front.Config(
+        kind="model", served_name="m", key=b"k", upstream=front.Upstream(host="127.0.0.1", port=1)).body_budget == 0
+    body = json.dumps({"model": "m", "messages": [{"role": "user", "content": [IMAGE]}]}).encode()
+    with server.held_lock:
+        server.held = (96 << 20) - len(body) + 1                  # two large requests are being answered
+    status, answer = post(vision_front.port, body)
+    assert status == 503 and b"holding other large requests" in answer and vision_front.raw == []
+    with server.held_lock:
+        server.held = 0
+    assert post(vision_front.port, body)[0] == 200 and post(vision_front.port, b"[1]")[0] == 400
+    assert server.held == 0                                       # each request gave back what it held
+
+
+def test_one_request_costs_the_front_at_most_four_times_its_body(tmp_path):
+    """The figure behind body_budget (front.py): a vision request of two screenshots and a long text, its peak
+    measured with tracemalloc while the front checks it and writes it again."""
+    import numpy as np
+    import tracemalloc
+    from neuroscifi.artifacts.make import png_write
+    picture = png_write.png(np.random.default_rng(1).integers(0, 256, (1024, 1024, 3), dtype=np.uint8))
+    url = _url(picture)
+    filler = "x" * ((12 << 20) - 2 * len(url))
+    body = {"model": "m", "structured_outputs": {"json": {"type": "object"}}, "messages": [
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}}] * 2 +
+         [{"type": "text", "text": filler}]}]}
+    config = front.Config(kind="vision", served_name="m", key=b"k", upstream=front.Upstream(host="127.0.0.1", port=1))
+    handler = object.__new__(front.Handler)
+    handler.server, refused = SimpleNamespace(config=config), []
+    handler.error = lambda *a: refused.append(a)
+    del picture, url, filler
+    tracemalloc.start()
+    try:
+        data = json.dumps(body).encode()
+        del body
+        out = front.Handler.vision(handler, data)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert refused == [] and out and peak <= 4.25 * len(data), peak / len(data)
+
+
 def test_the_vision_kind_relays_chat_only_and_takes_two_screenshots_in_base64():
     kind = front.KINDS["vision"]
     assert kind["routes"] == ("/v1/chat/completions",) and kind["priority"] is False
@@ -353,7 +521,8 @@ def test_the_vision_server_is_built_in_its_own_environment_from_the_local_models
 def _source(tmp_path):
     folder = tmp_path / "models" / SOURCE
     folder.mkdir(parents=True)
-    (folder / "model.safetensors").write_text("weights")
+    for item in weights.catalog()[SOURCE]["files"]:
+        (folder / item["path"]).write_text("weights")
     return folder
 
 
@@ -363,7 +532,8 @@ def test_both_conversions_run_offline_record_the_first_files_then_delete_the_dow
     source_folder = _source(tmp_path)
     target = tmp_path / "models" / "holo-3.1-9b-gguf"
     calls = []
-    done = srv.convert(home, source_folder, target, run=fake_run(calls), which=lambda n: "/opt/uv", weights=weights)
+    done = srv.convert(home, source_folder, target, run=fake_run(calls), which=lambda n: "/opt/uv", weights=weights,
+                       root=tmp_path / "models")
     assert done["ok"] and sorted(done["first"]) == sorted(vision.MADE), done
     made = [c for c in calls if "--outfile" in c]
     assert len(made) == 2 and made[0][-1] == "--no-mtp" and made[1][-1] == "--mmproj"
@@ -715,3 +885,15 @@ def test_the_rows_ask_what_the_vision_level_asks_without_importing_it():
     assert not re.search(r"^\s*(from|import)\s+\S*nervous", source, re.M)
     png = native_vision._screenshot()
     assert level.png_size(png) == (1280, 800) and level.decode_png(png).shape == (800, 1280, 3)
+
+
+def test_an_error_in_the_conversion_is_a_sentence_not_a_traceback(mac_host, monkeypatch):
+    monkeypatch.setattr(weights, "missing", lambda entry, **k: [] if entry == SOURCE else ["x"])
+    monkeypatch.setattr(weights, "verify", lambda *a, **k: {"bad": []})
+    for error in (ValueError("a path is not under the models root"), weights.WeightsError("the record's folder is "
+                                                                                         "open to others")):
+        def convert(self, *a, _error=error, **k):
+            raise _error
+        done = native_vision._make_files("vision", mac_host, type("N", (), {"convert": convert})(), None)
+        assert done["status"] == "needs attention"
+        assert done["detail"] == f"the vision model's files could not be made: {error}"

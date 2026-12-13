@@ -71,10 +71,12 @@ class VisionServer(_model.LlamaServer):
         return {"server": _asr._launchd.label(SERVER), "front": _asr._launchd.label(FRONT)}
 
     # ---- the conversion -----------------------------------------------------------------------------------------
-    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None, locked=False) -> dict:
+    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None, locked=False,
+                root=None) -> dict:
         """Convert the source folder (already downloaded and checked) into the two files in `target_folder` and judge
-        each (weights.check_converted). On success the conversion environment and the source folder are deleted and
-        both files are renamed into place; when either differs, neither is kept and nothing is recorded. The caller
+        each (weights.check_converted). On success the conversion environment and H Company's weights are deleted
+        (model.drop_source: the catalog's files only, in a folder under `root`, the models root) and both files
+        are renamed into place; when either differs, neither is kept and nothing is recorded. The caller
         holds the weights' lock of WEIGHTS (`locked`), or it is taken here. {"ok", "detail", "files": {entry:
         check_converted's answer}, "first": [entries recorded now], "stale": [entries whose record was stale]}."""
         import contextlib
@@ -84,9 +86,9 @@ class VisionServer(_model.LlamaServer):
                 return {"ok": True, "detail": "another run made both files meanwhile", "files": {}, "first": [],
                         "stale": []}
             return self._convert_both(home, source_folder, target_folder, run=run, which=which, weights=weights,
-                                      progress=progress)
+                                      progress=progress, root=root)
 
-    def _convert_both(self, home, source_folder, target_folder, *, run, which, weights, progress) -> dict:
+    def _convert_both(self, home, source_folder, target_folder, *, run, which, weights, progress, root) -> dict:
         recipes = {entry: weights.converted(entry) for entry in MADE}
         failed = self.install_converter(home, run=run, which=which)
         if failed:
@@ -150,7 +152,7 @@ class VisionServer(_model.LlamaServer):
             os.chmod(parts[entry], 0o644)
             os.replace(parts[entry], target_folder / recipes[entry]["file"])
         shutil.rmtree(self.convert_env(home), ignore_errors=True)
-        shutil.rmtree(source_folder, ignore_errors=True)
+        _model.drop_source(weights, SOURCE_ENTRY, source_folder, root or weights.models_root())
         return {"ok": True, "detail": "both files are made and checked", "files": checked, "first": recorded,
                 "stale": stale}
 

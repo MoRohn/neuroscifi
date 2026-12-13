@@ -413,10 +413,11 @@ def test_the_conversion_runs_the_pinned_converter_offline_records_the_first_file
     monkeypatch.setenv("HOME", str(home))
     source_folder = tmp_path / "models" / BF16
     source_folder.mkdir(parents=True)
-    (source_folder / "model.safetensors").write_text("weights")
+    for item in weights.catalog()[BF16]["files"][:2]:            # the catalog's own files: deleted after
+        (source_folder / item["path"]).write_text("weights")
     calls = []
     done = srv.convert(home, source_folder, tmp_path / "models" / Q8, run=fake_run(calls), which=lambda n: "/opt/uv",
-                       weights=weights)
+                       weights=weights, root=tmp_path / "models")
     assert done["ok"] and done["first"] and not done["pinned"], done
     converter = next(c for c in calls if "--outfile" in c)
     assert converter[:2] == ["/usr/bin/env", "-i"] and "HF_HUB_OFFLINE=1" in converter
@@ -436,6 +437,33 @@ def test_the_conversion_runs_the_pinned_converter_offline_records_the_first_file
                         which=lambda n: "/opt/uv", weights=weights)
     assert not again["ok"] and "first conversion made" in again["detail"]
     assert not list((tmp_path / "models" / Q8).iterdir()) and source_folder.exists()
+
+
+def test_after_a_conversion_only_the_catalogs_files_under_the_models_root_are_deleted(tmp_path):
+    names = [item["path"] for item in weights.catalog()[BF16]["files"][:2]]
+    root = tmp_path / "models"
+
+    def folder(where, *extra):
+        where.mkdir(parents=True)
+        for name in (*names, *extra):
+            (where / name).write_text("x")
+        return where
+    mine = folder(root / BF16, "notes.txt")                         # something the catalog does not name: kept
+    model.drop_source(weights, BF16, mine, root)
+    assert sorted(p.name for p in mine.iterdir()) == ["notes.txt"]
+    elsewhere = folder(tmp_path / "owner" / BF16)                     # a folder the owner named: untouched
+    model.drop_source(weights, BF16, elsewhere, root)
+    assert sorted(p.name for p in elsewhere.iterdir()) == sorted(names)
+    model.drop_source(weights, BF16, root, root)                     # never the models root itself
+    assert root.is_dir()
+    outside = folder(tmp_path / "outside")
+    link = root / "linked"
+    link.symlink_to(outside)                                          # a link into somewhere else: not followed
+    model.drop_source(weights, BF16, link, root)
+    assert sorted(p.name for p in outside.iterdir()) == sorted(names)
+    gone = folder(root / "plain")
+    model.drop_source(weights, BF16, gone, root)
+    assert not gone.exists()
 
 
 def test_a_failing_converter_names_itself_and_keeps_the_download(tmp_path, monkeypatch):
@@ -615,7 +643,7 @@ def test_a_second_conversion_stops_at_once_without_reading_the_weights_again(mac
     assert "another conversion of this model is running; try again when it has finished" in done["detail"]
     assert "status" not in native_model._make_file("model", mac_host, fake, None)
     assert read and converted == [{"weights": weights, "progress": converted[0]["progress"], "run": mac_host.run,
-                                   "which": mac_host.which, "locked": True}]
+                                   "which": mac_host.which, "locked": True, "root": mac_host.models_root()}]
 
 
 def test_a_weights_error_in_the_conversion_is_a_sentence_not_a_traceback(mac_host, monkeypatch):
