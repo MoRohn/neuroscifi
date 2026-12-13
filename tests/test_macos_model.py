@@ -272,12 +272,13 @@ def test_the_front_carries_the_checked_lines_digest_and_the_slots(tmp_path):
     config = settings(tmp_path)
     digest = launch.base.catalog_digest(config["files"])
     assert digest == client.catalog_digest({"files": config["files"]})              # what X5 compares
-    argv = launch.front_argv(config, digest)
+    argv = launch.front_argv(config, digest, 5)
     assert argv[2].endswith("deploy/macos/sandbox/front.sb")
     rest = argv[argv.index(os.path.realpath(runtime / "bin" / "python3.12")) + 1:]
     assert rest[rest.index("--kind") + 1] == "model" and rest[rest.index("--port") + 1] == "8811"
     assert rest[rest.index("--loaded-sha256") + 1] == digest and rest[rest.index("--slots") + 1] == "4"
     assert rest[rest.index("--upstream") + 1] == f"unix:{os.path.realpath(tmp_path / 's')}/model.sock"
+    assert rest[rest.index("--listen-fd") + 1] == "5"          # MS-26: the socket launchd bound, handed over
 
 
 def test_a_file_that_is_not_the_recorded_one_keeps_the_server_from_starting_and_launchd_from_retrying(tmp_path):
@@ -338,9 +339,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None):
-        self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment)
+    def install(self, part, argv, environment=None, sockets=None):
+        self.calls.append(("install", part, list(argv), sockets))
+        return self.real.install(part, argv, environment=environment, sockets=sockets)
 
     def start(self, name, run):
         self.calls.append(("start", name))
@@ -677,6 +678,7 @@ def test_configure_writes_the_settings_the_key_and_two_agents(tmp_path):
     assert config["service"] == "model" and config["metal"] is True and config["cap_bytes"] == 60 * GIB
     assert config["server"].endswith("venvs/model/server/llama-server")
     assert [c[1] for c in srv.supervision.calls if c[0] == "install"] == ["model", "model-front"]
+    assert [c[3] for c in srv.supervision.calls if c[0] == "install"] == [None, {"listen": 8811}]     # MS-26
     assert srv.supervision.calls[0][2][-4:] == [str(FOLDER / "llama_cpp_launch.py"), "server", "--config",
                                                 str(srv.place("config", home))]
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.model-front.plist").is_file()

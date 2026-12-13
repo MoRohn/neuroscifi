@@ -5,8 +5,11 @@ launchd agents (src/neuroscifi/machine/darwin/memory.py writes the agents and th
   launch.py server  --config FILE   deploy/memory/server.py under deploy/macos/sandbox/memory.sb: no network but its
                                     two Unix sockets, reads only its runtime, its code, the two model folders and its
                                     key file, writes only its cache folder and its sockets
-  launch.py forward --config FILE   deploy/memory/forward.py under deploy/macos/sandbox/forward.sb: the two loopback
-                                    ports joined to those sockets, byte for byte; it never reads the key
+  launch.py forward --config FILE   deploy/memory/forward.py (through forward_native.py, which serves the sockets
+                                    it is handed) under deploy/macos/sandbox/forward.sb: the two loopback
+                                    ports joined to those sockets, byte for byte; it never reads the key, and binds
+                                    no port: launchd binds 127.0.0.1 on each (the agent's Sockets entry), this
+                                    launcher takes the sockets and hands them over (listen_socket, MS-26)
   launch.py metal   --config FILE   whether Apple's GPU (PyTorch's mps) runs one tensor operation outside the sandbox
                                     and under memory.sb, as JSON on stdout (setup's check, and the macOS runner's)
 
@@ -21,20 +24,25 @@ a process past its cap (its physical footprint, which on Apple silicon includes 
 with its whole process group, and the launcher ends with status 1: launchd starts it again after 10 s and the log
 says why. A SIGTERM (launchctl bootout) is passed on to the process group; one not gone after STOP_SECONDS is
 killed. The launcher writes its own process number into the pid file the launchd adapter reads, and removes it when
-it ends.
+it ends. On macOS it also reads the process's TCP listeners (lsof) one second after the start and every five seconds
+after that, and stops it (status 1) on one that is not on 127.0.0.1 or ::1, or when they cannot be read three times
+in a row: the backstop to the profiles, which cannot name an address (MS-26).
 
 The standard library only; run as `<memory venv>/bin/python -I -S launch.py ...`, so nothing of the venv is imported
 here (contain.py is loaded by its path)."""
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -51,6 +59,13 @@ SOCKET_MAX = 103                # bytes of a Unix socket path on macOS (sun_path
 POLL = 0.1                      # seconds between two readings of the footprint: a long-running service
 FORMAT = 1
 CHUNK = 1 << 20
+LOOPBACK = ("127.0.0.1", "::1")
+LSOF = "/usr/sbin/lsof"
+LSOF_SECONDS = 10.0             # for one reading of the contained process's listeners
+LISTEN_FIRST = 1.0              # seconds after the start of the first reading of its listeners (the backstop)
+LISTEN_POLL = 5.0               # seconds between two readings after that
+LISTEN_UNREAD = 3               # readings in a row that cannot be had, after which it is stopped (fails closed)
+HOLD_POLL = 2.0                 # seconds between two looks at what a refused launcher waits on (hold_closed)
 # -B: the venv's bytecode is compiled when it is installed (uv --compile-bytecode); under the profile the venv is
 # read-only, and -I ignores PYTHONDONTWRITEBYTECODE, so without -B every start tried to write it (the runner's
 # sandbox log, 2026-12-12)
@@ -222,16 +237,27 @@ def server_argv(config, digests=None) -> list:
     return contain_module().contain(argv, "memory", memory_values(config))
 
 
-def forward_argv(config) -> list:
-    """forward.py under forward.sb: the interpreter's own installation (not the venv: -I -S imports nothing of it),
-    the embedding port, and the reranker's unless the step serves the embedding model alone. -B: uv's interpreter has
-    no compiled standard library, and the profile refuses writing one into it (the runner's sandbox log, 2026-12-12)."""
+def forward_ports(config) -> dict:
+    """{socket name: port} of the forwarder: the embedding port, and the reranker's unless the step serves the
+    embedding model alone (the names of its agent's Sockets entry, darwin/memory.py)."""
+    ports = {"embed": int(config["embed_port"])}
+    if "--embed-only" not in config["server_args"]:
+        ports["rerank"] = int(config["rerank_port"])
+    return ports
+
+
+def forward_argv(config, fds) -> list:
+    """forward.py (the Spark's, through forward_native.py) under forward.sb: the interpreter's own installation (not
+    the venv: -I -S imports nothing of it),
+    each port of forward_ports() with the descriptor of its listening socket (`fds`: {name: fd}): forward.sb lets it
+    bind no TCP port at all. -B: uv's interpreter has no compiled standard library, and the profile refuses writing
+    one into it (the runner's sandbox log, 2026-12-12)."""
     socks = sockets(config)
     python = os.path.realpath(config["python"])
-    argv = [python, "-I", "-S", "-B", str(CODE / "forward.py"), "--listen", f"{config['embed_port']}={socks['embed']}"]
-    if "--embed-only" not in config["server_args"]:
-        argv += ["--listen", f"{config['rerank_port']}={socks['rerank']}"]
-    values = {"RUNTIME": runtime(config), "CODE": str(CODE), "EMBED_PORT": config["embed_port"],
+    argv = [python, "-I", "-S", "-B", str(HERE / "forward_native.py"), "--code", str(CODE)]
+    for name, port in forward_ports(config).items():
+        argv += ["--listen", f"{port}={socks[name]}", "--listen-fd", f"{port}={int(fds[name])}"]
+    values = {"RUNTIME": runtime(config), "CODE": str(CODE), "NATIVE": str(HERE), "EMBED_PORT": config["embed_port"],
               "RERANK_PORT": config["rerank_port"], "EMBED_SOCKET": socks["embed"], "RERANK_SOCKET": socks["rerank"]}
     return contain_module().contain(argv, "forward", values)
 
@@ -295,6 +321,250 @@ def _metal_once(argv, env, run, timeout) -> dict:
         return {"error": f"{type(error).__name__}: {str(error)[:300]}"}
 
 
+# ---- the listening sockets a contained program is handed (MS-26) ---------------------------------------------------
+# No sandbox rule can name an address (docs/platform/MACOS_FRONT_AND_SANDBOXES.md): a profile that let a program bind
+# its port let it bind 0.0.0.0 and :: on it too. So a program that listens on TCP (the fronts, the forwarder, speech
+# synthesis) binds nothing: launchd binds 127.0.0.1:PORT (the agent's Sockets entry), this launcher (the agent's own
+# process: launch_activate_socket answers no other) takes the socket and hands it to the contained program, whose
+# profile allows no TCP bind at all. And a backstop: this launcher reads the program's listeners at a steady interval
+# and stops it when one is on another address than 127.0.0.1 or ::1.
+
+def launchd_socket(name) -> list[int]:
+    """The listening sockets launchd bound for this agent under `name` (its plist's Sockets entry), taken with
+    launch_activate_socket(3): only the agent's own process may take them (this launcher, never its child). OSError
+    when it cannot: errno ESRCH (not run by launchd), ENOENT (no such entry), EALREADY (taken already)."""
+    import ctypes
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+    lib.launch_activate_socket.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.POINTER(ctypes.c_int)),
+                                           ctypes.POINTER(ctypes.c_size_t)]
+    lib.launch_activate_socket.restype = ctypes.c_int
+    lib.free.argtypes = [ctypes.c_void_p]
+    lib.free.restype = None
+    fds, count = ctypes.POINTER(ctypes.c_int)(), ctypes.c_size_t(0)
+    error = lib.launch_activate_socket(name.encode("ascii"), ctypes.byref(fds), ctypes.byref(count))
+    if error:
+        raise OSError(error, os.strerror(error))
+    try:
+        return [int(fds[i]) for i in range(count.value)]
+    finally:
+        lib.free(ctypes.cast(fds, ctypes.c_void_p))
+
+
+def _listening(sock) -> bool:
+    """Whether a TCP socket listens. macOS has no SO_ACCEPTCONN for getsockopt (ENOPROTOOPT, seen on the runner):
+    there, the state in TCP_CONNECTION_INFO (struct tcp_connection_info, first byte tcpi_state; TCPS_LISTEN is 1).
+    OSError when it cannot be read (not a TCP socket, for one)."""
+    if sys.platform == "darwin":
+        return sock.getsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_CONNECTION_INFO", 0x106), 256)[0] == 1
+    return bool(sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN))
+
+
+def check_listening(sock, port) -> None:
+    """SystemExit unless `sock` is a listening TCP socket on 127.0.0.1 or ::1 and `port`."""
+    try:
+        listening = _listening(sock)
+        address = sock.getsockname()
+    except OSError as error:
+        raise SystemExit(f"launch.py: the listening socket of port {port} cannot be read ({error.strerror})") from None
+    if sock.family not in (socket.AF_INET, socket.AF_INET6) or sock.type != socket.SOCK_STREAM or not listening or \
+            address[0] not in LOOPBACK or address[1] != int(port):
+        raise SystemExit(f"launch.py: the socket handed over for port {port} is not a TCP listener on 127.0.0.1:{port} "
+                         f"(it is {address!r}); nothing is started")
+
+
+def listen_socket(name, port, *, take=None) -> int:
+    """The descriptor of the listening socket on 127.0.0.1:`port` the contained program is handed (it may bind
+    nothing): launchd's (the agent's Sockets entry `name`), or, when this launcher is not run by launchd (by hand, in
+    tests) or its agent has no such entry (an agent written before MS-26), one this launcher binds itself, on
+    127.0.0.1 only. Either way it is checked before it is handed over; the caller closes it once the child has it."""
+    take = take if take is not None else (launchd_socket if sys.platform == "darwin" else None)
+    fds, launchds = None, False
+    if take is not None:
+        try:
+            fds = take(name)
+            launchds = True
+            log(f"the socket {name!r} (127.0.0.1:{port}) taken from launchd")
+        except OSError as error:
+            if error.errno not in (errno.ESRCH, errno.ENOENT):
+                raise SystemExit(f"launch.py: launchd's socket {name!r} could not be taken "
+                                 f"({error.strerror})") from None
+            log(f"launchd holds no socket {name!r} for this launcher ({error.strerror}): it binds 127.0.0.1:{port} "
+                "itself")
+    if fds is None:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", int(port)))
+            sock.listen(128)
+        except OSError:
+            sock.close()
+            raise
+        fds = [sock.detach()]
+    if len(fds) != 1:
+        for fd in fds:
+            os.close(fd)
+        raise SystemExit(f"launch.py: launchd handed {len(fds)} sockets for {name!r}, not one (127.0.0.1:{port})")
+    sock = socket.socket(fileno=fds[0])
+    try:
+        check_listening(sock, port)
+    except SystemExit:
+        sock.close()
+        raise
+    fd = sock.detach()
+    if launchds:
+        _TAKEN[name] = fd
+    return fd
+
+
+_TAKEN = {}     # launchd's sockets this launcher took and has not handed to its program yet: {name: fd}
+
+
+def give_back(fd) -> None:
+    """After a failure before the hand-over: close a socket this launcher bound itself; keep one of launchd's (it
+    cannot be taken twice), for hold_closed()."""
+    if fd not in _TAKEN.values():
+        os.close(fd)
+
+
+def _signature(paths):
+    out = []
+    for path in paths:
+        try:
+            got = os.stat(path)
+            out.append((got.st_dev, got.st_ino, got.st_size, got.st_mtime_ns, got.st_ctime_ns))
+        except OSError:
+            out.append(None)
+    return out
+
+
+def hold_closed(names, what, *, watch_paths=(), take=None, poll=None) -> int:
+    """For a launcher whose agent has a Sockets entry and that does not start its program (a file refused, settings
+    it cannot use). launchd keeps the port bound while the agent is loaded: a launcher that just ended would be
+    started again for every connection (once per ThrottleInterval, checking its files each time), and the connection
+    would wait in launchd's queue meanwhile. So it takes those sockets (or keeps those it took) and closes each
+    connection at once, until SIGTERM or SIGINT (nsf services stop: 0), or until one of `watch_paths` changes (a
+    fetch replaced a file, setup rewrote the settings: 1, so launchd starts it again after ThrottleInterval and it
+    checks again; `nsf services start` cannot, as a running agent is not started twice). Not run by launchd: no
+    socket to hold, 0 at once. A socket of launchd's it cannot hold: 1 (launchd starts it again, as before MS-26)."""
+    take = take if take is not None else (launchd_socket if sys.platform == "darwin" else None)
+    held, lost = [], []
+    for name in names:
+        fd = _TAKEN.pop(name, None)
+        if fd is None and take is not None:
+            try:
+                fds = take(name)
+            except OSError as error:
+                if error.errno != errno.ENOENT and error.errno != errno.ESRCH:
+                    lost.append(f"{name} ({error.strerror})")
+                continue
+            for extra in fds[1:]:
+                os.close(extra)
+            fd = fds[0] if fds else None
+        if fd is not None:
+            held.append(socket.socket(fileno=fd))
+    if lost:
+        log(f"{what}: launchd's socket {', '.join(lost)} cannot be held; launchd starts it again")
+        for sock in held:
+            sock.close()
+        return 1
+    if not held:
+        return 0
+    stopping = threading.Event()
+
+    def stop(signum, frame):
+        stopping.set()
+
+    before_handlers = {signum: signal.signal(signum, stop) for signum in (signal.SIGTERM, signal.SIGINT)}
+    poll = HOLD_POLL if poll is None else poll
+    before, closed = _signature(watch_paths), 0
+    log(f"{what}: not started; each connection to {', '.join(names)} is closed at once until it is stopped or what it "
+        "was refused for changes")
+    try:
+        while not stopping.is_set():
+            try:
+                ready, _, _ = select.select(held, [], [], poll)
+            except InterruptedError:
+                continue
+            for sock in ready:
+                try:
+                    conn, _ = sock.accept()
+                except OSError:
+                    continue
+                conn.close()
+                closed += 1
+            if _signature(watch_paths) != before:
+                log(f"{what}: what it was refused for changed ({closed} connections closed meanwhile); launchd starts "
+                    "it again")
+                return 1
+    finally:
+        for sock in held:
+            sock.close()
+        for signum, handler in before_handlers.items():
+            signal.signal(signum, handler)
+    log(f"{what}: stopped ({closed} connections closed while it was not started)")
+    return 0
+
+
+def holding(names, what, start, *, watch_paths=(), take=None) -> int:
+    """start(), the launcher of a part with a Sockets entry; when it refuses to start (SystemExit with a reason),
+    the reason is logged and the sockets are held closed (hold_closed), watching `watch_paths` (its settings)."""
+    try:
+        return start()
+    except SystemExit as refused:
+        if not isinstance(refused.code, str):
+            raise
+        log(f"{what}: not started: {refused.code}")
+        return hold_closed(names, what, watch_paths=watch_paths, take=take)
+
+
+def tcp_listeners(pid, *, run=subprocess.run) -> list[str]:
+    """The addresses ("127.0.0.1:8811", "[::1]:8811", "*:8811") on which the processes of group `pid` (the contained
+    program and whatever it started: what _kill() stops) listen on TCP, read with lsof ([] when none). OSError or
+    ValueError when they cannot be read."""
+    done = run([LSOF, "-nP", "-a", "-g", str(int(pid)), "-iTCP", "-sTCP:LISTEN", "-F", "n"], capture_output=True,
+               text=True, errors="replace", timeout=LSOF_SECONDS, stdin=subprocess.DEVNULL)
+    text = done.stdout or ""
+    if done.returncode == 1 and not text.strip():
+        return []                               # lsof's answer when the process has no such socket (or ended)
+    if done.returncode != 0:
+        raise OSError(f"lsof gave exit status {done.returncode}")
+    return [line[1:] for line in text.splitlines() if line.startswith("n")]
+
+
+def on_loopback(name) -> bool:
+    host, sep, port = name.rpartition(":")
+    return bool(sep) and port.isdigit() and host.strip("[]").split("%", 1)[0] in LOOPBACK
+
+
+def backstop(pid, read, done, found, *, first=None, poll=None, handed=False) -> None:
+    """Until `done` is set: read the TCP listeners of process group `pid` (`read(pid)`) after `first` seconds
+    (LISTEN_FIRST) and then every `poll` (LISTEN_POLL); on one not on 127.0.0.1 or ::1, or after LISTEN_UNREAD readings
+    in a row that failed, append why to `found` and kill the process group. `handed`: the program was handed a
+    listening socket, which it holds from its first instruction, so a reading with no listener at all is one that
+    failed (lsof's exit 1 says both "none" and some failures). Run in a thread of its own beside watch()."""
+    wait, unread = LISTEN_FIRST if first is None else first, 0
+    poll = LISTEN_POLL if poll is None else poll
+    while not done.wait(wait):
+        wait = poll
+        try:
+            names = read(pid)
+            if handed and not names:
+                raise OSError("no listener seen, though it was handed one")
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            unread += 1
+            if unread < LISTEN_UNREAD:
+                continue
+            found.append(f"its listening sockets could not be read {unread} times in a row ({type(error).__name__})")
+        else:
+            unread = 0
+            outside = [name for name in names if not on_loopback(name)]
+            if not outside:
+                continue
+            found.append(f"it listened on {', '.join(outside)}, not on 127.0.0.1 or ::1 only")
+        _kill(pid)
+        return
+
+
 # ---- running one contained process ---------------------------------------------------------------------------------
 
 def _write_pid(path) -> None:
@@ -312,13 +582,30 @@ def _remove(path) -> None:
         pass
 
 
-def supervise(argv, env, cap, pid_file, what, *, watch=None) -> int:
-    """Run `argv` in a process group of its own under the memory watchdog; 0 when it ended on its own with 0 (or
-    after a SIGTERM passed on), 1 otherwise."""
+def _darwin_listeners():
+    return tcp_listeners if sys.platform == "darwin" else None
+
+
+def supervise(argv, env, cap, pid_file, what, *, watch=None, pass_fds=(), listeners=_darwin_listeners) -> int:
+    """Run `argv` in a process group of its own under the memory watchdog, handing it `pass_fds` (the listening
+    sockets, closed here once it has them), and under the listeners' backstop: `listeners(pid)` read as backstop()
+    says (on macOS lsof; None: no backstop). 0 when it ended on its own with 0 (or after a SIGTERM passed on), 1
+    otherwise (killed past its cap, unmeasured, a listener off loopback, a failure)."""
     watch = watch or contain_module().watch
+    read = listeners() if listeners is _darwin_listeners else listeners
     _write_pid(pid_file)
-    child = subprocess.Popen(argv, env=env, cwd="/", stdin=subprocess.DEVNULL, start_new_session=True)
-    stopping = threading.Event()
+    try:
+        child = subprocess.Popen(argv, env=env, cwd="/", stdin=subprocess.DEVNULL, start_new_session=True,
+                                 pass_fds=tuple(pass_fds))
+    finally:
+        for fd in pass_fds:                     # the child holds them now (launchd its own); never served here
+            os.close(fd)
+        for name in [n for n, fd in _TAKEN.items() if fd in pass_fds]:
+            del _TAKEN[name]
+    stopping, done, found = threading.Event(), threading.Event(), []
+    if read is not None:
+        threading.Thread(target=backstop, args=(child.pid, read, done, found), kwargs={"handed": bool(pass_fds)},
+                         name="nsf-listeners", daemon=True).start()
 
     def stop(signum, frame):
         if stopping.is_set():
@@ -338,7 +625,11 @@ def supervise(argv, env, cap, pid_file, what, *, watch=None) -> int:
     try:
         result = watch(child, cap, poll=POLL)
     finally:
+        done.set()
         _remove(pid_file)
+    if found:
+        log(f"{what}: stopped by the listeners' backstop: {found[0]}; launchd starts it again")
+        return 1
     if result["verdict"] == "resource_limit":
         log(f"{what}: killed past its memory cap of {cap / 2 ** 30:.1f} GiB (largest reading "
             f"{result['peak'] / 2 ** 30:.2f} GiB); launchd starts it again")
@@ -387,14 +678,22 @@ def serve(config, *, watch=None) -> int:
     return supervise(argv, env, config["cap_bytes"], config["pid_files"]["server"], "server", watch=watch)
 
 
-def forward(config, *, watch=None) -> int:
+def forward(config, *, watch=None, take=None) -> int:
     cache_folder(config)
     socket_folder(config)
     clear_sockets(config)
-    argv = forward_argv(config)
+    fds = {}
+    try:
+        for name, port in forward_ports(config).items():
+            fds[name] = listen_socket(name, port, take=take)
+        argv = forward_argv(config, fds)
+    except BaseException:
+        for fd in fds.values():
+            give_back(fd)
+        raise
     log("forward: starting")
     return supervise(argv, {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}, config["forward_cap_bytes"],
-                     config["pid_files"]["forward"], "forward", watch=watch)
+                     config["pid_files"]["forward"], "forward", watch=watch, pass_fds=tuple(fds.values()))
 
 
 def main(argv=None) -> int:
@@ -402,11 +701,13 @@ def main(argv=None) -> int:
     ap.add_argument("what", choices=("server", "forward", "metal"))
     ap.add_argument("--config", required=True, help="the settings file darwin/memory.py writes")
     a = ap.parse_args(argv)
+    if a.what == "forward":                     # the part with a Sockets entry: a refusal holds them closed
+        return holding(("embed", "rerank"), "forward", lambda: forward(read_config(a.config)), watch_paths=(a.config,))
     config = read_config(a.config)
     if a.what == "metal":
         print(json.dumps(metal(config), sort_keys=True))
         return 0
-    return serve(config) if a.what == "server" else forward(config)
+    return serve(config)
 
 
 if __name__ == "__main__":

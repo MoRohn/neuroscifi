@@ -265,7 +265,8 @@ class AsrServer:
         _write_json(config_path, config)
         launcher = [str(self.python(home)), "-I", "-S", str(self.repo / "deploy" / "macos" / "voice" / "asr_launch.py")]
         self.supervision.install(SERVER, [*launcher, "server", "--config", str(config_path)])
-        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)])
+        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)],
+                                 sockets={"listen": config["port"]})
         return {"threads": config["threads"]}
 
     # ---- running ----------------------------------------------------------------------------------------------

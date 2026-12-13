@@ -201,9 +201,11 @@ def test_the_front_is_kind_vision_with_the_image_limit_and_the_digest_of_both_fi
     (tmp_path / "venv" / "pyvenv.cfg").write_text(f"home = {runtime / 'bin'}\n")
     config = settings(tmp_path)
     digest = launch.base.catalog_digest(config["files"])
-    rest = launch.front_argv(config, digest)
+    rest = launch.front_argv(config, digest, 7)
+    assert rest[2].endswith("deploy/macos/sandbox/front.sb")
     rest = rest[rest.index(os.path.realpath(runtime / "bin" / "python3.12")) + 1:]
     assert rest[rest.index("--kind") + 1] == "vision" and rest[rest.index("--port") + 1] == "8826"
+    assert rest[rest.index("--listen-fd") + 1] == "7"          # MS-26: the socket launchd bound, handed over
     assert rest[rest.index("--max-images") + 1] == "2" and rest[rest.index("--loaded-sha256") + 1] == digest
     assert rest[rest.index("--upstream") + 1] == f"unix:{os.path.realpath(tmp_path / 's')}/vision.sock"
 
@@ -584,6 +586,13 @@ def test_configure_writes_the_settings_the_key_and_two_agents_of_its_own(tmp_pat
     assert config["service"] == "vision" and config["cap_bytes"] == int(vision.CAP_GIB * GIB)
     assert config["server"].endswith("venvs/vision/server/llama-server") and config["sockets"].endswith("neuroscifi/v")
     assert [c[1] for c in srv.supervision.calls if c[0] == "install"] == ["vision", "vision-front"]
+    assert [c[3] for c in srv.supervision.calls if c[0] == "install"] == [None, {"listen": 8826}]     # MS-26
+    import plistlib
+    agent = plistlib.loads((home / "Library" / "LaunchAgents" / "neuroscifi.vision-front.plist").read_bytes())
+    assert agent["Sockets"] == {"listen": {"SockNodeName": "127.0.0.1", "SockServiceName": "8826",
+                                           "SockType": "stream", "SockFamily": "IPv4", "SockPassive": True}}
+    assert "Sockets" not in plistlib.loads((home / "Library" / "LaunchAgents" / "neuroscifi.vision.plist")
+                                           .read_bytes())
     assert srv.supervision.calls[0][2][-4:] == [str(FOLDER / "llama_cpp_launch.py"), "server", "--config",
                                                 str(srv.place("config", home))]
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.vision-front.plist").is_file()
@@ -897,3 +906,33 @@ def test_an_error_in_the_conversion_is_a_sentence_not_a_traceback(mac_host, monk
         done = native_vision._make_files("vision", mac_host, type("N", (), {"convert": convert})(), None)
         assert done["status"] == "needs attention"
         assert done["detail"] == f"the vision model's files could not be made: {error}"
+
+
+def test_on_a_handed_socket_the_vision_front_still_checks_every_request():
+    """MS-26: the front binds nothing on a Mac; it serves the socket launchd bound (adopt) and relay() still holds the
+    vision rules."""
+    import socket
+    runtime = ThreadingHTTPServer(("127.0.0.1", 0), Seen)
+    runtime.daemon_threads, runtime.seen, runtime.raw = True, [], []
+    handed = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    handed.bind(("127.0.0.1", 0))
+    handed.listen(16)
+    port = handed.getsockname()[1]
+    sock = front.adopt(os.dup(handed.fileno()), port)
+    handed.close()
+    config = front.Config(kind="vision", served_name="m", key=b"k", max_images=2,
+                          upstream=front.parse_upstream(f"http://127.0.0.1:{runtime.server_port}"))
+    server = front.serve("127.0.0.1", 0, config, sock)
+    for s in (runtime, server):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        assert server.server_port == port
+        ok = {"model": "m", "messages": [{"role": "user", "content": [IMAGE, {"type": "text", "text": "x"}]}]}
+        assert post(port, ok)[0] == 200
+        assert post(port, {**ok, "messages": [{"role": "user", "content": [IMAGE] * 3}]})[0] == 400
+        assert post(port, json.dumps(MANY).encode() + b"\x00")[0] == 400
+        assert len(runtime.raw) == 1
+    finally:
+        for s in (server, runtime):
+            s.shutdown()
+            s.server_close()

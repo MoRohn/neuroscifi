@@ -239,7 +239,7 @@ def params(argv) -> dict:
 
 def test_the_server_runs_under_tts_sb_on_the_sparks_port_with_its_checked_files_digest(tmp_path):
     c = config(tmp_path)
-    argv = launch.server_argv(c, "a" * 64)
+    argv = launch.server_argv(c, "a" * 64, listen_fd=9)
     assert argv[:3] == ["/usr/bin/sandbox-exec", "-f", str(ROOT / "deploy" / "macos" / "sandbox" / "tts.sb")]
     p = params(argv)
     assert p["PORT"] == "18432" and p["METAL"] == "0" and p["KEY_FILE"] == os.path.realpath(c["key_file"])
@@ -248,7 +248,8 @@ def test_the_server_runs_under_tts_sb_on_the_sparks_port_with_its_checked_files_
     assert inner[:4] == [c["python"], "-I", "-B", str(VOICE / "tts_native.py")]
     assert inner[inner.index("--device") + 1] == "cpu" and inner[inner.index("--port") + 1] == "18432"
     assert inner[inner.index("--loaded-digest") + 1] == "a" * 64 and inner[inner.index("--threads") + 1] == "4"
-    assert params(launch.server_argv(config(tmp_path, device="mps")))["METAL"] == "1"
+    assert inner[inner.index("--listen-fd") + 1] == "9"          # MS-26: the socket handed over; tts.sb binds none
+    assert params(launch.server_argv(config(tmp_path, device="mps"), listen_fd=9))["METAL"] == "1"
 
 
 def test_the_server_is_given_nothing_of_the_launchers_environment(tmp_path, monkeypatch):
@@ -319,9 +320,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None):
-        self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment)
+    def install(self, part, argv, environment=None, sockets=None):
+        self.calls.append(("install", part, list(argv), sockets))
+        return self.real.install(part, argv, environment=environment, sockets=sockets)
 
     def start(self, name, run):
         self.calls.append(("start", name))
@@ -370,6 +371,7 @@ def test_configure_writes_the_settings_and_the_agent_and_asks_about_the_gpu_once
     assert [c[1] for c in installs] == ["tts"]
     assert installs[0][2] == [str(r.python(home)), "-I", "-S", str(VOICE / "tts_launch.py"), "server", "--config",
                               str(r.place("config", home))]
+    assert installs[0][3] == {"listen": 18432}                  # MS-26: launchd binds 127.0.0.1:18432
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.tts.plist").is_file()
     r.configure(home, where(tmp_path), run=metal_run("works", calls))
     assert len(calls) == 1                                       # the verdict is kept for the same venv
@@ -584,7 +586,7 @@ def test_the_profile_never_lets_the_server_write_its_cache_folder_itself(name):
     assert '(require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))' in text
     assert '(allow file-write* (subpath (param "CACHE"))' not in text
     probe = (ROOT / "deploy" / "macos" / "sandbox_probe.py").read_text()
-    assert probe.count('"id": "replace-cache"') == 3 and "replace_folder" in probe
+    assert probe.count('"id": "replace-cache"') == 4 and "replace_folder" in probe
 
 
 def test_the_executable_mapping_of_tts_is_its_temporary_folder_only():
@@ -649,10 +651,17 @@ def test_the_memory_launchers_clear_the_sockets_before_the_profile_is_made(tmp_p
     monkeypatch.setattr(m, "clear_sockets", lambda config: order.append("clear"))
     monkeypatch.setattr(m, "server_argv", lambda *a, **k: order.append("profile") or ["x"])
     monkeypatch.setattr(m, "forward_argv", lambda *a, **k: order.append("profile") or ["x"])
-    monkeypatch.setattr(m, "supervise", lambda *a, **k: order.append("run") or 0)
+    monkeypatch.setattr(m, "listen_socket", lambda name, port, take=None: order.append("socket") or
+                        os.open(os.devnull, os.O_RDONLY))
+
+    def supervise(*a, pass_fds=(), **k):
+        for fd in pass_fds:
+            os.close(fd)
+        return order.append("run") or 0
+    monkeypatch.setattr(m, "supervise", supervise)
     m.serve(c)
     m.forward(c)
-    assert order == ["clear", "profile", "run", "clear", "profile", "run"]
+    assert order == ["clear", "profile", "run", "clear", "socket", "socket", "profile", "run"]
 
 
 # ---- the two units of voice on a Mac: speech recognition (MS-21) and speech synthesis (this package) ------------------

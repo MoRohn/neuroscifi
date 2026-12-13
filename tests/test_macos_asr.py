@@ -141,7 +141,7 @@ def test_the_front_runs_under_front_sb_with_the_catalogs_digest_and_the_servers_
     files = weights.catalog()[WEIGHTS]["files"]
     digest = launch.base.catalog_digest(files)
     assert digest == client.catalog_digest(weights.catalog()[WEIGHTS])           # what X5 compares
-    argv = launch.front_argv(settings(tmp_path, files=files), digest)
+    argv = launch.front_argv(settings(tmp_path, files=files), digest, 5)
     assert argv[2].endswith("deploy/macos/sandbox/front.sb")
     at = argv.index(os.path.realpath(runtime / "bin" / "python3.12"))
     params = dict(a.split("=", 1) for a in argv[3:at] if "=" in a)
@@ -151,6 +151,7 @@ def test_the_front_runs_under_front_sb_with_the_catalogs_digest_and_the_servers_
     assert rest[rest.index("--upstream") + 1] == f"unix:{os.path.realpath(tmp_path / 's')}/asr.sock"
     assert rest[rest.index("--port") + 1] == "18431" and rest[rest.index("--loaded-sha256") + 1] == digest
     assert rest[rest.index("--served-name") + 1] == "whisper-large-v3-turbo"
+    assert rest[rest.index("--listen-fd") + 1] == "5"          # MS-26: the socket launchd bound, handed over
 
 
 def test_a_python_that_holds_the_key_is_refused_for_the_front(tmp_path):
@@ -158,7 +159,7 @@ def test_a_python_that_holds_the_key_is_refused_for_the_front(tmp_path):
     (tmp_path / "venv" / "bin" / "python").write_text("")
     (tmp_path / "venv" / "pyvenv.cfg").write_text(f"home = {tmp_path / 'venv' / 'bin'}\n")
     with pytest.raises(SystemExit, match="would open the key"):
-        launch.front_argv(settings(tmp_path, key_file=str(tmp_path / "venv" / "api_key")), "0" * 64)
+        launch.front_argv(settings(tmp_path, key_file=str(tmp_path / "venv" / "api_key")), "0" * 64, 5)
 
 
 def test_a_socket_path_longer_than_macos_allows_is_refused(tmp_path):
@@ -290,9 +291,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None):
-        self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment)
+    def install(self, part, argv, environment=None, sockets=None):
+        self.calls.append(("install", part, list(argv), sockets))
+        return self.real.install(part, argv, environment=environment, sockets=sockets)
 
     def start(self, name, run):
         self.calls.append(("start", name))
@@ -450,6 +451,7 @@ def test_configure_writes_the_settings_the_key_and_two_agents(tmp_path):
     assert installs[0][2][-4:] == [str(ROOT / "deploy" / "macos" / "voice" / "asr_launch.py"), "server", "--config",
                                    str(srv.place("config", home))]
     assert installs[1][2][-3] == "front" and installs[0][2][1:3] == ["-I", "-S"]
+    assert [c[3] for c in installs] == [None, {"listen": 18431}]          # MS-26: launchd binds the front's port
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.asr.plist").is_file()
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.asr-front.plist").is_file()
     srv.configure(home, where(tmp_path))                                   # again: the same key

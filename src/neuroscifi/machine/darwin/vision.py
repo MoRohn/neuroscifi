@@ -185,7 +185,8 @@ class VisionServer(_model.LlamaServer):
         _asr._write_json(config_path, config)
         launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / "llama_cpp_launch.py")]
         self.supervision.install(SERVER, [*launcher, "server", "--config", str(config_path)])
-        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)])
+        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)],
+                                 sockets={"listen": config["port"]})       # MS-26: launchd binds 127.0.0.1:8826
         return {"threads": config["threads"], "metal": self.metal}
 
 

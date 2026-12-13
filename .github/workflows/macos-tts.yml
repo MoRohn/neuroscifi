@@ -102,6 +102,15 @@ jobs:
             if curl -sS -m 5 "http://$lan:18432/health" >> tts-evidence/lan.txt 2>&1; then echo "REACHABLE on the network address" | tee -a tts-evidence/lan.txt; exit 1; fi
             echo "refused on the network address, as it must be" | tee -a tts-evidence/lan.txt
           fi
+      - name: a refused file holds the port closed, with no start per connection (tts_ci.py refused, MS-26 review)
+        if: always()
+        timeout-minutes: 20
+        run: |
+          set +e
+          .venv/bin/python deploy/macos/voice/tts_ci.py refused | tee tts-evidence/refused.json
+          code=${PIPESTATUS[0]}
+          echo "tts_ci.py refused: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
       - name: status, then stop
         if: always()
         timeout-minutes: 5

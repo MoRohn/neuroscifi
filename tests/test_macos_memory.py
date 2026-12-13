@@ -142,18 +142,23 @@ def test_the_server_runs_under_memory_sb_with_its_checked_files_digests(tmp_path
 
 def test_the_forwarder_runs_on_the_base_interpreter_under_forward_sb_and_never_sees_the_key(tmp_path):
     c = config(tmp_path)
-    argv = launch.forward_argv(c)
+    argv = launch.forward_argv(c, {"embed": 7, "rerank": 8})
     assert argv[2] == str(ROOT / "deploy" / "macos" / "sandbox" / "forward.sb")
     p = params(argv)
     assert "KEY_FILE" not in p and "VENV" not in p and p["EMBED_PORT"] == "18441"
+    assert p["CODE"] == str(ROOT / "deploy" / "memory") and p["NATIVE"] == str(ROOT / "deploy" / "macos" / "memory")
     inner = argv[argv.index(os.path.realpath(c["python"])):]
-    # -B: the profile refuses bytecode written into the interpreter's own folder, so none is attempted
-    assert inner[:5] == [os.path.realpath(c["python"]), "-I", "-S", "-B",
-                         str(ROOT / "deploy" / "memory" / "forward.py")]
+    # -B: the profile refuses bytecode written into the interpreter's own folder, so none is attempted; the Spark's
+    # forward.py, imported (not edited) by forward_native.py, which serves the sockets it is handed (MS-26)
+    assert inner[:7] == [os.path.realpath(c["python"]), "-I", "-S", "-B",
+                         str(ROOT / "deploy" / "macos" / "memory" / "forward_native.py"), "--code",
+                         str(ROOT / "deploy" / "memory")]
     assert [inner[k + 1] for k, a in enumerate(inner) if a == "--listen"] == [
         f"18441={c['sockets']}/embed.sock", f"18442={c['sockets']}/rerank.sock"]
-    alone = launch.forward_argv(config(tmp_path, server_args=["--device", "mps", "--embed-only"]))
-    assert [a for a in alone if a.startswith("1844")] == [f"18441={c['sockets']}/embed.sock"]
+    assert [inner[k + 1] for k, a in enumerate(inner) if a == "--listen-fd"] == ["18441=7", "18442=8"]
+    alone = launch.forward_argv(config(tmp_path, server_args=["--device", "mps", "--embed-only"]), {"embed": 7})
+    assert [a for a in alone if a.startswith("1844")] == [f"18441={c['sockets']}/embed.sock", "18441=7"]
+    assert launch.forward_ports(config(tmp_path, server_args=["--embed-only"])) == {"embed": 18441}
 
 
 def test_a_socket_path_longer_than_macos_allows_is_refused(tmp_path):
@@ -269,9 +274,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None):
-        self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment)
+    def install(self, part, argv, environment=None, sockets=None):
+        self.calls.append(("install", part, list(argv), sockets))
+        return self.real.install(part, argv, environment=environment, sockets=sockets)
 
     def start(self, name, run):
         self.calls.append(("start", name))
@@ -321,6 +326,8 @@ def test_configure_writes_the_settings_and_two_agents_and_asks_about_the_gpu_onc
     assert oct(Path(where(tmp_path)["key_file"]).stat().st_mode & 0o777) == "0o600"
     installs = [c for c in runner.supervision.calls if c[0] == "install"]
     assert [c[1] for c in installs] == ["memory", "memory-ports"]
+    # MS-26: launchd binds the forwarder's two ports on 127.0.0.1; the server has none
+    assert [c[3] for c in installs] == [None, {"embed": 18441, "rerank": 18442}]
     assert installs[0][2][-4:] == ["-S", str(ROOT / "deploy" / "macos" / "memory" / "launch.py"), "server", "--config",
                                    str(runner.place("config", home))][-4:]
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.memory.plist").is_file()
@@ -597,7 +604,7 @@ def test_a_runtime_that_would_open_the_key_or_the_settings_or_the_cache_is_refus
     for make in (lambda: with_runtime(tmp_path, tmp_path),
                  lambda: config(tmp_path, key_file=str(Path(sys.executable).parent / "k"))):
         with pytest.raises(SystemExit, match="holds the key file"):
-            launch.forward_argv(make())
+            launch.forward_argv(make(), {"embed": 7, "rerank": 8})
     c = config(tmp_path, cache=str(Path(sys.executable).parent.parent / "cache"))
     with pytest.raises(SystemExit, match="holds the cache folder"):
         launch.server_argv(c)
@@ -605,12 +612,12 @@ def test_a_runtime_that_would_open_the_key_or_the_settings_or_the_cache_is_refus
     with pytest.raises(SystemExit, match="holds the settings file"):
         launch.memory_values(c)
     with pytest.raises(SystemExit, match="would open the whole of it"):
-        launch.forward_argv(with_runtime(tmp_path, ""))            # home = /bin: the runtime is "/"
+        launch.forward_argv(with_runtime(tmp_path, ""), {"embed": 7, "rerank": 8})       # home = /bin: "/"
     monkeypatch.setenv("HOME", str(tmp_path / "h"))
     (tmp_path / "h").mkdir()
     with pytest.raises(SystemExit, match="would open the whole of it"):
-        launch.forward_argv(with_runtime(tmp_path, tmp_path / "h"))
-    launch.forward_argv(config(tmp_path))                          # the interpreter's own folder: fine
+        launch.forward_argv(with_runtime(tmp_path, tmp_path / "h"), {"embed": 7, "rerank": 8})
+    launch.forward_argv(config(tmp_path), {"embed": 7, "rerank": 8})     # the interpreter's own folder: fine
 
 
 def test_reading_the_settings_names_the_settings_file(tmp_path):

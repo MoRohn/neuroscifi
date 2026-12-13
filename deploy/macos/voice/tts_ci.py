@@ -6,6 +6,9 @@ what it says.
   tts_ci.py fetch            the Kokoro files into the models folder (the catalog's, sha256-checked) and the venv
   tts_ci.py start [--device cpu|mps]  write the settings and the agent, start the agent through launchd, wait for ready
   tts_ci.py probe --out FILE the contract rows V3-V5, X1, X2 and X5 of speech synthesis, from the product's own probe
+  tts_ci.py refused          with the agent running: a Kokoro file moved away and the agent started again; each
+                             connection to 18432 must be closed at once and the log must not grow (no start per
+                             connection); the file put back, the server must come back ready (MS-26 review)
   tts_ci.py status | stop
 
 Run inside the app's environment (`.venv/bin/python deploy/macos/voice/tts_ci.py ...`), on a Mac only."""
@@ -15,6 +18,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import time
@@ -67,6 +71,62 @@ def start(home, device) -> dict:
             "seconds": round(time.time() - waited, 1), "state": {k: str(v) for k, v in state.items()}}
 
 
+def _connect(port) -> dict:
+    """One connection that asks for /health: what came back (nothing, when it was closed at once) and how fast."""
+    started = time.monotonic()
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as conn:
+            conn.sendall(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1:%d\r\n\r\n" % port)
+            got = conn.recv(200)
+        outcome = "closed" if got == b"" else "answered"
+    except ConnectionRefusedError:
+        outcome = "refused"
+    except ConnectionResetError:
+        outcome = "reset"
+    except OSError as error:                    # a timeout: the connection waited, which must not happen
+        outcome = f"failed: {type(error).__name__}"
+    return {"outcome": outcome, "seconds": round(time.monotonic() - started, 3)}
+
+
+def refused(home) -> dict:
+    from neuroscifi.machine.darwin.tts import PART
+    tts = _runner(home)
+    where = _where(home)
+    log = tts.supervision.logs_dir() / f"{PART}.log"
+    item = min(where["files"], key=lambda f: f["size"])
+    path = Path(where["model"]) / item["path"]
+    aside = path.with_name(path.name + ".aside")
+    out = {"file": item["path"], "stop": tts.stop(run=_run)["detail"]}
+    waited = time.time()                        # bootout returns before launchd has let the agent go: a start
+    while time.time() - waited < 60 and tts.supervision.loaded(tts.label(), run=_run) is not False:
+        time.sleep(1)                           # meanwhile is a kickstart of the agent on its way out (the runner)
+    out["unloaded_after"] = round(time.time() - waited, 1)
+    path.rename(aside)
+    try:
+        out["start"] = tts.start(run=_run)["detail"]
+        waited, held = time.time(), False
+        while time.time() - waited < 300 and not held:
+            time.sleep(2)
+            held = "each connection to listen is closed at once" in log.read_text(errors="replace")
+        out["held"], out["state"] = held, {k: str(v) for k, v in tts.state(home).items()}
+        size = log.stat().st_size
+        out["connections"] = [_connect(18432), _connect(18432)]
+        time.sleep(25)                          # past two ThrottleIntervals: a launcher started per connection shows
+        out["log_grew_bytes"] = log.stat().st_size - size
+    finally:
+        aside.rename(path)
+    waited = time.time()
+    while time.time() - waited < tts.START_WINDOW:
+        state = tts.state(home)
+        if state["ready"]:
+            break
+        time.sleep(3)
+    out["back"] = {"ready": bool(state["ready"]), "seconds": round(time.time() - waited, 1)}
+    prompt = all(c["outcome"] in ("closed", "reset", "refused") and c["seconds"] < 2 for c in out["connections"])
+    out["ok"] = bool(held and prompt and out["log_grew_bytes"] == 0 and out["back"]["ready"])
+    return out
+
+
 def probe(out) -> dict:
     from neuroscifi.stack import contract
     report = contract.probe(["voice"], only=list(ROWS))
@@ -80,7 +140,7 @@ def probe(out) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    ap.add_argument("what", choices=("fetch", "start", "probe", "status", "stop"))
+    ap.add_argument("what", choices=("fetch", "start", "probe", "refused", "status", "stop"))
     ap.add_argument("--device", choices=("cpu", "mps"), default=None)
     ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
@@ -91,6 +151,8 @@ def main(argv=None) -> int:
         out = start(home, a.device)
     elif a.what == "probe":
         out = probe(a.out)
+    elif a.what == "refused":
+        out = refused(home)
     elif a.what == "stop":
         out = _runner(home).stop(run=_run)
     else:

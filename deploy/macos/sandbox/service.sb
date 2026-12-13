@@ -1,9 +1,10 @@
-;; NeuroSciFi on macOS: a service runtime that must listen on a TCP port itself (Mac Studio design §8 row 3;
-;; MS-26p). A NAMED LIMITATION: the sandbox cannot name an address, so such a runtime could listen on every address
-;; of its port (0.0.0.0, ::) if it were compromised. A runtime behind the front uses runtime.sb (no TCP at all).
-;; Reads only its program, its runtime, its code, its models and its own folders; writes only into its cache and
-;; log folders and its own Unix socket; listens only on its port or its Unix socket; no outbound network (the
-;; runtimes run offline); no new process.
+;; NeuroSciFi on macOS: a service runtime that takes TCP connections itself, not behind the front (Mac Studio design
+;; §8 row 3; MS-26p, MS-26). No shipping service uses it today (the runtimes behind the front use runtime.sb, speech
+;; synthesis tts.sb). Like the front it binds no TCP port: it serves the listening socket its launcher hands over,
+;; bound by launchd on 127.0.0.1, since a bind rule names a port, not an address (see front.sb).
+;; Reads only its program, its runtime, its code, its models and its own folders; writes only inside its cache and
+;; log folders and its own Unix socket; takes connections on its port's handed-over socket and listens on its Unix
+;; socket; no outbound network (the runtimes run offline); no new process.
 ;; params: PROGRAM LAUNCH RUNTIME CODE MODELS CACHE LOGS SOCKET PORT
 ;;   PROGRAM  the program's own file (resolved)
 ;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
@@ -13,7 +14,7 @@
 ;;   CACHE    its cache folder (resolved)
 ;;   LOGS     its log folder (resolved)
 ;;   SOCKET   the Unix socket it listens on (resolved; a path never created when it listens on a port)
-;;   PORT     the port it listens on (the program binds loopback; the sandbox limits the port only)
+;;   PORT     the port of the listening socket it is handed (launchd binds it on 127.0.0.1)
 (version 1)
 (deny default)
 (import "system.sb")
@@ -56,12 +57,22 @@
                 (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "CODE") (param "MODELS") (param "CACHE")
                 (param "LOGS")))
 
-(allow file-write* (subpath (param "CACHE")) (subpath (param "LOGS")) (literal (param "SOCKET"))
-                   (literal "/dev/null"))
+;; Everything inside the cache and log folders, and not the folders themselves (as runtime.sb): a runtime that could
+;; remove or rename its cache folder could put a link to the home folder in its place for the next start.
+(allow file-write*
+       (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))
+       (require-all (subpath (param "LOGS")) (require-not (literal (param "LOGS"))))
+       (literal (param "SOCKET")) (literal "/dev/null"))
 
-;; its port: "localhost" limits the PORT only, not the address (see front.sb)
-(allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
+;; its port: inbound only, on the handed-over socket; no TCP bind at all (MS-26)
+(allow network-inbound (local ip (string-append "localhost:" (param "PORT"))))
 (allow network-bind network-inbound (local unix-socket (path-literal (param "SOCKET"))))
+
+;; No TCP bind, said outright (MS-26), after every allow: without this deny, the network-inbound rule on its port let a
+;; child bind 127.0.0.1, 0.0.0.0 and :: on that port, though no rule allows network-bind (the macOS runner,
+;; 2026-12-13: the probe's bind-loopback and bind-wildcard controls; a bind on another port was refused). Its
+;; listening socket is bound by launchd and handed over.
+(deny network-bind (local ip "*:*"))
 
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
