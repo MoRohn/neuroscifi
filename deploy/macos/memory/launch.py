@@ -371,6 +371,7 @@ def listen_socket(name, port, *, take=None) -> int:
     if take is not None:
         try:
             fds = take(name)
+            log(f"the socket {name!r} (127.0.0.1:{port}) taken from launchd")
         except OSError as error:
             if error.errno not in (errno.ESRCH, errno.ENOENT):
                 raise SystemExit(f"launch.py: launchd's socket {name!r} could not be taken "

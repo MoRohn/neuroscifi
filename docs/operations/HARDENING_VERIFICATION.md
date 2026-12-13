@@ -180,3 +180,26 @@ A full instance cycle ran on the encrypted btrfs (a scratch folder under `~/.cac
 - `--path` checks other places, such as `~/.local/share/neuroscifi`, `/var/lib/docker` and an archive folder.
 
 Owner-side: the units' `RequiresMountsFor=` only waits for a mount. On a host whose state volume is a separate LUKS volume (RUNBOOK §1), uncomment `ConditionPathIsMountPoint=/var/lib/neuroscifi`. Then run `nsf doctor --db /var/lib/neuroscifi/instance.sqlite --path /var/lib/docker --path /home/USER/.local/share/neuroscifi` as the service user, and confirm `cryptsetup status` for the volume.
+
+## 7. macOS: the services' sandboxes (Mac Studio programme, MS-26)
+
+Everything above is the Spark's (systemd, Linux). On a Mac the services run natively under launchd user agents, each
+program under a `sandbox-exec` profile and the memory watchdog of `deploy/macos/contain.py`; there is no system
+manager, no root and no administrator step. The profiles, their rules and what macOS cannot express (an address in a
+network rule) are in [MACOS_FRONT_AND_SANDBOXES](../platform/MACOS_FRONT_AND_SANDBOXES.md).
+
+| Claim | Status | Evidence |
+|---|---|---|
+| Every program a Mac launcher starts runs under its profile (memory server and forwarder, speech recognition and its front, speech synthesis, the model and its front) | **Verified** in the code on every machine | `tests/machine/test_service_sandboxes.py` (each argv a launcher supervises is made by a function that calls `contain()`) |
+| No profile lets a program bind a TCP port; a program that takes TCP connections serves the socket launchd binds on 127.0.0.1 | **Verified** on the macOS runner (macOS 26, a virtual machine on an M1), every push | `sandboxes` job of `.github/workflows/macos.yml`: per profile handed a socket, the handed socket takes a connection, and a bind of 127.0.0.1, 0.0.0.0 and :: on its port, any bind on another port and a `listen()` on an unbound socket are refused (EPERM); 217 of 217 controls on run 49102861482 |
+| launchd binds the agents' `Sockets` and the launchers take them | **Verified** on the runner by the per-service workflows (`macos-memory`, `macos-asr`, `macos-tts`, `macos-model`), which start the services through `nsf services start`; see the doc above for the runs | the launcher's log says "taken from launchd" or, when not run by launchd, that it bound 127.0.0.1 itself |
+| The listeners' backstop stops a program listening off loopback | **Verified** on the runner with the real lsof (the probe's `launcher` controls), and on Linux with real processes | `backstop-wildcard` stopped, `backstop-loopback` kept |
+| A link put at a socket's name does not lead the sandbox to another socket | **Verified** on the runner (`socket-link`, forward profile: EPERM, the sandbox's log naming the socket the link pointed at) | the same job |
+| The same on a Mac Studio, with Apple's GPU in use | **Not shown**: the runner has no GPU; the GPU rules (`METAL`) are candidates, unchanged | the owner's acceptance on the Mac Studio (ACCEPTANCE_MAC, AM-6) repeats every control |
+
+Not on a Mac: a packet filter rule or the application firewall (they need an administrator; the install stays
+single-user). The search engine's virtual machine (Colima) is not under a sandbox profile nor the backstop: its
+boundary is the machine, with the control M7 ([MACOS_SEARCH](../platform/MACOS_SEARCH.md)).
+
+To repeat the controls on a Mac: `python3 deploy/macos/sandbox_probe.py run --out sandbox-controls.json` (exit 0
+when every control passed; the record names each one, its expectation and what happened).

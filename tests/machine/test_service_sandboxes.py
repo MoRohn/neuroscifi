@@ -132,10 +132,11 @@ def test_the_agent_asks_launchd_to_bind_its_port_on_loopback_only(tmp_path):
     assert set(plistlib.loads(path.read_bytes())["Sockets"]) == {"embed", "rerank"}
 
 
-def test_the_launcher_takes_launchds_socket_and_refuses_one_that_is_not_loopback():
+def test_the_launcher_takes_launchds_socket_and_refuses_one_that_is_not_loopback(capsys):
     sock = listener()
     port = sock.getsockname()[1]
     fd = launch.listen_socket("listen", port, take=lambda name: [sock.detach()])
+    assert f"the socket 'listen' (127.0.0.1:{port}) taken from launchd" in capsys.readouterr().out
     try:
         got = socket.socket(fileno=os.dup(fd))
         assert got.getsockname() == ("127.0.0.1", port)
@@ -430,3 +431,27 @@ def test_the_backstop_leaves_a_loopback_program_alone_and_supervise_says_why_it_
 def test_on_macos_the_backstop_is_on_by_default_and_reads_lsof():
     assert launch.supervise.__kwdefaults__["listeners"] is launch._darwin_listeners
     assert launch._darwin_listeners() is (launch.tcp_listeners if sys.platform == "darwin" else None)
+
+
+def _ss_listeners(pid):
+    """Linux's stand-in for lsof: this process's TCP listeners from `ss`, in lsof's form (ADDRESS:PORT, [V6]:PORT)."""
+    done = subprocess.run(["ss", "-Hltnp"], capture_output=True, text=True, timeout=10, check=True)
+    return [line.split()[3] for line in done.stdout.splitlines() if f"pid={pid}," in line]
+
+
+def test_the_probes_launcher_controls_stop_a_wildcard_listener_and_keep_a_loopback_one(monkeypatch):
+    """The runner's `launcher` record, here with real processes and real sockets (on Linux the listeners are read
+    with `ss`: the reader is the only part that differs; on macOS the real lsof)."""
+    probe = _module(MACOS / "sandbox_probe.py", "nsf_sandbox_probe_m26")
+    if sys.platform != "darwin":
+        real = probe._launch_module
+
+        def with_ss():
+            module = real()
+            module.tcp_listeners = _ss_listeners
+            return module
+        monkeypatch.setattr(probe, "_launch_module", with_ss)
+    record = probe.launcher_controls()
+    got = {c["id"]: (c["outcome"], c["pass"]) for c in record["controls"]}
+    assert got == {"backstop-wildcard": ("stopped", True), "backstop-loopback": ("kept", True)}, record
+    assert "not on 127.0.0.1 or ::1" in record["controls"][0]["detail"]
