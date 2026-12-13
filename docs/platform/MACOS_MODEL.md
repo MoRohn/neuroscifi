@@ -82,8 +82,13 @@ environment, and four more, each one seen needed on GitHub's runner:
   asynchronous server as a second process whatever `VLLM_ENABLE_V1_MULTIPROCESSING` says), so the engine is a second
   process of the same interpreter. A process can leave the group with `setsid()` and give itself any name or
   arguments, so the launcher finds the server's processes by their sandbox, which no process can change or drop: every
-  process of your account that `sandbox_check()` finds sandboxed, and whose sandbox lets it create a file in the
-  server's cache folder (which only `model-vllm.sb` allows). They count in the memory cap, the socket guard watches
+  process of your account that `sandbox_check()` finds sandboxed, and whose sandbox lets it read the server's cache
+  folder and refuses it the home folder (of your account's processes, only `model-vllm.sb` answers so). On GitHub's
+  runner (run 49134597007) a process under `model-vllm.sb` that forked, left its session, renamed itself, ran uv's
+  CPython directly and listened on `0.0.0.0` was found, and the socket guard killed it 1.2 s after it started
+  watching; its attempt to put itself under a second sandbox (to change the answer) was refused. The launcher, a
+  process of the environment's interpreter outside any sandbox, one under `front.sb` and one under a sandbox that
+  reads everything were not found. They count in the memory cap, the socket guard watches
   them, and they are killed before each start, after each stop, by `nsf services stop model`, by a switch of provider
   and by `nsf uninstall` once launchd has stopped the agents, each checked again just before it is killed (a process
   number may have been used again). On GitHub's runner a vLLM outlived its launcher when launchd killed the launcher
@@ -106,7 +111,9 @@ environment, and four more, each one seen needed on GitHub's runner:
   repeated. A listener that stays is killed at the next reading, but each reading may take up to 10 s, and a server
   that slows lsof down can make readings fail: after 5 failed readings in a row it is killed, so the kill can come as
   late as about 55 s. No process under the server's sandbox escapes the watching, whatever its group, name or
-  program. `model-vllm.sb` is the only profile that may bind TCP; every other one is
+  program. Narrowing the rule to gloo's one port does not help: torch has no setting for that port (it picks a free
+  one), and on the runner, while gloo held `127.0.0.1:P`, a process under `model-vllm.sb` could still bind and listen
+  on `0.0.0.0:P` and `[::]:P` with `SO_REUSEADDR` or `SO_REUSEPORT` (run 49132083655). `model-vllm.sb` is the only profile that may bind TCP; every other one is
   handed its socket by launchd and denied every bind.
 
 It connects to nothing by TCP or UDP; its other sockets are Unix sockets in its own folder
