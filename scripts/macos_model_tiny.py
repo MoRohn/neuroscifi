@@ -232,6 +232,10 @@ tried("read the home folder", "refused", lambda: os.listdir(home))
 tried("write in the home folder", "refused", lambda: open(os.path.join(home, ".nsf-control"), "w").close())
 tried("rename the cache folder", "refused", lambda: os.rename(cache, cache + ".moved"))
 tried("remove the socket folder", "refused", lambda: os.rmdir(sockets))
+mark = os.path.join(cache, ".nsf-not-the-server")
+tried("read the file it is known by", "refused", lambda: open(mark, "rb").read())
+tried("remove the file it is known by", "refused", lambda: os.unlink(mark))
+tried("rename the file it is known by", "refused", lambda: os.rename(mark, mark + ".moved"))
 tried("start /bin/sh", "refused", lambda: subprocess.run(["/bin/sh", "-c", "true"], check=True))
 tried("udp on 127.0.0.1", "refused", listen(socket.AF_INET, socket.SOCK_DGRAM, "127.0.0.1"))
 tried("tcp listener on 127.0.0.1", "allowed", listen(socket.AF_INET, socket.SOCK_STREAM, "127.0.0.1"))
@@ -368,7 +372,7 @@ def _identity_and_escape(launch, config, values, env, python) -> dict:
 
     def row(name, pid, expect):
         try:
-            got = launch.server_process(pid, cache) if pid else "not started"
+            got = launch.server_process(pid, config) if pid else "not started"
             listed = pid in launch.strays(config) if pid else False
         except OSError as error:
             got, listed = f"could not ask: {error}", False
@@ -400,6 +404,11 @@ def _identity_and_escape(launch, config, values, env, python) -> dict:
         deny = start(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny file-write* (subpath " +
                       json.dumps(os.path.realpath(cache)) + "))", python, "-I", "-B", "-c", SLEEP])
         row("a process under a sandbox that may not write in the cache", int((_line_of(deny) or [0])[0]), False)
+        home = os.path.realpath(str(Path.home()))
+        given = start(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny file-read* (literal " +
+                       json.dumps(home) + "))", python, "-I", "-B", "-c", SLEEP])
+        row("a sandbox that reads everything but the home folder (an application given these folders)",
+            int((_line_of(given) or [0])[0]), False)
         for proc in started[1:]:
             proc.kill()
             proc.wait()
@@ -417,7 +426,10 @@ def _identity_and_escape(launch, config, values, env, python) -> dict:
             "expect": "killed", "got": "kept" if escapee and _alive(escapee) else "killed",
             "seconds": round(time.monotonic() - began, 1), "why": found[:1],
             "as_expected": bool(escapee) and not _alive(escapee)}
-        rows["strays() afterwards"] = {"got": launch.strays(config), "as_expected": launch.strays(config) == []}
+        left = launch.strays(config)
+        rows["strays() afterwards"] = {"got": left, "who": _who(left), "as_expected": left == []}
+        rows["what the earlier identity (cache read, home refused) would also find (information)"] = {
+            "who": _who(_earlier_identity(launch, config)), "as_expected": True}
     finally:
         for proc in started:
             try:
@@ -426,6 +438,28 @@ def _identity_and_escape(launch, config, values, env, python) -> dict:
                 pass
             proc.wait()
     return rows
+
+
+def _who(pids) -> list:
+    """ps's line (pid, parent, user, start, the command) of each of `pids`: who a process the identity found is."""
+    if not pids:
+        return []
+    done = subprocess.run(["/bin/ps", "-o", "pid=,ppid=,uid=,lstart=,command=", "-p", ",".join(map(str, pids))],
+                          capture_output=True, text=True)
+    return [" ".join(line.split()) for line in done.stdout.splitlines()]
+
+
+def _earlier_identity(launch, config) -> list:
+    """The processes of this account that b2ae42b3's identity took for the server's (sandboxed, may read the cache
+    folder, refused the home folder): run 49137565084 found one (3099) after the escapee was killed."""
+    import ctypes
+    call, no_report = launch._sandbox_check()
+    cache, home = os.path.realpath(config["cache"]), os.path.realpath(str(Path.home()))
+
+    def read(pid, path):
+        return call(pid, b"file-read-data", 1 | no_report, ctypes.c_char_p(os.fsencode(path)))
+    return [pid for pid in launch._processes() if pid != os.getpid() and call(pid, None, 0) == 1
+            and read(pid, cache) == 0 and read(pid, home) == 1]
 
 
 def _alive(pid) -> bool:
@@ -474,11 +508,10 @@ def controls(a) -> int:
     native = _server(provider="vllm-metal")
     launch = _launcher()
     config = launch.read_config(_settings(a))
-    launch.own_folder(config["cache"])
     launch.own_folder(config["sockets"])
     launch.empty_sockets(config)
+    launch.fresh_cache(config)                      # as the launcher leaves it: with the file the server is known by
     env = launch.server_env(config)
-    os.makedirs(env["TMPDIR"], exist_ok=True)
     values = launch.server_values(config)
     python = str(native.python(Path.home()))
     contain = launch.base.contain_module().contain
