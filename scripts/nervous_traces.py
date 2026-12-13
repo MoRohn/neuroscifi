@@ -32,7 +32,13 @@ question; DIR's path is printed as <DIR>.
    (`counted:W`) and verified by the loop's read-back; one background consolidation pass (induction and trials, as
    tests/nervous/test_n22_skills_cycle.py runs it); the owner's `nsf nervous promote ID`; then a fourth counting task,
    which the model only plans: the active skill carries its steps with no model call, and the final check reads the
-   result back. Only the fourth task is shown in full."""
+   result back. Only the fourth task is shown in full. For each counting task the scripted model's calls are printed
+   in two counts, planning (purpose nervous_plan) and execution (the step rounds), with the tokens of each (spec v1
+   N-f: a reflex task's planning call is not set against its sources' planning and step calls taken together).
+
+    python scripts/nervous_traces.py DIR --only 6
+
+runs one trace (1 to 6) and none of the others."""
 import argparse
 import contextlib
 import io
@@ -161,11 +167,27 @@ def web_access(db):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("dir", type=Path, help="a folder that does not exist yet")
+    parser.add_argument("--only", type=int, choices=range(1, 7), help="run this trace only")
     a = parser.parse_args(argv)
     root = a.dir.absolute()
     if root.exists():
         parser.error(f"{root} exists")
+    for n, trace in enumerate((one, two, three, four, five, six), 1):
+        if a.only in (None, n):
+            trace(root)
+    return 0
 
+
+def calls(model) -> str:
+    """The scripted model's calls of one task: planning and execution apart, each with its tokens."""
+    plan = sum(r["purpose"] == loop.PLAN_PURPOSE for r in model.requests)
+    step = len(model.requests) - plan
+    per = sum(model.tokens)
+    return (f"planning calls {plan} ({plan * per} tokens), execution calls {step} ({step * per} tokens), "
+            f"purposes {[r['purpose'] for r in model.requests]}")
+
+
+def one(root):
     p = Product(root, "one")
     assert p.nsf("grant", "files", str(p.ws), "--up-to", "persistent")[0] == 0
     task_id = p.submit(RENAME)
@@ -174,6 +196,8 @@ def main(argv=None):
     p.show("1 files: a rename, verified by a read-back", task_id, out)
     p.db.close()
 
+
+def two(root):
     p = Product(root, "two")
     workspace = environments.workspace(p.path)
     workspace.mkdir(parents=True)
@@ -189,6 +213,8 @@ def main(argv=None):
     p.show("2 service: the tool's own answer only", task_id, out)
     p.db.close()
 
+
+def three(root):
     p = Product(root, "three")
     assert p.nsf("grant", "files", str(p.ws), "--up-to", "observe")[0] == 0
     task_id = p.submit(RENAME)
@@ -197,6 +223,8 @@ def main(argv=None):
     p.show("3 files: refused, with its question", task_id, out)
     p.db.close()
 
+
+def four(root):
     from test_runner import FormServer
     p = Product(root, "four", web=False)
     print("\nweb access of the fourth individual:", web_access(p.db))
@@ -217,6 +245,8 @@ def main(argv=None):
         p.db.close()
     loop.DEFAULT_POLICY = Policy()
 
+
+def five(root):
     from mesh_testkit import close_pair, make_pair
     (root / "five").mkdir()
     pair = make_pair(root / "five")
@@ -244,6 +274,8 @@ def main(argv=None):
     finally:
         close_pair(pair)
 
+
+def six(root):
     p = Product(root, "six")
     assert p.nsf("grant", "files", str(p.ws), "--up-to", "persistent")[0] == 0
     for n, (src, dst, word) in enumerate(COUNTS):
@@ -260,8 +292,7 @@ def main(argv=None):
             [call("finish", summary="done")]]
         model = Scripted(count_plan(src, dst, word), turns)
         out = p.work(model)
-        print(f"\ncounting task {n + 1}: {out['result']['action']['outcome']}, model calls "
-              f"{[r['purpose'] for r in model.requests]}")
+        print(f"\ncounting task {n + 1}: {out['result']['action']['outcome']}, {calls(model)}")
         if n == len(COUNTS) - 2:
             rec = consolidate.run_pass(p.db, p.clock(), consolidate.Budget(600), db_path=p.path)
             print("\nthe consolidation pass:", json.dumps({k: rec.get(k) for k in ("eligible", "parts")},
@@ -273,7 +304,6 @@ def main(argv=None):
     print(f"{dst} now holds:", repr((p.ws / dst).read_text()))
     p.show("6 a reflex: the active skill carries the fourth counting task", task_id, out)
     p.db.close()
-    return 0
 
 
 if __name__ == "__main__":
