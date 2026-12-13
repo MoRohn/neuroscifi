@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 
@@ -448,6 +449,131 @@ def test_a_failing_converter_names_itself_and_keeps_the_download(tmp_path, monke
     assert source_folder.exists() and weights.recorded(Q8) is None
 
 
+def _converting(tmp_path, monkeypatch):
+    srv, home = runner(tmp_path)
+    monkeypatch.setenv("HOME", str(home))
+    source_folder = tmp_path / "models" / BF16
+    source_folder.mkdir(parents=True)
+    return srv, home, source_folder, tmp_path / "models" / Q8
+
+
+def test_one_conversion_at_a_time_and_a_file_made_meanwhile_is_not_made_again(tmp_path, monkeypatch):
+    import fcntl
+    srv, home, source_folder, target = _converting(tmp_path, monkeypatch)
+    held = []
+    inner = fake_run([])
+
+    def run(argv, timeout):
+        if "--outfile" in argv:          # while the converter runs, a second conversion cannot take the lock
+            fd = os.open(tmp_path / "models" / f".{Q8}.download.lock", os.O_RDWR)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                held.append(False)
+            except BlockingIOError:
+                held.append(True)
+            finally:
+                os.close(fd)
+        return inner(argv, timeout)
+    assert srv.convert(home, source_folder, target, run=run, which=lambda n: "/opt/uv", weights=weights)["ok"]
+    assert held == [True]
+    calls = []
+    again = srv.convert(home, source_folder, target, run=fake_run(calls), which=lambda n: "/opt/uv", weights=weights)
+    assert again["ok"] and not again["first"] and "meanwhile" in again["detail"] and calls == []
+
+
+@pytest.mark.parametrize("member", ["parent", "link"])
+def test_a_source_archive_with_a_member_or_a_link_outside_its_folder_is_refused(tmp_path, monkeypatch, member):
+    import io
+    import tarfile
+    srv, home, source_folder, target = _converting(tmp_path, monkeypatch)
+
+    def fetch(url, archive_path, sha, size):              # the right hash is taken as given: only the contents differ
+        with tarfile.open(archive_path, "w:gz") as tar:
+            info = tarfile.TarInfo("llama.cpp-1.1.1/convert_hf_to_gguf.py")
+            info.size = 3
+            tar.addfile(info, io.BytesIO(b"# c"))
+            if member == "parent":
+                info = tarfile.TarInfo("llama.cpp-1.1.1/../../escaped")
+                info.size = 1
+                tar.addfile(info, io.BytesIO(b"x"))
+            else:
+                info = tarfile.TarInfo("llama.cpp-1.1.1/out")
+                info.type, info.linkname = tarfile.SYMTYPE, "/etc/passwd"
+                tar.addfile(info)
+        return None
+    srv.fetch = fetch
+    calls = []
+    done = srv.convert(home, source_folder, target, run=fake_run(calls), which=lambda n: "/opt/uv", weights=weights)
+    assert not done["ok"] and "source archive was refused" in done["detail"]
+    assert not any("--outfile" in c for c in calls) and not list(tmp_path.rglob("escaped"))
+    assert source_folder.exists() and weights.recorded(Q8) is None
+
+
+def test_the_record_is_read_only_as_written_and_written_without_following_a_link(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    good = {"size": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.write_text("untouched")
+    path = weights.record_path(Q8)
+    path.parent.mkdir(parents=True, mode=0o755)
+    os.symlink(elsewhere, path.with_name(path.name + ".tmp"))           # a stale temporary file, here a link
+    weights.record(Q8, good)
+    assert elsewhere.read_text() == "untouched" and weights.recorded(Q8)["sha256"] == good["sha256"]
+    assert oct(path.stat().st_mode & 0o777) == "0o600" and not path.with_name(path.name + ".tmp").exists()
+    os.chmod(path.parent, 0o755)                     # a folder already there is checked, not changed: still closed
+    assert weights.recorded(Q8) is not None
+    os.chmod(path, 0o644)                                             # readable by others: no record
+    assert weights.recorded(Q8) is None and weights.files_of(Q8) == []
+    os.chmod(path, 0o600)
+    os.chmod(path.parent, 0o775)                                      # a folder others may write to: no record
+    assert weights.recorded(Q8) is None
+    with pytest.raises(weights.WeightsError):
+        weights.record(Q8, good)
+    os.chmod(path.parent, 0o700)
+    data = path.read_text()
+    path.unlink()
+    (tmp_path / "planted").write_text(data)
+    os.chmod(tmp_path / "planted", 0o600)
+    os.symlink(tmp_path / "planted", path)                            # a link to a record: no record
+    assert weights.recorded(Q8) is None
+    path.unlink()
+    shutil.rmtree(tmp_path / ".config")
+    weights.record(Q8, good)                                          # a folder it makes is 0700
+    assert oct(path.parent.stat().st_mode & 0o777) == "0o700"
+
+
+def test_a_record_made_with_another_converter_is_stale_and_replaced_not_refused(tmp_path, monkeypatch):
+    srv, home, source_folder, target = _converting(tmp_path, monkeypatch)
+    weights.record(Q8, {"size": 5, "sha256": hashlib.sha256(b"older").hexdigest()})
+    data = json.loads(weights.record_path(Q8).read_text())
+    for pin, value in (("converter", "0.0.1"), ("source_sha256", "0" * 64), ("environment_sha256", "1" * 64)):
+        weights.record_path(Q8).write_text(json.dumps({**data, pin: value}))
+        assert weights.stale_record(Q8) and weights.recorded(Q8) is None and weights.files_of(Q8) == []
+    done = srv.convert(home, source_folder, target, run=fake_run([]), which=lambda n: "/opt/uv", weights=weights)
+    assert done["ok"] and done["stale"] and done["first"], done
+    assert not weights.stale_record(Q8) and weights.recorded(Q8)["sha256"] == hashlib.sha256(b"gguf").hexdigest()
+
+
+def test_bf16_files_in_place_are_read_against_their_pins_before_any_conversion(mac_host, monkeypatch):
+    real = weights.catalog()
+    right = b"right"
+    pinned = {**real[BF16], "files": [{"path": "model.safetensors", "size": 5,
+                                       "sha256": hashlib.sha256(right).hexdigest()}]}
+    monkeypatch.setattr(weights, "catalog", lambda: {**real, BF16: pinned})
+    found = native_model.where(mac_host)
+    Path(found["source"]).mkdir(parents=True)
+    (Path(found["source"]) / "model.safetensors").write_bytes(b"wrong")          # the right size, other bytes
+    converted = []
+    fake = type("N", (), {"convert": lambda self, *a, **k: converted.append(a) or {"ok": True}})()
+    forced, verify = [], weights.verify
+    monkeypatch.setattr(weights, "verify", lambda *a, **k: forced.append(k.get("force")) or verify(*a, **k))
+    done = native_model._make_file("model", mac_host, fake, None)
+    assert done["status"] == "needs attention" and "differ from their pins" in done["detail"] and converted == []
+    (Path(found["source"]) / "model.safetensors").write_bytes(right)
+    assert "status" not in native_model._make_file("model", mac_host, fake, None) and len(converted) == 1
+    assert forced == [True, True]                     # never vouched for by the stamp: every file is read again
+
+
 def test_configure_writes_the_settings_the_key_and_two_agents(tmp_path):
     srv, home = runner(tmp_path)
     where = {"model": tmp_path / "m", "file": f"{Q8}.gguf", "key_file": tmp_path / "cfg" / "api_key", "port": 8811,
@@ -497,7 +623,7 @@ def test_on_a_mac_the_model_says_the_download_the_peak_disk_and_the_time_before_
     assert now["missing"]["weights"] == [Q8] and now["missing"]["images"] == [native_model.RUNTIME]
     assert now["missing"]["download_bytes"] == 61_084_184_080 + model.CONVERT_DOWNLOAD
     assert "61.2 GB from the internet" in now["detail"] and "at the peak" in now["detail"]
-    assert "about 1 to 3 hours" in now["detail"] and "converted here to an 8-bit file of about 32.5 GB" in now["detail"]
+    assert "an estimated 1 to 3 hours" in now["detail"] and "converted here to an 8-bit file of about 32.5 GB" in now["detail"]
     refused = stack.ensure("model", mac_host)
     assert refused["status"] == "needs attention" and "needs your yes" in refused["detail"]
     assert stack.preflight("model", mac_host)["ok"]
@@ -568,38 +694,92 @@ def test_a_mac_with_the_built_provider_expects_its_own_entry(mac_host):
 
 # ---- setup -------------------------------------------------------------------------------------------------------------
 
-def test_setup_on_a_mac_asks_its_own_model_first_and_lets_it_replace_a_server_setup_chose(monkeypatch):
+def _setup_db():
+    import sqlite3
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)")
+    return db
+
+
+def _setup_model_fakes(monkeypatch, current, own_answers=True):
     from neuroscifi import setup_cli
     from neuroscifi.inference import config as iconfig
     from neuroscifi.inference import gateway
-    asked = []
+    asked, saved = [], {}
 
     def models(self, retries=0):
         asked.append(self.cfg.base_url)
-        if self.cfg.base_url == setup_cli.DEFAULT_MODEL_URL.rstrip("/"):
+        if own_answers and self.cfg.base_url == setup_cli.DEFAULT_MODEL_URL.rstrip("/"):
             return [{"id": "qwen3-30b-a3b-instruct-2507-q8_0", "owned_by": "llamacpp"}]
+        if self.cfg.base_url == "http://127.0.0.1:11434/v1":
+            return [{"id": "llama3", "owned_by": "library"}]
         raise gateway.InferenceError("unreachable", "no")
+
+    def set_config(db, changes, now):
+        saved.update(changes)
+        for name, value in changes.items():
+            setattr(current, name, value)
+        return current
     monkeypatch.setattr(gateway.Gateway, "models", models)
     monkeypatch.setattr(setup_cli.sys, "platform", "darwin")
     monkeypatch.setattr(setup_cli, "_chosen_providers", lambda names: {"model": "llama-cpp"})
-    saved = {}
-    current = type("C", (), {"configured": True, "base_url": "http://127.0.0.1:11434/v1", "model": "llama3"})()
     monkeypatch.setattr(iconfig, "get_config", lambda db: current)
-    monkeypatch.setattr(iconfig, "set_config", lambda db, changes, now: saved.update(changes))
+    monkeypatch.setattr(iconfig, "set_config", set_config)
     monkeypatch.setattr(iconfig, "read_key", lambda cfg: "k")
     monkeypatch.setattr(setup_cli, "_unreadable_row", lambda db, key: False)
-    report = {"steps": []}
-    a = type("A", (), {"no_model": False, "model_url": setup_cli.DEFAULT_MODEL_URL, "dry_run": False})()
-    setup_cli._model(report, a, object())
-    assert asked[0] == setup_cli.DEFAULT_MODEL_URL.rstrip("/")
-    assert saved == {"base_url": setup_cli.DEFAULT_MODEL_URL.rstrip("/"), "model": "qwen3-30b-a3b-instruct-2507-q8_0"}
-    # while this Mac's own model does not answer, the server setup chose (and the model picked on it) is kept
+    return asked, saved
+
+
+def _setup_args():
+    from neuroscifi import setup_cli
+    return type("A", (), {"no_model": False, "model_url": setup_cli.DEFAULT_MODEL_URL, "dry_run": False})()
+
+
+def _cfg(base_url, model, key_file=""):
+    return type("C", (), {"configured": property(lambda self: bool(self.base_url)), "base_url": base_url,
+                          "model": model, "key_file": key_file})()
+
+
+def test_setup_on_a_mac_lets_its_own_model_replace_only_a_server_setup_chose(monkeypatch):
+    from neuroscifi import setup_cli
+    db = _setup_db()
+    # setup picks Ollama while this Mac's own model is not there yet, and remembers that it chose it
+    current = _cfg("", "")
+    asked, saved = _setup_model_fakes(monkeypatch, current, own_answers=False)
+    setup_cli._model({"steps": []}, _setup_args(), db)
+    assert saved == {"base_url": "http://127.0.0.1:11434/v1", "model": "llama3"}
+    assert setup_cli._model_pick(db) == {"base_url": "http://127.0.0.1:11434/v1", "model": "llama3", "key_file": ""}
+    # while this Mac's own model does not answer, the server setup chose is kept
     saved.clear()
-    asked.clear()
-    monkeypatch.setattr(gateway.Gateway, "models", lambda self, retries=0: asked.append(self.cfg.base_url) or
-                        (_ for _ in ()).throw(gateway.InferenceError("unreachable", "no")))
-    setup_cli._model(report, a, object())
-    assert saved == {} and asked == [setup_cli.DEFAULT_MODEL_URL.rstrip("/")]
+    setup_cli._model({"steps": []}, _setup_args(), db)
+    assert saved == {}
+    # once it answers, it takes the place of setup's own pick, with the default key file, and the step says so
+    current.key_file = "/elsewhere/ollama-key"
+    setup_cli._remember_pick(db, current)
+    asked, saved = _setup_model_fakes(monkeypatch, current)
+    report = {"steps": []}
+    setup_cli._model(report, _setup_args(), db)
+    assert asked[0] == setup_cli.DEFAULT_MODEL_URL.rstrip("/")
+    assert saved == {"base_url": setup_cli.DEFAULT_MODEL_URL.rstrip("/"),
+                     "model": "qwen3-30b-a3b-instruct-2507-q8_0", "key_file": ""}
+    detail = report["steps"][-1]["detail"]
+    assert "in place of http://127.0.0.1:11434/v1 with model llama3, which setup chose earlier" in detail
+
+
+def test_setup_on_a_mac_keeps_a_server_or_model_the_owner_set(monkeypatch):
+    from neuroscifi import setup_cli
+    db = _setup_db()
+    # the owner set Ollama with nsf llm config: setup never chose it, so nothing replaces it
+    current = _cfg("http://127.0.0.1:11434/v1", "llama3")
+    _, saved = _setup_model_fakes(monkeypatch, current)
+    report = {"steps": []}
+    setup_cli._model(report, _setup_args(), db)
+    assert saved == {} and report["steps"][-1]["status"] == "already done"
+    # setup chose Ollama, then the owner picked another model on it: kept too
+    setup_cli._remember_pick(db, _cfg("http://127.0.0.1:11434/v1", "llama3"))
+    current.model = "qwen3:30b"
+    setup_cli._model(report, _setup_args(), db)
+    assert saved == {} and current.base_url == "http://127.0.0.1:11434/v1"
 
 
 # ---- the probe with random weights (MS-24t) ----------------------------------------------------------------------------

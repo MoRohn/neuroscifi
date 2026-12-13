@@ -26,7 +26,7 @@
       "admin": false
      },
      {
-      "what": "Qwen's own BF16 weights of Qwen3-30B-A3B-Instruct-2507 (61 GB, pinned by revision and each file's sha256), converted here to the 8-bit file (about 32.5 GB) by llama.cpp's converter of the same pinned source in a Python environment of its own (torch, transformers; every wheel pinned by sha256), then deleted: about 95 GB of free disk at the peak, about 1 to 3 hours",
+      "what": "Qwen's own BF16 weights of Qwen3-30B-A3B-Instruct-2507 (61 GB, pinned by revision and each file's sha256), converted here to the 8-bit file (about 32.5 GB) by llama.cpp's converter of the same pinned source in a Python environment of its own (torch, transformers; every wheel pinned by sha256), then deleted: about 95 GB of free disk at the peak, an estimated 1 to 3 hours (not measured on a Mac)",
       "licence": "Apache-2.0 (the weights), BSD-3-Clause (torch), Apache-2.0 (transformers)",
       "pinned": true,
       "admin": false

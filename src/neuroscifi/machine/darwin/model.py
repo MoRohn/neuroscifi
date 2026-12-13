@@ -118,8 +118,21 @@ class LlamaServer(_asr.AsrServer):
     def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None) -> dict:
         """Convert the BF16 folder (already downloaded and checked) into the 8-bit file in `target_folder` and judge
         it (weights.check_converted). On success the conversion environment and the BF16 folder are deleted and the
-        file is renamed into place; a file that differs is deleted. `weights` is stack.weights (passed in: nothing
-        here imports feature code). {"ok", "detail", "size", "sha256", "pinned", "first"}."""
+        file is renamed into place; a file that differs is deleted. One conversion at a time (the weights' lock of
+        the folder, held throughout: two would share the partial file and the record). `weights` is stack.weights
+        (passed in: nothing here imports feature code). {"ok", "detail", "size", "sha256", "pinned", "first",
+        "stale"}: "stale" when a record made with another converter, source or environment was replaced."""
+        target_folder = Path(target_folder)
+        with weights._locked(target_folder.parent, WEIGHTS):
+            if not weights.missing(WEIGHTS, base=target_folder):       # another run made it while this one waited
+                made = weights.files_of(WEIGHTS)[0]
+                return {"ok": True, "detail": "another run made the 8-bit file meanwhile", "size": made["size"],
+                        "sha256": made["sha256"], "pinned": weights.reference(WEIGHTS) is not None, "first": False,
+                        "stale": False}
+            return self._convert(home, source_folder, target_folder, run=run, which=which, weights=weights,
+                                 progress=progress)
+
+    def _convert(self, home, source_folder, target_folder, *, run, which, weights, progress) -> dict:
         recipe = weights.converted(WEIGHTS)
         failed = self.install_converter(home, run=run, which=which)
         if failed:
@@ -127,7 +140,6 @@ class LlamaServer(_asr.AsrServer):
         work = self.convert_env(home) / "work"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(mode=0o700, parents=True)
-        target_folder = Path(target_folder)
         target_folder.mkdir(parents=True, exist_ok=True, mode=0o755)
         out = target_folder / (recipe["file"] + ".part")
         _asr._remove(out)
@@ -137,8 +149,11 @@ class LlamaServer(_asr.AsrServer):
             failed = self.fetch(source["url"], archive, source["sha256"], source["size"])
             if failed:
                 return {"ok": False, "detail": failed}
-            with tarfile.open(archive) as tar:
-                tar.extractall(work / "src", filter="data")
+            try:
+                with tarfile.open(archive) as tar:
+                    tar.extractall(work / "src", filter="data")
+            except tarfile.TarError as error:       # a member or a link that would land outside its folder, among others
+                return {"ok": False, "detail": f"the source archive was refused as it is: {error}"}
             tree = work / "src" / source["top"]
             converter = tree / source["converter"]
             if not converter.is_file():
@@ -155,18 +170,19 @@ class LlamaServer(_asr.AsrServer):
                                                + _asr._why(done)}
         finally:
             shutil.rmtree(work, ignore_errors=True)
+        stale = weights.stale_record(WEIGHTS)       # read inside the lock: another run may have just written it
         first = weights.recorded(WEIGHTS)
         checked = weights.check_converted(WEIGHTS, out, first=first, progress=progress)
         if not checked["ok"]:
             _asr._remove(out)
-            return {**checked, "first": first is None}
+            return {**checked, "first": first is None, "stale": stale}
         if not checked["pinned"] and first is None:
             weights.record(WEIGHTS, checked)
         os.chmod(out, 0o644)
         os.replace(out, target_folder / recipe["file"])
         shutil.rmtree(self.convert_env(home), ignore_errors=True)
         shutil.rmtree(source_folder, ignore_errors=True)
-        return {**checked, "first": first is None and not checked["pinned"]}
+        return {**checked, "first": first is None and not checked["pinned"], "stale": stale}
 
     # ---- the settings file and the agents ---------------------------------------------------------------------
     def configure(self, home, where, *, run=None) -> dict:

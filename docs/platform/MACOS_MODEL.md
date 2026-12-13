@@ -14,7 +14,7 @@ installer's core install on a Mac never plans it. Before anything is fetched, se
 | Download | about 61.2 GB of Qwen's own weights (BF16), about 123 MB for the build, about 150 MB for the conversion's environment |
 | Disk at the peak | about 95 GB: the BF16 weights and the 8-bit file made from them side by side, the conversion's environment and the build; setup checks the free disk first and stops if it is short |
 | Disk after | about 32.5 GB (the 8-bit file) and the program; the BF16 weights and the conversion's environment are deleted |
-| Time | about 1 to 3 hours, most of it the download and the conversion (not measured on a Mac) |
+| Time | about 1 to 3 hours, an estimate (not measured on a Mac), most of it the download and the conversion |
 
 It also needs Apple's Command Line Tools (a compiler): setup checks and, where they are missing, says to run
 `xcode-select --install`. It never installs Homebrew.
@@ -34,7 +34,7 @@ It also needs Apple's Command Line Tools (a compiler): setup checks and, where t
 `~/.config/neuroscifi/inference/vllm.env`: the port, the key's folder, and the KV cache. The Spark's figures (13.96 GB
 of KV cache, 32 768 tokens a request, 8 requests) give 4 requests at once on a Mac, each with its own 32 768 tokens
 (`-c 131072 -np 4 --no-kv-unified`): llama-server keeps its KV cache in 16 bits, 98 304 bytes a token for this model.
-Every layer on Apple's GPU (`-ngl 999`), no automatic resizing (`-fit off`), no prompt cache beyond the requests' own
+Every layer meant for Apple's GPU (`-ngl 999`; not yet seen working under the sandbox, see below), no automatic resizing (`-fit off`), no prompt cache beyond the requests' own
 (`-cram 0`), no built-in chat app (`--no-webui`), no `/slots`, `--offline`. Its own key option is not used: the front
 checks the key, and the socket is in a folder only your account can enter. The launcher gives it no environment of its
 own (llama-server reads `LLAMA_ARG_*` variables; none passes).
@@ -65,14 +65,20 @@ in the catalog entry `qwen3-30b-a3b-instruct-2507-bf16`), converts them with lla
 The converter runs in a Python environment of its own, every wheel pinned by sha256
 (`deploy/macos/model/convert/requirements.lock`: torch 2.11.0, transformers 4.57.6, numpy 2.2.6, sentencepiece 0.2.1,
 protobuf 4.25.8 and their dependencies; the lock's own sha256 is in the catalog), with nothing of your environment
-(`env -i`, `python -E -s`), offline. The environment and the BF16 weights are deleted once the file is checked.
+(`env -i`, `python -E -s`), offline. Before it runs, every BF16 file is read again against its pin, whether it was
+just downloaded or found already in place (a remembered check does not count), and one that differs stops setup with
+nothing converted. One conversion runs at a time (the weights' lock). The environment and the BF16 weights are
+deleted once the file is checked.
 
 **What the file is checked against.** The catalog pins the converter's version, the source revision and, once there
 is one, the reference conversion's file hash; a conversion must give the same hash, or setup refuses the file. Under
 owner decision D3's default no reference conversion has been run (the Linux provenance job was not run), so **the
 catalog pins no file hash yet**. The first conversion on a Mac records its size and sha256 there
 (`~/.config/neuroscifi/inference/qwen3-30b-a3b-instruct-2507-q8_0.conversion.json`, kept with your settings when
-NeuroSciFi is removed), and every later conversion on that Mac must give the same file or it is not used. The pin in the
+NeuroSciFi is removed), and every later conversion on that Mac must give the same file or it is not used. The record
+is read only as it is written (a regular file of your account, 0600, not a link, in a folder others cannot write), and
+it names the converter, the source archive and the conversion environment it was made with: once the catalog pins
+another, the record is stale, setup says so, and the next conversion is recorded in its place. The pin in the
 catalog is to be made from that evidence by a reviewed edit. Until then:
 
 - **Tensor identity to an independent conversion: not checked.** Nothing shows that a Mac's conversion gives the bytes

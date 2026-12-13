@@ -552,11 +552,32 @@ def record_path(folder) -> Path:
     return Path.home() / ".config" / "neuroscifi" / "inference" / f"{folder}.conversion.json"
 
 
-def recorded(folder) -> dict | None:
-    """This computer's record of its first conversion of `folder` ({"path", "size", "sha256", ...}), or None."""
+PINS = ("converter", "source_sha256", "environment_sha256")     # what a record is made with (L5)
+
+
+def _pins_of(recipe) -> dict:
+    return {"converter": recipe["version"], "source_sha256": recipe["source_sha256"],
+            "environment_sha256": recipe["environment_sha256"]}
+
+
+def _read_record(folder) -> dict | None:
+    """The record as written, read as the stamp is: a regular file of this account that others can neither read nor
+    write (opened without following a link), in a folder of this account that others cannot write, holding the
+    entry's file name, a size and a sha256. Anything else is no record."""
+    path = record_path(folder)
     try:
-        data = json.loads(record_path(folder).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        if not _closed(os.lstat(path.parent)):
+            return None
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    try:
+        with os.fdopen(fd, "r", encoding="utf-8") as fh:
+            info = os.fstat(fh.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+                return None
+            data = json.loads(fh.read())
+    except (OSError, ValueError, RecursionError):
         return None
     recipe = converted(folder)
     ok = isinstance(data, dict) and recipe is not None and data.get("path") == recipe["file"] and \
@@ -565,21 +586,49 @@ def recorded(folder) -> dict | None:
     return data if ok else None
 
 
+def recorded(folder) -> dict | None:
+    """This computer's record of its first conversion of `folder` ({"path", "size", "sha256", ...}), or None: none
+    is there, it is not as written, or it is stale (made with another converter, source or environment)."""
+    data = _read_record(folder)
+    return data if data is not None and not stale_record(folder, data) else None
+
+
+def stale_record(folder, data=None) -> bool:
+    """Whether this computer's record was made with a converter, source or conversion environment other than the
+    catalog's now (a later conversion replaces it, and is not judged by it)."""
+    data = _read_record(folder) if data is None else data
+    return data is not None and {k: data.get(k) for k in PINS} != _pins_of(converted(folder))
+
+
 def record(folder, checked) -> None:
-    """Keep `checked` (check_converted's answer for the first conversion) as this computer's record, 0600."""
+    """Keep `checked` (check_converted's answer for the first conversion with these pins) as this computer's record:
+    0600, in a folder of this account closed to others (made 0700), written to a fresh temporary file that follows
+    no link, then moved into place."""
     recipe = converted(folder)
     path = record_path(folder)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    data = {"path": recipe["file"], "size": checked["size"], "sha256": checked["sha256"],
-            "converter": recipe["version"], "source_sha256": recipe["source_sha256"],
-            "environment_sha256": recipe["environment_sha256"], "note": "the first conversion on this computer; "
-            "the catalog pins no reference conversion yet (owner decision D3)"}
+    _make_folders(path.parent, 0o700)
+    if not _closed(os.lstat(path.parent)):
+        raise WeightsError(f"{path.parent} must be a folder of this account that others cannot write to; the "
+                           "conversion's record was not written")
+    data = {"path": recipe["file"], "size": checked["size"], "sha256": checked["sha256"], **_pins_of(recipe),
+            "note": "the first conversion on this computer with this converter, source and environment; the "
+                    "catalog pins no reference conversion yet (owner decision D3)"}
     tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1, sort_keys=True)
-        fh.write("\n")
-    os.replace(tmp, path)
+    try:
+        os.unlink(tmp)
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
 
 
 def files_of(folder) -> list[dict]:
@@ -639,5 +688,5 @@ def check_converted(folder, path, *, first=None, progress=None) -> dict:
                                              "conversion on this computer, and its size and sha256 become its record"}
     same = (size, sha256) == (first.get("size"), first.get("sha256"))
     return {**out, "ok": same, "detail": "the converted file is the one this computer's first conversion made"
-            if same else "the converted file differs from the one this computer's first conversion made (its size "
-                         "or sha256), so the same pinned converter gave another file: it is not used"}
+            if same else "the converted file differs from the one this computer's first conversion made with the "
+                         "same converter, source and environment (its size or sha256): it is not used"}

@@ -15,7 +15,7 @@ from .. import machine
 RUNTIME = "the local model's program, llama.cpp (built here from source)"
 LABEL = "the local model"
 NO_TOOLS = "no_tools"
-TIME = "about 1 to 3 hours, most of it the download and the conversion (not measured on a Mac)"
+TIME = "an estimated 1 to 3 hours (not measured on a Mac), most of it the download and the conversion"
 # Rows a Mac cannot pass yet, named rather than failed: X5 while the catalog pins no reference conversion (D3), X6
 # while no reference rendering is packaged (MS-00a not run).
 KNOWN_GAPS = ("X5", "X6")
@@ -210,6 +210,18 @@ def _make_file(name, host, native, progress):
         except (weights.WeightsError, OSError) as error:
             return s._result(name, "needs attention", f"the download of Qwen's weights did not finish: {error}",
                              host.download_fix(name))
+    # every BF16 file read again against its pin, whether downloaded now or found in place (the first conversion's
+    # file becomes this Mac's record, so nothing unchecked may reach the converter)
+    s._say(progress, name, "verify", "checking Qwen's weights against their pins", folder=model.SOURCE_ENTRY)
+    try:
+        bad = weights.verify(model.SOURCE_ENTRY, base=found["source"], force=True)["bad"]
+    except OSError as error:
+        return s._result(name, "needs attention", f"Qwen's weights could not be read to check them: {error}",
+                         host.download_fix(name), fetched_bytes=fetched)
+    if bad:
+        return s._result(name, "needs attention", f"{len(bad)} of Qwen's weights files differ from their pins, so "
+                         f"nothing was converted: {', '.join(bad)}; delete them and run setup again",
+                         host.download_fix(name), fetched_bytes=fetched)
     s._say(progress, name, "convert", f"converting Qwen's weights to the 8-bit file ({TIME})", folder=model.WEIGHTS)
 
     def checking(event):
@@ -221,6 +233,9 @@ def _make_file(name, host, native, progress):
     if not done["ok"]:
         return s._result(name, "needs attention", f"the 8-bit file could not be made: {done['detail']}",
                          host.download_fix(name), fetched_bytes=fetched)
+    if done.get("stale"):
+        s._say(progress, name, "convert", "this Mac's record of its first conversion was made with another converter, "
+               "source or environment than the catalog's now, so it is stale: this conversion is recorded in its place")
     if done.get("first"):
         s._say(progress, name, "convert", f"the 8-bit file is made (sha256 {done['sha256']}): the catalog pins no "
                "reference conversion yet, so this one is recorded and a later conversion must match it")
