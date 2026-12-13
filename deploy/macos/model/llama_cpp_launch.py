@@ -199,7 +199,7 @@ def main(argv=None) -> int:
     ap.add_argument("--config", required=True, help="the settings file darwin/model.py writes")
     a = ap.parse_args(argv)
     if a.what == "front":                       # the part with a Sockets entry: a refusal holds it closed
-        return base.holding(("listen",), "front", lambda: front(read_config(a.config)), watch_paths=(a.config,))
+        return base.holding(("listen",), "front", lambda: front(read_config(a.config)), watch_paths=base.watched(a.config, read_config))
     return serve(read_config(a.config))
 
 
