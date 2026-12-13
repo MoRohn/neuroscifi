@@ -7,8 +7,13 @@ name: macos model, vllm-metal (informational)
 # pinned archive, exactly as setup does; one MLX operation on Apple's GPU outside any sandbox and under
 # model-vllm.sb; the tiny file made and checked; the launcher's settings and the two launchd agents (vLLM under
 # model-vllm.sb on its Unix socket, the front under front.sb on 127.0.0.1:8811); the model's contract rows with random
-# weights (L1-L5, L10, X1-X6). vllm-metal runs on Apple's GPU only: where MLX finds no Metal device here, the server is
-# recorded "cannot start on the runner", never as passed. It never touches ci.yml's result: ci.yml is the gate.
+# weights (L1-L5, L10, X1-X6). Random weights cannot show whether structured answers and tool calls work, so a small
+# REAL model (Qwen3-1.7B, scripts/weights/small_qwen3.json: pinned revision, every file by its sha256) is converted by
+# the same converter and served through the same launcher, sandbox and front, and L4 and L5 run against it, then the
+# same file through llama.cpp (its processor build, as macos-model.yml runs it) as the control. A gloo check records
+# whether vLLM's control plane can do without a TCP listener. vllm-metal runs on Apple's GPU only: where MLX finds no
+# Metal device here, the server is recorded "cannot start on the runner", never as passed. It never touches ci.yml's
+# result: ci.yml is the gate.
 #
 # Runs: a push to the branch mac-vllm-metal, and by hand (workflow_dispatch). No secrets; a read-only token that no
 # checkout keeps (persist-credentials: false); no expression spliced into a shell command.
@@ -61,6 +66,10 @@ jobs:
       - name: vLLM and vllm-metal from pinned wheels, mlx-lm from its pinned archive (as setup makes them)
         timeout-minutes: 40
         run: .venv/bin/python scripts/macos_model_tiny.py runtime --evidence model-evidence
+      - name: does a gloo group of one process listen on TCP (each transport setting torch reads)
+        timeout-minutes: 10
+        continue-on-error: true
+        run: .venv/bin/python scripts/macos_model_tiny.py gloo --evidence model-evidence
       - name: the conversion's Python environment (every wheel by its hash)
         timeout-minutes: 20
         run: .venv/bin/python scripts/macos_model_tiny.py converter --evidence model-evidence
@@ -75,7 +84,9 @@ jobs:
         timeout-minutes: 20
         run: .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 420
       - name: the model's contract rows with random weights (L1-L5, L10, X1-X6)
+        id: tiny
         timeout-minutes: 15
+        continue-on-error: true
         run: |
           set +e
           .venv/bin/python scripts/macos_model_tiny.py probe --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence
@@ -84,10 +95,56 @@ jobs:
           cat model-evidence/probe.json >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ]
       - name: stop
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          .venv/bin/python scripts/macos_model_tiny.py stop --provider vllm-metal --evidence model-evidence
+          cp "$HOME/Library/Logs/neuroscifi/model.log" model-evidence/model-tiny.log 2>/dev/null || true
+      - name: a small real model (Qwen3-1.7B at its pinned revision, every file by its sha256), converted to Q8_0 here
+        timeout-minutes: 40
+        run: .venv/bin/python scripts/macos_model_tiny.py small --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+      - name: serve the small model through vllm-metal
+        timeout-minutes: 20
+        run: .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --model small --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 600
+      - name: L4 and L5 with real weights, vllm-metal
+        id: small_metal
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set +e
+          .venv/bin/python scripts/macos_model_tiny.py probe --provider vllm-metal --model small --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+          code=$?
+          echo "L4/L5, small real model, vllm-metal: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: stop vllm-metal
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          .venv/bin/python scripts/macos_model_tiny.py stop --provider vllm-metal --evidence model-evidence
+          cp "$HOME/Library/Logs/neuroscifi/model.log" model-evidence/model-small-vllm-metal.log 2>/dev/null || true
+      - name: llama.cpp from its pinned source, processor build (the control)
+        timeout-minutes: 40
+        run: .venv/bin/python scripts/macos_model_tiny.py build --metal 0 --evidence model-evidence
+      - name: serve the small model through llama.cpp
+        timeout-minutes: 20
+        run: .venv/bin/python scripts/macos_model_tiny.py serve --provider llama-cpp --model small --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 600
+      - name: L4 and L5 with real weights, llama.cpp (the control)
+        id: small_llama
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set +e
+          .venv/bin/python scripts/macos_model_tiny.py probe --provider llama-cpp --model small --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+          code=$?
+          echo "L4/L5, small real model, llama.cpp: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: stop llama.cpp
         if: always()
         timeout-minutes: 5
         continue-on-error: true
-        run: .venv/bin/python scripts/macos_model_tiny.py stop --provider vllm-metal --evidence model-evidence
+        run: |
+          .venv/bin/python scripts/macos_model_tiny.py stop --provider llama-cpp --evidence model-evidence
+          cp "$HOME/Library/Logs/neuroscifi/model.log" model-evidence/model-small-llama-cpp.log 2>/dev/null || true
       - name: the logs, the settings and what the sandbox refused
         if: always()
         timeout-minutes: 5
@@ -99,6 +156,15 @@ jobs:
           log show --last 120m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 1500 \
             > model-evidence/sandbox-refusals.txt
           wc -l model-evidence/sandbox-refusals.txt
+      - name: the verdict (the tiny model's rows, and the small real model's L4 and L5 on vllm-metal)
+        if: always()
+        env:
+          TINY: ${{ steps.tiny.outcome }}
+          SMALL_METAL: ${{ steps.small_metal.outcome }}
+          SMALL_LLAMA: ${{ steps.small_llama.outcome }}
+        run: |
+          echo "tiny (random weights), vllm-metal: $TINY; small (real), vllm-metal: $SMALL_METAL; small (real), llama.cpp: $SMALL_LLAMA"
+          [ "$TINY" = success ] && [ "$SMALL_METAL" = success ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

@@ -134,10 +134,22 @@ def vllm_args(config) -> list:
     return args
 
 
-def server_values(config) -> dict:
+def virtual_mac() -> bool:
+    """True on a virtual Mac (kern.hv_vmm_present 1: GitHub's runner), False on a Mac itself or where it cannot be
+    read: model-vllm.sb then keeps the virtual GPU's class closed (VIRTUAL "0")."""
+    if sys.platform != "darwin":
+        return False
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+    value, size = ctypes.c_int(0), ctypes.c_size_t(ctypes.sizeof(ctypes.c_int))
+    if lib.sysctlbyname(b"kern.hv_vmm_present", ctypes.byref(value), ctypes.byref(size), None, 0) != 0:
+        return False
+    return value.value == 1
+
+
+def server_values(config, *, virtual=virtual_mac) -> dict:
     return {"RUNTIME": base.runtime(config), "VENV": config["venv"], "MODELS": config["model"],
             "CONFIG": config["config_dir"], "CACHE": config["cache"], "SOCKETS": config["sockets"],
-            "METAL": "1"}
+            "METAL": "1", "VIRTUAL": "1" if virtual() else "0"}
 
 
 def server_argv(config) -> list:

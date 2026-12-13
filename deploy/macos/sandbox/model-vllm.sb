@@ -7,7 +7,7 @@
 ;; on and connects to Unix sockets in that folder only (its HTTP socket, the one the front reaches, and the sockets
 ;; between its API server and its engine), and one TCP port on the loopback interface for PyTorch's gloo (below).
 ;; Apple's GPU always: vllm-metal runs nowhere else.
-;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS METAL
+;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS METAL VIRTUAL
 ;;   PROGRAM  the program's own file (resolved): the environment's interpreter
 ;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself for uv's CPython)
 ;;   RUNTIME  the folder of the interpreter's installation (resolved)
@@ -18,6 +18,8 @@
 ;;   SOCKETS  its socket folder (resolved): its HTTP socket and the API server's and engine's sockets
 ;;   METAL    "1" from its launcher always (vllm-metal runs on Apple's GPU only): model.sb's switch, so the GPU rules
 ;;            are the same block as model.sb's and memory.sb's
+;;   VIRTUAL  "1" only on a virtual Mac (the launcher reads kern.hv_vmm_present: GitHub's runner), else "0": the
+;;            virtual GPU's one class (below), never allowed on a Mac Studio
 (version 1)
 (deny default)
 (import "system.sb")
@@ -96,20 +98,22 @@
 ;; Apple's GPU (METAL "1", always here): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
 ;; service (MLX compiles its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to
 ;; open on Apple silicon, as in memory.sb and model.sb), not yet shown on a Mac Studio: no network, no file, no other
-;; service is opened by it. One class more than theirs: AppleParavirtDeviceUserClient, the virtual GPU of a virtual Mac
-;; (GitHub's runner, "Apple Paravirtual device"; refused there on 2026-12-13, run 49102690341), so the runner can show
-;; the rest of this profile; a Mac Studio has no such class.
+;; service is opened by it. Only on a virtual Mac (VIRTUAL "1"), one class more: AppleParavirtDeviceUserClient, its
+;; virtual GPU (GitHub's runner, "Apple Paravirtual device"; refused there on 2026-12-13, run 49102690341), so the
+;; runner can show the rest of this profile. A Mac Studio is no virtual Mac: the class stays closed there.
 (if (string=? (param "METAL") "1")
     (begin
       (if (defined? 'iokit-open-user-client)
           (allow iokit-open-user-client
                  (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")
-                 (iokit-user-client-class "AppleParavirtDeviceUserClient"))
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
           (allow iokit-open
                  (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")
-                 (iokit-user-client-class "AppleParavirtDeviceUserClient")))
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+      (if (string=? (param "VIRTUAL") "1")
+          (if (defined? 'iokit-open-user-client)
+              (allow iokit-open-user-client (iokit-user-client-class "AppleParavirtDeviceUserClient"))
+              (allow iokit-open (iokit-user-client-class "AppleParavirtDeviceUserClient"))))
       ;; unfiltered and unproven, as in memory.sb: to be tightened on the first real Mac
       (allow iokit-get-properties)
       (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))

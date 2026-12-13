@@ -84,7 +84,8 @@ on one even for a single process. The launcher points gloo at the loopback inter
 sandbox rule cannot hold a listener to an address, so a compromised server could listen on another one: a named
 limitation, as for the search engine's port. It connects to nothing by TCP; its other sockets are Unix sockets in its
 own folder (`~/Library/Caches/neuroscifi/v`). On the runner's virtual Mac its GPU is `AppleParavirtDeviceUserClient`,
-one class more than the candidate set of `model.sb` (a Mac Studio has no such class).
+one class more than the candidate set of `model.sb`: the profile opens it only when the launcher finds a virtual Mac
+(`kern.hv_vmm_present` 1, its switch `VIRTUAL`), so on a Mac Studio the class stays closed.
 
 **What it does not promise.** It runs on Apple's GPU only (no processor fallback; llama.cpp has one). vllm-metal is
 alpha by its own classifiers, and 0.35.0 came out on 2026-12-12. PyTorch is vLLM's own pin, not the nightly build

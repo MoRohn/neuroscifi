@@ -155,8 +155,9 @@ def test_vllm_serves_the_file_on_its_unix_socket_under_model_vllm_sb_with_the_sp
     assert argv[:2] == ["/usr/bin/sandbox-exec", "-f"] and argv[2].endswith("deploy/macos/sandbox/model-vllm.sb")
     program = argv.index(str(tmp_path / "venv" / "bin" / "python"))
     params = dict(a.split("=", 1) for a in argv[3:program] if "=" in a)
-    assert set(params) == {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "MODELS", "CONFIG", "CACHE", "SOCKETS", "METAL"}
-    assert params["METAL"] == "1" and params["SOCKETS"] == os.path.realpath(sockets)
+    assert set(params) == {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "MODELS", "CONFIG", "CACHE", "SOCKETS", "METAL",
+                           "VIRTUAL"}
+    assert params["METAL"] == "1" and params["VIRTUAL"] == "0" and params["SOCKETS"] == os.path.realpath(sockets)
     rest = argv[program + 1:]
     assert rest[:5] == ["-I", "-B", "-m", "vllm.entrypoints.cli.main", "serve"]
     assert rest[5] == str(tmp_path / "m" / f"{Q8}.gguf")
@@ -633,3 +634,82 @@ def test_the_metal_workflow_runs_actions_by_commit_and_never_says_passed_for_wha
         assert f"macos_model_tiny.py {step}" in text
     driver = (ROOT / "scripts" / "macos_model_tiny.py").read_text()
     assert '"cannot check"' in driver and '"refused under the profile"' in driver
+    for step in ("gloo", "small --work", "serve --provider vllm-metal --model small", "probe --provider vllm-metal "
+                 "--model small", "build --metal 0", "serve --provider llama-cpp --model small",
+                 "probe --provider llama-cpp --model small"):
+        assert f"macos_model_tiny.py {step}" in text
+    verdict = text.split("name: the verdict")[1].split("- uses:")[0]
+    assert '[ "$TINY" = success ] && [ "$SMALL_METAL" = success ]' in verdict
+
+
+def _driver():
+    spec = importlib.util.spec_from_file_location("nsf_model_tiny_metal", ROOT / "scripts" / "macos_model_tiny.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_virtual_gpus_class_is_opened_only_on_a_virtual_mac(tmp_path):
+    config = settings(tmp_path)
+    assert launch.server_values(config, virtual=lambda: True)["VIRTUAL"] == "1"
+    assert launch.server_values(config, virtual=lambda: False)["VIRTUAL"] == "0"
+    assert launch.virtual_mac() is (sys.platform == "darwin" and launch.virtual_mac())
+
+
+def test_the_small_real_model_is_pinned_by_revision_and_every_files_size_and_sha256():
+    pin = json.loads((ROOT / "scripts" / "weights" / "small_qwen3.json").read_text())
+    assert pin["repo"] == "Qwen/Qwen3-1.7B" and re.fullmatch(r"[0-9a-f]{40}", pin["revision"])
+    assert pin["licence"] == "Apache-2.0" and pin["gguf"].endswith("-q8_0.gguf")
+    names = [line["path"] for line in pin["files"]]
+    assert {"config.json", "tokenizer.json", "tokenizer_config.json", "model.safetensors.index.json",
+            "model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"} <= set(names)
+    assert all(re.fullmatch(r"[0-9a-f]{64}", line["sha256"]) and line["size"] > 0 for line in pin["files"])
+    # the publisher's own sha256 of the weights (Hugging Face's LFS pointers) is what was fetched and hashed
+    by = {line["path"]: line["sha256"] for line in pin["files"]}
+    assert by["model-00001-of-00002.safetensors"].startswith("169ad53ec313c3a3")
+    assert by["model-00002-of-00002.safetensors"].startswith("912becff8d60672a")
+
+
+def test_the_small_models_settings_hold_two_requests_of_2048_tokens(tmp_path):
+    driver = _driver()
+    (tmp_path / "small-record.json").write_text(json.dumps({"size": 5, "sha256": "ab" * 32}))
+    (tmp_path / "Qwen3-1.7B").mkdir()
+    (tmp_path / "Qwen3-1.7B" / "config.json").write_text("{}")
+    (tmp_path / "Qwen3-1.7B" / "model-00001-of-00002.safetensors").write_text("x")
+    where = driver._where_metal(tmp_path, "small")
+    assert where["files"] == [{"path": "qwen3-1.7b-q8_0.gguf", "size": 5, "sha256": "ab" * 32}]
+    assert [line["path"] for line in where["config_files"]] == ["config.json"]       # never the safetensors
+    assert where["max_len"] * where["max_seqs"] * 112 * 1024 <= where["kv_bytes"]   # Qwen3-1.7B: 112 KiB a token
+    assert driver._where(tmp_path, "small")["files"] == where["files"]
+
+
+def test_the_small_probe_asks_every_chat_request_for_no_thinking_and_records_cannot_start(tmp_path, monkeypatch):
+    from neuroscifi.stack import contract
+    from neuroscifi.stack.contract import client
+    driver = _driver()
+    (tmp_path / "small-record.json").write_text(json.dumps({"size": 5, "sha256": "ab" * 32}))
+    a = type("A", (), {"evidence": tmp_path, "work": tmp_path, "port": 8811, "key": None, "model": "small",
+                       "provider": "vllm-metal"})()
+    monkeypatch.setattr(driver, "_health", lambda timeout: False)
+    assert driver.probe(a) == 3
+    assert json.loads((tmp_path / "probe-small-vllm-metal.json").read_text())["verdict"] == \
+        "cannot start on the runner"
+    from neuroscifi.stack import weights
+    monkeypatch.setattr(weights, "catalog", weights.catalog)        # the probe replaces it in its own process
+    sent = []
+    monkeypatch.setattr(client.Context, "post", lambda self, path, payload, **kw: sent.append((path, payload)))
+    monkeypatch.setattr(driver, "_health", lambda timeout: True)
+    monkeypatch.setattr(driver, "_answers", lambda a, small=False: {"small": small})
+
+    def probe(names, **kw):
+        assert kw["only"] == ["L4", "L5"] and "random_weights" not in kw
+        client.Context.post(None, "/v1/chat/completions", {"model": "m"})
+        client.Context.post(None, "/v1/other", {"model": "m"})
+        return {"exit": 0, "services": [{"results": [{"row": "L4", "status": "pass", "detail": ""},
+                                                     {"row": "L5", "status": "fail", "detail": "no"}]}]}
+    monkeypatch.setattr(contract, "probe", probe)
+    assert driver.probe(a) == 1
+    assert sent == [("/v1/chat/completions", {"model": "m", "chat_template_kwargs": {"enable_thinking": False}}),
+                    ("/v1/other", {"model": "m"})]
+    out = json.loads((tmp_path / "probe-small-vllm-metal.json").read_text())
+    assert out["not_passed"] == ["L5"] and out["answers"] == {"small": True}

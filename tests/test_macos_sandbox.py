@@ -87,6 +87,8 @@ def metal_block(name):
     assert test == ["string=?", ["param", ("str", "METAL")], ("str", "1")] and len(then) == 1 and then[0][0] == "begin"
     out = []
     for form in then[0][1:]:          # one inner choice: the operation's name where the profile language defines it
+        if form[0] == "if" and form[1] == VIRTUAL_TEST:
+            continue                                              # virtual_block's
         if form[0] == "if":
             assert form[1] == ["defined?", "'iokit-open-user-client"] and len(form) == 4
             assert [form[2][0], form[2][1], form[3][0], form[3][1]] == ["allow", "iokit-open-user-client", "allow",
@@ -99,9 +101,10 @@ def metal_block(name):
 
 
 def rules(name):
-    """(action, [operations], [filters]) of each allow / deny form, the guarded Metal block's included."""
+    """(action, [operations], [filters]) of each allow / deny form, the guarded Metal block's (and its virtual Mac
+    block's) included."""
     out = []
-    for form in forms(name) + metal_block(name):
+    for form in forms(name) + metal_block(name) + virtual_block(name):
         if form[0] in ("allow", "deny"):
             ops = [x for x in form[1:] if isinstance(x, str)]
             filters = [x for x in form[1:] if isinstance(x, list)]
@@ -176,6 +179,22 @@ CLOSED = parse("""
 """)
 
 
+VIRTUAL_TEST = ["string=?", ["param", ("str", "VIRTUAL")], ("str", "1")]
+
+
+def virtual_block(name):
+    """model-vllm.sb's block inside its Metal block, for a virtual Mac only (VIRTUAL "1", MS-24a): its rules, []
+    elsewhere."""
+    found = [form for form in forms(name) if form[0] == "if"]
+    inner = [f for f in (found[0][2][1:] if found else []) if f[0] == "if" and f[1] == VIRTUAL_TEST]
+    assert len(inner) <= 1 and (not inner or len(inner[0]) == 3)
+    if not inner:
+        return []
+    choice = inner[0][2]
+    assert choice[0] == "if" and choice[1] == ["defined?", "'iokit-open-user-client"] and len(choice) == 4
+    return [choice[2], choice[3]]
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_denies_by_default_and_then_only_allows(name):
     """Version 1, `(deny default)` before any rule, the system's base imported, then allows only, so their order
@@ -205,7 +224,8 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
     assert len(declared) == len(set(declared))
     assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
                                                                params_in(metadata_paths(name)),
-                                                               {"METAL"} if metal_block(name) else set())
+                                                               {"METAL"} if metal_block(name) else set(),
+                                                               {"VIRTUAL"} if virtual_block(name) else set())
     assert declared[:3] == ("PROGRAM", "LAUNCH", "RUNTIME")
     comment = (SANDBOX / name).read_text().split("(version 1)", 1)[0]
     for param in declared:                                   # each one explained in the header
@@ -385,10 +405,11 @@ def test_apples_gpu_is_opened_only_with_metal_on_and_only_its_drivers_clients_an
     assert all(metal_block(name) == [] for name in FILES if name not in METAL_PROFILES)
     assert metal_block("tts.sb") == metal_block("memory.sb")          # MS-22: the same candidate rules, not more
     assert metal_block("model.sb") == metal_block("memory.sb")        # MS-24b: the same again
-    paravirt = ["iokit-user-client-class", ("str", "AppleParavirtDeviceUserClient")]   # MS-24a: + a virtual Mac's GPU
-    assert [f if f[1] not in ("iokit-open-user-client", "iokit-open") else [x for x in f if x != paravirt]
-            for f in metal_block("model-vllm.sb")] == metal_block("memory.sb")    # else the same (METAL always "1")
-    assert all(paravirt in f for f in metal_block("model-vllm.sb") if f[1] in ("iokit-open-user-client", "iokit-open"))
+    assert metal_block("model-vllm.sb") == metal_block("memory.sb")   # MS-24a: the same (METAL always "1"), and
+    paravirt = ["iokit-user-client-class", ("str", "AppleParavirtDeviceUserClient")]   # on a virtual Mac only, its GPU
+    assert virtual_block("model-vllm.sb") == [["allow", "iokit-open-user-client", paravirt],
+                                              ["allow", "iokit-open", paravirt]]
+    assert all(virtual_block(name) == [] for name in FILES if name != "model-vllm.sb")
 
 
 @pytest.mark.parametrize("value", ["0", "1"])
