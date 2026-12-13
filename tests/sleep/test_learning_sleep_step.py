@@ -226,8 +226,9 @@ def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_
         out[label] = json.loads((tmp_path / f"{label}.json").read_text())
     before, now = out["before"], out["now"]
     assert now["done"]["state"] == "completed" and now["plan"] == before["plan"]
-    assert set(now["tables"]) == set(before["tables"]) | set(schema.NERVOUS_TABLES)   # 29's, 30's tables, empty
-    assert all(now["tables"][name] == [] for name in schema.NERVOUS_TABLES)
+    added = schema.NERVOUS_TABLES + schema.WEB_TASK_PREMISES_TABLES
+    assert set(now["tables"]) == set(before["tables"]) | set(added)                  # 29's, 30's, 34's tables, empty
+    assert all(now["tables"][name] == [] for name in added)
     # this tree upgrades the copy to 29 and takes one safety copy before it does (store.SAFETY_COPY_LAST), which
     # moves the state version once; 29's empty tables make the file a few pages larger, which the night records
     assert before["tables"]["checkpoints"] == [] and len(now["tables"]["checkpoints"]) == 1
