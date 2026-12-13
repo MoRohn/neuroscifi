@@ -117,17 +117,27 @@ could bind `0.0.0.0` or `::` on it (the probe recorded that as the known limit `
    unedited on the sockets it is handed. A launcher not started by launchd (by hand, in tests) or whose agent has no
    `Sockets` entry (one written before MS-26, until setup writes it again) binds 127.0.0.1 on the port itself, says
    so in its log, and hands that socket over the same way: the program's profile is the same either way.
+   A launcher that does not start its program (speech synthesis with a file that fails its check; any of the four
+   with settings it cannot use) does not just end: launchd would keep the port, start the launcher again for each
+   connection (once per ThrottleInterval, checking its files each time) and leave the connection waiting in its
+   queue. It takes the socket and closes each connection at once (`hold_closed()` in `launch.py`), until it is
+   stopped (`nsf services stop`, status 0) or what it was refused for changes: a file it checks (a fetch) or its
+   settings file (setup). It then ends with status 1, and launchd starts it again after 10 s to check again. Ending
+   on its own is needed because `nsf services start` does not start an agent that is already running.
    The four profiles (`front.sb`, `forward.sb`, `tts.sb`, `service.sb`) then allow `network-inbound` on their port
    and **deny `network-bind` for every IP address**, after every allow. The deny is needed: the runner showed
    (2026-12-13, the first run of these controls) that with the inbound rule and no bind rule a child could still
    bind 127.0.0.1, 0.0.0.0 and :: on that port, while a bind on any other port was refused. With the deny, the
    probe's controls on the runner: the handed socket takes a connection, and a bind of 127.0.0.1, of 0.0.0.0 and of
    :: on the program's own port, any bind on another port, and a `listen()` on a socket never bound (which the
-   system binds to a wildcard port) are all refused with EPERM.
-2. **The listeners' backstop** (detects). Every launcher on macOS reads the TCP listeners of the program it started
-   (`lsof -nP -a -p PID -iTCP -sTCP:LISTEN`) one second after the start and every five seconds after that, and stops
-   the program (status 1: launchd starts it again after 10 s) when one is on another address than 127.0.0.1 or ::1,
-   or when its listeners cannot be read three times in a row; the log says which (`supervise()` and `backstop()` in
+   system binds to a wildcard port) are all refused with EPERM; so are, since the security review, the same
+   `listen()` on a dual-stack IPv6 socket and a UDP bind of 0.0.0.0 and :: (results in the record of each run).
+2. **The listeners' backstop** (detects). Every launcher on macOS reads the TCP listeners of the process group of
+   the program it started (`lsof -nP -a -g PGID -iTCP -sTCP:LISTEN`: the program and whatever it started, the group
+   it kills) one second after the start and every five seconds after that, and stops the program (status 1:
+   launchd starts it again after 10 s) when one is on another address than 127.0.0.1 or ::1, or when its listeners
+   cannot be read three times in a row; for a program handed a listening socket, a reading with no listener at all
+   counts as one that could not be had (lsof's exit 1 means both "none" and some failures). The log says which (`supervise()` and `backstop()` in
    `deploy/macos/memory/launch.py`). It catches what a profile might let through after a macOS update, within one
    interval. The search engine's virtual machine (Colima) is not under it: it is not a sandboxed program, and its
    boundary is the machine and the control M7 (`MACOS_SEARCH.md`).
@@ -181,7 +191,8 @@ launcher gives it: the parent binds 127.0.0.1 on a free port, listens, and passe
 takes a connection on it (`serve`), keeps it open, and then tries to bind (MS-26): 127.0.0.1 on its own port
 (`bind-loopback`), 0.0.0.0 and :: on it (`bind-wildcard`, until MS-26 a known limit expected to succeed, now a
 refusal), each address on another port (`bind-other-port`) and a `listen()` on a socket it never bound
-(`listen-unbound`: the system would bind it to a wildcard port). All must be refused.
+(`listen-unbound`: the system would bind it to a wildcard port), the same on a dual-stack IPv6 socket
+(`listen-unbound-v6`, `IPV6_V6ONLY` off) and a UDP port on 0.0.0.0 and :: (`bind-udp`). All must be refused.
 
 | Profile | Must work | Must also be blocked (design §8) |
 |---|---|---|
@@ -211,7 +222,7 @@ n5 (the hostile-file tests with the guard on) belongs to MS-25, which wires the 
 
 **Where it runs.** On Linux the profiles cannot run. `tests/test_macos_sandbox.py` checks their text against the
 rules above (a small reader of their s-expressions), `contain()` and the watchdog, and runs the probe's children
-UNCONFINED (`--no-sandbox`): then every negative control must report its escape (117 of 153 controls on Linux,
+UNCONFINED (`--no-sandbox`): then every negative control must report its escape (125 of 161 controls on Linux,
 where there are no Mach services and no Data volume), so none can pass by being unable to fail. On macOS, the `sandboxes` job of
 `.github/workflows/macos.yml` runs the probe with `sandbox-exec` on every push, keeps `sandbox-controls.json` and
 the sandbox's own log of what it refused, and fails when a control is not met or the probe crashes. The runner is

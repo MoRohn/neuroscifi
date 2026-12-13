@@ -604,9 +604,9 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
     data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
     assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
-    # 10 common to every profile; 4 binds refused to each of the 4 that are handed a socket (MS-26); 13 of single
-    # profiles
-    assert negatives == 8 * (10 + data + mach + execv) + 4 * 4 + 13
+    # 10 common to every profile; 6 binds and listens refused to each of the 4 that are handed a socket (MS-26);
+    # 13 of single profiles
+    assert negatives == 8 * (10 + data + mach + execv) + 4 * 6 + 13
     assert record["passed"] is False and record["summary"]["controls"] == negatives + 36
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
@@ -629,13 +629,16 @@ def test_the_design_controls_are_all_there(tmp_path):
     ids = {name: [a["id"] for a in found] for name, found in actions.items()}
     wildcard = [a for found in actions.values() for a in found if a["id"] == "bind-wildcard"]
     assert len(wildcard) == 4                    # front, service-tcp, forward, voice-tts: each a port of its own
-    handed = ["serve", "lan", "bind-loopback", "bind-wildcard", "bind-other-port", "listen-unbound"]
+    handed = ["serve", "lan", "bind-loopback", "bind-wildcard", "bind-other-port", "listen-unbound",
+              "listen-unbound-v6", "bind-udp"]
     for name in ("front", "service-tcp", "forward", "voice-tts"):      # MS-26: a socket handed over, no bind at all
-        assert ids[name][:6] == handed, name
+        assert ids[name][:8] == handed, name
         serve = actions[name][0]
         assert serve["op"] == "serve_fd" and serve["fd"] in passing and serve["host"] == "127.0.0.1"
         assert [a["port"] for a in actions[name][2:4]] == [serve["port"]] * 2
         assert actions[name][4]["port"] != serve["port"]
+        udp = actions[name][7]
+        assert udp["udp"] is True and udp["hosts"] == ["0.0.0.0", "::"] and udp["expect"] == "blocked"
     common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home"] + \
         (["read-home-data"] if run.data_fixture else []) + ["read-other-key", "procargs", "fork", "exec-sh"]
     mach = [f"mach-{label}" for label, name in run.mach.items() if name]        # macOS only: the services it has

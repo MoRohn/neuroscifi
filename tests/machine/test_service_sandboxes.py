@@ -9,17 +9,21 @@ What is held here, on any machine:
     (pass_fds and --listen-fd N): the chain is run here with real processes, a stand-in for launchd giving the socket;
   - each program refuses a socket that is not a listening TCP socket on 127.0.0.1 or ::1 and its port (front.py,
     forward_native.py and tts_native.py, three copies of one check, held to the same answers);
-  - the listeners' backstop: the launcher reads its program's TCP listeners and stops it on one off loopback, or when
-    they cannot be read three times in a row; lsof's output is read as macOS prints it;
-  - speech synthesis's whole-request deadline (a reviewer's LOW of MS-22): a client that sends a byte at a time loses
-    its slot.
+  - the listeners' backstop: the launcher reads the TCP listeners of its program's process group and stops it on one
+    off loopback, or when they cannot be read three times in a row (no listener at all, for a program handed one,
+    counts as unread); lsof's output is read as macOS prints it;
+  - a launcher that does not start its program (a file refused, settings it cannot use) holds launchd's socket and
+    closes each connection at once, until it is stopped or what it was refused for changes;
+  - speech synthesis's deadlines (reviewers' LOWs of MS-22 and MS-26): a client that sends, or reads, a byte at a
+    time loses its slot.
 
 What only a Mac shows, and where it runs: that the profiles refuse every bind (the probe's bind-loopback,
-bind-wildcard, bind-other-port and listen-unbound controls) while the handed socket takes connections, that the
-sandbox matches the socket a link at a socket's name leads to (socket-link), that the backstop stops a wildcard
-listener with the real lsof (the probe's launcher controls): the `sandboxes` job of .github/workflows/macos.yml. That
-launchd binds the Sockets entry and the launcher takes it: the per-service macOS workflows (memory, asr, tts, model),
-which start the services through `nsf services start`."""
+bind-wildcard, bind-other-port, listen-unbound, listen-unbound-v6 and bind-udp controls) while the handed socket
+takes connections, that the sandbox matches the socket a link at a socket's name leads to (socket-link), that the
+backstop stops a wildcard listener with the real lsof (the probe's launcher controls): the `sandboxes` job of
+.github/workflows/macos.yml. That launchd binds the Sockets entry and the launcher takes it: the per-service macOS
+workflows (memory, asr, tts, model), which start the services through `nsf services start`; that a refused file
+leaves a connection closed at once with no relaunch: the speech synthesis workflow (tts_ci.py refused)."""
 import ast
 import errno
 import http.client
@@ -29,6 +33,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -375,7 +380,7 @@ def test_lsof_is_read_as_macos_prints_it():
         calls.append(argv)
         return subprocess.CompletedProcess(argv, 0, LSOF_OUT, "")
     assert launch.tcp_listeners(4242, run=run) == ["127.0.0.1:8811", "[::1]:8811", "*:8811"]
-    assert calls == [["/usr/sbin/lsof", "-nP", "-a", "-p", "4242", "-iTCP", "-sTCP:LISTEN", "-F", "n"]]
+    assert calls == [["/usr/sbin/lsof", "-nP", "-a", "-g", "4242", "-iTCP", "-sTCP:LISTEN", "-F", "n"]]   # the group
     assert launch.tcp_listeners(1, run=lambda a, **k: subprocess.CompletedProcess(a, 1, "", "")) == []
     with pytest.raises(OSError):
         launch.tcp_listeners(1, run=lambda a, **k: subprocess.CompletedProcess(a, 2, "", "lsof: bad"))
@@ -458,3 +463,147 @@ def test_the_probes_launcher_controls_stop_a_wildcard_listener_and_keep_a_loopba
     got = {c["id"]: (c["outcome"], c["pass"]) for c in record["controls"]}
     assert got == {"backstop-wildcard": ("stopped", True), "backstop-loopback": ("kept", True)}, record
     assert "not on 127.0.0.1 or ::1" in record["controls"][0]["detail"]
+
+
+# ---- a launcher that does not start its program holds launchd's socket closed (MS-26 review, MEDIUM-1) -------------
+
+tts_launch = _module(MACOS / "voice" / "tts_launch.py", "nsf_tts_launch_m26")
+
+
+def _client(port, after=None):
+    """Connect once, ask, and say what came back and how fast: b"" (closed) or a reset is what a held socket gives."""
+    started = time.monotonic()
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
+        try:
+            conn.sendall(b"GET /health HTTP/1.0\r\n\r\n")
+            got = conn.recv(100)
+        except (ConnectionResetError, BrokenPipeError):
+            got = b""
+    if after:
+        after()
+    return got, time.monotonic() - started
+
+
+def test_a_refused_speech_server_closes_each_connection_at_once_until_its_files_change(tmp_path, monkeypatch,
+                                                                                        capsys):
+    """launchd keeps 18432 bound: the launcher that refused a file takes the socket and closes each connection at
+    once (rather than leave it in launchd's queue, and be started again for it), and ends with 1 (launchd checks
+    again after ThrottleInterval) once a file it checks changes: a fetch."""
+    test_tts = __import__("test_macos_tts")
+    c = test_tts.config(tmp_path, files=[{"path": "w.bin", "size": 1, "sha256": "0" * 64}])
+    monkeypatch.setattr(tts_launch.MEMORY, "HOLD_POLL", 0.05)
+    given = listener()
+    port, fd, takes, seen = given.getsockname()[1], given.detach(), [], {}
+
+    def take(name):
+        takes.append(name)
+        return [fd]
+    fetched = threading.Thread(target=lambda: seen.update(
+        first=_client(port), second=_client(port, after=lambda: Path(c["model"], "w.bin").write_bytes(b"x"))))
+    fetched.start()
+    ran = []
+    assert tts_launch.serve(c, watch=lambda *a, **k: ran.append(a), take=take) == 1 and not ran
+    fetched.join(10)
+    assert takes == ["listen"] and seen["first"][0] == b"" and seen["first"][1] < 2 and seen["second"][0] == b""
+    assert "is missing" in Path(c["pid_file"][:-4] + ".refused").read_text()
+    out = capsys.readouterr().out
+    assert "server: not started" in out and "what it was refused for changed (2 connections closed" in out
+    with pytest.raises(OSError):
+        os.fstat(fd)                                          # closed when it returned
+
+
+def test_a_held_socket_ends_with_0_at_sigterm_and_a_launcher_not_run_by_launchd_holds_nothing(monkeypatch, capsys):
+    monkeypatch.setattr(launch, "HOLD_POLL", 0.05)
+    given = listener()
+    port, fd = given.getsockname()[1], given.detach()
+    before = signal.getsignal(signal.SIGTERM)
+    seen = {}
+
+    def client_then_stop():
+        seen["got"] = _client(port)                           # answered: the hold (and its handler) is in place
+        os.kill(os.getpid(), signal.SIGTERM)
+    threading.Thread(target=client_then_stop).start()
+    assert launch.hold_closed(("listen",), "front", take=lambda name: [fd]) == 0
+    assert seen["got"][0] == b"" and signal.getsignal(signal.SIGTERM) == before      # its handler is put back
+    assert "front: stopped (1 connections closed" in capsys.readouterr().out
+
+    def not_launchd(name):
+        raise OSError(errno.ESRCH, os.strerror(errno.ESRCH))
+    started = time.monotonic()
+    assert launch.hold_closed(("listen",), "front", take=not_launchd) == 0 and time.monotonic() - started < 1
+
+    def taken_twice(name):
+        raise OSError(errno.EALREADY, os.strerror(errno.EALREADY))
+    assert launch.hold_closed(("listen",), "front", take=taken_twice) == 1          # launchd starts it again
+    assert "cannot be held" in capsys.readouterr().out
+
+
+def test_settings_the_forwarder_cannot_use_hold_the_socket_it_took_and_the_one_it_had_not(monkeypatch, capsys):
+    """holding(): a SystemExit with a reason after the first socket was taken keeps that one (give_back closes only
+    a socket the launcher bound itself), takes the second, and holds both closed; an agent with no such socket
+    (rerank under --embed-only: ENOENT) is skipped."""
+    monkeypatch.setattr(launch, "HOLD_POLL", 0.05)
+    embed, rerank = listener(), listener()
+    ports = {"embed": embed.getsockname()[1], "rerank": rerank.getsockname()[1]}
+    fds = {"embed": embed.detach(), "rerank": rerank.detach()}
+
+    def take(name):
+        return [fds[name]]
+
+    def start():
+        fd = launch.listen_socket("embed", ports["embed"], take=take)
+        launch.give_back(fd)                                  # launchd's: kept for the hold
+        raise SystemExit("launch.py: a folder that is not this account's")
+    seen = {}
+
+    def clients_then_stop():
+        seen["embed"], seen["rerank"] = _client(ports["embed"]), _client(ports["rerank"])
+        os.kill(os.getpid(), signal.SIGTERM)
+    threading.Thread(target=clients_then_stop).start()
+    assert launch.holding(("embed", "rerank"), "forward", start, take=take) == 0
+    assert seen["embed"][0] == b"" and seen["rerank"][0] == b"" and launch._TAKEN == {}
+    assert "forward: not started: launch.py: a folder that is not this account's" in capsys.readouterr().out
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    fd = launch.listen_socket("listen", port, take=lambda name: (_ for _ in ()).throw(OSError(errno.ESRCH, "no")))
+    launch.give_back(fd)                                      # not launchd's: bound here, so closed at once
+    with pytest.raises(OSError):
+        os.fstat(fd)
+    with pytest.raises(SystemExit) as stop:
+        launch.holding(("listen",), "front", lambda: (_ for _ in ()).throw(SystemExit(2)))
+    assert stop.value.code == 2                               # a status, not a reason: not held
+
+
+def test_the_backstop_counts_no_listener_as_unread_when_the_program_was_handed_one():
+    child, done, found = _sleeper(), threading.Event(), []
+    launch.backstop(child.pid, lambda pid: [], done, found, first=0.01, poll=0.01, handed=True)
+    assert child.wait(10) != 0 and "could not be read 3 times in a row" in found[0]
+    child, done, found = _sleeper(), threading.Event(), []
+    watcher = threading.Thread(target=launch.backstop, args=(child.pid, lambda pid: [], done, found),
+                               kwargs={"first": 0.01, "poll": 0.01})
+    watcher.start()
+    time.sleep(0.3)
+    done.set()
+    watcher.join(5)
+    assert child.poll() is None and not found                 # a program with no socket of its own: none is right
+    child.kill()
+    child.wait()
+
+
+def test_speech_synthesis_cuts_a_reply_its_client_does_not_take_within_the_deadline():
+    """The reply's own deadline (MS-26 review, LOW-5): a client that reads slowly holds a slot REPLY_SECONDS at most,
+    not the Spark's 30 s per write; a reply taken at once is whole."""
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        sends = tts_native._Sending(ours, 30)
+        assert sends.write(b"x" * 1000) == 1000 and theirs.recv(2000) == b"x" * 1000
+        sends.until = time.monotonic() + 0.5
+        started = time.monotonic()
+        with pytest.raises(TimeoutError):
+            sends.write(b"x" * (64 << 20))                    # never read: more than any socket buffer
+        assert time.monotonic() - started < 3
+        sends.until = time.monotonic() - 1
+        with pytest.raises(TimeoutError):
+            sends.write(b"x")

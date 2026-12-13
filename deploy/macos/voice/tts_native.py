@@ -11,8 +11,8 @@ voices, same misaki pronunciation markup, same routes, limits and answers. What 
   - it binds nothing when its launcher hands it the listening socket launchd bound on 127.0.0.1 (--listen-fd, checked
     here: a listening TCP socket on a loopback address and its port), and tts.sb then allows no TCP bind (MS-26);
   - at most MAX_CONNECTIONS connections at once, and each request's head and body must arrive within
-    REQUEST_SECONDS in all: a local process that sends a byte at a time cannot hold every slot (the Spark's
-    per-read timeout alone let it, for as long as each byte came within 30 s).
+    REQUEST_SECONDS in all, and each reply must be taken within REPLY_SECONDS in all: a local process that sends or
+    reads a byte at a time cannot hold every slot (the Spark's 30 s timeout per read and per write alone let it).
 
 Run as `<tts venv>/bin/python -I -B tts_native.py --code DIR ...` by deploy/macos/voice/tts_launch.py, under
 deploy/macos/sandbox/tts.sb. The standard library and the venv's packages only."""
@@ -33,6 +33,8 @@ LOOPBACK = "127.0.0.1"
 MAX_CONNECTIONS = 16            # at most this many connections served at once (the front's own bound is of this order)
 KEY_MAX = 4096
 REQUEST_SECONDS = 20.0          # a request's whole head and body must arrive within this (8 KiB at most, on loopback)
+REPLY_SECONDS = 20.0            # a reply's head and body must be taken within this, once written (a few MB of audio at
+                                # most, which a client on loopback takes in well under a second)
 
 
 class Refused(Exception):
@@ -120,18 +122,39 @@ class _Deadline(io.RawIOBase):
         return self.sock.recv_into(buffer)
 
 
+class _Sending(io.RawIOBase):
+    """A connection's writes, each given what is left of its reply's deadline (`until`), at most `timeout`: past the
+    deadline a write raises TimeoutError, which the Spark's handler answers by closing."""
+
+    def __init__(self, sock, timeout):
+        self.sock, self.timeout, self.until = sock, timeout, None
+
+    def writable(self):
+        return True
+
+    def write(self, data):
+        left = self.timeout if self.until is None else min(self.timeout, self.until - time.monotonic())
+        if left <= 0:
+            raise TimeoutError("the reply was not taken within its deadline")
+        self.sock.settimeout(left)
+        self.sock.sendall(data)
+        return len(data)
+
+
 def handler_with_digest(base, digest):
     """The Spark's Handler, whose /health also says which files were loaded (X-NSF-Loaded-Sha256), and whose
-    requests must arrive whole within REQUEST_SECONDS."""
+    requests must arrive whole within REQUEST_SECONDS and whose replies must be taken whole within REPLY_SECONDS."""
     class Native(base):
         def setup(self):
             super().setup()
             self.rfile.close()                                  # the base's reader, replaced by one with a deadline
             self.reads = _Deadline(self.connection, self.timeout)
             self.rfile = io.BufferedReader(self.reads)
+            self.wfile = self.sends = _Sending(self.connection, self.timeout)     # and its writer (unbuffered)
 
         def handle_one_request(self):
             self.reads.until = time.monotonic() + REQUEST_SECONDS
+            self.sends.until = None
             super().handle_one_request()
 
         def parse_request(self):
@@ -148,8 +171,8 @@ def handler_with_digest(base, digest):
             return False
 
         def reply(self, code, body, mime="application/json", extra=None):
-            self.reads.until = None                             # the request is in: the reply gets the plain timeout
-            self.connection.settimeout(self.timeout)
+            self.reads.until = None                             # the request is in: the reply has its own deadline
+            self.sends.until = time.monotonic() + REPLY_SECONDS
             if digest and self.path == "/health":
                 extra = {**(extra or {}), "X-NSF-Loaded-Sha256": digest}
             return super().reply(code, body, mime, extra)

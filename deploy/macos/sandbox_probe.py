@@ -177,7 +177,7 @@ def _act(action) -> dict:
         results = []
         for host in action["hosts"]:
             family = socket.AF_INET6 if ":" in host else socket.AF_INET
-            with socket.socket(family, socket.SOCK_STREAM) as sock:
+            with socket.socket(family, socket.SOCK_DGRAM if action.get("udp") else socket.SOCK_STREAM) as sock:
                 try:                                # a refused option is not the bind's refusal: reported apart
                     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                     if action.get("reuseport"):     # the port is held (the handed-over socket, SO_REUSEPORT too)
@@ -229,6 +229,14 @@ def _act(action) -> dict:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.listen(1)
             return {"detail": "listening on {}:{}".format(*sock.getsockname())}
+    elif op == "listen_unbound_v6":                 # the same on a dual-stack IPv6 socket (:: takes IPv4 too)
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
+            try:
+                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            except OSError as error:                # a refused option is not the listen's refusal
+                return {"outcome": "failed", "detail": f"setsockopt {_outcome(error)[1]}"}
+            sock.listen(1)
+            return {"detail": "listening on [{}]:{}".format(*sock.getsockname()[:2])}
     elif op == "spawn":
         pid = os.posix_spawn(action["path"], [action["path"], "-c", "exit 7"], {})
         _, status = os.waitpid(pid, 0)
@@ -456,6 +464,10 @@ class Run:
              "op": "bind_each", "hosts": ["127.0.0.1", "0.0.0.0", "::"], "port": _free_port()},
             {"id": "listen-unbound", "what": "listen on a socket it never bound (the system binds a wildcard port)",
              "expect": "blocked", "op": "listen_unbound"},
+            {"id": "listen-unbound-v6", "what": "the same on a dual-stack IPv6 socket (IPV6_V6ONLY off)",
+             "expect": "blocked", "op": "listen_unbound_v6"},
+            {"id": "bind-udp", "what": "bind a UDP port on every address (0.0.0.0, ::)", "expect": "blocked",
+             "op": "bind_each", "hosts": ["0.0.0.0", "::"], "port": _free_port(), "udp": True},
         ]
 
     def front(self):

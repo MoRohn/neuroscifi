@@ -166,7 +166,7 @@ def front(config, *, watch=None, take=None) -> int:
     try:
         argv = front_argv(config, digest, fd)
     except BaseException:
-        os.close(fd)
+        base.give_back(fd)
         raise
     base.log("front: starting")
     return base.supervise(argv, {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}, config["front_cap_bytes"],
@@ -178,8 +178,9 @@ def main(argv=None) -> int:
     ap.add_argument("what", choices=("server", "front"))
     ap.add_argument("--config", required=True, help="the settings file darwin/asr.py writes")
     a = ap.parse_args(argv)
-    config = read_config(a.config)
-    return serve(config) if a.what == "server" else front(config)
+    if a.what == "front":                       # the part with a Sockets entry: a refusal holds it closed
+        return base.holding(("listen",), "front", lambda: front(read_config(a.config)), watch_paths=(a.config,))
+    return serve(read_config(a.config))
 
 
 if __name__ == "__main__":

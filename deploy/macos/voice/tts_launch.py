@@ -13,7 +13,10 @@
 
 Before the server starts, every file of the Kokoro folder is checked against the catalog's size and sha256 (the
 settings file carries the catalog's lines); a file that differs keeps it from starting, with the reason in the log and
-in <run>/<label>.refused, and the launcher ends with status 0 so launchd does not start it again every 10 s. The
+in <run>/<label>.refused. The launcher then holds launchd's socket and closes each connection at once (a client gets
+no answer rather than waiting, and launchd does not start the launcher again for each connection) until it is stopped
+(status 0) or a file of the folder changes, after a fetch (status 1: launchd starts it again after 10 s and it checks
+again); settings it cannot use are held the same way, until the settings file changes (launch.py hold_closed). The
 digest of the checked lines is passed to the server (--loaded-digest), which reports it in /health's
 X-NSF-Loaded-Sha256 (the contract's X5).
 
@@ -136,14 +139,18 @@ def serve(config, *, watch=None, take=None) -> int:
         log(f"server: not started: {problem}. Fetch the files again: nsf services fetch voice --yes")
         Path(refused_file(config)).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         Path(refused_file(config)).write_text(problem + "\n", encoding="utf-8")
-        return 0                        # launchd must not start it again every 10 s; the log and status say why
+        # the log and status say why; launchd keeps the port: its connections are closed at once (not left waiting,
+        # nor starting this launcher again each time) until the files change (a fetch) or it is stopped
+        return MEMORY.hold_closed(("listen",), "server", take=take,
+                                  watch_paths=[os.path.join(config["model"], f["path"]) for f in config["files"]]
+                                  + [config[k] for k in ("config_file",) if config.get(k)])
     env = server_env(config)
     os.makedirs(env["TMPDIR"], exist_ok=True, mode=0o700)
     fd = MEMORY.listen_socket("listen", config["port"], take=take)
     try:
         argv = server_argv(config, MEMORY.catalog_digest(config["files"]), listen_fd=fd)
     except BaseException:
-        os.close(fd)
+        MEMORY.give_back(fd)
         raise
     log(f"server: starting on {config['device']}, port {config['port']}, memory cap {config['cap_bytes'] / 2 ** 30:.1f} GiB")
     return MEMORY.supervise(argv, env, config["cap_bytes"], config["pid_file"], "server", watch=watch, pass_fds=(fd,))
@@ -154,11 +161,10 @@ def main(argv=None) -> int:
     ap.add_argument("what", choices=("server", "metal"))
     ap.add_argument("--config", required=True, help="the settings file darwin/tts.py writes")
     a = ap.parse_args(argv)
-    config = read_config(a.config)
     if a.what == "metal":
-        print(json.dumps(metal(config), sort_keys=True))
+        print(json.dumps(metal(read_config(a.config)), sort_keys=True))
         return 0
-    return serve(config)
+    return MEMORY.holding(("listen",), "server", lambda: serve(read_config(a.config)), watch_paths=(a.config,))
 
 
 if __name__ == "__main__":

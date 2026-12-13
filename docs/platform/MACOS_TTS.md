@@ -58,12 +58,20 @@ The same server, the same weights, the same voices and the same markup as on the
   the profile (`tts.sb`) takes connections on its one port, but binds nothing (MS-26): launchd binds 127.0.0.1:18432
   (the agent's `Sockets` entry), the launcher takes the socket and hands it over (`--listen-fd`), `tts_native.py`
   checks it (a listening TCP socket on 127.0.0.1 or ::1 and the port) and serves it, and the profile denies every
-  TCP bind (the probe's `bind-loopback`, `bind-wildcard`, `bind-other-port` and `listen-unbound` controls). The
-  launcher's backstop stops the server if it ever listens elsewhere ([MACOS_FRONT_AND_SANDBOXES](MACOS_FRONT_AND_SANDBOXES.md)).
-  The contract's **X1** also looks at the listener table. If the owner wants the stronger form, the move is a `tts`
-  kind in the front and `runtime.sb`; the launcher and the rows stay.
-- A request's whole head and body must arrive within 20 seconds (`REQUEST_SECONDS`), not only each read: a client that sends
-  a byte at a time cannot hold one of the server's slots longer than that.
+  bind of an IP address, TCP or UDP (the probe's `bind-loopback`, `bind-wildcard`, `bind-other-port`, `listen-unbound`, `listen-unbound-v6`
+  and `bind-udp` controls). The launcher's backstop stops the server if it ever listens elsewhere
+  ([MACOS_FRONT_AND_SANDBOXES](MACOS_FRONT_AND_SANDBOXES.md)). The contract's **X1** also looks at the listener table.
+  If the owner wants the stronger form, the move is a `tts` kind in the front and `runtime.sb`; the launcher and the
+  rows stay.
+- A request's whole head and body must arrive within 20 seconds (`REQUEST_SECONDS`), and its whole reply must be taken
+  within 20 seconds once written (`REPLY_SECONDS`; a reply is a few megabytes of audio at most, which a client on
+  loopback takes in well under a second), not only each read and each write: a client that sends or reads a byte at
+  a time cannot hold one of the server's 16 slots longer than that (the time the server spends making the audio is
+  apart).
+- A Kokoro file that fails its check keeps the server from starting (`nsf services status voice` says why). The
+  launcher then holds the port: each connection is closed at once, rather than wait in launchd's queue while
+  launchd starts the launcher again for it every 10 s. Once the files change (`nsf services fetch voice --yes`) it
+  checks them again by itself.
 
 ## The sandbox profile
 
