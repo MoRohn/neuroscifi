@@ -928,10 +928,10 @@ def test_searxng_start_on_a_mac_goes_through_the_service_and_its_control(monkeyp
     answer.update(code=1, stderr="Traceback\nRuntimeError: boom")
     with pytest.raises(ValidationError, match="gave no answer .nsf services start search: exit status 1: RuntimeError"):
         wcli._mac_search_start(None)
-    monkeypatch.setattr(wcli.sys, "platform", "darwin")
-    assert wcli._mac_search() is True
-    monkeypatch.setattr(wcli.sys, "platform", "linux")
-    assert wcli._mac_search() is False
+    from neuroscifi import machine
+    for adapters, mac in (("darwin", True), ("linux", False), ("unsupported", False)):
+        with machine.use(machine.Machine(kernel=adapters, adapters=adapters, facts=None, isolation=None)):
+            assert wcli._mac_search() is mac
 
 
 def test_the_web_command_never_imports_the_stack():

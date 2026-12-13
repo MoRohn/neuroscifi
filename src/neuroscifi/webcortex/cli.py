@@ -586,9 +586,10 @@ MAC_SERVICE_TIMEOUT = 1800.0       # the machine's first start downloads its dis
 
 
 def _mac_search() -> bool:
-    """True where the search engine runs in NeuroSciFi's own small virtual machine (a Mac, MS-19); on Linux the
-    container is started here, as before."""
-    return sys.platform == "darwin"
+    """True where the search engine runs in NeuroSciFi's own small virtual machine (a Mac, MS-19: the machine layer's
+    darwin adapters); on Linux the container is started here, as before."""
+    from .. import machine
+    return machine.current().adapters == "darwin"
 
 
 def _mac_service(action, db_path) -> dict:
