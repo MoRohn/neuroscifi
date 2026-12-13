@@ -1,9 +1,8 @@
 # The front and the sandbox profiles of the Mac services
 
-Two pieces the Mac services will stand on, built before the services themselves (Mac Studio programme, packages
-MS-34, MS-25p and MS-26p). Neither runs a service yet: the launchers that will use them come in later packages
-(MS-21 speech recognition, MS-24b the model on llama-server, MS-25 and MS-26 the wiring). Nothing here is claimed
-equal to the DGX Spark.
+Two pieces the Mac services stand on, built before the services themselves (Mac Studio programme, packages MS-34,
+MS-25p and MS-26p) and wired into the launchers since (MS-20..24, and MS-26: the listening sockets handed over and
+the listeners' backstop, below). Nothing here is claimed equal to the DGX Spark.
 
 ## The generic front (`deploy/macos/front.py`)
 
@@ -19,7 +18,7 @@ python3 -I -S deploy/macos/front.py --kind asr --port 18431 --served-name whispe
 
 | Row | The front | How |
 |---|---|---|
-| X1 listens on this computer only | supplies | it listens on 127.0.0.1 or ::1, given by number, and refuses any other address; it answers only a request whose `Host` is its own address and port (`127.0.0.1:PORT`, `[::1]:PORT` or `localhost:PORT`), so a web page renamed to a loopback address gets nothing |
+| X1 listens on this computer only | supplies | it listens on 127.0.0.1 or ::1, given by number, and refuses any other address; on a Mac it binds nothing: it serves the listening socket launchd bound on 127.0.0.1 and its launcher hands over (`--listen-fd N`, checked: a listening TCP socket on 127.0.0.1 or ::1 and `--port`, or it does not start). It answers only a request whose `Host` is its own address and port (`127.0.0.1:PORT`, `[::1]:PORT` or `localhost:PORT`), so a web page renamed to a loopback address gets nothing |
 | X2 the key is required | supplies | every route but `/health` and `/metrics` needs `Authorization: Bearer` with the key of a 0600 file of this account, compared in constant time; the key is never passed on |
 | V2, L1 the model list | supplies | `/v1/models` names `--served-name` |
 | X4 the idle figures | supplies | `/metrics` holds `vllm:num_requests_running`, `vllm:num_requests_waiting` and `vllm:request_success_total`, labelled `source="front"`: counted by the front, not by the runtime |
@@ -84,44 +83,78 @@ build's `bin/python3.12` re-executes `Python.app` inside the framework; `contain
 | Profile | Used for | Reads (besides the system list) | Writes | Network |
 |---|---|---|---|---|
 | `decode.sb` | the child that decodes a handed-over file | its program, runtime, code, the one input file, its folder | its own empty folder | none |
-| `front.sb` | the front | its program, runtime, code, its key file | nothing | listens on its port; connects to the runtime's Unix socket only |
+| `front.sb` | the front | its program, runtime, code, its key file | nothing | takes connections on the socket of its port it is handed, binds nothing; connects to the runtime's Unix socket only |
 | `runtime.sb` | the model, speech recognition, speech synthesis behind the front (one text today) | its program, runtime, code, model folder, cache and log folders | its cache and log folders, its socket | listens on its Unix socket only: no TCP at all; nothing out |
-| `service.sb` | a runtime that must listen on a TCP port itself (a named limitation, below) | the same | the same | listens on its port or socket; nothing out |
+| `service.sb` | a runtime that takes TCP connections itself, not behind the front (no shipping service uses it) | the same | inside its cache and log folders, its socket | takes connections on the socket of its port it is handed, binds no TCP port; listens on its Unix socket; nothing out |
 | `memory.sb` | the memory models' server | its program, runtime, venv, code, two model folders, key file, cache | its cache, its two sockets | listens on its two sockets; no TCP, no name lookup |
-| `model-vllm.sb` | vLLM with its Metal plugin, behind the front (MS-24a, `docs/platform/MACOS_MODEL.md`) | its program, runtime, environment, model folder, config folder, cache | its cache and socket folders' contents | listens on Unix sockets in its folder AND on TCP ports (PyTorch's gloo; no rule holds them to loopback: the launcher's socket guard kills it on a listener elsewhere); connects to its own sockets only; may fork, start `vm_stat`, use `/mp-…` semaphores |
-| `forward.sb` | the memory forwarder | its program, runtime, code (never the memory key: it is not in the list) | nothing | listens on its two ports; connects to the server's two sockets |
+| `model-vllm.sb` | vLLM with its Metal plugin, behind the front (MS-24a, `docs/platform/MACOS_MODEL.md`) | its program, runtime, environment, model folder, config folder, cache | its cache and socket folders' contents | listens on Unix sockets in its folder AND may bind TCP ports (PyTorch's gloo; the only profile that may, and no rule holds them to loopback: the launcher's socket guard and the listeners' backstop kill it on a socket elsewhere); connects to its own sockets only; may fork, start `vm_stat`, use `/mp-…` semaphores |
+| `forward.sb` | the memory forwarder (`forward_native.py` running the Spark's `forward.py`) | its program, runtime, its two code folders (never the memory key: it is not in the list) | nothing | takes connections on the sockets of its two ports it is handed, binds nothing; connects to the server's two sockets |
+| `tts.sb` | speech synthesis (`MACOS_TTS.md`) | its program, runtime, venv, code, Kokoro folder, key file, cache | inside its cache folder | takes connections on the socket of its port it is handed, binds nothing |
 
 **What a profile cannot do on macOS: name an address.** In a network rule the host is `*` or `localhost`, nothing
 else, and `localhost` limits the port, not the address. Three runs on the macOS runner (2026-12-12) showed that
 `(local ip "localhost:PORT")` lets a child bind `0.0.0.0`, `::` and the machine's network address on that port and
 take a connection from the network; that no rule on the remote address is checked when a connection is accepted;
-and that `(remote ip "localhost:PORT")` lets a child connect to the machine's network address on that port. So:
+and that `(remote ip "localhost:PORT")` lets a child connect to the machine's network address on that port. So no
+profile has an outbound rule by IP (the front reaches its runtime by the runtime's Unix socket only, the forwarder
+the memory server by its two sockets), and no profile may bind a TCP port (MS-26, below).
 
-- no profile can refuse a bind of `0.0.0.0` or `::` on the port it is given. The programs themselves bind loopback
-  only (the front refuses any other address); the probe's `bind-wildcard` control records the gap as a known limit
-  (it expects the bind to succeed, and fails, to be revisited, if a later macOS refuses it). It concerns only the
-  profiles that are given a port: the front, the forwarder, and `service.sb` (a runtime that must listen on TCP
-  itself, a named limitation), and `model-vllm.sb`, which may listen on any TCP port (PyTorch's gloo picks its own),
-  behind the launcher's socket guard only (`docs/platform/MACOS_MODEL.md`). The runtimes behind the front get `runtime.sb`, which allows no TCP at all (its
-  `bind-tcp` control: 127.0.0.1, 0.0.0.0 and :: are all refused). The security re-review accepts the gap for the
-  front and the forwarder as a named limit until MS-26;
-- no profile has an outbound rule by IP: the front reaches its runtime by the runtime's Unix socket only (a port
-  rule would reach that port on every host), and the forwarder reaches the memory server by its two sockets.
+**The wildcard bind, closed (MS-26; the owner's decision of 2026-12-13: options 1 and 2, not 3).** Until MS-26 the
+front, the forwarder, speech synthesis and `service.sb` were allowed to bind their port, so a compromised program
+could bind `0.0.0.0` or `::` on it (the probe recorded that as the known limit `bind-wildcard`). Now:
 
-**Narrowing the wildcard bind: options for the owner (before or with MS-26).** None of these is built.
+1. **The socket is bound by launchd, not by the program** (prevents). The agent of each program that takes TCP
+   connections declares its port in its `Sockets` entry (`SockNodeName` 127.0.0.1, `SockServiceName` the port,
+   `SockType` stream, `SockFamily` IPv4: `machine/darwin/launchd.py`, `plist(..., sockets=)`): the front of speech
+   recognition (`listen`, 18431), the front of the model (`listen`, 8811), speech synthesis (`listen`, 18432) and the
+   memory forwarder (`embed` 18441 and, unless the embedding model runs alone, `rerank` 18442). launchd binds it while
+   the agent is loaded, so no other program can take the port between two starts. `launch_activate_socket(3)`
+   answers only the agent's own process, so the launcher (the process launchd starts: `python -I -S <launcher>`)
+   takes the socket (`listen_socket()` in `deploy/macos/memory/launch.py`, through ctypes), checks it (a listening
+   TCP socket on 127.0.0.1 and its port), and hands it to the sandboxed program as a descriptor kept open across
+   `sandbox-exec` (`pass_fds`) with an explicit `--listen-fd N` (`PORT=FD` for the forwarder); it closes its own copy
+   once the program has it. The program checks it again and serves it: `front.py --listen-fd`, `tts_native.py
+   --listen-fd`, and `deploy/macos/memory/forward_native.py`, which runs the Spark's `deploy/memory/forward.py`
+   unedited on the sockets it is handed. A launcher not started by launchd (by hand, in tests) or whose agent has no
+   `Sockets` entry (one written before MS-26, until setup writes it again) binds 127.0.0.1 on the port itself, says
+   so in its log, and hands that socket over the same way: the program's profile is the same either way.
+   A launcher that does not start its program (speech synthesis with a file that fails its check; any of the four
+   with settings it cannot use) does not just end: launchd would keep the port, start the launcher again for each
+   connection (once per ThrottleInterval, checking its files each time) and leave the connection waiting in its
+   queue. It takes the socket and closes each connection at once (`hold_closed()` in `launch.py`), until it is
+   stopped (`nsf services stop`, status 0) or what it was refused for changes: a file it checks (a fetch) or its
+   settings file (setup). It then ends with status 1, and launchd starts it again after 10 s to check again. Ending
+   on its own is needed because `nsf services start` does not start an agent that is already running.
+   The four profiles (`front.sb`, `forward.sb`, `tts.sb`, `service.sb`) then allow `network-inbound` on their port
+   and **deny `network-bind` for every IP address**, after every allow. The deny is needed: the runner showed
+   (2026-12-13, the first run of these controls) that with the inbound rule and no bind rule a child could still
+   bind 127.0.0.1, 0.0.0.0 and :: on that port, while a bind on any other port was refused. With the deny, the
+   probe's controls on the runner: the handed socket takes a connection, and a bind of 127.0.0.1, of 0.0.0.0 and of
+   :: on the program's own port, any bind on another port, and a `listen()` on a socket never bound (which the
+   system binds to a wildcard port) are all refused with EPERM; so are, since the security review, the same
+   `listen()` on a dual-stack IPv6 socket and a UDP bind of 0.0.0.0 and :: (results in the record of each run).
+2. **The listeners' backstop** (detects). Every launcher on macOS reads the TCP listeners of the process group of
+   the program it started (`lsof -nP -a -g PGID -iTCP -sTCP:LISTEN`: the program and whatever it started, the group
+   it kills) one second after the start and every five seconds after that, and stops the program (status 1:
+   launchd starts it again after 10 s) when one is on another address than 127.0.0.1 or ::1, or when its listeners
+   cannot be read three times in a row; for a program handed a listening socket, a reading with no listener at all
+   counts as one that could not be had (lsof's exit 1 means both "none" and some failures). The log says which (`supervise()` and `backstop()` in
+   `deploy/macos/memory/launch.py`). It catches what a profile might let through after a macOS update, within one
+   interval. The search engine's virtual machine (Colima) is not under it: it is not a sandboxed program, and its
+   boundary is the machine and the control M7 (`MACOS_SEARCH.md`).
+3. A packet filter rule or the application firewall (needs an administrator): **not built**. The install stays
+   single-user and unprivileged.
 
-1. A check by the launcher, no administrator needed: after it starts the front or the forwarder, and then at a
-   steady interval, the launcher reads the process's listening sockets (`lsof -a -p PID -iTCP -sTCP:LISTEN`, or
-   `proc_pidfdinfo`) and stops the process when any of them is on another address than 127.0.0.1 or ::1. Detects
-   a wildcard listener after the fact (within one interval), does not prevent it.
-2. A socket bound by launchd, no administrator needed: a LaunchAgent of the account declares the port in its
-   `Sockets` entry with `SockNodeName` 127.0.0.1, launchd binds it, and the program takes the bound socket
-   (`launch_activate_socket`). The profile then allows no `network-bind` at all, only `network-inbound` on the
-   port, so a compromised program cannot bind anything, the wildcard included. Needs the programs to accept a
-   passed socket (the front and the forwarder need a small change for it; the runtimes behind the front do
-   not listen on TCP at all) and a probe control that a bind is refused while the passed socket still takes connections.
-3. With an administrator: a packet filter rule (`pf`) or the application firewall that drops connections from the
-   network to these ports. Out of reach of an unprivileged install.
+What remains: the profiles still allow `network-inbound` on the program's port, so the handed socket is the only
+way in, and a connection's remote address is not checked by the sandbox (above); the backstop is a poll, not a
+refusal (a listener off loopback lives at most one interval, five seconds). **One exception: `model-vllm.sb`** (vLLM with its Metal
+plugin, beta, chosen only at setup). Its front takes launchd's socket like the others, but the server itself must
+bind TCP: PyTorch's gloo, which vLLM's Metal worker always starts, listens on a port of its own choosing (on the runner
+on 127.0.0.1, with `GLOO_SOCKET_IFNAME=lo0`), and no environment variable or engine setting removes it. The profile
+therefore allows `network-bind` and `network-inbound` for `(local tcp "localhost:*")`, which on macOS does not refuse
+`0.0.0.0` or `::`. Behind it: the listeners' backstop above, and the launcher's own socket guard, which every second
+reads every IP socket (TCP and UDP, listening or not) of vLLM's group and of the processes that left it and kills
+them on one not on 127.0.0.1 or ::1 (`docs/platform/MACOS_MODEL.md`). A named limitation for the owner to decide. The GPU rules are unchanged (below).
 
 Apple's GPU is not in any profile yet: MS-26 adds what a real runtime needs, with the real runtime and its negative
 controls on a Mac.
@@ -161,26 +194,44 @@ starting `/bin/sh`; Mach lookups of `trustd`, `trustd.agent`, `cfprefsd.daemon`,
 names them); and, last, replacing itself (`execv`) with another program of its runtime (the first of `true`,
 `pydoc3`, `2to3`, `pip3` in its `bin` folder).
 
+The four profiles handed a listening socket (front, service-tcp, forward, voice-tts) are given one the way a
+launcher gives it: the parent binds 127.0.0.1 on a free port, listens, and passes the descriptor to the child, which
+takes a connection on it (`serve`), keeps it open, and then tries to bind (MS-26): 127.0.0.1 on its own port
+(`bind-loopback`), 0.0.0.0 and :: on it (`bind-wildcard`, until MS-26 a known limit expected to succeed, now a
+refusal), each address on another port (`bind-other-port`) and a `listen()` on a socket it never bound
+(`listen-unbound`: the system would bind it to a wildcard port), the same on a dual-stack IPv6 socket
+(`listen-unbound-v6`, `IPV6_V6ONLY` off) and a UDP port on 0.0.0.0 and :: (`bind-udp`). All must be refused.
+
 | Profile | Must work | Must also be blocked (design §8) |
 |---|---|---|
 | decode | create a file in its folder; read its input and its code | and n1: a child allocating 4 GiB is killed by the watchdog at 1 GiB, its recorded peak at most 512 MiB above |
-| front | listen on its port and take a connection; reach the runtime's socket; read its key | create a file in a folder of its own; its port is not reachable on the machine's network address (n4) |
+| front | take a connection on its handed socket; reach the runtime's socket; read its key | the four binds above; create a file in a folder of its own; its port is not reachable on the machine's network address (n4) |
 | model (`runtime.sb`) | listen on its socket; read its model; write its cache and logs | any TCP bind: 127.0.0.1, 0.0.0.0, :: (`bind-tcp`) |
-| service-tcp (`service.sb`) | listen on its port and its socket; read its model; write its cache and logs | listen on another port; the network address (n4) |
+| service-tcp (`service.sb`) | take a connection on its handed socket; listen on its Unix socket; read its model; write its cache and logs | the four binds; remove its cache folder; the network address (n4) |
 | memory | listen on both sockets; read both model folders, its key; write its cache | listen on a TCP port |
-| forward | listen on its port; reach the server's socket | read the memory key (n5); the network address |
+| forward | take a connection on its handed socket; reach the server's socket | the four binds; read the memory key (n5); a connection through a link put at the name of a socket it is given, to a socket it is not (`socket-link`); the network address |
+| voice-tts (`tts.sb`) | take a connection on its handed socket; read its Kokoro folder and key; write its cache | the four binds; replace its cache folder; write the Kokoro folder; listen on a Unix socket |
 
-Known limit, recorded as one: `bind-wildcard` (front, service-tcp, forward) tries `0.0.0.0` and then `::` on the
-profile's own port; macOS allows both (above). The record also carries the sha256 of
-`/System/Library/Sandbox/Profiles/system.sb`, which every profile imports and which changes with macOS updates.
+`socket-link` settles a reviewer's question about `contain()`, which resolves a socket parameter's folder and never
+its name: the sandbox matches the socket a link leads to, not the name (the runner, 2026-12-13: refused with EPERM,
+the sandbox's log naming the decoy socket the link pointed at).
+
+The launchers' backstop has two controls of its own, run with the sandbox only (they read listeners with the real
+`lsof`), in the record as `launcher`: an unconfined child listening on 0.0.0.0 must be stopped by `backstop()`
+(`backstop-wildcard`), and one listening on 127.0.0.1 only must be left running (`backstop-loopback`).
+
+Known limit, recorded as one: `swap-socket` (memory: its owner may put a link at its own socket's name; the next
+profile names the name, the launcher removes what is not a socket, and `socket-link` shows a link there is not
+followed to another socket). The record also carries the sha256 of `/System/Library/Sandbox/Profiles/system.sb`,
+which every profile imports and which changes with macOS updates.
 
 Exit 0 when every control passed, 1 when one did not (a finding, in the record), 2 when it could not run. Decode's
 n5 (the hostile-file tests with the guard on) belongs to MS-25, which wires the profile into the guard.
 
 **Where it runs.** On Linux the profiles cannot run. `tests/test_macos_sandbox.py` checks their text against the
 rules above (a small reader of their s-expressions), `contain()` and the watchdog, and runs the probe's children
-UNCONFINED (`--no-sandbox`): then every negative control must report its escape (71 on Linux, where there are no
-Mach services and no Data volume), so none can pass by being unable to fail. On macOS, the `sandboxes` job of
+UNCONFINED (`--no-sandbox`): then every negative control must report its escape (125 of 161 controls on Linux,
+where there are no Mach services and no Data volume), so none can pass by being unable to fail. On macOS, the `sandboxes` job of
 `.github/workflows/macos.yml` runs the probe with `sandbox-exec` on every push, keeps `sandbox-controls.json` and
 the sandbox's own log of what it refused, and fails when a control is not met or the probe crashes. The runner is
 macOS 26 in a virtual machine on an M1: its result is evidence of the design, not of a Mac Studio, which repeats

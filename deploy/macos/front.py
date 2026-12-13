@@ -5,7 +5,9 @@ A native Mac server (whisper.cpp's whisper-server, llama.cpp's llama-server) ans
 but lacks part of what the product and the service contract (docs/platform/SERVICE_CONTRACTS.md) need. This small
 process sits in front of it, on the port the product calls, and supplies that part:
 
-  X1  it listens on a loopback address only (127.0.0.1 or ::1) and refuses any other;
+  X1  it listens on a loopback address only (127.0.0.1 or ::1) and refuses any other; on a Mac it binds nothing:
+      its launcher hands it the listening socket launchd bound on 127.0.0.1 (--listen-fd), checked here, and its
+      profile allows no TCP bind (MS-26);
   X2  every request but /health and /metrics needs the service's key (`Authorization: Bearer`), compared in constant
       time with the key read once from its 0600 file (never from the environment). The key is never passed on;
   V2, L1  GET /v1/models names the configured served model;
@@ -207,6 +209,35 @@ def check_folder(folder):
         parent = os.path.dirname(parent)
 
 
+def _listening(sock) -> bool:
+    """Whether a TCP socket listens. macOS has no SO_ACCEPTCONN for getsockopt (ENOPROTOOPT, seen on the runner):
+    there, the state in TCP_CONNECTION_INFO (struct tcp_connection_info, first byte tcpi_state; TCPS_LISTEN is 1).
+    OSError when it cannot be read (not a TCP socket, for one)."""
+    if sys.platform == "darwin":
+        return sock.getsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_CONNECTION_INFO", 0x106), 256)[0] == 1
+    return bool(sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN))
+
+
+def adopt(fd, port) -> socket.socket:
+    """--listen-fd: the listening socket the launcher hands over (bound by launchd on 127.0.0.1; front.sb lets the
+    front bind no TCP port at all). Refused unless it is a listening TCP socket on 127.0.0.1 or ::1 and `port`. It
+    is made blocking: a socket accepted from a non-blocking one is non-blocking on macOS."""
+    try:
+        sock = socket.socket(fileno=int(fd))
+    except (OSError, ValueError) as error:
+        raise Refused(f"--listen-fd {fd} is not a socket ({getattr(error, 'strerror', None) or error})") from None
+    try:
+        listening = _listening(sock)
+        address = sock.getsockname()
+    except OSError as error:
+        raise Refused(f"--listen-fd {fd} cannot be read ({error.strerror})") from None
+    if sock.family not in (socket.AF_INET, socket.AF_INET6) or sock.type != socket.SOCK_STREAM or not listening or \
+            address[0] not in LOOPBACK or address[1] != port:
+        raise Refused(f"--listen-fd {fd} is not a TCP listener on 127.0.0.1 or ::1 and port {port}")
+    sock.setblocking(True)
+    return sock
+
+
 def check_host(host) -> str:
     """X1: a loopback address given by number; 0.0.0.0, ::, a LAN address or a name are refused."""
     try:
@@ -322,7 +353,11 @@ class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, host, port, config: Config):
+    def __init__(self, host, port, config: Config, sock=None):
+        """Bound to `host`:`port`, or serving `sock`, a listening socket handed over (adopt()): then nothing is
+        bound here, and `host` and `port` are the socket's own."""
+        if sock is not None:
+            host, port = sock.getsockname()[:2]
         self.address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
         self.config = config
         self.admission = Admission(config.slots, config.max_waiting)
@@ -330,7 +365,11 @@ class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self.active_lock = threading.Lock()
         self.deadlines: dict = {}       # connection -> (deadline, evictable: its head is still arriving), in order
         self.reaped = threading.Event()
-        super().__init__((check_host(host), port), Handler)
+        super().__init__((check_host(host), port), Handler, bind_and_activate=sock is None)
+        if sock is not None:
+            self.socket.close()         # the unbound socket TCPServer made
+            self.socket = sock
+            self.server_name, self.server_port = host, port
         self.reaper = threading.Thread(target=self.reap, name="nsf-front-reaper", daemon=True)
         self.reaper.start()
 
@@ -716,9 +755,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 # ---- running it -----------------------------------------------------------------------------------------------------
 
-def serve(host, port, config) -> FrontServer:
-    """A FrontServer bound (port 0: any free port), not yet serving: call serve_forever()."""
-    return FrontServer(host, port, config)
+def serve(host, port, config, sock=None) -> FrontServer:
+    """A FrontServer bound (port 0: any free port), or on `sock` (adopt()), not yet serving: call serve_forever()."""
+    return FrontServer(host, port, config, sock)
 
 
 def main(argv=None) -> int:
@@ -731,18 +770,22 @@ def main(argv=None) -> int:
     ap.add_argument("--upstream", required=True, help="unix:/path (preferred) or http://127.0.0.1:PORT")
     ap.add_argument("--loaded-sha256", help="the digest the launcher computed of the files it passed (X5)")
     ap.add_argument("--slots", type=int, default=1, help="requests the runtime works on at once (its --parallel)")
+    ap.add_argument("--listen-fd", type=int, help="the listening socket of --port, handed over as this descriptor "
+                                                  "(a Mac's launcher: nothing is bound then)")
     a = ap.parse_args(argv)
     if not 0 < a.port < 65536:
         raise Refused("--port is from 1 to 65535")
+    sock = None if a.listen_fd is None else adopt(a.listen_fd, a.port)
     config = Config(kind=a.kind, served_name=a.served_name, key=read_key(os.path.expanduser(a.key_file)),
                     upstream=parse_upstream(a.upstream), loaded_sha256=a.loaded_sha256, slots=a.slots)
-    server = serve(a.host, a.port, config)
+    server = serve(a.host, a.port, config, sock)
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
     thread = threading.Thread(target=server.serve_forever, name="nsf-front", daemon=True)
     thread.start()
-    log(f"front for {config.kind} ({config.served_name}) on {a.host}:{server.server_port}")
+    log(f"front for {config.kind} ({config.served_name}) on {server.server_name}:{server.server_port}"
+        + (" (a socket handed over)" if sock is not None else ""))
     stop.wait()
     server.shutdown()
     server.server_close()

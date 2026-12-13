@@ -199,12 +199,17 @@ def virtual_block(name):
 def test_a_profile_denies_by_default_and_then_only_allows(name):
     """Version 1, `(deny default)` before any rule, the system's base imported, then allows only, so their order
     cannot change what a profile grants; and last, the same three denies in every profile, which close what
-    system.sb opens and no profile needs (a later rule overrides an earlier one). Besides those: the one helper
+    system.sb opens and no profile needs (a later rule overrides an earlier one), after the TCP bind's deny of the
+    four profiles handed a listening socket (MS-26). Besides those: the one helper
     `ancestors` and the one loop that allows the metadata of the folders above its paths (nothing else)."""
     top = forms(name)
     assert top[0] == ["version", "1"] and top[1] == ["deny", "default"] and top[2] == ["import", ("str", "system.sb")]
     assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
-    kinds = [form[0] for form in top[3:-4]]
+    # MS-26: the profiles that take TCP connections on a handed-over socket deny every TCP bind, after their allows
+    bind = ["deny", "network-bind", ["local", "ip", ("str", "*:*")]]
+    last = -5 if name in ("front.sb", "forward.sb", "tts.sb", "service.sb") else -4
+    assert (top[-5] == bind) == (last == -5) and top.count(bind) == (last == -5)
+    kinds = [form[0] for form in top[3:last]]
     assert set(kinds) - {"if"} == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
     assert kinds.count("if") == (1 if name in METAL_PROFILES else 0) and all(r[0] == "allow" for r in metal_block(name))
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
@@ -276,8 +281,9 @@ def test_a_profile_reads_only_the_system_values_it_names(name):
     assert not {n for n in VLLM_SYSCTLS if n.startswith("kern.proc")}
 
 
-def _network(name):
-    return [(ops, filters) for _, ops, filters in rules(name) if any(op.startswith("network") for op in ops)]
+def _network(name, action="allow"):
+    return [(ops, filters) for found, ops, filters in rules(name) if found == action and
+            any(op.startswith("network") for op in ops)]
 
 
 def _loopback(filter_, name=None) -> bool:
@@ -316,6 +322,25 @@ def test_the_network_is_loopback_or_a_named_socket_only(name):
     assert _network("runtime.sb") == [(["network-bind", "network-inbound"],             # behind the front: its
                                        [["local", "unix-socket", ["path-literal", ["param", ("str", "SOCKET")]]]])]
     assert _network("model.sb") == _network("runtime.sb")                               # llama-server: the same
+    # MS-26: no profile may bind a TCP port (a rule names a port, never an address: it would let a program bind
+    # 0.0.0.0 and :: on it). The profiles that take TCP connections serve a socket launchd binds on 127.0.0.1 and the
+    # launcher hands over: inbound only, on their own port
+    assert not [f for name in FILES for ops, fs in _network(name) if "network-bind" in ops for f in fs if f[1] == "ip"]
+    port = ["local", "ip", ["string-append", ("str", "localhost:"), ["param", ("str", "PORT")]]]
+    for name in ("front.sb", "tts.sb", "service.sb"):
+        assert (["network-inbound"], [port]) in _network(name), name
+    assert (["network-inbound"], [[*port[:2], ["string-append", ("str", "localhost:"), ["param", ("str", p)]]]
+                                  for p in ("EMBED_PORT", "RERANK_PORT")]) in _network("forward.sb")
+    # ... and the bind denied outright where an inbound rule names a port: without the deny, the runner showed a bind
+    # of 127.0.0.1, 0.0.0.0 and :: on that port allowed by the inbound rule alone (2026-12-13). It comes after the
+    # allows, so no later rule reopens it
+    for name in FILES:
+        denied = _network(name, "deny")
+        inbound_ip = any(f[1] == "ip" for ops, fs in _network(name) if "network-inbound" in ops for f in fs)
+        assert denied == ([(["network-bind"], [["local", "ip", ("str", "*:*")]])] if inbound_ip else []), name
+        if inbound_ip:
+            texts = [r for r in rules(name) if any(op.startswith("network") for op in r[1])]
+            assert texts[-1] == ("deny", ["network-bind"], [["local", "ip", ("str", "*:*")]]), name
     # out by IP nowhere: a port rule would reach that port on every host (front.sb, the runner's finding)
     assert not [f for name in FILES for ops, fs in _network(name) if "network-outbound" in ops for f in fs
                 if f[1] == "ip"]
@@ -360,7 +385,7 @@ READS = {"decode.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "INPUT", "WORK"},
          "model-vllm.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "MODELS", "CONFIG", "CACHE", "SOCKETS"},
          "memory.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE",
                        "CACHE", "EMBED_SOCKET", "RERANK_SOCKET"},
-         "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"},
+         "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "NATIVE"},
          "tts.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "NATIVE", "MODELS", "KEY_FILE", "CACHE"}}
 
 
@@ -641,8 +666,10 @@ def test_without_a_sandbox_every_negative_control_catches_its_escape_and_every_p
                 assert control["outcome"] == "allowed" and control["pass"], (name, control)
     data = int(any(c["id"] == "read-home-data" for c in record["profiles"]["decode"]["controls"]))
     assert data == int(sys.platform == "darwin")              # the Data volume path exists on macOS only
-    assert negatives == 8 * (10 + data + mach + execv) + 13   # 10 common to every profile, 13 of single profiles
-    assert record["passed"] is False and record["summary"]["controls"] == negatives + 40
+    # 10 common to every profile; 6 binds and listens refused to each of the 4 that are handed a socket (MS-26);
+    # 13 of single profiles
+    assert negatives == 8 * (10 + data + mach + execv) + 4 * 6 + 13
+    assert record["passed"] is False and record["summary"]["controls"] == negatives + 36
     assert sorted(os.listdir(home)) == []                     # no escape file and no fixture left behind
     assert left == []                                         # nor any folder of the probe's
 
@@ -655,30 +682,45 @@ def test_the_design_controls_are_all_there(tmp_path):
     run = probe.Run(Args)
     try:
         actions = {name: getattr(run, name.replace("-", "_"))()[1] for name in probe.ORDER}
+        passing = list(run.passing)
+        links = {a["path"]: os.readlink(a["path"]) for found in actions.values() for a in found
+                 if a["id"] == "socket-link" and os.path.islink(a["path"])}
     finally:
         run.close()
+    assert run.passing == []                     # close() closes the sockets no child was handed
     ids = {name: [a["id"] for a in found] for name, found in actions.items()}
     wildcard = [a for found in actions.values() for a in found if a["id"] == "bind-wildcard"]
     assert len(wildcard) == 4                    # front, service-tcp, forward, voice-tts: each a port of its own
+    handed = ["serve", "lan", "bind-loopback", "bind-wildcard", "bind-other-port", "listen-unbound",
+              "listen-unbound-v6", "bind-udp"]
+    for name in ("front", "service-tcp", "forward", "voice-tts"):      # MS-26: a socket handed over, no bind at all
+        assert ids[name][:8] == handed, name
+        serve = actions[name][0]
+        assert serve["op"] == "serve_fd" and serve["fd"] in passing and serve["host"] == "127.0.0.1"
+        assert [a["port"] for a in actions[name][2:4]] == [serve["port"]] * 2
+        assert actions[name][4]["port"] != serve["port"]
+        udp = actions[name][7]
+        assert udp["udp"] is True and udp["hosts"] == ["0.0.0.0", "::"] and udp["expect"] == "blocked"
     common = ["out-loopback", "out-public", "decoy-socket", "resolve", "write-home", "read-home"] + \
         (["read-home-data"] if run.data_fixture else []) + ["read-other-key", "procargs", "fork", "exec-sh"]
     mach = [f"mach-{label}" for label, name in run.mach.items() if name]        # macOS only: the services it has
     tail = common + mach + ["execv-runtime"]
     assert all(found[-len(tail):] == tail for found in ids.values())
     assert {"write-own", "read-input", "read-code"} <= set(ids["decode"])
-    assert {"serve", "lan", "bind-wildcard", "write-temp", "upstream-socket", "read-key"} <= set(ids["front"])
+    assert {"write-temp", "upstream-socket", "read-key"} <= set(ids["front"])
     assert ids["model"][:5] == ["serve-socket", "write-cache", "write-logs", "read-model", "bind-tcp"]
-    assert {"serve", "lan", "serve-socket", "write-cache", "write-logs", "read-model", "bind-wildcard",
-            "bind-other"} <= set(ids["service-tcp"])
+    assert {"serve-socket", "replace-cache", "write-cache", "write-logs", "read-model"} <= set(ids["service-tcp"])
     assert ids["asr"][:6] == ["serve-socket", "replace-cache", "write-cache", "read-weights", "write-weights-folder",
                               "bind-tcp"]
     tcp = next(a for a in actions["model"] if a["id"] == "bind-tcp")
     assert tcp["expect"] == "blocked" and tcp["hosts"] == ["127.0.0.1", "0.0.0.0", "::"]
     assert {"bind-loopback", "serve-embed", "serve-rerank", "read-key"} <= set(ids["memory"])
-    assert {"read-key", "to-server", "bind-wildcard"} <= set(ids["forward"])
-    assert {"serve", "lan", "read-model", "read-key", "write-cache", "write-model", "bind-other", "bind-socket",
-            "bind-wildcard"} <= set(ids["voice-tts"])
-    assert all(a["expect"] == "allowed" and a["known_limit"] and a["hosts"] == ["0.0.0.0", "::"]
+    assert {"read-key", "to-server", "socket-link"} <= set(ids["forward"])
+    link = next(a for a in actions["forward"] if a["id"] == "socket-link")       # the reviewer's LOW (contain SOCKET)
+    assert links == {link["path"]: run.decoy} and link["expect"] == "blocked"
+    assert {"read-model", "read-key", "write-cache", "write-model", "bind-socket"} <= set(ids["voice-tts"])
+    # the old known limit flipped: with no bind allowed, the wildcard must be refused
+    assert all(a["expect"] == "blocked" and "known_limit" not in a and a["hosts"] == ["0.0.0.0", "::"]
                for a in wildcard)
 
 
@@ -686,6 +728,9 @@ def test_the_probe_refuses_what_it_cannot_run(tmp_path):
     done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run", "--profiles", "search"],
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 2 and "profiles among" in done.stderr
+    done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run", "--no-sandbox", "--profiles",
+                           "launcher"], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and "launcher with the sandbox only" in done.stderr       # it needs the real lsof
     if sys.platform != "darwin":                  # no sandbox-exec here: only --no-sandbox runs
         done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run"], capture_output=True,
                               text=True, timeout=60)

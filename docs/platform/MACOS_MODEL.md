@@ -63,7 +63,7 @@ one's agents before writing its own. The file is made exactly as above (the same
 | vLLM 0.35.0 and vllm-metal 0.35.0 | Their publishers' wheels from GitHub releases (`vllm-0.35.0+cpu-cp38-abi3-macosx_11_0_arm64.whl`, sha256 `31e7b8ca7809374be4040c48911f433a8e8a1a27909e7f96231585a0388653c7`; `vllm_metal-0.35.0-cp312-cp312-macosx_15_0_arm64.whl`, sha256 `71ae9c25f49e533e223bd4e1a7abababe79c968ec80389b7acd899ea66e352dc`; both checked against GitHub's own digests), in `deploy/macos/model/metal/requirements.lock` with every other wheel by sha256: MLX 0.32.5 (the plugin's exact pin), mlx-vlm 0.8.3, transformers 5.25.1, PyTorch 2.14.0. |
 | mlx-lm | The plugin asks for it from a git commit (`4cfc6478473b0668ede3eb0cc93f2a9181a15052`, newer than any release on PyPI): GitHub's archive of that commit, pinned by sha256 (`d6623b52ddbfbfd6059b0f3a431ad124199f71e376e3e33f1632b0ee0fb989d9`, `deploy/macos/model/metal/source.json`), built on your Mac offline into a wheel with build tools pinned by hash (`build.lock`) and installed without dependencies. It is Python only: no compiler is needed. |
 | The config and tokenizer | A GGUF file carries no Hugging Face config, so vLLM reads the model's config, tokenizer, chat template and generation settings from Qwen's own small files of the same pinned revision (catalog entry `qwen3-30b-a3b-instruct-2507-config`, 16 MB, each by sha256). |
-| `deploy/macos/model/vllm_metal_launch.py` | The launcher. It checks the file and the config files against their lines, empties the cache folder, then starts `vllm serve` under `deploy/macos/sandbox/model-vllm.sb` with its HTTP API on a Unix socket (`--uds`; the engine's gloo still opens a TCP port, below) and the same front under `front.sb`. vLLM runs as two processes (its API server and its engine), so the memory watchdog reads the footprint of the whole process group and of any process that left it (cap 60 GiB, an estimate), and a socket guard watches their internet sockets (below). |
+| `deploy/macos/model/vllm_metal_launch.py` | The launcher. It checks the file and the config files against their lines, empties the cache folder, then starts `vllm serve` under `deploy/macos/sandbox/model-vllm.sb` with its HTTP API on a Unix socket (`--uds`; the engine's gloo still opens a TCP port, below) and the same front under `front.sb`, handed the socket launchd binds on 127.0.0.1:8811 (MS-26: `front.sb` allows no TCP bind; the agent's `Sockets` entry). vLLM runs as two processes (its API server and its engine), so the memory watchdog reads the footprint of the whole process group and of any process that left it (cap 60 GiB, an estimate), and a socket guard watches their internet sockets (below). |
 | `src/neuroscifi/machine/darwin/model_metal.py` | Installs the environment, writes the launcher's settings (`~/.config/neuroscifi/inference/model-metal.json`) and the two agents. |
 
 **What vLLM is asked.** The Spark's `deploy/vllm/vllm.env` flags that vllm-metal accepts: the served name, the KV cache
@@ -96,8 +96,12 @@ environment, and four more, each one seen needed on GitHub's runner:
   could listen on `0.0.0.0` or `::` too. The launcher points gloo at the loopback interface (`GLOO_SOCKET_IFNAME=lo0`,
   `VLLM_HOST_IP=127.0.0.1`), and its socket guard lists the internet sockets (TCP and UDP, lsof) of the server's
   processes every second and kills them all on one not on `127.0.0.1` or `::1` (or when they cannot be read 5 times in
-  a row); launchd starts it again. Between two readings, up to about a second, such a listener can be reached from your
-  network: a named limitation, which the owner decides on.
+  a row); launchd starts it again. The listeners' backstop every launcher has since MS-26 runs beside it (the TCP
+  listeners of the server's process group, every five seconds: `docs/platform/MACOS_FRONT_AND_SANDBOXES.md`); the
+  guard is the stricter of the two (every second, UDP and connected sockets too, and the processes that left the
+  group). Between two readings, up to about a second, such a listener can be reached from your network: a named
+  limitation, which the owner decides on. `model-vllm.sb` is the only profile that may bind TCP; every other one is
+  handed its socket by launchd and denied every bind.
 
 It connects to nothing by TCP or UDP; its other sockets are Unix sockets in its own folder
 (`~/Library/Caches/neuroscifi/v`). Its cache folder is emptied whole before each start, so nothing one run writes is

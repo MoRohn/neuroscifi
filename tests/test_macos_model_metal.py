@@ -196,12 +196,40 @@ def test_the_front_reaches_vllm_by_its_socket_with_the_checked_digest_and_its_sl
     (tmp_path / "venv").mkdir()
     (tmp_path / "venv" / "pyvenv.cfg").write_text(f"home = {Path(sys.base_prefix) / 'bin'}\n")
     config = settings(tmp_path, sockets=str(sockets))
-    argv = launch.front_argv(config, "d" * 64)
+    argv = launch.front_argv(config, "d" * 64, 5)
     assert argv[2].endswith("deploy/macos/sandbox/front.sb")
     rest = argv[argv.index(str(ROOT / "deploy" / "macos" / "front.py")) + 1:]
-    value = {k: rest[rest.index(k) + 1] for k in ("--kind", "--port", "--upstream", "--loaded-sha256", "--slots")}
+    value = {k: rest[rest.index(k) + 1]
+             for k in ("--kind", "--port", "--upstream", "--loaded-sha256", "--slots", "--listen-fd")}
     assert value == {"--kind": "model", "--port": "8811", "--upstream": f"unix:{sockets / 'model.sock'}",
-                     "--loaded-sha256": "d" * 64, "--slots": "8"}
+                     "--loaded-sha256": "d" * 64, "--slots": "8", "--listen-fd": "5"}   # MS-26: launchd's socket
+
+
+def test_the_front_takes_launchds_socket_and_hands_it_over_and_a_refusal_holds_it_closed(tmp_path, sockets,
+                                                                                      monkeypatch):
+    import socket
+    (tmp_path / "venv").mkdir()
+    (tmp_path / "venv" / "pyvenv.cfg").write_text(f"home = {Path(sys.base_prefix) / 'bin'}\n")
+    config = settings(tmp_path, sockets=str(sockets))
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    monkeypatch.setitem(config, "port", listener.getsockname()[1])
+    seen = {}
+
+    def supervise(argv, env, cap, pid_file, what, *, watch=None, pass_fds=()):
+        seen.update(argv=argv, pass_fds=pass_fds)
+        return 0
+    monkeypatch.setattr(launch.base, "supervise", supervise)
+    assert launch.front(config, take=lambda name: [listener.detach()]) == 0
+    (fd,) = seen["pass_fds"]
+    assert seen["argv"][seen["argv"].index("--listen-fd") + 1] == str(fd)
+    os.close(fd)
+    seen.clear()
+    holding = []
+    monkeypatch.setattr(launch.base, "holding", lambda names, what, start, **kw: holding.append((names, what, kw)) or 0)
+    assert launch.main(["front", "--config", str(tmp_path / "missing.json")]) == 0
+    assert holding == [(("listen",), "front", {"watch_paths": (str(tmp_path / "missing.json"),)})] and not seen
 
 
 def test_the_settings_file_is_refused_when_it_is_not_this_launchers_or_does_not_add_up(tmp_path):
@@ -443,9 +471,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None, exit_timeout=None):
-        self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment, exit_timeout=exit_timeout)
+    def install(self, part, argv, environment=None, sockets=None, exit_timeout=None):
+        self.calls.append(("install", part, list(argv), sockets))
+        return self.real.install(part, argv, environment=environment, sockets=sockets, exit_timeout=exit_timeout)
 
     def stop(self, name, run):
         self.calls.append(("stop", name))
@@ -565,8 +593,10 @@ def test_switching_providers_stops_the_other_ones_agents_first_and_each_knows_it
     srv.configure(home, _where(tmp_path), run=lambda argv, timeout: pytest.fail("its own agents are not stopped"))
     assert not [c for c in srv.supervision.calls if c[0] == "stop"]
     plist = plistlib.loads(srv.supervision.plist_path("neuroscifi.model").read_bytes())
-    assert plist["ExitTimeOut"] == 30 and "ExitTimeOut" not in plistlib.loads(
-        srv.supervision.plist_path("neuroscifi.model-front").read_bytes())
+    front = plistlib.loads(srv.supervision.plist_path("neuroscifi.model-front").read_bytes())
+    assert plist["ExitTimeOut"] == 30 and "ExitTimeOut" not in front and "Sockets" not in plist
+    assert front["Sockets"]["listen"]["SockNodeName"] == "127.0.0.1"          # MS-26: launchd binds the front's port
+    assert front["Sockets"]["listen"]["SockServiceName"] == str(_where(tmp_path)["port"])
     # back to llama.cpp: vLLM's agents stopped, then whatever still runs vLLM's interpreter killed by its launcher
     (home / ".local" / "share" / "neuroscifi" / "venvs" / "model-metal" / "bin").mkdir(parents=True, exist_ok=True)
     srv.python(home).write_text("")

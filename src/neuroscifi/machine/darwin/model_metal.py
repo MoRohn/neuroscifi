@@ -211,7 +211,8 @@ class VllmMetal(_model.LlamaServer):
         # own, lived on (run 49113087230)
         self.supervision.install(_model.SERVER, [*launcher, "server", "--config", str(config_path)],
                                  exit_timeout=EXIT_TIMEOUT)
-        self.supervision.install(_model.FRONT, [*launcher, "front", "--config", str(config_path)])
+        self.supervision.install(_model.FRONT, [*launcher, "front", "--config", str(config_path)],
+                                 sockets={"listen": config["port"]})
         return {"metal": True}
 
 
