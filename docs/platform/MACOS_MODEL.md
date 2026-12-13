@@ -90,11 +90,16 @@ environment, and four more, each one seen needed on GitHub's runner:
   is left is a sandboxed program that is granted each of those folders but refused that one file, which none is. At
   every reading, the guard also asks that the server's first process is still recognised and the launcher is not;
   if a macOS update changed these answers, the readings count as failed and the server is stopped. On GitHub's
-  runner (run 49134597007) a process under `model-vllm.sb` that forked, left its session, renamed itself, ran uv's
-  CPython directly and listened on `0.0.0.0` was found, and the socket guard killed it 1.2 s after it started
-  watching; its attempt to put itself under a second sandbox (to change the answer) was refused. The launcher, a
-  process of the environment's interpreter outside any sandbox, one under `front.sb` and one under a sandbox that
-  reads everything were not found. They count in the memory cap, the socket guard watches
+  runner (runs 49167335403, 49168281560 and 49170356796) a process under `model-vllm.sb` that forked, left its
+  session, renamed itself, ran uv's CPython directly and listened on `0.0.0.0` was found, and the socket guard killed
+  it 1.2 s after it started watching; its attempt to put itself under a second sandbox (to change the answer) was
+  refused, and so were its attempts to read, remove or rename `.nsf-not-the-server`. The launcher, a process of the
+  environment's interpreter outside any sandbox, one under `front.sb`, one under a sandbox that reads everything and
+  one under a sandbox that reads everything but the home folder (as an application given these folders) were not
+  found, and after the escapee was killed nothing was. An earlier identity (the cache folder read, the home folder
+  refused) also took six of Apple's own sandboxed programs of the runner's account for the server (CommCenter,
+  geod, parsecd, siriknowledged and two widget extensions), and once one started late (run 49137565084, process
+  3099, found after the escapee was killed); none of them may read the other folders. They count in the memory cap, the socket guard watches
   them, and they are killed before each start, after each stop, by `nsf services stop model`, by a switch of provider
   and by `nsf uninstall` once launchd has stopped the agents, each checked again just before it is killed (a process
   number may have been used again). On GitHub's runner a vLLM outlived its launcher when launchd killed the launcher
