@@ -121,7 +121,7 @@ def test_28_migrates_and_keeps_every_row(tmp_path, monkeypatch):
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.NERVOUS_TABLES + schema.WEB_TASK_PREMISES_TABLES)   # (30's too:
+    assert set(after) - set(before) == set(schema.NERVOUS_TABLES + (schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES))   # (30's too:
     #                                                         test_nervous_schema_30; 34's: V1 K1)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["pending"]

@@ -147,7 +147,7 @@ def test_a_populated_31_file_migrates_with_one_safety_copy_and_keeps_every_row(t
         db.close()
     after = _rows(path)
     assert set(after) - set(before) == set(schema.NERVOUS_W5_TABLES + schema.NERVOUS_S2B_TABLES
-                                           + schema.WEB_TASK_PREMISES_TABLES)                   # 32, 33, 34
+                                           + (schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES))                   # 32, 33, 34
     assert all(after[t] == [] for t in schema.NERVOUS_W5_TABLES + schema.NERVOUS_S2B_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["nervous_grants"]

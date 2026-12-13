@@ -1388,8 +1388,14 @@ def _cli_learning(db, a, now):
 
 
 def _cli_assert(db, a, now):
-    from . import knowledge
-    return knowledge.assert_fact(db, a.statement, now, note=a.note or "")
+    from . import knowledge, projects
+    if a.standing:                  # V1 K3: an instruction for every project
+        project = None
+    elif a.project is not None:
+        project = projects.name(a.project)
+    else:                           # the project active on the command line, else standing
+        project = projects.surface(db, "cli")["project"]
+    return knowledge.assert_fact(db, a.statement, now, note=a.note or "", project=project)
 
 
 def _cli_adapt(db, a, now):
@@ -1447,6 +1453,8 @@ def register(sub):
     p = cmd("assert", _cli_assert, "record a fact as the owner's assertion (provenance user_asserted)")
     p.add_argument("statement")
     p.add_argument("--note")
+    p.add_argument("--project", help="the project it holds for (default: the project active on the command line)")
+    p.add_argument("--standing", action="store_true", help="it holds for every project")
     p = cmd("adapt", _cli_adapt, "model adaptation guard: refuses weight changes without authorisation, isolated "
                                  "evaluation and a rollback plan (nothing is executed)")
     p.add_argument("action")

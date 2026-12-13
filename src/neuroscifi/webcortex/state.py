@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 import json
+import sqlite3
 from urllib.parse import urlsplit
 
 from ..instance import store
@@ -506,6 +507,11 @@ def task(db, task_id, *, family=None) -> dict:
     if row is None or (family is not None and row[TASK_COLUMNS.index("family")] != family):
         raise NotFound(f"No research task {task_id}")
     out = dict(zip(TASK_COLUMNS, row))
+    try:                    # V1 K3 (migration 36): None is no project (and a file from before 36, read by a test)
+        found = db.execute("SELECT project FROM web_projects WHERE kind='task' AND ref=?", (out["id"],)).fetchone()
+    except sqlite3.OperationalError:
+        found = None
+    out["project"] = found[0] if found else None
     for key in _TASK_JSON:
         out[key] = loads(out[key], {} if key in ("budget", "usage") else None)
     out["cancel_requested"] = bool(out["cancel_requested"])

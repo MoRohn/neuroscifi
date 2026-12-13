@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (36 with projects and resume, 29 to 35 described below; 28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -259,6 +259,44 @@ what that copy writes; nothing else of the file changes, also when learning is n
 27 or earlier refuses a version-28 file ("Instance schema 28 is newer than this software (27)"); going back means
 installing the earlier software and putting back your own copy of the file from before the upgrade (section 2,
 Rollback). The statements can run a second time on a file that has them and change nothing.
+
+**Version 29 (the nervous system's grants).** Three empty tables, IF NOT EXISTS throughout: `nervous_grants` (what
+the agent may do, where, up to which risk, from which origins, within which daily budgets and until when; written
+only by `nervous/grants.py`, a revocation written once), `nervous_usage` and `nervous_refs`. Before it the software
+takes the same single safety copy as before 22 to 28 (`store.SAFETY_COPY_LAST`, raised by every later migration).
+
+**Version 30 (the action task and its episodes).** `web_tasks` is built again with the same rows, ids, indexes and
+triggers so that a task may be of mode `act` and status `acting` (two CHECKs added, nothing else differs); four empty
+tables come with it: `nervous_episodes` (one per action task, going with its task), `nervous_steps`,
+`nervous_percepts` and `nervous_routes`.
+
+**Version 31 (skills, trials, policies).** Three empty tables: `nervous_skills` (a procedure induced by code from
+verified episodes, one row per version; a forget of a source episode clears it), `nervous_trials` and
+`nervous_policies`.
+
+**Version 32 (devices).** Three empty tables: `nervous_devices` (a device key that asked to embody the agent: pending,
+enrolled by the owner at home, or revoked for good), `nervous_requests` and `nervous_nonces`.
+
+**Version 33 (a device's name).** One table, `nervous_device_names`: the name the owner gives a device at approval,
+filled at once from the labels the enrolled devices already had.
+
+**Version 34 (what a finished task used and produced, V1 K1).** One empty table, `web_task_premises(task_id,
+knowledge_id, relation 'used'|'produced')`; the tasks a changed item affects are a join computed when asked, never a
+stored mark.
+
+**Version 35 (knowledge ids are never given again, V1 K6).** `web_knowledge` and `web_hypotheses` are built again with
+the same rows as AUTOINCREMENT tables, and their id counters start above the largest id any record still names (a
+question's scope, a link, a mark, a premise, a prediction, feedback, a report's `memory.knowledge_ids`), so an id
+freed by a forget is never handed out again.
+
+**Version 36 (projects and resume, V1 K3, K4, K7).** Three empty tables, IF NOT EXISTS throughout: `web_projects`
+(the owner's project tag of a task, knowledge item or question: kind, the row's id, the project; a row without a tag is
+standing, as everything made before v1 is), `web_surfaces` (per surface, the project the owner named last and the
+task last talked about, owner decision D-V1) and `web_update_classes` (each new source's class judged for a task, with
+the knowledge version it was judged against). Triggers on `web_tasks`, `web_knowledge`, `pending` and `web_sources`
+remove what names a deleted row, live and in a restore's replay. The tag is a table of its own, not a column of the
+three tables, because SQLite has no ADD COLUMN IF NOT EXISTS and these statements, like every migration's since 14,
+can run a second time on a file that has them and change nothing. No existing row changes.
 
 ## 2. Upgrade procedure
 

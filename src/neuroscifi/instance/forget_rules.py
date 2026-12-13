@@ -714,6 +714,25 @@ INDIVIDUAL = {
               "still_hold_its_text",
               "tests/webcortex/test_knowledge_ids.py::test_the_newest_forgotten_item_s_id_is_never_given_again_and_a_"
               "restore_does_not_bring_it_back")),
+    "web_projects": Rule(
+        "cascade", "The owner's project tag of a task, knowledge item or question (V1 K3): deleted with its row by "
+        "the triggers on web_tasks, web_knowledge and pending, live and when a restore's replay deletes the row.",
+        by=(*_WEB_CORE,), replay=_WEB_REPLAY,
+        test=("tests/webcortex/test_projects_resume.py::test_a_forgotten_task_leaves_the_surface_and_is_never_a_"
+              "candidate",)),
+    "web_surfaces": Rule(
+        "scrub", "Per surface, the project the owner named last and the task last talked about (V1 K3, K4; owner "
+        "decision D-V1). A forgotten task is cleared from it by the table's trigger on web_tasks, live and when a "
+        "restore's replay deletes the task. The project name is the owner's own tag, kept until another is named.",
+        by=(*_WEB_CORE,), replay=_WEB_REPLAY, columns=("task_id",),
+        test=("tests/webcortex/test_projects_resume.py::test_a_forgotten_task_leaves_the_surface_and_is_never_a_"
+              "candidate",)),
+    "web_update_classes": Rule(
+        "cascade", "Each new source's class judged for a task (V1 K7): ids, a fixed word and a project tag. Deleted "
+        "with its task, its source or the knowledge item it was judged against (triggers), live and in a restored "
+        "copy when the replay deletes those rows.",
+        by=(*_WEB_CORE,), replay=_WEB_REPLAY,
+        test=("tests/webcortex/test_update_triage.py::test_a_forgotten_source_or_task_takes_its_classes",)),
     "web_rechecks": Rule(
         "orphan", "Re-check marks: a mark whose subject is gone is deleted, a cause naming a forgotten record loses "
         "it and a forgotten task's id is cleared.",

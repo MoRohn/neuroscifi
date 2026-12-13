@@ -755,7 +755,8 @@ def research(server, token, route, data, raw=b"", headers=None):
                 cfg = state.get_config(db)
                 try:
                     task = server.store.admit(family, lambda: orchestrator.submit(
-                        db, objective, time.time(), mode=mode, origin="pocket", family=digest, request=tag),
+                        db, objective, time.time(), mode=mode, origin="pocket", family=digest, request=tag,
+                        surface=f"pocket:{digest}", resume=mode is None),
                         request=request, replay=replay, lost=lost,
                         refuse=lambda: (400, {"error": "private_data"}) if orchestrator.screen(db, objective, cfg)
                         else None)
@@ -765,6 +766,8 @@ def research(server, token, route, data, raw=b"", headers=None):
                     return task
                 if task is None:
                     return 429, {}
+                if "id" not in task:          # V1 K3, K4: a state card or one question; nothing was queued
+                    return 200, task
                 if task.get("replayed"):      # found inside the individual's transaction (another process queued it)
                     return 200, {"id": task["id"], "replayed": True}
                 return 201, {"id": task["id"]}
