@@ -15,7 +15,9 @@ node_enrol         {action[, ...]}          attested enrolment (ADR-042 draft): 
                                             console; nothing here makes a device a node.
 
 Every route resolves the task within the caller's family (another family's task is 404, as before), bodies stay at
-512 bytes (pocket/server.py), and errors are short codes, never task text.
+512 bytes (pocket/server.py), and errors are short codes, never task text. A device paired as the owner's own
+(`nsf pocket own LABEL`, V1 P-e) follows the owner's other tasks read only: research_evidence of such a task answers,
+every other route here is 403 {"error": "read_only"} for it.
 
 Signatures (ADR-042 draft): a state-changing request (SIGNED_ROUTES; research_session except its status) from a node
 enrolled with a key must carry X-NSF-Timestamp, X-NSF-Nonce and X-NSF-Signature over the canonical request
@@ -102,12 +104,14 @@ def enrol(db, family, device, data, pocket_label, now):
         return 409, {"error": refused.code}
 
 
-def handle(server, db, family, device, route, data, *, token_family, pocket_label=""):
+def handle(server, db, family, device, route, data, *, token_family, pocket_label="", follows=False):
     """(status, payload) for the routes above and research_cancel. `family` is the instance-salted family digest,
-    `device` the salted device digest, `token_family` the Pocket family fingerprint (for the rate limit)."""
+    `device` the salted device digest, `token_family` the Pocket family fingerprint (for the rate limit). `follows`
+    (V1 P-e): a device the owner marked as their own reads the evidence of a task it follows (server.followed); any
+    other route on such a task (cancel, continue, a session) is 403 "read_only": following never acts."""
     from ..instance.errors import Conflict, NotFound
     from ..webcortex import autonomy, nodes, orchestrator
-    from .server import event_id, task_detail
+    from .server import event_id, followable, task_detail
     now = time.time()
     if route == "node_enrol":
         return enrol(db, family, device, data, pocket_label, now)
@@ -115,7 +119,15 @@ def handle(server, db, family, device, route, data, *, token_family, pocket_labe
     if not {"id"} <= set(data) <= allowed:
         raise ValueError()
     ident = event_id(data["id"])
-    task = orchestrator.get(db, ident, family=family)     # NotFound for another family's task
+    try:
+        task = orchestrator.get(db, ident, family=family)     # NotFound for another family's task
+    except NotFound:
+        if not (follows and followable(db, ident)):
+            raise
+        if route != "research_evidence":
+            return 403, {"error": "read_only"}
+        from ..webcortex import state
+        return 200, evidence(db, state.task(db, ident), family)
     if route == "research_evidence":
         from ..webcortex import state
         return 200, evidence(db, state.task(db, ident, family=family), family)

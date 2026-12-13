@@ -13,7 +13,8 @@
 // mountPocketAsk wires them, given research-ui.mjs's own calls (ctx); it also places the dock on a Workspace page and
 // says where the box may rise to (ask.mjs top()), from Pocket's own layout.
 import { mountAsk } from './presence/ask.mjs';
-import { fromOutbox, fromSubmit, fromTask } from './presence/ask-state.mjs';
+import { fromContinuity, fromOutbox, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
+import { drawWhatChanged } from './presence/answer-frame.mjs';
 import { mountTalk } from './voice/voice-talk.mjs';
 
 export const TERMINAL = Object.freeze(['completed', 'partial', 'failed', 'cancelled']);
@@ -158,7 +159,9 @@ export function mountPocketAsk(root, ctx) {
     onSubmit: send,
     // Pocket's own checks (too long, private details): said without "Sending…", nothing sent
     check: typeof ctx.check === 'function' ? (text) => ctx.check(requestBody(text)) : undefined,
-    onAction: (action, vm) => {
+    onAction: (action, vm, on) => {
+      // a continuation, a candidate, a stopped task's Continue: about the task the action names (V1 P-b, P-d)
+      if (on && on.task && vm && vm.from === 'continuity') { ctx.act?.(action, on.task); return; }
       ctx.act?.(action, vm && vm.from === 'outbox' && action !== 'cancel' ? null : about ?? (action === 'cancel' ? held?.about ?? null : null));
     },
     keep,
@@ -264,9 +267,31 @@ export function mountPocketAsk(root, ctx) {
     if (TERMINAL.includes(task.status) && following === task.id) following = null;
   }
 
+  // ---- continuity (V1 P-b, P-d) -----------------------------------------------------------------------------------
+  // the active project beside the line (plain text: spec 5.3)
+  function context(project) { ask.setContext(projectLine(project), typeof project === 'string' && project !== ''); }
+  // an answer of the resolver (research_resume, or research_submit's for a typed "pick up"): its card, or with
+  // `offer` the one continuation on load, drawn only over an empty line
+  function continuity(answer, offerOnly = false) {
+    if (!answer || typeof answer !== 'object') return;
+    if (Object.hasOwn(answer, 'active_project')) context(answer.active_project);
+    if (offerOnly) {
+      const now = ask.shown();
+      if (about || now.thread || now.line || resting) return;
+      ask.render(fromContinuity(answer, { app: 'pocket', offer: true }));
+      return;
+    }
+    about = following = null;
+    ask.setDetails(answer.kind === 'what_changed' ? drawWhatChanged(answer.what_changed) : null);
+    ask.render(fromContinuity(answer, { app: 'pocket' }));
+    if (answer.card) win.setTimeout(() => ask.openDetails(true));
+  }
+
   return {
     ask,
     talk,
+    context,
+    continuity,
     following: () => following,
     // the page's focus task (LIVING S1): the one this page last sent or opened, or null
     focused: () => about,

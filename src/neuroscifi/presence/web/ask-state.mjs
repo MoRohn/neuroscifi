@@ -22,7 +22,7 @@ export const TONES = Object.freeze(['normal', 'warn', 'danger']);
 // The actions the composer draws under its line (ask.mjs), and nothing else. 'accept' is the thread's own (LIVING S1):
 // an offered hand-off that surfaces by itself (Pocket).
 export const ACTIONS = Object.freeze(['open', 'cancel', 'resume', 'run-again', 'continue', 'web-on', 'edit', 'remove',
-  'send-now', 'accept']);
+  'send-now', 'accept', 'pick-up', 'choose', 'discard']);   // the last three: fromContinuity (V1 P-b, P-d)
 // The thread (LIVING S1, owner decision LIVING-ANSWERS 3 and 4): at most this many page marks, then "+n"
 export const MARKS_MAX = 8;
 // The console's 2000 characters (webcortex MAX_OBJECTIVE) inside its 8192-byte body (console/server.py MAX_TEXT_BODY)
@@ -200,6 +200,27 @@ export const TEXT = Object.freeze({
     spent: '{searches} searches, {pages} pages so far', spentSearches: '{searches} searches so far', spentPages: '{pages} pages so far',
     limit: '{used} of {max} {what}', searches: 'searches', pages: 'pages', seconds: 'seconds',
     offered: '“{owner}” offers this research to this device.', another: 'Another device',
+  }),
+  // continuity (V1 P-b, P-d): fromContinuity and projectLine below
+  continuity: Object.freeze({
+    offer: 'Pick up where you stopped: “{objective}” ({status}).', pickUp: 'Pick up',
+    card: 'Where you stopped: “{objective}” ({status}).', next: 'Next: {detail}.', nextAnswer: 'Next: your answer to “{question}”.',
+    stopped: '“{objective}” stopped before it finished. Kept: {kept}. Nothing restarts by itself.',
+    sources: '{n} sources read', source: '1 source read', steps: '{n} steps recorded', step: '1 step recorded',
+    nothingKept: 'nothing it had found', continue: 'Continue', continueAction: 'Continue: read the place back first',
+    discard: 'Discard', status: Object.freeze({ queued: 'queued', discovering: 'running', reading: 'running', evaluating: 'running',
+      synthesizing: 'running', acting: 'running', completed: 'finished', partial: 'stopped part way', failed: 'stopped',
+      cancelled: 'cancelled' }),
+    project: 'Project: {name}', noProject: 'No project',
+    goal: 'Goal', constraints: 'Accepted constraints', questions: 'Open questions', approvals: 'Waiting for your approval',
+    effects: 'What was done', nextStep: 'Next step', uncertain: 'Not established from the records',
+    none: 'None.', notEstablished: 'Not established from the records.', inProject: 'In project {name}.',
+    effect: '{outcome}; {check}.', outcome: Object.freeze({ verified: 'done and checked', unverified: 'done, not checked',
+      failed: 'failed', refused: 'refused', cancelled: 'cancelled', exhausted: 'stopped at its limit' }),
+    check: Object.freeze({ independent: 'checked another way', same_channel: 'checked only by the same tool', none: 'not checked' }),
+    field: Object.freeze({ goal: 'goal', accepted_constraints: 'accepted constraints', open_questions: 'open questions',
+      evidence_versions: 'sources read', decisions: 'your decisions', pending_approvals: 'pending approvals',
+      completed_effects: 'what was done', next_step: 'next step' }),
   }),
 });
 
@@ -530,6 +551,7 @@ function submitModel(o, app, workerMissing) {
   }
   if (kind === 'refused') return refusal(own(o, 'kinds'), app, own(o, 'question'), own(o, 'edited') === true);
   if (kind === 'web-off') return webOff(app);
+  if (kind === 'continuity') return fromContinuity(own(o, 'answer'), { app });
   if (kind === 'error') {
     return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'), own(o, 'edited') === true)
       : consoleError(own(o, 'status'), own(o, 'message'));
@@ -760,4 +782,122 @@ function draftModel(text, limits, app) {
   const count = { chars: n, bytes: size, over, near, text: counted };
   if (!hasText) return model('empty', { from: 'draft', line, count, text: false });
   return model('drafted', { from: 'draft', line, tone: over ? 'danger' : 'normal', invalid: over, count, text: true });
+}
+
+// ---- continuity (V1 P-b, P-d): the resume resolver's answers ----------------------------------------------------------
+// fromContinuity(answer, {app, offer}): what the line says for an answer of webcortex/resume.py (submit's kinds resume,
+// what_changed, which_task, which_project, project; GET /api/web/resume and Pocket's research_resume):
+//   offer: true    on load or return: ONE continuation from the card, "Pick up" (the card is shown when chosen)
+//   a card         where the work stopped, its next step in the server's own words, and the card in Details: goal,
+//                  accepted constraints, open questions, pending approvals, completed effects, next step; a field the
+//                  records cannot establish (card.uncertain) is said to be not established, never filled. A stopped task
+//                  says what was kept and offers to continue it (`continue`) and, for an action cut off midway, to
+//                  discard it (`discard`): both go through the owner's existing requests; nothing restarts by itself.
+//   which_task     the server's one question, one `choose` per candidate (`task` its id)
+//   which_project, project, a card of nothing   the server's sentence
+// The what-changed fields and the calculation are drawn by answer-frame.mjs into the page's part of the details.
+export const CONTINUITY_TEXT = TEXT.continuity;
+const C = CONTINUITY_TEXT;
+const STOPPED = ['partial', 'failed', 'cancelled'];
+const listOf = (v) => (Array.isArray(v) ? v : []);
+
+// the line's words for the active project (V1 K3: plain text beside the line, never a second field)
+export function projectLine(project) {
+  const name = clean(project);
+  return name ? fill(C.project, { name: short(name, 60) }) : C.noProject;
+}
+
+export function fromContinuity(answer, options = {}) {
+  const app = appOf(options);
+  try {
+    return continuityModel(answer, app, own(options, 'offer') === true, own(answer, 'followed') === true);
+  } catch {
+    return unknown('submit', TEXT.both.unknown);
+  }
+}
+
+// `followed` (Pocket's research_resume, V1 P-e): a task of another of the owner's surfaces, read only: no action on it
+function continuityModel(a, app, offer, followed) {
+  const kind = own(a, 'kind');
+  const say = (state, line, extra = {}) => model(state, { from: 'continuity', line, ...extra });
+  if (kind === 'which_task') {
+    const question = clean(own(a, 'question'));
+    const candidates = listOf(own(a, 'candidates')).filter((t) => typeof own(t, 'id') === 'string' && clean(own(t, 'objective')));
+    if (!question || !candidates.length) return unknown('submit', TEXT.both.unknown);
+    const actions = candidates.slice(0, 5).map((t) => act(app, 'choose', { label: short(clean(own(t, 'objective')), 60), task: own(t, 'id') }));
+    return say('awaiting_approval', question, { tone: 'warn', thread: sentences({ id: null, question: '', word: '', note: question,
+      actions, sections: [], pages: null, marks: 0, more: 0 }) });
+  }
+  if (kind === 'which_project' || kind === 'project') {
+    const line = clean(own(a, kind === 'project' ? 'said' : 'question'));
+    return line ? say(kind === 'project' ? 'completed' : 'awaiting_approval', line, { tone: kind === 'project' ? 'normal' : 'warn' })
+      : unknown('submit', TEXT.both.unknown);
+  }
+  if (kind !== 'resume' && kind !== 'what_changed') return unknown('submit', TEXT.both.unknown);
+  const card = own(a, 'card');
+  if (card === null) {
+    const said = clean(own(a, 'said'));
+    return offer ? model('empty', { from: 'continuity', line: '' }) : said ? say('completed', said) : unknown('submit', TEXT.both.unknown);
+  }
+  const goal = own(card, 'goal');
+  const id = own(goal, 'task_id'), objective = short(clean(own(goal, 'objective')), 90), status = own(goal, 'status');
+  if (typeof id !== 'string' || !id || !objective || !lookup(C.status, status)) return unknown('submit', TEXT.both.unknown);
+  const statusWord = C.status[status];
+  if (offer) {
+    return say(STOPPED.includes(status) ? 'paused' : status === 'completed' ? 'completed' : 'queued',
+      fill(C.offer, { objective, status: statusWord }), { primary: act(app, 'pick-up', { label: C.pickUp, task: id }) });
+  }
+  const uncertain = new Set(listOf(own(card, 'uncertain')).filter((x) => typeof x === 'string'));
+  const nextStep = own(card, 'next_step');
+  const questions = listOf(own(card, 'open_questions'));
+  const approvals = listOf(own(card, 'pending_approvals'));
+  const asked = own(nextStep, 'question_id');
+  const question = questions.find((q) => own(q, 'id') === asked);
+  const next = uncertain.has('next_step') || !nextStep ? ''
+    : question ? fill(C.nextAnswer, { question: short(clean(own(question, 'question')), 90) })
+      : clean(own(nextStep, 'detail')) ? fill(C.next, { detail: clean(own(nextStep, 'detail')) }) : '';
+  const effects = own(card, 'completed_effects');
+  const evidence = listOf(own(card, 'evidence_versions'));
+  // a stopped task: what was kept (its sources read, its recorded steps), and the owner's choice
+  const stopped = STOPPED.includes(status);
+  const actions = [];
+  let line = [fill(C.card, { objective, status: statusWord }), next].filter(Boolean).join(' ');
+  if (stopped) {
+    const parts = [evidence.length ? (evidence.length === 1 ? C.source : fill(C.sources, { n: evidence.length })) : '',
+      Array.isArray(effects) && effects.length ? (effects.length === 1 ? C.step : fill(C.steps, { n: effects.length })) : '']
+      .filter(Boolean);
+    const kept = parts.length ? parts.reduce((x, y) => fill(TEXT.both.listMore, { a: x, b: y })) : C.nothingKept;
+    line = fill(C.stopped, { objective, kept });
+    const step = own(nextStep, 'step');
+    const cutOff = own(goal, 'mode') === 'act' && question && /^web:action:/.test(String(own(question, 'scope'))) && String(own(question, 'scope')).slice(11) === id;
+    // continue: the research from its checkpoint (the existing requeue), or an action cut off midway through its
+    // question (a continuation that reads the place back first); discard: that question answered no (recorded only)
+    // none for a task followed read only, asked on another of the owner's surfaces (V1 P-e)
+    if (!followed && cutOff && app === 'console') {
+      actions.push(act(app, 'continue', { label: C.continueAction, task: id, question: own(question, 'id') }));
+      actions.push(act(app, 'discard', { label: C.discard, task: id, question: own(question, 'id') }));
+    } else if (!followed && step === 'continue' && own(nextStep, 'recoverable') === true) {
+      actions.push(act(app, 'continue', { label: C.continue, task: id }));
+    }
+  }
+  const item = (text, state = 'note') => ({ state, text });
+  const notEstablished = [item(C.notEstablished, 'uncertain')];
+  const field = (name, rows) => (uncertain.has(name) ? notEstablished : rows.length ? rows : [item(C.none)]);
+  const project = clean(own(goal, 'project'));
+  const sections = [
+    { title: C.goal, items: [item(clean(own(goal, 'objective'))), item(statusWord), ...(project ? [item(fill(C.inProject, { name: project }))] : [])] },
+    { title: C.constraints, items: field('accepted_constraints', listOf(own(card, 'accepted_constraints')).map((k) => clean(own(k, 'statement'))).filter(Boolean).map((t) => item(t))) },
+    { title: C.questions, items: field('open_questions', questions.filter((q) => !approvals.includes(q)).map((q) => clean(own(q, 'question'))).filter(Boolean).map((t) => item(t))) },
+    { title: C.approvals, items: field('pending_approvals', approvals.map((q) => clean(own(q, 'question'))).filter(Boolean).map((t) => item(t))) },
+    { title: C.effects, items: effects === null || uncertain.has('completed_effects') ? notEstablished
+      : field('completed_effects', listOf(effects).map((e) => item(fill(C.effect, { outcome: lookup(C.outcome, own(e, 'outcome')) ?? clean(own(e, 'outcome')),
+        check: lookup(C.check, own(e, 'verification')) ?? C.check.none })))) },
+    { title: C.nextStep, items: uncertain.has('next_step') || !nextStep ? notEstablished : [item(next ? next.replace(/^Next: /, '') : clean(own(nextStep, 'detail')) || C.none)] },
+  ];
+  const named = [...uncertain].map((n) => lookup(C.field, n)).filter(Boolean);
+  if (named.length) sections.push({ title: C.uncertain, items: named.map((n) => item(n, 'uncertain')) });
+  const what = kind === 'what_changed' ? clean(own(own(a, 'what_changed'), 'sentence')) : '';
+  const shownLine = what || line;
+  return say(stopped ? 'paused' : status === 'completed' ? 'completed' : 'queued', shownLine, { tone: stopped ? 'warn' : 'normal',
+    thread: sentences({ id, question: '', word: '', note: shownLine, actions, sections, pages: null, marks: 0, more: 0 }) });
 }

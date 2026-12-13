@@ -342,3 +342,15 @@ dialog::backdrop { background: var(--scrim); }
   :focus-visible { outline: 3px solid Highlight; }
   summary::before { border-color: CanvasText; }
 }
+/* V1 P-b, P-d: the forms read from a server's structured answer (answer-frame.mjs drawWhatChanged, drawCalculation,
+   drawPreview): grayscale; a passage quoted beside its link; a field not established in the muted ink */
+.answerdiff .answeruncertain { color: var(--ink-muted); font-style: italic; }
+.answerpassage { display: block; margin: 2px 0 0; color: var(--ink-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.answercalc fieldset { margin: 0; padding: 0; border: 0; }
+.answercalc legend { padding: 0; font-weight: 600; }
+.answerassume { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); margin: 4px 0; }
+.answerinput { inline-size: 12ch; max-inline-size: 100%; }
+.answerresult, .answerthreshold, .answerflips, .answerstale, .answerkept { margin: var(--sp-1) 0; overflow-wrap: anywhere; }
+.answerstale { color: var(--warn); }
+.answerconflict pre, .answerpreviewdiff pre { margin: 2px 0; max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: var(--fs-sm); }

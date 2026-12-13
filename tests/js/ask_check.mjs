@@ -488,9 +488,20 @@ const DRAFTS = [
   T('too many bytes', 'askCount (bytes)', () => A.fromDraft('𝄞'.repeat(1995), A.LIMITS.console), ['drafted', consoleCount('𝄞'.repeat(1995)).text, 'danger', null, null]),
   T('Pocket too many bytes', 'buttons()', () => A.fromDraft('𝄞'.repeat(300), A.LIMITS.pocket, APP_P), ['drafted', nowP(pocketButtons('𝄞'.repeat(300)).hint), 'danger', null, null]),
 ];
+// V1 P-b, P-d (tests/js/continuity_check.mjs holds the words): the resolver's answers offer pick-up, choose and discard
+const CARD_ID = '11111111-2222-4333-8444-555555555555';
+const CUT = { kind: 'resume', task_id: CARD_ID, card: { goal: { task_id: CARD_ID, objective: 'Move the report', mode: 'act', status: 'failed' },
+  open_questions: [{ id: 3, scope: `web:action:${CARD_ID}`, question: 'Continue?' }], pending_approvals: [], completed_effects: [],
+  evidence_versions: [], next_step: { step: 'answer', question_id: 3, recoverable: true }, uncertain: [] } };
+const CONTINUITIES = [
+  T('offer', 'GET /api/web/resume', () => A.fromContinuity(CUT, { offer: true }), ['paused', 'Pick up where you stopped: “Move the report” (stopped).', 'normal', 'pick-up', null]),
+  T('cut off', 'the card of an action cut off midway', () => A.fromContinuity(CUT), ['paused', '“Move the report” stopped before it finished. Kept: nothing it had found. Nothing restarts by itself.', 'warn', null, null]),
+  T('which task', 'which_task', () => A.fromContinuity({ kind: 'which_task', question: 'Which one?', candidates: [{ id: CARD_ID, objective: 'Move the report' }] }),
+    ['awaiting_approval', 'Which one?', 'warn', null, null]),
+];
 const shape = (vm) => [vm.state, vm.line, vm.tone, vm.primary?.action ?? null, vm.secondary?.action ?? null];
 const PRODUCED = new Set();
-for (const [group, list] of [['fromTask', TASKS], ['fromSubmit', SUBMITS], ['fromOutbox', OUTBOXES], ['fromDraft', DRAFTS]]) {
+for (const [group, list] of [['fromTask', TASKS], ['fromSubmit', SUBMITS], ['fromOutbox', OUTBOXES], ['fromDraft', DRAFTS], ['fromContinuity', CONTINUITIES]]) {
   for (const f of list) {
     const vm = f.run();
     eq(group === 'fromSubmit' ? [...shape(vm), vm.accepted] : shape(vm), f.want, `${group} ${f.name} (${f.source})`);
@@ -582,6 +593,9 @@ const COMPOSED = ['console.line.noWorker', 'console.line.workerDown', 'pocket.li
 // (owner decision O4), the honest "cannot tell" for malformed input, and the joins; and, by the lead's decision of fix
 // round 2 (M1), the refusal of a question the person changed while it was in flight, and the refusal and confirmation
 // that name the page's own question
+function LEAF_PATHS(o, path) {
+  return Object.entries(o).flatMap(([k, v]) => (typeof v === 'string' ? [`${path}.${k}`] : LEAF_PATHS(v, `${path}.${k}`)));
+}
 const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.unknown', 'both.unknownSubmit', 'both.join', 'both.cut',
   'both.listMore', 'both.listTwo', 'console.line.refusedEdited', 'console.line.refusedOther', 'console.line.confirmTextOther',
   // fix round 1 of ASK-B, by the lead's decisions: Pocket's refusal of a question changed since (C5, the console's M1),
@@ -592,7 +606,10 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   // LIVING S1, the thread (owner decision LIVING-ANSWERS 3 and 4): its own words, each listed in the package's report
   ...Object.keys(A.TEXT.thread).map((k) => `thread.${k}`),
   // NERVOUS SPEC 10.2: an action task's status and kind, words in the existing label maps (no new element)
-  'console.task.acting', 'pocket.task.acting', 'console.mode.act'];
+  'console.task.acting', 'pocket.task.acting', 'console.mode.act',
+  // V1 P-b, P-d (spec 5.4, 5.5): the continuation, the state card and the interrupt line, words with no counterpart
+  // before (tests/js/continuity_check.mjs pins them against the resolver's JSON)
+  ...LEAF_PATHS(A.TEXT.continuity, 'continuity')];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
@@ -2052,7 +2069,8 @@ function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
   // LIVING S1 (fix round 2, minor 1): the sentence, the step and marks, Details, the details it opens (never between
   // Cancel and the field), the actions (Cancel last, one Shift+Tab from the field), the count
   eq(one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class')),
-    ['ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
+    // V1 K3 (spec 5.3): the active project, plain text beside the line, before the sentence
+    ['ask-context', 'ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
     'W3: the count comes after the sentence and its actions, in reading order too');
 }
 // (e) fix round 2 of ASK-B, M2 and M3: keepFocusClear (WCAG 2.4.11 after a re-layout). One frame after the dock or the

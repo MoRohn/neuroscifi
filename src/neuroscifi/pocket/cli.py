@@ -50,6 +50,12 @@ def register(sub):
                        help="also remove every device in the label's pairing family (linked phones and tablets)")
     erase.add_argument("--db", default="mobile-private.sqlite")
     erase.set_defaults(handler=_erase)
+    own = ops.add_parser("own", help="mark a paired device's family as your own devices: they follow all your tasks "
+                                     "and reports, read-only (V1 P-e)")
+    own.add_argument("label")
+    own.add_argument("--off", action="store_true", help="take the mark away again")
+    own.add_argument("--db", default="mobile-private.sqlite")
+    own.set_defaults(handler=_own)
     tls.register(ops)
 
 
@@ -92,6 +98,10 @@ def _invite(a):
     print(f"One-use pairing code ({minutes} minutes): {reply['code']}")
     print("Enter it on the new device; it replaces any earlier terminal code. Devices already paired are unaffected.")
     return 0
+
+
+def _own(a):
+    server.main(["--db", a.db, "--not-own" if a.off else "--own", a.label])
 
 
 def _erase(a):

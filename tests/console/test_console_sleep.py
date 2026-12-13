@@ -28,7 +28,8 @@ ROUTES = ("now", "wake", "pause", "resume", "cancel", "config")
 # the terminal's further tables the record serves once sleep/cli.py has them: (record key, cli name)
 TERMINAL_TABLES = (("counts", "COUNT_WORDS"), ("values", "VALUE_WORDS"), ("kinds", "KIND_WORDS"),
                    ("verdicts", "VERDICT_WORDS"), ("policies", "POLICY_NAME_WORDS"), ("categories", "CATEGORY_WORDS"),
-                   ("triggers", "TRIGGER_WORDS"), ("no_wake", "NO_WAKE_WORDS"))
+                   ("triggers", "TRIGGER_WORDS"), ("no_wake", "NO_WAKE_WORDS"),
+                   ("groups", "GROUP_WORDS"))   # the wake report's four headings (V1 L4), as nsf sleep report prints
 KEYS = {"enabled", "state", "cycle", "window", "settings", "budget", "budgets", "spent", "scheduler", "refusal",
         "autonomy_on", "history", "report", "agenda", "policies", "words", "offsets"}
 

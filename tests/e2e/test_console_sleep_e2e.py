@@ -488,8 +488,25 @@ def test_the_last_report_opens_with_three_plain_lines_and_holds_the_rest_behind_
     SHOTS.mkdir(exist_ok=True)
     whole.locator("summary").first.click()
     page.locator(".sleepcard").screenshot(path=str(SHOTS / "console-sleep-report-whole-light-1280.png"))
-    # the groups, in the order of the phases, each headed by what the phase does
-    assert place.locator("h4").all_inner_texts() == [
+    # V1 L4: first the four headings `nsf sleep report` prints, those with a line, from the same record (report.groups)
+    # in the terminal's words without their colon, each group's lines in the card's words or the server's sentence
+    groups = r["groups"]
+    assert groups and [g["group"] for g in groups] == [x for x in ("reviewed", "changed", "approval", "uncertain")
+                                                        if x in {g["group"] for g in groups}]
+    heads = ["What was reviewed", "What changed", "What needs your approval", "What is still uncertain"]
+    expected = [heads[("reviewed", "changed", "approval", "uncertain").index(g["group"])] for g in groups]
+    assert place.locator("div.sleepgroup > h4").all_inner_texts() == expected
+    for n, g in enumerate(groups):
+        items = place.locator(f"div.sleepgroup[data-field='report.groups.{n}'] li")
+        expect(items).to_have_count(len(g["lines"]))
+        for i, x in enumerate(g["lines"]):
+            if "said" in x:
+                expect(items.nth(i)).to_have_text(x["said"])
+            else:               # a report line: in the same words as under its phase below
+                n = wake["lines"].index(x)
+                assert items.nth(i).inner_text() == own_text(place.locator(f"li[data-field='report.wake.lines.{n}']"))
+    # then the phases, in their order, each headed by what the phase does
+    assert place.locator("h4").all_inner_texts()[len(expected):] == [
         "Looking back over the records since the last cycle",
         "Tidying the records: what expired, duplicates and contradictions",
         "Researching what the records give a reason to look into",

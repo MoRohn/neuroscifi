@@ -244,3 +244,7 @@
   .ask-composer .ask-mark, .ask-composer .ask-details-item:is([data-mark="done"], [data-mark="current"], [data-mark="finished"])::before {
     background: CanvasText; }
 }
+/* V1 K3: the active project beside the line, plain text (spec 5.3: never a second field) */
+.ask-composer .ask-context { flex: 1 1 100%; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); overflow-wrap: anywhere; }
+/* V1 P-b: a card's field the records cannot establish is said so, in the muted ink */
+.ask-composer .ask-details-item[data-mark="uncertain"] { color: var(--ink-muted); font-style: italic; }

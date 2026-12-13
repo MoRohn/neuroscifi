@@ -30,7 +30,8 @@
 // that exists as the command to type (no page can undo an action: there is no console endpoint for it). A citation
 // links to the source's entry in the page's list: the report keeps a source's address, not the passage's place in it.
 
-import { factsFromConsole, factsFromPocket, compose, validateResponse, FORMS, CAUTIONS } from './answer-model.mjs';
+import { factsFromConsole, factsFromPocket, compose, validateResponse, FORMS, CAUTIONS, STRUCTURED_WORDS, whatChanged,
+  calculation, preview } from './answer-model.mjs';
 
 // Stage "open" (owner question 7.1 not answered): today's sections follow the frame, all visible, in today's order;
 // none is closed by the frame. The stage that closes them is not built.
@@ -315,4 +316,69 @@ function savedWhen(task, source) {
   const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
   const first = day(Math.min(...times)), last = day(Math.max(...times));
   return first === last ? `on ${first}` : `between ${first} and ${last}`;
+}
+
+// ---- forms from a server's structured answer (V1 P-b, P-d) ------------------------------------------------------------
+// Drawn from the answer model's whatChanged / calculation / preview models only (null when the input is not that shape:
+// the page shows the server's sentence alone). Text nodes and the page's builder; links only to a web page at its
+// passage (passageLink).
+export const STRUCTURED_FORM_WORDS = Object.freeze({ calculation: 'What if', preview: 'What writing it would do' });
+
+// what_changed through the revision form: before (struck) and now as the revision draws them, the decisive fact, the
+// source opened at its passage with the passage quoted, what is unsettled
+export function drawWhatChanged(wc, { h = builtIn } = {}) {
+  const m = whatChanged(wc);
+  if (!m) return null;
+  const row = (f) => {
+    const tag = f.state === 'before' ? 'del' : f.state === 'now' ? 'ins' : 'span';
+    const known = f.text !== STRUCTURED_WORDS.notEstablished;
+    const body = f.href ? h('a', { href: f.href, rel: 'noopener noreferrer', target: '_blank', text: f.text }) : h(known ? tag : 'span', { text: f.text });
+    return h('li', { class: `answer${known ? tag : 'uncertain'} answerfield`, 'data-field': f.name, 'data-settled': String(f.settled) },
+      h('span', { class: 'answerword', text: `${f.label}: ` }), body,
+      f.passage ? h('q', { class: 'answerpassage', text: f.passage }) : null);
+  };
+  return h('div', { class: 'answerframe', id: 'continuityFrame', 'data-form': m.form, 'data-rule': m.rule },
+    h('h4', { text: FORM_WORDS.revision }), h('p', { class: 'answerlead', text: m.lead }),
+    h('div', { class: 'answerchange' }, h('ul', { class: 'answerdiff' }, m.fields.map(row))));
+}
+
+// the calculation form: each assumption editable; `recalc(assumptions)` is the page's request to the server (the
+// page never calculates); nothing is drawn as a result until the server answers
+export function drawCalculation(c, { h = builtIn, recalc = null } = {}) {
+  const m = calculation(c);
+  if (!m) return null;
+  const W = STRUCTURED_WORDS;
+  const inputs = m.assumptions.map((a, i) => h('input', { type: 'text', inputmode: 'decimal', class: 'answerinput', id: `calc-${i}`,
+    value: a.value, 'data-name': a.name, 'data-unit': a.unit }));
+  const form = h('form', { class: 'answercalc', novalidate: true, onsubmit: (ev) => {
+    ev.preventDefault();
+    if (typeof recalc === 'function') {
+      recalc(inputs.map((el, i) => ({ name: m.assumptions[i].name, value: String(el.value).trim(), unit: m.assumptions[i].unit })));
+    }
+  } },
+  h('fieldset', {}, h('legend', { text: W.assumptions }), m.assumptions.map((a, i) => h('p', { class: 'answerassume' },
+    h('label', { for: `calc-${i}`, text: a.name }), ' ', inputs[i], a.unit ? h('span', { class: 'answerunit', text: ` ${a.unit}` }) : null))),
+  typeof recalc === 'function' ? h('button', { type: 'submit', class: 'answerrecalc', text: W.recalc }) : null);
+  return h('div', { class: 'answerframe', id: 'calculationFrame', 'data-form': 'calculation' },
+    h('h4', { text: STRUCTURED_FORM_WORDS.calculation }), m.lead ? h('p', { class: 'answerlead', text: m.lead }) : null, form,
+    h('p', { class: 'answerresult' }, h('span', { class: 'answerword', text: `${W.result}: ` }), m.result),
+    m.threshold ? h('p', { class: 'answerthreshold', text: m.threshold }) : null,
+    h('p', { class: 'answerflips', text: m.flips }), m.uncertain ? h('p', { class: 'answeruncertain', text: m.uncertain }) : null);
+}
+
+// the preview form: what writing would do, a stale preview said stale, each overlap with both versions, the diff, and
+// the command that writes it (no page writes into your folder)
+export function drawPreview(p, { h = builtIn } = {}) {
+  const m = preview(p);
+  if (!m) return null;
+  const W = STRUCTURED_WORDS;
+  return h('div', { class: 'answerframe', id: 'previewFrame', 'data-form': 'preview', 'data-stale': String(Boolean(m.stale)) },
+    h('h4', { text: STRUCTURED_FORM_WORDS.preview }), h('p', { class: 'answerlead', text: m.lead }),
+    m.stale ? h('p', { class: 'answerstale', text: m.stale }) : null,
+    m.staleInput ? h('p', { class: 'answerstale', text: m.staleInput }) : null,
+    m.kept ? h('p', { class: 'answerkept', text: m.kept }) : null,
+    m.conflicts.map((x) => h('div', { class: 'answerconflict' }, h('p', { class: 'answerword', text: W.yours }), h('pre', { text: x.owner }),
+      h('p', { class: 'answerword', text: W.generated }), h('pre', { text: x.generated }))),
+    m.diff.length && m.diff.some(Boolean) ? h('details', { class: 'answerpreviewdiff' }, h('summary', { text: W.diff }), h('pre', { text: m.diff.join('\n') })) : null,
+    m.command ? h('p', { class: 'answerundo' }, W.write, h('code', { text: m.command })) : null);
 }

@@ -35,16 +35,17 @@ function time(ts) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-export function mountConsole(root, token) {
-  return mountVoice(root, consoleTransport(token), { owner: true, storage: window.localStorage });
+export function mountConsole(root, token, { openReport } = {}) {
+  return mountVoice(root, consoleTransport(token), { owner: true, storage: window.localStorage, openReport });
 }
 
-export function mountPocket(root, getKey) {
+export function mountPocket(root, getKey, { openReport } = {}) {
   // Pocket keeps nothing in browser storage (its privacy rule); the server identifies the device by its pairing.
-  return mountVoice(root, pocketTransport(getKey), { owner: false, storage: null, pauseInBackground: true });
+  return mountVoice(root, pocketTransport(getKey), { owner: false, storage: null, pauseInBackground: true, openReport });
 }
 
-export function mountVoice(root, transport, { owner, storage, pauseInBackground } = {}) {
+// openReport(taskId): the page's own way to open a task's report (V1 P-d: a voice answer links to its report)
+export function mountVoice(root, transport, { owner, storage, pauseInBackground, openReport } = {}) {
   if (root.__nsfVoice) return root.__nsfVoice;
   const client = new VoiceClient(transport, { storage, pauseInBackground });
   const ui = {};
@@ -199,6 +200,11 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
       li.append(h("ol", { class: "nsfv-sources", "aria-label": "Sources" }, sources.map((s) =>
         h("li", { value: String(s.n) }, h("a", { href: safeUrl(s.url), target: "_blank", rel: "noopener noreferrer",
                                                  text: s.title || s.url }), h("span", { text: ` ${s.domain}` })))));
+    }
+    // a reply about a task links to its report (V1 P-d), on the page that can open it
+    if (seg.speaker === "neuroscifi" && typeof seg.task_id === "string" && seg.task_id && typeof openReport === "function") {
+      li.append(h("button", { type: "button", class: "nsfv-link", "data-keep": true, "data-task": seg.task_id,
+                              text: "Open its report", onclick: () => openReport(seg.task_id) }));
     }
     if (seg.authority === "approximate" && seg.status === "final") {
       li.append(h("button", { type: "button", class: "nsfv-link", "data-keep": true, text: "Correct",
