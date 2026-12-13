@@ -753,7 +753,7 @@ def test_the_removal_takes_vllm_metals_environment_cache_and_sockets_once_each()
         assert path in script
 
 
-def test_the_metal_workflow_runs_actions_by_commit_and_never_says_passed_for_what_cannot_start():
+def test_the_metal_workflow_runs_actions_by_commit_and_never_says_passed_for_what_cannot_start(tmp_path):
     text = (ROOT / ".github" / "workflows" / "macos-model-metal.yml").read_text()
     uses = re.findall(r"uses: (\S+)", text)
     assert uses and all(re.search(r"@[0-9a-f]{40}$", u) for u in uses)
@@ -769,7 +769,14 @@ def test_the_metal_workflow_runs_actions_by_commit_and_never_says_passed_for_wha
                  "probe --provider llama-cpp --model small"):
         assert f"macos_model_tiny.py {step}" in text
     verdict = text.split("name: the verdict")[1].split("- uses:")[0]
-    assert '[ "$TINY" = success ] && [ "$SMALL_METAL" = success ] && [ "$CONTROLS" = success ]' in verdict
+    assert '[ "$tiny" = success ] && [ "$SMALL_METAL" = success ] && [ "$CONTROLS" = success ]' in verdict
+    # the tiny model's failure is forgiven only for L4/L5 and only once the small real model passed them
+    script = verdict.split("-c '")[1].split("'")[0]
+    for rows, forgiven in ((["L4", "L5"], True), (["L4"], True), (["L4", "L1"], False), ([], False)):
+        (tmp_path / "probe.json").write_text(json.dumps({"not_passed": rows}))
+        assert subprocess.run([sys.executable, "-I", "-c", script, str(tmp_path / "probe.json")]).returncode == \
+            (0 if forgiven else 1)
+    assert '[ "$TINY" != success ] && [ "$SMALL_METAL" = success ] &&' in verdict
     assert "macos_model_tiny.py controls --work" in text
 
 

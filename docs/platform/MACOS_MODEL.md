@@ -199,6 +199,29 @@ come back as they should; llama.cpp's grammar passed both on the same file. L12 
 (optional). Runs 49102690341, 49105877524 and 49107742965 found the four rules `model-vllm.sb` adds (above), one at a
 time. None of this is a real Mac Studio.
 
+**L4 and L5 with a small real model.** To tell a weights artefact from a vllm-metal defect, the same workflow downloads
+Qwen3-1.7B (Apache-2.0) at a pinned revision, each of its ten files checked against a sha256 taken here
+(`scripts/weights/small_qwen3.json`), converts it to Q8_0 with the same pinned converter (2.17 GB), serves it through
+the same launcher, profile and front, and runs L4 and L5 (with Qwen3's thinking turned off per request); then the same
+file through llama.cpp as the control. Run 49118793254 (macos-26, 2026-12-13): **vllm-metal passed L4 and L5**, as
+llama.cpp did; both returned `{ "colour": "blue" }` for L4 and a parsed `knowledge_query` call with
+`{"topic": "James Webb Space Telescope"}` for L5. The tiny model's failure of L4 and L5 is therefore taken as a
+property of its random weights, and the workflow's verdict accepts it only when the real model has passed both. One
+runner limit was found on the way: with 512 MiB of KV cache vllm-metal refused to start because the 7 GB runner paged
+memory out while it reserved it (run 49116421148); the workflow uses 256 MiB and one request at a time. A model of
+1.7 billion parameters is not the 30-billion one a Mac Studio serves.
+
+Runs 49113087230 and 49114893459 also showed that stopping the agents could leave vLLM running: launchd ended the
+server's launcher before the launcher had stopped vLLM, which runs as a session of its own. The server's agent now
+gives its launcher 30 seconds (`ExitTimeOut`), and `nsf services stop model` and a switch of provider kill what still
+runs the environment's interpreter once launchd has stopped the agents. From run 49116421148 on, the launcher logs
+"stopped" one second after its signal.
+
+Two of the environment's pinned packages have published advisories. orjson 3.13.0: they concern input that the
+front's routes do not pass to it; it is followed, not changed. setuptools 78.1.1: vLLM 0.35.0 asks for exactly this
+version, so it cannot be raised while vLLM is pinned (a trial lock with setuptools 80 or later has no solution); it
+is followed with vLLM's next pin. The server has no network out.
+
 `nsf services probe model --random-weights` asks the same of any model server; it is for a test model only.
 
 ## Removing it
@@ -218,8 +241,8 @@ to the first one's hash.
 
 For vLLM with its Metal plugin, the same as for llama.cpp, and: whether it runs on a real Mac Studio (its GPU's
 classes under the profile included), its speed and memory use there (the cap of 60 GiB is an estimate), how its
-answers compare with llama.cpp's on the same file, and whether its JSON and tool calls pass L4 and L5 with the real
-model (with random weights they did not).
+answers compare with llama.cpp's on the same file, and whether its JSON and tool calls pass L4 and L5 with the
+30-billion model (with a 1.7-billion one they passed on the runner).
 
 - Whether it runs on a real Mac Studio at all, and on Apple's GPU under `model.sb`.
 - Its speed, its memory use (the watchdog's cap of 60 GiB is an estimate: the file, the KV cache and work buffers), and

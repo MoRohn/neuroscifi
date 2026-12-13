@@ -170,7 +170,14 @@ jobs:
           CONTROLS: ${{ steps.controls.outcome }}
         run: |
           echo "tiny (random weights), vllm-metal: $TINY; small (real), vllm-metal: $SMALL_METAL; small (real), llama.cpp: $SMALL_LLAMA; controls: $CONTROLS"
-          [ "$TINY" = success ] && [ "$SMALL_METAL" = success ] && [ "$CONTROLS" = success ]
+          # random weights cannot be asked for JSON or a tool call: the tiny model's L4 and L5 alone may fail, once the
+          # small real model has passed them on vllm-metal (run 49118793254: both passed, as on llama.cpp)
+          tiny="$TINY"
+          if [ "$TINY" != success ] && [ "$SMALL_METAL" = success ] && .venv/bin/python -I -c 'import json, sys; n = json.load(open(sys.argv[1]))["not_passed"]; sys.exit(0 if n and set(n) <= {"L4", "L5"} else 1)' model-evidence/probe.json; then
+            tiny=success
+            echo "the tiny model failed only L4/L5 (random weights); the small real model passed them" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          [ "$tiny" = success ] && [ "$SMALL_METAL" = success ] && [ "$CONTROLS" = success ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
