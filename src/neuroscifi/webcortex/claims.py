@@ -1034,6 +1034,18 @@ def informativeness(sentence: str, index: int, count: int) -> float:
     return band + 0.5 * min(names, 4) + 0.5 * min(len(T.values(sentence)), 3) + 0.25 * position
 
 
+def _event_at(events, published_at):
+    """The event date of a sentence's dates (temporal.event_dates, in order): the first that falls on another UTC day
+    than the document's publication (V1 K8: "published on 3 December 2026, ... in March 2025" is about March 2025);
+    the first date when every one is that day or the document is undated; None without a date."""
+    if not events:
+        return None
+    if published_at is None:
+        return events[0]
+    day = datetime.fromtimestamp(published_at, timezone.utc).date()
+    return next((e for e in events if datetime.fromtimestamp(e, timezone.utc).date() != day), events[0])
+
+
 def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salience: bool = False) -> list[Claim]:
     """Up to `max_claims` claims from one document, most relevant first. A document whose metadata says
     `snippet_only` (a search-result snippet, not the page) yields none: it is a discovery hint, not evidence.
@@ -1140,7 +1152,7 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
         claim = Claim(id=_claim_id(source_url, text), text=text, source_url=source_url, domain=doc.domain,
                       title=doc.title, retrieved_at=doc.retrieved_at, key=key, kind=kind,
                       polarity=polarity(text) if kind != "metadata" else 1, values=vals,
-                      published_at=doc.published_at, event_at=events[0] if events else None,
+                      published_at=doc.published_at, event_at=_event_at(events, doc.published_at),
                       relevance=round(relevance, 6), doc_sha256=doc.content_sha256, sentence_index=i, flags=flags)
         scored.append(claim)
     scored.sort(key=lambda c: (-c.relevance, c.sentence_index))
