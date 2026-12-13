@@ -360,10 +360,14 @@ MANY = {"model": "holo-3.1-9b-q8_0", "messages": [{"role": "user", "content": [I
     b'{"messages": []}{"messages": []}',                 # two objects
     b'{"a": ' * 100_000 + b"1" + b"}" * 100_000,         # nesting deeper than Python follows
     b'{"messages": [], "x": "\\ud800"}',                 # a lone surrogate
+    b'{"messages": [], "x": "\\uDBFF\\uD800\\uDC00"}',     # a high half, then a pair
+    b'{"messages": [], "\\udc00": 1}',                    # a low half alone, in a key
+    b'{"messages": [], "x": "\\\\ud83d\\udc00"}',         # a low half after the text of a high half
     b'{"messages": [], "x": "\xed\xa0\x80"}',            # one written as UTF-8 bytes
     b'{"messages": [], "temperature": NaN}',
     json.dumps(MANY).encode().decode().encode("utf-16"),
-], ids=["nul", "bad-utf8", "bom", "array", "two", "deep", "surrogate", "surrogate-bytes", "nan", "utf16"])
+], ids=["nul", "bad-utf8", "bom", "array", "two", "deep", "surrogate", "surrogate-high-pair", "surrogate-key",
+        "surrogate-after-text", "surrogate-bytes", "nan", "utf16"])
 def test_a_body_read_otherwise_by_llama_server_never_reaches_it(vision_front, body):
     status, answer = post(vision_front.port, body)
     assert status == 400 and vision_front.raw == [], answer
@@ -371,11 +375,33 @@ def test_a_body_read_otherwise_by_llama_server_never_reaches_it(vision_front, bo
 
 def test_what_reaches_llama_server_is_the_checked_request_written_again(vision_front):
     body = (b'{"model": "holo-3.1-9b-q8_0",   "messages": [{"role": "user", "content": [{"type": "text", '
-            b'"text": "caf\\u00e9"}]}], "messages": [{"role": "user", "content": "the last one"}]}')
+            b'"text": "caf\\u00e9"}]}], "messages": [{"role": "user", "content": "the last one '
+            + "caf\u00e9 \u0101 \U0001f600".encode() + b' \\uD83D\\uDE00 \\\\ud800"}]}')
     assert post(vision_front.port, body)[0] == 200
     sent = vision_front.raw[-1]
-    assert sent == json.dumps(json.loads(body), ensure_ascii=False).encode("utf-8")
-    assert json.loads(sent)["messages"] == [{"role": "user", "content": "the last one"}]
+    assert sent == json.dumps(json.loads(body)).encode("ascii")          # every character outside ASCII escaped
+    assert json.loads(sent)["messages"] == [
+        {"role": "user", "content": "the last one caf\u00e9 \u0101 \U0001f600 \U0001f600 \\ud800"}]
+
+
+def test_a_lone_surrogate_is_found_in_whatever_the_front_writes():
+    """LONE_SURROGATE (front.py) against what Python itself says, over strings made of surrogate halves, their
+    escapes' text, backslashes and wide characters, as json.loads gives them (a pair of escapes is one character)."""
+    import random
+    pieces = ["\\", "u", "d", "8", "c", "x", "\ud83d", "\ude00", "\udc00", "\udbff", "\ud800", "\U0001f600",
+              "\u0101", "\u00e9", "\\ud83d", "\\udc00", '"', "\\\\"]
+    rng, lone = random.Random(0), 0
+    for _ in range(20_000):
+        text = "".join(rng.choice(pieces) for _ in range(rng.randint(0, 12)))
+        payload = json.loads(json.dumps({text: [text]}))
+        try:
+            json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            expected = False
+        except UnicodeEncodeError:
+            expected = True
+        lone += expected
+        assert bool(front.LONE_SURROGATE.search(json.dumps(payload))) == expected, json.dumps(payload)
+    assert 5_000 < lone < 15_000
 
 
 @pytest.mark.parametrize("body", [b"[1]", b'{"messages": []}\x00', b'{"priority": 1}{}', b"x"])
@@ -461,15 +487,17 @@ def test_the_fronts_image_limits_are_the_gateways():
 
 def test_what_reading_requests_costs_at_once_is_capped_and_given_back(vision_front):
     server = vision_front.server
-    assert server.config.budget == 400 << 20
+    assert server.config.budget == 480 << 20
     assert [front.KINDS[k]["budget"] for k in ("model", "asr")] == [160 << 20, 0]
+    for kind in ("model", "vision"):                  # the largest request fits alone, whatever its characters
+        assert front.ASTRAL_FACTOR * front.KINDS[kind]["max_request"] <= front.KINDS[kind]["budget"]
     body = json.dumps({"model": "m", "messages": [{"role": "user", "content": [IMAGE]}]}).encode()
     with server.held_lock:
-        server.held = (400 << 20) - front.PARSE_FACTOR * len(body) + 1     # two large requests are being answered
+        server.held = (480 << 20) - front.PARSE_FACTOR * len(body) + 1     # two large requests are being answered
     status, answer = post(vision_front.port, body)
     assert status == 503 and b"holding other large requests" in answer and vision_front.raw == []
     with server.held_lock:
-        server.held = (400 << 20) - front.PARSE_FACTOR * len(body)        # room for the bytes, not for parsing them
+        server.held = (480 << 20) - front.PARSE_FACTOR * len(body)        # room for the bytes, not for parsing them
     status, answer = post(vision_front.port, body)
     assert status == 503 and vision_front.raw == []
     with server.held_lock:
@@ -479,12 +507,12 @@ def test_what_reading_requests_costs_at_once_is_capped_and_given_back(vision_fro
 
 
 def test_a_model_request_of_millions_of_tiny_objects_is_refused_before_it_is_parsed(model_front):
-    """8 MiB of [] costs Python about 24 times its size to parse: charged per structural character, it goes over
-    the model front's budget and is answered 503 without being parsed."""
+    """8 MiB of [] costs Python about 24 times its size to parse: charged per structural character, it would go
+    over the model front's whole budget even alone, and is answered 413 without being parsed."""
     body = b"[" + b",".join([b"[]"] * ((8 << 20) // 3 - 1)) + b"]"
     assert len(body) <= 8 << 20
     status, answer = post(model_front.port, body)
-    assert status == 503 and b"holding other large requests" in answer and model_front.raw == []
+    assert status == 413 and b"more to read than it ever holds" in answer and model_front.raw == []
     assert model_front.server.held == 0
 
 
@@ -500,28 +528,30 @@ def _peak(run, data):
     import tracemalloc
     tracemalloc.start()
     try:
-        out = run(data)
+        out = run(bytes(memoryview(data)))                # a copy, so that the body itself is counted
         return out, tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
 
 
-def test_one_vision_request_costs_the_front_at_most_four_times_its_body():
-    """The figure behind PARSE_FACTOR (front.py): a vision request of two screenshots and a long text, its peak
-    measured with tracemalloc while the front checks it (each PNG decoded, measured, its pixel data inflated) and
-    writes it again."""
+@pytest.mark.parametrize("first", ["", "\U0001f600"], ids=["ascii", "astral"])
+def test_one_vision_request_costs_the_front_at_most_what_it_is_charged(first):
+    """The figures behind PARSE_FACTOR and ASTRAL_FACTOR (front.py): a vision request of two screenshots and a long
+    text, its peak measured with tracemalloc, its body included, while the front checks it (each PNG decoded,
+    measured, its pixel data inflated) and writes it again."""
     import numpy as np
     from neuroscifi.artifacts.make import png_write
     picture = png_write.png(np.random.default_rng(1).integers(0, 256, (1024, 1024, 3), dtype=np.uint8))
     url = _url(picture)
-    filler = "x" * ((12 << 20) - 2 * len(url))
+    filler = first + "x" * ((12 << 20) - 2 * len(url))
     data = json.dumps({"model": "m", "structured_outputs": {"json": {"type": "object"}}, "messages": [
         {"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}}] * 2 +
-         [{"type": "text", "text": filler}]}]}).encode()
+         [{"type": "text", "text": filler}]}]}, ensure_ascii=False).encode()
     del picture, url, filler
     handler, refused = _handler("vision")
     out, peak = _peak(lambda d: front.Handler.vision(handler, d), data)
-    assert refused == [] and out and peak <= 4.25 * len(data), peak / len(data)
+    assert front.parse_factor(data) == (front.ASTRAL_FACTOR if first else front.PARSE_FACTOR)
+    assert refused == [] and out and peak <= front.parse_factor(data) * len(data), peak / len(data)
 
 
 @pytest.mark.parametrize("make", [
@@ -539,7 +569,45 @@ def test_what_a_body_is_charged_covers_what_parsing_it_costs(make):
     handler, refused = _handler("model")
     tokens = data.count(b",") + data.count(b":") + data.count(b"[") + data.count(b"{") + 1
     _, peak = _peak(lambda d: front.Handler.written(handler, front.Handler.checked(handler, d) or [[]]), data)
-    assert peak <= front.PARSE_FACTOR * len(data) + front.TOKEN_BYTES * tokens, (peak, len(data), tokens)
+    assert peak <= front.parse_factor(data) * len(data) + front.TOKEN_BYTES * tokens, (peak, len(data), tokens)
+
+
+E, A, L = "\U0001f600".encode(), "\u0101".encode(), "\u00e9".encode()
+
+
+@pytest.mark.parametrize("first, unit, factor", [
+    (b"", b"a", "PARSE_FACTOR"),
+    (b"", b"\\u00e9", "PARSE_FACTOR"),                 # Latin-1 escaped: 1 byte a character, written as it came
+    (b"", L, "WIDE_FACTOR"),                            # Latin-1 raw: written again 3 times longer, escaped
+    (b"", A, "WIDE_FACTOR"),
+    (b"", "\u20ac".encode(), "WIDE_FACTOR"),
+    (b"", b"\\u0101", "WIDE_FACTOR"),
+    (b"\\u01AB", b"a", "WIDE_FACTOR"),                  # one escape above U+00FF widens the whole string
+    (b"\\u0101", L, "WIDE_FACTOR"),
+    (A, b"a", "WIDE_FACTOR"),
+    (b"\\udc00", b"a", "WIDE_FACTOR"),                  # a low half alone (refused when written again)
+    (b"", E, "ASTRAL_FACTOR"),
+    (b"", b"\\ud83d\\ude00", "ASTRAL_FACTOR"),
+    (E, b"a", "ASTRAL_FACTOR"),                         # one character above U+FFFF: 4 bytes a character
+    (b"\\uD83D\\uDE00", b"a", "ASTRAL_FACTOR"),
+    (E, L, "ASTRAL_FACTOR"),                            # the widest: 9.75 times the body
+    (E, A, "ASTRAL_FACTOR"),
+    (b"\\ud83d\\ude00", L, "ASTRAL_FACTOR"),
+], ids=["ascii", "latin1-escaped", "latin1", "bmp", "bmp-3-bytes", "bmp-escaped", "one-bmp-escaped",
+        "one-bmp-escaped-latin1", "one-bmp", "low-half", "astral", "astral-escaped", "one-astral",
+        "one-astral-escaped", "one-astral-latin1", "one-astral-bmp", "one-astral-escaped-latin1"])
+def test_what_a_body_is_charged_covers_the_widest_character_it_makes_python_hold(first, unit, factor):
+    """The figures behind WIDE_FACTOR and ASTRAL_FACTOR: one character above U+00FF makes Python hold every string
+    with it in 2 bytes a character, one above U+FFFF in 4, and a raw character outside ASCII is written again as its
+    6-byte escape; the front charges each body by the widest it can make, its peak (tracemalloc, the body included)
+    within it."""
+    data = b'{"messages":[{"role":"user","content":"' + first + unit * ((2 << 20) // len(unit)) + b'"}]}'
+    assert front.parse_factor(data) == getattr(front, factor)
+    handler, refused = _handler("model")
+    tokens = data.count(b",") + data.count(b":") + data.count(b"[") + data.count(b"{") + 1
+    out, peak = _peak(lambda d: front.Handler.priority(handler, d), data)
+    assert (out is None) == (first == b"\\udc00")
+    assert peak <= front.parse_factor(data) * len(data) + front.TOKEN_BYTES * tokens, peak / len(data)
 
 
 def test_the_vision_kind_relays_chat_only_and_takes_two_screenshots_in_base64():

@@ -91,25 +91,45 @@ KINDS = {
     "asr": {"routes": ("/v1/audio/transcriptions",), "health": "/health",
             "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False, "budget": 0},
     "vision": {"routes": ("/v1/chat/completions",), "health": "/health",
-               "max_request": 48 << 20, "max_reply": 8 << 20, "priority": False, "budget": 400 << 20},
+               "max_request": 48 << 20, "max_reply": 8 << 20, "priority": False, "budget": 480 << 20},
 }
 # budget (0: none): the memory the requests being read and answered may cost the front at once. A request is charged
-# PARSE_FACTOR times its Content-Length before one byte is read, then TOKEN_BYTES for each structural character of
-# its body (, : [ {, counted without a copy) before it is parsed; one that would go over is answered 503 at once,
-# and what it holds is given back when it has been answered. The two figures are measured with tracemalloc (tests/
-# test_macos_vision.py): reading a body, parsing it, checking it and writing it again peaks at 4.0 times the body
-# for a 48 MiB vision request of two 2048 x 2048 screenshots (whose images are decoded and measured, and a PNG's
-# pixel data inflated in 1 MiB pieces that are counted and dropped, while only two copies are held), and at 4 times
-# the body plus at most 63 bytes per structural character for bodies of nothing but [], {}, {"a":1}, numbers or keys
-# (24 to 27 times their size: what a budget of bytes alone would miss). Each admitted request also holds its reply,
-# at most 8 MiB, and the runtime answers at most its slots (4) at once. An idle front holds about 32 MiB.
-#   vision 400 MiB: two requests of the largest size (2 x 4 x 48 MiB and their few structural characters); at
-#          most 400 + 4 x 8 + 32 + 4 (64 connections' heads) = 468 MiB, under the watchdog's 640 MiB cap of the
-#          vision front (machine/darwin/vision.py FRONT_CAP_BYTES);
-#   model  160 MiB: five requests of the largest size (8 MiB) at once, or more smaller ones; at most 160 + 4 x 8 +
-#          32 + 4 = 228 MiB, under the 256 MiB cap of the local model's front (machine/darwin/model.py).
-PARSE_FACTOR = 4
+# PARSE_FACTOR times its Content-Length before one byte is read; once read, up to ASTRAL_FACTOR times its size by
+# the widest character it can make Python hold (parse_factor()), and TOKEN_BYTES for each structural character of
+# its body (, : [ {, counted without a copy), before it is parsed. One that would go over is answered 503 at once
+# (413 if it would go over even alone), and what it holds is given back when it has been answered. The figures are
+# measured with tracemalloc, the body itself included (tests/test_macos_vision.py): reading, parsing, checking and
+# writing again an ASCII body peaks at 4.25 times its size (4.0 for a 46 MiB vision request of two 2048 x 2048
+# screenshots, each decoded, measured and its pixel data inflated in 1 MiB pieces that are counted and dropped);
+# one character above U+00FF widens every string holding it to 2 bytes a character, one above U+FFFF to 4, and a
+# character outside ASCII is written again as its 6-byte \u escape (ensure_ascii: llama-server reads the request as
+# ASCII), so 2-byte UTF-8 comes back 3 times longer: at most 8.75 times the body for any character outside ASCII,
+# 9.75 with one above U+FFFF (escaped or not); bodies of nothing but [], {}, {"a":1}, numbers or keys cost up to 64
+# bytes per structural character more (24 to 27 times their size: what a budget of bytes alone would miss). Each
+# admitted request also holds its reply, at most 8 MiB, and the runtime answers at most its slots (4) at once. An
+# idle front holds about 32 MiB.
+#   vision 480 MiB: the largest request (48 MiB) whatever its characters (10 x 48), or two of them in ASCII
+#          (2 x 5 x 48); at most 480 + 4 x 8 + 32 + 4 (64 connections' heads) = 548 MiB, under the watchdog's 640 MiB
+#          cap of the vision front (machine/darwin/vision.py FRONT_CAP_BYTES);
+#   model  160 MiB: four requests of the largest size (8 MiB) in ASCII at once, two whatever their characters, or
+#          more smaller ones; at most 160 + 4 x 8 + 32 + 4 = 228 MiB, under the 256 MiB cap of the local model's front
+#          (machine/darwin/model.py).
+PARSE_FACTOR = 5
+WIDE_FACTOR = 9
+ASTRAL_FACTOR = 10
 TOKEN_BYTES = 80
+# A character above U+FFFF: raw (a 4-byte UTF-8 sequence) or escaped (a high surrogate's \u escape, either case).
+ASTRAL = re.compile(rb"[\xf0-\xf4]|\\u[dD][89abAB]")
+# Any other character outside ASCII, raw (which is written again escaped), or escaped above U+00FF (\u00XX is
+# Latin-1, 1 byte a character, and is written again as it came). A backslash written for itself only overcharges.
+WIDE = re.compile(rb"[\x80-\xff]|\\u(?!00)")
+# In JSON as json.dumps writes it (ASCII, lower-case hex, a character above U+FFFF as its two surrogate escapes side
+# by side), a surrogate escape that is not half of such a pair: an escape is a \u whose run of backslashes is odd,
+# each written for itself being doubled. After a run's first backslash: a high half with no low half after it; a low
+# half after an even run of backslashes written for themselves; a low half alone after anything but a high half's
+# escape; a low half after the text, not the escape, of a high half.
+LONE_SURROGATE = re.compile(r"\\(?<!\\\\)(?:(?:\\\\)*ud[89ab][0-9a-f]{2}(?!\\ud[c-f])|(?:\\\\)+ud[c-f]"
+                            r"|(?<!\\ud[89ab][0-9a-f]{2}\\)ud[c-f]|\\(?:\\\\)*ud[89ab][0-9a-f]{2}\\ud[c-f])")
 LOOPBACK = ("127.0.0.1", "::1")
 MAX_IMAGES = 2              # the vision model's images per request by default (deploy/vision/vision.env NSF_VISION_MM_LIMIT)
 PARTS = ("text", "image_url")               # the content parts a vision request may hold (inference/gateway.py look)
@@ -721,8 +741,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         passed on is that object written again (written()), never the bytes received: a body read otherwise by the
         runtime than here cannot slip past the checks."""
         tokens = data.count(b",") + data.count(b":") + data.count(b"[") + data.count(b"{") + 1
-        if not self.hold(TOKEN_BYTES * tokens):
-            self.error(503, BUSY)
+        more = (parse_factor(data) - PARSE_FACTOR) * len(data) + TOKEN_BYTES * tokens
+        if not self.hold(more):
+            if PARSE_FACTOR * len(data) + more > self.config.budget:
+                self.error(413, "the request would cost the front more to read than it ever holds at once")
+            else:
+                self.error(503, BUSY)
             return None
         try:
             payload = json.loads(data.decode("utf-8"), parse_constant=_no_constant)
@@ -734,13 +758,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return payload
 
     def written(self, payload) -> bytes | None:
-        """The checked request as the runtime is given it (UTF-8 JSON), or None after refusing it (400): a lone
-        surrogate (an escape such as \\ud800 with no pair, which no UTF-8 holds) is refused rather than passed on."""
+        """The checked request as the runtime is given it (ASCII JSON: every other character as its \\u escape), or
+        None after refusing it (400): a lone surrogate (an escape such as \\ud800 with no pair, which no UTF-8 holds)
+        is refused here rather than left to the runtime's parser."""
         try:
-            return json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-        except (ValueError, RecursionError):            # UnicodeEncodeError is a ValueError
+            text = json.dumps(payload, allow_nan=False)
+        except (ValueError, RecursionError):
+            text = None
+        if text is None or "\\ud" in text and LONE_SURROGATE.search(text):
             self.error(400, "the request is not one JSON object")
             return None
+        return text.encode("ascii")
 
     def priority(self, data) -> tuple[int, bytes] | None:
         """(priority, the request without it, written again) for a model request; None after refusing it: a body
@@ -913,6 +941,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b"0\r\n\r\n")
         self.wfile.flush()
         return 200 <= answer.status < 300
+
+
+def parse_factor(data) -> int:
+    """How many times its size a body may cost the front to read, check and write again, by the widest character it
+    can make Python hold (the figures above PARSE_FACTOR)."""
+    if ASTRAL.search(data):
+        return ASTRAL_FACTOR
+    if WIDE.search(data):
+        return WIDE_FACTOR
+    return PARSE_FACTOR
 
 
 def _no_constant(name):
