@@ -666,18 +666,31 @@ def _shadow(summary, cfg, cluster, verdict, decision, kid, need=0, *, revived=Fa
 _LIVE = f"status IN ({','.join('?' * len(state.LIVE_KNOWLEDGE))})"
 
 
-def _existing(db, cluster):
-    """Live knowledge about the same subject: one already supported by one of the cluster's claims (claim ids hash
+_ANY_PROJECT = object()
+
+
+def _task_project(db, task_id):
+    row = db.execute("SELECT project FROM web_projects WHERE kind='task' AND ref=?", (task_id,)).fetchone()
+    return row[0] if row else None
+
+
+def _existing(db, cluster, project=_ANY_PROJECT):
+    """V1 K3: with `project` (the consolidating task's) only standing items and that project's are considered: an item
+    of another project is never strengthened, contradicted or superseded by this task's evidence.
+    Live knowledge about the same subject: one already supported by one of the cluster's claims (claim ids hash
     the source URL and the sentence, so a re-read finds them whatever the question was), else the latest version
     with the same key, else the most similar live key above SIMILAR_KEY. Only matching rows are decoded: claim
     ids are matched in SQL (json_each), the key by the (status, key) index, similar keys over the key column."""
+    live, scoped = (_LIVE, ()) if project is _ANY_PROJECT else \
+        (f"{_LIVE} AND NOT EXISTS (SELECT 1 FROM web_projects p WHERE p.kind='knowledge' AND "
+         "p.ref=CAST(web_knowledge.id AS TEXT) AND p.project IS NOT ?)", (project,))
     ids = sorted({c.id for c in cluster.claims})
     shared = []
     for start in range(0, len(ids), 300):
         part = ids[start:start + 300]
-        shared += knowledge.rows(db, f"{_LIVE} AND EXISTS (SELECT 1 FROM json_each(web_knowledge.supporting) j "
+        shared += knowledge.rows(db, f"{live} AND EXISTS (SELECT 1 FROM json_each(web_knowledge.supporting) j "
                                      f"WHERE j.value IN ({','.join('?' * len(part))}))",
-                                 (*state.LIVE_KNOWLEDGE, *part))
+                                 (*state.LIVE_KNOWLEDGE, *scoped, *part))
     if shared:
         wanted = set(ids)
         return max(shared, key=lambda r: (len(wanted & set(r["supporting"])), r["version"]))
@@ -690,12 +703,13 @@ def _existing(db, cluster):
         # ("Drellis-9 ..., as does Drellis-8") is still about the name they share
         other = _numbered_names(item["statement"])
         return not (numbered and other and not numbered & other)
-    exact = [r for r in knowledge.rows(db, f"{_LIVE} AND key=?", (*state.LIVE_KNOWLEDGE, key)) if same_numbers(r)]
+    exact = [r for r in knowledge.rows(db, f"{live} AND key=?", (*state.LIVE_KNOWLEDGE, *scoped, key))
+             if same_numbers(r)]
     if exact:
         return max(exact, key=lambda r: r["version"])
     ranked = []
-    for kid, other, version in db.execute(f"SELECT id, key, version FROM web_knowledge WHERE {_LIVE}",
-                                          state.LIVE_KNOWLEDGE):
+    for kid, other, version in db.execute(f"SELECT id, key, version FROM web_knowledge WHERE {live}",
+                                          (*state.LIVE_KNOWLEDGE, *scoped)):
         score = _similar(key, other)
         if score >= SIMILAR_KEY:
             ranked.append((score, version, kid))
@@ -1447,6 +1461,8 @@ def _insert_knowledge(db, task_id, cluster, freshness, now, *, key, version, que
          state.finite(cluster.uncertainty, 0.0), freshness, now, now, valid_from, valid_until,
          state.dumps(supporting), state.dumps(_sources(cluster)), state.dumps(values), polarity, task_id, now, now,
          state.dumps(verdict), published, event, retrieved)).lastrowid
+    db.execute("INSERT INTO web_projects(kind, ref, project) SELECT 'knowledge', CAST(? AS TEXT), project FROM "
+               "web_projects WHERE kind='task' AND ref=?", (kid, task_id))     # V1 K3: its task's project
     statement = _statement(cluster)
     questions.offer(kid, statement, _question(statement, cluster.independent_sources, confidence, freshness,
                                               verdict.get("basis"), replaces), _question_value(cluster, verdict))
@@ -1903,7 +1919,7 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
             observed.append((cluster, verdict, _statement(cluster)))
             summary["verification"].append({"key": cluster.key, "state": verdict["state"],
                                             "category": verdict.get("category"), "basis": verdict.get("basis")})
-            item = _existing(db, cluster)
+            item = _existing(db, cluster, _task_project(db, task_id))
             if cluster.status == "contested":
                 reason = "; ".join(sorted({c.get("reason", "") for c in cluster.contradicting} - {""})) or \
                     "the sources disagree"

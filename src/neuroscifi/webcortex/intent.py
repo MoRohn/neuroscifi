@@ -1152,3 +1152,40 @@ def searxng_route(query: Query, *, now: float) -> dict:
 __all__ = ["assess", "plan", "refine", "keywords", "query_text", "searchable_text", "decompose", "extract_entities",
            "detect_language", "strip_local", "dependency_question", "SELF_NAMES",
            "searxng_route", "SEARXNG_CATEGORIES"]
+
+
+# ---- V1 K4: a request to resume the work, or to say what changed since it was last looked at --------------------
+# A closed set of wordings, matched whole (as _HISTORY): "Pick up where we stopped", "Let's continue", "Where were we?",
+# "Resume", "What changed since we last looked?", "Anything new since yesterday?". A request that names its own subject
+# ("continue the research on numpy", "what changed in the EU AI Act since 2023?") is not one: it is research.
+_POLITE = r"(?:(?:ok(?:ay)?|so|right|hi|hello|hey|neuro|please|now)[\s,]+)*"
+_THEN = r"(?:[\s,]+(?:please|then|now))?"
+_WHERE = r"(?:(?:from\s+)?where\s+(?:we|i|you)\s+(?:stopped|left\s+(?:it\s+|things\s+)?off|were|paused|ended|got\s+to))"
+_RESUME = re.compile(
+    r"^\s*" + _POLITE + r"(?:(?:let'?s|let\s+us|can\s+we|could\s+we|shall\s+we|we\s+can|i\s+want\s+to|i'd\s+like\s+to)\s+)?"
+    r"(?:pick\s+(?:it\s+|this\s+|that\s+|things\s+|the\s+work\s+)?(?:back\s+)?up|resume|continue|carry\s+on|keep\s+going|"
+    r"go\s+on|get\s+back\s+to\s+(?:it|work|the\s+work|where\s+we\s+(?:were|stopped|left\s+off))|take\s+it\s+from\s+here)"
+    r"(?:\s+(?:it|this|that|the\s+work|our\s+work|the\s+task|our\s+task|working))?(?:\s+" + _WHERE + r")?"
+    r"(?:\s+(?:with\s+)?(?:yesterday'?s|last\s+time'?s|the\s+last|our\s+last)\s+(?:work|task|session|conversation))?"
+    + _THEN + r"\s*[?.!]*\s*$"
+    r"|^\s*" + _POLITE + r"(?:where\s+(?:were|was)\s+we|where\s+did\s+we\s+(?:stop|leave\s+off|get\s+to)|"
+    r"what\s+were\s+we\s+(?:doing|working\s+on))" + _THEN + r"\s*[?.!]*\s*$", re.I)
+_SINCE = (r"(?:\s+since\s+(?:(?:we|i|you)\s+(?:last\s+)?(?:looked|checked|talked|spoke|met|stopped|left\s+off)"
+          r"(?:\s+at\s+it)?(?:\s+last)?|(?:the\s+)?last\s+time|yesterday|this\s+morning|last\s+(?:week|night)|then|"
+          r"our\s+last\s+(?:look|session|conversation|check)))")
+_CHANGED = re.compile(
+    r"^\s*" + _POLITE + r"(?:so\s+)?(?:what(?:'s|\s+has|\s+have|\s+is)?\s+(?:changed|new|different)|"
+    r"(?:has\s+)?anything\s+(?:changed|new)|(?:are\s+there\s+)?any\s+(?:changes|updates|news)|"
+    r"did\s+anything\s+change)" + _SINCE + r"?" + _THEN + r"\s*[?.!]*\s*$", re.I)
+
+
+def resume_intent(question: str) -> str | None:
+    """"what_changed" or "resume" for a request of the closed set above, else None."""
+    text = " ".join(str(question or "").replace("’", "'").split())
+    if not text or len(text) > 200:
+        return None
+    if _CHANGED.match(text):
+        return "what_changed"
+    if _RESUME.match(text):
+        return "resume"
+    return None

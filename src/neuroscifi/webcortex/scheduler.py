@@ -345,6 +345,11 @@ def _after_monitor_run(db, mon, task, now) -> dict:
     baseline["compared_task"] = task["id"]
     with store.write(db):
         db.execute("UPDATE web_monitors SET baseline=? WHERE id=?", (state.dumps(baseline), mon["id"]))
+        from . import triage        # V1 K7: each source this run read gets its class against what is held
+        triage.classify(db, task["id"], [r[0] for r in db.execute(
+            "SELECT id FROM web_sources WHERE task_id=? ORDER BY coalesce(published_at, retrieved_at), id",
+            (task["id"],))], project=task.get("project"), topic=mon["topic"], now=now)
+        changes["updates"] = triage.counts(db, task["id"])
         if changes["meaningful"]:
             from .. import broadcast
             scope, text = f"web:finding:{mon['id']}:{task['id']}", _finding_text(mon, changes)

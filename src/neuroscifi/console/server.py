@@ -524,7 +524,12 @@ def _web_submit(c, p, q, b):
     if b.get("route") not in (None, "research"):
         raise ValidationError("route must be omitted or 'research'")
     resolved = None
-    if isinstance(objective, str) and objective.strip():
+    from ..webcortex import projects
+    if previous is None:        # D-V1: the subject this surface last talked about, kept in the individual
+        last = projects.surface(c.db, "console")["task_id"]
+        row = c.db.execute("SELECT objective FROM web_tasks WHERE id=?", (last,)).fetchone() if last else None
+        previous = row[0] if row else None
+    if isinstance(objective, str) and objective.strip() and not intent.resume_intent(projects.parse(objective)["rest"]):
         topic = intent.history_topic(objective)
         if topic and mode in (None, "auto") and b.get("route") is None:
             return {"kind": "history", "objective": " ".join(objective.split()), "topic": topic,
@@ -538,7 +543,8 @@ def _web_submit(c, p, q, b):
             resolved, objective = follow, follow["question"]
     try:
         task = orchestrator.submit(c.db, objective, c.now, mode=None if mode in (None, "auto") else mode,
-                                   origin="console", authorization=b.get("authorization"))
+                                   origin="console", authorization=b.get("authorization"), surface="console",
+                                   resume=mode in (None, "auto"))
     except ValidationError as error:
         findings = orchestrator.screen(c.db, objective, wstate.get_config(c.db)) \
             if isinstance(objective, str) and b.get("authorization") is None else []
@@ -546,10 +552,10 @@ def _web_submit(c, p, q, b):
             raise
         return {"kind": "refused", "refused": "private_data", "kinds": sorted({f["kind"] for f in findings}),
                 "error": str(error)}
-    if resolved:
+    if resolved and "id" in task:
         task = task | {"resolved_followup": {k: resolved[k] for k in ("question", "subject", "anaphor",
                                                                       "previous")}}
-    return task
+    return task | {"active_project": projects.surface(c.db, "console")["project"]}     # V1 K3: shown beside the line
 
 
 def _web_task(c, p, q, b):

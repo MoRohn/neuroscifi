@@ -37,14 +37,19 @@ REVIEWABLE = ("provisional", "accepted", "stale")
 def row(db, knowledge_id) -> dict:
     if isinstance(knowledge_id, bool) or not isinstance(knowledge_id, int):
         raise ValidationError("knowledge id must be an integer")
-    found = db.execute(f"SELECT {','.join(COLUMNS)} FROM web_knowledge WHERE id=?", (knowledge_id,)).fetchone()
+    found = db.execute(f"SELECT {','.join(COLUMNS)},{PROJECT} FROM web_knowledge WHERE id=?",
+                       (knowledge_id,)).fetchone()
     if found is None:
         raise NotFound(f"No web knowledge item {knowledge_id}")
     return _decode(found)
 
 
+# V1 K3 (migration 36): an item's project, from web_projects; None is standing knowledge
+PROJECT = "(SELECT p.project FROM web_projects p WHERE p.kind='knowledge' AND p.ref=CAST(web_knowledge.id AS TEXT))"
+
+
 def _decode(values) -> dict:
-    out = dict(zip(COLUMNS, values))
+    out = dict(zip(COLUMNS + ("project",), values))
     for key in _JSON:
         out[key] = state.loads(out[key], [])
     out["verification"] = state.loads(out["verification"], {}) or {}
@@ -52,8 +57,8 @@ def _decode(values) -> dict:
 
 
 def rows(db, where="1", params=()) -> list[dict]:
-    return [_decode(r) for r in db.execute(f"SELECT {','.join(COLUMNS)} FROM web_knowledge WHERE {where} "
-                                           "ORDER BY id", params)]
+    return [_decode(r) for r in db.execute(f"SELECT {','.join(COLUMNS)},{PROJECT} FROM web_knowledge WHERE "
+                                           f"{where} ORDER BY id", params)]
 
 
 def versions(db, key) -> list[dict]:
@@ -153,6 +158,7 @@ def describe(db, item: dict, now, cfg=None) -> dict:
         # ADR-038: provenance kind (verified_conclusion | user_asserted), the ADR-035 verification record and the
         # separate times of this version (effective = valid_from, verification = last_verified_at).
         "provenance": item["provenance"], "verification": item["verification"],
+        "project": item.get("project"),         # V1 K3: the owner's project tag; None is standing knowledge
         "times": {"published_at": item["published_at"], "event_at": item["event_at"],
                   "retrieved_at": item["retrieved_at"], "verified_at": item["last_verified_at"],
                   "effective_at": item["valid_from"]},
@@ -276,12 +282,18 @@ def clear_index() -> None:
         _INDEXES.clear()
 
 
-def query(db, topic, now, *, limit=10, cached=True) -> dict:
+ALL_PROJECTS = object()      # query()'s default: no project filter (the owner's views list everything)
+
+
+def query(db, topic, now, *, limit=10, cached=True, project=ALL_PROJECTS) -> dict:
     """What is known about `topic`: live items (provisional, accepted, stale) ranked by BM25 over statement and key.
     With semantic retrieval on and reachable (semantic.py) they are ranked by meaning instead, and a statement the
     reranker scores under the floor is not returned; `retrieval` says which ranking produced the items and, when
     the semantic one was asked for and could not be used, why. The BM25 index is kept between calls (_index);
-    `cached=False` rebuilds it for this call, with the same result."""
+    `cached=False` rebuilds it for this call, with the same result.
+    V1 K3 (spec 5.3): with `project` (a name from projects.name, or None for no project) only standing items (no
+    project) and items of that project are recalled; an item of another project is never ranked, so it can neither be
+    returned nor push a recalled item out of the limit."""
     from . import semantic, text
     if not isinstance(topic, str) or not topic.strip() or len(topic) > 2000:
         raise ValidationError("topic must be a non-blank string of at most 2000 characters")
@@ -293,14 +305,19 @@ def query(db, topic, now, *, limit=10, cached=True) -> dict:
     items, retrieval = [], {"mode": "lexical"}
     if index.n:
         scores = index.scores(terms) if terms else [0.0] * index.n
-        ranked = None
+        ranked, candidates = None, index.rows
+        if project is not ALL_PROJECTS:
+            other = {int(r[0]) for r in db.execute("SELECT ref FROM web_projects WHERE kind='knowledge' AND "
+                                                   "project IS NOT ?", (project,))}
+            if other:
+                kept = [n for n, row in enumerate(index.live) if row[0] not in other]
+                candidates, scores = [index.rows[n] for n in kept], [scores[n] for n in kept]
         if semantic.get_config(db).enabled:     # rank() answers (None, lexical) at once when it is off: not asked
-            found, retrieval = semantic.rank(db, topic, index.rows, scores, limit=min(100, limit))
+            found, retrieval = semantic.rank(db, topic, candidates, scores, limit=min(100, limit))
             if found is not None:
                 ranked = [(score, item["id"]) for score, item in found]
         if ranked is None:          # off, not configured or unreachable: the lexical ranking, as before
-            live = index.live
-            ranked = sorted(((s, live[n][0]) for n, s in enumerate(scores) if s > 0),
+            ranked = sorted(((s, candidates[n]["id"]) for n, s in enumerate(scores) if s > 0),
                             key=lambda x: (-x[0], -x[1]))[:min(100, limit)]
         # Only what is returned is decoded, and it is read now: an item that stopped being live since the index
         # was read (forgotten, superseded, archived by another connection) is left out.
@@ -352,8 +369,11 @@ def open_question(db, scope, question, now) -> int:
         if question not in found[1] and len(found[1]) + len(question) + 9 <= MAX_QUESTION:
             db.execute("UPDATE pending SET question=? WHERE id=?", (f"{found[1]}\nUpdate: {question}", found[0]))
         return found[0]
-    return db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(NULL,'ask',?,?,?)",
-                      (scope, question, now)).lastrowid
+    from . import projects          # V1 K3: a question inherits the project of its task or knowledge item
+    pid = db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(NULL,'ask',?,?,?)",
+                     (scope, question, now)).lastrowid
+    projects.tag(db, "pending", pid, projects.of_scope(db, scope))
+    return pid
 
 
 # An action task's questions (scope web:action:<task id>) have their own limit (NERVOUS AMENDMENTS E3: settings
@@ -741,14 +761,17 @@ def reject(db, knowledge_id, now, *, note="") -> dict:
     return _owner_status(db, knowledge_id, "rejected", now, note)
 
 
-def assert_fact(db, statement, now, *, note="") -> dict:
+def assert_fact(db, statement, now, *, note="", project=None) -> dict:
     """Record the owner's own assertion as knowledge with provenance 'user_asserted' (ADR-038): status
     'accepted' (the owner said it), verification state 'not_evaluated' (no evidence was examined), confidence 0.5
     (no web evidence either way). It is never mixed with verified conclusions: a live row of the same (or a
     near-identical) key stating the same values is left as it is ("already known"); one stating other values is
     superseded by a NEW version (old row kept with its interval, a knowledge -> knowledge 'supersedes' edge and a
     'reversed' feedback row). Web evidence never supersedes a user-asserted row (consolidate records a
-    contradiction and asks the owner instead)."""
+    contradiction and asks the owner instead).
+    V1 K3: `project` (projects.name) tags the item; None is standing knowledge. Only an item of the same project, or
+    a standing one when the assertion is standing, is ever superseded or asked about here: items of different projects
+    stand side by side (a standing item against a project item is the "which project" question at recall)."""
     from . import claims, temporal, text
     from .consolidate import SIMILAR_KEY, _compare, _similar, next_version
     if not isinstance(statement, str) or not statement.strip() or len(statement) > 2000:
@@ -762,8 +785,8 @@ def assert_fact(db, statement, now, *, note="") -> dict:
     state.require_writable(db)
     with store.write(db):
         live = [r for r in rows(db, f"status IN ({','.join('?' * len(state.LIVE_KNOWLEDGE))})", state.LIVE_KNOWLEDGE)
-                if r["key"] == key or max(_similar(r["key"], key),
-                                          _similar(claims.claim_key(r["statement"]), key)) >= SIMILAR_KEY]
+                if r["project"] == project and (r["key"] == key or max(_similar(r["key"], key),
+                                          _similar(claims.claim_key(r["statement"]), key)) >= SIMILAR_KEY)]
         current = max(live, key=lambda r: (r["key"] == key, r["version"])) if live else None
         if current is not None and _compare(values, polarity, current)[0] == "same":
             return {"id": current["id"], "status": "unchanged", "provenance": current["provenance"],
@@ -779,16 +802,18 @@ def assert_fact(db, statement, now, *, note="") -> dict:
             (key, next_version(db, key), statement, temporal.CATEGORY_FRESHNESS[category], now, now, now,
              state.dumps(values), polarity, "asserted by the owner" + (f": {note}" if note else ""), now, now,
              state.dumps(verification))).lastrowid
+        from . import projects
+        projects.tag(db, "knowledge", kid, project)
         superseded, asked = None, None
         if current is not None:
             superseded = current["id"]
             _replace_by_owner(db, current, kid, key, now)
         else:
-            asked = _ask_replaces(db, kid, statement, key, now)
+            asked = _ask_replaces(db, kid, statement, key, now, project)
         store.bump(db, "teacher_interventions")
         version = store.bump_state_version(db)
     return {"id": kid, "status": "accepted", "provenance": "user_asserted", "superseded": superseded,
-            "state_version": version} | ({"asked": asked} if asked else {})
+            "project": project, "state_version": version} | ({"asked": asked} if asked else {})
 
 
 def _replace_by_owner(db, current, kid, key, now):
@@ -816,19 +841,22 @@ REPLACES = "web:replaces:"      # web:replaces:<new id>:<old id>
 def shares_subject(key, other) -> bool:
     """Two claim keys (claims.claim_key: numbers and units already left out) name the same subject with another
     value: once the tokens that differ are set aside at least two are left, and at most one differs on each side (the
-    value: "metric" against "imperial"). Spec section 5, Also; the project condition waits for the project column."""
+    value: "metric" against "imperial"). Spec section 5, Also; the project condition is _ask_replaces' (same project)."""
     a, b = set(str(key or "").split()), set(str(other or "").split())
     return a != b and len(a & b) >= 2 and len(a - b) <= 1 and len(b - a) <= 1
 
 
-def _ask_replaces(db, kid, statement, key, now) -> dict | None:
+def _ask_replaces(db, kid, statement, key, now, project=None) -> dict | None:
     """The owner's new item #kid, below the supersession similarity of every live item, shares its subject with a
-    live owner item (shares_subject): ask once whether it replaces it (the most recent such item); nothing changes
-    until the owner answers (apply_review, kind 'replaces'). Caller owns the txn. {"replaces", "pending_id"} or None."""
+    live owner item of the same project (shares_subject; V1 K3: both standing, or both of `project`): ask once whether
+    it replaces it (the most recent such item); nothing changes until the owner answers (apply_review, kind
+    'replaces'). Items of different projects never ask this of each other, and a standing item against a project item
+    is left to the "which project" question at recall (projects.which_project). Caller owns the txn.
+    {"replaces", "pending_id"} or None."""
     from . import claims
     found = [r for r in rows(db, f"provenance='user_asserted' AND id<>? AND status IN "
                                  f"({','.join('?' * len(state.LIVE_KNOWLEDGE))})", (kid, *state.LIVE_KNOWLEDGE))
-             if shares_subject(key, r["key"]) or shares_subject(key, claims.claim_key(r["statement"]))]
+             if r["project"] == project and (shares_subject(key, r["key"]) or shares_subject(key, claims.claim_key(r["statement"])))]
     if not found:
         return None
     old = max(found, key=lambda r: (r["updated_at"], r["id"]))

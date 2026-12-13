@@ -383,7 +383,8 @@ def _context(context):
 
 
 def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-           parent=None, proposed=False, context=None, request=None, nervous_offer=True) -> dict:
+           parent=None, proposed=False, context=None, request=None, nervous_offer=True, surface=None,
+           project=None, resume=False) -> dict:
     """Queue a research task. The objective passes the privacy screen (private terms, evidence roots, e-mail
     addresses, phone numbers, ...) unless authorization == 'owner-approved-disclosure'. `proposed=True` creates a
     proposal the worker skips until the owner authorises it (pending scope web:research:<id>). `context` carries
@@ -395,12 +396,48 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     event, and a submission whose tag a task of the same family already carries returns that task with
     `replayed: true` (by_request()); nothing new is queued. An action task (mode `act`, prepare) is never joined to
     another: asking twice to do something is two actions (NERVOUS SPEC 10.4). `nervous_offer=False` (a model tool)
-    keeps prepare from offering an action."""
+    keeps prepare from offering an action.
+    V1 K3, K4 (spec 5.3, 5.4): an owner's ask box passes its `surface` (projects.surface_of). The objective's "for
+    project X:" / "no project" prefix is then parsed and stripped here, before anything else reads the objective; the
+    named project (or `project`, from `--project`) becomes the surface's active one, and the task records the active
+    project. With `resume` a closed set of wordings ("pick up where we stopped", "what changed since we last looked?")
+    is answered by resume.resolve before prepare(): a state card (kind "resume" or "what_changed") or one question
+    (kind "which_task"), with no task inserted, no web access needed and no budget spent. A request that names no
+    project while none is active, whose recalled knowledge disagrees across projects, gets the one "which project"
+    question (kind "which_project") and nothing is queued. Without `surface` nothing of this runs."""
     if request is not None and (not isinstance(request, str) or not 0 < len(request) <= 64):
         raise ValidationError("request must be a tag string")
+    if surface is not None:
+        from . import projects
+        said = projects.parse(objective)
+        objective = said["rest"]
+        named = project is not None or said["named"]
+        if named:
+            project = projects.name(project) if project is not None else said["project"]
+            with store.write(db):
+                projects.remember(db, surface, now, project=project)
+        else:
+            project = projects.surface(db, surface)["project"]
+        if said["named"] and not (isinstance(objective, str) and objective.strip()):
+            return {"kind": "project", "project": project,
+                    "said": f"Project {project} is active here until you name another or say «no project»."
+                    if project else "No project is active here: only what applies everywhere is used."}
+        if resume:
+            from . import resume as resuming
+            answer = resuming.resolve(db, objective, now, origin=origin, family=family, surface=surface,
+                                      project=project)
+            if answer is not None:
+                return answer
+        if not named and project is None and isinstance(objective, str) and objective.strip():
+            asked = projects.which_project(db, " ".join(objective.split()), now)
+            if asked is not None:
+                return asked
+    elif project is not None:
+        from . import projects
+        project = projects.name(project)
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context,
-                       nervous_offer=nervous_offer)
+                       nervous_offer=nervous_offer, project=project)
     prepared["request"] = request
     admissible = None
     if prepared["sleep_reserve"] and not prepared["proposed"] and is_autonomous(prepared["origin"]):
@@ -421,6 +458,9 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
                 prepared["choice"] = record(choice["mode"], "rules", choice["because"], choice["rules_mode"],
                                             "ended_meanwhile")
             task_id = insert(db, prepared, now)
+            if surface is not None:
+                from . import projects
+                projects.remember(db, surface, now, task_id=task_id)
             store.bump_state_version(db)
     if replayed is not None:
         return get(db, replayed) | {"replayed": True}
@@ -464,7 +504,7 @@ def duplicate(db, prepared):
 
 
 def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-            parent=None, proposed=False, context=None, nervous_offer=True) -> dict:
+            parent=None, proposed=False, context=None, nervous_offer=True, project=None) -> dict:
     """Validate a submission (submit's checks, no write). Returns what insert() records. A given mode is used as it
     is. Without one: with the `kind_choice` setting off, the wording rules' kind (intent.assess) and nothing else,
     as before AUTO-KIND; with it on, the kind is chosen after the privacy screen and after every refusal that needs
@@ -517,7 +557,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         places = intake.offer(db, origin, family, now)      # None without a live grant for this origin (I1)
     if mode is None:
         from . import intent, knowledge
-        known = knowledge.query(db, objective, now)["items"]
+        known = knowledge.query(db, objective, now, project=project)["items"]
         rules = intent.assess(objective, now=now, known=known)
         mode = rules["mode"]
         if places:
@@ -582,7 +622,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     return {"objective": objective, "mode": mode, "proposed": bool(proposed), "origin": origin, "family": family,
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
             "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice, "action": action,
-            "sleep_reserve": cfg.sleep_reserve}     # R1-C: read with the rest, so submit asks nothing more at 0
+            "sleep_reserve": cfg.sleep_reserve} | ({"project": project} if project is not None else {})  # V1 K3     # R1-C: read with the rest, so submit asks nothing more at 0
 
 
 def _acts_without_web(db, objective, now, origin, family, *, mode, nervous_offer) -> bool:
@@ -621,6 +661,8 @@ def insert(db, prepared, now) -> str:
                 prepared["origin"], prepared["family"], prepared["parent"],
                 state.dumps(budget), state.dumps(Usage().to_json()),
                 state.dumps(prepared["initial"]) if prepared["initial"] else None, now, now))
+    from . import projects
+    projects.tag(db, "task", task_id, prepared.get("project"))       # V1 K3
     detail = {"mode": prepared["mode"], "origin": prepared["origin"], "budget": budget,
               "proposed": prepared["proposed"], "disclosure_authorized": prepared["disclosure_authorized"]}
     if prepared["clamped"]:
@@ -748,6 +790,8 @@ def _public(task) -> dict:
     out["proposed"] = task["stage"] == "proposed"
     out["origin_label"] = origin_label(task.get("origin"), task.get("family"))
     out["worker_alive"] = worker_alive(task)
+    if task.get("project") is not None:         # V1 K3: only a tagged task carries it (the shape is otherwise as before)
+        out["project"] = task["project"]
     return out
 
 
@@ -835,6 +879,7 @@ class _Run:
         self.db, self.services, self.resumed = db, services, resumed
         self.id, self.objective, self.mode = task["id"], task["objective"], task["mode"]
         self.origin = task.get("origin") or ""
+        self.project = task.get("project")       # V1 K3: memory recalls standing items and this project's only
         self.budget = Budget.from_json(task["budget"])
         self.checkpoint = task["checkpoint"] or {}
         self.authorized = self.checkpoint.get("authorization") == AUTHORIZED_DISCLOSURE
@@ -1052,7 +1097,7 @@ class _Run:
     def discover(self):
         from . import intent, knowledge
         now = self.clock()
-        known = knowledge.query(self.db, self.objective, now)["items"]
+        known = knowledge.query(self.db, self.objective, now, project=self.project)["items"]
         assessment = intent.assess(self.objective, now=now, known=known)
         assessment["assessed_mode"], assessment["mode"] = assessment.get("mode"), self.mode
         packages = (self.checkpoint.get("context") or {}).get("packages")
@@ -2690,7 +2735,7 @@ def _execute(db, task_id, services, *, resume):
             from . import knowledge
             assessment = run.checkpoint.get("assessment") or {}
             chosen = set(assessment.get("memory_items") or run.checkpoint.get("known", []))
-            found = knowledge.query(db, task["objective"], run.clock())["items"]
+            found = knowledge.query(db, task["objective"], run.clock(), project=run.project)["items"]
             # The items were chosen (and, with a model, confirmed) at discovery. This second lookup can rank
             # differently (the memory models failed in between and the ranking is lexical again): an approved item
             # it does not return is loaded by its id, so the answer never loses the facts it was approved on.
@@ -3071,7 +3116,8 @@ def _nothing_read(db, run, report, why):
     known = []
     try:
         from . import knowledge
-        known = [i for i in knowledge.query(db, run.objective, run.clock())["items"]
+        known = [i for i in knowledge.query(db, run.objective, run.clock(),
+                                            project=getattr(run, "project", None))["items"]
                  if i["id"] in set(run.checkpoint.get("known") or []) and not i["contested"]]
     except Exception:   # pointing at prior knowledge is best effort; the failure stands
         known = []

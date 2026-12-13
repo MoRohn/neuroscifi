@@ -115,6 +115,7 @@ CHANGED_28 = {("table", "improvement_ledger")}     # built again: decided_by may
 CHANGED_28 |= {("table", "web_tasks")}       # and 30's: mode act, status acting (NERVOUS E1); the same rows
 CHANGED_28 |= {("table", t) for t in schema.KNOWLEDGE_IDS_REBUILT}   # and 35's: AUTOINCREMENT (V1 K6); the same rows
 ADDED_29 |= _added("web_task_premises")     # and 34's (V1 K1, tests/instance/test_knowledge_ids_migration.py), empty
+ADDED_29 |= _added("web_projects") | _added("web_surfaces") | _added("web_update_classes")   # and 36's (V1 K3), empty
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 

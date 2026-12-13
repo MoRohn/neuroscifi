@@ -2779,6 +2779,56 @@ _MIGRATION_35 = (
                    "CREATE INDEX web_hypotheses_task ON web_hypotheses(task_id)"))
     + _high_water_35("web_knowledge", _KNOWLEDGE_NAMED_35) + _high_water_35("web_hypotheses", _HYPOTHESIS_NAMED_35))
 
+# ---- version 36 (V1 K3, K4, K7: the owner's project tag; the active project and last subject per surface; triage) ---
+# A project is the owner's tag, stored as webcortex.projects.name gives it (trimmed, single spaces, casefolded), so an
+# exact match is case-insensitive. It is kept in web_projects, one row per tagged task, knowledge item or question
+# (kind, ref = the row's id as text), not in a column of those tables: SQLite has no ADD COLUMN IF NOT EXISTS, and
+# every migration from 14 on must run a second time on a file that has it and change nothing. A row with no project
+# row is standing (everything made before v1, assumption A4). The tag goes with its row (triggers). web_surfaces keeps,
+# per surface ("console", "cli", "voice", "pocket:<family digest>"), the project the owner named last (it stays active
+# for follow-ups) and the task last talked about (owner decision D-V1); a forgotten task leaves it (trigger).
+PROJECT_VERSION = 36
+PROJECT_TABLES = ("web_projects", "web_surfaces", "web_update_classes")
+_PROJECT = "project IS NULL OR (typeof(project) = 'text' AND length(project) BETWEEN 1 AND 64)"
+_MIGRATION_36 = f"""
+    CREATE TABLE IF NOT EXISTS web_projects(
+      kind TEXT NOT NULL CHECK(kind IN ('task','knowledge','pending')),
+      ref TEXT NOT NULL CHECK(typeof(ref) = 'text' AND length(ref) BETWEEN 1 AND 64),
+      project TEXT NOT NULL CHECK(typeof(project) = 'text' AND length(project) BETWEEN 1 AND 64),
+      PRIMARY KEY(kind, ref));
+    CREATE INDEX IF NOT EXISTS web_projects_project ON web_projects(kind, project);
+    CREATE TRIGGER IF NOT EXISTS web_projects_knowledge_gone AFTER DELETE ON web_knowledge
+      BEGIN DELETE FROM web_projects WHERE kind = 'knowledge' AND ref = CAST(OLD.id AS TEXT); END;
+    CREATE TRIGGER IF NOT EXISTS web_projects_pending_gone AFTER DELETE ON pending
+      BEGIN DELETE FROM web_projects WHERE kind = 'pending' AND ref = CAST(OLD.id AS TEXT); END;
+    CREATE TABLE IF NOT EXISTS web_surfaces(
+      surface TEXT PRIMARY KEY CHECK(typeof(surface) = 'text' AND length(surface) BETWEEN 1 AND 128),
+      project TEXT CHECK({_PROJECT}),
+      task_id TEXT CHECK(task_id IS NULL OR (typeof(task_id) = 'text' AND length(task_id) BETWEEN 1 AND 64)),
+      updated_at REAL NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS web_surfaces_task_gone AFTER DELETE ON web_tasks
+      BEGIN UPDATE web_surfaces SET task_id = NULL WHERE task_id = OLD.id;
+            DELETE FROM web_update_classes WHERE task_id = OLD.id;
+            DELETE FROM web_projects WHERE kind = 'task' AND ref = OLD.id; END;
+    -- V1 K7 (spec 5.11): each new dated source judged for a task's subject gets one class, with the knowledge version
+    -- it was judged against; counts are recomputed from these rows. They go with the task, the source or the item.
+    CREATE TABLE IF NOT EXISTS web_update_classes(
+      task_id TEXT NOT NULL CHECK(typeof(task_id) = 'text' AND length(task_id) BETWEEN 1 AND 64),
+      source_id INTEGER NOT NULL CHECK(typeof(source_id) = 'integer'),
+      class TEXT NOT NULL CHECK(class IN ('other_project','older_period','repeat','changes','confirms','new',
+        'irrelevant')),
+      knowledge_id INTEGER CHECK(knowledge_id IS NULL OR typeof(knowledge_id) = 'integer'),
+      knowledge_version INTEGER CHECK(knowledge_version IS NULL OR typeof(knowledge_version) = 'integer'),
+      repeat_of INTEGER CHECK(repeat_of IS NULL OR typeof(repeat_of) = 'integer'),
+      project TEXT CHECK({_PROJECT}),
+      judged_at REAL NOT NULL,
+      PRIMARY KEY(task_id, source_id));
+    CREATE TRIGGER IF NOT EXISTS web_update_classes_source_gone AFTER DELETE ON web_sources
+      BEGIN DELETE FROM web_update_classes WHERE source_id = OLD.id OR repeat_of = OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS web_update_classes_knowledge_gone AFTER DELETE ON web_knowledge
+      BEGIN DELETE FROM web_update_classes WHERE knowledge_id = OLD.id; END
+    """
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3851,6 +3901,8 @@ MIGRATIONS = [
     _MIGRATION_34,
     # ---- version 35 (V1 K6: knowledge and hypothesis ids are never given again) -------------------------------------
     _MIGRATION_35,
+    # ---- version 36 (V1 K3, K4, K7: projects; the active project and last subject per surface; triage) -----------
+    _MIGRATION_36,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

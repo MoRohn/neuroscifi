@@ -865,12 +865,16 @@ def _ask(db, a, now):
                 "history": evolution.changes(db, topic, now),
                 "note": "answered from stored knowledge versions, evidence and hypotheses; no web search was made "
                         "(add --web to research the question on the web)"}
-    follow = intent.followup(a.objective)
+    from . import projects
+    follow = None if intent.resume_intent(projects.parse(a.objective)["rest"]) else intent.followup(a.objective)
     if follow:
         raise ValidationError(follow["clarify"])
     budget = _json_arg(a.budget_json, "--budget-json") if a.budget_json else None
     task = _cli_words(orchestrator.submit, db, a.objective, now, budget=budget, origin="cli",
-                      authorization=orchestrator.AUTHORIZED_DISCLOSURE if a.allow_private_terms else None)
+                      authorization=orchestrator.AUTHORIZED_DISCLOSURE if a.allow_private_terms else None,
+                      surface="cli", project=a.project, resume=True)
+    if "id" not in task:            # V1 K3, K4: a state card, a project choice or one question; nothing was queued
+        return task
     if a.queue:
         return _with_choice(task) | {"note": "queued for the worker (nsf web work)"}
     return _with_choice(_with_caution(db, _run_task(db, a, task["id"])))
@@ -1292,6 +1296,8 @@ def register(sub):
     p.add_argument("--queue", action="store_true", help="only enqueue; `nsf web work` runs it")
     p.add_argument("--allow-private-terms", action="store_true",
                    help="authorise disclosing private data the objective contains (owner-approved-disclosure)")
+    p.add_argument("--project", help="the project this is for; it stays active for the next questions asked here "
+                                     "until another is named (same as starting the question with «for project NAME:»)")
     p = cmd("crawl", _crawl, "investigate these sources: a bounded same-site crawl from URL(s) into a research task")
     p.add_argument("urls", nargs="+", metavar="URL")
     p.add_argument("--max-pages", type=_positive_int, default=10, help="pages to read (default 10; budget ceiling "

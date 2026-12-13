@@ -437,9 +437,12 @@ class Bridge:
         # reaches answer synthesis as a style instruction (task context), under the same evidence guard
         context = {"presentation": " ".join(instruction.split())[:200]} if instruction and instruction.strip() else None
 
-        def submit():
+        from ..webcortex import projects
+
+        def submit():       # V1 K3, K4: the same project prefix and resume answers as the console and Pocket
             return orchestrator.submit(db, objective, self.clock(), origin=principal.origin, family=principal.family,
-                                       authorization=authorization, context=context)
+                                       authorization=authorization, context=context, resume=True,
+                                       surface=projects.surface_of(principal.origin, principal.family))
         try:
             task = principal.admit(submit) if principal.admit else submit()
         except ValidationError as err:
@@ -456,6 +459,8 @@ class Bridge:
             return _say("refused", f"I couldn't start that research: {str(err)[:200]}")
         if task is None:
             return _say("refused", "This device has reached its hourly research limit.")
+        if "id" not in task:            # a state card, a project choice or one question: nothing was queued
+            return _resumed(task)
         again = task.get("deduplicated")
         line = ("I'm already researching that." if again else "I'm researching that now. I'll tell you what I find.")
         text = f"{line} Task: {task['objective'][:300]}" + (f" (then: {instruction[:200]})" if instruction else "")
@@ -666,6 +671,13 @@ class Bridge:
             last = ctx.get("last_objective")
             if last:
                 return self._submit(db, principal, ctx, last, instruction=ctx.get("last_instruction"))
+            from ..webcortex import projects, resume     # V1 K4: the durable task table, as the other surfaces
+            surface = projects.surface_of(principal.origin, principal.family)
+            answer = resume.resolve(db, "pick up where we stopped", self.clock(), origin=principal.origin,
+                                    family=principal.family, surface=surface,
+                                    project=projects.surface(db, surface)["project"])
+            if answer and answer.get("card") or answer and answer["kind"] == "which_task":
+                return _resumed(answer)
             return _say("continue_research", "There is no previous investigation to continue.")
         if task["status"] in ("partial", "cancelled", "failed"):
             if not principal.research:
@@ -747,3 +759,25 @@ class Bridge:
     def _handoff(self, db, principal, ctx, _):
         return self._confirm("handoff", "handoff", {}, "Move the microphone to this device? The other device "
                                                         "stops listening.")
+
+
+def _resumed(answer) -> Reply:
+    """V1 K3, K4: a reply for submit's answers that queue nothing (a state card, a project choice, one question). The
+    card's goal and next step are said; the task is the reply's task, whose card the console and Pocket show."""
+    kind = answer.get("kind")
+    if kind in ("which_task", "which_project"):
+        return _say("clarify", answer["question"])
+    if kind == "project":
+        return _say("project", answer["said"])
+    card = answer.get("card")
+    if not card:
+        return _say("continue_research", answer.get("said") or "There is no earlier work of yours to pick up.")
+    goal, step = card["goal"], card.get("next_step") or {}
+    line = f"We were on: {goal['objective'][:200]} ({goal['status']})."
+    if step.get("question_id"):
+        line += f" Question {step['question_id']} is waiting for your answer."
+    reply = Reply("continue_research", speech=[line], text=line, task_id=goal["task_id"],
+                  actions=[{"kind": "context", "last_task_id": goal["task_id"],
+                            "last_objective": goal["objective"][:300]}])
+    reply.about.append(("task", goal["task_id"]))
+    return reply
