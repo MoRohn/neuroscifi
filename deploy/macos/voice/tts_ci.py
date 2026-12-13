@@ -97,6 +97,10 @@ def refused(home) -> dict:
     path = Path(where["model"]) / item["path"]
     aside = path.with_name(path.name + ".aside")
     out = {"file": item["path"], "stop": tts.stop(run=_run)["detail"]}
+    waited = time.time()                        # bootout returns before launchd has let the agent go: a start
+    while time.time() - waited < 60 and tts.supervision.loaded(tts.label(), run=_run) is not False:
+        time.sleep(1)                           # meanwhile is a kickstart of the agent on its way out (the runner)
+    out["unloaded_after"] = round(time.time() - waited, 1)
     path.rename(aside)
     try:
         out["start"] = tts.start(run=_run)["detail"]
