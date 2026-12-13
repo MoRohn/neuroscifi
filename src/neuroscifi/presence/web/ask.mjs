@@ -904,7 +904,11 @@ export function mountAsk(root, options = {}) {
     render,
     // the active project beside the line (V1 K3): `text` its words (ask-state projectLine), `active` whether a project
     // is active (then it shows even while the line is empty)
-    setContext(text, active = false) { contextText = typeof text === 'string' ? text : ''; contextActive = active === true; sync(); },
+    setContext(text, active = false) {
+      const next = typeof text === 'string' ? text : '';
+      if (next === contextText && (active === true) === contextActive) return;   // unchanged: nothing is redrawn
+      contextText = next; contextActive = active === true; sync();
+    },
     // what the line shows now (the adapters draw a task's poll only over its own thread or an empty line: M1)
     shown: () => shownVm,
     // a task's change said without drawing it (a message stays on the line: M1), as render() says it (M3)

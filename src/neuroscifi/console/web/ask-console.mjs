@@ -143,8 +143,8 @@ export function mountConsoleAsk(root, ctx) {
         return outcomeOfError(error);
       }
       const outcome = outcomeOf(t);
-      if (t && typeof t === 'object' && Object.hasOwn(t, 'active_project')) context(t.active_project);
-      if (outcome.kind === 'continuity') { shown(t); return outcome; }
+      if (outcome.kind === 'continuity') { context(projectOf(t), true); shown(t); return outcome; }
+      context(undefined);
       if (outcome.kind === 'task' && typeof t.id === 'string') {
         became = true;
         about = t.id;
@@ -161,8 +161,14 @@ export function mountConsoleAsk(root, ctx) {
   }
 
   // ---- continuity (V1 P-b, P-d) -----------------------------------------------------------------------------------
-  // the active project beside the line (plain text: spec 5.3)
-  function context(project) { ask.setContext(projectLine(project), typeof project === 'string' && project !== ''); }
+  // the active project beside the line (plain text: spec 5.3): "Project: name" while one is active, on every line;
+  // "No project" beside a continuation and a card only (`said`), so that no other state of the line gains a row
+  let project = null;
+  function context(next, said = false) {
+    if (next !== undefined) project = typeof next === 'string' && next !== '' ? next : null;
+    ask.setContext(project || said ? projectLine(project) : '', project !== null);
+  }
+  const projectOf = (a) => (Object.hasOwn(a, 'active_project') ? a.active_project : Object.hasOwn(a, 'project') ? a.project : undefined);
   // an answer of the resolver drawn: the what-changed revision in the page's part of the details, opened once the
   // line has drawn it (ask.mjs renders the outcome after onSubmit returns). The calculation form (answer-frame.mjs
   // drawCalculation) is not placed: no server answer carries a calculation yet, nor is there a request to re-ask one
@@ -174,16 +180,20 @@ export function mountConsoleAsk(root, ctx) {
   }
   // on load and on return: the one continuation from the resolver's card, when the line has nothing else to say
   async function offer() {
+    const before = ask.shown();
+    if (about || before.thread || (before.line && before.from !== 'continuity') || ask.busy) return;   // no request
     let answer;
     try { answer = await ctx.api('GET', '/api/web/resume'); } catch { return; }
     if (!answer || typeof answer !== 'object') return;
-    context(answer.active_project);
     const now = ask.shown();
-    if (about || now.thread || (now.line && now.from !== 'continuity') || ask.busy) return;
-    ask.render(fromContinuity(answer, { app: 'console', offer: true }));
+    const vm = fromContinuity(answer, { app: 'console', offer: true });
+    const offered = !(about || now.thread || (now.line && now.from !== 'continuity') || ask.busy || !vm.line);
+    context(projectOf(answer), offered && vm.line !== '');
+    if (offered) ask.render(vm);   // else nothing to offer, or the line says something else
   }
   async function card(task) {
     const answer = await ctx.api('GET', `/api/web/resume?task=${encodeURIComponent(task)}`);
+    context(projectOf(answer), true);
     shown(answer, true);
   }
 

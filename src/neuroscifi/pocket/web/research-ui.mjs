@@ -1057,7 +1057,7 @@ const FOLLOWED="Read only here: asked on another of your devices. Cancel or cont
 const CONTINUITY=["resume","what_changed","which_task","which_project","project"];
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)offerResume();});
 async function offerResume(){
-  if(!paired||!research)return;
+  if(!paired||!research||!pocketAsk.idle())return;   // asked only while the line is free: no request otherwise
   try{pocketAsk.continuity(await call("research_resume",{}),true);}catch{}
 }
 async function pickUp(id){

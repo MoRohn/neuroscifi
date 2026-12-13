@@ -133,6 +133,7 @@ export function mountPocketAsk(root, ctx) {
     // still not followed, so its Cancel stays beside the message (keep(); LIVING S1 fix round, B2)
     const before = { about, lastRow: lastRow ?? (about ? { id: about, status: 'queued' } : null) };
     held = before;
+    context(undefined);   // "No project" was said beside a continuation only
     following = about = shownTask = lastRow = null;
     tracked = false;
     outboxShown = false;
@@ -268,19 +269,27 @@ export function mountPocketAsk(root, ctx) {
   }
 
   // ---- continuity (V1 P-b, P-d) -----------------------------------------------------------------------------------
-  // the active project beside the line (plain text: spec 5.3)
-  function context(project) { ask.setContext(projectLine(project), typeof project === 'string' && project !== ''); }
+  // the active project beside the line (plain text: spec 5.3): "Project: name" while one is active, on every line;
+  // "No project" beside a continuation and a card only (`said`), so that no other state of the line gains a row
+  let project = null;
+  function context(next, said = false) {
+    if (next !== undefined) project = typeof next === 'string' && next !== '' ? next : null;
+    ask.setContext(project || said ? projectLine(project) : '', project !== null);
+  }
+  const projectOf = (a) => (Object.hasOwn(a, 'active_project') ? a.active_project : Object.hasOwn(a, 'project') ? a.project : undefined);
   // an answer of the resolver (research_resume, or research_submit's for a typed "pick up"): its card, or with
   // `offer` the one continuation on load, drawn only over an empty line
   function continuity(answer, offerOnly = false) {
     if (!answer || typeof answer !== 'object') return;
-    if (Object.hasOwn(answer, 'active_project')) context(answer.active_project);
     if (offerOnly) {
       const now = ask.shown();
-      if (about || now.thread || now.line || resting) return;
-      ask.render(fromContinuity(answer, { app: 'pocket', offer: true }));
+      const vm = fromContinuity(answer, { app: 'pocket', offer: true });
+      const offered = !(about || now.thread || now.line || resting || !vm.line);
+      context(projectOf(answer), offered);
+      if (offered) ask.render(vm);   // else nothing to offer, or the line says something else
       return;
     }
+    context(projectOf(answer), true);
     about = following = null;
     ask.setDetails(answer.kind === 'what_changed' ? drawWhatChanged(answer.what_changed) : null);
     ask.render(fromContinuity(answer, { app: 'pocket' }));
@@ -292,6 +301,8 @@ export function mountPocketAsk(root, ctx) {
     talk,
     context,
     continuity,
+    // whether the line is free for the one continuation: no focus task, nothing said, no question waiting (V1 P-b)
+    idle() { const now = ask.shown(); return !(about || now.thread || now.line || resting); },
     following: () => following,
     // the page's focus task (LIVING S1): the one this page last sent or opened, or null
     focused: () => about,
