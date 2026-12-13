@@ -143,7 +143,7 @@ def serve(config, *, watch=None, take=None) -> int:
         # nor starting this launcher again each time) until the files change (a fetch) or it is stopped
         return MEMORY.hold_closed(("listen",), "server", take=take,
                                   watch_paths=[os.path.join(config["model"], f["path"]) for f in config["files"]]
-                                  + [config[k] for k in ("config_file",) if config.get(k)])
+                                  + [config[k] for k in ("config_file", "key_file") if config.get(k)])
     env = server_env(config)
     os.makedirs(env["TMPDIR"], exist_ok=True, mode=0o700)
     fd = MEMORY.listen_socket("listen", config["port"], take=take)
@@ -164,7 +164,7 @@ def main(argv=None) -> int:
     if a.what == "metal":
         print(json.dumps(metal(read_config(a.config)), sort_keys=True))
         return 0
-    return MEMORY.holding(("listen",), "server", lambda: serve(read_config(a.config)), watch_paths=(a.config,))
+    return MEMORY.holding(("listen",), "server", lambda: serve(read_config(a.config)), watch_paths=MEMORY.watched(a.config, read_config))
 
 
 if __name__ == "__main__":

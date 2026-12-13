@@ -65,6 +65,7 @@ LSOF_SECONDS = 10.0             # for one reading of the contained process's lis
 LISTEN_FIRST = 1.0              # seconds after the start of the first reading of its listeners (the backstop)
 LISTEN_POLL = 5.0               # seconds between two readings after that
 LISTEN_UNREAD = 3               # readings in a row that cannot be had, after which it is stopped (fails closed)
+HOLD_MAX_SECONDS = 600           # a hold ends with 1 after this long, so launchd checks the cause again (hold_closed)
 HOLD_POLL = 2.0                 # seconds between two looks at what a refused launcher waits on (hold_closed)
 # -B: the venv's bytecode is compiled when it is installed (uv --compile-bytecode); under the profile the venv is
 # read-only, and -I ignores PYTHONDONTWRITEBYTECODE, so without -B every start tried to write it (the runner's
@@ -461,7 +462,9 @@ def hold_closed(names, what, *, watch_paths=(), take=None, poll=None) -> int:
                 os.close(extra)
             fd = fds[0] if fds else None
         if fd is not None:
-            held.append(socket.socket(fileno=fd))
+            sock = socket.socket(fileno=fd)
+            sock.setblocking(False)           # select() then accept(): a client that resets in between must not block it
+            held.append(sock)
     if lost:
         log(f"{what}: launchd's socket {', '.join(lost)} cannot be held; launchd starts it again")
         for sock in held:
@@ -476,7 +479,7 @@ def hold_closed(names, what, *, watch_paths=(), take=None, poll=None) -> int:
 
     before_handlers = {signum: signal.signal(signum, stop) for signum in (signal.SIGTERM, signal.SIGINT)}
     poll = HOLD_POLL if poll is None else poll
-    before, closed = _signature(watch_paths), 0
+    before, closed, deadline = _signature(watch_paths), 0, time.monotonic() + HOLD_MAX_SECONDS
     log(f"{what}: not started; each connection to {', '.join(names)} is closed at once until it is stopped or what it "
         "was refused for changes")
     try:
@@ -496,6 +499,10 @@ def hold_closed(names, what, *, watch_paths=(), take=None, poll=None) -> int:
                 log(f"{what}: what it was refused for changed ({closed} connections closed meanwhile); launchd starts "
                     "it again")
                 return 1
+            if time.monotonic() >= deadline:
+                log(f"{what}: still not started after {HOLD_MAX_SECONDS:g} seconds ({closed} connections closed "
+                    "meanwhile); launchd starts it again to check again")
+                return 1
     finally:
         for sock in held:
             sock.close()
@@ -503,6 +510,16 @@ def hold_closed(names, what, *, watch_paths=(), take=None, poll=None) -> int:
             signal.signal(signum, handler)
     log(f"{what}: stopped ({closed} connections closed while it was not started)")
     return 0
+
+
+def watched(config_path, read) -> tuple:
+    """What a refused front or forwarder watches: its settings file and the key file those settings name (a key
+    file whose mode or owner is fixed ends the hold too). Settings that cannot be read: the file alone."""
+    try:
+        key = read(config_path).get("key_file")
+    except (SystemExit, OSError):
+        key = None
+    return (config_path, key) if key else (config_path,)
 
 
 def holding(names, what, start, *, watch_paths=(), take=None) -> int:
@@ -702,7 +719,8 @@ def main(argv=None) -> int:
     ap.add_argument("--config", required=True, help="the settings file darwin/memory.py writes")
     a = ap.parse_args(argv)
     if a.what == "forward":                     # the part with a Sockets entry: a refusal holds them closed
-        return holding(("embed", "rerank"), "forward", lambda: forward(read_config(a.config)), watch_paths=(a.config,))
+        return holding(("embed", "rerank"), "forward", lambda: forward(read_config(a.config)),
+                       watch_paths=watched(a.config, read_config))
     config = read_config(a.config)
     if a.what == "metal":
         print(json.dumps(metal(config), sort_keys=True))
