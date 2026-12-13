@@ -801,7 +801,7 @@ def test_the_small_real_model_is_pinned_by_revision_and_every_files_size_and_sha
     assert by["model-00002-of-00002.safetensors"].startswith("912becff8d60672a")
 
 
-def test_the_small_models_settings_hold_two_requests_of_2048_tokens(tmp_path):
+def test_the_small_models_settings_hold_one_request_of_2048_tokens(tmp_path):
     driver = _driver()
     (tmp_path / "small-record.json").write_text(json.dumps({"size": 5, "sha256": "ab" * 32}))
     (tmp_path / "Qwen3-1.7B").mkdir()
@@ -821,7 +821,7 @@ def test_the_small_probe_asks_every_chat_request_for_no_thinking_and_records_can
     (tmp_path / "small-record.json").write_text(json.dumps({"size": 5, "sha256": "ab" * 32}))
     a = type("A", (), {"evidence": tmp_path, "work": tmp_path, "port": 8811, "key": None, "model": "small",
                        "provider": "vllm-metal"})()
-    monkeypatch.setattr(driver, "_health", lambda timeout: False)
+    monkeypatch.setattr(driver, "_serving", lambda served, a, timeout: served == "nothing")
     assert driver.probe(a) == 3
     assert json.loads((tmp_path / "probe-small-vllm-metal.json").read_text())["verdict"] == \
         "cannot start on the runner"
@@ -830,7 +830,7 @@ def test_the_small_probe_asks_every_chat_request_for_no_thinking_and_records_can
     sent = []
     monkeypatch.setattr(client.Context, "post", lambda self, path, payload, **kw: sent.append((path, payload)))
     monkeypatch.setattr(client.Context, "stream", lambda self, path, payload, **kw: sent.append(("stream", payload)))
-    monkeypatch.setattr(driver, "_health", lambda timeout: True)
+    monkeypatch.setattr(driver, "_serving", lambda served, a, timeout: served == "qwen3-1.7b-q8_0-test")
     monkeypatch.setattr(driver, "_answers", lambda a, small=False: {"small": small})
 
     def probe(names, **kw):

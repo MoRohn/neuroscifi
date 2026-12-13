@@ -335,12 +335,13 @@ def _lines(folder) -> list:
 
 def _where_metal(work, model="tiny") -> dict:
     home = Path.home()
-    if model == "small":            # Qwen3-1.7B: 112 KiB of KV cache a token, 2 x 2048 tokens in 512 MiB
+    if model == "small":            # Qwen3-1.7B: 112 KiB of KV cache a token, 1 x 2048 tokens in 256 MiB (the runner
+        #                             paged memory out with 512 MiB and vllm-metal refused to start: run 49116421148)
         folder = Path(work) / SMALL["folder"]
         return {"model": str(Path(work)), "file": SMALL["gguf"], "port": PORT, "served_name": SMALL["served"],
                 "key_file": str(home / ".config" / "neuroscifi" / "inference" / "api_key"),
                 "files": [_small_line(work)], "config_dir": str(folder), "config_files": _lines(folder),
-                "kv_bytes": 512 << 20, "max_len": 2048, "max_seqs": 2, "batched_tokens": 2048,
+                "kv_bytes": 256 << 20, "max_len": 2048, "max_seqs": 1, "batched_tokens": 2048,
                 "scheduling": "priority", "tool_parser": "hermes"}
     folder = Path(work) / "tiny-qwen3moe"
     return {"model": str(Path(work)), "file": TINY["gguf"]["path"], "port": PORT, "served_name": TINY["served"],
@@ -578,13 +579,37 @@ def probe(a) -> int:
     return 0 if not bad else 1
 
 
+def _serving(served, a, timeout) -> bool:
+    """True once /v1/models through the front lists `served` and a one-token chat answers, within `timeout` s."""
+    key = Path(a.key or Path.home() / ".config" / "neuroscifi" / "inference" / "api_key").read_text().strip()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            with opener.open(urllib.request.Request(f"http://127.0.0.1:{a.port}/v1/models", headers=headers),
+                             timeout=10) as answer:
+                listed = [m.get("id") for m in json.loads(answer.read()).get("data", [])]
+            if served in listed:
+                body = json.dumps({"model": served, "messages": [{"role": "user", "content": "Hi"}],
+                                   "max_tokens": 1}).encode()
+                with opener.open(urllib.request.Request(f"http://127.0.0.1:{a.port}/v1/chat/completions", data=body,
+                                                        headers=headers, method="POST"), timeout=120) as answer:
+                    if answer.status == 200:
+                        return True
+        except (OSError, ValueError):
+            pass
+        time.sleep(5)
+    return False
+
+
 def probe_small(a) -> int:
     """L4 and L5 (and the rows they need) with the small real model, every chat request asking for no thinking; the
     raw answers kept either way."""
     from neuroscifi.stack import contract, weights
     from neuroscifi.stack.contract import client
     name = f"probe-small-{a.provider}.json"
-    if not _health(5):
+    if not _serving(SMALL["served"], a, 600):       # the small model itself answers (not a server still starting)
         _write(a.evidence, name, {"verdict": "cannot start on the runner", "rows": {}, "provider": a.provider})
         return 3
     real = weights.catalog()
