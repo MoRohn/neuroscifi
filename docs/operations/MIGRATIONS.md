@@ -78,7 +78,7 @@ Software of an earlier schema refuses a version-19 file; rollback is the owner's
 `artifacts`, `artifact_links`, `artifact_events` (append-only by trigger), `artifact_forgotten` (tombstones) and
 `artifact_gaps`, plus, on every reference column ADR-049 protects, triggers that refuse an artifact id
 (`schema.NO_ARTIFACT_TRIGGERS`). It reads and writes no existing row; it takes milliseconds. The bytes are not in the
-file: they live in `<stem>.artifacts.sqlite` beside it, which no checkpoint holds and a restore rebuilds for the copy.
+file: they live in `<stem>.artifacts.sqlite` beside it, which a restore rebuilds for the copy (since v1 from the checkpoint itself, which holds the bytes its index rows name; before v1 no checkpoint held them).
 Nothing writes to the tables unless the owner runs `nsf artifact add`. Software of an earlier schema refuses a
 version-20 file; rollback is the owner's own copy taken before the upgrade (section 2, \"Rollback\").
 

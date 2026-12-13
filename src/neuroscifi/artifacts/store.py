@@ -4,9 +4,18 @@ Where things live
 - The BYTES live outside the individual's file, in the sidecar `<stem>.artifacts.sqlite` next to it (the web cache's
   pattern, webcortex/cache.py): content-addressed by sha256, stored in rows of at most CHUNK bytes so that a read or an
   export streams with bounded memory, mode 0600 whatever the umask, WAL, `secure_delete` on, and a corrupt file is
-  renamed aside (`<name>.corrupt-<time>`) and replaced by an empty one, whose missing bytes the index then shows. The
-  sidecar is never part of a checkpoint. It also holds each artifact's TEXT LAYER (its own words as its decoder
-  returned them, at most TEXT_MAX_BYTES of UTF-8) and a made artifact's SPECIFICATION (its editable source).
+  renamed aside (`<name>.corrupt-<time>`) and replaced by an empty one, whose missing bytes the index then shows. It
+  also holds each artifact's TEXT LAYER (its own words as its decoder returned them, at most TEXT_MAX_BYTES of UTF-8)
+  and a made artifact's SPECIFICATION (its editable source).
+- A CHECKPOINT holds the sidecar's part its index rows name (v1 R-c, replacing ADR-071's "never part of a
+  checkpoint"). ADR-071 kept the bytes out of the individual's FILE (Hazard 4 of the cognition audit: bytes inside it
+  rode into every checkpoint and switched imagination's sandbox off above 512 MiB); keeping them out of the ARCHIVE too
+  meant that a restore took them from the live sidecar, so losing that one file lost every kept file for good. The
+  bytes still never enter the individual's file: `archive_into` copies them into the checkpoint's snapshot (tables
+  ARCHIVED, one chunk at a time), under the archive's one hash; `replay_archived` drops from an archive's copy what no
+  remaining index row names (so a restore or a rewrite after a forget carries no forgotten byte); `after_restore` gives
+  the restored file its sidecar from them first, then from the live sidecar, and checkpoints.restore drops the tables
+  from the copy before it is published.
 - The INDEX lives in the individual's file (schema 20): `artifacts` (one row per artifact: ids, the hash, the size,
   what was detected, origin, maker, the owner's label, a bounded JSON index holding describe() of the representation,
   the scope, the injection flag, the state), `artifact_links`, `artifact_events` (append-only), `artifact_forgotten`
@@ -66,12 +75,14 @@ Rules
   another word, as in plain text).
 - Restore (checkpoints.restore): `replay` removes from the archive's copy every artifact the live file has forgotten
   since; `after_restore` gives the restored file its own sidecar with the bytes, text layers and specifications its
-  remaining index rows name (copied from the live sidecar), marks the rows whose bytes are gone 'missing', and sweeps
+  remaining index rows name (from the archive when it holds them, else copied from the live sidecar: an archive
+  written before v1 holds none), marks the rows whose bytes are gone 'missing', and sweeps
   anything no row names. `reconcile` does the same check for the live store (with a grace period for an add in
   flight).
 """
 from __future__ import annotations
 
+from contextlib import closing
 import base64
 import binascii
 import bz2
@@ -1752,6 +1763,83 @@ def replay(copy, forgotten, now) -> int:
     return len(removed)
 
 
+# The sidecar's tables as a checkpoint's snapshot holds them (v1 R-c): only ever in a snapshot or an archive's copy,
+# never in an individual's file (checkpoints.restore drops them before it publishes).
+ARCHIVED = ("checkpoint_artifact_blobs", "checkpoint_artifact_chunks", "checkpoint_artifact_layers")
+_ARCHIVED_SCHEMA = """
+CREATE TABLE checkpoint_artifact_blobs(sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, chunks INTEGER NOT NULL,
+  stored_at REAL NOT NULL);
+CREATE TABLE checkpoint_artifact_chunks(sha256 TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL,
+  PRIMARY KEY(sha256, n));
+CREATE TABLE checkpoint_artifact_layers(artifact_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL,
+  stored_at REAL NOT NULL, PRIMARY KEY(artifact_id, kind));
+"""
+
+
+def archived_in(copy) -> bool:
+    return copy.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (ARCHIVED[0],)).fetchone() \
+        is not None
+
+
+def archive_into(snapshot, db_path) -> dict:
+    """Copy into a checkpoint's snapshot (its connection, before it is packed) the bytes, text layers and
+    specifications its index rows name, from the live sidecar beside `db_path`, read in one read transaction of its
+    own (never through the Sidecar class, which would quarantine a damaged file) and one chunk at a time. A sidecar
+    that cannot be read leaves them out: the checkpoint of the individual is not refused for it, and its rows then
+    restore as 'missing' unless the live sidecar has them. Returns {"artifacts", "artifact_bytes"} of what was
+    packed; {} when there is nothing to pack."""
+    for table in ARCHIVED:          # (a file unpacked by hand from an archive may still hold them)
+        snapshot.execute(f"DROP TABLE IF EXISTS {table}")
+    if not present(snapshot):
+        return {}
+    shas = [s for (s,) in snapshot.execute("SELECT DISTINCT sha256 FROM artifacts ORDER BY sha256")]
+    ids = [i for (i,) in snapshot.execute("SELECT id FROM artifacts ORDER BY id")]
+    live = Path(db_path).with_name(Path(db_path).stem + SIDECAR_SUFFIX)
+    if not shas or not live.is_file() or live.is_symlink():
+        return {}
+    snapshot.executescript(_ARCHIVED_SCHEMA)
+    count = size = 0
+    try:
+        with closing(sqlite3.connect(live.resolve().as_uri() + "?mode=ro", uri=True)) as side:
+            side.execute("BEGIN")       # one read snapshot of the sidecar
+            for sha in shas:
+                row = side.execute("SELECT size, chunks, stored_at FROM blobs WHERE sha256=?", (sha,)).fetchone()
+                if row is None:
+                    continue
+                for n, data in side.execute("SELECT n, data FROM chunks WHERE sha256=? ORDER BY n", (sha,)):
+                    snapshot.execute("INSERT INTO checkpoint_artifact_chunks(sha256,n,data) VALUES(?,?,?)",
+                                     (sha, n, data))
+                snapshot.execute("INSERT INTO checkpoint_artifact_blobs(sha256,size,chunks,stored_at) "
+                                 "VALUES(?,?,?,?)", (sha, *row))
+                count, size = count + 1, size + row[0]
+            for artifact_id in ids:
+                snapshot.executemany("INSERT INTO checkpoint_artifact_layers(artifact_id,kind,body,stored_at) "
+                                     "VALUES(?,?,?,?)", side.execute("SELECT artifact_id, kind, body, stored_at FROM "
+                                                                     "layers WHERE artifact_id=?", (artifact_id,)))
+    except sqlite3.DatabaseError:
+        snapshot.rollback()         # the tables stay, empty
+        count = size = 0
+    snapshot.commit()
+    return {"artifacts": count, "artifact_bytes": size}
+
+
+def replay_archived(copy) -> int:
+    """In a restore's or rewrite's copy, after `replay`: drop the archived bytes and layers no remaining index row
+    names (an artifact forgotten since the archive was written, and what went with it). Caller owns the
+    transaction. Returns how many blobs went."""
+    if not archived_in(copy):
+        return 0
+    if not present(copy):
+        for table in ARCHIVED:
+            copy.execute(f"DELETE FROM {table}")
+        return 0
+    copy.execute("DELETE FROM checkpoint_artifact_chunks WHERE sha256 NOT IN (SELECT sha256 FROM artifacts)")
+    gone = copy.execute("DELETE FROM checkpoint_artifact_blobs WHERE sha256 NOT IN (SELECT sha256 FROM artifacts)"
+                        ).rowcount
+    copy.execute("DELETE FROM checkpoint_artifact_layers WHERE artifact_id NOT IN (SELECT id FROM artifacts)")
+    return gone
+
+
 def _reconcile(db, side, now, grace) -> dict:
     """Mark index rows whose bytes are gone 'missing' (and back to 'stored' when they are there again), and sweep
     sidecar rows no index row names (older than `grace` seconds)."""
@@ -1794,53 +1882,59 @@ def reconcile(db, now=None, *, grace=SWEEP_GRACE) -> dict:
 
 def after_restore(live_db, copy, dest, now) -> dict:
     """Give a restored copy (connection `copy`, to be published at `dest`) its own sidecar: the bytes, text layers and
-    specifications its remaining index rows name, copied from the live sidecar; rows whose bytes are not there are
-    marked 'missing'; anything no row names is swept. {} (and no file) when the copy holds no artifact."""
+    specifications its remaining index rows name, from the archive's own tables (ARCHIVED) when it holds them, then
+    copied from the live sidecar for what it does not; rows whose bytes are not there are marked 'missing'; anything
+    no row names is swept. {} (and no file) when the copy holds no artifact."""
     if not present(copy) or copy.execute("SELECT 1 FROM artifacts LIMIT 1").fetchone() is None:
         return {}
     dest = Path(dest)
     target = dest.with_name(dest.stem + SIDECAR_SUFFIX)
     live = sidecar_path(live_db)
     rows = copy.execute("SELECT id, sha256 FROM artifacts").fetchall()
-    copied = 0
+    copied = from_archive = 0
     with Sidecar(target) as side:
-        if live is not None and live.exists() and live.resolve() != target.resolve():
-            def fill(db):
-                db.execute("ATTACH DATABASE ? AS live", (str(live),))
+        def fill(db, source, prefix):
+            db.execute("ATTACH DATABASE ? AS source", (str(source),))
+            try:
+                db.execute("BEGIN IMMEDIATE")
                 try:
-                    db.execute("BEGIN IMMEDIATE")
-                    try:
-                        db.execute("CREATE TEMP TABLE IF NOT EXISTS want_sha(sha256 TEXT PRIMARY KEY)")
-                        db.execute("CREATE TEMP TABLE IF NOT EXISTS want_id(artifact_id TEXT PRIMARY KEY)")
-                        db.execute("DELETE FROM want_sha")
-                        db.execute("DELETE FROM want_id")
-                        db.executemany("INSERT OR IGNORE INTO want_sha VALUES(?)", [(s,) for _, s in rows])
-                        db.executemany("INSERT OR IGNORE INTO want_id VALUES(?)", [(i,) for i, _ in rows])
-                        n = db.execute("INSERT OR IGNORE INTO main.blobs SELECT b.* FROM live.blobs b JOIN want_sha w "
-                                       "ON w.sha256=b.sha256 WHERE b.sha256 NOT IN (SELECT sha256 FROM main.blobs)"
-                                       ).rowcount
-                        db.execute("INSERT OR IGNORE INTO main.chunks SELECT c.* FROM live.chunks c JOIN want_sha w "
-                                   "ON w.sha256=c.sha256")
-                        db.execute("INSERT OR IGNORE INTO main.layers SELECT l.* FROM live.layers l JOIN want_id w "
-                                   "ON w.artifact_id=l.artifact_id")
-                        db.execute("COMMIT")
-                    except BaseException:
-                        if db.in_transaction:
-                            db.execute("ROLLBACK")
-                        raise
-                finally:
-                    db.execute("DETACH DATABASE live")
-                return n
-            copied = side.call(fill)
+                    db.execute("CREATE TEMP TABLE IF NOT EXISTS want_sha(sha256 TEXT PRIMARY KEY)")
+                    db.execute("CREATE TEMP TABLE IF NOT EXISTS want_id(artifact_id TEXT PRIMARY KEY)")
+                    db.execute("DELETE FROM want_sha")
+                    db.execute("DELETE FROM want_id")
+                    db.executemany("INSERT OR IGNORE INTO want_sha VALUES(?)", [(s,) for _, s in rows])
+                    db.executemany("INSERT OR IGNORE INTO want_id VALUES(?)", [(i,) for i, _ in rows])
+                    n = db.execute(f"INSERT OR IGNORE INTO main.blobs SELECT b.* FROM source.{prefix}blobs b JOIN "
+                                   "want_sha w ON w.sha256=b.sha256 WHERE b.sha256 NOT IN (SELECT sha256 FROM "
+                                   "main.blobs)").rowcount
+                    db.execute(f"INSERT OR IGNORE INTO main.chunks SELECT c.* FROM source.{prefix}chunks c JOIN "
+                               "want_sha w ON w.sha256=c.sha256")
+                    db.execute(f"INSERT OR IGNORE INTO main.layers SELECT l.* FROM source.{prefix}layers l JOIN "
+                               "want_id w ON w.artifact_id=l.artifact_id")
+                    db.execute("COMMIT")
+                except BaseException:
+                    if db.in_transaction:
+                        db.execute("ROLLBACK")
+                    raise
+            finally:
+                db.execute("DETACH DATABASE source")
+            return n
+        from ..instance import store
+        staged = store.database_path(copy)
+        if staged and archived_in(copy):
+            from_archive = side.call(lambda db: fill(db, staged, "checkpoint_artifact_"))
+        if live is not None and live.exists() and live.resolve() != target.resolve():
+            copied = side.call(lambda db: fill(db, live, ""))
         report = _reconcile(copy, side, now, grace=-1.0)
         side.checkpoint()
-    return {"artifact_bytes_copied": copied, "artifacts_missing": report["marked_missing"]}
+    return {"artifact_bytes_copied": copied + from_archive, "artifacts_missing": report["marked_missing"],
+            **({"artifact_bytes_from_checkpoint": from_archive} if from_archive else {})}
 
 
-__all__ = ["ArtifactRecord", "CHUNK", "DELETION_KIND", "GIVEN_LABEL", "INDEX_MAX_BYTES", "MADE_LABEL", "NotHeld",
-           "RELATIONS", "RootScan", "Sidecar", "StoreRefused", "TEXT_MAX_BYTES", "add", "add_made",
-           "EXPORT_EXTENSIONS", "adapter_catalog", "after_restore", "apply_adapter_setting", "digest", "export",
-           "extension_for", "facts", "facts_of",
+__all__ = ["ARCHIVED", "ArtifactRecord", "CHUNK", "DELETION_KIND", "GIVEN_LABEL", "INDEX_MAX_BYTES", "MADE_LABEL",
+           "NotHeld", "RELATIONS", "RootScan", "Sidecar", "StoreRefused", "TEXT_MAX_BYTES", "add", "add_made",
+           "EXPORT_EXTENSIONS", "adapter_catalog", "after_restore", "apply_adapter_setting", "archive_into",
+           "archived_in", "digest", "export", "extension_for", "facts", "facts_of",
            "finish", "forget_artifact", "forget_found", "gaps", "get", "held_digests", "limits", "link", "listing",
-           "present", "read_bytes", "read_forgotten", "read_holds", "reconcile", "release", "replay", "replay_holds",
-           "scan_root", "show", "sidecar_path", "spec_of", "text_for_model", "HELD_WORDS", "HOLD_KIND"]
+           "present", "read_bytes", "read_forgotten", "read_holds", "reconcile", "release", "replay", "replay_archived",
+           "replay_holds", "scan_root", "show", "sidecar_path", "spec_of", "text_for_model", "HELD_WORDS", "HOLD_KIND"]

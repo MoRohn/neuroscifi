@@ -43,7 +43,7 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf promote` | Keep an episode past its 7-day lifetime |
 | `nsf config` | Owner settings: `--ask-budget`, `--ask-window-days`, `--consolidation`, `--max-consolidated-rows`; for files, `--console-artifacts on\|off`, `--console-artifact-upload on\|off`, `--form-learning off\|record\|apply` |
 | `nsf regulation` | Write budget, warnings and the largest epoch's belief cost |
-| `nsf checkpoint create\|list\|verify\|restore\|rebuild\|prune\|rewrite` | Verified lossless archives; a restore never resurrects forgotten ids |
+| `nsf checkpoint create\|list\|verify\|restore\|rebuild\|prune\|rewrite` | Verified lossless archives of the individual with its kept files and action captures (Pocket's private database and certificate key are left out on purpose: after a restore on a new machine, pair your phones again); `create` says its size and what it holds; a restore never resurrects forgotten ids, files or captures |
 | `nsf graph simulate\|learn\|evaluate\|promote\|recall\|lesion\|rollback` | Graphs through the immutable-rule gate |
 | `nsf console` | Owner web console on loopback |
 | `nsf pocket serve\|invite\|list-pairings\|erase-pairing\|tls` | Pocket bridge, pairing and the private CA |

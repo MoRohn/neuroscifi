@@ -75,8 +75,10 @@ DATABASES = {
                   "rewrite replays "
                   "the live file's forgets into the copy (checkpoints._replay).",
     "artifacts": "The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and "
-                 "specifications of what the index in the individual names. Never in an archive; a restore gives the "
-                 "copy its own store holding only what the copy's index still names (after_restore).",
+                 "specifications of what the index in the individual names. Since v1 a checkpoint archive holds what "
+                 "its index names (store.archive_into; an archive rewrite drops what a forget removed, "
+                 "replay_archived); a restore gives the copy its own store holding only what the copy's index still "
+                 "names (after_restore), from the archive, else from the live store.",
     "webcache": "The public web cache `<stem>.webcache.sqlite` (webcortex/cache.py): page bodies, HTTP validators and "
                 "robots.txt keyed by URL and hash, no objective or query. Never in an archive.",
     "pocket": "The Pocket pairing file `<stem>.pocket.sqlite` (pocket/server.py): paired devices and what they keep "

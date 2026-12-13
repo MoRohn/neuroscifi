@@ -1,9 +1,15 @@
 """Verified checkpoint archives of the instance database.
 
 `create` takes a consistent online backup (the writer may stay open) and packs it as an NSFA archive; retained
-voice audio past its TTL is deleted first, so it never enters a new archive.
+voice audio past its TTL is deleted first, so it never enters a new archive. Since v1 (R-c) the archive also holds,
+inside the snapshot and under the same hash, the kept files' bytes, text layers and specifications its artifact rows
+name (artifacts/store.archive_into) and the action captures of the tasks it holds (nervous/sidecar.archive_into); the
+result says how large the archive is and what it holds. Left out on purpose, and said so (NOT_IN_CHECKPOINT): Pocket's
+device-private database and the Pocket certificate key (see there).
 A deletion that commits while the archive is being written makes the new checkpoint 'stale' at once.
-`restore` never publishes a partial file and re-applies current tombstones (with the revision causes naming them;
+`restore` never publishes a partial file, gives the copy its kept files and captures (from the archive, else the
+kept files from the live sidecar: an archive written before v1 holds neither) and re-applies current tombstones
+(with the revision causes naming them;
 an event the live file has consolidated since, ADR-044, becomes the same consolidated reading in the copy, and a
 consolidated reading the owner forgot since is removed from it), forgotten epochs (their derived rows,
 governance.drop_epoch_rows, in copies written before the forget), forgotten
@@ -99,6 +105,52 @@ def _without_cleanup(snapshot):
     snapshot.execute("VACUUM")
 
 
+# Left out of every checkpoint on purpose (v1 R-c): Pocket's device-private database (`mobile-private.sqlite`: the
+# paired phones' device records, sessions and outbox) and the Pocket certificate key (`ca.key`, which signs the bridge's
+# certificate the phones trust). An archive may be copied off the machine (RUNBOOK section 5); with them in it, whoever
+# holds the archive could pose as this bridge to the phones or as a paired phone to the bridge. They are not the
+# individual's memory, and pairing a phone again takes a minute, so a restore on a new machine pairs the phones again.
+NOT_IN_CHECKPOINT = ("Not in a checkpoint, on purpose: Pocket's private database on this machine "
+                     "(mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a "
+                     "restore on a new machine, pair your phones again.")
+
+
+def _capture_store():
+    from ..nervous import sidecar                        # lazy, as the artifact store
+    return sidecar
+
+
+def _with_sidecars(db_path, holds):
+    """The snapshot's preparation (archive.convert's `prepare`): _without_cleanup, then the kept files' bytes and the
+    action captures packed into the snapshot (v1 R-c), what was packed counted into `holds`."""
+    def prepare(snapshot):
+        _without_cleanup(snapshot)
+        holds["database_bytes"] = Path(store.database_path(snapshot)).stat().st_size
+        holds.update(_artifact_store().archive_into(snapshot, db_path))
+        tasks = {t for (t,) in snapshot.execute("SELECT id FROM web_tasks")} if snapshot.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_tasks'").fetchone() else set()
+        holds.update(_capture_store().archive_into(snapshot, _capture_store().folder(db_path), tasks))
+    return prepare
+
+
+def _beside(db_path):
+    """Bytes of the kept files' sidecar (with its WAL) and of the action captures beside the individual's file."""
+    side = Path(db_path).with_name(Path(db_path).stem + _artifact_store().SIDECAR_SUFFIX)
+    files = sum(p.stat().st_size for p in (side, Path(f"{side}-wal")) if p.is_file() and not p.is_symlink())
+    return files + _capture_store().held(_capture_store().folder(db_path))[1]
+
+
+def _counted(n, word, size):
+    return f"no {word}s" if not n else f"{n} {word}{'' if n == 1 else 's'} ({store._size(size)})"
+
+
+def said(row, holds) -> str:
+    """The checkpoint's size and what it holds, in plain words, then what it leaves out."""
+    return (f"This checkpoint is {store._size(row['bytes'])} and holds your Neuro agent's memory and settings, "
+            f"{_counted(holds['artifacts'], 'kept file', holds['artifact_bytes'])} and "
+            f"{_counted(holds['captures'], 'action capture', holds['capture_bytes'])}. " + NOT_IN_CHECKPOINT)
+
+
 def create(db, db_path, out_dir, now, *, policy="cold"):
     """Archive the instance. WritesPaused unless out_dir has room for a full copy plus the free-space reserve.
 
@@ -114,11 +166,11 @@ def create(db, db_path, out_dir, now, *, policy="cold"):
     # one (review4 M1): the checkpoint is refused, as on main, until the owner repairs it.
     if "min_free_bytes" in store.fixed_damage(db):
         raise WritesPaused(store.fixed_damage_reason(["min_free_bytes"]))
-    needed = Path(db_path).stat().st_size + store.config(db).min_free_bytes
+    needed = Path(db_path).stat().st_size + _beside(db_path) + store.config(db).min_free_bytes
     free = shutil.disk_usage(out_dir).free
     if free < needed:
         raise WritesPaused(f"{free} free bytes in {out_dir} is below the {needed} bytes a checkpoint needs "
-                           "(database size plus the free-space reserve)")
+                           "(database size, kept files and action captures, plus the free-space reserve)")
     # Retained raw audio past its TTL is not archived, even when the voice hub's sweep has not run yet
     # (secure_delete overwrites the freed pages). Archives written earlier are immutable (hash-registered): audio
     # in them expires only with the archive itself (prune / rebuild), and a restore drops it again.
@@ -162,8 +214,10 @@ def _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, l
             path = out_dir / f"checkpoint-{stamp}-{version}-{clash}.nsfa"
         _mark(own, db_path, str(path.resolve()) if elsewhere else path.name)
         old_umask = os.umask(0o077)
+        holds = {"database_bytes": 0, "artifacts": 0, "artifact_bytes": 0, "captures": 0, "capture_bytes": 0}
         try:
-            archive.convert("checkpoint", Path(db_path), path, methods=POLICIES[policy], prepare=_without_cleanup)
+            archive.convert("checkpoint", Path(db_path), path, methods=POLICIES[policy],
+                            prepare=_with_sidecars(db_path, holds))
         except FileExistsError:
             _unmark(own, db_path)
             raise Conflict(f"{path} already exists; checkpoints are never overwritten") from None
@@ -193,6 +247,7 @@ def _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, l
         # touching the archive (it never removes one the registry lists). Never an unmarked, unregistered copy.
         _unmark(own, db_path)
     row = _row(db, cursor.lastrowid)
+    row["holds"], row["said"] = holds, said(row, holds)
     if raced:
         row["warning"] = ("a deletion committed while this archive was written, so it may still hold the deleted "
                           "data; it is registered as stale and the next rebuild replaces it")
@@ -258,6 +313,8 @@ def restore(db, checkpoint_id, dest, now, *, apply_tombstones=True):
                 else:
                     counts = _replay(copy, None, now)
                 counts |= _artifact_store().after_restore(db, copy, dest, now)   # {} without artifacts
+                counts |= _restore_captures(copy, dest, now)                     # {} before v1
+                staged = _without_archived(copy, staged, directory)
             staged.chmod(0o600)
             try:
                 os.link(staged, dest)
@@ -265,7 +322,35 @@ def restore(db, checkpoint_id, dest, now, *, apply_tombstones=True):
                 raise Conflict(f"{dest} already exists; restore never overwrites") from None
     finally:
         os.umask(old_umask)
-    return {"checkpoint": checkpoint_id, "path": str(dest), **counts}
+    return {"checkpoint": checkpoint_id, "path": str(dest), **counts, "not_in_checkpoint": NOT_IN_CHECKPOINT}
+
+
+def _restore_captures(copy, dest, now):
+    """The archive's captures into the restored individual's capture folder, under the copy's (the owner's current)
+    capture settings."""
+    from ..nervous import config as nervous_config
+    cfg = nervous_config.load(copy).config
+    try:
+        return _capture_store().restore_into(copy, _capture_store().folder(dest), now, capture_days=cfg.capture_days,
+                                             capture_bytes=cfg.capture_bytes)
+    except _capture_store().SidecarError as error:
+        raise Conflict(f"the action captures cannot be restored beside {dest}: {error}") from None
+
+
+def _without_archived(copy, staged, directory):
+    """The copy without the tables that carried the kept files and captures in the archive (they are in their own
+    files now): dropped (secure_delete is on) and the copy vacuumed into a new file next to it, so the individual's
+    file holds no byte of them, as before v1 (ADR-071). The staged path unchanged when the archive held none."""
+    tables = [t for t in (*_artifact_store().ARCHIVED, _capture_store().ARCHIVED) if copy.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone()]
+    if not tables:
+        return staged
+    for table in tables:
+        copy.execute(f"DROP TABLE {table}")
+    compact = directory / "restored-compact.sqlite"
+    copy.execute("PRAGMA temp_store=MEMORY")
+    copy.execute("VACUUM INTO ?", (str(compact),))
+    return compact
 
 
 # Settings of the live file that a restore or rewrite writes into the copy: every setting the owner may change with
@@ -1244,6 +1329,9 @@ def _replay(copy, forgets, now):
     # And the learning record's rows (schema 28): the replayed forgets' triggers took what they reach; the copy keeps
     # only what the live file holds, in the state the live file holds it.
     learning_removed = _learning_record().replay(copy, forgets.get("learning") if forgets else None, now)
+    # The kept files' bytes and the captures the archive carries (v1 R-c): what no remaining row or task names goes.
+    archived_removed = {"artifact_bytes": _artifact_store().replay_archived(copy),
+                        "captures": _capture_store().replay_archived(copy)}
     # And the nervous grants and usage (schema 29): the live file's rows verbatim (AMENDMENTS B4).
     nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
     # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
@@ -1271,7 +1359,8 @@ def _replay(copy, forgets, now):
             **({"mcs_removed": mcs_removed} if mcs_removed else {}),
             **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {}),
             **({"learning_removed": learning_removed} if learning_removed else {}),
-            **({"nervous_carried": nervous_carried} if nervous_carried else {})} | (
+            **({"nervous_carried": nervous_carried} if nervous_carried else {}),
+            **({"archived_removed": archived_removed} if any(archived_removed.values()) else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
 

@@ -5075,7 +5075,9 @@ representations; this decision is where their output is kept, how it is forgotte
    read or an export streams with bounded memory, mode 0600 whatever the umask, WAL, `secure_delete`, a corrupt file
    renamed aside and replaced by an empty one (the index then shows the bytes missing). The hash is verified on every
    read; a mismatch marks the row `corrupt` and nothing is exported. Identical bytes are stored once; the index rows
-   naming a hash are its reference count. The sidecar is never part of a checkpoint. It also holds each artifact's
+   naming a hash are its reference count. The sidecar is never part of a checkpoint (amended in v1, R-c: a checkpoint
+   archive now holds the part of it the index names, so losing the sidecar no longer loses the files; the bytes still
+   never enter the individual's file). It also holds each artifact's
    text layer (its own words as its decoder returned them, at most 256 KiB) and a made artifact's specification.
 2. **One migration (schema 20).** `artifacts` (seq, id `artifact-` + 32 hex digits, sha256, size, family, format,
    media type, origin `given`|`fetched`|`made`, maker, label, a JSON index of at most 32 KiB holding the

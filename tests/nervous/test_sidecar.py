@@ -1,6 +1,6 @@
 """nervous/sidecar.py (NERVOUS SPEC section 4.6, AMENDMENTS B5): the path and permission bits, per-task folders, the
 8 MiB cut, expiry and the size cap (oldest first), forgetting a task, browser profiles, never following a link out of
-the root, and that a checkpoint archive holds no capture."""
+the root, and that a checkpoint archive holds the captures of the tasks it holds and no other (v1 R-c)."""
 from contextlib import closing
 import os
 from pathlib import Path
@@ -135,19 +135,27 @@ def test_profiles(tmp_path):
         sidecar.profile_dir(root, "../x")
 
 
-def test_archive_holds_no_capture(tmp_path):
+def test_archive_holds_the_captures_of_its_own_tasks_only(tmp_path):
+    """v1 R-c (replacing "a checkpoint archive holds no capture"): a capture of a task the individual holds is in the
+    archive, verbatim (still compressed); one of a task it does not hold is not."""
     from neuroscifi import archive
     from neuroscifi.instance import checkpoints, store
     db_path = tmp_path / "ada.sqlite"
     marker = "capture-marker-" + os.urandom(8).hex()
     db = store.create(db_path, 1000.0, note="sidecar archive test")
     with closing(db):
-        capture, _ = sidecar.write(sidecar.folder(db_path), TASK, "dom", marker * 50, 1000.0)
+        with store.write(db):
+            db.execute("INSERT INTO web_tasks(id,objective,mode,status,origin,created_at,updated_at) "
+                       "VALUES(?,?,?,?,?,?,?)", (TASK, "rename a.txt", "act", "completed", "cli", 1000.0, 1000.0))
+        held, _ = sidecar.write(sidecar.folder(db_path), TASK, "dom", marker * 50, 1000.0)
+        stray, _ = sidecar.write(sidecar.folder(db_path), OTHER, "dom", marker * 50, 1000.0)
         made = checkpoints.create(db, db_path, tmp_path / "ckpt", 1001.0, policy="fast")
+    assert made["holds"]["captures"] == 1
     unpacked = tmp_path / "unpacked.sqlite"
     with open(made["path"], "rb") as source, open(unpacked, "wb") as dest:
-        archive.unpack(source, dest)                                      # the archive is the database alone
+        archive.unpack(source, dest)
     data = unpacked.read_bytes()
-    assert data.startswith(b"SQLite format 3") and marker.encode() not in data and capture.encode() not in data
+    assert data.startswith(b"SQLite format 3") and marker.encode() not in data       # compressed, as on disk
+    assert held.encode() in data and stray.encode() not in data
     assert Path(made["path"]).parent == tmp_path / "ckpt"
     assert not any(".nervous" in str(p) for p in (tmp_path / "ckpt").rglob("*"))

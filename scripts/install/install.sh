@@ -968,6 +968,14 @@ EOF
 $REC_FIXES
 EOF
     fi
+    # What runs where, before any download (v1 R-d; nsf setup's plan screen says the same, setup_cli.WHAT_RUNS_WHERE)
+    row "Runs here" "your individual and everything it remembers, the console, Pocket and the services setup starts"
+    row "May leave" "only web research: its searches go to search engines and public catalogues (such as Wikipedia,"
+    more "arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it"
+    more "with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it"
+    more "on (a model elsewhere, phone notifications, an action you allow)"
+    row "Optional" "each service (--without NAME, or --core for none of them) and a Brave Search key"
+    row "Works at once" "nsf check runs an example task on this computer, with no model, key, phone or service"
 }
 
 # ---- Install -----------------------------------------------------------------------------------------------------------

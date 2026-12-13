@@ -15,7 +15,8 @@ FORBIDDEN = ("mcs", "learning", "acceptance", "console", "pocket", "voice", "sle
 SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex/kind_choice.py": {"intake"},
          "webcortex/scheduler.py": {"consolidate"}, "presence/aggregator.py": {"observe"},
          "self_description.py": {"observe"}, "internal_state.py": {"observe"}, "sleep/phases.py": {"consolidate"},
-         "instance/checkpoints.py": {"record", "config"}, "setup_cli.py": {"grants", "config"},
+         "instance/checkpoints.py": {"record", "config", "sidecar"}, "setup_cli.py": {"grants", "config"},
+         # v1 R-c: a checkpoint packs the captures (sidecar) and a restore expires them by the copy's settings (config)
          "instance/governance.py": {"record", "sidecar"},                     # N6: the forget (AMENDMENTS E2)
          # N15: the benchmark driver (evaluator code): runner.run with the evaluator's Policy, the episode read back
          "acceptance/nervous/bench/common.py": {"runner", "policy", "record"},
@@ -95,7 +96,7 @@ def test_only_named_seams_import_nervous():
             offenders[rel] = sorted(reached) + (["at module level"] if top else [])
     assert offenders == {}
     checkpoints = (SRC / "instance" / "checkpoints.py").read_text(encoding="utf-8")
-    assert nervous_reached(checkpoints, "instance/checkpoints.py") == ({"record"}, False)
+    assert nervous_reached(checkpoints, "instance/checkpoints.py") == ({"record", "config", "sidecar"}, False)
     assert "import_module" not in checkpoints.split("def _nervous_record")[1].split("\ndef ")[0]
 
 

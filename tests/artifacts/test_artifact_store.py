@@ -135,18 +135,24 @@ def test_a_corrupt_sidecar_is_quarantined_and_the_index_shows_the_missing_bytes(
         A.read_bytes(db, record.id)
 
 
-def test_the_sidecar_is_never_in_a_checkpoint(individual, tmp_path):
+def test_the_bytes_are_in_a_checkpoint_but_never_in_the_individuals_file(individual, tmp_path):
+    """v1 R-c (replacing "the sidecar is never in a checkpoint"): the archive carries the bytes in tables of its own;
+    the individual's file, live or restored, never holds them (ADR-071)."""
     db, path = individual
     secret = b"SIDECAR-ONLY-" + os.urandom(16).hex().encode()
     A.add(db, secret * 50, name="s.bin", now=T0)
+    assert secret not in raw(path)
     made = checkpoints.create(db, path, tmp_path / "ck", T0 + 1)
     from neuroscifi import archive
     out = tmp_path / "decoded.sqlite"
     with open(made["path"], "rb") as source, out.open("wb") as dest:
         archive.unpack(source, dest)
-    assert secret not in out.read_bytes()
     with closing(sqlite3.connect(out)) as copy:     # the index row is in the archive (it is the file's)
         assert copy.execute("SELECT count(*) FROM artifacts").fetchone()[0] == 1
+        assert b"".join(d for (d,) in copy.execute("SELECT data FROM checkpoint_artifact_chunks")) == secret * 50
+    restored = tmp_path / "restored.sqlite"
+    checkpoints.restore(db, made["id"], restored, T0 + 2)
+    assert secret not in raw(restored) and secret in raw(side_path(restored))
 
 
 # ---- caps and the regulator -----------------------------------------------------------------------------------------

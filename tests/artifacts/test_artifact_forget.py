@@ -307,16 +307,25 @@ def test_restore_replays_artifact_forgets_and_gives_the_copy_its_bytes(individua
     assert (side_path(dest).stat().st_mode & 0o777) == 0o600
 
 
-def test_restore_marks_what_the_live_store_no_longer_has(individual, tmp_path):
+def test_restore_marks_what_the_live_store_no_longer_has(individual, tmp_path, monkeypatch):
+    """Of an archive that does not hold the bytes (one written before v1 R-c): a lost live sidecar leaves the row
+    'missing'. An archive written since holds them, and the same loss costs nothing."""
     db, path = individual
     record = A.add(db, b"to lose\n", name="lose.txt", now=T0)
-    ck = checkpoints.create(db, path, tmp_path / "ck", T0 + 1)
+    with monkeypatch.context() as m:                 # what software before v1 packed: the database file alone
+        m.setattr(checkpoints, "_with_sidecars", lambda db_path, holds: checkpoints._without_cleanup)
+        ck = checkpoints.create(db, path, tmp_path / "ck", T0 + 1)
+    ck_v1 = checkpoints.create(db, path, tmp_path / "ck", T0 + 1)
     for suffix in ("", "-wal", "-shm"):
         Path(str(side_path(path)) + suffix).unlink(missing_ok=True)
     result = checkpoints.restore(db, ck["id"], tmp_path / "r.sqlite", T0 + 2)
     assert result["artifacts_missing"] == 1 and result["artifact_bytes_copied"] == 0
     with closing(store.open_existing(tmp_path / "r.sqlite", graph_migration=False)) as copy:
         assert A.get(copy, record.id).state == "missing"
+    result = checkpoints.restore(db, ck_v1["id"], tmp_path / "r1.sqlite", T0 + 2)
+    assert result["artifacts_missing"] == 0 and result["artifact_bytes_from_checkpoint"] == 1
+    with closing(store.open_existing(tmp_path / "r1.sqlite", graph_migration=False)) as copy:
+        assert A.read_bytes(copy, record.id) == b"to lose\n"
 
 
 def test_a_restore_without_artifacts_changes_nothing_it_returned_before(individual, tmp_path):
