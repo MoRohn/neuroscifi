@@ -13,6 +13,41 @@ wrong and names a cause. The step after that, turning such a gap into a change t
 produced a change that passed its own checks. Nothing in this repository supports the statement that the agent
 learned or got better. No selection, confirmation, replication or sealed life was drawn.
 
+## Added for the v1 release candidate (2026-12-13, lane L)
+
+Measured and reported only. No change was made to the practice generator, the fidelity checks, the keep rule's
+checks or thresholds, a cost vector, a default, a preregistration or a sealed or held-out set; no registered run
+was made. No learning gain is shown, now as before.
+
+1. **A candidate that only defers passes the keep rule on practice data.** At change share 0.6, on 36 practice
+   variants (seeds 1000 to 1035, 453 days), the keep rule judges learned-v1 holding `DEFER_EVERYTHING` against
+   rules-v1 `eligible` (gain 0.473, lower bound 0.225). It gave up all 198 of the days on which rules-v1 acted
+   and acted right, by the variants' truth. Counted by `tests/learning/test_learning_deferral.py`, which recounts
+   the right acts from the truth independently of the product's own count.
+2. **Unnecessary deferral was not measured before this change.** Every search's and test's record, and the
+   candidate's training and test figures, now carry `defer`: the candidate's share of deferred decisions, the
+   parent's, and the right acts the parent took on days the candidate deferred. The comparison harness has the
+   same measure (`acceptance/learning/metrics.deferral`). The keep rule does not read it: a test runs the keep
+   rule on the same inputs with and without these figures and gets the same answer.
+3. **Rollback left residue; repaired.** After `nsf learning rollback`, the rolled-back candidate's reference
+   requests still counted against the ask budget (on the audit's case, three requests with a budget of 3, the
+   next decision found 3 asks used where a never-adopted copy found 0), its open request stayed open after the
+   rollback, and restoring the parent wrote "adopted by you" to the ledger. Now only the active candidate's
+   requests count, a rollback closes its open requests with the reason, and restoring the parent has its own
+   ledger words. On 30 generated lives (the MCS public development draws; learning's check and confirmation lives
+   were not used), adopted on day 3 and rolled back on day 9, days 10 to 15 decide, ask and leave requests open
+   exactly as a copy that never adopted (`tests/learning/test_learning_rollback_residue.py`).
+4. **Smaller repairs in the same lane.** Sleep's stop (the owner's activity, a cancel) is now asked between the
+   variants of the night's `sets` stage, not only in the test stage: a stopped stage is charged what it lived and
+   drawn again the next night, ending in the same record as a night that was not stopped
+   (`tests/sleep/test_learning_sleep_step.py`). The wake report is read under four headings (what was reviewed,
+   what changed, what needs your approval, what is still uncertain). The demonstration's claim was rewritten to
+   what it shows on this tree (the table below).
+
+The repairs that would change what learning does wait for the owner: the generator's change share and tail, a
+fidelity check (F3) that can pass and fail at a night's sizes, and any keep-rule check against deferral (D-R11,
+confirmed by the owner 2026-12-13: a separately registered amendment, or learning stays at `observe`).
+
 ## What is in the tree
 
 Everything is opt-in and off after setup (`nsf learning config`; the setting `learning` is `off`, `observe` or
@@ -31,7 +66,7 @@ Everything is opt-in and off after setup (`nsf learning config`; the setting `le
 | Teaching from the decision that mattered; persistence and regression watch | no | | | | |
 | Improving how the agent learns (the learning policy; registration Part 2) | no | | | | |
 | The evaluator: splits, worlds, arms, the wall between truth and the arms, planted cheaters, the seal (`acceptance/learning/`) | yes | development split only | yes, four rounds on the wall | Part 1 is a draft; no comparison can run on it | not part of the product |
-| The demonstration (`scripts/learning_demo.py`) | yes | yes | yes | link 1 passes, links 2 and 3 fail, link 4 is not built; exit code 1 (`learning_demo/`) | |
+| The demonstration (`scripts/learning_demo.py`) | yes | yes | yes for its first version; the v1 rewrite of its claim was not reviewed apart | on this tree no candidate is reached: its planted record (13 traces) is below `match_min` (60), so every night says "Practice cannot match yet" and nothing is searched; links 1 to 3 are not reached, link 4 is not built; it exits 0 because that is what it now claims to show (`learning_demo/`, regenerated 2026-12-13). Before spec 20 link 1 passed and links 2 and 3 failed | |
 | Console card, README section | no | | | | |
 
 ## Known defects left in the tree
