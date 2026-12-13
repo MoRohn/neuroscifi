@@ -74,7 +74,7 @@ def test_a_candidate_is_adopted_and_rolled_back_with_one_ledger_row_each(db):
     assert (state(db, "learning_candidates", first), record.active(db)) == ("superseded", second)
     with pytest.raises(Conflict, match="active already"):
         record.activate(db, second, T0 + 415)
-    assert record.rollback(db, second, T0 + 420) == {"rolled_back": second}
+    assert record.rollback(db, second, T0 + 420) == {"rolled_back": second, "closed": []}
     assert record.active(db) is None
     with pytest.raises(Conflict):
         record.rollback(db, second, T0 + 430)

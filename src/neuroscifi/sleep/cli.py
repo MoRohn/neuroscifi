@@ -174,6 +174,10 @@ CATEGORY_WORDS = {
     "retrieval_policy": "how records are looked up",
 }
 TRIGGER_WORDS = {"schedule": "started by the schedule", "manual": "started by you"}
+GROUP_WORDS = {  # the report's four headings (report.GROUPS, spec v1 L4)
+    "reviewed": "What was reviewed:", "changed": "What changed:", "approval": "What needs your approval:",
+    "uncertain": "What is still uncertain:",
+}
 NO_WAKE_WORDS = {
     "open": "It has no wake report yet: the cycle is still open.",
     "cancelled": "It has no wake report: a cancelled cycle writes none.",
@@ -653,6 +657,15 @@ def _line_words(entry) -> str:
     return said
 
 
+def grouped(groups) -> list[str]:
+    """The report's groups (report.groups) as lines: each heading, then its lines in plain words."""
+    out = []
+    for group in groups:
+        out.append(GROUP_WORDS[group["group"]])
+        out += [entry["said"] if "said" in entry else _line_words(entry) for entry in group["lines"]]
+    return out
+
+
 def _cmd_report(db, args, now):
     from . import report
 
@@ -669,10 +682,7 @@ def _cmd_report(db, args, now):
     wake = found["wake"]
     if wake is None:  # by the cycle's state (S1C_REVIEW L4)
         lines.append(NO_WAKE_WORDS.get(found["state"], NO_WAKE_WORDS["open"]))
-    else:
-        lines += [_line_words(entry) for entry in wake["lines"]]
-    if found.get("learning"):
-        lines += found["learning"]["lines"]
+    lines += grouped(found["groups"])  # under the four headings (spec v1 L4)
     return {"report": found, "policies": report.policies()}, lines
 
 

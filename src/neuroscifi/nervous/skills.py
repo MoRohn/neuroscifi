@@ -42,7 +42,9 @@ secret's value: a value is a reference the authority checks against the plan (`v
   `check_body` refuses a body outside the shape above.
 - `applicable(db, environment, percept, plan, ...)` (11.2.2-11.2.3): the active skill (the highest `lower`) whose
   environment and class are the percept's, whose verbs are the plan's, whose parameters all bind from the plan with
-  their types, and whose `pre` passes on the percept; with its bindings.
+  their types, and whose `pre` passes on the percept, and whose `post` states exactly the relations the plan's goal
+  asks (lane N22 one way, spec v1 N-f the other); with its bindings. `retired_carried(db, episode)`: an episode a
+  skill the owner retired carried, which no longer serves as a worked example or a narrative.
 - `promote` (eligible -> active, one `nervous.procedural` ledger row `retain`; the active version of the lineage is
   superseded in the same transaction), `promote_validated` (the gate, only when the settings say `validated`, only
   for skills drawn wholly from `home`), `demote` / `rollback` (active -> rolled_back, ledger `revert`; a rollback and
@@ -671,7 +673,8 @@ def matching(db, environment: str, percept, plan: dict, *, states=("active",)) -
         try:
             pre = bind_all(body["pre"], bound)
             bind_steps(body, bound)
-            promised = {pr.dumps(q) for q in bind_all(body["post"], bound)}
+            post = bind_all(body["post"], bound)
+            promised = {pr.dumps(q) for q in post}
         except pr.PredicateError:
             continue
         if any(verify.evaluate(p, None, percept) != "pass" for p in pre):
@@ -679,7 +682,12 @@ def matching(db, environment: str, percept, plan: dict, *, states=("active",)) -
         # N22: a relation of the plan's goal is what the owner asked the result to be (a count, a sorted list, a
         # setting): a skill applies only when its post states each one, bound alike; one class of verbs and roles
         # holds several such results (sorting a file and setting a value in it are both a read and a write)
-        if not all(_literal(g) in promised for g in plan.get("goal") or () if g.get("p") in pr.RELATIONS):
+        asked = {_literal(g) for g in plan.get("goal") or () if g.get("p") in pr.RELATIONS}
+        if not asked <= promised:
+            continue
+        # spec v1 N-f: and the other way, every relation the skill's post states is asked by the goal (a goal that
+        # asks no count is not carried by a counting skill, which would write a count nobody asked for)
+        if not {pr.dumps(q) for q in post if q.get("p") in pr.RELATIONS} <= asked:
             continue
         out.append((row, body, bound))
     out.sort(key=lambda t: (-(t[0]["lower"] or 0.0), t[0]["state"] != "active", -t[0]["created_at"]))
@@ -809,6 +817,16 @@ def retire(db, skill_id: str, now: float) -> dict:
                                        decided_by="owner", now=now)
         record.move_skill(db, skill_id, row["state"], "retired", "owner", now, ledger_id=ledger)
     return {"retired": skill_id}
+
+
+def retired_carried(db, episode: dict) -> bool:
+    """True for an episode a skill carried (its `skill_id`) once the owner has retired that skill (spec v1 N-f): it
+    no longer serves as a worked example (experience.examples) or a narrative (reflection.narratives); the episode
+    itself stays in the record."""
+    if not episode.get("skill_id"):
+        return False
+    row = db.execute("SELECT state FROM nervous_skills WHERE id=?", (episode["skill_id"],)).fetchone()
+    return row is not None and row[0] == "retired"
 
 
 def record_use(db, skill_id: str, passed: bool, now: float, cfg=None) -> dict:

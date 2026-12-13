@@ -29,9 +29,19 @@ Read functions:
   where CYCLE = {"cycle", "state", "trigger", "opened_at", "closed_at", "close_reason", "spent": {...},
                  "wake": WAKE or None, and "learning" (learning/cycle.py summary(): gaps opened, experiments run,
                  candidates that passed their own practice test or did not, the budget spent, the next question,
-                 in plain fixed words) only for a cycle that ran phase E's learn.N steps}
+                 in plain fixed words) only for a cycle that ran phase E's learn.N steps,
+                 "groups": groups()}
   policies() -> {"version", "evidence", "policies": [{"policy", "category", "verdict"}], "model_weights": [],
                  "supported": [policy words]}
+  groups(db, view) -> [{"group": a word of GROUPS, "lines": [a LINE, or {"said": one plain sentence}]}]
+
+The report as it is read is grouped under four plain headings (spec v1 L4), in this order, a group with nothing in
+it left out: `reviewed` (what was reviewed), `changed` (what changed: CHANGED lines), `approval` (what needs your
+approval, read from the record when the report is read: changes that passed their own practice test, self-adjustment
+proposals their experiment supported, skills that passed their trials, and the questions the cycle asked you that are
+still open) and `uncertain` (what is still uncertain: UNCERTAIN lines, the learning section's next question and its
+practice sentences, changes found in practice not tested yet, self-adjustment proposals still being tried). A CHANGED
+or UNCERTAIN line with nothing in it (n 0, no reference, no count) stays under `reviewed`: every line is somewhere.
 """
 
 from __future__ import annotations
@@ -43,6 +53,26 @@ from . import refs
 
 VERSION = 1
 MAX_REFS = 20  # references per line
+GROUPS = ("reviewed", "changed", "approval", "uncertain")
+CHANGED = ("swept", "submitted", "rechecked", "harvested", "follow_ups", "snapshot")
+UNCERTAIN = ("missing", "contradictions", "knowledge_disputed", "predictions", "sentinel")
+# what waits for the owner (group `approval`) and what is not settled yet (group `uncertain`), counted in the record
+# when the report is read (_waiting): the group, the sentence for one and the sentence for more
+WAITING = {
+    "eligible": ("approval", "{n} change passed its own practice test and waits for your decision (nsf learning status).",
+                 "{n} changes passed their own practice test and wait for your decision (nsf learning status)."),
+    "supported": ("approval", "{n} self-adjustment proposal was supported by its experiment and waits for your approval "
+                  "(nsf mcs proposals).", "{n} self-adjustment proposals were supported by their experiments and wait "
+                  "for your approval (nsf mcs proposals)."),
+    "skills": ("approval", "{n} skill passed its trials and waits for you (nsf nervous skills).",
+               "{n} skills passed their trials and wait for you (nsf nervous skills)."),
+    "asked": ("approval", "{n} question the cycle asked you is still open.",
+              "{n} questions the cycle asked you are still open."),
+    "untested": ("uncertain", "{n} change found in practice is not tested yet.",
+                 "{n} changes found in practice are not tested yet."),
+    "trying": ("uncertain", "{n} self-adjustment proposal is still being tried.",
+               "{n} self-adjustment proposals are still being tried."),
+}
 MAX_TASK_LINES = 24  # per-task source lines in one report
 POLICY_FILE = ("data", "policy_verdicts.json")
 
@@ -271,7 +301,43 @@ def _view(db, row) -> dict:
         from ..learning import cycle as learning
 
         out["learning"] = learning.summary(db, row["id"])
+    out["groups"] = groups(db, out)
     return out
+
+
+def groups(db, view) -> list[dict]:
+    """The report `view` (_view's dict) under the four headings (module doc): its wake lines by their line word, the
+    learning section's sentences by its own groups, and what waits for the owner and what is not settled, counted
+    now."""
+    out = {g: [] for g in GROUPS}
+    for entry in (view.get("wake") or {}).get("lines", []):
+        name = entry.get("line")
+        group = "changed" if name in CHANGED else "uncertain" if name in UNCERTAIN else "reviewed"
+        out["reviewed" if _empty(entry) else group].append(entry)
+    learning = view.get("learning") or {}
+    for group, said in (learning.get("groups") or {"reviewed": learning.get("lines", [])}).items():
+        out[group] += [{"said": text} for text in said]
+    for word, n in _waiting(db, view["opened_at"], view["closed_at"]).items():
+        group, one, more = WAITING[word]
+        if n:
+            out[group].append({"said": (one if n == 1 else more).format(n=n)})
+    return [{"group": g, "lines": out[g]} for g in GROUPS if out[g]]
+
+
+def _waiting(db, opened_at, closed_at) -> dict:
+    """WAITING's counts in the record now; `asked`: the skill questions the cycle opened (nervous/consolidate.py asks
+    one per skill made eligible, scope web:action:<skill id>) that are still open."""
+    row = db.execute(
+        "SELECT (SELECT count(*) FROM learning_candidates WHERE state='eligible'), "
+        "(SELECT count(*) FROM mcs_proposals WHERE state='supported'), "
+        "(SELECT count(*) FROM nervous_skills WHERE state='eligible'), "
+        "(SELECT count(*) FROM pending WHERE resolved_at IS NULL AND substr(scope, 1, 14) = 'web:action:nk_' AND "
+        "created_at >= ? AND (? IS NULL OR created_at <= ?)), "
+        "(SELECT count(*) FROM learning_candidates WHERE state='proposed'), "
+        "(SELECT count(*) FROM mcs_proposals WHERE state='experimenting')",
+        (opened_at, closed_at, closed_at),
+    ).fetchone()
+    return dict(zip(("eligible", "supported", "skills", "asked", "untested", "trying"), row))
 
 
 def of(db, cycle_id) -> dict | None:

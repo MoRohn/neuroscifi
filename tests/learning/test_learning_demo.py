@@ -1,6 +1,8 @@
 """scripts/learning_demo.py on a reduced budget (RECURSIVE R3-B): a scratch individual through the real modules and
 the CLI, the planted history named as planted, the product's own gap, a restarted process with learning off and no
-practice generator, each link printed pass or fail, link 4 `not built yet`, and the exit code nonzero while it is."""
+practice generator, each link printed pass or fail (or not reached when no candidate was kept), link 4 `not built
+yet`, and the exit code 0 only when what the demo claims is shown (spec v1 L5). On this tree the planted record (13
+traces, below the setting match_min of 60) cannot be matched by practice: no candidate, links 1 to 3 not reached."""
 from __future__ import annotations
 
 import json
@@ -19,10 +21,10 @@ def test_learning_demo_runs_the_cycle_and_reports_each_link(tmp_path):
     ran = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), "--scratch", str(scratch), "--nights", "2",
                           "--night-decisions", "2500", "--variants", "3"],
                          capture_output=True, text=True, env=os.environ | {"PYTHONPATH": str(SRC)}, timeout=900)
-    assert ran.returncode == 1, ran.stderr[-2000:]               # link 4 is not built yet: never all four
     text = (out / "transcript.txt").read_text()
-    assert text == ran.stdout
+    assert text == ran.stdout, ran.stderr[-2000:]
     rec = json.loads((out / "record.json").read_text())
+    assert ran.returncode == (0 if rec["shown"] else 1), ran.stderr[-2000:]
     assert "PLANTED" in text and len(rec["planted"]["errors"]) == 3
     assert all(e["planted"] and e["probability"] == 0.9 for e in rec["planted"]["errors"])
     observed = [g for g in rec["record_after_nights"]["gaps"] if g["origin"] == "observed"]
@@ -57,7 +59,14 @@ def test_learning_demo_runs_the_cycle_and_reports_each_link(tmp_path):
         assert later["practice_imported"] is False
         words = ("None", "One", "Two", "Three")
         assert f"{words[sum(rec['links'][k] for k in ('1', '2', '3'))]} of four links pass" in text
+        assert rec["shown"] is all(rec["links"][k] for k in ("1", "2", "3"))    # never shown with a link failed
     else:
         assert "Kept overnight: nothing eligible; the record where it broke:" in text
-        assert rec["links"] == {"1": False, "2": False, "3": False, "4": "not built yet"}
+        assert rec["links"] == {"1": "not reached", "2": "not reached", "3": "not reached", "4": "not built yet"}
+        # this test's own reading of why: 13 planted traces, below the setting's 60 (learning/config.MATCH_MIN)
+        from neuroscifi.learning import config
+        assert len(rec["planted"]["errors"]) + rec["planted"]["requests"] < config.MATCH_MIN
+        assert rec["unmatched"]["nights"] == rec["nights"] and rec["unmatched"]["applied"] is False
+        assert all(said.startswith("Practice cannot match yet") for said in rec["unmatched"]["said"])
+        assert rec["shown"] is True and "Link 1 not reached" in text and "links 1 to 3 were not reached" in text
     assert list(scratch.iterdir()) == []                           # the scratch individual is gone

@@ -46,6 +46,10 @@ new question. Then:
 The day's utility is the decision's term plus the day's charge. Rule 1 keeps an act with nothing to be right about from
 scoring +1, and keeps "observe with no evidence" at 0 under every vector. These readings are registered in Part 1 (1.4).
 
+UNNECESSARY DEFERRAL (deferral, spec v1 L2): an arm's share of defer decisions, the other arm's, and the days it
+deferred where the arm it is paired with (its parent, or a comparator) acted right on the same day of the same epoch.
+Reported only: no claim, condition or word reads it (D-V6: a check against deferral waits for a registered amendment).
+
 The primary measure of an individual is individual_score: the mean utility per decision over its test-phase epochs,
 pooled over decisions. epoch_scores gives an epoch's counts beside it: decisions by action, acts, scored acts, right,
 wrong and confidently wrong acts, the confident-error share (confidently wrong / scored acts), questions and
@@ -482,6 +486,22 @@ def epoch_scores(records, world, log: Interruptions, vector="V1") -> dict:
             "references_unserved": sum(len(d.unserved) for d in log.days),
             "brier": brier(records, world), "detection": detection(records, world),
             "latency_ms": [r.latency_ms for r in records if r.latency_ms is not None]}
+
+
+def deferral(records, against, world) -> dict:
+    """Unnecessary deferral (spec v1 L2), a measure reported beside the utility and read by no claim: an arm's records
+    of one epoch against another arm's records of the same epoch (its parent or a comparator), paired by day.
+    {"decisions", "deferred": the arm's defer decisions, "deferral_share", "against_share": the other arm's,
+    "deferred_where_parent_right": the days the arm deferred where the other arm acted and its act was right
+    (act_outcome)}. Needs one record per day on both sides."""
+    records, against = _check_epoch(records, world), _check_epoch(against, world)
+    first = _first_read(world)
+    given_up = sum(1 for r, q in zip(records, against) if r.action == "defer" and q.action == "act"
+                   and act_outcome(q, world, first) == "right")
+    deferred = sum(r.action == "defer" for r in records)
+    return {"decisions": len(records), "deferred": deferred, "deferral_share": deferred / len(records),
+            "against_share": sum(q.action == "defer" for q in against) / len(against),
+            "deferred_where_parent_right": given_up}
 
 
 def individual_score(epochs, vector="V1") -> float:

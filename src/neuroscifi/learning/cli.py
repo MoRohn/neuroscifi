@@ -14,9 +14,10 @@
                       candidate changes decisions only while the rule is learned-v1, which you set with `nsf config
                       --executive-rule learned-v1`; the output says which rule is in force.
   rollback <candidate>
-                      the active candidate is rolled back; its parent becomes active again when the parent can be
-                      (it was adopted before and nothing invalidated it), else none is, and the rules in force decide
-                      again. One ledger row for each change, in one transaction.
+                      the active candidate is rolled back; the reference requests it left open are closed; its parent
+                      becomes active again when the parent can be (it was adopted before and nothing invalidated it),
+                      with a ledger row of its own ("active again after you rolled back ..."), else none is, and the
+                      rules in force decide again. One ledger row for each change, in one transaction.
   pause | resume      `propose` becomes `observe` (the night step stops; decisions are still traced and settled), and
                       back. There is nothing to pause in `off` or `observe`.
   config              shows the settings, or sets --mode, --cost-vector, --settle-sources, --practice,
@@ -158,9 +159,12 @@ def _cmd_rollback(db, args, now):
         if parent is not None:
             state = db.execute("SELECT state FROM learning_candidates WHERE id=?", (parent,)).fetchone()
             if state is not None and state[0] in _ADOPTABLE:
-                record.activate(db, parent, now)
+                record.activate(db, parent, now, restored_from=args.candidate)
                 restored = parent
     lines = [f"Candidate {args.candidate}: rolled back."]
+    if done["closed"]:
+        lines.append(f"Its open reference request{'s' if len(done['closed']) > 1 else ''} "
+                     + ", ".join(f"#{pid}" for pid in done["closed"]) + " closed.")
     lines.append(f"Candidate {restored}, its parent, is active again." if restored else
                  "No candidate is active: the rules in force decide.")
     return done | {"active": restored}, lines
