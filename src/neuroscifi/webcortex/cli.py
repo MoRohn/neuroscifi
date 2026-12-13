@@ -582,6 +582,25 @@ def _searxng_entry(full, shared_path):
     return entry
 
 
+def _mac_search():
+    """(host, runner) of the search engine where it runs in NeuroSciFi's own small virtual machine (a Mac, MS-19),
+    else None (Linux: the container is started here, as before)."""
+    from ..stack import services as stack_services
+    host = stack_services.Host()
+    native = stack_services._native("search", host)
+    return (host, native) if native is not None else None
+
+
+def _mac_search_start(mac, db_path):
+    """On a Mac the search engine starts only through its service, which runs the control M7 first (decision D1):
+    its address is set only once it is ready."""
+    from ..stack import services as stack_services
+    done = stack_services.ensure("search", mac[0], db=db_path)
+    if done.get("state") != "ready":
+        raise ValidationError(f"{done['detail']}" + (f" (then: {done['fix']})" if done.get("fix") else ""))
+    return {"ok": True, "detail": done["detail"], "service": "ready"}
+
+
 def _searxng_cmd(db, a, now):
     """start | stop | status | health [--probe]. `start` also sets searxng_url when it is empty, making SearXNG the
     primary general provider; `health --probe` sends one real query per category and records the outcome, which
@@ -589,14 +608,18 @@ def _searxng_cmd(db, a, now):
     from . import state
     cfg = state.get_config(db)
     container = _searxng_container(cfg)
+    mac = _mac_search() if a.action in ("start", "stop") else None
     if a.action == "start":
         cfg = state.require_enabled(db)
-        out = container.start()
+        out = _mac_search_start(mac, _db_path(a)) if mac else container.start()
         if not cfg.searxng_url:
             state.set_config(db, {"searxng_url": container.base_url}, now, by="nsf web searxng start")
             out["configured"] = container.base_url
         return out
     if a.action == "stop":
+        if mac:
+            from ..stack import services as stack_services
+            return stack_services.stop("search", mac[0])
         return container.stop()
     if a.action == "status":
         return {"searxng": _searxng_view(db, cfg, now)}

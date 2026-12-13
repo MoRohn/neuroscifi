@@ -56,6 +56,9 @@ def _refusal(found, native) -> str | None:
 # ---- read only ------------------------------------------------------------------------------------------------------
 
 def status(name, host, native, *, db=None) -> dict:
+    if name == "search":
+        from . import native_search
+        return native_search.status(name, host, native, db=db)
     if name == "voice":
         from . import native_voice
         return native_voice.status(name, host, native, db=db)
@@ -114,6 +117,9 @@ def status(name, host, native, *, db=None) -> dict:
 def preflight(name, host, native, *, run=None) -> dict:
     """Whether it can be installed and run here: its settings, and the disk the downloads take on each disk they
     land on (the weights, and the Python packages in their own folder)."""
+    if name == "search":
+        from . import native_search
+        return native_search.preflight(name, host, native, run=run)
     if name == "voice":
         from . import native_voice
         return native_voice.preflight(name, host, native, run=run)
@@ -150,6 +156,9 @@ def preflight(name, host, native, *, run=None) -> dict:
 
 
 def lacking(name, host, native) -> dict:
+    if name == "search":
+        from . import native_search
+        return native_search.lacking(name, host, native)
     if name == "voice":
         from . import native_voice
         return native_voice.lacking(name, host, native)
@@ -176,6 +185,9 @@ def _runtime(name, host, native, progress):
 
 def fetch(name, host, native, *, progress=None, images=True) -> dict:
     """`nsf services fetch`: the weights, and (unless `images` is False) the Python packages; nothing is started."""
+    if name == "search":
+        from . import native_search
+        return native_search.fetch(name, host, native, progress=progress, images=images)
     if name == "voice":
         from . import native_voice
         return native_voice.fetch(name, host, native, progress=progress, images=images)
@@ -206,6 +218,10 @@ def ensure(name, host, native, *, db=None, consent=False, progress=None, timeout
     """As stack.services.ensure: fetched only with `consent`; then the launcher's settings and the two launchd
     agents are written for the step this Mac gets (each time it is brought up: the step follows the Mac), started,
     and, with `wait_ready`, waited for and checked against its contract rows (M1-M5, X1, X2, X4, X5)."""
+    if name == "search":
+        from . import native_search
+        return native_search.ensure(name, host, native, db=db, consent=consent, progress=progress, timeout=timeout,
+                                    wait_ready=wait_ready)
     if name == "voice":
         from . import native_voice
         return native_voice.ensure(name, host, native, db=db, consent=consent, progress=progress, timeout=timeout,
@@ -287,6 +303,9 @@ def contract_rows(name) -> dict:
 
 
 def wait(name, host, native, *, timeout=None, progress=None, db=None, started=False) -> dict:
+    if name == "search":
+        from . import native_search
+        return native_search.wait(name, host, native, timeout=timeout, progress=progress, db=db, started=started)
     if name == "voice":
         from . import native_voice
         return native_voice.wait(name, host, native, timeout=timeout, progress=progress, db=db, started=started)
@@ -313,6 +332,9 @@ def wait(name, host, native, *, timeout=None, progress=None, db=None, started=Fa
 
 
 def stop(name, host, native, *, db=None) -> dict:
+    if name == "search":
+        from . import native_search
+        return native_search.stop(name, host, native, db=db)
     if name == "voice":
         from . import native_voice
         return native_voice.stop(name, host, native, db=db)

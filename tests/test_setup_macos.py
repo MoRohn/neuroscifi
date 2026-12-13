@@ -16,6 +16,7 @@ import pytest
 
 from neuroscifi import cli, machine
 from neuroscifi.machine import select
+from neuroscifi.machine.darwin import container_runtime
 from neuroscifi.machine.darwin.providers import FromData
 import test_stack_setup
 from test_stack_setup import Wizard
@@ -28,7 +29,10 @@ home, computer = test_stack_setup.home, test_stack_setup.computer          # fix
 def mac_plan(capsys, monkeypatch, home, computer, containers, memory=128 * 1024 ** 3, path=None, **options) -> str:
     """The plan screen on the fake computer, under the macOS adapter set with the Mac's memory given (a real Mac's
     is read with sysctl hw.memsize)."""
-    computer(containers, **options)
+    computer(containers, **options).fake.hv_support = "1"           # a Mac that can run a virtual machine
+    # the test's home is a long temporary path; a Mac's is /Users/<name> (the socket length is tested in
+    # test_macos_search.py)
+    monkeypatch.setattr(container_runtime, "SOCKET_MAX", 4096)
     Wizard(monkeypatch, "n")
     real = select.build("darwin")
     mac = machine.Machine(kernel="darwin", adapters="darwin", facts=real.facts, isolation=real.isolation,
@@ -49,7 +53,10 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
                     "NSF_FREEZE_RECORD")
     assert text == (GOLDEN / "plan-fresh.txt").read_text(encoding="utf-8")
     assert "the local model is not built for a Mac yet: package MS-24a builds it" in text
-    assert "the search engine is blocked on a Mac until" in text and "(decision D1)" in text
+    search = text[text.index("  The search engine: "):text.index("  The local model: ")]      # built by MS-19
+    assert "Runs on: SearXNG, the same pinned image with the same container settings" in search
+    assert "no Homebrew and no administrator's password" in search and "sha256" in search
+    assert "control M7" in search and "(decision D1)" in search and "real Mac Studio" in search
     voice = text[text.index("  Voice: "):text.index("  The vision model: ")]             # built by MS-21
     assert "Runs on: whisper.cpp's whisper-server (speech recognition only)" in voice
     assert "Limitation: it runs on the processor, not on Apple's GPU" in voice and "Homebrew" not in voice.replace("(no Homebrew)", "")
@@ -57,7 +64,7 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
     memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
     assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
     assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory
-    rest = text.replace(memory, "").replace(voice, "")
+    rest = text.replace(memory, "").replace(voice, "").replace(search, "")
     for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing else is available here
         assert word not in rest
     assert "your Spark" not in text and "equal" not in text
@@ -111,7 +118,8 @@ def test_a_core_install_on_a_mac_says_why_each_service_is_not_there(capsys, monk
                          "--json"]) == 0
     report = json.loads(capsys.readouterr().out)
     said = {s["step"]: s["detail"] for s in report["steps"]}
-    assert "the search engine is blocked on a Mac until" in said["search"] and "(decision D1)" in said["search"]
+    assert said["search"] == ("--core: not part of the core install (nsf setup --full adds it, or nsf setup --with "
+                              "search)")                                   # built (MS-19), and left to the owner
     assert said["voice"] == "--core: not part of the core install (nsf setup --full adds it, or nsf setup --with voice)"
     assert "the vision model has no provider for a Mac yet" in said["vision"]
     assert said["memory"] == ("memory is ranked by its words: the memory models are not installed here (optional: "

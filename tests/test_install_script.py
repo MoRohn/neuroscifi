@@ -12,6 +12,7 @@ import re
 import os
 from pathlib import Path
 import select
+import shlex
 import shutil
 import signal
 import stat
@@ -452,9 +453,9 @@ def test_a_mac_studio_gets_the_core_install_as_a_beta_without_docker_or_the_gpu_
     assert report["os"] == "macos" and report["arch"] == "aarch64" and report["memory_gib"] == 64
     assert report["machine"] == "mac" and report["machine_label"] == "Mac Studio" and report["recommend"] == "core"
     assert report["reasons"] == [
-        "the local model, the search engine, speech synthesis and the vision model run in Docker with an NVIDIA GPU, "
-        "which a Mac does not have; memory by meaning and speech recognition run on a Mac (beta), added after the "
-        "install with: nsf setup --with memory, nsf setup --with voice"]
+        "the local model and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by "
+        "meaning, speech recognition and synthesis, and the search engine run on a Mac (beta), added after the "
+        "install with: nsf setup --with memory, nsf setup --with voice, nsf setup --with search"]
     assert report["gpu"]["nvidia"] is False and report["docker"] == "missing"      # not looked for on a Mac
     assert not any(c.startswith("docker") for c in machine.calls())
     code, text = machine.run("--check")
@@ -1706,7 +1707,7 @@ def mac_memory_files(m):
                 for i in p.get("installs", [])]
     for item in installs:
         path = m.home / item["path"][2:]
-        if item["role"] in ("venv", "cache", "sockets", "weights"):
+        if item["role"] in ("venv", "cache", "sockets", "weights", "vm", "runtime"):
             _write(path / "inner", "y")
         else:
             _write(path, "x", 0o644)
@@ -1763,6 +1764,35 @@ def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(
     assert (".local/share/neuroscifi/individual.sqlite" in left) == (not level)
     assert "Library/Logs/neuroscifi" not in left and "Library/Caches/neuroscifi" not in left
     assert ".local/state/neuroscifi/run" not in left
+
+
+COLIMA = ('#!/bin/sh\necho "colima $* COLIMA_HOME=$COLIMA_HOME LIMA_HOME=$LIMA_HOME DOCKER_CONFIG=$DOCKER_CONFIG '
+          'HOME=$HOME FAKE_LOG=$FAKE_LOG" >> {log}\n')       # the installer runs it with env -i: the log path is written in
+
+
+def test_without_a_working_nsf_the_installer_deletes_the_search_engines_machine_with_its_own_colima(machine):
+    """MS-19: the search engine's virtual machine is deleted by NeuroSciFi's own colima, with NeuroSciFi's own folders
+    only, before its folder and that colima go; a Colima, Lima or Docker of the person's own is left as it is."""
+    installed(machine)
+    mac_memory_files(machine)
+    vm = machine.home / ".local/share/neuroscifi/vm"
+    _write(vm / "nsf-search" / "colima.yaml", "cpu: 2\n", 0o600)
+    _write(vm / "_lima" / "colima-nsf-search" / "diffdisk", "disk", 0o600)
+    colima = machine.home / ".local/share/neuroscifi/runtimes/search/bin/colima"
+    _write(colima, COLIMA.format(log=shlex.quote(str(machine.log))))
+    theirs = (".colima/default/colima.yaml", ".lima/default/lima.yaml", ".docker/config.json",
+              "Library/Caches/lima/download/by-url-sha256/x/data")
+    for mine in theirs:
+        _write(machine.home / mine, "theirs", 0o644)
+    code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
+    assert code == 0, text
+    deleted = [c for c in machine.calls() if c.startswith("colima ")]
+    assert deleted == [f"colima delete --profile nsf-search --force --data COLIMA_HOME={vm} "
+                       f"LIMA_HOME={vm}/_lima DOCKER_CONFIG={vm}/_docker HOME={machine.home} FAKE_LOG="]
+    left = home_files(machine)
+    assert ".local/share/neuroscifi/vm" not in left and ".local/share/neuroscifi/runtimes" not in left
+    for mine in theirs:
+        assert mine in left, mine
 
 
 def test_the_installers_removal_keeps_an_individual_when_a_folder_above_the_removed_one_is_a_link(machine):
