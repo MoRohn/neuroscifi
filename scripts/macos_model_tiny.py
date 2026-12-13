@@ -311,6 +311,40 @@ def _line_of(proc) -> list:
     return proc.stdout.readline().split()
 
 
+def _sandbox_answers(launch, pid, cache) -> dict:
+    """sandbox_check()'s raw answers for `pid` (0 allowed, 1 refused, -1 failed with errno), each way of asking it:
+    the evidence for server_process's question."""
+    import ctypes
+    out = {}
+    try:
+        call, no_report = launch._sandbox_check()
+    except OSError as error:
+        return {"error": str(error)}
+    out["SANDBOX_CHECK_NO_REPORT"] = hex(no_report)
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+    fixed = lib.sandbox_check                       # the path as a fourth fixed argument (not variadic)
+    fixed.restype, fixed.argtypes = ctypes.c_int, [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p]
+    cache = os.path.realpath(cache)
+    asked = {"sandboxed at all": lambda: call(pid, None, 0),
+             "create in the cache (variadic, no report)": lambda: call(
+                 pid, b"file-write-create", 1 | no_report, ctypes.c_char_p(os.fsencode(cache + "/x"))),
+             "create in the cache (variadic)": lambda: call(
+                 pid, b"file-write-create", 1, ctypes.c_char_p(os.fsencode(cache + "/x"))),
+             "create in the cache (fixed)": lambda: fixed(pid, b"file-write-create", 1 | no_report,
+                                                          os.fsencode(cache + "/x")),
+             "write data in the cache (variadic)": lambda: call(
+                 pid, b"file-write-data", 1 | no_report, ctypes.c_char_p(os.fsencode(cache + "/x"))),
+             "read the cache (variadic)": lambda: call(pid, b"file-read-data", 1 | no_report,
+                                                       ctypes.c_char_p(os.fsencode(cache))),
+             "read the home folder (variadic)": lambda: call(pid, b"file-read-data", 1 | no_report,
+                                                             ctypes.c_char_p(os.fsencode(str(Path.home()))))}
+    for name, ask in asked.items():
+        ctypes.set_errno(0)
+        got = ask()
+        out[name] = got if got != -1 else f"-1 ({os.strerror(ctypes.get_errno())})"
+    return out
+
+
 def _identity_and_escape(launch, config, values, env, python) -> dict:
     """The server's processes known by their sandbox (launch.server_process, the real sandbox_check): a process under
     model-vllm.sb that forks, leaves its session, renames itself and runs uv's CPython is found, and the socket guard
@@ -333,6 +367,7 @@ def _identity_and_escape(launch, config, values, env, python) -> dict:
         except OSError as error:
             got, listed = f"could not ask: {error}", False
         rows[name] = {"pid": pid, "expect": expect, "got": got, "in strays()": listed,
+                      "sandbox_check": _sandbox_answers(launch, pid, cache) if pid else {},
                       "as_expected": got is expect and listed is expect}
     try:
         parent = start(contain([python, "-I", "-B", "-c", ESCAPE, WILD], "model-vllm", values))
