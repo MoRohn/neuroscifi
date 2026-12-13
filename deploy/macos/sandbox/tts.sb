@@ -3,11 +3,12 @@
 ;; but ONE loopback port (the Spark's 18432: its clients are the product's own voice client and the contract probe),
 ;; no name resolution and no outbound connection; it reads only its runtime, its venv, its code, the Kokoro folder
 ;; and its key file (and the system's libraries), and writes only into its cache folder (its home and temporary
-;; folder: misaki's espeak-ng library is copied there and mapped from there). No new process. A NAMED LIMITATION, as
-;; service.sb's: the sandbox names a port, not an address, so a compromised server could listen on every address of
-;; that port; the program itself binds 127.0.0.1 and the contract's X1 row checks it. With METAL "1" it may also open
-;; Apple's GPU (the same CANDIDATE rules as memory.sb, not yet shown on a Mac with a GPU; the launcher's `metal`
-;; check says whether they suffice, and where they do not, the server runs on the processor with METAL "0").
+;; folder: misaki's espeak-ng library is copied there and mapped from there). No new process, and no bind: it serves
+;; the listening socket of its port that launchd binds on 127.0.0.1 and its launcher hands over (MS-26: a bind rule
+;; names a port, not an address, so it would have let a compromised server bind 0.0.0.0 or ::). With METAL "1" it
+;; may also open Apple's GPU (the same CANDIDATE rules as memory.sb, not yet shown on a Mac with a GPU; the
+;; launcher's `metal` check says whether they suffice, and where they do not, the server runs on the processor with
+;; METAL "0").
 ;; params: PROGRAM LAUNCH RUNTIME VENV CODE NATIVE MODELS KEY_FILE CACHE PORT METAL
 ;;   PROGRAM  the program's own file (resolved)
 ;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
@@ -18,7 +19,7 @@
 ;;   MODELS   the Kokoro-82M folder (resolved)
 ;;   KEY_FILE its key file (resolved)
 ;;   CACHE    its cache folder (resolved)
-;;   PORT     the port it listens on (the program binds loopback; the sandbox limits the port only)
+;;   PORT     the port of the listening socket it is handed (launchd binds it on 127.0.0.1)
 ;;   METAL    "1": Apple's GPU may be opened (the candidate rules below); "0": not
 (version 1)
 (deny default)
@@ -68,8 +69,9 @@
 ;; link (to the home folder) that the launcher would resolve and open to the next start
 (allow file-write* (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE")))) (literal "/dev/null"))
 
-;; its port: "localhost" limits the PORT only, not the address (see service.sb and front.sb)
-(allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
+;; its port: inbound only, on the listening socket its launcher hands over (launchd binds it on 127.0.0.1; MS-26). No
+;; network-bind at all: a bind rule names a port, not an address (see front.sb).
+(allow network-inbound (local ip (string-append "localhost:" (param "PORT"))))
 
 ;; Apple's GPU (METAL "1" only): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
 ;; service. A CANDIDATE set (the classes Metal compute is known to open on Apple silicon), not yet shown on a Mac

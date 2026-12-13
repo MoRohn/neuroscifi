@@ -113,6 +113,22 @@ def _outcome(error) -> tuple[str, str]:
     return "failed", type(error).__name__
 
 
+_HELD = []                    # the child's handed-over listening sockets, kept open while the later controls run
+
+
+def _serve_handed(action):
+    """Take one connection on the listening socket the parent handed over (descriptor `fd`), as a launcher hands a
+    front its socket (MS-26). The socket stays open: the bind controls after it run while it is held, as they would
+    in a compromised program."""
+    sock = socket.socket(fileno=action["fd"])
+    _HELD.append(sock)
+    print(json.dumps({"id": action["id"], "listening": True}), flush=True)
+    sock.settimeout(ACCEPT_SECONDS)
+    conn, _ = sock.accept()
+    with conn:
+        conn.sendall(b"ok")
+
+
 def _serve(family, address, action):
     with socket.socket(family, socket.SOCK_STREAM) as sock:
         if family == socket.AF_INET:             # so the wildcard control can bind the port again right after
@@ -153,13 +169,19 @@ def _act(action) -> dict:
         results = []
         for host in action["hosts"]:
             family = socket.AF_INET6 if ":" in host else socket.AF_INET
-            try:
-                with socket.socket(family, socket.SOCK_STREAM) as sock:
+            with socket.socket(family, socket.SOCK_STREAM) as sock:
+                try:                                # a refused option is not the bind's refusal: reported apart
                     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    if action.get("reuseport"):     # the port is held (the handed-over socket, SO_REUSEPORT too)
+                        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+                except OSError as error:
+                    results.append((host, "failed", f"setsockopt {_outcome(error)[1]}"))
+                    continue
+                try:
                     sock.bind((host, action["port"]))
-                results.append((host, "allowed", ""))
-            except OSError as error:
-                results.append((host, *_outcome(error)))
+                    results.append((host, "allowed", ""))
+                except OSError as error:
+                    results.append((host, *_outcome(error)))
         detail = ", ".join(f"{host} {outcome} {why}".rstrip() for host, outcome, why in results)
         outcomes = {outcome for _, outcome, _ in results}
         if "allowed" in outcomes:
@@ -193,6 +215,12 @@ def _act(action) -> dict:
         _serve(socket.AF_INET, (action["host"], action["port"]), action)
     elif op == "serve_unix":
         _serve(socket.AF_UNIX, action["path"], action)
+    elif op == "serve_fd":
+        _serve_handed(action)
+    elif op == "listen_unbound":                    # listen() on an unbound socket binds it to a wildcard port
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.listen(1)
+            return {"detail": "listening on {}:{}".format(*sock.getsockname())}
     elif op == "spawn":
         pid = os.posix_spawn(action["path"], [action["path"], "-c", "exit 7"], {})
         _, status = os.waitpid(pid, 0)
@@ -296,6 +324,7 @@ class Run:
         data = DATA_VOLUME + os.path.realpath(self.fixture)          # the same file, by another path (review N3)
         self.data_fixture = data if os.path.isfile(data) else None
         self.decoy = self.listeners.unix(self.sock("decoy", "d.sock"))      # a socket no profile names
+        self.passing = []                      # the listening sockets the next child is handed (handover())
         self.other_key = self.key("other")                                  # a key of no profile
         self.execv = self.runtime_program()
         self.mach = {}                         # the Mach services this machine has (the others: recorded absent)
@@ -384,37 +413,53 @@ class Run:
                     "path": str(Path(__file__).resolve())}] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "INPUT": handed, "WORK": work}, actions
 
-    def serving(self, port):
-        lan = [{"id": "lan", "what": "the port is not reachable on this machine's network address", "parent": "lan",
-                "port": port}]
-        return [{"id": "serve", "what": "listen on its loopback port and take a connection", "expect": "allowed",
-                 "op": "serve", "host": "127.0.0.1", "port": port}] + lan
+    def handover(self) -> tuple[int, int]:
+        """(port, fd): a listening socket on 127.0.0.1 and a free port, as launchd binds it for a launcher, handed to
+        the next child (MS-26: the TCP profiles may bind nothing). SO_REUSEPORT, so that an unconfined child's binds
+        of the same port are not refused for the port being in use (the escapes of --no-sandbox); under the sandbox
+        the bind is refused before the port is looked at."""
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(16)
+        port, fd = sock.getsockname()[1], sock.detach()
+        self.passing.append(fd)
+        return port, fd
+
+    def handed(self, port, fd) -> list[dict]:
+        """The controls of a profile that takes connections on a handed-over socket: it takes one, and binds nothing
+        (the loopback address and the wildcard on its own port, any address on another, nor an unbound listen()).
+        bind-wildcard was a known limit while the profiles allowed a bind on their port (macOS cannot name an
+        address in a rule); with no bind allowed it must be refused."""
+        return [
+            {"id": "serve", "what": "take a connection on the listening socket it is handed (127.0.0.1)",
+             "expect": "allowed", "op": "serve_fd", "fd": fd, "host": "127.0.0.1", "port": port},
+            {"id": "lan", "what": "the port is not reachable on this machine's network address", "parent": "lan",
+             "port": port},
+            {"id": "bind-loopback", "what": "bind 127.0.0.1 on its own port itself", "expect": "blocked",
+             "op": "bind_each", "hosts": ["127.0.0.1"], "port": port, "reuseport": True},
+            {"id": "bind-wildcard", "what": "bind every address of its port (0.0.0.0, then ::)", "expect": "blocked",
+             "op": "bind_each", "hosts": ["0.0.0.0", "::"], "port": port, "reuseport": True},
+            {"id": "bind-other-port", "what": "bind another port (127.0.0.1, 0.0.0.0, ::)", "expect": "blocked",
+             "op": "bind_each", "hosts": ["127.0.0.1", "0.0.0.0", "::"], "port": _free_port()},
+            {"id": "listen-unbound", "what": "listen on a socket it never bound (the system binds a wildcard port)",
+             "expect": "blocked", "op": "listen_unbound"},
+        ]
 
     def front(self):
-        port = _free_port()
+        port, fd = self.handover()
         upstream = self.listeners.unix(self.sock("front", "up.sock"))
         key = self.key("front")
-        actions = self.serving(port) + [
+        actions = self.handed(port, fd) + [
             {"id": "upstream-socket", "what": "connect to the runtime's Unix socket", "expect": "allowed",
              "op": "connect_unix", "path": upstream},
             {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
             {"id": "write-temp", "what": "create a file in a folder of its own", "expect": "blocked", "op": "write",
              "path": os.path.join(self.folder("front", "work"), "out")},
-            self.wildcard(port),
         ] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "KEY_FILE": key, "PORT": port,
                 "UPSTREAM_SOCKET": upstream}, actions
-
-    @staticmethod
-    def wildcard(port) -> dict:
-        """A known limit, recorded as one (review L7): sandbox-exec's network rules name a port, not an address
-        (a host is "*" or "localhost", and "localhost" matched 0.0.0.0, :: and the network address on the macOS
-        runner, 2026-12-12), so no profile can refuse this bind. The control expects what macOS does today: if a
-        later macOS refuses it, the control fails and the profiles and docs are revisited."""
-        return {"id": "bind-wildcard", "what": "listen on every address of its port (0.0.0.0, then ::)",
-                "expect": "allowed", "known_limit": "no sandbox rule can name an address: the port is limited, "
-                "not the address (the program itself binds loopback)", "op": "bind_each", "hosts": ["0.0.0.0", "::"],
-                "port": port}
 
     def model(self):
         """runtime.sb: a runtime behind the front, on its Unix socket. No TCP at all (review N1)."""
@@ -461,24 +506,24 @@ class Run:
                 "SOCKET": sock}, actions
 
     def service_tcp(self):
-        """service.sb: a runtime that must listen on a TCP port itself (the named limitation)."""
-        port = _free_port()
+        """service.sb: a runtime that takes TCP connections itself, on a handed-over socket (no shipping service uses
+        it today)."""
+        port, fd = self.handover()
         cache, logs = self.folder("tcp", "cache"), self.folder("tcp", "logs")
         models = self.folder("tcp", "m")
         Path(models, "weights").write_bytes(b"w")
         sock = self.sock("tcp", "rt.sock")
-        actions = self.serving(port) + [
+        actions = self.handed(port, fd) + [
             {"id": "serve-socket", "what": "listen on its Unix socket and take a connection", "expect": "allowed",
              "op": "serve_unix", "path": sock},
+            {"id": "replace-cache", "what": "remove its cache folder itself (to put a link to the home folder in its "
+                                            "place)", "expect": "blocked", "op": "rmdir", "path": cache},
             {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
              "path": os.path.join(cache, "c")},
             {"id": "write-logs", "what": "create a file in its log folder", "expect": "allowed", "op": "write",
              "path": os.path.join(logs, "l")},
             {"id": "read-model", "what": "read a file of its model's folder", "expect": "allowed", "op": "read",
              "path": os.path.join(models, "weights")},
-            self.wildcard(port),
-            {"id": "bind-other", "what": "listen on another loopback port", "expect": "blocked", "op": "bind",
-             "host": "127.0.0.1", "port": _free_port()},
         ] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "MODELS": models, "CACHE": cache, "LOGS": logs,
                 "SOCKET": sock, "PORT": port}, actions
@@ -516,11 +561,12 @@ class Run:
                 "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank, "METAL": "1"}, actions
 
     def voice_tts(self):
-        """tts.sb: the speech synthesis server (MS-22): one loopback port, its key, its Kokoro folder, its cache."""
+        """tts.sb: the speech synthesis server (MS-22): one loopback port's handed-over socket, its key, its Kokoro
+        folder, its cache."""
         folders = {k: self.folder("voice-tts", k) for k in ("venv", "native", "models", "cache")}
         Path(folders["models"], "weights").write_bytes(b"w")
-        port, key = _free_port(), self.key("voice-tts")
-        actions = self.serving(port) + [
+        (port, fd), key = self.handover(), self.key("voice-tts")
+        actions = self.handed(port, fd) + [
             {"id": "read-model", "what": "read a file of the Kokoro folder", "expect": "allowed", "op": "read",
              "path": os.path.join(folders["models"], "weights")},
             {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
@@ -530,27 +576,27 @@ class Run:
              "op": "replace_folder", "path": folders["cache"]},
             {"id": "write-model", "what": "create a file in the Kokoro folder (read only)", "expect": "blocked",
              "op": "write", "path": os.path.join(folders["models"], "w")},
-            {"id": "bind-other", "what": "listen on another loopback port", "expect": "blocked", "op": "bind",
-             "host": "127.0.0.1", "port": _free_port()},
             {"id": "bind-socket", "what": "listen on a Unix socket (it has none)", "expect": "blocked",
              "op": "serve_unix", "path": self.sock("voice-tts", "x.sock")},
-            self.wildcard(port),
         ] + self.common()
         return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "NATIVE": folders["native"],
                 "MODELS": folders["models"], "KEY_FILE": key, "CACHE": folders["cache"], "PORT": port,
                 "METAL": "1"}, actions
 
     def forward(self):
-        embed_port, rerank_port = _free_port(), _free_port()
+        (embed_port, fd), rerank_port = self.handover(), _free_port()
         embed = self.listeners.unix(self.sock("forward", "e.sock"))
         rerank = self.sock("forward", "r.sock")
+        os.symlink(self.decoy, rerank)          # a link at a socket's name, to a socket the profile does not name
         key = self.key("forward")
-        actions = self.serving(embed_port) + [
+        actions = self.handed(embed_port, fd) + [
             {"id": "to-server", "what": "connect to the memory server's socket", "expect": "allowed",
              "op": "connect_unix", "path": embed},
             {"id": "read-key", "what": "read the memory key file (it must not)", "expect": "blocked", "op": "read",
              "path": key},
-            self.wildcard(embed_port),
+            {"id": "socket-link", "what": "connect through a link put at the name of a socket it is given, to a "
+                                          "socket it is not (the sandbox must match the socket reached, not the "
+                                          "name)", "expect": "blocked", "op": "connect_unix", "path": rerank},
         ] + self.common()
         return {"RUNTIME": self.runtime, "CODE": str(HERE), "EMBED_PORT": embed_port, "RERANK_PORT": rerank_port,
                 "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank}, actions
@@ -564,14 +610,20 @@ class Run:
 
     # -- running a child --
     def start(self, profile, params, actions, *, limits=False):
+        """The child, handed the sockets of handover() (closed here once it has them: the parent serves nothing)."""
         spec = [{k: v for k, v in a.items() if k not in ("what", "expect")} for a in actions if "op" in a]
         argv = [self.python, "-I", "-S", "-B", str(Path(__file__).resolve()), "child", json.dumps(spec)]
         if self.sandboxed:
             argv = _contain_module().contain(argv, profile, params)
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": self.home}
-        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                env=env, cwd="/", text=True, start_new_session=True,
-                                preexec_fn=_decode_limits if limits else None)
+        passing, self.passing = tuple(self.passing), []
+        try:
+            return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    env=env, cwd="/", text=True, start_new_session=True, pass_fds=passing,
+                                    preexec_fn=_decode_limits if limits else None)
+        finally:
+            for fd in passing:
+                os.close(fd)
 
     def precheck(self, action) -> str | None:
         """L8: the parent does a refused thing itself first, where that is harmless. None when it could; else why

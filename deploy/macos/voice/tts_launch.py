@@ -3,9 +3,10 @@
 (src/neuroscifi/machine/darwin/tts.py writes the agent and this launcher's settings file).
 
   tts_launch.py server --config FILE   deploy/macos/voice/tts_native.py (the Spark's tts_server.py classes) under
-                                       deploy/macos/sandbox/tts.sb: no network but its one loopback port, reads only
-                                       its runtime, its venv, its code, the Kokoro folder and its key file, writes
-                                       only its cache folder
+                                       deploy/macos/sandbox/tts.sb: no network but its one loopback port, whose
+                                       listening socket launchd binds on 127.0.0.1 and this launcher hands over (the
+                                       profile allows no TCP bind: MS-26), reads only its runtime, its venv, its
+                                       code, the Kokoro folder and its key file, writes only its cache folder
   tts_launch.py metal  --config FILE   whether Apple's GPU (PyTorch's mps) runs one tensor operation outside the
                                        sandbox and under tts.sb, as JSON on stdout (setup's check, and the macOS
                                        runner's)
@@ -86,11 +87,12 @@ def values(config, *, metal=None) -> dict:
             "PORT": config["port"], "METAL": "1" if gpu else "0"}
 
 
-def server_argv(config, digest=None) -> list:
-    """tts_native.py under tts.sb (contain.contain)."""
+def server_argv(config, digest=None, *, listen_fd) -> list:
+    """tts_native.py under tts.sb (contain.contain), serving the listening socket handed over as `listen_fd`: tts.sb
+    allows it no TCP bind (MEMORY.listen_socket)."""
     argv = [config["python"], "-I", "-B", str(HERE / "tts_native.py"), "--code", str(CODE), "--model-dir",
             config["model"], "--device", config["device"], "--key-file", config["key_file"], "--port",
-            str(config["port"])]
+            str(config["port"]), "--listen-fd", str(int(listen_fd))]
     if config.get("threads"):
         argv += ["--threads", str(config["threads"])]
     if digest:
@@ -126,7 +128,7 @@ def refused_file(config) -> str:
     return config["pid_file"][:-len(".pid")] + ".refused"
 
 
-def serve(config, *, watch=None) -> int:
+def serve(config, *, watch=None, take=None) -> int:
     MEMORY.cache_folder(config)
     MEMORY._remove(refused_file(config))
     problem = MEMORY.check_files(config["model"], config["files"])
@@ -137,9 +139,14 @@ def serve(config, *, watch=None) -> int:
         return 0                        # launchd must not start it again every 10 s; the log and status say why
     env = server_env(config)
     os.makedirs(env["TMPDIR"], exist_ok=True, mode=0o700)
-    argv = server_argv(config, MEMORY.catalog_digest(config["files"]))
+    fd = MEMORY.listen_socket("listen", config["port"], take=take)
+    try:
+        argv = server_argv(config, MEMORY.catalog_digest(config["files"]), listen_fd=fd)
+    except BaseException:
+        os.close(fd)
+        raise
     log(f"server: starting on {config['device']}, port {config['port']}, memory cap {config['cap_bytes'] / 2 ** 30:.1f} GiB")
-    return MEMORY.supervise(argv, env, config["cap_bytes"], config["pid_file"], "server", watch=watch)
+    return MEMORY.supervise(argv, env, config["cap_bytes"], config["pid_file"], "server", watch=watch, pass_fds=(fd,))
 
 
 def main(argv=None) -> int:

@@ -1,14 +1,15 @@
 ;; NeuroSciFi on macOS: the memory models' forwarder (deploy/memory/forward.py; Mac Studio design §8 row 2; MS-26p).
 ;; It joins the two loopback ports to the memory server's two Unix sockets, byte for byte. It reads only its
 ;; program, its runtime and its code: the memory key is not among them (it holds no key by design: the server
-;; checks it), nor is anything else of the home folder. It writes nothing and starts nothing.
+;; checks it), nor is anything else of the home folder. It writes nothing, starts nothing and binds nothing: it is
+;; handed its two listening sockets (MS-26).
 ;; params: PROGRAM LAUNCH RUNTIME CODE EMBED_PORT RERANK_PORT EMBED_SOCKET RERANK_SOCKET
 ;;   PROGRAM        the program's own file (resolved)
 ;;   LAUNCH         the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME        the folder of the interpreter's installation (resolved)
 ;;   CODE           the folder of its code (resolved)
-;;   EMBED_PORT     the embedding model's loopback port
-;;   RERANK_PORT    the reranker's loopback port
+;;   EMBED_PORT     the embedding model's loopback port (its listening socket is handed over)
+;;   RERANK_PORT    the reranker's loopback port (its listening socket is handed over)
 ;;   EMBED_SOCKET   the embedding model's Unix socket (resolved)
 ;;   RERANK_SOCKET  the reranker's Unix socket (resolved)
 (version 1)
@@ -53,8 +54,10 @@
 
 (allow file-write* (literal "/dev/null"))
 
-;; its two ports: "localhost" limits the PORT only, not the address (see front.sb); forward.py binds loopback
-(allow network-bind network-inbound
+;; its two ports: inbound only, on the listening sockets its launcher hands over (launchd binds them on 127.0.0.1;
+;; MS-26). No network-bind at all: a bind rule names a port, not an address (see front.sb), so it would let a
+;; compromised forwarder bind 0.0.0.0 or :: on its ports.
+(allow network-inbound
        (local ip (string-append "localhost:" (param "EMBED_PORT")))
        (local ip (string-append "localhost:" (param "RERANK_PORT"))))
 (allow network-outbound

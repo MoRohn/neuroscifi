@@ -86,8 +86,9 @@ def server_argv(config) -> list:
     return base.contain_module().contain(argv, "asr", values)
 
 
-def front_argv(config, digest) -> list:
-    """front.py (kind asr) under front.sb on the venv's interpreter (-I -S imports nothing of the venv)."""
+def front_argv(config, digest, listen_fd) -> list:
+    """front.py (kind asr) under front.sb on the venv's interpreter (-I -S imports nothing of the venv), serving the
+    listening socket handed over as `listen_fd` (front.sb allows it no TCP bind: base.listen_socket)."""
     python = os.path.realpath(config["python"])
     runtime = base.runtime_of(config["python"])
     key = os.path.realpath(config["key_file"])
@@ -98,7 +99,7 @@ def front_argv(config, digest) -> list:
                          "of its own")
     argv = [python, "-I", "-S", "-B", str(FRONT), "--kind", "asr", "--port", str(config["port"]), "--served-name",
             config["served_name"], "--key-file", config["key_file"], "--upstream", f"unix:{socket_path(config)}",
-            "--loaded-sha256", digest]
+            "--loaded-sha256", digest, "--listen-fd", str(int(listen_fd))]
     values = {"RUNTIME": runtime, "CODE": str(MACOS), "KEY_FILE": config["key_file"], "PORT": config["port"],
               "UPSTREAM_SOCKET": socket_path(config)}
     return base.contain_module().contain(argv, "front", values)
@@ -157,13 +158,19 @@ def serve(config, *, watch=None) -> int:
                           watch=watch)
 
 
-def front(config, *, watch=None) -> int:
+def front(config, *, watch=None, take=None) -> int:
     base.socket_folder(config)
     plain_socket(config)
     digest = base.catalog_digest(config["files"])
+    fd = base.listen_socket("listen", config["port"], take=take)
+    try:
+        argv = front_argv(config, digest, fd)
+    except BaseException:
+        os.close(fd)
+        raise
     base.log("front: starting")
-    return base.supervise(front_argv(config, digest), {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},
-                          config["front_cap_bytes"], config["pid_files"]["front"], "front", watch=watch)
+    return base.supervise(argv, {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}, config["front_cap_bytes"],
+                          config["pid_files"]["front"], "front", watch=watch, pass_fds=(fd,))
 
 
 def main(argv=None) -> int:
