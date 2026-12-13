@@ -196,3 +196,19 @@ def test_ng_the_commands_preview_then_write(folder, capsys):
     assert cli.main(["artifact", "write", *args]) == 0
     assert "and read back" in capsys.readouterr().out
     assert (work / "report.html").read_bytes() == A.read_bytes(db, gen1)
+
+
+def test_ng_forgetting_what_was_made_forgets_its_placement_and_its_preview(folder):
+    """The placement (the generated base) and an open preview go with the made artifact; the written file in the
+    owner's folder stays (it is the owner's now). Control: another artifact's placement stays."""
+    db, work = folder
+    gen1 = first_write(db, work)
+    other = make(db, work, T0 + 4)
+    revise.preview(db, other, work / "copy.html", [work / "sales.csv"], now=T0 + 5)
+    revise.write(db, other, work / "copy.html", [work / "sales.csv"], now=T0 + 6)
+    revise.preview(db, gen1, work / "report.html", [work / "sales.csv"], now=T0 + 7)
+    A.forget_artifact(db, gen1, T0 + 8)
+    assert revise.placed(db, (work / "report.html").resolve()) is None
+    assert revise._kept_preview(db, gen1) is None
+    assert (work / "report.html").exists()
+    assert revise.placed(db, (work / "copy.html").resolve())["artifact_id"] == other

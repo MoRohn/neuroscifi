@@ -1253,6 +1253,19 @@ ARTIFACTS = {
         by=("artifacts.store:_sweep_after", "artifacts.store:Sidecar.drop"),
         replay=("artifacts.store:after_restore",),
         test=(_ARTIFACTS + "test_forgetting_a_root_removes_every_artifact_that_names_it",)),
+    "placements": Rule(       # v1 N-g (artifacts/revise.py)
+        "cascade", "Where something made was written into your folder (its generated base for the next revision): "
+        "deleted with its artifact; the written file stays yours.",
+        by=("artifacts.store:_sweep_after", "artifacts.store:Sidecar.drop"),
+        replay=("artifacts.store:after_restore",),
+        test=("tests/artifacts/test_v1_n2_revise.py::"
+              "test_ng_forgetting_what_was_made_forgets_its_placement_and_its_preview",)),
+    "previews": Rule(         # v1 N-g (artifacts/revise.py)
+        "cascade", "An open preview of writing something made into your folder: deleted with its artifact.",
+        by=("artifacts.store:_sweep_after", "artifacts.store:Sidecar.drop"),
+        replay=("artifacts.store:after_restore",),
+        test=("tests/artifacts/test_v1_n2_revise.py::"
+              "test_ng_forgetting_what_was_made_forgets_its_placement_and_its_preview",)),
 }
 
 WEBCACHE = {
