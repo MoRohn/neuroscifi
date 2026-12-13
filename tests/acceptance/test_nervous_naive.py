@@ -381,6 +381,15 @@ def test_the_closest_name_is_a_listed_title_never_another_field():
     assert _args(call)["record"] == "Report times out" and g.stats["closest_name"] == 0
 
 
+def test_the_titles_hold_when_the_listing_was_shown_more_than_once():
+    """The same records in two percepts (a look again repeats the listing) are the same records, not repeated titles."""
+    seen = [_percept(records=TICKETS), _percept(records=TICKETS)]
+    records = naive.listed_records(seen)
+    assert len(records) == len(TICKETS)
+    assert naive.listed_titles(records, "Password reset email missing") == {t["summary"] for t in TICKETS}
+    assert naive.listed_titles([], "x") == set()
+
+
 @pytest.mark.parametrize("said", ["there is no field called priorty", "there is no status called Shut"])
 def test_an_absence_that_does_not_name_the_target_does_not_end_the_task(said):
     """Review 1, item 2: the world's own errors about a field or a list are not the target being absent."""

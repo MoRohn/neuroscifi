@@ -147,15 +147,17 @@ def percept_strings(seen) -> list:
 
 
 def listed_records(seen) -> list:
-    """The whole records ({...} with more than one key) in any text a percept showed, oldest first."""
-    out = []
+    """The whole records ({...} with more than one key) in any text a percept showed, in the order first shown; a
+    record shown again (the same `id`, or the same text when it has none) counts once, its newest copy kept."""
+    out: dict = {}
     for p in seen:
         for block in p.get("text") or ():
             for found in re.finditer(r"\{[^{}]*\}", block.get("text") or ""):
                 body = base._json(found.group(0))
                 if isinstance(body, dict) and len(body) > 1:
-                    out.append(body)
-    return out
+                    key = body.get("id") if isinstance(body.get("id"), str) else json.dumps(body, sort_keys=True)
+                    out[key] = body
+    return list(out.values())
 
 
 def absent_said(text: str, name: str | None = None) -> bool:
@@ -177,7 +179,8 @@ def target_name(pattern: str | None, f: dict) -> str | None:
 def listed_titles(records: list, title: str) -> set:
     """The titles of the listed records: the values of the one field that holds titles, judged from the listing
     alone: a text on every record, different on each, not a sentence (no closing . ! ?), not the id; of those fields
-    the one whose best value is most like the requested title (ties: the first in the record's own order)."""
+    the one whose best value is most like the requested title (ties: the first in the record's own order). No such
+    field: no titles (the title is then used as said)."""
     if not records:
         return set()
     best, score = None, -1.0
@@ -189,9 +192,7 @@ def listed_titles(records: list, title: str) -> set:
         near = max(difflib.SequenceMatcher(None, title.casefold(), v.casefold()).ratio() for v in values)
         if near > score:
             best, score = key, near
-    if best is None:
-        return {r.get(base._title_key(r)) for r in records if base._title_key(r)} - {None}
-    return {r[best] for r in records}
+    return set() if best is None else {r[best] for r in records}
 
 
 def closest(name: str, candidates) -> str | None:
