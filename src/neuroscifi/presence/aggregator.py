@@ -655,9 +655,32 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
              "condition": sorted(conditions) or ["healthy"], "interaction": sorted(interactions),
              "intensity": intensity, "voice": voice_state, "sources": sources}
     state["version"] = version(state)
+    state["seq"] = _seq((str(db_path or ""), family), state["version"], now)
     state["ts"] = now
     state["signals"] = signals
     return state
+
+
+# V1 P-c: the reading's number beside its version (a content hash, so it cannot order two readings). One counter per
+# individual and scope (db path, family): the same version keeps its number, a new version gets max(last + 1, the
+# clock in milliseconds). The process keeps only the last (version, number) per key; after a restart the first
+# number is the clock again, which is past every number issued before (they are at most the clock of their reading,
+# plus one per extra reading in the same millisecond), as long as the system clock is not set back.
+_SEQS: dict = {}
+_SEQS_LOCK = threading.Lock()
+
+
+def _seq(key, version_now, now) -> int:
+    with _SEQS_LOCK:
+        last = _SEQS.get(key)
+        if last is not None and last[0] == version_now:
+            return last[1]
+        seq = max(int(now * 1000), last[1] + 1 if last is not None else 0)
+        _SEQS.pop(key, None)
+        if len(_SEQS) >= 256:              # the oldest key goes, and starts again from the clock, as after a restart
+            _SEQS.pop(next(iter(_SEQS)))
+        _SEQS[key] = (version_now, seq)
+        return seq
 
 
 def version(state) -> str:
@@ -678,6 +701,7 @@ def unavailable(scope, reason) -> dict:
              "sources": {"webcortex": "off", "inference": "not_in_scope", "voice": "not_in_scope"}}
     state["version"] = version(state)
     state["ts"] = time.time()
+    state["seq"] = _seq(("", "unavailable:" + scope), state["version"], state["ts"])
     state["signals"] = {}
     return state
 

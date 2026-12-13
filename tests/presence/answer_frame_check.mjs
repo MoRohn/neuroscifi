@@ -191,8 +191,10 @@ for (const [name, fx] of Object.entries(fixtures)) {
     }
   }
 }
-eq([...seen.console].sort(), [...FORMS].sort(), 'every form is drawn on the console');
-eq([...seen.pocket].sort(), FORMS.filter((f) => f !== 'compare').sort(), 'every form but the comparison is drawn on Pocket');
+// the forms read from the report's structure (V1 P-a) have their own fixtures and check (answer_forms_check.mjs)
+const STRUCTURE = ['revision', 'dispute', 'outcome'];
+eq([...seen.console].sort(), FORMS.filter((f) => !STRUCTURE.includes(f)).sort(), 'every form is drawn on the console');
+eq([...seen.pocket].sort(), FORMS.filter((f) => f !== 'compare' && !STRUCTURE.includes(f)).sort(), 'every form but the comparison is drawn on Pocket');
 
 // the fold: on the console three mild rows show and three wait behind "n more"; on Pocket the same rows all show,
 // because Pocket's sections do not say three of them

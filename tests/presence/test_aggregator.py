@@ -216,6 +216,29 @@ def test_version_ignores_timestamps_and_counters_but_not_state(inst):
     assert aggregator.derive(db, path, NOW + 2)["version"] != a["version"]
 
 
+def test_seq_rises_with_each_new_reading_and_never_goes_back_after_a_restart(inst):
+    """V1 P-c: `seq` beside `version`. The same reading keeps its number (a client treats an equal one as a duplicate);
+    every new reading gets a larger one, also when the clock it is derived at is earlier; after a restart (the process
+    forgets what it issued) the numbers carry on from the clock, above everything issued before."""
+    db, path = inst
+    a = aggregator.derive(db, path, NOW)
+    assert isinstance(a["seq"], int) and a["seq"] > 0
+    b = aggregator.derive(db, path, NOW + 1)               # control: nothing changed, so the same reading and number
+    assert b["version"] == a["version"] and b["seq"] == a["seq"]
+    orchestrator.submit(db, "Zephyr", NOW, origin="console")
+    c = aggregator.derive(db, path, NOW + 2)
+    assert c["version"] != a["version"] and c["seq"] > a["seq"]
+    run(db, c["primary"]["task_id"], "reading")
+    d = aggregator.derive(db, path, NOW - 30)              # a new reading at an earlier clock still rises
+    assert d["version"] != c["version"] and d["seq"] > c["seq"]
+    aggregator._SEQS.clear()                               # a restart: nothing issued before is remembered
+    e = aggregator.derive(db, path, NOW + 3)
+    assert e["version"] == d["version"] and e["seq"] > d["seq"]
+    f = aggregator.derive(db, path, NOW + 4, family="f" * 64)   # a family's readings have numbers of their own
+    assert f["scope"] == "family" and f["seq"] >= e["seq"]
+    assert aggregator.unavailable("family", "Research is off")["seq"] > 0
+
+
 def test_unavailable_state_is_idle(inst):
     s = aggregator.unavailable("family", "Research is off")
     assert s["primary"]["activity"] == "idle" and s["sources"]["webcortex"] == "off" and s["version"]

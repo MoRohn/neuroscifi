@@ -7,11 +7,14 @@
 // reply that opens an epoch is a baseline for the entity's events (events.mjs), never an event itself. The first
 // request of an epoch and every retry ask to be answered at once (the console's long-poll with wait=0), so the reply
 // says what holds now rather than waiting up to 20 s for a change.
+// Order (V1 P-c): the server numbers each reading (aggregator.py `seq`: rising, the same number for the same reading);
+// a reading numbered below the last one applied is stale and an equal one a duplicate: both are dropped here, so the
+// page never draws them and no event fires for them (a reading without a number, from an older server, is applied).
+// Pocket polls at the fast pace for FAST_AFTER_SEND_MS after its ask box says a question was sent or accepted
+// (nsf:ask, ask.mjs), and such a send ends an idle wait at once, so a task that finishes between two idle polls is
+// not missed (the server shows a finish for 8 s, aggregator.py FINISHED_WINDOW, and the idle pace is 10 s).
 
-const sleep = (ms, signal) => new Promise((resolve) => {
-  const id = setTimeout(resolve, ms);
-  signal?.addEventListener('abort', () => { clearTimeout(id); resolve(); }, { once: true });
-});
+export const FAST_AFTER_SEND_MS = 30000;
 
 class Channel {
   constructor({ token, onState, onStatus }) {
@@ -28,6 +31,9 @@ class Channel {
     this.fresh = false;      // the next reply opens a new epoch
     this.failed = false;     // the last request failed: the next one is a retry
     this.reached = false;    // a reply ever came: until then, the first reply is a baseline too (a page never connected)
+    this.seq = null;         // the number of the last reading applied (kept across a stop: numbers only rise)
+    this.dropped = 0;        // readings dropped as stale or duplicated
+    this.wake = null;        // ends the current wait between requests
     this.onVisibility = () => { if (document.hidden) this.pause(); else this.resume(); };
   }
 
@@ -74,7 +80,7 @@ class Channel {
         if (this.fresh || !this.reached) { this.fresh = false; this.epoch++; }
         this.reached = true;
         this.setStatus('ok');
-        if (body && !body.unchanged && body.version) { this.version = body.version; this.onState(body); }
+        this.take(body);
         delay = this.pace(body);
       } catch (error) {
         if (signal.aborted) return;
@@ -85,8 +91,28 @@ class Channel {
         delay = this.backoff;
         this.backoff = Math.min(30000, this.backoff * 2);
       }
-      if (delay) await sleep(delay, signal);
+      if (delay) await this.nap(delay, signal);
     }
+  }
+
+  // a reply's state handed to the page, unless it is unchanged, stale or a duplicate (above); true when handed on
+  take(body) {
+    if (!body || body.unchanged || !body.version) return false;
+    const seq = Number.isSafeInteger(body.seq) ? body.seq : null;
+    if (seq !== null && this.seq !== null && seq <= this.seq) { this.dropped++; return false; }
+    if (seq !== null) this.seq = seq;
+    this.version = body.version;
+    this.onState(body);
+    return true;
+  }
+
+  nap(ms, signal) {
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(id); if (this.wake === done) this.wake = null; resolve(); };
+      const id = setTimeout(done, ms);
+      this.wake = done;
+      signal?.addEventListener('abort', done, { once: true });
+    });
   }
 }
 
@@ -114,17 +140,45 @@ export class ConsoleChannel extends Channel {
 }
 
 export class PocketChannel extends Channel {
-  constructor(options) { super(options); this.busyMs = options.busyMs ?? 2000; this.idleMs = options.idleMs ?? 10000; this.idle = true; }
+  constructor(options) {
+    super(options);
+    this.busyMs = options.busyMs ?? 2000;
+    this.idleMs = options.idleMs ?? 10000;
+    this.idle = true;
+    this.now = options.now ?? (() => Date.now());
+    this.fastUntil = 0;
+    this.onAsk = (e) => { if (['sent', 'accepted'].includes(e?.detail?.kind)) this.hurry(); };
+  }
+
+  start() {
+    if (!this.running) globalThis.addEventListener?.('nsf:ask', this.onAsk);
+    super.start();
+  }
+
+  stop() {
+    globalThis.removeEventListener?.('nsf:ask', this.onAsk);
+    super.stop();
+  }
+
+  // a question was sent: the fast pace for the window, and the current wait ends now
+  hurry() {
+    this.fastUntil = this.now() + FAST_AFTER_SEND_MS;
+    this.wake?.();
+  }
 
   async request(token, signal) {
     const response = await fetch('/api/presence', { method: 'POST', cache: 'no-store', credentials: 'omit', signal,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(this.version ? { since: this.version } : {}) });
     if (!response.ok) throw Object.assign(new Error(`presence ${response.status}`), { status: response.status });
-    const body = await response.json();
-    if (!body.unchanged) this.idle = ['idle', 'resting'].includes(body.primary?.activity);
-    return body;
+    return response.json();
   }
 
-  pace() { return this.idle ? this.idleMs : this.busyMs; }
+  take(body) {
+    const taken = super.take(body);
+    if (taken) this.idle = ['idle', 'resting'].includes(body.primary?.activity);
+    return taken;
+  }
+
+  pace() { return this.idle && this.now() >= this.fastUntil ? this.idleMs : this.busyMs; }
 }

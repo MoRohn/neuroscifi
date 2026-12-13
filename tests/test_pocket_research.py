@@ -214,7 +214,7 @@ def test_phone_report_bounds_verdict_and_answer_confidence():
     assert [x["confidence"] for x in report["answer"]] == [0.823, None, None, None]
     assert report["answer"][0]["citations"] == [1, 3] and len(report["answer"][0]["status"]) == 40
     assert report["verdict"] == {"label": "supported", "confidence": 0.912, "statement": "s" * 300, "citations": [1, 2],
-                                 "state": None, "independent_groups": None, "contradicting": []}
+                                 "state": None, "independent_groups": None, "contradicting": [], "supporting": []}
     json.dumps(report, allow_nan=False)
     assert bridge.phone_report(raw | {"verdict": {"label": "<b>true</b>", "confidence": 1}})["verdict"] is None
     assert bridge.phone_report(raw | {"verdict": None})["verdict"] is None
@@ -442,7 +442,8 @@ def test_claim_check_reports_its_verdict(spark, devices, web):
     done = spark.req("research_get", {"id": task_id}, b)[1]
     assert done["mode"] == "fact_verification"
     verdict = done["report"]["verdict"]
-    assert set(verdict) == {"label", "confidence", "statement", "citations", "state", "independent_groups", "contradicting"}
+    assert set(verdict) == {"label", "confidence", "statement", "citations", "state", "independent_groups", "contradicting",
+                            "supporting"}
     assert verdict["state"] == "supported" and verdict["independent_groups"]["contradicting"] == 0
     assert verdict["label"] == "supported" and 0.5 < verdict["confidence"] <= 1
     assert "4.2.0" in verdict["statement"]
@@ -583,7 +584,7 @@ def test_a_source_read_in_a_way_not_said_is_not_called_live():
 
 
 PHONE_ADDED = {"findings", "totals", "comparison", "methodology_rows", "sense", "set_aside_count", "monitoring", "table",
-               "answered_from_memory"}
+               "answered_from_memory", "change"}
 
 
 def test_phone_report_carries_what_the_answer_model_reads_and_nothing_private():
@@ -657,7 +658,7 @@ def test_phone_report_carries_what_the_answer_model_reads_and_nothing_private():
     bare = phone_report({"answer": []})
     assert bare["findings"] == [] and bare["comparison"] is None and bare["monitoring"] is None and bare["sense"] is None
     assert bare["totals"]["answer"] == 0 and bare["totals"]["findings"] is None and bare["table"] is False
-    assert bare["answered_from_memory"] is False
+    assert bare["answered_from_memory"] is False and bare["change"] is None
 
 
 def test_every_claim_state_reaches_the_phone():
