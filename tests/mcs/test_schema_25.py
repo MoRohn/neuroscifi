@@ -22,7 +22,7 @@ import _identity_script as script
 import _w4_rows as w4
 from test_identity_w4 import ADDED_26, ADDED_27, ADDED_28, ADDED_29, CHANGED_26, CHANGED_28, HERE, \
     _objects as _objects_by_name, _rows
-from test_schema import LEARNING_TABLES, NERVOUS_TABLES, SLEEP_TABLES
+from test_schema import LEARNING_TABLES, NERVOUS_TABLES, SLEEP_TABLES, V1_TABLES
 from test_schema_23 import COLUMNS, SOUND, T0, _at, _dump, _objects, insert, move, refused, refused_row
 
 HEAD_24 = "d91e700"           # the tree this lane started from: schema 24
@@ -408,7 +408,8 @@ def test_a_file_holding_wave_4_rows_is_copied_and_upgraded_with_every_row_byte_i
     same = set(before) - {"checkpoints", "counters"}
     changed = {t for t in same if after[t] != before[t]}
     assert changed == ({"mcs_profiles"} if version == 23 else set())        # 24's column `by`, read as owner
-    assert set(after) == set(before) | set(SLEEP_TABLES) | set(LEARNING_TABLES) | set(NERVOUS_TABLES)  # 27-29: empty
+    assert set(after) == set(before) | set(SLEEP_TABLES) | set(LEARNING_TABLES) | set(NERVOUS_TABLES) \
+        | set(V1_TABLES)                                                                    # 27-29, 34: empty
     with closing(sqlite3.connect(path)) as raw:                 # the statements of 25 (and on) run again: nothing
         objects = _objects(path)
         raw.executescript("BEGIN IMMEDIATE;" + ";\n".join(schema.MIGRATIONS[24:]) + ";COMMIT;")
@@ -739,7 +740,7 @@ def test_a_populated_table_is_rebuilt_row_for_row_and_refuses_what_it_refused(tm
         assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
         assert raw.execute("SELECT name FROM sqlite_temp_master").fetchall() == []
     after = _state(path)
-    assert after[2] == before[2] | dict.fromkeys((*SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES), [])
+    assert after[2] == before[2] | dict.fromkeys((*SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES, *V1_TABLES), [])
     # every table, mcs_profiles included, row for row (and 27's, 28's and 29's, empty)
     store.create(tmp_path / "new.sqlite", T0).close()
     fresh = _state(tmp_path / "new.sqlite")

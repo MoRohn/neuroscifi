@@ -48,7 +48,7 @@ def _names(db):
 def test_migration_33_is_a_named_constant_after_32():
     at = schema.MIGRATIONS.index(schema._MIGRATION_33)
     assert at == schema.MIGRATIONS.index(schema._MIGRATION_NERVOUS_W5) + 1 == 32
-    assert store.SAFETY_COPY_LAST == at + 1 == schema.SCHEMA_VERSION == 33         # B3: a safety copy before it
+    assert store.SAFETY_COPY_LAST >= at + 1 == 33 <= schema.SCHEMA_VERSION          # B3: a safety copy before it
     assert schema.MIGRATIONS.count(schema._MIGRATION_33) == 1
     assert schema.NERVOUS_TABLES[-1:] == schema.NERVOUS_S2B_TABLES == ("nervous_device_names",)
     assert "CREATE TABLE IF NOT EXISTS nervous_device_names(" in schema._MIGRATION_33
@@ -85,7 +85,7 @@ def test_a_populated_32_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 33
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION >= 33
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert taken == [32] and len(checkpoints.listing(db)) == 1             # B3: one safety copy, at 32
         assert _names(db) == {"0000000000000002": "laptop"}
@@ -93,7 +93,7 @@ def test_a_populated_32_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == {"nervous_device_names"}
+    assert set(after) - set(before) == {"nervous_device_names", *schema.WEB_TASK_PREMISES_TABLES}    # (and 34's)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same}           # every device row as it was
     with closing(sqlite3.connect(path)) as raw:                                   # 33 again: nothing changes
@@ -145,7 +145,7 @@ def test_a_refusal_says_why_and_a_new_file_is_at_33(db):
         with store.write(db):
             db.execute(ENROL, (T0 + 1, DEVICE))
     with closing(sqlite3.connect(":memory:")) as raw:
-        assert schema.migrate(raw) == 33
+        assert schema.migrate(raw) == schema.SCHEMA_VERSION >= 33
 
 
 def test_a_restore_carries_the_owners_names_as_the_live_file_holds_them(tmp_path):

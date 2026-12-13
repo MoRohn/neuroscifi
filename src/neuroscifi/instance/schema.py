@@ -2662,6 +2662,123 @@ _MIGRATION_33 = """
         AND NOT EXISTS (SELECT 1 FROM nervous_device_names WHERE device = NEW.id)
       """ + _lrefuse("the owner names a device when approving it") + ";"
 
+# Version 34 (V1 K1, spec section 5.2): what a finished task's answer drew on (`used`: every knowledge item of its
+# report's memory.knowledge_ids, written by webcortex/premises.record_task when the task finishes) and what its
+# consolidation made (`produced`: web_knowledge.task_id). The finished tasks a changed item affects are a join of this
+# table over the item's supersedes chain, computed on demand (premises.affected_tasks), never a mark. A forget deletes
+# every row naming what it removed (premises.purge). The rows a file already holds are filled once from its own
+# records: `produced` from web_knowledge.task_id, `used` from a finished report's ids that name an item created before
+# the task finished (an id reused after a forget names a later item and is left out). IF NOT EXISTS throughout.
+WEB_TASK_PREMISES_VERSION = 34
+WEB_TASK_PREMISES_TABLES = ("web_task_premises",)
+_MIGRATION_34 = """
+    CREATE TABLE IF NOT EXISTS web_task_premises(
+      task_id TEXT NOT NULL CHECK(typeof(task_id) = 'text' AND length(task_id) BETWEEN 1 AND 64
+        AND lower(task_id) NOT GLOB 'imagined:*' AND lower(task_id) NOT GLOB 'artifact-*'),
+      knowledge_id INTEGER NOT NULL CHECK(typeof(knowledge_id) = 'integer'),
+      relation TEXT NOT NULL CHECK(relation IN ('used','produced')),
+      PRIMARY KEY(task_id, knowledge_id, relation));
+    CREATE INDEX IF NOT EXISTS web_task_premises_knowledge ON web_task_premises(knowledge_id);
+    INSERT OR IGNORE INTO web_task_premises(task_id, knowledge_id, relation)
+      SELECT k.task_id, k.id, 'produced' FROM web_knowledge k JOIN web_tasks t ON t.id = k.task_id
+      WHERE length(k.task_id) BETWEEN 1 AND 64;
+    INSERT OR IGNORE INTO web_task_premises(task_id, knowledge_id, relation)
+      SELECT t.id, k.id, 'used' FROM web_tasks t,
+        json_each(CASE WHEN json_valid(t.result) AND json_type(t.result, '$.memory.knowledge_ids') = 'array'
+                       THEN json_extract(t.result, '$.memory.knowledge_ids') END) j
+        JOIN web_knowledge k ON k.id = j.value AND j.type = 'integer'
+      WHERE t.status IN ('completed','partial') AND length(t.id) BETWEEN 1 AND 64
+        AND k.created_at <= coalesce(t.finished_at, t.updated_at);
+    """
+
+# Version 35 (V1 K6, audit C5; spec section 5 "Also"): a knowledge item's id and a hypothesis' id are never given again
+# after a forget. Both tables are built again with `id INTEGER PRIMARY KEY AUTOINCREMENT` (the statements of versions
+# 6 and 8 with the columns version 8 added, nothing else differs: test_the_rebuild_keeps_every_index_and_trigger); every
+# row is copied with its id, in id order, before the triggers exist again (the rows are the file's own), then their
+# indexes and the version-17 and -20 triggers as NO_IMAGINED_TRIGGERS and NO_ARTIFACT_TRIGGERS state them. The
+# sequence starts above the largest id the file still names anywhere it is cheap to read, so an id forgotten before
+# this version is not given again either while a record names it: the rows themselves, a question's scope
+# (web:knowledge:<id>, kept with its text removed by a forget), a superseded_by link, a re-check mark, a premise, a
+# prediction, a feedback row and a report's memory.knowledge_ids.
+KNOWLEDGE_IDS_VERSION = 35
+KNOWLEDGE_IDS_REBUILT = ("web_knowledge", "web_hypotheses")     # built again by 35 with the same rows
+_KNOWLEDGE_COLUMNS = ("id", "key", "version", "statement", "status", "confidence", "uncertainty", "freshness_class",
+                      "first_verified_at", "last_verified_at", "valid_from", "valid_until", "superseded_by",
+                      "supporting", "contradicting", "sources", "claim_values", "polarity", "note", "pending_id",
+                      "task_id", "created_at", "updated_at", "provenance", "verification", "published_at", "event_at",
+                      "retrieved_at")
+_HYPOTHESIS_COLUMNS = ("id", "key", "statement", "origin", "status", "verification", "claims", "claim_values",
+                       "polarity", "alternatives", "knowledge_id", "parent_id", "task_id", "note", "created_at",
+                       "updated_at", "resolved_at")
+_WEB_KNOWLEDGE_35 = """CREATE TABLE web_knowledge(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, version INTEGER NOT NULL CHECK(version >= 1),
+      statement TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('provisional','accepted','stale','archived','rejected','superseded')),
+      confidence REAL NOT NULL, uncertainty REAL NOT NULL,
+      freshness_class TEXT NOT NULL CHECK(freshness_class IN ('breaking','volatile','release','scientific','stable')),
+      first_verified_at REAL NOT NULL, last_verified_at REAL NOT NULL, valid_from REAL, valid_until REAL,
+      superseded_by INTEGER, supporting TEXT NOT NULL DEFAULT '[]', contradicting TEXT NOT NULL DEFAULT '[]',
+      sources TEXT NOT NULL DEFAULT '[]', claim_values TEXT NOT NULL DEFAULT '[]',
+      polarity INTEGER NOT NULL DEFAULT 1 CHECK(polarity IN (-1,1)), note TEXT,
+      pending_id INTEGER, task_id TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL, provenance TEXT NOT NULL DEFAULT 'verified_conclusion'
+      CHECK(provenance IN ('verified_conclusion','user_asserted')), verification TEXT NOT NULL DEFAULT '{}', published_at REAL, event_at REAL, retrieved_at REAL,
+      UNIQUE(key, version))"""
+_WEB_HYPOTHESES_35 = """CREATE TABLE web_hypotheses(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, statement TEXT NOT NULL,
+      origin TEXT NOT NULL CHECK(origin IN ('insufficient','conflicting','temporally_unresolved','disputed',
+        'not_evaluated','gap','prediction_error','owner')),
+      status TEXT NOT NULL CHECK(status IN ('open','supported','refuted','revised','abandoned')),
+      verification TEXT NOT NULL DEFAULT '{}', claims TEXT NOT NULL DEFAULT '[]',
+      claim_values TEXT NOT NULL DEFAULT '[]', polarity INTEGER NOT NULL DEFAULT 1 CHECK(polarity IN (-1,1)),
+      alternatives TEXT NOT NULL DEFAULT '[]', knowledge_id INTEGER, parent_id INTEGER, task_id TEXT, note TEXT,
+      created_at REAL NOT NULL, updated_at REAL NOT NULL, resolved_at REAL)"""
+
+
+def _rebuild_35(table, statement, columns, indexes):
+    names = ", ".join(columns)
+    return (f"DROP TABLE IF EXISTS temp.{table}_35;\n"
+            f"CREATE TEMP TABLE {table}_35 AS SELECT {names} FROM main.{table};\n"
+            f"DROP TABLE main.{table};\n{statement};\n"
+            f"INSERT INTO main.{table}({names}) SELECT {names} FROM temp.{table}_35 ORDER BY id;\n"
+            f"DROP TABLE temp.{table}_35;\n" + "".join(f"{i};\n" for i in indexes)
+            + ";\n".join(NO_IMAGINED_TRIGGERS[f"{table}_no_imagined_{w}"] for w in "iu") + ";\n"
+            + ";\n".join(NO_ARTIFACT_TRIGGERS[f"{table}_no_artifact_{w}"] for w in "iu") + ";\n")
+
+
+def _high_water_35(table, sources):
+    """The statements that start `table`'s sequence above the largest id `sources` (SQL expressions) name."""
+    top = "max(" + ", ".join(f"coalesce(({s}), 0)" for s in sources) + ")"
+    return (f"INSERT INTO sqlite_sequence(name, seq) SELECT '{table}', {top} WHERE {top} > 0 AND NOT EXISTS (SELECT "
+            f"1 FROM sqlite_sequence WHERE name = '{table}');\n"
+            f"UPDATE sqlite_sequence SET seq = max(seq, {top}) WHERE name = '{table}';\n"
+            f"DELETE FROM sqlite_sequence WHERE name = '{table}' AND seq = 0;\n")     # (the copy of no row made one)
+
+
+_KNOWLEDGE_NAMED_35 = (
+    "SELECT max(id) FROM web_knowledge", "SELECT max(superseded_by) FROM web_knowledge",
+    "SELECT max(CAST(substr(scope, 15) AS INTEGER)) FROM pending WHERE substr(scope, 1, 14) = 'web:knowledge:'",
+    "SELECT max(subject_id) FROM web_rechecks WHERE subject_kind = 'knowledge'",
+    "SELECT max(dependent_id) FROM web_premises WHERE dependent_kind = 'knowledge'",
+    "SELECT max(CAST(premise_id AS INTEGER)) FROM web_premises WHERE premise_kind = 'knowledge'",
+    "SELECT max(knowledge_id) FROM web_task_premises", "SELECT max(knowledge_id) FROM web_predictions",
+    "SELECT max(knowledge_id) FROM web_feedback", "SELECT max(knowledge_id) FROM web_hypotheses",
+    "SELECT max(j.value) FROM web_tasks t, json_each(CASE WHEN json_valid(t.result) AND json_type(t.result, "
+    "'$.memory.knowledge_ids') = 'array' THEN json_extract(t.result, '$.memory.knowledge_ids') END) j "
+    "WHERE j.type = 'integer'")
+_HYPOTHESIS_NAMED_35 = (
+    "SELECT max(id) FROM web_hypotheses", "SELECT max(parent_id) FROM web_hypotheses",
+    "SELECT max(subject_id) FROM web_rechecks WHERE subject_kind = 'hypothesis'",
+    "SELECT max(dependent_id) FROM web_premises WHERE dependent_kind = 'hypothesis'",
+    "SELECT max(CAST(premise_id AS INTEGER)) FROM web_premises WHERE premise_kind = 'hypothesis'",
+    "SELECT max(hypothesis_id) FROM web_predictions", "SELECT max(hypothesis_id) FROM web_hypothesis_details")
+_MIGRATION_35 = (
+    _rebuild_35("web_knowledge", _WEB_KNOWLEDGE_35, _KNOWLEDGE_COLUMNS,
+                ("CREATE INDEX web_knowledge_status ON web_knowledge(status, key)",))
+    + _rebuild_35("web_hypotheses", _WEB_HYPOTHESES_35, _HYPOTHESIS_COLUMNS,
+                  ("CREATE INDEX web_hypotheses_key ON web_hypotheses(key, status)",
+                   "CREATE INDEX web_hypotheses_task ON web_hypotheses(task_id)"))
+    + _high_water_35("web_knowledge", _KNOWLEDGE_NAMED_35) + _high_water_35("web_hypotheses", _HYPOTHESIS_NAMED_35))
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3730,6 +3847,10 @@ MIGRATIONS = [
     _MIGRATION_NERVOUS_W5,
     # ---- version 33 (NERVOUS S2b, ruling R-14: the name the owner gives a device at approval) ------------------
     _MIGRATION_33,
+    # ---- version 34 (V1 K1: what a finished task used and produced) ------------------------------------------------
+    _MIGRATION_34,
+    # ---- version 35 (V1 K6: knowledge and hypothesis ids are never given again) -------------------------------------
+    _MIGRATION_35,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

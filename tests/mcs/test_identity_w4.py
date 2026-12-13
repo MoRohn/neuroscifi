@@ -18,7 +18,7 @@ import pytest
 from neuroscifi.instance import schema
 import _before
 import _identity_script as script
-from test_schema import LEARNING_TABLES, NERVOUS_TABLES, SLEEP_TABLES
+from test_schema import LEARNING_TABLES, NERVOUS_TABLES, SLEEP_TABLES, V1_TABLES
 
 HERE = Path(__file__).resolve().parent
 LANE_BASE = "e714250"         # the commit lane 4-C0 started from: schema 22
@@ -67,7 +67,8 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
                    for t in (*W4, *SLEEP_TABLES))
                for _, n in added - ADDED_28 - ADDED_29 if n not in repaired)                     # (Sleep's: 27)
     assert ADDED_28 <= added and ADDED_29 <= added                                  # (learning's: 28; nervous': 29)
-    assert {n for t, n in added if t == "table"} == {*W4, *SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES}
+    assert {n for t, n in added if t == "table"} == {*W4, *SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES,
+                                                    *V1_TABLES}
 
     old, new = _rows(base_path), _rows(tmp_path / "s1.sqlite")
     assert all(new[t] == [] for t in (*W4, *SLEEP_TABLES, *LEARNING_TABLES, *NERVOUS_TABLES))
@@ -112,6 +113,8 @@ ADDED_28 = _added("learning_")
 ADDED_29 = _added("nervous_")     # migration 29 (tests/nervous/test_nervous_schema.py): its three tables, empty
 CHANGED_28 = {("table", "improvement_ledger")}     # built again: decided_by may say harness_owner; the same rows
 CHANGED_28 |= {("table", "web_tasks")}       # and 30's: mode act, status acting (NERVOUS E1); the same rows
+CHANGED_28 |= {("table", t) for t in schema.KNOWLEDGE_IDS_REBUILT}   # and 35's: AUTOINCREMENT (V1 K6); the same rows
+ADDED_29 |= _added("web_task_premises")     # and 34's (V1 K1, tests/instance/test_knowledge_ids_migration.py), empty
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 

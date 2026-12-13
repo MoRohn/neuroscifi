@@ -2852,6 +2852,9 @@ def _execute(db, task_id, services, *, resume):
                                                   "limitations": len((report or {}).get("limitations") or []),
                                                   "error": error}, now)
             state.record_mode_outcome(db, run.mode, status, run.usage.to_json(), now)
+            if report is not None and status in ("completed", "partial"):
+                from . import premises
+                premises.record_task(db, task_id, report)       # V1 K1: what the answer used and produced
             from . import autonomy
             autonomy.settle(db, task_id, run.usage.to_json(), run.checkpoint, now)
             store.bump_state_version(db)
@@ -3076,7 +3079,7 @@ def _nothing_read(db, run, report, why):
         report.setdefault("uncertainties", []).append(
             "Known before this run (not re-verified now): " + "; ".join(
                 f"knowledge #{i['id']} ({i['status']}): «{_short(i['statement'])}»" for i in known[:3]))
-        report["memory"] = {"answered_from_memory": False, "knowledge_ids": [i["id"] for i in known[:3]]}
+        report["memory"] = {"answered_from_memory": False, "knowledge_ids": [i["id"] for i in known]}   # all (V1 K1)
         return "partial", None
     return "failed", why
 

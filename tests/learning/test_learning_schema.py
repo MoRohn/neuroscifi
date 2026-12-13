@@ -72,8 +72,9 @@ def _later_objects():
                 - {(t, n) for t, n in at_28.execute("SELECT type, name FROM sqlite_master")})
 
 
-# The objects of 28's schema a later migration builds again with the same rows: 30's web_tasks (NERVOUS E1).
-LATER_CHANGED = {("table", "web_tasks")}
+# The objects of 28's schema a later migration builds again with the same rows: 30's web_tasks (NERVOUS E1), 35's
+# web_knowledge and web_hypotheses (V1 K6).
+LATER_CHANGED = {("table", "web_tasks")} | {("table", t) for t in schema.KNOWLEDGE_IDS_REBUILT}
 
 
 def _later_tables():

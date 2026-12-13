@@ -884,8 +884,9 @@ _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
 # nervous system's grants (NERVOUS W1; each nervous migration raises it to its own number, AMENDMENTS B3), then 30 for
 # its episodes and the rebuilt web_tasks (NERVOUS W2), then 31 for its skills, trials and policies (NERVOUS W3), then
 # 32 for its devices, delegated requests and nonces (NERVOUS W5), then 33 for the name the owner gives a device at
-# approval (NERVOUS S2b). A file going from 32 to 33 gets one copy, an older file one in all.
-SAFETY_COPY_LAST = 33
+# approval (NERVOUS S2b), then 34 for what a finished task used and produced and 35 for the rebuilt knowledge and
+# hypothesis tables (V1 K1, K6). A file going from 33 to 35 gets one copy, an older file one in all.
+SAFETY_COPY_LAST = 35
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -945,8 +946,9 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 33 (MCS's to 26, Sleep's 27, the
-    learning record's 28, then the nervous grants' 29, episodes' 30, skills' 31, devices' 32 and their names' 33)
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 35 (MCS's to 26, Sleep's 27, the
+    learning record's 28, then the nervous grants' 29, episodes' 30, skills' 31, devices' 32 and their names' 33, then
+    V1's task premises 34 and rebuilt knowledge ids 35)
     runs on an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take
     a file at 22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
