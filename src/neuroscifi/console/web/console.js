@@ -2030,7 +2030,7 @@ function plainLimitation(text, r) {
 
 function reportBody(r, t) {
   const modelAnswer = r.reasoning && r.reasoning.generated_by !== 'template' && r.reasoning.answer?.length;
-  const frame = answerFrame(r, t), doc = frame?.form === 'document', out = [...(doc ? [] : frame?.nodes ?? []), ...reasoningBlock(r, Boolean(frame) && !doc), h('h4', { text: modelAnswer ? 'Extractive summary (quoted evidence)' : 'Answer' }),
+  const frame = answerFrame(r, t), doc = frame?.form === 'document', out = [...(doc ? [] : frame?.nodes ?? []), ...reasoningBlock(r, Boolean(frame?.holdsList)), h('h4', { text: modelAnswer ? 'Extractive summary (quoted evidence)' : 'Answer' }),
     h('ol', { class: 'answers' }, (r.answer ?? []).map((a, i) => answerItem(a, r, i, t))), ...(doc ? frame.nodes : [])];   // the document form's trust line and cautions: under the answer, never above it
   const claims = (r.sources ?? []).length > 0;
   if (r.verdict && claims) out.push(...verdictBlock(r), cautionLine(t?.caution?.verdict, 'caution-verdict'));

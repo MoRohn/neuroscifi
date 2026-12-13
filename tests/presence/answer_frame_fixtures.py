@@ -233,3 +233,138 @@ FOLDED = {"console": {"mild", "pocketfold"}, "pocket": {"pocketfold"}}
 # written here, not read from answer-frame.mjs, so that a change there is caught)
 FOLDABLE = {"console": {"undated", "limitations", "tertiary", "needs-javascript", "hidden-removed", "read-not-cited"},
             "pocket": {"undated", "limitations"}}
+
+
+# ---- V1 P-a: the forms chosen from the report's structure, and their fallbacks -------------------------------------
+# revision (report.change: before and after per page), dispute (the verdict's independent groups on both sides, with
+# the contradicting sentences), outcome (an action's result.action, built here by the real nervous/report.py). Each
+# fallback breaks or leaves out one field the form needs: a malformed field gives the document (plain text), a missing
+# one leaves the form unchosen and the report is drawn as before. {name: (report, console form, Pocket form)}.
+BASELINE_TASK = "1e0c4f3a-9b2d-4c6e-8f10-2a3b4c5d6e7f"
+OLD_LENGTH, NEW_LENGTH = "The Varnel River is 412 km long.", "The Varnel River is 415 km long."
+GAUGE = "A gauge station was added at Orrin Ford."
+
+
+def revision():
+    r = base("Has the Varnel survey page changed?", "change_detection")
+    r["answer"][0]["text"] = ("Changed since 2026-10-28 (previous check: task 1e0c4f3a): 1 page(s) with different content; "
+                              "2 statement(s) new, 1 no longer present (listed under change).")
+    r["answer"][1:] = [item(NEW_LENGTH, [1]), item(GAUGE, [1])]
+    r["findings"] = []
+    r["reasoning"]["answer"] = [sentence("The survey page now gives 415 km for the river's length.", [1])]
+    r["change"] = {"baseline_task": BASELINE_TASK, "since": NOW - 23 * DAY, "unchanged": False, "pages": [
+        {"url": source(1)["url"], "content_changed": True, "added": [GAUGE, NEW_LENGTH], "removed": [OLD_LENGTH]},
+        {"url": source(2)["url"], "content_changed": False, "added": [], "removed": []}]}
+    return r
+
+
+def dispute():
+    """A checked claim with one independent group for it and one against; the group against holds two pages of one
+    site (a copy counts once), so the side against lists that site once with both citations."""
+    r = base("Is it true that the Varnel River is 412 km long?", "fact_verification")
+    r["sources"] = [source(1), source(2), source(3, domain="site2.example", url="https://site2.example/varnel-copy")]
+    side = lambda cid, n, km: {"id": cid, "text": f"The Varnel River is {km} km long.", "type": "quote", "citation": n,  # noqa: E731
+                               "domain": r["sources"][n - 1]["domain"], "published_at": r["sources"][n - 1]["published_at"],
+                               "event_at": None, "source_type": "secondary", "kind": "fact"}
+    r["verdict"] = {"label": "disputed", "state": "disputed", "confidence": 0.41, "statement": "The Varnel River is 412 km long",
+                    "citations": [1, 2, 3], "independent_groups": {"supporting": 1, "contradicting": 1},
+                    "supporting": ["c1"], "contradicting": ["c2", "c3"], "basis": "contradiction", "category": "stable",
+                    "reasons": ["1 independent source group(s) agree with the statement; 1 contradict it."]}
+    r["contradictions"] = [
+        {"a": side("c1", 1, 412), "b": side("c2", 2, 389), "reason": "fact check: gives another value", "verdict": True,
+         "description": "Sources disagree about the checked statement: [1] supports it, [2] gives another value.",
+         "values": None, "assessment": "Counted against the statement in the verdict."},
+        {"a": side("c1", 1, 412), "b": side("c3", 3, 389), "reason": "fact check: gives another value", "verdict": True,
+         "description": "Sources disagree about the checked statement: [1] supports it, [3] gives another value.",
+         "values": None, "assessment": "Counted against the statement in the verdict."}]
+    r["answer"][1:] = [item(LENGTH, [1], status="contested", state="disputed")]
+    r["reasoning"]["answer"] = [sentence("One survey gives 412 km; two pages of another site give 389 km.", [1, 2, 3], "disputed")]
+    return r
+
+
+def _act(outcome, channel, *, checked=(), undo=(), not_checked=(), reason=None, unchecked=False, performed=2):
+    from neuroscifi.nervous import report as act_report
+    r = act_report.build(objective="Tidy the survey notes folder", outcome=outcome, channel=channel, episode="ne_0001",
+                         steps=3, levels=["cli"], reason=reason, performed=performed, undo=list(undo), checked=list(checked),
+                         unchecked=unchecked, not_checked=list(not_checked))
+    return {"question": "Tidy the survey notes folder", "mode": "act", **r}
+
+
+TRASHED = {"undo": "move_path", "from": ".nervous-trash/1795176000000-a1b2c3/old/draft.txt", "to": "old/draft.txt"}
+
+
+def outcome():
+    """Done and checked another way, with a removal that went to the trash (its undo is the CLI's command)."""
+    return _act("verified", "independent", undo=[TRASHED, {"undo": "remove_path", "path": "notes/summary.txt"}],
+                checked=[{"p": "file_absent", "subject": "old/draft.txt", "evidence": "read_back"},
+                         {"p": "file_exists", "subject": "notes/summary.txt", "evidence": "read_back"}])
+
+
+def outcome_unchecked():
+    """Done, but the check rests on the action's own answer: acted; not checked."""
+    return _act("unverified", "same_channel", unchecked=True,
+                checked=[{"p": "file_exists", "subject": "notes/summary.txt", "evidence": "acknowledged"}],
+                not_checked=[{"p": "same_text", "subject": "notes/summary.txt", "why": "no_reader"}])
+
+
+def outcome_refused():
+    """Not done: refused before anything changed."""
+    return _act("refused", "none", reason="out_of_scope", performed=0)
+
+
+def revision_malformed():
+    r = revision()
+    r["change"]["pages"][0]["added"] = "a gauge station"          # not a list: the form cannot be read
+    return r
+
+
+def revision_first_check():
+    r = revision()
+    r["change"] = {"baseline_task": None, "since": None, "unchanged": None, "pages": []}   # the baseline run: no before
+    return r
+
+
+def dispute_malformed():
+    """A side cites a source the report does not list: the dispute could not be drawn truthfully."""
+    r = dispute()
+    r["contradictions"][1]["b"]["citation"] = 9
+    return r
+
+
+def dispute_groups_malformed():
+    """The verdict's group counts are not numbers: no dispute is read from them, and the report is drawn as before."""
+    r = dispute()
+    r["verdict"]["independent_groups"] = {"supporting": "1", "contradicting": 1}
+    return r
+
+
+def dispute_one_sided():
+    """The groups say both sides, but no contradicting sentence is in the report to show: the form is not chosen and the
+    report is drawn as before (its lead rests on a disputed claim: the document)."""
+    r = dispute()
+    r["contradictions"] = []
+    return r
+
+
+def outcome_malformed():
+    r = outcome()
+    r["action"]["outcome"] = "mostly"
+    return r
+
+
+STRUCTURE = {"revision": (revision, "revision", "revision"), "dispute": (dispute, "dispute", "dispute"),
+             # Pocket is never sent an action report (pocket/server.py phone_report; Pocket cannot start an action)
+             "outcome": (outcome, "outcome", "document"),
+             "outcome-unchecked": (outcome_unchecked, "outcome", "document"),
+             "outcome-refused": (outcome_refused, "outcome", "document")}
+FALLBACKS = {"revision-malformed": (revision_malformed, "document", "document"),
+             "revision-first-check": (revision_first_check, "document", "document"),
+             "dispute-malformed": (dispute_malformed, "document", "document"),
+             "dispute-groups-malformed": (dispute_groups_malformed, "document", "document"),
+             "dispute-one-sided": (dispute_one_sided, "document", "document"),
+             "outcome-malformed": (outcome_malformed, "document", "document")}
+
+
+def structure_reports():
+    """{name: (report, console form, Pocket form)} for the three forms and each fallback"""
+    return {name: (make(), c, p) for name, (make, c, p) in {**STRUCTURE, **FALLBACKS}.items()}

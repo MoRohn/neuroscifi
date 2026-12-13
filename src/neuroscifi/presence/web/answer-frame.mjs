@@ -3,7 +3,7 @@
 // document), one trust line and the cautions in words, drawn alike by the console (console.js reportBody) and Pocket
 // (research-ui.mjs show), above today's report sections, which follow unchanged.
 //
-//   drawAnswer(task, source, {h, cite, actions, list, listCount}) -> {form, rule, nodes} | null
+//   drawAnswer(task, source, {h, cite, actions, list, listCount}) -> {form, rule, nodes, holdsList} | null
 //     source     'console' (GET /api/web/tasks/{id}) or 'pocket' (the signed research_get task)
 //     h          the page's element builder h(tag, attrs, ...kids): attrs `class`, `text` (textContent), `on<event>`
 //                (a listener), any other attribute set as a string; a built-in one when the page passes none
@@ -12,6 +12,8 @@
 //                web now"); an action the page does not pass is not drawn
 //     list       () -> the page's own model-answer list (today's component, #modelAnswer or #rmodelanswer), placed as
 //                the form's body; listCount: how many sentences that list holds
+//   holdsList    the frame took the page's model-answer list (a light form): the page does not draw it again below.
+//                The forms read from the report's structure (V1 P-a: revision, dispute, outcome) leave it in place.
 //   null means: draw today's report exactly, and nothing else. It is returned for a task with no report, a response
 //   that fails validateResponse, a form or block type this module has no drawing for, a model-answer list that does
 //   not hold the response's sentences, Pocket's comparison (the owner's open point O-S3: Pocket's compare form waits
@@ -20,6 +22,13 @@
 // What is drawn: only what compose() returned and validateResponse() accepted, as text nodes and the page's own
 // components; words from the answer model's tables and the few fixed words below; links only through the page's
 // `cite` (its own anchors). Model sentences stay text. No markup is parsed or written here.
+//
+// The structure forms (V1 P-a): revision draws each changed page with what it said before (struck) and says now, the
+// change played in place once when the frame arrives and both stated still with reduced motion; dispute draws the two
+// sides next to each other (stacked when narrow), each with its claims, its sources by site and their dates; outcome
+// draws checked / acted; not checked / not done, the report's own lines on what was and was not checked, and the undo
+// that exists as the command to type (no page can undo an action: there is no console endpoint for it). A citation
+// links to the source's entry in the page's list: the report keeps a source's address, not the passage's place in it.
 
 import { factsFromConsole, factsFromPocket, compose, validateResponse, FORMS, CAUTIONS } from './answer-model.mjs';
 
@@ -60,7 +69,16 @@ export const WORDS = Object.freeze({ answer: 'Answer', more: (n) => `${n} more`,
   status: 'Its status is not known here.', state: 'Whether its sources were checked against each other is not known here.' });
 // the memory form says "not checked now" in its trust line, so the cache caution is not said a second time on top
 const SAID_BY_TRUST = Object.freeze({ memory: Object.freeze(['not-live']) });
-const DRAWN_BLOCKS = new Set(['sentence', 'verdict', 'item', 'compare', 'row', 'note', 'action', 'document']);
+const DRAWN_BLOCKS = new Set(['sentence', 'verdict', 'item', 'compare', 'row', 'note', 'action', 'document', 'revision', 'change',
+  'dispute', 'side', 'outcome']);
+// the structure forms' words: headings, labels and the plain sentences around the report's own values
+export const FORM_WORDS = Object.freeze({ revision: 'What changed', dispute: 'Where the sources disagree', outcome: 'What was done',
+  before: 'Before', now: 'Now', page: (url) => `On ${url}`,
+  for: 'Supports the checked claim', against: 'Contradicts the checked claim',
+  groups: (n) => `${n} independent ${n === 1 ? 'group' : 'groups'} of sources (copies of one story count once)`,
+  published: (day) => (day === 'undated' ? 'undated' : `published ${day}`),
+  undo: (path) => `To put ${path} back, run this on your machine: ` });
+const STRUCTURE = new Set(['revision', 'dispute', 'outcome']);
 const ROWS = new Map(CAUTIONS.map((row) => [row.id, row]));
 
 // what each task's frame last showed: whether "n more" was open, and whether it was drawn before (no second fade)
@@ -130,8 +148,12 @@ function frame(r, task, source, { h = builtIn, cite = () => [], actions = {}, li
     kids.push(h('h4', { text: WORDS.answer }));
     kids.push(...body(r, h, marks, listed ? answerList : null, OFFERS[source] ? actions : {}));
   }
-  kids.push(h('p', { class: 'answertrust', id: 'answerTrust', text: r.form === 'memory' ? WORDS.saved(savedWhen(task, source)) : r.trust.words }));
-  kids.push(...cautionList(r, h, source, id));
+  if (STRUCTURE.has(r.form)) kids.push(h('h4', { text: FORM_WORDS[r.form] }), ...structure(r, h, marks));
+  // an action is not research: no sources, agreement or cautions; its own lines say what was checked
+  if (r.form !== 'outcome') {
+    kids.push(h('p', { class: 'answertrust', id: 'answerTrust', text: r.form === 'memory' ? WORDS.saved(savedWhen(task, source)) : r.trust.words }));
+    kids.push(...cautionList(r, h, source, id));
+  }
   // last, once nothing can fail: the page's list loses the restated claim and gains the one-source marks
   const marked = entries.map((li, i) => (!restates[i] && said[i].citations.length === 1 ? h('p', { class: 'answersingle', text: WORDS.oneSource }) : null));
   entries.forEach((li, i) => { if (restates[i]) answerList.removeChild(li); else if (marked[i]) li.append(marked[i]); });
@@ -140,7 +162,49 @@ function frame(r, task, source, { h = builtIn, cite = () => [], actions = {}, li
   if (id) drawnBefore.add(id);
   const node = h('div', { class: `answerframe${fresh ? ' arrive' : ''}`, id: 'answerFrame', 'data-form': r.form,
     'data-rule': r.rule }, kids);
-  return { form: r.form, rule: r.rule, nodes: [node] };
+  return { form: r.form, rule: r.rule, nodes: [node], holdsList: light };
+}
+
+// ---- the structure forms (V1 P-a) -------------------------------------------------------------------------------
+
+// the conclusion first ("<Word>: ..." or "<Word>. ...", the word in strong), then the detail
+function structure(r, h, marks) {
+  const head = r.blocks[0];
+  const word = typeof head.word === 'string' ? head.word : r.form === 'outcome' ? r.lead.slice(0, r.lead.indexOf('.')) : null;
+  const strong = word && (r.lead.startsWith(`${word}:`) || r.lead.startsWith(`${word}.`));
+  const out = [h('p', { class: 'answerlead', id: 'answerLead' }, strong ? h('strong', { text: word }) : null, strong ? r.lead.slice(word.length) : r.lead)];
+  const rest = r.blocks.slice(1);
+  if (r.form === 'revision') out.push(...rest.map((b) => change(b, h, marks)));
+  if (r.form === 'dispute') out.push(h('div', { class: 'answerdispute' }, rest.map((b) => side(b, head, h, marks))));
+  if (r.form === 'outcome') out.push(...outcome(head, h));
+  return out;
+}
+
+// one page: its address (and its entry in the sources), then each statement it no longer holds, struck, and each it
+// holds now; the arrival plays the change in place (ui.css 5b), and both are said in words either way
+function change(b, h, marks) {
+  const row = (label, tag, text) => h('li', { class: `answer${tag}` }, h('span', { class: 'answerword', text: `${label}: ` }), h(tag, { text }));
+  return h('div', { class: 'answerchange' },
+    h('p', { class: 'answerpage' }, FORM_WORDS.page(b.url), b.source >= 1 ? ' ' : null, b.source >= 1 ? marks([b.source]) : null),
+    h('ul', { class: 'answerdiff' }, b.before.map((t) => row(FORM_WORDS.before, 'del', t)), b.after.map((t) => row(FORM_WORDS.now, 'ins', t))));
+}
+
+function side(b, head, h, marks) {
+  const groups = b.side === 'for' ? head.supporting : head.contradicting;
+  return h('section', { class: `answerside ${b.side}` },
+    h('h5', { text: FORM_WORDS[b.side] }),
+    h('p', { class: 'answergroups', text: FORM_WORDS.groups(groups) }),
+    h('ul', { class: 'answerclaims' }, b.claims.map((c) => h('li', {}, c.text, ' ', marks(c.citations)))),
+    h('ul', { class: 'answersites' }, b.sources.map((x) => h('li', {}, x.domain, ' ', marks(x.citations), ', ',
+      x.dates.map(FORM_WORDS.published).join('; ')))));
+}
+
+function outcome(b, h) {
+  const out = [];
+  const lines = [...b.checked, ...b.notChecked];
+  if (lines.length) out.push(h('ul', { class: 'answerchecks' }, lines.map((text) => h('li', { class: 'answerchecked', text }))));
+  for (const u of b.undo) out.push(h('p', { class: 'answerundo' }, FORM_WORDS.undo(u.path), h('code', { text: u.command })));
+  return out;
 }
 
 // ---- one function per block type --------------------------------------------------------------------------------

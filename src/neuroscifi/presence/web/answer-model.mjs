@@ -1,7 +1,16 @@
 // The answer model (LIVING package S2a; .omc/handoffs/living/DESIGN_SURFACES.md SD-3 as amended by V2-5, V2-6, V3-2,
 // V3-3, V3-4): how a research report is shown, chosen by fixed rules over the report's real fields, never by a model
 // and never from free text. Pure: no page, no clock, no randomness, no network; every function is total (any JSON value
-// in, a value out, never a throw) and deterministic. No page imports this module yet (package S2b draws the forms).
+// in, a value out, never a throw) and deterministic. answer-frame.mjs draws the forms on the console and Pocket.
+// V1 P-a adds three forms chosen only from the report's structure, each falling back to the document (plain text) when
+// a field it needs is malformed, and left unchosen when the report does not hold that structure:
+//   revision  report.change (a change check): per page, the statements no longer there (before) and new (now)
+//   dispute   the verdict's independent groups on both sides of the checked claim, with the sentences of each side
+//             (verdict.supporting / .contradicting ids, contradictions[] that bear on the claim), their sources by
+//             site (one site counts once, as claims.independence_groups counts it) and the sources' dates
+//   outcome   an action's result.action (nervous/report.py): checked, acted; not checked, or not done, from the
+//             outcome, channel and evidence fields; the report's own lines on what was and was not checked; the undo
+//             that exists (a removal in the trash: the CLI's `nsf nervous trash restore ENTRY`; no page can undo)
 //
 //   factsFromConsole(task)  the console's task (GET /api/web/tasks/{id}: the whole report in task.result)  -> facts
 //   factsFromPocket(task)   Pocket's signed task (pocket/server.py task_detail: the trimmed report)        -> facts
@@ -24,7 +33,7 @@
 export const SCHEMA = 'nsf.response/1';
 export const FACTS = 'nsf.facts/1';
 export const UNKNOWN = 'unknown';
-export const FORMS = Object.freeze(['verdict', 'compare', 'memory', 'brief', 'findings', 'document']);
+export const FORMS = Object.freeze(['verdict', 'compare', 'memory', 'brief', 'findings', 'document', 'revision', 'dispute', 'outcome']);
 
 const U = UNKNOWN;
 const MODEL_STATUSES = new Set(['model', 'rejected', 'degraded', 'not_configured', 'disabled', 'no_evidence', 'unavailable',
@@ -67,6 +76,20 @@ const isDate = (x) => {
   const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
   return mo >= 1 && mo <= 12 && d >= 1 && d <= days && h <= 23 && mi <= 59 && s <= 59;
+};
+// the day (UTC, YYYY-MM-DD) of a date as isDate reads it, else null; seconds since the epoch are counted out by hand
+// (the civil calendar from a day number), so the module stays free of the clock's API
+const pad = (n, w) => String(n).padStart(w, '0');
+const dayOf = (x) => {
+  if (num(x) !== null) {
+    if (!(x >= 0 && x < 253402300800)) return null;          // 1970-01-01 to 9999-12-31
+    const z = Math.floor(x / 86400) + 719468, era = Math.floor(z / 146097), doe = z - era * 146097;
+    const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+    const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100)), mp = Math.floor((5 * doy + 2) / 153);
+    const d = doy - Math.floor((153 * mp + 2) / 5) + 1, m = mp < 10 ? mp + 3 : mp - 9;
+    return `${pad(yoe + era * 400 + (m <= 2 ? 1 : 0), 4)}-${pad(m, 2)}-${pad(d, 2)}`;
+  }
+  return typeof x === 'string' && isDate(x) ? x.trim().slice(0, 10) : null;
 };
 
 // ---- adapters --------------------------------------------------------------------------------------------------------
@@ -156,11 +179,14 @@ function sentenceStates(states) {
 function contradictionsOf(x) {
   const l = list(x);
   if (l === U) return U;
-  const side = (s) => (isObj(s) ? { text: text(get(s, 'text'), 1000) ?? '', citation: int(get(s, 'citation'), 1, 10000) } : null);
+  const side = (s) => (isObj(s) ? { text: text(get(s, 'text'), 1000) ?? '', citation: int(get(s, 'citation'), 1, 10000),
+    id: claimId(get(s, 'id')) } : null);
   // aboutClaim: the report says the contradiction bears on the checked claim (synthesis.py _verdict_contradiction
-  // writes verdict: true); without that it is about another statement
+  // writes verdict: true); without that it is about another statement. checked: that row's own word, so side a is the
+  // sentence for the claim (or the claim itself, with no citation) and side b the one against it
   return l.filter(isObj).slice(0, 40).map((c) => ({ reason: text(get(c, 'reason'), 300) ?? '',
-    description: text(get(c, 'description'), 600), a: side(get(c, 'a')), b: side(get(c, 'b')), aboutClaim: get(c, 'verdict') === true }));
+    description: text(get(c, 'description'), 600), a: side(get(c, 'a')), b: side(get(c, 'b')), aboutClaim: get(c, 'verdict') === true,
+    checked: get(c, 'verdict') === true }));
 }
 
 function freshnessOf(f) {
@@ -234,7 +260,7 @@ function consoleFacts(task) {
       ? { supporting: get(g, 'supporting'), contradicting: get(g, 'contradicting') } : U;
     f.verdict = { label: label !== null && VERDICT_LABELS.has(label) ? label : U,
       state: state === null ? null : VERDICT_STATES.has(state) ? state : U,
-      statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups };
+      statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups, ...claimIds(v) };
   }
   const contradictions = list(get(r, 'contradictions'));
   f.contradictions = contradictionsOf(contradictions);
@@ -255,7 +281,7 @@ function consoleFacts(task) {
     return {
       n: int(get(s, 'n'), 1, 10000), title: text(get(s, 'title'), 300) ?? '', url: text(get(s, 'url'), 2000) ?? '',
       domain: text(get(s, 'domain'), 255) ?? '',
-      dated: has(s, 'published_at') ? isDate(get(s, 'published_at')) : U,
+      dated: has(s, 'published_at') ? isDate(get(s, 'published_at')) : U, day: dayOf(get(s, 'published_at')),
       mode: text(get(s, 'retrieval_mode'), 20) ?? U,
       cited: has(s, 'cited') ? bool(get(s, 'cited')) : U,
       // truncated: cut at the size limit (extract.py :1011) or before extraction (truncated_extraction, extract.py :801)
@@ -281,8 +307,76 @@ function consoleFacts(task) {
   f.monitor = monitorOf(get(r, 'monitoring'));
   // a dependency or change check: the table is the content
   f.table = [get(r, 'dependencies'), get(r, 'change')].some((x) => x !== undefined && x !== null);
+  f.change = changeOf(get(r, 'change'), false);
+  f.action = actionOf(get(r, 'action'));
   return f;
 }
+
+// the claim ids the verdict counts for and against the checked statement (a list of short ids, else none)
+function claimIds(v) {
+  const ids = (k) => (Array.isArray(get(v, k)) ? get(v, k).map(claimId).filter((x) => x !== null).slice(0, 200) : []);
+  return { supportingIds: ids('supporting'), contradictingIds: ids('contradicting') };
+}
+
+// report.change (orchestrator.py _compare_with_previous): null without one; {since: null, pages: []} for the first
+// check (no earlier snapshot, so nothing before); UNKNOWN when a field is not of its shape, or (Pocket) when only part
+// of a list arrived. Each page: its address and the statements no longer there (before) and new (after).
+function changeOf(c, pocket) {
+  if (c === undefined || c === null) return null;
+  if (!isObj(c)) return U;
+  if (pocket ? get(c, 'baseline') === false : get(c, 'baseline_task') === null) return { since: null, pages: [] };
+  const pages = get(c, 'pages');
+  const since = dayOf(get(c, 'since'));
+  if (!(pocket ? get(c, 'baseline') === true : typeof get(c, 'baseline_task') === 'string') || since === null || !Array.isArray(pages)) return U;
+  if (pages.length > 40 || (pocket && int(get(c, 'pages_total')) !== pages.length)) return U;
+  const out = [];
+  for (const p of pages) {
+    const url = text(get(p, 'url'), 2000);
+    const before = get(p, 'removed'), after = get(p, 'added');
+    const lines = (l) => Array.isArray(l) && l.length <= 40 && l.every((x) => typeof x === 'string');
+    if (!isObj(p) || !url || !lines(before) || !lines(after)) return U;
+    if (pocket && (int(get(p, 'removed_total')) !== before.length || int(get(p, 'added_total')) !== after.length)) return U;
+    out.push({ url, before: before.map((x) => text(x, 2000)).filter(Boolean), after: after.map((x) => text(x, 2000)).filter(Boolean) });
+  }
+  return { since, pages: out };
+}
+
+// result.action of an action task (nervous/report.py build): null without one, UNKNOWN when a field is not one of the
+// words the builder writes or the fields disagree (independent is exactly "the outcome is verified"). The state, from
+// the fields only (report.py words them the same way): checked when verified with every claim read back another way
+// (the channel is independent, or a claim was read back, and none rests on the action's own answer or the written
+// text); acted, not checked for any other verified or unverified outcome; not done for failed, refused, cancelled and
+// exhausted. The undo that exists: a removal moved to the trash (levels/cli.py: from ".nervous-trash/<entry>/<to>"),
+// put back by the owner's command `nsf nervous trash restore <entry>`; no other note has a command.
+const ACT_OUTCOMES = ['verified', 'unverified', 'failed', 'refused', 'cancelled', 'exhausted'];
+const ACT_CHANNELS = ['independent', 'same_channel', 'none'];
+const ACT_EVIDENCE = ['read_back', 'composed', 'acknowledged', 'unchanged'];
+const TRASH_NOTE = /^\.nervous-trash\/(\d{1,16}-[0-9a-f]{6})\/(.+)$/;
+export const OUTCOME_STATES = Object.freeze(['checked', 'acted-not-checked', 'not-done']);
+function actionOf(a) {
+  if (a === undefined || a === null) return null;
+  if (!isObj(a)) return U;
+  const outcome = get(a, 'outcome'), channel = get(a, 'channel'), checked = get(a, 'checked'), undo = get(a, 'undo');
+  const notChecked = get(a, 'not_checked');
+  if (!ACT_OUTCOMES.includes(outcome) || !ACT_CHANNELS.includes(channel) || get(a, 'independent') !== (outcome === 'verified')) return U;
+  if (!Array.isArray(checked) || !checked.every((c) => isObj(c) && ACT_EVIDENCE.includes(get(c, 'evidence')))) return U;
+  if (!Array.isArray(undo) || !(notChecked === undefined || Array.isArray(notChecked))) return U;
+  const evidence = checked.map((c) => get(c, 'evidence'));
+  const inPart = evidence.some((e) => e === 'composed' || e === 'acknowledged');
+  const state = outcome === 'verified' && !inPart && (channel === 'independent' || evidence.includes('read_back')) ? 'checked'
+    : outcome === 'verified' || outcome === 'unverified' ? 'acted-not-checked' : 'not-done';
+  const commands = undo.filter(isObj).map((u) => {
+    const from = get(u, 'from'), to = get(u, 'to');
+    const m = get(u, 'undo') === 'move_path' && typeof from === 'string' && typeof to === 'string' ? TRASH_NOTE.exec(from) : null;
+    const clean = m && m[2] === to && text(to, 600) === to && !to.startsWith('/') && !to.split('/').includes('..');
+    return clean ? { path: to, command: `${RESTORE} ${m[1]}` } : null;
+  }).filter(Boolean).slice(0, 40);
+  return { state, undo: commands };
+}
+const RESTORE = 'nsf nervous trash restore';
+// the report's own lines on the final check (nervous/report.py LIMITATIONS "checked" and "not_checked"; pinned by
+// tests/presence/test_answer_forms.py)
+export const CHECK_LINES = Object.freeze({ checked: 'What the final check read: ', notChecked: 'Not checked: ' });
 
 // a contradiction bears on the checked claim when it says so (verdict: true) or when one of its sides is a claim the
 // verdict counts against the claim (verdict.contradicting; S-09 lists such a claim once, possibly in an ordinary
@@ -411,7 +505,7 @@ function pocketFacts(task) {
     const groups = isObj(g) && int(get(g, 'supporting')) !== null && int(get(g, 'contradicting')) !== null
       ? { supporting: get(g, 'supporting'), contradicting: get(g, 'contradicting') } : U;
     f.verdict = { label: label !== null && VERDICT_LABELS.has(label) ? label : U, state: pocketState(v),
-      statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups };
+      statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups, ...claimIds(v) };
   }
   const contradictions = whole('contradictions', list(get(r, 'contradictions')));
   f.contradictions = contradictionsOf(contradictions);
@@ -435,7 +529,7 @@ function pocketFacts(task) {
     return {
       n: int(get(s, 'n'), 1, 10000), title: text(get(s, 'title'), 300) ?? '', url: text(get(s, 'url'), 2000) ?? '',
       domain: text(get(s, 'domain'), 255) ?? '', dated: has(s, 'published_at') ? isDate(get(s, 'published_at')) : U,
-      mode: text(get(s, 'retrieval_mode'), 20) ?? U,
+      day: dayOf(get(s, 'published_at')), mode: text(get(s, 'retrieval_mode'), 20) ?? U,
       cited: now ? bool(get(s, 'cited')) : U,
       injection: !isObj(flags) ? U : int(flag('injection')) ?? U,
       truncated: !isObj(flags) ? U : flag('truncated') === true,
@@ -457,6 +551,9 @@ function pocketFacts(task) {
   f.review = U;                             // never sent: the knowledge review is the owner's
   f.monitor = sent('monitoring') ? monitorOf(get(r, 'monitoring')) : U;
   f.table = sent('table') ? bool(get(r, 'table')) : U;
+  // a shape before V1 sends no change: none, so the revision form is not chosen and the report is drawn as before
+  f.change = sent('change') ? changeOf(get(r, 'change'), true) : null;
+  f.action = null;                          // never sent: Pocket cannot start an action (phone_report sends none)
   return f;
 }
 
@@ -530,8 +627,73 @@ const NOTHING_USABLE = /^No claim relevant to the question could be extracted|^N
 // the claim states a lead sentence may not rest on in a light form (lead decision on B1)
 const DOUBTFUL = ['disputed', 'insufficient', 'not_evaluated'];
 const keptOn = (f) => (f.source === 'pocket' && f.statesCut !== false ? POCKET_KEEPS : null);
+
+// The two sides of a dispute (V1 P-a), from the report's fields only: for the checked claim, the first side of each
+// contradiction that bears on it (synthesis.py _verdict_contradiction: a, unless it is the checked statement itself,
+// which has no citation) and any side whose id the verdict lists as supporting; against it, the second side and any
+// side the verdict lists as contradicting. A sentence said by several sources is one claim with all their citations;
+// the sources are grouped by site (one site counts once, as the verdict's independent groups count it), each citation
+// with its date. null when a side has nothing to show (the form is not chosen); UNKNOWN when a side cites a source the
+// report does not list.
+function disputeSides(f) {
+  const v = f.verdict;
+  const pro = new Set(v.supportingIds ?? []), con = new Set(v.contradictingIds ?? []);
+  const sides = { for: [], against: [] };
+  const add = (side, s) => { if (isObj(s) && s.text && s.citation !== null) sides[side].push(s); };
+  for (const c of f.contradictions) {
+    for (const s of [c.a, c.b]) {
+      if (isObj(s) && s.id !== null && pro.has(s.id)) add('for', s);
+      else if (isObj(s) && s.id !== null && con.has(s.id)) add('against', s);
+    }
+    if (c.checked) { if (!(c.a && pro.has(c.a.id))) add('for', c.a); if (!(c.b && con.has(c.b.id))) add('against', c.b); }
+  }
+  if (!sides.for.length || !sides.against.length) return null;
+  const byN = new Map((Array.isArray(f.sources) ? f.sources : []).filter((s) => s.n !== null).map((s) => [s.n, s]));
+  const out = {};
+  for (const [side, list] of Object.entries(sides)) {
+    const claims = new Map();
+    for (const s of list) {
+      if (!byN.has(s.citation)) return U;
+      const key = s.text.replace(/\s+/g, ' ').toLowerCase();
+      const claim = claims.get(key) ?? { text: s.text, citations: [] };
+      if (!claim.citations.includes(s.citation)) claim.citations.push(s.citation);
+      claims.set(key, claim);
+    }
+    const cells = [...claims.values()].slice(0, 20).map((c) => ({ text: c.text, citations: c.citations.sort((a, b) => a - b).slice(0, 40) }));
+    const sites = new Map();
+    for (const n of [...new Set(cells.flatMap((c) => c.citations))].sort((a, b) => a - b)) {
+      const src = byN.get(n);
+      const site = sites.get(src.domain || `#${n}`) ?? { domain: src.domain || src.url, citations: [], dates: [] };
+      site.citations.push(n);
+      site.dates.push(src.day ?? 'undated');
+      sites.set(src.domain || `#${n}`, site);
+    }
+    out[side] = { claims: cells, sources: [...sites.values()].slice(0, 20) };
+  }
+  return out;
+}
 const RULES = Object.freeze([
   ['no-report', 'document', (f) => f.report !== true],
+  // V1 P-a: the three forms read from the report's structure come before every form read from the model's answer; a
+  // field of theirs that is malformed gives the document (UNKNOWN), one that is absent leaves the form unchosen
+  ['outcome', 'outcome', (f) => (f.action === U ? U : f.action !== null && f.action !== undefined)],
+  ['revision', 'revision', (f) => {
+    if (f.change === U) return U;
+    return isObj(f.change) && f.change.pages.some((p) => p.before.length + p.after.length > 0);
+  }],
+  // a verdict, its groups or the contradictions this source cannot read leave the dispute unchosen: the rules below
+  // give that report the document as before (verdict-unknown and the others); only a side the form would draw wrong
+  // (a claim citing a source the report does not list) is the dispute's own malformed field
+  ['dispute', 'dispute', (f) => {
+    const v = f.verdict;
+    if (!isObj(v) || !isObj(v.groups) || f.contradictions === U || !Array.isArray(f.contradictions)) return false;
+    if (!(v.groups.supporting >= 1 && v.groups.contradicting >= 1)) return false;
+    if ((v.state === U || v.state === null) && v.label === U) return false;
+    const read = sourcesRead(f);
+    if (read === U || read === 0) return false;
+    const sides = disputeSides(f);
+    return sides === U ? U : sides !== null;
+  }],
   ['model-answer-not-used', 'document', (f) => {
     const m = f.model;
     if (!isObj(m)) return true;
@@ -963,7 +1125,9 @@ export const NOT_CAUTIONS = Object.freeze({
   ...each(['title', 'url', 'domain', 'published_at', 'date', 'date_source', 'found_by'].map((k) => `unread_headlines[].${k}`), 'a headline seen and not read; a limitation line says so'),
   dependencies: 'a dependency check: its table is the content (rule table-report: document)',
   ...each(['baseline_task', 'since', 'unchanged', 'pages[].url', 'pages[].content_changed', 'pages[].added', 'pages[].removed'].map((k) => `change.${k}`),
-    'a change check: its table is the content (rule table-report: document)'),
+    'a change check: the content of the revision form (its before and after); malformed, the document'),
+  ...each(['episode', 'outcome', 'channel', 'steps', 'levels', 'reflex', 'skill', 'reason', 'undo', 'checked', 'independent', 'not_checked']
+    .map((k) => `action.${k}`), "an action's result: the content of the outcome form, whose state is its words; its limits are limitation lines"),
 });
 
 function evaluate(facts) {
@@ -1035,8 +1199,37 @@ function verdictLead(f) {
 }
 const CLAIM_CHECKED = 'Claim checked:';
 
+const OUTCOME_WORDS = { checked: 'Checked', 'acted-not-checked': 'Acted; not checked', 'not-done': 'Not done' };
+const lines = (f, prefix) => (Array.isArray(f.limitations) ? f.limitations.filter((x) => x.startsWith(prefix)).slice(0, 40) : []);
+
 function bodyOf(form, f) {
   switch (form) {
+    case 'outcome': {
+      const a = f.action, did = f.lead || '';
+      return { lead: `${OUTCOME_WORDS[a.state]}.${did ? ` ${did}` : ''}`, blocks: [{ type: 'outcome', state: a.state, did,
+        checked: lines(f, CHECK_LINES.checked), notChecked: lines(f, CHECK_LINES.notChecked), undo: a.undo }] };
+    }
+    case 'revision': {
+      const c = f.change;
+      const pages = c.pages.filter((p) => p.before.length + p.after.length > 0);
+      const count = (k) => pages.reduce((n, p) => n + p[k].length, 0);
+      const byUrl = new Map((Array.isArray(f.sources) ? f.sources : []).filter((s) => s.n !== null && s.url).map((s) => [s.url, s.n]));
+      return { lead: `Changed since ${c.since}: on ${plural(pages.length, 'page', 'pages')}, ${plural(count('before'), 'statement', 'statements')} `
+          + `no longer there, ${plural(count('after'), 'statement', 'statements')} new.`,
+        blocks: [{ type: 'revision', since: c.since }, ...pages.slice(0, 40).map((p) => ({ type: 'change', url: p.url,
+          source: byUrl.get(p.url) ?? -1, before: p.before, after: p.after }))] };
+    }
+    case 'dispute': {
+      const v = f.verdict;
+      const key = v.state && v.state !== U && VERDICT_WORDS[v.state] ? v.state : v.label;
+      const word = VERDICT_WORDS[key] ?? 'Verdict';
+      const sides = disputeSides(f);
+      const { supporting: pro, contradicting: con } = v.groups;
+      return { lead: `${word}: ${plural(pro, 'independent group of sources supports', 'independent groups of sources support')} the checked `
+          + `claim and ${con} ${con === 1 ? 'contradicts' : 'contradict'} it. ${CLAIM_CHECKED} ${v.statement || 'not recorded'}.`,
+        blocks: [{ type: 'dispute', word, state: key, statement: v.statement, supporting: pro, contradicting: con },
+          { type: 'side', side: 'for', ...sides.for }, { type: 'side', side: 'against', ...sides.against }] };
+    }
     case 'verdict': {
       const { word, key, about, lead } = verdictLead(f);
       return { lead, blocks: [{ type: 'verdict', word, state: key, statement: f.verdict.statement, citations: f.verdict.citations,
@@ -1174,6 +1367,11 @@ const BLOCK_KEYS = {
   note: { words: 's' },
   action: { id: 's', words: 's' },
   document: { sections: 'strs' },
+  revision: { since: 's' },
+  change: { url: 's', source: 'i-', before: 'strs', after: 'strs' },
+  dispute: { word: 's', state: 's', statement: 's', supporting: 'i', contradicting: 'i' },
+  side: { side: 's', claims: 'cells', sources: 'sites' },
+  outcome: { state: 's', did: 's', checked: 'strs', notChecked: 'strs', undo: 'undos' },
 };
 const TRUST_KEYS = { sources: 'i-', cited: 'i-', agree: 's', retrieval: 's', written: 's', finished: 's', evidence: 's', limits: 'i', cautions: 'i',
   notKnownHere: 'strs', words: 's' };
@@ -1192,6 +1390,11 @@ function typed(value, type) {
     case 'ints': return Array.isArray(value) && value.length <= 40 && value.every((n) => Number.isInteger(n) && n >= 1);
     case 'strs': return Array.isArray(value) && value.length <= 40 && value.every((s) => typeof s === 'string' && s.length <= 4000);
     case 'cell': return plain(value) && Object.keys(value).length === 2 && typed(value.text, 's') && typed(value.citations, 'ints');
+    case 'cells': return Array.isArray(value) && value.length >= 1 && value.length <= 40 && value.every((c) => typed(c, 'cell') && c.citations.length >= 1);
+    case 'sites': return Array.isArray(value) && value.length >= 1 && value.length <= 40 && value.every((x) => plain(x) && Object.keys(x).length === 3
+      && typed(x.domain, 's') && typed(x.citations, 'ints') && typed(x.dates, 'strs') && x.dates.length === x.citations.length);
+    case 'undos': return Array.isArray(value) && value.length <= 40 && value.every((x) => plain(x) && Object.keys(x).length === 2
+      && typed(x.path, 's') && typeof x.command === 'string' && x.command.startsWith(`${RESTORE} `));
     default: return false;
   }
 }
@@ -1237,8 +1440,14 @@ export function validateResponse(r) {
         brief: sentences >= 1 && sentences <= 2 && types.every((t) => t === 'sentence'),
         findings: sentences >= 3 && types.every((t) => t === 'sentence'),
         document: types.length === 1 && types[0] === 'document',
+        revision: types[0] === 'revision' && types.length >= 2 && types.slice(1).every((t) => t === 'change'),
+        dispute: types.join() === 'dispute,side,side' && r.blocks[1].side === 'for' && r.blocks[2].side === 'against',
+        outcome: types.length === 1 && types[0] === 'outcome' && OUTCOME_STATES.includes(r.blocks[0].state)
+          && r.lead.startsWith(`${OUTCOME_WORDS[r.blocks[0].state]}.`),
       }[r.form];
       if (!fits) problems.push(`blocks do not fit the form ${r.form}`);
+      // a dispute says in its sentence that the sources contradict the claim
+      if (r.form === 'dispute' && !/contradicts? it\./.test(r.lead)) problems.push('a dispute does not say so in its sentence');
       if (r.form === 'verdict' && plain(r.blocks[0]) && r.blocks[0].contradicting + r.blocks[0].contradictions > 0
           && !/contradict/.test(r.lead.split(CLAIM_CHECKED)[0])) problems.push('a verdict with a contradiction does not say so in its sentence');
       // an item's cautions are rows of the response's own cautions

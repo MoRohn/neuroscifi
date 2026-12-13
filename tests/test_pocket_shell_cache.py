@@ -31,7 +31,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-51", "78c5adc0043b8f341a256af99cf248044b9ad18aed585c3b59b299fcd656ac66"),
     ("neuroscifi-pocket-shell-52", "4033ad87ddb21db9f198fc51670b3e0941b70d5169277eae85f90954457dcad3"),   # NERVOUS (research-ui.mjs: the act statuses)
     ("neuroscifi-pocket-shell-53", "4bc81e7705837760af243450623db3ad44b954887385cb9219be9ac4ac0c623c"),   # E2 (ask.mjs: the focused control is brought clear after a page move the person did not make)
-    ("neuroscifi-pocket-shell-54", "5347e733dff4516a64efd5d5583e46409789f6f5ac6fbef165c5f9200c51e63b"),   # V1 P-c/P-a (channel.mjs: seq order, fast pace after a send; the answer forms)
+    ("neuroscifi-pocket-shell-54", "878b1fd5d999bac932a15519da3b75c6a7b5839b6dd05b36f5e16878a2a02f30"),   # V1 P-c/P-a (channel.mjs: seq order, fast pace after a send; the answer forms)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 

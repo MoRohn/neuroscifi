@@ -1089,7 +1089,7 @@ function frameAbove(t,r,view){
   const list=view.querySelector("#rmodelanswer"), at=list&&[list.parentNode,list.nextSibling];
   const framed=drawAnswer(t,"pocket",{cite:cites,list:()=>list,listCount:list?list.children.length:0});
   if(!framed){if(list&&!view.contains(list))at[0].insertBefore(list,at[1]);return;}
-  if(framed.form!=="document"){const head=$("rmodellabel")?.previousElementSibling;if(head?.tagName==="H4"&&head.textContent==="Answer")head.remove();}
+  if(framed.holdsList){const head=$("rmodellabel")?.previousElementSibling;if(head?.tagName==="H4"&&head.textContent==="Answer")head.remove();}
   // the document form's trust line and cautions go under the answer (the "Answer" heading and its quoted items and
   // cautions), never above it; every other form opens the card
   let under=null;

@@ -297,7 +297,32 @@ dialog::backdrop { background: var(--scrim); }
   border: 1.5px solid var(--ink-muted); }
 .answercautions li.severe::before { border-color: var(--warn); background: var(--warn); }
 .answerframe .buttons { margin: var(--sp-2) 0 0; }
+/* the forms read from the report's structure (V1 P-a). revision: what a page said before, struck, and says now; on the
+   frame's arrival the old value is struck and the new one comes in, in place, once; with reduced motion both stand
+   still (the words Before and Now say them either way). dispute: the two sides next to each other, stacked when
+   narrow. outcome: the report's lines on what was checked, and the command that puts a removed file back. */
+.answerchange { margin: var(--sp-2) 0 var(--sp-3); }
+.answerpage { margin: var(--sp-2) 0 var(--sp-1); color: var(--ink-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.answerdiff, .answerchecks, .answerclaims, .answersites { margin: 0; padding: 0; list-style: none; }
+.answerdiff li, .answerchecks li, .answerclaims li, .answersites li { margin: 4px 0; overflow-wrap: anywhere; }
+.answerword { color: var(--ink-muted); font-weight: 600; }
+.answerdiff del { color: var(--ink-muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.answerdiff ins { color: var(--ink); text-decoration: none; font-weight: 600; }
+.answerframe.arrive .answerdiff del { animation: answer-struck var(--dur-3) var(--ease-out) both; }
+.answerframe.arrive .answerdiff ins { animation: answer-now var(--dur-3) var(--ease-out) var(--dur-3) both; }
+@keyframes answer-struck { from { color: var(--ink); text-decoration-color: transparent; } to { color: var(--ink-muted); text-decoration-color: currentColor; } }
+@keyframes answer-now { from { opacity: 0; } to { opacity: 1; } }
+.answerdispute { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--sp-3); margin: var(--sp-2) 0; }
+.answerside { min-width: 0; padding-top: var(--sp-2); border-top: 1px solid var(--line-strong); }
+.answerside h5 { margin: 0 0 var(--sp-1); font-size: var(--fs-md); }
+.answergroups, .answersites { color: var(--ink-muted); font-size: var(--fs-sm); }
+.answergroups { margin: 0 0 var(--sp-2); }
+.answersites { margin-top: var(--sp-2); }
+.answerchecks { margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+.answerundo { margin: var(--sp-2) 0; overflow-wrap: anywhere; }
+.answerundo code { padding: 1px 4px; border-radius: var(--r-xs); background: var(--surface-muted); }
 @media print { .answerframe.arrive { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .answerframe.arrive .answerdiff :is(del, ins) { animation: none; } }
 
 /* ---- 6. motion and modes ------------------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {

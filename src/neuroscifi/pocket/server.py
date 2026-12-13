@@ -553,7 +553,10 @@ def phone_report(report):
     non-private facts its chooser reads: findings, the verdict's state and group counts, which contradiction bears on
     the checked claim, the comparison, a methodology count, the word sense, how many pages were set aside, the answer
     monitor's judgement, whether the report is a table, and whether it was answered from memory (a yes or no the
-    phone already reads in the lead "Answered from memory: ..."). Never sent: which knowledge items it rests on,
+    phone already reads in the lead "Answered from memory: ..."). V1 P-a adds the change of a change check (its pages,
+    the statements no longer there and new, ten of each with how many there were) and the verdict's supporting claim
+    ids, for the revision and dispute forms. Never sent: the action of an action task (Pocket cannot start one), which
+    knowledge items it rests on,
     consolidation (what the owner's store already held), the rewritten follow-up (an earlier question), usage, the
     context pack. Size (REVIEW_S2B1 m7): a phone keeps a saved copy only under 64000 bytes (research-ui.mjs
     MAX_SAVED_BYTES); over the tree's 777 stored reports the largest saved entry grew from 9396 to 14393 bytes with
@@ -587,6 +590,22 @@ def phone_report(report):
     enough = monitor.get("sufficiency") if monitor and isinstance(monitor.get("sufficiency"), dict) else {}
     findings = report.get("findings") if isinstance(report.get("findings"), list) else []
     methodology = report.get("methodology")
+    change = report.get("change") if isinstance(report.get("change"), dict) else None
+
+    def statements(value):
+        # a list of sentences, the first 10 sent; anything else is sent as None (the phone reads it as malformed)
+        return [_text(x, 600) for x in value[:10]] if isinstance(value, list) and all(isinstance(x, str) for x in value) else None
+
+    def changed(p):
+        # V1 P-a: one page of a change check (the revision form), with how many statements each list held
+        if not isinstance(p, dict):
+            return None
+        added, removed = p.get("added"), p.get("removed")
+        return {"url": _text(p.get("url"), 2000), "content_changed": p.get("content_changed")
+                if isinstance(p.get("content_changed"), bool) else None,
+                "added": statements(added), "added_total": _count(len(added)) if isinstance(added, list) else None,
+                "removed": statements(removed), "removed_total": _count(len(removed)) if isinstance(removed, list) else None}
+    pages = change.get("pages") if change and isinstance(change.get("pages"), list) else None
 
     def source(s):
         flags = s.get("flags") if isinstance(s.get("flags"), dict) else {}
@@ -620,7 +639,10 @@ def phone_report(report):
                                            "contradicting": _count(groups.get("contradicting"))}
                     if _count(groups.get("supporting")) is not None and _count(groups.get("contradicting")) is not None
                     else None,
-                    "contradicting": [x for x in against[:20] if _claim_id(x)]}
+                    "contradicting": [x for x in against[:20] if _claim_id(x)],
+                    # V1 P-a: the claims for the checked statement, so a dispute can show its side for
+                    "supporting": [x for x in (verdict.get("supporting") if isinstance(verdict.get("supporting"), list)
+                                               else [])[:20] if _claim_id(x)]}
                    if verdict.get("label") in VERDICTS else None,
         "contradictions": [{"reason": _text(c.get("reason"), 300), "assessment": _text(c.get("assessment")),
                             "a": side(c.get("a")), "b": side(c.get("b")), "verdict": c.get("verdict") is True}
@@ -652,6 +674,10 @@ def phone_report(report):
                                                if isinstance(x, str)] if isinstance(enough.get("why"), list) else []}}
                       if monitor else None,
         "table": report.get("dependencies") is not None or report.get("change") is not None,
+        "change": {"baseline": isinstance(change.get("baseline_task"), str), "since": _number(change.get("since")),
+                   "unchanged": change.get("unchanged") if isinstance(change.get("unchanged"), bool) else None,
+                   "pages": [changed(p) for p in pages[:10]] if pages is not None else None,
+                   "pages_total": _count(len(pages)) if pages is not None else None} if change else None,
         "answered_from_memory": isinstance(report.get("memory"), dict) and report["memory"].get("answered_from_memory") is True,
     }
 
