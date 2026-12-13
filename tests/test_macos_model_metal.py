@@ -323,6 +323,14 @@ def test_good_files_start_vllm_under_the_group_watchdog_with_its_cap(tmp_path, s
     assert (tmp_path / "cache" / "tmp").is_dir() and stat.S_IMODE(sockets.stat().st_mode) == 0o700
 
 
+def test_model_vllm_sb_opens_multiprocessings_semaphores_by_their_prefix_and_no_other_ipc():
+    text = (ROOT / "deploy" / "macos" / "sandbox" / "model-vllm.sb").read_text()
+    rules = [line for line in text.splitlines() if line.startswith("(allow ipc")]
+    assert rules == ['(allow ipc-posix-sem* (ipc-posix-name-prefix "/mp-"))']
+    for name in ("model.sb", "memory.sb", "tts.sb", "runtime.sb", "front.sb"):
+        assert "ipc-posix" not in (ROOT / "deploy" / "macos" / "sandbox" / name).read_text()
+
+
 # ---- the install and the agents ---------------------------------------------------------------------------------------
 
 class FakeSupervision:

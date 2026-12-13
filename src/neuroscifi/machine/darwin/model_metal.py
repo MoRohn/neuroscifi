@@ -33,11 +33,12 @@ from . import model as _model
 GIB = _asr.GIB
 CONFIG_ENTRY = "qwen3-30b-a3b-instruct-2507-config"     # the catalog's config, tokenizer and template files
 LAUNCHER = "vllm_metal_launch.py"
-RUNTIME_DOWNLOAD = 800_000_000      # bytes to download: the wheels of requirements.lock for macOS 15 on Apple silicon
-#                                     (torch 2.14.0 75 MB, vLLM 38 MB, MLX and its Metal library, OpenCV, numba ...),
-#                                     the build tools and mlx-lm's archive, and uv's CPython 3.12.16 (25 MB); not
-#                                     measured on a Mac
-RUNTIME_DISK = 3_000_000_000        # bytes on disk: the environment, compiled, with uv's CPython (71 MB); not measured
+RUNTIME_DOWNLOAD = 560_000_000      # bytes to download: the lock's wheels for macOS 15 on Apple silicon add up to 520 MB
+#                                     (PyPI's and GitHub's sizes of the files their hashes name: torch 2.14.0, vLLM,
+#                                     MLX and its Metal library, OpenCV ...), with the build tools, mlx-lm's archive and
+#                                     uv's CPython 3.12.16 (25 MB)
+RUNTIME_DISK = 2_700_000_000        # bytes on disk: the environment, compiled, measured at 2.54 GB on GitHub's macOS
+#                                     runner (run 49102690341), and uv's CPython (71 MB)
 CONFIG_DOWNLOAD = 16_000_000        # the config, tokenizer and template files (the catalog's CONFIG_ENTRY)
 INSTALL_TIMEOUT = 3600.0
 BUILD_TIMEOUT = 900.0

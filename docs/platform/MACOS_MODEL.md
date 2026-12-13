@@ -77,8 +77,8 @@ files and ZeroMQ sockets in its own folders.
 
 **What it does not promise.** It runs on Apple's GPU only (no processor fallback; llama.cpp has one). vllm-metal is
 alpha by its own classifiers, and 0.35.0 came out on 2026-12-12. PyTorch is vLLM's own pin, not the nightly build
-vllm-metal's installer adds for a backend this model does not use. Its download (about 0.8 GB) and disk (about 3 GB)
-are estimates.
+vllm-metal's installer adds for a backend this model does not use. Its download is about 0.56 GB (the sizes of the
+locked wheels) and it takes about 2.7 GB on disk (2.54 GB as installed on GitHub's macOS runner, in 65 seconds there).
 
 ## Built from source
 

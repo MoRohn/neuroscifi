@@ -137,7 +137,7 @@
       "admin": false
      },
      {
-      "what": "vLLM 0.35.0 and vllm-metal 0.35.0 from their GitHub releases, with MLX 0.32.5, PyTorch 2.14.0 and the other packages they need, every wheel pinned by sha256, and mlx-lm built here from its source archive pinned by sha256, in a Python environment of their own on CPython 3.12.16: about 0.8 GB to download and 3 GB on disk (estimates, not measured on a Mac); no compiler needed",
+      "what": "vLLM 0.35.0 and vllm-metal 0.35.0 from their GitHub releases, with MLX 0.32.5, PyTorch 2.14.0 and the other packages they need, every wheel pinned by sha256, and mlx-lm built here from its source archive pinned by sha256, in a Python environment of their own on CPython 3.12.16: about 0.56 GB to download and 2.7 GB on disk (as installed on GitHub's macOS runner); no compiler needed",
       "licence": "Apache-2.0 (vLLM, vllm-metal), MIT (MLX, mlx-lm), BSD-3-Clause (PyTorch)",
       "pinned": true,
       "admin": false

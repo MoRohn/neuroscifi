@@ -46,6 +46,9 @@
        (sysctl-name "kern.osversion") (sysctl-name "kern.osproductversion") (sysctl-name "kern.version"))
 ;; signals within its own processes only (vLLM stops its engine with one)
 (allow signal (target self) (target same-sandbox))
+;; multiprocessing's locks between its two processes: POSIX semaphores named "/mp-" and a random id (refused on the
+;; runner without this rule, run 49105877524: the engine could not start); no other POSIX name
+(allow ipc-posix-sem* (ipc-posix-name-prefix "/mp-"))
 
 ;; reading: an allow-list. The system's own files (libraries, the shared cache, time zones, a few devices), the
 ;; same in every profile, then the paths of its parameters below.
