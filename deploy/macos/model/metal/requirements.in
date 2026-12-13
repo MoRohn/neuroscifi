@@ -1,0 +1,28 @@
+# The local model on a Mac through vllm-metal (package MS-24a): vLLM's own platform plugin for Apple's GPU (MLX), at
+# the release pinned in source.json, with the vLLM core it names (.github/vllm-release-tag.commit of the tag: v0.35.0).
+# Both wheels come from their publishers' GitHub releases, each pinned by the sha256 GitHub publishes for it (and
+# checked again by downloading them, 2026-12-13). Every other package is what their metadata asks, resolved once for
+# macOS 15 on Apple silicon and Python 3.12, and pinned by its hashes. requirements.lock is made from this file with
+# uv 0.13.14:
+#   MACOSX_DEPLOYMENT_TARGET=15.0 uv pip compile --generate-hashes --python-version 3.12 \
+#     --python-platform aarch64-apple-darwin --only-binary :all: --override overrides.txt \
+#     requirements.in -o requirements.lock
+# Two departures from vllm-metal's own installer, both named in docs/platform/MACOS_MODEL.md:
+#   - torch is vLLM 0.35.0's own pin for macOS (torch==2.14.0 from PyPI), not the PyTorch nightly the plugin's
+#     requirements-torch.txt asks for (torch 2.16.0.dev20261130 from PyTorch's nightly index, which removes a nightly
+#     after about 60 days, so it could not stay pinned). That override is for the plugin's PyTorch (MPS) backend; the
+#     model runs on its MLX backend.
+#   - mlx-lm is asked by the plugin from a git commit (no PyPI release holds it), which a hash cannot pin. overrides.txt
+#     leaves it out of this lock; machine/darwin/model_metal.py builds it from GitHub's archive of that commit, pinned
+#     by sha256 in source.json, with the build tools of build.lock (every wheel by its hash), offline. Its own
+#     dependencies (its pyproject.toml at that commit) are listed here so the lock holds them.
+vllm @ https://github.com/vllm-project/vllm/releases/download/v0.35.0/vllm-0.35.0%2Bcpu-cp38-abi3-macosx_11_0_arm64.whl
+vllm-metal @ https://github.com/vllm-project/vllm-metal/releases/download/v0.35.0/vllm_metal-0.35.0-cp312-cp312-macosx_15_0_arm64.whl
+mlx>=0.32.3
+numpy
+transformers>=5.7.0
+sentencepiece
+pillow
+protobuf
+pyyaml
+jinja2

@@ -1,0 +1,118 @@
+name: macos model, vllm-metal (informational)
+# The local model on a Mac through vllm-metal (package MS-24a) on GitHub's macOS runner, with the TINY model of
+# MS-24t (the real one's architecture, random weights from a fixed seed, Qwen's real tokenizer and chat template,
+# converted to Q8_0 by the pinned llama.cpp converter: the same bytes Linux makes). The runner has 7 GB of memory, so
+# the real 32.5 GB file is never made here. scripts/macos_model_tiny.py runs each step: vLLM 0.35.0 and vllm-metal
+# 0.35.0 installed from deploy/macos/model/metal/requirements.lock (every wheel by its hash) with mlx-lm built from its
+# pinned archive, exactly as setup does; one MLX operation on Apple's GPU outside any sandbox and under
+# model-vllm.sb; the tiny file made and checked; the launcher's settings and the two launchd agents (vLLM under
+# model-vllm.sb on its Unix socket, the front under front.sb on 127.0.0.1:8811); the model's contract rows with random
+# weights (L1-L5, L10, X1-X6). vllm-metal runs on Apple's GPU only: where MLX finds no Metal device here, the server is
+# recorded "cannot start on the runner", never as passed. It never touches ci.yml's result: ci.yml is the gate.
+#
+# Runs: a push to the branch mac-vllm-metal, and by hand (workflow_dispatch). No secrets; a read-only token that no
+# checkout keeps (persist-credentials: false); no expression spliced into a shell command.
+on:
+  push:
+    branches: [mac-vllm-metal]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-model-metal-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOMEBREW_NO_ANALYTICS: "1"
+jobs:
+  model-metal:
+    name: local model through vllm-metal, tiny (macOS)
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - name: record the machine (the image changes weekly)
+        run: |
+          j() { printf '%s' "$1" | tr -d '"\\\n\r\t'; }
+          printf '{"ImageOS": "%s", "ImageVersion": "%s", "ProductVersion": "%s", "uname_m": "%s", "hw_memsize": "%s", "cpu_brand_string": "%s", "date": "%s"}\n' \
+            "$(j "${ImageOS:-}")" "$(j "${ImageVersion:-}")" "$(j "$(sw_vers -productVersion)")" "$(j "$(uname -m)")" \
+            "$(j "$(sysctl -n hw.memsize)")" "$(j "$(sysctl -n machdep.cpu.brand_string)")" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/machine.json"
+          cat "$RUNNER_TEMP/machine.json"
+          system_profiler SPDisplaysDataType 2>&1 | head -n 20 || true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: mkdir -p model-evidence && cp "$RUNNER_TEMP/machine.json" model-evidence/machine.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.13.14"   # the uv scripts/install/install.sh pins (UV_PIN)
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - run: uv pip install -p .venv/bin/python -e .
+      - name: D6 on a 7 GB Mac with vllm-metal chosen (the local model is refused, and says why)
+        run: |
+          .venv/bin/python -c 'from neuroscifi.machine.darwin import providers; print(providers.write_choice("model", "vllm-metal"))'
+          .venv/bin/nsf services status model --json | tee model-evidence/status-d6.json
+          rm -f "$HOME/.config/neuroscifi/mac-providers.json"
+      - name: vLLM and vllm-metal from pinned wheels, mlx-lm from its pinned archive (as setup makes them)
+        timeout-minutes: 40
+        run: .venv/bin/python scripts/macos_model_tiny.py runtime --evidence model-evidence
+      - name: the conversion's Python environment (every wheel by its hash)
+        timeout-minutes: 20
+        run: .venv/bin/python scripts/macos_model_tiny.py converter --evidence model-evidence
+      - name: the tiny model, converted here (must be Linux's bytes), and the tokenizer identity
+        timeout-minutes: 30
+        run: .venv/bin/python scripts/macos_model_tiny.py tiny --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+      - name: Apple's GPU through MLX, outside any sandbox and under model-vllm.sb
+        timeout-minutes: 15
+        continue-on-error: true
+        run: .venv/bin/python scripts/macos_model_tiny.py metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+      - name: serve it (launchd, the sandbox profiles, the front on 127.0.0.1:8811)
+        id: serve
+        timeout-minutes: 20
+        continue-on-error: true
+        run: .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 900
+      - name: when it did not start, once more with gloo's loopback port allowed (evidence for the profile's GLOO)
+        if: steps.serve.outcome == 'failure'
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          cp "$HOME"/Library/Logs/neuroscifi/model.log model-evidence/model-gloo0.log 2>/dev/null || true
+          log show --last 60m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
+            > model-evidence/sandbox-refusals-gloo0.txt
+          .venv/bin/python scripts/macos_model_tiny.py stop --provider vllm-metal --evidence model-evidence/gloo1
+          .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --gloo 1 --work "$RUNNER_TEMP/tiny" --evidence model-evidence/gloo1 --timeout 900
+      - name: the model's contract rows with random weights (L1-L5, L10, X1-X6)
+        timeout-minutes: 15
+        run: |
+          set +e
+          .venv/bin/python scripts/macos_model_tiny.py probe --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+          code=$?
+          echo "contract rows (tiny model, vllm-metal): exit $code" >> "$GITHUB_STEP_SUMMARY"
+          cat model-evidence/probe.json >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: stop
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: .venv/bin/python scripts/macos_model_tiny.py stop --provider vllm-metal --evidence model-evidence
+      - name: the logs, the settings and what the sandbox refused
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          cp "$HOME"/Library/Logs/neuroscifi/model*.log model-evidence/ 2>/dev/null || true
+          cp "$HOME/.config/neuroscifi/inference/model-metal.json" model-evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/LaunchAgents/neuroscifi.model*.plist model-evidence/ 2>/dev/null || true
+          log show --last 120m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 1500 \
+            > model-evidence/sandbox-refusals.txt
+          wc -l model-evidence/sandbox-refusals.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: macos-model-metal
+          path: model-evidence/

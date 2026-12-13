@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The local model's path on GitHub's macOS runner with the tiny random model (package MS-24t), step by step; each step
 writes its evidence (JSON) into --evidence and ends 0 when it holds. .github/workflows/macos-model.yml runs them in
-order. The runner has 7 GB of memory, so the real file is never made there; Apple's GPU is not there either, so the
-server runs on the processor (the Metal build is compiled, and is not run).
+order for llama.cpp, .github/workflows/macos-model-metal.yml for vllm-metal (--provider vllm-metal, package MS-24a).
+The runner has 7 GB of memory, so the real file is never made there. For llama.cpp, Apple's GPU is not used there:
+the server runs on the processor (the Metal build is compiled, and is not run). vllm-metal runs on Apple's GPU only
+(MLX's Metal device): on the runner's virtual GPU when MLX finds one, else it is recorded "cannot start on the runner".
 
   build --metal 0|1   llama-server built by machine/darwin/model.py's LlamaServer.install_runtime from the pinned source
                       (deploy/macos/model/source.json), with or without Metal: the program, its marker and its sha256
@@ -18,6 +20,12 @@ server runs on the processor (the Metal build is compiled, and is not run).
                       tiny file's catalog line (X5) and the transformers reference (X6); exit 1 when a row of L1-L5,
                       L10, X1-X6 does not pass, 3 when the service cannot start on the runner
   stop                both agents stopped
+  runtime             vllm-metal only: its Python environment (deploy/macos/model/metal/requirements.lock, every wheel
+                      by its hash, and mlx-lm built from its pinned archive), as setup makes it; the versions it holds
+  metal               vllm-metal only: one MLX operation on Apple's GPU in that environment, outside any sandbox and
+                      under model-vllm.sb: "works", "refused under the profile" or "cannot check" (no GPU outside either)
+
+--provider (llama-cpp, the default, or vllm-metal) names the provider of serve, probe and stop.
 
 A step that cannot run says so in its evidence ("cannot start on the runner"), never "passed"."""
 from __future__ import annotations
@@ -63,11 +71,13 @@ def _sha256(path) -> str:
     return digest.hexdigest()
 
 
-def _server(metal=False):
-    from neuroscifi.machine.darwin import model
+def _server(metal=False, provider="llama-cpp"):
+    from neuroscifi.machine.darwin import model, model_metal
     from neuroscifi.machine.darwin.providers import FromData
-    provider = next(p for p in FromData().for_service("model") if p.id == "llama-cpp")
-    return model.LlamaServer(provider, repo=ROOT, metal=metal)
+    found = next(p for p in FromData(choice=dict).for_service("model") if p.id == provider)
+    if provider == "vllm-metal":
+        return model_metal.VllmMetal(found, repo=ROOT)
+    return model.LlamaServer(found, repo=ROOT, metal=metal)
 
 
 def _line() -> dict:
@@ -102,6 +112,115 @@ def converter(a) -> int:
         out["versions"] = done.stdout.strip() or done.stderr.strip()[-300:]
     _write(a.evidence, "converter.json", out)
     return 0 if why is None else 1
+
+
+def runtime(a) -> int:
+    native = _server(provider="vllm-metal")
+    began = time.monotonic()
+    why = native.install_runtime(Path.home(), run=_run, which=_which)
+    out = {"ok": why is None, "detail": why, "seconds": round(time.monotonic() - began),
+           "lock_sha256": _sha256(native.lock()), "build_lock_sha256": _sha256(native.build_lock())}
+    if why is None:
+        venv = native.place("venv", Path.home())
+        du = _run(["du", "-sk", venv], 300)
+        out["venv_bytes"] = int(du.stdout.split()[0]) * 1024 if du.returncode == 0 and du.stdout.split() else None
+        out["marker"] = native.marker(Path.home()).read_text(encoding="ascii").strip()
+        done = _run([native.python(Path.home()), "-I", "-c", VERSIONS], 600)
+        out["versions"] = done.stdout.strip() or done.stderr.strip()[-600:]
+    _write(a.evidence, "runtime.json", out)
+    return 0 if why is None else 1
+
+
+VERSIONS = """
+import json, importlib.metadata as m
+names = ("vllm", "vllm-metal", "mlx", "mlx-metal", "mlx-lm", "torch", "transformers", "tokenizers", "xgrammar", "gguf")
+print(json.dumps({n: m.version(n) for n in names}, sort_keys=True))
+"""
+
+METAL_CHECK = """
+import json
+out = {}
+try:
+    import mlx.core as mx
+    out["mlx"] = mx.__version__
+    out["available"] = bool(mx.metal.is_available())
+    if out["available"]:
+        out["device"] = {k: (v if isinstance(v, (int, float, str)) else str(v)) for k, v in mx.metal.device_info().items()}
+        x = mx.ones((1024,), dtype=mx.bfloat16, stream=mx.gpu) * 2
+        out["sum"] = float(mx.sum(x.astype(mx.float32), stream=mx.gpu).item())
+        out["ok"] = out["sum"] == 2048.0
+except Exception as error:
+    out["error"] = type(error).__name__ + ": " + str(error)[:300]
+print(json.dumps(out))
+"""
+
+
+def metal(a) -> int:
+    """One MLX operation on Apple's GPU, outside any sandbox and under model-vllm.sb with the server's own values and
+    environment: the evidence says whether vllm-metal can run here at all, and under its profile."""
+    import tempfile
+    native = _server(provider="vllm-metal")
+    launch = _launcher()
+    config = launch.read_config(_settings(a))
+    launch.own_folder(config["cache"])
+    launch.own_folder(config["sockets"])
+    env = launch.server_env(config)
+    os.makedirs(env["TMPDIR"], exist_ok=True)
+    plain = [str(native.python(Path.home())), "-I", "-B", "-c", METAL_CHECK]
+    contained = launch.base.contain_module().contain(plain, "model-vllm", launch.server_values(config))
+    out = {}
+    with tempfile.TemporaryDirectory(prefix="nsf-mlx-") as scratch:
+        alone = {**env, "HOME": scratch, "TMPDIR": scratch, "XDG_CACHE_HOME": scratch}
+        for name, argv, given in (("outside", plain, alone), ("inside", contained, env)):
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=600, env=given, cwd="/")
+            last = (done.stdout or "").strip().splitlines()[-1:] or ["{}"]
+            try:
+                found = json.loads(last[0])
+            except ValueError:
+                found = {"error": "no JSON: " + last[0][:300]}
+            if done.returncode != 0:
+                found.setdefault("error", f"exit status {done.returncode}: " + (done.stderr or "").strip()[-400:])
+            out[name] = found
+    out["verdict"] = ("works" if out["inside"].get("ok") else "refused under the profile") \
+        if out["outside"].get("ok") else "cannot check"
+    _write(a.evidence, "metal.json", out)
+    return 0 if out["verdict"] == "works" else 3
+
+
+def _launcher():
+    import importlib.util
+    path = ROOT / "deploy" / "macos" / "model" / "vllm_metal_launch.py"
+    spec = importlib.util.spec_from_file_location("nsf_vllm_metal_launch", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _settings(a) -> Path:
+    """The vllm-metal launcher's settings for the tiny model, written (with its agents) by VllmMetal.configure."""
+    native = _server(provider="vllm-metal")
+    home = Path.home()
+    native.configure(home, _where_metal(a.work), run=_run)
+    path = native.place("config", home)
+    if a.gloo is not None:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["gloo"] = a.gloo == "1"
+        path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
+def _lines(folder) -> list:
+    return [{"path": p.name, "size": p.stat().st_size, "sha256": _sha256(p)} for p in sorted(Path(folder).iterdir())
+            if p.is_file() and p.suffix != ".safetensors"]
+
+
+def _where_metal(work) -> dict:
+    home = Path.home()
+    folder = Path(work) / "tiny-qwen3moe"
+    return {"model": str(Path(work)), "file": TINY["gguf"]["path"], "port": PORT, "served_name": TINY["served"],
+            "key_file": str(home / ".config" / "neuroscifi" / "inference" / "api_key"), "files": [_line()],
+            "config_dir": str(folder), "config_files": _lines(folder), "kv_bytes": 64 << 20, "max_len": 4096,
+            "max_seqs": 2, "batched_tokens": 4096, "scheduling": "priority", "tool_parser": "hermes"}
 
 
 def tiny(a) -> int:
@@ -168,13 +287,17 @@ def _health(timeout) -> bool:
 
 
 def serve(a) -> int:
-    native = _server()
+    native = _server(provider=a.provider)
     home = Path.home()
-    configured = native.configure(home, _where(a.work), run=_run)
+    if a.provider == "vllm-metal":
+        _settings(a)
+        configured = {"gloo": json.loads(native.place("config", home).read_text())["gloo"]}
+    else:
+        configured = native.configure(home, _where(a.work), run=_run)
     started = native.start(run=_run)
     answers = started["ok"] and _health(a.timeout)
     state = native.state(home, _where(a.work))
-    out = {"configured": configured, "started": started, "answers": answers,
+    out = {"provider": a.provider, "configured": configured, "started": started, "answers": answers,
            "state": {k: (v if isinstance(v, (str, bool, int, float, type(None))) else str(v)) for k, v in state.items()},
            "verdict": "running" if answers else "cannot start on the runner"}
     _write(a.evidence, "serve.json", out)
@@ -208,13 +331,14 @@ def probe(a) -> int:
            "rows": {row: rows.get(row, {"status": "not in the report"}) for row in ROWS},
            "other_rows": {k: v for k, v in rows.items() if k not in ROWS}, "exit": report["exit"],
            "tokenize_count": len(report.get("tokenize", []))}
+    out["provider"] = a.provider
     _write(a.evidence, "probe.json", out)
     (Path(a.evidence) / "probe-report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     return 0 if not bad else 1
 
 
 def stop(a) -> int:
-    native = _server()
+    native = _server(provider=a.provider)
     done = native.stop(run=_run)
     _write(a.evidence, "stop.json", done)
     return 0 if done["ok"] else 1
@@ -222,18 +346,22 @@ def stop(a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    ap.add_argument("step", choices=("build", "converter", "tiny", "serve", "probe", "stop"))
+    ap.add_argument("step", choices=("build", "converter", "tiny", "serve", "probe", "stop", "runtime", "metal"))
     ap.add_argument("--evidence", type=Path, required=True)
     ap.add_argument("--work", type=Path, help="tiny, serve, probe: the folder the tiny model is made in")
     ap.add_argument("--metal", choices=("0", "1"), default="0", help="build: with Metal (1) or without (0)")
     ap.add_argument("--timeout", type=float, default=600.0, help="serve: seconds to wait for /health")
     ap.add_argument("--port", type=int, default=PORT, help="probe: the front's port (another machine's test only)")
     ap.add_argument("--key", help="probe: a key file to use instead of the product's (another machine's test only)")
+    ap.add_argument("--provider", choices=("llama-cpp", "vllm-metal"), default="llama-cpp",
+                    help="serve, probe, stop: the local model's provider")
+    ap.add_argument("--gloo", choices=("0", "1"), help="serve, metal (vllm-metal): gloo's loopback port under the "
+                                                       "profile, in place of the product's setting")
     a = ap.parse_args(argv)
-    if a.step in ("tiny", "serve", "probe") and a.work is None:
+    if a.step in ("tiny", "serve", "probe", "metal") and a.work is None:
         ap.error(f"{a.step} needs --work")
     return {"build": build, "converter": converter, "tiny": tiny, "serve": serve, "probe": probe,
-            "stop": stop}[a.step](a)
+            "stop": stop, "runtime": runtime, "metal": metal}[a.step](a)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import tarfile
 
@@ -63,6 +64,11 @@ class LlamaServer(_asr.AsrServer):
     FOLDERS = (WEIGHTS,)                # the weights folder it reads: the 8-bit file made here
     RUNTIME_DOWNLOAD, RUNTIME_DISK = RUNTIME_DOWNLOAD, RUNTIME_DISK
     CONVERT_DOWNLOAD, CONVERT_DISK = CONVERT_DOWNLOAD, CONVERT_DISK
+    NEEDS_COMPILER = True               # the program is built here (Apple's command line tools)
+    CAN_CPU = True                      # NSF_LLAMA_METAL=0 runs it on the processor
+    CAP_GIB = CAP_GIB
+    LAUNCHER = "llama_cpp_launch.py"    # the launcher its agents run: the local model's agents are one provider's
+    RUNTIME_LABEL = "the local model's program, llama.cpp (built here from source)"
 
     def __init__(self, provider, *, repo, supervision=None, health=None, fetch=None, metal=True):
         super().__init__(provider, repo=repo, supervision=supervision, health=health, fetch=fetch)
@@ -192,10 +198,12 @@ class LlamaServer(_asr.AsrServer):
 
     # ---- the settings file and the agents ---------------------------------------------------------------------
     def configure(self, home, where, *, run=None) -> dict:
-        """Write the launcher's settings and the two agents; nothing is started. `where`: {"model": the weights
+        """Write the launcher's settings and the two agents; nothing is started. Agents of the local model that run
+        another provider's launcher are stopped first (stop_foreign). `where`: {"model": the weights
         folder, "file", "key_file", "port", "served_name", "files": the file's checked line, "ctx", "slots",
         "max_len"}."""
         home = Path(home)
+        self.stop_foreign(home, run=run)
         self.key(where["key_file"])
         config_path = self.place("config", home)
         config_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -214,13 +222,38 @@ class LlamaServer(_asr.AsrServer):
                   "pid_files": {"server": str(self.supervision.pid_file(labels["server"], home=home)),
                                 "front": str(self.supervision.pid_file(labels["front"], home=home))}}
         _asr._write_json(config_path, config)
-        launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / "llama_cpp_launch.py")]
+        launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / self.LAUNCHER)]
         self.supervision.install(SERVER, [*launcher, "server", "--config", str(config_path)])
         self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)])
         return {"threads": config["threads"], "metal": self.metal}
 
     def labels(self) -> dict:
         return {"server": _asr._launchd.label(SERVER), "front": _asr._launchd.label(FRONT)}
+
+    # ---- whose agents ------------------------------------------------------------------------------------------
+    def launcher_of(self, home) -> str | None:
+        """The launcher the local model's server agent runs (its file name), or None when there is no agent or it
+        cannot be read: the agents are shared by the model's providers (llama-cpp, vllm-metal), one at a time."""
+        path = Path(home) / "Library" / "LaunchAgents" / f"{self.labels()['server']}.plist"
+        try:
+            argv = plistlib.loads(path.read_bytes()).get("ProgramArguments")
+        except (OSError, ValueError, plistlib.InvalidFileException):
+            return None
+        found = [Path(a).name for a in argv if isinstance(a, str) and a.endswith("_launch.py")] \
+            if isinstance(argv, list) else []
+        return found[0] if len(found) == 1 else None
+
+    def installed(self, home) -> bool:
+        """Both agents are installed, and they run this provider's launcher."""
+        return super().installed(home) and self.launcher_of(home) == self.LAUNCHER
+
+    def stop_foreign(self, home, *, run=None) -> bool:
+        """Stop the local model's agents when they run another provider's launcher (before this provider's are
+        written over them: launchd goes on running what it loaded). True when they were stopped."""
+        other = self.launcher_of(home)
+        if other is None or other == self.LAUNCHER or run is None:
+            return False
+        return bool(self.stop(run=run)["ok"])
 
 
 def kv_plan(kv_bytes, max_len, max_seqs, per_token) -> dict:

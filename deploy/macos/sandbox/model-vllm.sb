@@ -1,0 +1,121 @@
+;; NeuroSciFi on macOS: vLLM with its Metal plugin (vllm-metal) behind the front (the local model, package MS-24a; Mac
+;; Studio design §6.3 and §8 row 3). model.sb's rules for a Python program in its own environment, which starts its
+;; engine as a second process of the same interpreter (vLLM's "spawn"): it holds no key (the front checks the key) and
+;; sees the conversations it is asked to answer, so it has no network but Unix sockets in its own socket folder.
+;; Reads only its runtime, its environment, its model file's folder, the model's settings and tokenizer folder and its
+;; own folders; writes only inside its cache folder and its socket folder (their contents, never the folders); listens
+;; on and connects to Unix sockets in that folder only (its HTTP socket, the one the front reaches, and the sockets
+;; between its API server and its engine). TCP: see GLOO below. Apple's GPU always: vllm-metal runs nowhere else.
+;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS GLOO
+;;   PROGRAM  the program's own file (resolved): the environment's interpreter
+;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself for uv's CPython)
+;;   RUNTIME  the folder of the interpreter's installation (resolved)
+;;   VENV     its virtual environment (resolved; the libraries it imports and the native code they load)
+;;   MODELS   the folder of the model file it serves (resolved)
+;;   CONFIG   the folder of the model's config, tokenizer and chat template (resolved)
+;;   CACHE    its cache folder (resolved): its home, temporary and cache folders
+;;   SOCKETS  its socket folder (resolved): its HTTP socket and the API server's and engine's sockets
+;;   GLOO     "1": PyTorch's gloo (vLLM's control plane between processes, one process here) may listen on a loopback
+;;            port, which it does even alone; "0": no TCP at all. The launcher passes "1" only where a start without
+;;            it was seen to fail (docs/platform/MACOS_MODEL.md)
+(version 1)
+(deny default)
+(import "system.sb")
+
+;; the program, and the one binary it hands over to: the only things it may start (sandbox-exec itself starts
+;; PROGRAM; vLLM starts its engine and multiprocessing's resource tracker as PROGRAM again, so it may fork, which no
+;; other service profile allows). Code may be mapped from those, the runtime's folder and the environment (numpy,
+;; torch, MLX, ZeroMQ, the plugin's Metal extension).
+(allow process-exec (literal (param "PROGRAM")) (literal (param "LAUNCH")))
+(allow process-fork)
+(allow file-map-executable (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "VENV")))
+;; the system values the interpreter, psutil and MLX read; no process table, no other process's arguments
+(allow sysctl-read
+       (sysctl-name "hw.activecpu") (sysctl-name "hw.logicalcpu") (sysctl-name "hw.logicalcpu_max")
+       (sysctl-name "hw.ncpu") (sysctl-name "hw.physicalcpu") (sysctl-name "hw.physicalcpu_max")
+       (sysctl-name "hw.memsize") (sysctl-name "hw.pagesize") (sysctl-name "hw.machine") (sysctl-name "hw.model")
+       (sysctl-name "hw.cpufrequency") (sysctl-name "hw.cachelinesize") (sysctl-name "hw.l1dcachesize")
+       (sysctl-name "hw.l2cachesize") (sysctl-name "hw.perflevel0.physicalcpu") (sysctl-name "hw.perflevel1.physicalcpu")
+       (sysctl-name "hw.optional.arm.FEAT_BF16") (sysctl-name "hw.optional.arm.FEAT_DotProd")
+       (sysctl-name "hw.optional.arm.FEAT_I8MM") (sysctl-name "hw.optional.arm.FEAT_FP16")
+       (sysctl-name "iogpu.wired_limit_mb") (sysctl-name "vm.swapusage") (sysctl-name "kern.boottime")
+       (sysctl-name "kern.hostname") (sysctl-name "kern.ostype") (sysctl-name "kern.osrelease")
+       (sysctl-name "kern.osversion") (sysctl-name "kern.osproductversion") (sysctl-name "kern.version"))
+;; signals within its own processes only (vLLM stops its engine with one)
+(allow signal (target self) (target same-sandbox))
+
+;; reading: an allow-list. The system's own files (libraries, the shared cache, time zones, a few devices), the
+;; same in every profile, then the paths of its parameters below.
+(allow file-read*
+       (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share") (subpath "/Library/Apple")
+       (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld") (literal "/private/etc/localtime")
+       (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+       (literal "/dev/dtracehelper"))
+(allow file-read*
+       (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "VENV")) (subpath (param "MODELS")) (subpath (param "CONFIG")) (subpath (param "CACHE"))
+       (subpath (param "SOCKETS")))
+;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
+;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
+(define (ancestors path)
+  (let loop ((i 1) (found (list "/")))
+    (if (>= i (string-length path))
+        found
+        (loop (+ i 1) (if (string=? (substring path i (+ i 1)) "/") (cons (substring path 0 i) found) found)))))
+(for-each (lambda (path) (for-each (lambda (folder) (allow file-read-metadata (literal folder))) (ancestors path)))
+          (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
+                "/private/etc/localtime" "/dev/null"
+                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "VENV") (param "MODELS")
+                (param "CONFIG") (param "CACHE") (param "SOCKETS")))
+
+;; Everything inside the cache and socket folders, and not the folders themselves: a runtime that could remove its
+;; folder (or rename it) could put a link to the home folder in its place, which the launcher's next start would hand
+;; to this profile as the folder (the launcher refuses a link too; this is the second lock).
+(allow file-write*
+       (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))
+       (require-all (subpath (param "SOCKETS")) (require-not (literal (param "SOCKETS"))))
+       (literal "/dev/null"))
+
+;; Unix sockets in its own socket folder only: its HTTP socket and ZeroMQ's sockets between its API server and engine
+;; (vLLM names them by a random id, so the folder, not a name, is what the rule can hold)
+(allow network-bind network-inbound (local unix-socket (subpath (param "SOCKETS"))))
+(allow network-outbound (remote unix-socket (subpath (param "SOCKETS"))))
+
+;; GLOO "1" only: PyTorch's gloo listens on a TCP port even for one process; the launcher points it at the loopback
+;; interface (GLOO_SOCKET_IFNAME=lo0). A rule cannot name the address (the runner's finding, 2026-12-12: "localhost"
+;; limits the port, not the address), so with "1" a compromised runtime could also listen on another address: a named
+;; limitation. It connects to nothing: no outbound TCP.
+(if (string=? (param "GLOO") "1")
+    (allow network-bind network-inbound (local ip "localhost:*")))
+
+;; Apple's GPU: the GPU driver's user clients and shared surfaces, and Metal's shader compiler service (MLX compiles
+;; its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to open on Apple
+;; silicon, as in memory.sb and model.sb), not yet shown on a Mac Studio: no network, no file, no other service is
+;; opened by it.
+(if (defined? 'iokit-open-user-client)
+    (allow iokit-open-user-client
+           (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+           (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+    (allow iokit-open
+           (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+           (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+;; unfiltered and unproven, as in memory.sb: to be tightened on the first real Mac
+(allow iokit-get-properties)
+(allow mach-lookup (global-name "com.apple.MTLCompilerService"))
+
+;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
+;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
+;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's
+;; arguments (kern.procargs2) and information; and the Data volume by its /System path.
+(deny mach-lookup
+      (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
+      (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
+      (global-name "com.apple.system.notification_center"))
+(deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
+(deny process-info* (target others))
+;; but its own processes (the API server and its engine watch each other)
+(allow process-info* (target same-sandbox))
+;; the Data volume seen from inside /System (/System/Volumes/Data/Users/...): the same files as /Users, /private,
+;; /Library, but under the /System read rule above
+(deny file-read* (subpath "/System/Volumes/Data"))
