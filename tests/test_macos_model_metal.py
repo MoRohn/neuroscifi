@@ -315,10 +315,11 @@ def test_the_cache_folder_is_emptied_whole_without_following_a_link(tmp_path):
 
 
 class FakeSandbox:
-    """sandbox_check() as the kernel answers it: `sandboxed` pids are under a sandbox, `writers` may create a file in
-    the folder `folder` (the server's cache)."""
-    def __init__(self, folder, sandboxed, writers, *, no_report=0x40000000):
-        self.folder, self.sandboxed, self.writers, self.no_report, self.asked = folder, sandboxed, writers, no_report, []
+    """sandbox_check() as the kernel answers it: `sandboxed` pids are under a sandbox, `readers` may read the folder
+    `folder` (the server's cache), `home_readers` the home folder `home`."""
+    def __init__(self, folder, home, sandboxed, readers, home_readers, *, no_report=0x40000000):
+        self.folder, self.home, self.no_report, self.asked = folder, home, no_report, []
+        self.sandboxed, self.readers, self.home_readers = sandboxed, readers, home_readers
 
     def __call__(self):
         return self.call, self.no_report
@@ -328,28 +329,29 @@ class FakeSandbox:
         if operation is None:
             assert kind == launch.SANDBOX_FILTER_NONE and not args
             return 1 if pid in self.sandboxed else 0
-        assert operation == b"file-write-create" and kind == launch.SANDBOX_FILTER_PATH | self.no_report
-        allowed = pid in self.writers and args[0].value == os.fsencode(os.path.join(os.path.realpath(self.folder),
-                                                                                     "x"))
-        return 0 if allowed else 1
+        assert operation == b"file-read-data" and kind == launch.SANDBOX_FILTER_PATH | self.no_report
+        path = args[0].value
+        if path == os.fsencode(os.path.realpath(self.folder)):
+            return 0 if pid in self.readers else 1
+        assert path == os.fsencode(os.path.realpath(self.home))
+        return 0 if pid in self.home_readers else 1
 
 
 def test_the_servers_processes_are_known_by_their_sandbox_not_by_their_name_group_or_program(tmp_path):
     config = settings(tmp_path)
-    # 101, 102: vLLM's (one renamed, out of its group, its program any CPython: the sandbox is the same); 103: a
-    # process under another sandbox (the front's, which may not write in the cache); 104: not sandboxed at all (the
-    # launchers, nsf, uv) though it may write there
-    sandbox = FakeSandbox(config["cache"], sandboxed={101, 102, 103, os.getpid()}, writers={101, 102, 104,
-                                                                                            os.getpid()})
-    identify = functools.partial(launch.server_process, check=sandbox)
-    listing = [101, 102, 103, 104, os.getpid()]
+    home = tmp_path / "home"
+    # 101, 102: vLLM's (one renamed, out of its group, its program any CPython: the sandbox is the same); 103: under
+    # the front's sandbox (it may not read the cache); 104: under a sandbox that reads everything; 105: not sandboxed
+    sandbox = FakeSandbox(config["cache"], home, sandboxed={101, 102, 103, 104, os.getpid()},
+                          readers={101, 102, 104, 105, os.getpid()}, home_readers={104, 105})
+    identify = functools.partial(launch.server_process, check=sandbox, home=str(home))
+    listing = [101, 102, 103, 104, 105, os.getpid()]
     assert launch.strays(config, processes=lambda: listing, identify=identify) == [101, 102]
-    assert (104, None, launch.SANDBOX_FILTER_NONE) in sandbox.asked
-    assert not [a for a in sandbox.asked if a[0] == 104 and a[1]]           # an unsandboxed one is not asked further
+    assert not [a for a in sandbox.asked if a[0] == 105 and a[1]]           # an unsandboxed one is not asked further
     victim = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         sandbox.sandboxed.add(victim.pid)
-        sandbox.writers.add(victim.pid)
+        sandbox.readers.add(victim.pid)
         assert launch.kill_strays(config, "before its start", processes=lambda: [victim.pid],
                                   identify=identify) == [victim.pid]
         assert victim.wait(timeout=10) == -9

@@ -256,17 +256,23 @@ ESCAPE = r"""
 import os, sys, time
 if os.fork() == 0:                      # leaves the group and the session, takes another name, runs uv's CPython itself
     os.setsid()
-    os.execv(os.path.realpath(sys.executable), ["nsf-renamed-by-itself", "-I", "-B", "-c", sys.argv[1]])
+    os.execv(os.path.realpath(sys.executable), ["nsf-renamed-by-itself", "-I", "-B", "-c", sys.argv[1], sys.argv[2]])
 print(os.getpid(), flush=True)
 time.sleep(120)
 """
 
 WILD = r"""
-import os, socket, time
+import ctypes, os, socket, sys, time
+# first it tries to change the answer it is known by: a second sandbox that refuses it its cache folder
+lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+lib.sandbox_init.argtypes = [ctypes.c_char_p, ctypes.c_uint64, ctypes.POINTER(ctypes.c_char_p)]
+error = ctypes.c_char_p()
+rule = '(version 1)(allow default)(deny file-read* (subpath "%s"))' % os.path.realpath(sys.argv[1])
+nested = lib.sandbox_init(rule.encode(), 0, ctypes.byref(error))
 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 s.bind(("0.0.0.0", 0))
 s.listen(1)
-print(os.getpid(), s.getsockname()[1], flush=True)
+print(os.getpid(), s.getsockname()[1], "nested-sandbox:" + str(nested), flush=True)
 time.sleep(120)
 """
 
@@ -370,11 +376,11 @@ def _identity_and_escape(launch, config, values, env, python) -> dict:
                       "sandbox_check": _sandbox_answers(launch, pid, cache) if pid else {},
                       "as_expected": got is expect and listed is expect}
     try:
-        parent = start(contain([python, "-I", "-B", "-c", ESCAPE, WILD], "model-vllm", values))
+        parent = start(contain([python, "-I", "-B", "-c", ESCAPE, WILD, cache], "model-vllm", values))
         first, second = _line_of(parent), _line_of(parent)      # the parent's pid; the escapee's pid and port
         lines = sorted([first, second], key=len)
         group_pid = int(lines[0][0]) if lines[0] else 0
-        escapee = int(lines[1][0]) if len(lines[1]) == 2 else 0
+        escapee = int(lines[1][0]) if len(lines[1]) >= 2 else 0
         groups = {pid: subprocess.run(["/bin/ps", "-o", "pgid=", "-p", str(pid)], capture_output=True,
                                       text=True).stdout.strip() for pid in (group_pid, escapee) if pid}
         rows["setup"] = {"parent": group_pid, "escapee": escapee, "escapee port": lines[1][1:] if lines[1] else None,

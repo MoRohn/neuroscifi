@@ -39,7 +39,8 @@ and after each stop (and by nsf when it stops or switches the model, and at unin
 
 A process is the server's when its sandbox says so, which a process cannot change or drop (the security re-review of
 a1487f2a: a name or an executable path is the process's own choice): sandbox_check() finds it sandboxed, and its
-sandbox lets it create a file in the server's cache folder, which only model-vllm.sb allows (server_process()). Its
+sandbox lets it read the server's cache folder and refuses it the home folder, which of this account's processes
+only model-vllm.sb's do (server_process()). Its
 identity is checked again immediately before each kill, so a process number used again since is left alone.
 
 Before each start the cache folder is emptied whole (shutil.rmtree, which does not follow links on macOS), so nothing
@@ -55,6 +56,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import signal
 import stat
@@ -347,16 +349,24 @@ def _sandbox_check():
     return _SANDBOX[0]
 
 
-def server_process(pid, cache, *, check=None) -> bool:
+def server_process(pid, cache, *, check=None, home=None) -> bool:
     """True when process `pid` runs under the server's sandbox: sandboxed at all (sandbox_check with no operation: 1),
-    and its sandbox lets it create a file in the server's cache folder (0), which only model-vllm.sb allows. Neither
-    can the process change: not by its name, its arguments, its session or the program it starts."""
+    its sandbox lets it read the server's cache folder (0) and refuses it the home folder (1). Of this account's
+    processes only model-vllm.sb's answer so: the other profiles do not read that folder, and a process that is not
+    sandboxed, or sandboxed by an application or a profile that reads the home folder, is not the server's. The
+    process cannot change the answer: not by its name, its arguments, its session or the program it starts.
+    (Asked of writes, sandbox_check answered 1 for every process on GitHub's runner, unsandboxed ones too: run
+    49133951621. The path goes as sandbox_check's variadic argument.)"""
     check = check or _sandbox_check
     call, no_report = check()
     if call(int(pid), None, SANDBOX_FILTER_NONE) != 1:
         return False
-    probe = os.fsencode(os.path.join(os.path.realpath(cache), "x"))
-    return call(int(pid), b"file-write-create", SANDBOX_FILTER_PATH | no_report, ctypes.c_char_p(probe)) == 0
+    home = home or pwd.getpwuid(os.geteuid()).pw_dir
+
+    def read(path):
+        return call(int(pid), b"file-read-data", SANDBOX_FILTER_PATH | no_report,
+                    ctypes.c_char_p(os.fsencode(os.path.realpath(path))))
+    return read(cache) == 0 and read(home) == 1
 
 
 def strays(config, *, processes=_processes, identify=server_process) -> list:
