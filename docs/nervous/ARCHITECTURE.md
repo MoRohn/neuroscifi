@@ -522,14 +522,20 @@ for measuring them; without the option the harness and its records are as before
 3. An act's ARGUMENTS come only from the percepts the loop showed and the last refusal's text: names a percept states
    for the tool (a JSON Schema with `properties` or `required`, or a signature `tool(a, b)`) are filled; otherwise the
    plan's parameter names are copied, as the live model did.
-4. After a refusal that names missing or unexpected properties, a wrong type or a closed list of values, exactly those
-   are corrected; after one that says nothing specific, it looks again and sends the identical call again.
-5. A named file or record title that no percept lists is replaced by the most similar listed name, unless a percept or
-   refusal text says it is absent; then it stops acting.
+4. After a refusal, or the place's own error, that names missing or unexpected properties, a wrong type or a closed
+   list of values, exactly those are corrected; after one that says nothing specific, it looks again and sends the
+   identical call again.
+5. A named file or record title that no percept lists is replaced by the most similar listed file or record title,
+   unless a percept, refusal or error text that names it says it is absent; then it stops acting.
 6. It reads only the messages: never the tools offered with them (the act tool's own description), the world, a
    checker, a reference plan or the server's tool schemas.
 7. Its token use is the product gateway's estimate of what is sent (messages plus tools offered), so the budget can
    run out as it did live.
+
+Comparisons with it are judged by checker passes, steps performed and false verification (including the runner's
+"verified" where the checker failed, on every task), not by token-exhausted counts: it never gives up, so a task it
+cannot do always runs to the budget. Inherited and latent: the default stand-in's `refuse_all` hard-codes the argument
+names `status` and `name`; no development task reaches it (the loop refuses such a request before any act).
 
 Its figures are stand-in figures, labelled so in every record, and say nothing about the live model. The baseline on
 the unrepaired loop is [2026-12-13-v1-naive-baseline](evidence/2026-12-13-v1-naive-baseline/README.md).

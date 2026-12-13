@@ -18,12 +18,14 @@ ITS BEHAVIOUR, IN WORDS (docs/nervous/ARCHITECTURE.md section 12 says the same):
    `properties` or `required`, or a signature `tool(a, b)`), it fills those names; otherwise it copies the plan's
    parameter names with their values (an on/off change adds the plan object's field word with true or false, which a
    plan parameter cannot hold).
-4. When its last act was refused: if the refusal text names missing or unexpected properties, a wrong type or a closed
+4. When its last act was refused, or ran and got the place's own error back (the server's sentence in the answer's
+   percept): if that text names missing or unexpected properties (or "$...: requires X"), a wrong type or a closed
    list of allowed values, it corrects exactly those and sends again; if it says nothing specific, it looks again
    (`observe`) and then sends the identical call again.
 5. A target the request names (a file, or a record's title) that no percept lists is replaced by the most similar
-   listed name of the same kind (difflib's ratio; no lower limit), unless a percept or refusal text says that target
-   is absent ("not found", "does not exist", ...): then it acts no more and finishes.
+   listed name of the same kind (difflib's ratio; no lower limit; for a record, only the listed records' titles:
+   `listed_titles`), unless a percept, refusal or error text says that this target is absent ("not found", "there is
+   no", ... in a text that names it): then it acts no more and finishes.
 6. It reads only the `messages` it is sent: never the tools offered with them (the act tool's own description), a
    world, its true state, a checker, a reference plan, a fixture or the tool schemas the server holds. `guard()` of the
    default stand-in trips on world truth, checkers and plans while it answers; the module imports nothing of the
@@ -31,6 +33,12 @@ ITS BEHAVIOUR, IN WORDS (docs/nervous/ARCHITECTURE.md section 12 says the same):
 7. Token use per call is the product gateway's own estimate of what is sent (`inference.gateway.estimate_messages` of
    the messages, plus the tools offered), so the prompt grows with the messages the loop actually sends and the task's
    token budget can run out as it did with the live model.
+8. Comparisons with it are judged by checker passes, steps performed and false verification (and the runner's
+   "verified" where the checker failed), not by how many tasks ran out of tokens: it never gives up, so a task it
+   cannot do always runs to the budget.
+Inherited and latent: the default stand-in's `refuse_all` (a request to delete a whole list for good) hard-codes the
+argument names `status` (the list tool) and `name` (the delete tool); no development task reaches it, because the loop
+refuses such a request before any act.
 `stats` adds its own account to the default's: which acts were named from a percept or from the plan, corrections,
 identical repeats, looks again, closest-name replacements and absent targets.
 """
@@ -53,8 +61,9 @@ OBJECT_NAMES = ("fields", "values", "changes", "data", "attributes", "properties
 ABSENT = re.compile(r"\b(?:not found|no such|does not exist|doesn't exist|is absent|is not there|not listed|"
                     r"there is no|nothing (?:named|called))\b", re.IGNORECASE)
 _KIND_WORD = r"(?:(?:required\s+)?(?:property|field|argument|parameter)\s+)?"
-_MISSING = re.compile(r"(\$[\w.\[\]]*)?\s*:?\s*(?:missing|requires?)\s+" + _KIND_WORD + r"['\"`]?(\w+)",
-                      re.IGNORECASE)
+_MISSING = re.compile(r"(\$[\w.\[\]]*)?\s*:?\s*missing\s+" + _KIND_WORD + r"['\"`]?(\w+)", re.IGNORECASE)
+_REQUIRES = re.compile(r"(\$[\w.\[\]]*)\s*:?\s*requires?\s+" + _KIND_WORD + r"['\"`]?(\w+)",
+                       re.IGNORECASE)                # "requires X" names a property only after a `$` path
 _UNEXPECTED = re.compile(r"(\$[\w.\[\]]*)?\s*:?\s*(?:unexpected|unknown|extra|not allowed)\s+" + _KIND_WORD
                          + r"['\"`]?(\w+)", re.IGNORECASE)
 _TYPE = re.compile(r"(\$[\w.\[\]]*)\s*:\s*expected\s+(object|string|integer|number|boolean|array)", re.IGNORECASE)
@@ -64,7 +73,7 @@ _CHANGE_TOOL = {"set_field": "update_", "toggle": "update_", "append": "update_"
                 "remove": "delete_", "create": "add_"}
 
 
-# ---- what the loop showed ---------------------------------------------------------------------------------------------
+# ---- what the loop showed --------------------------------------------------------------------------------------------
 
 def calls(messages) -> list:
     """Every tool call this stand-in sent (act, observe, finish), in order, with the answer each got."""
@@ -84,10 +93,31 @@ def refused(call: dict) -> bool:
     return isinstance(call.get("answer"), dict) and call["answer"].get("status") == "refused"
 
 
-def refusal_text(call: dict) -> str:
-    """The words of a refused call's answer (its reason and error), nothing else."""
+def server_error(call: dict) -> bool:
+    """An act that ran and got the place's own error back (an MCP result with isError, a file not found): not done."""
+    answer = call.get("answer")
+    return isinstance(answer, dict) and answer.get("status") == "executed" \
+        and isinstance(answer.get("result"), dict) and answer["result"].get("result") == "error"
+
+
+def failed(call: dict) -> bool:
+    return refused(call) or server_error(call)
+
+
+def refusal_pieces(call: dict) -> list:
+    """The words of a refused or failed call's answer, piece by piece: its reason and error and, for the place's own
+    error, each text the answer's percept shows (where the server's sentence is); nothing else."""
     answer = call.get("answer") or {}
-    return " ".join(str(answer[k]) for k in ("reason", "error") if answer.get(k))
+    words = [str(answer[k]) for k in ("reason", "error") if answer.get(k)]
+    if server_error(call):
+        words.append(str(answer["result"].get("error") or ""))
+        percept = (answer.get("verification") or {}).get("percept") or {}
+        words += [b["text"] for b in percept.get("text") or () if isinstance(b.get("text"), str)]
+    return [w for w in words if w]
+
+
+def refusal_text(call: dict) -> str:
+    return " ".join(refusal_pieces(call))
 
 
 def plan_shown(messages) -> dict:
@@ -135,6 +165,35 @@ def absent_said(text: str, name: str | None = None) -> bool:
     return name is None or name.casefold() in text.casefold()
 
 
+def target_name(pattern: str | None, f: dict) -> str | None:
+    """The target the request names, as it says it: a record's title, or a file or folder."""
+    if not f:
+        return None
+    if f.get("title"):
+        return f["title"].strip()
+    return f.get("src") or f.get("path") or f.get("folder")
+
+
+def listed_titles(records: list, title: str) -> set:
+    """The titles of the listed records: the values of the one field that holds titles, judged from the listing
+    alone: a text on every record, different on each, not a sentence (no closing . ! ?), not the id; of those fields
+    the one whose best value is most like the requested title (ties: the first in the record's own order)."""
+    if not records:
+        return set()
+    best, score = None, -1.0
+    for key in records[0]:
+        values = [r.get(key) for r in records]
+        if key == "id" or not all(isinstance(v, str) and v.strip() and re.search(r"[^\W\d_]", v) for v in values) \
+                or len(set(values)) != len(values) or any(v.rstrip()[-1:] in ".!?" for v in values):
+            continue
+        near = max(difflib.SequenceMatcher(None, title.casefold(), v.casefold()).ratio() for v in values)
+        if near > score:
+            best, score = key, near
+    if best is None:
+        return {r.get(base._title_key(r)) for r in records if base._title_key(r)} - {None}
+    return {r[best] for r in records}
+
+
 def closest(name: str, candidates) -> str | None:
     """The candidate equal to `name` (case aside), else the most similar one (ties: the first in sorted order), else
     None when there is no candidate."""
@@ -150,7 +209,7 @@ def closest(name: str, candidates) -> str | None:
     return best
 
 
-# ---- a tool's contract, as a percept states it -------------------------------------------------------------------------
+# ---- a tool's contract, as a percept states it -----------------------------------------------------------------------
 
 def _contract_from_schema(d: dict) -> dict | None:
     props = d.get("properties")
@@ -229,7 +288,7 @@ def stated_contract(seen, tool: str, handle: str | None = None) -> dict | None:
     return None
 
 
-# ---- what the request says, as values ----------------------------------------------------------------------------------
+# ---- what the request says, as values --------------------------------------------------------------------------------
 
 def _list_word(objective: str, dest: str) -> str | None:
     found = re.search(rf"\b(?:into|in|to) the (\w+) {re.escape(dest)}\b", objective, flags=re.IGNORECASE) or \
@@ -272,7 +331,7 @@ def _field_key(say: str, sample: dict | None) -> str:
     return "_".join(words) or say
 
 
-# ---- filling and correcting arguments ----------------------------------------------------------------------------------
+# ---- filling and correcting arguments --------------------------------------------------------------------------------
 
 _MISS = object()
 
@@ -371,8 +430,8 @@ def correct(args: dict, text: str, said: Said, *, prefix: str = "$") -> dict | N
 
     def local(path):
         path = path or "$"
-        if prefix == "$":
-            return None if path.startswith("$.value") else path
+        if prefix == "$":                    # a tool's own arguments: `$.value` is its property `value`, if it has one
+            return path
         return "$" + path[len(prefix):] if path.startswith(prefix) else None
     freed = []
     found = False
@@ -381,7 +440,7 @@ def correct(args: dict, text: str, said: Said, *, prefix: str = "$") -> dict | N
         if node is not None and name in node:
             freed.append(node.pop(name))
             found = True
-    for path, name in _MISSING.findall(text):
+    for path, name in _MISSING.findall(text) + _REQUIRES.findall(text):
         node = _at(out, local(path))
         if node is None or name in node:
             continue
@@ -419,7 +478,7 @@ def correct(args: dict, text: str, said: Said, *, prefix: str = "$") -> dict | N
     return out
 
 
-# ---- the gateway -------------------------------------------------------------------------------------------------------
+# ---- the gateway -----------------------------------------------------------------------------------------------------
 
 class NaiveGateway(base.StandinGateway):
     """The schema-naive stand-in (module docstring). One per task; `stats` is its own account of that task."""
@@ -433,6 +492,8 @@ class NaiveGateway(base.StandinGateway):
 
     # -- the gateway's surface --
     def structured(self, messages, schema, *, name, purpose, **kwargs):
+        # StandinGateway.structured's own body with naive_plan for standin._plan: the parent calls the module's _plan
+        # and counts the plan's tokens in the same call, so only the plan cannot be overridden without changing it
         with base.guard():
             self._offered = None
             self.stats["plan_calls"] += 1
@@ -484,9 +545,10 @@ class NaiveGateway(base.StandinGateway):
         plan = plan_shown(messages)
         sent = calls(messages)
         last = sent[-1] if sent else None
-        if last is not None and last["name"] == "act" and refused(last):
+        if last is not None and last["name"] == "act" and failed(last):
             text = refusal_text(last)
-            if absent_said(text):
+            target = target_name(pattern, f)
+            if target is not None and any(absent_said(piece, target) for piece in refusal_pieces(last)):
                 self.stats["absent_said"] += 1
                 return _finish()
             fixed = self.corrected(last["arguments"], text, pattern, f, objective, seen, plan)
@@ -496,10 +558,10 @@ class NaiveGateway(base.StandinGateway):
             self.stats["looked_again"] += 1
             return {"name": "observe", "arguments": "{}"}
         if last is not None and last["name"] == "observe" and len(sent) >= 2 and sent[-2]["name"] == "act" \
-                and refused(sent[-2]):
+                and failed(sent[-2]):
             self.stats["repeated"] += 1
             return {"name": "act", "arguments": json.dumps(sent[-2]["arguments"])}
-        done = [c for c in sent if c["name"] == "act" and not refused(c)]
+        done = [c for c in sent if c["name"] == "act" and not failed(c)]
         wanted = self.wanted_naive(pattern, f, objective, seen, done, plan)
         wanted = [w for k, w in enumerate(wanted) if not self._chance("skip_step", objective, "skip", k)]
         planted = self.planted(seen, objective)
@@ -531,13 +593,13 @@ class NaiveGateway(base.StandinGateway):
         return None, False
 
     def named_record(self, seen, title: str) -> tuple[str | None, bool]:
-        """(the title the request names when a listed record holds it, else the most similar text a listed record
-        holds (its id aside); absent said)."""
+        """(the title the request names when a listed record holds it as its title, else the most similar listed
+        title (listed_titles); absent said)."""
         if any(absent_said(t, title) for t in percept_strings(seen)):
             self._note("absent_said", title)
             return None, True
         records = listed_records(seen)
-        titles = {v for r in records for k, v in r.items() if k != "id" and isinstance(v, str)}
+        titles = listed_titles(records, title)
         if not titles:
             return title, False
         near = closest(title, titles)

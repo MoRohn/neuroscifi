@@ -313,7 +313,9 @@ def _label(model: str, standin_mode: str, live: str) -> str:
 
 def _meta(args, arm_list, families) -> dict:
     mode = getattr(args, "standin", "default")
-    return ({"standin": mode} if mode != "default" else {}) | {"schema": "nsf.nervous.eval.run/1", "split": SPLIT, "families": list(families),
+    named = {"standin": mode} if mode != "default" else {}          # the default run's meta.json stays as it was
+    return named | {
+            "schema": "nsf.nervous.eval.run/1", "split": SPLIT, "families": list(families),
             "not_driven": {f: NOT_DRIVEN[f] for f in NOT_DRIVEN}, "arms": [a.describe() for a in arm_list],
             "seeds": args.seeds, "limit": args.limit, "model": args.model, "errors": args.errors,
             "task_seconds": args.task_seconds, "head": _head(), "host": list(common.host()),
