@@ -422,14 +422,17 @@ def _model(report, a, db):
     candidates = ([DEFAULT_MODEL_URL] if _chosen_providers(["model"]) else []) + [u for _, u in MAC_MODEL_SERVERS] \
         if mac else [a.model_url]
     current = iconfig.get_config(db) if db is not None else None
-    # a server setup chose itself on a Mac gives way to this Mac's own local model once that is served here
+    # a server setup chose itself on a Mac gives way to this Mac's own local model once that answers here; until it
+    # does, the server (and the model the owner may have picked on it) is kept
     own = mac and candidates[0] == DEFAULT_MODEL_URL and current is not None and current.configured and \
         current.base_url in [u for _, u in MAC_MODEL_SERVERS]
-    if current is not None and current.configured and not own:
+    if current is not None and current.configured and not (own and _answers(DEFAULT_MODEL_URL)):
         same = current.base_url in ([u.rstrip("/") for u in candidates] if mac else [a.model_url.rstrip("/")])
         _step(report, "model", "already done", f"configured: {current.base_url}"
               + ("" if same else " (kept; change it with nsf llm config --url URL)"), model=current.model or None)
         return
+    if own:
+        candidates = [DEFAULT_MODEL_URL]
     for url in candidates:
         try:
             cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
@@ -472,6 +475,18 @@ def _model(report, a, db):
     _step(report, "model", "done", f"configured {cfg.base_url} with model {model}"
           + (f"; background research is sent with priority {BACKGROUND_PRIORITY}, behind your questions" if vllm else ""),
           model=model)
+
+
+def _answers(url) -> bool:
+    """Whether a model server at `url` lists a model now (one short try, the key setup would send)."""
+    from .inference import config as iconfig
+    from .inference.gateway import Gateway, InferenceError
+    try:
+        cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
+                                      connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)
+        return bool(Gateway(cfg, key=iconfig.read_key(cfg)).models(retries=0))
+    except InferenceError:
+        return False
 
 
 def _served_here(name):

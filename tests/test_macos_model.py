@@ -593,6 +593,13 @@ def test_setup_on_a_mac_asks_its_own_model_first_and_lets_it_replace_a_server_se
     setup_cli._model(report, a, object())
     assert asked[0] == setup_cli.DEFAULT_MODEL_URL.rstrip("/")
     assert saved == {"base_url": setup_cli.DEFAULT_MODEL_URL.rstrip("/"), "model": "qwen3-30b-a3b-instruct-2507-q8_0"}
+    # while this Mac's own model does not answer, the server setup chose (and the model picked on it) is kept
+    saved.clear()
+    asked.clear()
+    monkeypatch.setattr(gateway.Gateway, "models", lambda self, retries=0: asked.append(self.cfg.base_url) or
+                        (_ for _ in ()).throw(gateway.InferenceError("unreachable", "no")))
+    setup_cli._model(report, a, object())
+    assert saved == {} and asked == [setup_cli.DEFAULT_MODEL_URL.rstrip("/")]
 
 
 # ---- the probe with random weights (MS-24t) ----------------------------------------------------------------------------
