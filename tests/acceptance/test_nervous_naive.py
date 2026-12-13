@@ -154,9 +154,9 @@ def captured(monkeypatch):
 
 def test_every_argument_name_was_shown_by_the_loop(tmp_path, captured):
     """C/000 to C/005 (set_field, toggle, create, move, remove, append) and the first B tasks: every name in an act's
-    arguments is a word the loop showed (a percept, a refusal, the plan). The control: the real input names of the
-    inventory's update tool (`name`, `fields`, worlds/store.py) are not both among the words C/000 was shown (`name`
-    is not), so a stand-in that read the schema would fail this test."""
+    arguments is a word the loop showed (a percept, a refusal, the plan). The control: a name the loop never
+    showed is caught. (Before lane N1's repair the control was that C/000 was never shown the update tool's own
+    `name`; since the repair the percept carries each tool's inputSchema, so that word is shown.)"""
     argv = ["--run-dir", str(tmp_path / "r"), "--arms", "learning_off", "--families", "B,C", "--limit", "6",
             "--standin", "naive", "--error-rate", "0"]
     assert run.main(argv) == 0
@@ -170,9 +170,10 @@ def test_every_argument_name_was_shown_by_the_loop(tmp_path, captured):
             unseen = _argument_names(call) - shown
             assert not unseen, (unseen, call["function"]["arguments"])
     assert acts >= 12
-    first = next(m for m, _ in captured if "Floor mat" in m[1]["content"])
-    assert "name" not in _shown_words(first)          # ("fields" is a word of the tool's description, "Change
-                                                      # fields of one item.", which the percept shows)
+    messages, calls = next((m, c) for m, c in captured if any(x["function"]["name"] == "act" for x in c))
+    call = next(x for x in calls if x["function"]["name"] == "act")
+    assert not {"zqx_never_shown"} & _shown_words(messages)
+    assert ({"zqx_never_shown"} | _argument_names(call)) - _shown_words(messages) == {"zqx_never_shown"}
 
 
 # ---- the live trace's signature on today's loop ----------------------------------------------------------------------
