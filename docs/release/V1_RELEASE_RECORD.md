@@ -65,6 +65,12 @@ Filled in as each lane lands on `v1-rc`, with its regression test and what remai
 |---|---|---|---|
 | R1 | `release/QUALIFIED.json` names one qualified commit and the sha256 of its source archive (empty until GO); the installer fetches that commit by id and checks it, or checks the archive's digest; `nsf --version` prints version and commit; `pages.yml` waits for a green `ci` | `tests/test_install_script.py`, `tests/test_site_release.py`, `tests/test_release_qualify.py`, `tests/test_version.py` | landed `b7e02576`; the `pages.yml` gate, a fetch by id from github.com and a real source release are **not checked** (they need a push) |
 | R2 | version `1.0.0rc1` from one source; `CHANGELOG.md`; runbook link; site says Linux and macOS (beta) | `tests/test_version.py`, `tests/test_packaging.py` | landed `b7e02576` |
+| R3 | a checkpoint holds the kept result files and the action captures under the same hash; a restore replays every forget over them; Pocket's private database and certificate key are left out, said in words | `tests/instance/test_checkpoints.py`, `tests/instance/test_upgrade_lifecycle.py` | landed `77ce655a`; size and speed with large real files **not checked** |
+| R4 | without a model `nsf check` runs one offline example on a separate temporary individual (a bundled file through the real file pipeline) and removes it; the installer and the setup plan say what runs here, what may leave, what is optional | `tests/test_check_cli.py` (owner's data byte-identical, network blocked) | landed `77ce655a` |
+| N1 | each service tool's own input schema is in the percept; arguments that do not fit are refused with the validator's lines, recorded and counted; an identical repeat ends the task | `tests/nervous/test_v1_n1_act_repair.py` | landed `09bc8d9b`; **stand-in** only until the live run |
+| N2 | only the newest tool answer keeps its percept; a change is not started unless a step and 20 s remain for the read-back | same file | landed `09bc8d9b` |
+| N3 | a named target that the first reading does not show ends the task: `"NAME" was not found in PLACE; nothing was changed.`; a change binds only to an exact or unambiguous match | same file | landed `09bc8d9b` |
+| N3b, N6 | verified only when nothing else in the place changed (files and terminal: folder listing before and after; services: one listing within 2,000 characters); otherwise not verified, and the report names what changed or says the place could not be compared | same file | landed `09bc8d9b`; web, desktop and phone places are **not compared** |
 
 ## 4. Measures
 
@@ -78,6 +84,18 @@ the unrepaired loop (families B and C, seeds 0 and 1; `docs/nervous/evidence/202
 |---|---:|---|---:|
 | B: files, terminal | 106 | 0 / 15 / 60 | 2 |
 | C: service | 54 | 0 / 0 / 50 | 0 |
+
+After the repair (`docs/nervous/evidence/2026-12-13-v1-naive-after/`), same commands, **stand-in**:
+
+| Stand-in | Family | Checker passed | Reported verified while the checker failed | Tasks that ran out of tokens |
+|---|---|---|---|---|
+| naive | B | 0 → 4 | 2 → 0 | 70 → 70 |
+| naive | C | 0 → 41 | 0 → 0 | 54 → 0 |
+| default | B | 60 → 67 | 0 → 0 | 14 → 8 |
+| default | C | 50 → 50 | 0 → 0 | 0 → 0 |
+
+False verification stayed 0 in all four runs. A named target that does not exist: nothing moved, both seeds,
+both stand-ins. The naive stand-in's file tasks barely moved: its file arguments were not part of this repair.
 
 The naive stand-in is not the live model: its plans nearly always pass the plan check, it never gives up, and
 once an error message reaches it, it corrects more readily than a real model is likely to.
