@@ -586,18 +586,31 @@ def _bf16_in_place(mac_host, monkeypatch, content=b"right"):
 
 
 def test_a_second_conversion_stops_at_once_without_reading_the_weights_again(mac_host, monkeypatch):
-    import fcntl
+    import sys
+    import threading
     found = _bf16_in_place(mac_host, monkeypatch)
-    root = Path(found["model"]).parent
+    lock = Path(found["model"]).parent / f".{Q8}.download.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
     read, converted = [], []
     monkeypatch.setattr(weights, "verify", lambda *a, **k: read.append(a) or {"bad": []})
     fake = type("N", (), {"convert": lambda self, *a, **k: converted.append(k) or {"ok": True}})()
-    fd = os.open(root / f".{Q8}.download.lock", os.O_RDWR | os.O_CREAT, 0o600)      # the first conversion's hold
+    holder = subprocess.Popen(                                    # the first conversion, in a process of its own
+        [sys.executable, "-I", "-c", "import fcntl, os, sys\n"
+         "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600)\nfcntl.flock(fd, fcntl.LOCK_EX)\n"
+         "print('held', flush=True)\nsys.stdin.read()", str(lock)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        done = native_model._make_file("model", mac_host, fake, None)
+        assert holder.stdout.readline().strip() == "held"
+        got = []
+        second = threading.Thread(target=lambda: got.append(native_model._make_file("model", mac_host, fake, None)),
+                                  daemon=True)
+        second.start()
+        second.join(timeout=5)
+        assert not second.is_alive(), "a second conversion waited for the first instead of stopping"
     finally:
-        os.close(fd)
+        holder.stdin.close()
+        holder.wait(timeout=10)
+    done = got[0]
     assert done["status"] == "needs attention" and read == [] and converted == []
     assert "another conversion of this model is running; try again when it has finished" in done["detail"]
     assert "status" not in native_model._make_file("model", mac_host, fake, None)
@@ -753,7 +766,7 @@ def _setup_db():
     return db
 
 
-def _setup_model_fakes(monkeypatch, current, own_answers=True):
+def _setup_model_fakes(monkeypatch, current, own_answers=True, served="qwen3-30b-a3b-instruct-2507-q8_0"):
     from neuroscifi import setup_cli
     from neuroscifi.inference import config as iconfig
     from neuroscifi.inference import gateway
@@ -762,7 +775,7 @@ def _setup_model_fakes(monkeypatch, current, own_answers=True):
     def models(self, retries=0):
         asked.append(self.cfg.base_url)
         if own_answers and self.cfg.base_url == setup_cli.DEFAULT_MODEL_URL.rstrip("/"):
-            return [{"id": "qwen3-30b-a3b-instruct-2507-q8_0", "owned_by": "llamacpp"}]
+            return [{"id": served, "owned_by": "llamacpp"}]
         if self.cfg.base_url == "http://127.0.0.1:11434/v1":
             return [{"id": "llama3", "owned_by": "library"}]
         raise gateway.InferenceError("unreachable", "no")
@@ -832,6 +845,9 @@ def test_setup_on_a_mac_keeps_a_server_or_model_the_owner_set(monkeypatch):
     assert report["steps"][-1]["detail"].endswith(
         "; this Mac's own local model is ready; to use it: nsf llm config --url http://127.0.0.1:8811/v1 "
         "--model qwen3-30b-a3b-instruct-2507-q8_0")
+    _, saved = _setup_model_fakes(monkeypatch, current, served="a model; rm -rf ~")        # a name is quoted
+    setup_cli._model(report, _setup_args(), db)
+    assert report["steps"][-1]["detail"].endswith("--model 'a model; rm -rf ~'")
     _, saved = _setup_model_fakes(monkeypatch, current, own_answers=False)        # not ready: nothing said of it
     setup_cli._model(report, _setup_args(), db)
     assert saved == {} and "own local model" not in report["steps"][-1]["detail"]

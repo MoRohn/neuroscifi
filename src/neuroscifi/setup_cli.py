@@ -435,7 +435,7 @@ def _model(report, a, db):
         same = current.base_url in ([u.rstrip("/") for u in candidates] if mac else [a.model_url.rstrip("/")])
         _step(report, "model", "already done", f"configured: {current.base_url}"
               + ("" if same else " (kept; change it with nsf llm config --url URL)")
-              + (f"; this Mac's own local model is ready; to use it: nsf llm config --url {here} --model {ready}"
+              + (f"; this Mac's own local model is ready; to use it: nsf llm config --url {here} --model {shlex.quote(ready)}"
                  if ready else ""), model=current.model or None)
         return
     if own:
