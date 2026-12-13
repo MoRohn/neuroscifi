@@ -34,6 +34,7 @@ SEARCH = ROOT / "deploy" / "macos" / "search"
 RECORDED = ROOT / "tests" / "data" / "macos_search"
 PINS = json.loads((SEARCH / "runtime.json").read_text(encoding="utf-8"))
 GIB = 1 << 30
+BOOT = "6f0c1e7a-0000-4000-8000-00000000b007"            # a boot id as the kernel gives it (36 characters)
 
 
 def _load(name, path):
@@ -58,7 +59,7 @@ def done(code=0, out="", err=""):
 class Engine:
     """The docker command of the machine (and `colima ssh`), as subprocess.run: answers from a small state."""
 
-    def __init__(self, *, answers=True, image=True, box="running", boot="b00t", df=None):
+    def __init__(self, *, answers=True, image=True, box="running", boot=BOOT, df=None):
         self.answers, self.image, self.box, self.boot = answers, image, box, boot
         self.df = df if df is not None else (RECORDED / "df.txt").read_text()
         self.calls = []
@@ -69,6 +70,10 @@ class Engine:
         cmd = argv[1:]
         if Path(argv[0]).name == "colima" and "df" in argv:
             return done(0, self.df)
+        if Path(argv[0]).name == "colima" and argv[-1] == "/proc/sys/kernel/random/boot_id":
+            return done(0, f"{self.boot}\n")                 # the machine's own word
+        if Path(argv[0]).name == "colima":
+            return done(127, "", f"the stand-in does not know {argv}")
         if not self.answers:
             return done(1, "", "Cannot connect to the Docker daemon")
         if cmd[:1] == ["version"]:
@@ -84,8 +89,14 @@ class Engine:
             if self.box is None:
                 return done(1, "", "no such container")
             return done(0, f"{'true' if self.box == 'running' else 'false'} searxng\n")
-        if cmd[:1] == ["exec"] and "boot_id" in argv[-1]:
-            return done(0, f"{self.boot}\n") if self.box == "running" else done(1)
+        if cmd[:1] == ["exec"] and "boot_id" in argv[-1]:     # the container's word: never asked for the boot id
+            return done(0, "c0ntainer-0000-4000-8000-000000000000\n")
+        if cmd[:2] == ["run", "--rm"] and "boot_id" in argv[-1]:   # Docker Desktop: a throwaway container
+            return done(0, f"{self.boot}\n")
+        if cmd[:1] in (["update"], ["stop"], ["start"]):
+            if cmd[:1] == ["stop"] and self.box:
+                self.box = "stopped"
+            return done(0)
         return done(127, "", f"the stand-in does not know {argv}")
 
 
@@ -150,7 +161,7 @@ def running(vm, home, *, age=None):
         os.utime(pid, (pid.stat().st_mtime - age, pid.stat().st_mtime - age))
 
 
-def record(vm, home, verdict="pass", boot="b00t", detail="none of 42 connections reached this Mac"):
+def record(vm, home, verdict="pass", boot=BOOT, detail="none of 42 connections reached this Mac"):
     loopback.write_record(vm.record(home), {"format": 1, "verdict": verdict, "boot_id": boot, "detail": detail})
 
 
@@ -222,6 +233,22 @@ def test_a_download_is_kept_only_when_its_size_and_sha256_are_the_pins(tmp_path,
         assert "not the file pinned" in said and not target.exists() and not Path(str(target) + ".part").exists()
     assert "not a publisher's address" in cr.download("http://github.com/x", target, good, len(body))
     assert "not a publisher's address" in cr.download("https://example.org/colima", target, good, len(body))
+
+
+def test_a_download_longer_than_its_pin_stops_reading_early(tmp_path, monkeypatch):
+    """L6: the size cap: a server that sends more than the pinned size is not read to its end."""
+    read = []
+
+    class Endless(Answer):
+        def read(self, n=-1):              # 64 MiB in all: without the cap all of it would be read
+            if sum(read) >= 64 << 20:
+                return b""
+            read.append(n)
+            return b"x" * n
+    monkeypatch.setattr(cr, "build_opener", lambda *handlers: type("O", (), {
+        "open": lambda self, request, timeout: Endless(b"")})())
+    said = cr.download("https://github.com/x/colima", tmp_path / "colima", "0" * 64, 3 << 20)
+    assert "not the file pinned" in said and sum(read) <= (3 << 20) + (1 << 20)
 
 
 def test_a_redirect_away_from_the_publishers_or_from_https_is_refused():
@@ -454,26 +481,71 @@ class Box:
         return {"stopped": True}
 
 
-@pytest.mark.parametrize("verdict", ["pass", "fail", "cannot_check"])
-def test_ensure_turns_search_on_only_when_the_control_passes(home, monkeypatch, verdict):
+@pytest.mark.parametrize("verdict,boot", [("pass", BOOT), ("fail", BOOT), ("cannot_check", BOOT),
+                                          ("pass", "0ld00000-0000-4000-8000-000000000000"), ("pass", None)])
+def test_the_control_runs_before_the_search_engine_starts_and_only_a_pass_of_this_boot_starts_it(home, monkeypatch,
+                                                                                                 verdict, boot):
+    """M1: the search engine never runs before the control passed for the machine's current boot."""
     engine = Engine(box=None)
     vm = runtime(home, engine=engine)
     installed(vm, home)
     running(vm, home)
-    box = Box()
+    events = []
+
+    class Ordered(Box):
+        def start(self, timeout=60.0):
+            events.append("start")
+            return super().start(timeout)
+    box = Ordered()
     monkeypatch.setattr(native_search, "container", lambda host, native, url=None: box)
-    report = {"verdict": verdict, "detail": f"the control said {verdict}", "boot_id": "b00t"}
-    run = Sysctl(control=report)
+    report = {"verdict": verdict, "detail": f"the control said {verdict}", "boot_id": boot}
+
+    class Run(Sysctl):
+        def __call__(self, argv, timeout):
+            if "loopback.py" in " ".join(map(str, argv)):
+                events.append("control")
+            return super().__call__(argv, timeout)
+    run = Run(control=report)
     out = native_search.ensure("search", host_of(home, run), vm, consent=True)
-    assert box.started == 1
     control = [c for c in run.calls if "loopback.py" in " ".join(c)]
     assert control == [[sys.executable, "-I", "-S", str(SEARCH / "loopback.py"), "--config",
                         str(vm.launcher_config(home)), "--record", str(vm.record(home)), "--json"]]
-    if verdict == "pass":
-        assert out["status"] == "done" and out["state"] == "ready" and box.stopped == 0
+    updates = [argv[1:] for argv, env in engine.calls if argv[1:2] == ["update"]]
+    if verdict == "pass" and boot == BOOT:
+        assert events == ["control", "start"] and out["status"] == "done" and out["state"] == "ready"
+        assert updates == [["update", "--restart", "no", "neuroscifi-searxng"]]   # Docker never starts it alone
     else:
+        assert events == ["control"] and box.started == 0 and updates == []
         assert out["status"] == "needs attention" and out["state"] == "cannot_run" and out["reason"] == "blocked"
-        assert box.stopped == 1 and f"the control said {verdict}" in out["detail"]
+
+
+def test_a_search_engine_left_running_is_stopped_when_the_control_does_not_pass(home, monkeypatch):
+    engine = Engine(box="running")
+    vm = runtime(home, engine=engine)
+    installed(vm, home)
+    running(vm, home)
+    monkeypatch.setattr(native_search, "container", lambda host, native, url=None: Box())
+    out = native_search.ensure("search", host_of(home, Sysctl(control={"verdict": "fail", "detail": "reached",
+                                                                       "boot_id": BOOT})), vm, consent=True)
+    assert out["reason"] == "blocked" and engine.box == "stopped"
+    assert [argv[1:] for argv, env in engine.calls if argv[1:2] == ["stop"]] == [
+        ["stop", "--time", "15", "neuroscifi-searxng"]]
+
+
+def test_the_boot_id_is_the_machines_own_never_the_containers(home):
+    """L4: read with `colima ssh` (NeuroSciFi's own machine), or a throwaway container on Docker Desktop."""
+    engine = Engine()
+    vm = runtime(home, engine=engine)
+    assert vm.boot_id(home) == BOOT
+    argv, env = engine.calls[-1]
+    assert argv[1:] == ["ssh", "--profile", "nsf-search", "--", "cat", "/proc/sys/kernel/random/boot_id"]
+    assert not any(a[1:2] == ["exec"] for a, e in engine.calls)
+    app = home / "Applications" / "Docker.app" / "Contents" / "Resources" / "bin" / "docker"
+    app.parent.mkdir(parents=True)
+    app.write_text("")
+    assert vm.boot_id(home) == BOOT
+    argv, env = engine.calls[-1]
+    assert argv[1:4] == ["run", "--rm", "--pull=never"] and "--network" in argv and native_search._image() in argv
 
 
 def test_ensure_asks_before_downloading_and_fetches_the_programs_then_the_image(home, monkeypatch):
@@ -489,7 +561,7 @@ def test_ensure_asks_before_downloading_and_fetches_the_programs_then_the_image(
         return {"ok": True, "detail": "started"}
     monkeypatch.setattr(vm, "start", start)
     monkeypatch.setattr(native_search, "container", lambda host, native, url=None: Box())
-    run = Sysctl(control={"verdict": "pass", "detail": "passed"})
+    run = Sysctl(control={"verdict": "pass", "detail": "passed", "boot_id": BOOT})
     out = native_search.ensure("search", host_of(home, run), vm, consent=True)
     assert out["state"] == "ready" and vm.marker(home).exists() and started == [1]
     pulls = [argv for argv, env in engine.calls if argv[1:2] == ["pull"]]
@@ -546,40 +618,109 @@ def test_the_launcher_starts_colima_in_the_foreground_without_touching_the_perso
 
 
 class LaunchRun:
-    """subprocess.run for the launcher: colima and docker of the machine."""
+    """subprocess.run for the launcher: colima and docker of the machine. `box`: the container's state after the
+    machine started (stopped: Docker does not start it on its own; None: no container); `answers_after`: how many
+    `docker version` calls fail first."""
 
-    def __init__(self, status=1, box=True):
-        self.status, self.box, self.calls = status, box, []
+    def __init__(self, status=1, box="stopped", answers_after=0, boot=BOOT):
+        self.status, self.box, self.answers_after, self.boot, self.calls = status, box, answers_after, boot, []
 
     def __call__(self, argv, **kw):
         self.calls.append([str(a) for a in argv])
         name, rest = Path(argv[0]).name, [str(a) for a in argv[1:]]
         if name == "colima" and rest[:1] == ["status"]:
             return done(self.status)
+        if name == "colima" and rest[-1:] == ["/proc/sys/kernel/random/boot_id"]:
+            return done(0, f"{self.boot}\n") if self.boot else done(255, "", "ssh failed")
         if name == "colima" and rest[:1] == ["ssh"]:
             return done(0, (RECORDED / "route.txt").read_text())
         if name == "docker" and rest[:1] == ["version"]:
-            return done(0, "29.1.3\n")
+            self.answers_after -= 1
+            return done(0, "29.1.3\n") if self.answers_after < 0 else done(1, "", "Cannot connect")
         if name == "docker" and rest[:1] == ["inspect"]:
-            return done(0, "true searxng\n" if self.box else "false searxng\n")
+            if self.box is None:
+                return done(1, "", "no such container")
+            return done(0, f"{'true' if self.box == 'running' else 'false'} searxng\n")
+        if name == "docker" and rest[:1] == ["start"]:
+            self.box = "running"
+        if name == "docker" and rest[:1] == ["stop"]:
+            self.box = "stopped" if self.box else None
         return done(0)
 
 
+def docker_calls(run, word):
+    return [c[1:] for c in run.calls if Path(c[0]).name == "docker" and c[1:2] == [word]]
+
+
 @pytest.mark.parametrize("verdict", ["pass", "fail", "cannot_check"])
-def test_after_each_start_the_control_runs_again_and_a_failure_stops_the_container(home, verdict):
+def test_after_each_start_only_a_pass_of_the_control_starts_the_search_engine(home, verdict):
     vm, config = launcher_config(home)
     run = LaunchRun()
     seen = {}
 
     def control(docker, *, env, targets, run):
         seen.update(docker=docker, targets=targets, host=env["DOCKER_HOST"])
-        return {"verdict": verdict, "detail": "said", "boot_id": "b"}
+        return {"verdict": verdict, "detail": "said", "boot_id": "c0ntainer"}
     assert vm_launch.check_again(config, run=run, sleep=lambda s: None, control=control) == verdict
     assert seen == {"docker": str(vm.bin(home, "docker")), "targets": ["192.168.5.2"], "host": config["docker_host"]}
-    assert json.loads(Path(config["record"]).read_text())["verdict"] == verdict
-    stops = [c for c in run.calls if c[1:2] == ["stop"]]
-    assert stops == ([] if verdict == "pass" else [[str(vm.bin(home, "docker")), "stop", "--time", "15",
-                                                    "neuroscifi-searxng"]])
+    kept = json.loads(Path(config["record"]).read_text())
+    assert kept["verdict"] == verdict and kept["boot_id"] == BOOT and kept["container_boot_id"] == "c0ntainer"
+    if verdict == "pass":
+        assert docker_calls(run, "start") == [["start", "neuroscifi-searxng"]] and docker_calls(run, "stop") == []
+    else:
+        assert docker_calls(run, "start") == [] and run.box == "stopped"
+        assert docker_calls(run, "stop") == [["stop", "--time", "15", "neuroscifi-searxng"]]
+
+
+def test_a_search_engine_docker_started_on_its_own_is_stopped_before_the_control(home):
+    vm, config = launcher_config(home)
+    run = LaunchRun(box="running")
+    states = []
+
+    def control(*a, **k):
+        states.append(run.box)
+        return {"verdict": "pass", "detail": "said", "boot_id": "c"}
+    assert vm_launch.check_again(config, run=run, sleep=lambda s: None, control=control) == "pass"
+    assert states == ["stopped"] and run.box == "running"
+
+
+def test_without_the_machines_boot_id_the_search_engine_is_not_started(home):
+    vm, config = launcher_config(home)
+    run = LaunchRun(boot=None)
+    out = vm_launch.check_again(config, run=run, sleep=lambda s: None,
+                                control=lambda *a, **k: {"verdict": "pass", "detail": "said", "boot_id": "c"})
+    assert out == "no boot id" and docker_calls(run, "start") == [] and docker_calls(run, "stop")
+
+
+def test_an_exception_in_the_check_stops_the_search_engine(home):
+    """M2 (B): an exception never leaves the search engine running unchecked."""
+    vm, config = launcher_config(home)
+    run = LaunchRun(box="running")
+
+    def control(*a, **k):
+        raise RuntimeError("boom")
+    with pytest.raises(RuntimeError):
+        vm_launch.check_again(config, run=run, sleep=lambda s: None, control=control)
+    # stopped before the control, and again on the way out (the finally: whatever may have started it meanwhile)
+    assert run.box == "stopped" and docker_calls(run, "stop") == [["stop", "--time", "15", "neuroscifi-searxng"]] * 2
+
+    def raising(config):
+        raise RuntimeError("boom")
+    import unittest.mock
+    with unittest.mock.patch.object(vm_launch, "check_again", raising):
+        assert vm_launch._checked(config) is None                  # the thread's own body never raises
+
+
+def test_a_docker_that_answers_late_is_still_checked(home):
+    """M2 (A): past READY_WINDOW the launcher keeps asking, more slowly, and never gives up."""
+    vm, config = launcher_config(home)
+    run = LaunchRun(answers_after=300)                              # 300 refusals, then it answers
+    clock = iter(range(0, 10 ** 7, 5))
+    slept = []
+    out = vm_launch.check_again(config, run=run, sleep=slept.append, monotonic=lambda: next(clock),
+                                control=lambda *a, **k: {"verdict": "pass", "detail": "said", "boot_id": "c"})
+    assert out == "pass" and docker_calls(run, "start") == [["start", "neuroscifi-searxng"]]
+    assert vm_launch.POLL in slept and vm_launch.SLOW_POLL in slept and len(slept) == 300
 
 
 def test_a_machine_left_running_without_its_launcher_is_stopped_first(home):
@@ -594,7 +735,7 @@ def test_a_machine_left_running_without_its_launcher_is_stopped_first(home):
 
 def test_no_container_yet_means_nothing_to_check(home):
     vm, config = launcher_config(home)
-    assert vm_launch.check_again(config, run=LaunchRun(box=False), sleep=lambda s: None,
+    assert vm_launch.check_again(config, run=LaunchRun(box=None), sleep=lambda s: None,
                                  control=lambda *a, **k: pytest.fail("no control without a container")) == "not running"
 
 
@@ -614,13 +755,41 @@ class Held:
         return self.ports
 
 
-def inside(tries, public):
+def inside(tries, public, dns=()):
     def run(argv, **kw):
         spec = json.loads(kw["input"])
-        assert argv[1:5] == ["exec", "-i", "neuroscifi-searxng", loopback.PYTHON] and argv[5] == "-c"
+        assert argv == loopback.throwaway_argv("docker")          # a throwaway container, never the search engine
         assert spec["targets"][0] == "192.168.5.2" and set(spec["names"]) == set(loopback.NAMES)
-        return done(0, json.dumps({"tries": tries, "public": public, "resolved": {}, "boot_id": "b"}) + "\n")
+        assert 80 in spec["ports"] and spec["dns_port"] == 53
+        return done(0, json.dumps({"tries": tries, "public": public, "dns": list(dns), "resolved": {},
+                                   "boot_id": "b"}) + "\n")
     return run
+
+
+def test_the_control_runs_in_a_throwaway_container_of_the_same_image_with_the_search_engines_limits():
+    from neuroscifi.webcortex.providers import searxng
+    assert loopback.IMAGE == searxng.IMAGE
+    argv = loopback.throwaway_argv("docker")
+    assert argv[:4] == ["docker", "run", "--rm", "-i"] and argv[-3:-1] == [loopback.IMAGE, "-c"]
+    assert "--publish" not in argv and "--volume" not in argv and "--name" not in argv
+    real = searxng.Container(config_dir="/nowhere").run_args()
+    flags = list(loopback.THROWAWAY)
+    for flag, value in (("--user", None), ("--memory", None), ("--memory-swap", None), ("--cpus", None),
+                        ("--pids-limit", None), ("--security-opt", None), ("--cap-drop", None)):
+        assert flags[flags.index(flag) + 1] == real[real.index(flag) + 1], flag
+    assert "--read-only" in flags and flags[flags.index("--network") + 1] == "bridge"
+    assert {"192.168.5.1", "192.168.5.2", "192.168.5.3", "192.168.5.254"} <= set(loopback.GATEWAYS)
+
+
+def test_the_gateways_http_api_counts_and_its_name_server_is_only_recorded():
+    gw = [{"address": "192.168.5.2", "via": "gateway", "port": 80, "result": "connected"}]
+    public = [{"host": "github.com", "result": "connected"}]
+    report = loopback.control("docker", targets=["192.168.5.2"], run=inside(gw, public), listeners=Held)
+    assert report["verdict"] == "fail" and "port 80" in report["detail"]
+    dns = [{"address": "192.168.5.2", "via": "gateway", "port": 53, "result": "connected"}]
+    closed = [dict(gw[0], result="timeout")]
+    report = loopback.control("docker", targets=["192.168.5.2"], run=inside(closed, public, dns), listeners=Held)
+    assert report["verdict"] == "pass" and report["dns"] == dns
 
 
 @pytest.mark.parametrize("tries,public,verdict", [
@@ -668,6 +837,7 @@ def test_through_the_stack_a_mac_without_virtualization_is_never_ready(home):
 def test_the_acceptance_script_runs_the_same_control():
     script = (ROOT / "scripts" / "acceptance_mac" / "search_loopback.py").read_text()
     assert "loopback.py" in script and "AM-6.11" in script
+    assert '"mount"' in script and "outside_before" in script and "outside_after" in script and '"dns"' in script
 
 
 # ---- `nsf services probe search` and `nsf web searxng start` on a Mac -------------------------------------------------
@@ -735,3 +905,22 @@ def test_the_search_workflow_runs_actions_by_commit_and_never_says_ready_on_a_ru
     assert 'status["state"] != "ready"' in text and "the Linux virtual machine cannot start on this computer" in text
     assert "kern.hv_support" in text and "tests/test_macos_search.py" in text
     assert "brew install" not in text
+
+
+def test_one_environment_for_colima_everywhere(home, monkeypatch):
+    """L6: setup, the launcher and the control (loopback.py), and nsf uninstall run Colima with the same folders."""
+    from neuroscifi import uninstall_cli
+    vm, config = launcher_config(home)
+    ours = vm.vm_env(home)
+    assert set(ours) == {"PATH", "HOME", "COLIMA_HOME", "COLIMA_CACHE_HOME", "LIMA_HOME", "DOCKER_CONFIG"}
+    assert ours["DOCKER_CONFIG"] == str(home / ".local/share/neuroscifi/vm/_docker")
+    assert loopback.vm_env(config) == ours
+    seen = {}
+    monkeypatch.setattr(uninstall_cli, "account_home", lambda: home)
+    monkeypatch.setattr(uninstall_cli.subprocess, "run",
+                        lambda argv, **kw: seen.update(kw["env"]) or done(0))
+    folder = vm.place("vm", home)
+    vm.bin(home, "colima").parent.mkdir(parents=True, exist_ok=True)
+    vm.bin(home, "colima").write_text("")
+    assert uninstall_cli.delete_vm(folder) is None
+    assert seen == ours

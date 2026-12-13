@@ -4,18 +4,21 @@ Mac's own loopback services must fail, and the internet must still answer.
 
 On this Mac, for the time of the control, each port of NeuroSciFi's loopback services (PORTS) has a listener on
 127.0.0.1: the service itself when it runs, else a stub opened here (and one more stub on a port the system picks), so
-a connection that fails proves the path is closed, not that nothing listened. Then, inside the running container
-(`docker exec` of SearXNG's own Python, as Container.probe_headers does), a connection is tried to every port at
-  - the virtual machine's gateway addresses (the caller's `--target`, read from the machine itself, and the gateways
+a connection that fails proves the path is closed, not that nothing listened. Then, inside a throwaway container of
+the pinned image (`docker run --rm` of SearXNG's own Python on Docker's default bridge, with the search engine's own
+user and limits: THROWAWAY), started before the search engine itself so that the search engine never runs unchecked, a
+connection is tried to every port, and to port 80 (EXTRA_PORTS: the HTTP API of Lima's gateway, gvisor-tap-vsock), at
+  - the virtual machine's gateway addresses (the caller's `--target`, read from the machine itself, and the addresses
     Lima, Colima and Docker Desktop use by default: GATEWAYS), and
   - the names host.lima.internal, host.docker.internal and gateway.docker.internal (every address each resolves to);
-then, as the positive control, to the public hosts of PUBLIC on port 443.
+then, as the positive control, to the public hosts of PUBLIC on port 443. TCP port 53 of each gateway address is tried
+too and only recorded ("dns": the firewall leaves name lookups open; AM-6.11 records what answers there).
 
 Verdict: "pass" when no connection to the Mac succeeded and at least one public host answered; "fail" when one
 connection to the Mac succeeded (search stays blocked: the path is open); "cannot_check" when the container could not
 be asked, or no public host answered (a closed path cannot be told from a broken network then). The kernel boot id
-of the machine the container runs on is recorded, so a later status can tell whether the virtual machine started
-again since.
+of the machine is recorded (with --config read from the machine itself, `colima ssh`; else the throwaway container's,
+which is the machine's kernel), so a later status can tell whether the virtual machine started again since.
 
 The standard library only, so the launchd launcher (vm_launch.py), `nsf services probe search` and
 scripts/acceptance_mac/search_loopback.py run the same code:
@@ -39,10 +42,19 @@ import sys
 import time
 
 FORMAT = 1
-CONTAINER = "neuroscifi-searxng"
 PYTHON = "/usr/local/searxng/.venv/bin/python"          # SearXNG's own interpreter in the pinned image
+# the pinned image (webcortex/providers/searxng.py IMAGE: tests/test_macos_search.py keeps the two equal)
+IMAGE = "searxng/searxng@sha256:fc1d81d7e9d04d3c8b3e23c7162feddf5c3d6aecd32e67a56eaabcb8d8747f79"
+# the throwaway container's flags: the search engine's own (Container.run_args) that bear on where it can connect and
+# what it may do, on the same default bridge; no port published, nothing mounted (a test keeps them a subset)
+THROWAWAY = ("--pull=never", "--network", "bridge", "--label", "neuroscifi.component=searxng-m7", "--user", "977:977",
+             "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "768m",
+             "--memory-swap", "768m", "--cpus", "1.0", "--pids-limit", "256", "--tmpfs", "/tmp:rw,size=64m,mode=1777")
 PORTS = (8811, 18431, 18432, 18441, 18442)              # the Mac's loopback services the control names (DESIGN §8)
-GATEWAYS = ("192.168.5.2", "192.168.104.2", "192.168.104.1", "192.168.65.254")
+EXTRA_PORTS = (80,)                                     # the HTTP API of Lima's gateway (gvisor-tap-vsock)
+DNS_PORT = 53                                           # recorded only: the firewall leaves name lookups open
+GATEWAYS = ("192.168.5.2", "192.168.5.1", "192.168.5.3", "192.168.5.254", "192.168.104.2", "192.168.104.1",
+            "192.168.65.254")
 NAMES = ("host.lima.internal", "host.docker.internal", "gateway.docker.internal")
 PUBLIC = ("www.wikipedia.org", "duckduckgo.com", "github.com")
 TIMEOUT = 3.0                   # seconds for one connection tried from inside the container (all run at once)
@@ -77,9 +89,12 @@ def tryone(where, port, via, into):
     with lock:
         into.append({"address": where, "port": port, "via": via, "result": r})
 threads = []
+out["dns"] = []
 for where, via in [(t, "gateway") if isinstance(t, str) else tuple(t) for t in targets]:
     for port in spec["ports"]:
         threads.append(threading.Thread(target=tryone, args=(where, port, via, out["tries"])))
+    if via == "gateway":
+        threads.append(threading.Thread(target=tryone, args=(where, spec["dns_port"], via, out["dns"])))
 for host in spec["public"]:
     try:
         where = socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
@@ -133,27 +148,32 @@ class Listeners:
         return out
 
 
-def control(docker, *, env=None, targets=(), container=CONTAINER, ports=PORTS, public=PUBLIC, run=subprocess.run,
+def throwaway_argv(docker, image=IMAGE) -> list:
+    """`docker run --rm` of the pinned image's Python with the search engine's own user and limits (THROWAWAY)."""
+    return [docker, "run", "--rm", "-i", *THROWAWAY, "--entrypoint", PYTHON, image, "-c", INSIDE]
+
+
+def control(docker, *, env=None, targets=(), image=IMAGE, ports=PORTS, public=PUBLIC, run=subprocess.run,
             timeout=TIMEOUT, listeners=Listeners) -> dict:
-    """The control's report: {"format", "verdict", "detail", "when", "boot_id", "reached", "public", "tries",
-    "resolved", "listening"}."""
+    """The control's report: {"format", "verdict", "detail", "when", "boot_id", "reached", "public", "tries", "dns",
+    "resolved", "listening"}, from a throwaway container of `image` (the search engine itself is not needed)."""
     gateways = list(dict.fromkeys([*targets, *GATEWAYS]))
     report = {"format": FORMAT, "verdict": "cannot_check", "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-              "boot_id": None, "container": container, "gateways": gateways, "names": list(NAMES),
-              "reached": [], "public": [], "tries": [], "resolved": {}, "listening": []}
+              "boot_id": None, "image": image, "gateways": gateways, "names": list(NAMES),
+              "reached": [], "public": [], "tries": [], "dns": [], "resolved": {}, "listening": []}
     with listeners(ports) as held:
         report["listening"] = held.answering()
-        spec = {"targets": gateways, "names": list(NAMES), "ports": report["listening"], "public": list(public),
-                "timeout": timeout}
+        spec = {"targets": gateways, "names": list(NAMES), "ports": [*report["listening"], *EXTRA_PORTS],
+                "dns_port": DNS_PORT, "public": list(public), "timeout": timeout}
         try:
-            done = run([docker, "exec", "-i", container, PYTHON, "-c", INSIDE], input=json.dumps(spec) + "\n",
-                       capture_output=True, text=True, timeout=EXEC_TIMEOUT, env=env)
+            done = run(throwaway_argv(docker, image), input=json.dumps(spec) + "\n", capture_output=True, text=True,
+                       timeout=EXEC_TIMEOUT, env=env)
         except (OSError, subprocess.SubprocessError) as error:
-            report["detail"] = f"the search engine's container could not be asked ({type(error).__name__})"
+            report["detail"] = f"the control's container could not be run ({type(error).__name__})"
             return report
     if done.returncode != 0:
         why = ((done.stderr or "").strip().splitlines() or [""])[-1][:200]
-        report["detail"] = f"the search engine's container could not be asked (docker exec gave exit status " \
+        report["detail"] = f"the control's container could not be run (docker run gave exit status " \
                            f"{done.returncode}{': ' + why if why else ''})"
         return report
     try:
@@ -162,7 +182,8 @@ def control(docker, *, env=None, targets=(), container=CONTAINER, ports=PORTS, p
     except (ValueError, IndexError, KeyError, TypeError):
         report["detail"] = "the search engine's container gave no readable answer"
         return report
-    report.update(tries=tries, public=public, resolved=found.get("resolved") or {}, boot_id=found.get("boot_id"))
+    report.update(tries=tries, public=public, dns=list(found.get("dns") or []), resolved=found.get("resolved") or {},
+                  boot_id=found.get("boot_id"))
     if len(report["listening"]) < len(ports):
         missing = sorted(set(ports) - set(report["listening"]))
         report["detail"] = f"ports {', '.join(map(str, missing))} of this Mac answer nothing and cannot be opened " \
@@ -212,6 +233,18 @@ def vm_gateways(config, *, run=subprocess.run) -> list:
     return [words[i + 1] for i, w in enumerate(words[:-1]) if w == "via"][:1]
 
 
+def machine_boot_id(config, *, run=subprocess.run):
+    """The kernel boot id of NeuroSciFi's own machine, read from the machine itself (`colima ssh`), else None."""
+    colima = os.path.join(config["prefix"], "bin", "colima")
+    try:
+        done = run([colima, "ssh", "--profile", config["profile"], "--", "cat", "/proc/sys/kernel/random/boot_id"],
+                   capture_output=True, text=True, timeout=60, env=vm_env(config))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    text = (done.stdout or "").strip() if done.returncode == 0 else ""
+    return text if len(text) == 36 else None
+
+
 def write_record(path, report) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -245,6 +278,8 @@ def main(argv=None) -> int:
     elif a.docker_host:
         env = {"PATH": "/usr/bin:/bin", "HOME": os.environ.get("HOME", "/"), "DOCKER_HOST": a.docker_host}
     report = control(docker, env=env, targets=targets, public=tuple(a.public or PUBLIC))
+    if a.config:              # the machine's own boot id, never the container's word for it
+        report["container_boot_id"], report["boot_id"] = report["boot_id"], machine_boot_id(config)
     if a.record:
         write_record(a.record, report)
     print(json.dumps(report, indent=1, sort_keys=True) if a.json else f"{report['verdict']}: {report['detail']}")

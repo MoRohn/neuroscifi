@@ -63,7 +63,7 @@ machine's disks may grow to 16 GB on your Mac.
 Before the image is pulled, the machine is asked for its own free disk (`df` of `/var/lib/docker`). The Mac's free disk
 is checked earlier, by setup.
 
-## Its own folders: nothing of yours is touched
+## Its own folders: with NeuroSciFi's own machine, nothing of yours is touched
 
 | Path | What |
 |---|---|
@@ -73,10 +73,15 @@ is checked earlier, by setup.
 | `~/.local/state/neuroscifi/run/search-m7.json` | the last M7 report, readable by the owner only |
 | `~/Library/LaunchAgents/neuroscifi.search-vm.plist`, `~/Library/Logs/neuroscifi/search-vm.log` | the agent and its log |
 
-These are never read or changed:
+With NeuroSciFi's own machine (Colima), these are never read or changed:
 - `~/.colima`, `~/.lima` and `~/.docker`;
 - a Colima, Lima or Docker of your own;
 - your docker context.
+
+With Docker Desktop it is different, and said here:
+- the docker command uses Docker Desktop's own settings in `~/.docker` (its socket `~/.docker/run/docker.sock`);
+- the search engine's image (about 395 MB) is kept in Docker Desktop, and `nsf uninstall` leaves it there: remove it
+  in Docker Desktop, or with `docker image rm` of the image named in `deploy/macos/search/loopback.py` (`IMAGE`).
 
 Colima runs with `--activate=false --ssh-config=false --save-config=false`. The machine shares one folder with your
 Mac, read-only: the search engine's settings (`~/.config/neuroscifi/searxng`). It gets no address on your network, and
@@ -97,21 +102,31 @@ The control runs in three steps:
 1. **Listeners on your Mac.** For the time of the control, each port of NeuroSciFi's loopback services has a listener
    on 127.0.0.1: 8811, 18431, 18432, 18441 and 18442, plus one port the system picks. A failed connection then proves
    that the path is closed, not that nothing listened.
-2. **Connections from inside the container.** Using SearXNG's own Python (`docker exec`), it tries every port at the
-   machine's gateway, at the default gateways of Lima, Colima and Docker Desktop, and at every address of
-   `host.lima.internal`, `host.docker.internal` and `gateway.docker.internal`.
+2. **Connections from a throwaway container.** The control runs BEFORE the search engine starts, in a container of
+   the same pinned image removed after it (`docker run --rm`), on Docker's default bridge with the search engine's
+   own user, read-only root, dropped capabilities and limits, so the search engine itself never runs unchecked.
+   Using SearXNG's own Python, it tries every port, and port 80 (the HTTP API of Lima's gateway), at the machine's
+   gateway, at 192.168.5.1, .2, .3 and .254, at the default gateways of Colima's other network and Docker Desktop,
+   and at every address of `host.lima.internal`, `host.docker.internal` and `gateway.docker.internal`.
+   TCP port 53 of each gateway address is tried too, and only recorded (`dns` in the report): the firewall leaves
+   name lookups open.
 3. **The positive control.** The container must still reach a public host on port 443.
 
 The verdicts:
 
 | Verdict | When | What happens |
 |---|---|---|
-| pass | No connection reached your Mac, and the internet answered. | Search turns on. |
-| fail | Any connection reached your Mac. | The container is stopped, and search is blocked. |
-| cannot_check | The container could not be asked, or the internet did not answer. | The same as a fail. |
+| pass | No connection reached your Mac, and the internet answered. | The search engine is started. |
+| fail | Any connection reached your Mac. | It is not started (one left running is stopped); search is blocked. |
+| cannot_check | The container could not be run, or the internet did not answer. | The same as a fail. |
 
-The report records the machine's boot id. A pass counts only until the machine starts again. After each start, the
-launcher waits for Docker and runs M7 again before the container is trusted.
+The report records the machine's boot id, read from the machine itself (`colima ssh`; with Docker Desktop, from a
+throwaway container, whose kernel is the machine's). A pass counts only until the machine starts again.
+
+Docker never starts the search engine on its own on a Mac: after creating it with the Spark's flags, setup sets its
+restart policy to "no". After each start of the machine, the launcher waits for Docker (every 5 s for 15 minutes,
+then every minute, for as long as the machine runs), runs M7 in a throwaway container, and starts the search engine
+only on a pass. Whatever else happens (another verdict, an error), it stops the search engine on the way out.
 
 ## The firewall inside the machine
 
@@ -121,7 +136,9 @@ Colima's network is Lima's user-mode network. Its gateway, 192.168.5.2, is trans
 a rule, a container could open `http://192.168.5.2:18441` and reach a service that listens only on your Mac's loopback
 address.
 
-The guard adds one chain to the mangle table's `PREROUTING`, which a container's packets pass before routing:
+The guard adds one chain to the mangle table's `PREROUTING`, which a container's packets pass before routing. Applied
+again, it builds the rules whole in a second chain (`NSF-SEARCH-A`, `NSF-SEARCH-B` in turn), makes `PREROUTING` jump to
+it first, and only then removes the old one, so there is no moment without the rules:
 
 | Packets | Rule |
 |---|---|
@@ -140,6 +157,16 @@ This is tested on Linux, in network namespaces built in the shape of Colima's ma
 
 The stand-in uses the kernel's NAT where Lima uses gvisor. Lima's own gateway and Colima's DNS are therefore part of
 AM-6.11 on the Mac.
+
+## AM-6.11: what to record on the Mac
+
+`scripts/acceptance_mac/search_loopback.py` writes one evidence file. Besides the control's report, it records:
+- `mount` inside the machine: only `~/.config/neuroscifi/searxng` may be shared with the Mac, and read-only;
+- whether Lima wrote outside `LIMA_HOME`: `~/.lima`, `~/.colima` and `~/Library/Caches/lima` before and after;
+- TCP port 53 at the gateway (`dns` in the report): whether it answers, and whether what answers is Lima's own name
+  server or a service on the Mac's loopback port 53. The latter would be a path the firewall leaves open (name lookups
+  only), recorded as a finding;
+- the firewall's rules (`guard.sh show`) and the programs' versions.
 
 ## Removal
 

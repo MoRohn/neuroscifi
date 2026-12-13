@@ -973,9 +973,8 @@ def delete_vm(folder: Path) -> str | None:
         return None
     if not colima.is_file():
         return f"{colima} is not there, so the machine was not stopped first; its folder is removed"
-    env = {"PATH": f"{colima.parent}:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(account_home()),
-           "COLIMA_HOME": str(folder), "COLIMA_CACHE_HOME": str(folder / "_cache"), "LIMA_HOME": str(folder / "_lima"),
-           "DOCKER_CONFIG": str(folder / "_docker")}
+    from .machine.darwin.container_runtime import vm_env
+    env = vm_env(folder, colima.parent, account_home())
     problems = []
     for profile in profiles:
         try:

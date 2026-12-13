@@ -107,6 +107,16 @@ def hv_support(done) -> str | None:
     return NO_VIRTUALIZATION.format(value=value or "unreadable")
 
 
+def vm_env(folder, programs, home) -> dict:
+    """The one environment Colima, Lima and the docker command run in (here and in nsf uninstall; loopback.py's copy,
+    standard library only, is held equal by a test): NeuroSciFi's own folders only, so a Colima, Lima or Docker of
+    the person's own is never read or changed."""
+    folder = Path(folder)
+    return {"PATH": f"{programs}:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(home), "COLIMA_HOME": str(folder),
+            "COLIMA_CACHE_HOME": str(folder / "_cache"), "LIMA_HOME": str(folder / "_lima"),
+            "DOCKER_CONFIG": str(folder / "_docker")}
+
+
 def free_bytes_of_df(text) -> int | None:
     """The free bytes of the last line of `df -Pk PATH` (POSIX output, 1024-byte blocks), else None."""
     lines = [line.split() for line in (text or "").strip().splitlines() if line.strip()]
@@ -199,10 +209,7 @@ class SearchVm:
         return str(self.bin(home, "docker")), {**self.vm_env(home), "DOCKER_HOST": self.docker_host(home)}
 
     def vm_env(self, home) -> dict:
-        vm = self.place("vm", home)
-        return {"PATH": f"{self.place('runtime', home)}/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(home),
-                "COLIMA_HOME": str(vm), "COLIMA_CACHE_HOME": str(vm / "_cache"), "LIMA_HOME": str(vm / "_lima"),
-                "DOCKER_CONFIG": str(vm / "_docker")}
+        return vm_env(self.place("vm", home), self.place("runtime", home) / "bin", home)
 
     def path_too_long(self, home) -> str | None:
         longest = max((str(self.place("vm", home)) + tail.format(profile=self.profile()) for tail in SOCKETS),
@@ -377,10 +384,23 @@ class SearchVm:
         return done.returncode == 0 and bool((done.stdout or "").strip())
 
     def boot_id(self, home) -> str | None:
-        """The kernel boot id of the machine the container runs on (read inside the running container), else None."""
-        done = self.docker_run(home, ["exec", "neuroscifi-searxng", "cat", "/proc/sys/kernel/random/boot_id"], 30)
+        """The kernel boot id of the machine the search engine runs on, never the search engine's word for it: read
+        from NeuroSciFi's own machine (`colima ssh`), or with Docker Desktop from a throwaway container of the pinned
+        image (its kernel is the machine's). None when it cannot be read."""
+        if self.runtime(home) == DOCKER_DESKTOP:
+            from ...webcortex.providers.searxng import IMAGE
+            done = self.docker_run(home, ["run", "--rm", "--pull=never", "--network", "none", "--entrypoint",
+                                          "/usr/local/searxng/.venv/bin/python", IMAGE, "-c",
+                                          "print(open('/proc/sys/kernel/random/boot_id').read().strip())"], 60)
+        else:
+            argv = [str(self.bin(home, "colima")), "ssh", "--profile", self.profile(), "--", "cat",
+                    "/proc/sys/kernel/random/boot_id"]
+            try:
+                done = self.container_run(argv, capture_output=True, text=True, timeout=60, env=self.vm_env(home))
+            except (OSError, subprocess.SubprocessError):
+                return None
         text = (done.stdout or "").strip() if done.returncode == 0 else ""
-        return text or None
+        return text if len(text) == 36 else None
 
     def engine_free(self, home) -> int | None:
         """Free bytes where the engine keeps its images, asked of the engine's machine (`colima ssh -- df -Pk
@@ -438,4 +458,4 @@ def _write_json(path, data) -> None:
     _write_text(path, json.dumps(data, indent=1, sort_keys=True) + "\n")
 
 
-__all__ = ["SearchVm", "Unreadable", "download", "free_bytes_of_df", "hv_support"]
+__all__ = ["SearchVm", "Unreadable", "download", "vm_env", "free_bytes_of_df", "hv_support"]

@@ -12,10 +12,14 @@ deploy/macos/memory/launch.py (its pid file, its signals and its exit statuses a
 (launchctl bootout) is passed on: Colima then stops the virtual machine. A machine of this profile left running
 without its launcher is stopped first, because `colima start` would only say "already running" and end.
 
-Once the machine's Docker answers, and when the search engine's container runs (Docker restarts it with the machine:
-`--restart unless-stopped`, the Spark's flag), the control M7 runs again (deploy/macos/search/loopback.py) and its
-report replaces the record status reads; a control that does not pass stops the container, so the search engine never
-serves unchecked after the machine started again. The firewall itself is the machine's (guard.sh, before Docker).
+The search engine's container is never started by Docker itself on a Mac (setup sets its restart policy to "no"
+after creating it with the Spark's flags), so after each start of the machine it waits, stopped, for this launcher:
+once the machine's Docker answers (polled every POLL seconds for READY_WINDOW, then every SLOW_POLL seconds for as long
+as the machine runs: it never gives up), the control M7 runs in a throwaway container (deploy/macos/search/loopback.py)
+and its report, with the boot id read from the machine itself, replaces the record status reads. Only a pass starts the
+search engine's container. Whatever else happens (a verdict other than pass, an exception, the launcher stopping), the
+container is stopped on the way out (try/finally), so it never serves unchecked. The firewall itself is the machine's
+(guard.sh, before Docker).
 
 The standard library only; run as `<python> -I -S vm_launch.py ...`."""
 from __future__ import annotations
@@ -33,8 +37,9 @@ import time
 HERE = Path(__file__).resolve().parent
 MACOS = HERE.parent
 FORMAT = 1
-READY_WINDOW = 900.0            # seconds the machine's Docker may take to answer (the first start downloads its disk)
+READY_WINDOW = 900.0            # seconds of polling every POLL (the first start downloads the machine's disk)
 POLL = 5.0
+SLOW_POLL = 60.0                # after READY_WINDOW: still polled, never given up
 STOP_SECONDS = 120.0            # Colima's own stop of the machine, after the SIGTERM passed on
 
 
@@ -91,40 +96,73 @@ def docker_answers(config, *, run=subprocess.run) -> bool:
     return done.returncode == 0 and bool((done.stdout or "").strip())
 
 
-def container_runs(config, *, run=subprocess.run) -> bool:
+def container_state(config, *, run=subprocess.run) -> str | None:
+    """running | stopped | None (no container of NeuroSciFi's by that name)."""
     done = _quiet([program(config, "docker"), "inspect", "--type", "container", "--format",
                    "{{.State.Running}} {{index .Config.Labels \"neuroscifi.component\"}}", config["container"]],
                   loopback.docker_env(config), 30, run)
-    return done.returncode == 0 and (done.stdout or "").split() == ["true", "searxng"]
+    words = (done.stdout or "").split() if done.returncode == 0 else []
+    if len(words) != 2 or words[1] != "searxng":
+        return None
+    return "running" if words[0] == "true" else "stopped"
 
 
 def check_again(config, *, run=subprocess.run, sleep=time.sleep, monotonic=time.monotonic, control=None) -> str:
-    """After the machine started: wait for its Docker, then run the control when the container runs. The verdict,
-    "not running" (nothing to check yet) or "no docker" (it never answered)."""
-    began = monotonic()
-    while not docker_answers(config, run=run):
-        if monotonic() - began > READY_WINDOW:
-            base.log("vm: the machine's Docker did not answer; the search engine is not checked")
-            return "no docker"
-        sleep(POLL)
-    if not container_runs(config, run=run):
-        return "not running"
-    control = control or loopback.control
-    report = control(program(config, "docker"), env=loopback.docker_env(config),
-                     targets=loopback.vm_gateways(config, run=run), run=run)
-    loopback.write_record(config["record"], report)
-    base.log(f"vm: control M7 {report['verdict']}: {report['detail']}")
-    if report["verdict"] != "pass":
-        _quiet([program(config, "docker"), "stop", "--time", "15", config["container"]],
-               loopback.docker_env(config), 60, run)
-        base.log("vm: the search engine is stopped until the control passes (nsf services start search)")
-    return report["verdict"]
+    """After the machine started: wait for its Docker (never giving up), then, when the search engine's container
+    exists, run the control in a throwaway container and start the search engine only on a pass. The verdict, or
+    "not running" (no container to check). The container is stopped on the way out unless the verdict is "pass"."""
+    verdict = None
+    try:
+        began, slow = monotonic(), False
+        while not docker_answers(config, run=run):
+            if not slow and monotonic() - began > READY_WINDOW:
+                slow = True
+                base.log(f"vm: the machine's Docker does not answer yet; asking again every {int(SLOW_POLL)} s")
+            sleep(SLOW_POLL if slow else POLL)
+        state = container_state(config, run=run)
+        if state is None:
+            verdict = "not running"
+            return verdict
+        if state == "running":          # started by Docker (a restart policy set before this one): stopped first
+            _quiet([program(config, "docker"), "stop", "--time", "15", config["container"]],
+                   loopback.docker_env(config), 60, run)
+        control = control or loopback.control
+        report = control(program(config, "docker"), env=loopback.docker_env(config),
+                         targets=loopback.vm_gateways(config, run=run), run=run)
+        report["container_boot_id"], report["boot_id"] = report.get("boot_id"), loopback.machine_boot_id(config, run=run)
+        loopback.write_record(config["record"], report)
+        base.log(f"vm: control M7 {report['verdict']}: {report['detail']}")
+        if report["verdict"] == "pass" and report["boot_id"]:
+            started = _quiet([program(config, "docker"), "start", config["container"]], loopback.docker_env(config),
+                             60, run)
+            verdict = "pass" if started.returncode == 0 else "not started"
+        else:
+            verdict = report["verdict"] if report["boot_id"] else "no boot id"
+        return verdict
+    except Exception as error:          # never quietly: logged, and the finally below stops the container
+        base.log(f"vm: the control could not run ({type(error).__name__}: {error})")
+        raise
+    finally:
+        if verdict not in ("pass", "not running"):
+            try:
+                _quiet([program(config, "docker"), "stop", "--time", "15", config["container"]],
+                       loopback.docker_env(config), 60, run)
+                base.log("vm: the search engine is stopped until the control passes (nsf services start search)")
+            except Exception as error:   # the log says so; a stopped machine stops the container anyway
+                base.log(f"vm: the search engine could not be stopped ({type(error).__name__})")
+
+
+def _checked(config) -> None:
+    try:
+        check_again(config)
+    except Exception:                   # logged by check_again, the container stopped there
+        pass
 
 
 def serve(config, *, watch=None) -> int:
     Path(config["colima_home"]).mkdir(parents=True, exist_ok=True, mode=0o700)     # Colima uses it only if it exists
     stop_left_running(config)
-    checker = threading.Thread(target=check_again, args=(config,), daemon=True)
+    checker = threading.Thread(target=_checked, args=(config,), daemon=True)
     checker.start()
     base.STOP_SECONDS = STOP_SECONDS
     base.log(f"vm: starting the search engine's virtual machine (profile {config['profile']})")

@@ -48,6 +48,18 @@ def _said(argv, env=None, timeout=60):
     return {"argv": argv, "exit": done.returncode, "out": done.stdout[-20000:], "err": done.stderr[-4000:]}
 
 
+def outside(home) -> dict:
+    """What lies where Lima or Colima would write outside NeuroSciFi's own folders: each folder's files and times."""
+    out = {}
+    for where in (home / ".lima", home / ".colima", home / "Library" / "Caches" / "lima"):
+        if not where.is_dir():
+            out[str(where)] = None
+            continue
+        out[str(where)] = sorted((str(p.relative_to(where)), int(p.stat().st_mtime)) for p in where.rglob("*")
+                                 if not p.is_symlink())[:2000]
+    return out
+
+
 def facts() -> dict:
     return {"system": platform.system(), "machine": platform.machine(), "mac_ver": platform.mac_ver()[0],
             "hv_support": _said(["sysctl", "-n", "kern.hv_support"])["out"].strip(),
@@ -64,7 +76,7 @@ def main(argv=None) -> int:
         print("search_loopback.py: the evidence file exists already, or its folder does not", file=sys.stderr)
         return 2
     loopback = _load("nsf_am611_loopback", SEARCH / "loopback.py")
-    evidence = {"row": "AM-6.11", "package": "MS-19", "facts": facts()}
+    evidence = {"row": "AM-6.11", "package": "MS-19", "facts": facts(), "outside_before": outside(Path.home())}
     if a.docker_desktop:
         app = next((Path(p) for p in DESKTOP if Path(p, "Contents/Resources/bin/docker").is_file()), None)
         if app is None:
@@ -86,10 +98,18 @@ def main(argv=None) -> int:
                                                   loopback.vm_env(config)) for n in ("colima", "limactl", "docker")],
                                "rules": _said([colima, "ssh", "--profile", config["profile"], "--", "sudo",
                                                "/usr/local/sbin/neuroscifi-search-guard", "show"],
-                                              loopback.vm_env(config))}
+                                              loopback.vm_env(config)),
+                               # only ~/.config/neuroscifi/searxng may be shared with the Mac, and read-only
+                               "mounts": _said([colima, "ssh", "--profile", config["profile"], "--", "mount"],
+                                               loopback.vm_env(config))}
         report = loopback.control(os.path.join(config["prefix"], "bin", "docker"), env=loopback.docker_env(config),
                                   targets=loopback.vm_gateways(config))
+        report["container_boot_id"], report["boot_id"] = report["boot_id"], loopback.machine_boot_id(config)
     evidence["control"] = report
+    evidence["outside_after"] = outside(Path.home())        # Lima writing outside LIMA_HOME would show here
+    # TCP 53 at the gateway: what answers there (Lima's own name server, or a service on the Mac's port 53) is
+    # recorded by hand in manual.json; the control only records whether it answered
+    evidence["dns"] = report.get("dns")
     evidence["pass"] = report["verdict"] == "pass"
     try:
         with open(a.out, "x", encoding="utf-8") as fh:

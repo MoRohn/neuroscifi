@@ -56,6 +56,10 @@ def test_with_the_guard_every_path_is_closed_and_the_internet_still_answers(run)
     assert all(t["result"] != "connected" for t in after["tries"])
     assert any(p["result"] == "connected" for p in after["public"])
     assert len(after["listening"]) == 6                     # the five ports and one the system picked: all listened
+    assert {t["port"] for t in after["tries"]} >= {80, *range(18431, 18433)}        # and the gateway's HTTP API port
+    assert {t["address"] for t in after["tries"]} >= {"192.168.5.1", "192.168.5.3", "192.168.5.254"}
+    dns = {(d["address"], d["port"]) for d in after["dns"]}
+    assert ("192.168.5.2", 53) in dns                       # recorded, never part of the verdict
     assert "guard failed" not in run["codes"]
     assert "containers cannot reach 192.168.5.15/24 or 192.168.5.2" in run["guard"]
 
@@ -63,18 +67,20 @@ def test_with_the_guard_every_path_is_closed_and_the_internet_still_answers(run)
 def test_the_machines_own_traffic_and_name_lookups_are_untouched(run):
     assert run["codes"]["vm-own"] == "0"                     # the machine still reaches its gateway itself
     rules = run["rules"].splitlines()
-    assert rules.count("-A PREROUTING -j NSF-SEARCH") == 1   # applied twice: one jump, the chain made again
-    assert "-A NSF-SEARCH -i eth0 -j RETURN" in rules and "-A NSF-SEARCH -i lo -j RETURN" in rules
+    # applied twice: built in NSF-SEARCH-A, then in NSF-SEARCH-B, the jump moved to it and the old chain removed
+    assert [r for r in rules if r.startswith("-A PREROUTING")] == ["-A PREROUTING -j NSF-SEARCH-B"]
+    assert "-N NSF-SEARCH-A" not in rules and not any(r.startswith("-A NSF-SEARCH-A ") for r in rules)
+    assert "-A NSF-SEARCH-B -i eth0 -j RETURN" in rules and "-A NSF-SEARCH-B -i lo -j RETURN" in rules
     for proto in ("udp", "tcp"):
-        assert f"-A NSF-SEARCH -d 192.168.5.2/32 -p {proto} -m {proto} --dport 53 -j RETURN" in rules
+        assert f"-A NSF-SEARCH-B -d 192.168.5.2/32 -p {proto} -m {proto} --dport 53 -j RETURN" in rules
     drops = [r for r in rules if r.endswith("-j DROP")]
-    assert drops == ["-A NSF-SEARCH -d 192.168.5.0/24 -j DROP", "-A NSF-SEARCH -d 192.168.5.2/32 -j DROP"]
+    assert drops == ["-A NSF-SEARCH-B -d 192.168.5.0/24 -j DROP", "-A NSF-SEARCH-B -d 192.168.5.2/32 -j DROP"]
     assert rules.index(drops[0]) > max(i for i, r in enumerate(rules) if "--dport 53" in r)
 
 
 def test_ipv6_from_a_container_is_dropped_whole(run):
     rules6 = run["rules6"].splitlines()
-    assert "-A NSF-SEARCH -j DROP" in rules6 and "-A PREROUTING -j NSF-SEARCH" in rules6
+    assert "-A NSF-SEARCH-B -j DROP" in rules6 and "-A PREROUTING -j NSF-SEARCH-B" in rules6
 
 
 def test_the_guard_is_plain_sh_and_fails_closed():
@@ -82,3 +88,85 @@ def test_the_guard_is_plain_sh_and_fails_closed():
     text = (SEARCH / "guard.sh").read_text()
     assert "RequiredBy=docker.service" in text and "Before=docker.service containerd.service" in text
     assert "set -eu" in text
+
+
+FAKE_IPTABLES = r'''
+import json, os, sys
+state_file = os.environ["FAKE_IPT_STATE"] + "." + os.path.basename(sys.argv[0])      # iptables, ip6tables apart
+try:
+    st = json.load(open(state_file))
+except FileNotFoundError:
+    st = {"chains": {"PREROUTING": []}, "violations": [], "commands": []}
+args = sys.argv[1:]
+assert args[:2] == ["-t", "mangle"], args
+op, chain, rest = args[2], args[3] if len(args) > 3 else None, args[4:]
+st["commands"].append(" ".join(args[2:]))
+chains, code, out = st["chains"], 0, ""
+if op == "-N":
+    if chain in chains:
+        code = 1
+    else:
+        chains[chain] = []
+elif op == "-F":
+    chains[chain] = []
+elif op == "-X":
+    del chains[chain]
+elif op == "-A":
+    chains[chain].append(" ".join(rest))
+elif op == "-I":
+    chains[chain].insert(int(rest[0]) - 1, " ".join(rest[1:]))
+elif op == "-D":
+    rule = " ".join(rest)
+    if rule in chains[chain]:
+        chains[chain].remove(rule)
+    else:
+        code = 1
+elif op == "-C":
+    code = 0 if " ".join(rest) in chains[chain] else 1
+elif op == "-S":
+    out = "".join(f"-A {chain} {r}\n" for r in chains.get(chain, []))
+# the invariant: once PREROUTING jumps anywhere, every chain it jumps to holds its DROP
+jumps = [r.split()[1] for r in chains["PREROUTING"] if r.startswith("-j ")]
+for target in jumps:
+    if not any(r.endswith("-j DROP") for r in chains.get(target, [])):
+        st["violations"].append(f"after `{' '.join(args[2:])}`: PREROUTING jumps to {target}, which drops nothing")
+if st["commands"] and not jumps and any(c.startswith("-I PREROUTING") for c in st["commands"][:-1]):
+    st["violations"].append(f"after `{' '.join(args[2:])}`: PREROUTING jumps nowhere")
+json.dump(st, open(state_file, "w"))
+sys.stdout.write(out)
+sys.exit(code)
+'''
+
+FAKE_IP = '''#!/bin/sh
+case "$*" in
+    "-4 route show default") echo "default via 192.168.5.2 dev eth0 proto dhcp src 192.168.5.15 metric 100" ;;
+    "-o link show") printf '1: lo: <LOOPBACK,UP>\n2: eth0: <BROADCAST,UP>\n3: docker0: <BROADCAST,UP>\n' ;;
+    "-4 -o addr show dev eth0") echo "2: eth0    inet 192.168.5.15/24 brd 192.168.5.255 scope global eth0" ;;
+    *) ;;
+esac
+'''
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="sh")
+def test_applying_again_never_leaves_a_moment_without_the_rules(tmp_path):
+    """L3: the rules are built whole in the other chain and the jump moved to it before the old chain goes (a stand-in
+    iptables checks, after every command, that whatever PREROUTING jumps to still drops the gateway)."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("iptables", "ip6tables"):
+        (bin_dir / name).write_text(f"#!{sys.executable}\n{FAKE_IPTABLES}")
+        (bin_dir / name).chmod(0o755)
+    (bin_dir / "ip").write_text(FAKE_IP)
+    (bin_dir / "ip").chmod(0o755)
+    state = tmp_path / "ipt.json"
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "FAKE_IPT_STATE": str(state)}
+    for _ in range(3):
+        done = subprocess.run(["sh", str(SEARCH / "guard.sh"), "apply"], env=env, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+    for tool in ("iptables", "ip6tables"):
+        st = json.loads(Path(f"{state}.{tool}").read_text())
+        assert st["violations"] == [], tool
+        chains = st["chains"]
+        assert [c for c in chains if c != "PREROUTING"] == ["NSF-SEARCH-A"]      # A, B, A: the old one removed
+        assert chains["PREROUTING"] == ["-j NSF-SEARCH-A"]
+        assert any(r == "-d 192.168.5.2/32 -j DROP" for r in chains["NSF-SEARCH-A"]) or tool == "ip6tables"

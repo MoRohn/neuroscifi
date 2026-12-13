@@ -10,11 +10,13 @@
 # (the gateway itself, or Colima's dnsmasq on the machine's own address, which asks the gateway): their port 53, and
 # port 53 of the machine's own addresses, stay open, and nothing else of that network.
 #
-# What: one chain, NSF-SEARCH, in the mangle table's PREROUTING (it sees packets a container sends before they are
+# What: one chain, NSF-SEARCH-A or NSF-SEARCH-B, in the mangle table's PREROUTING (it sees packets a container sends before they are
 # routed, whatever Docker does to its own filter chains, and never the virtual machine's own traffic, which leaves
 # through OUTPUT). A packet that arrives on the loopback or on an uplink returns untouched; a packet from anywhere else
 # (a container's bridge) to a name server's port 53 returns; one to any address of an uplink's network, or to the
-# default gateway, is dropped. IPv6 from a container is dropped whole (Docker's default bridge gives none).
+# default gateway, is dropped. IPv6 from a container is dropped whole (Docker's default bridge gives none). Applied
+# again, the rules are built whole in the other chain, PREROUTING jumps to it first, and only then is the old jump
+# and chain removed: there is no moment without the rules.
 #
 #   guard.sh            install: this script as /usr/local/sbin/neuroscifi-search-guard and a systemd unit that runs
 #                       it at every boot before docker.service, which requires it (if the rules cannot be made,
@@ -26,7 +28,7 @@ set -eu
 
 UNIT=/etc/systemd/system/neuroscifi-search-guard.service
 SELF=/usr/local/sbin/neuroscifi-search-guard
-CHAIN=NSF-SEARCH
+CHAIN=NSF-SEARCH          # NSF-SEARCH-A and NSF-SEARCH-B, used in turn
 
 uplinks() {     # interfaces that are not the loopback and not Docker's (bridges, veth pairs)
     ip -o link show | awk -F': ' '{print $2}' | sed 's/@.*//' | while read -r dev; do
@@ -41,6 +43,23 @@ nameservers() {
     done | sort -u
 }
 
+active() {      # $1: iptables or ip6tables; the chain PREROUTING jumps to now, if any
+    "$1" -t mangle -S PREROUTING 2>/dev/null |
+        awk -v c="$CHAIN" '$1 == "-A" && $2 == "PREROUTING" && $3 == "-j" && ($4 == c "-A" || $4 == c "-B") {print $4; exit}'
+}
+
+other() {       # $1: the active chain (or nothing); the chain to build the rules in
+    if [ "$1" = "$CHAIN-A" ]; then echo "$CHAIN-B"; else echo "$CHAIN-A"; fi
+}
+
+swap() {        # $1: iptables or ip6tables, $2: the old chain, $3: the new chain, already full
+    "$1" -t mangle -I PREROUTING 1 -j "$3"
+    [ -n "$2" ] || return 0
+    while "$1" -t mangle -D PREROUTING -j "$2" 2>/dev/null; do :; done
+    "$1" -t mangle -F "$2"
+    "$1" -t mangle -X "$2"
+}
+
 apply() {
     gateway=$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "via") {print $(i + 1); exit}}')
     if [ -z "$gateway" ]; then
@@ -53,21 +72,25 @@ apply() {
         echo "neuroscifi-search-guard: no IPv4 address on an uplink; no rule made" >&2
         exit 1
     fi
-    iptables -t mangle -N "$CHAIN" 2>/dev/null || iptables -t mangle -F "$CHAIN"
-    iptables -t mangle -A "$CHAIN" -i lo -j RETURN
-    for dev in $devs; do iptables -t mangle -A "$CHAIN" -i "$dev" -j RETURN; done
+    old=$(active iptables)
+    new=$(other "$old")
+    iptables -t mangle -N "$new" 2>/dev/null || iptables -t mangle -F "$new"      # not jumped to: free to fill
+    iptables -t mangle -A "$new" -i lo -j RETURN
+    for dev in $devs; do iptables -t mangle -A "$new" -i "$dev" -j RETURN; done
     for ns in $(nameservers) $(for net in $nets; do printf '%s\n' "${net%/*}"; done); do
-        iptables -t mangle -A "$CHAIN" -d "$ns" -p udp --dport 53 -j RETURN
-        iptables -t mangle -A "$CHAIN" -d "$ns" -p tcp --dport 53 -j RETURN
+        iptables -t mangle -A "$new" -d "$ns" -p udp --dport 53 -j RETURN
+        iptables -t mangle -A "$new" -d "$ns" -p tcp --dport 53 -j RETURN
     done
-    for net in $nets "$gateway/32"; do iptables -t mangle -A "$CHAIN" -d "$net" -j DROP; done
-    iptables -t mangle -C PREROUTING -j "$CHAIN" 2>/dev/null || iptables -t mangle -I PREROUTING 1 -j "$CHAIN"
+    for net in $nets "$gateway/32"; do iptables -t mangle -A "$new" -d "$net" -j DROP; done
+    swap iptables "$old" "$new"
     if command -v ip6tables >/dev/null 2>&1; then
-        ip6tables -t mangle -N "$CHAIN" 2>/dev/null || ip6tables -t mangle -F "$CHAIN"
-        ip6tables -t mangle -A "$CHAIN" -i lo -j RETURN
-        for dev in $devs; do ip6tables -t mangle -A "$CHAIN" -i "$dev" -j RETURN; done
-        ip6tables -t mangle -A "$CHAIN" -j DROP
-        ip6tables -t mangle -C PREROUTING -j "$CHAIN" 2>/dev/null || ip6tables -t mangle -I PREROUTING 1 -j "$CHAIN"
+        old=$(active ip6tables)
+        new=$(other "$old")
+        ip6tables -t mangle -N "$new" 2>/dev/null || ip6tables -t mangle -F "$new"
+        ip6tables -t mangle -A "$new" -i lo -j RETURN
+        for dev in $devs; do ip6tables -t mangle -A "$new" -i "$dev" -j RETURN; done
+        ip6tables -t mangle -A "$new" -j DROP
+        swap ip6tables "$old" "$new"
     fi
     echo "neuroscifi-search-guard: containers cannot reach $(echo $nets) or $gateway (name servers: port 53 only)"
 }
@@ -96,7 +119,7 @@ UNIT
 
 case ${1:-install} in
     apply) apply ;;
-    show) iptables -t mangle -S "$CHAIN"; iptables -t mangle -S PREROUTING ;;
+    show) iptables -t mangle -S "$(active iptables)"; iptables -t mangle -S PREROUTING ;;
     install) install_unit; apply ;;
     *) echo "usage: guard.sh [install|apply|show]" >&2; exit 2 ;;
 esac

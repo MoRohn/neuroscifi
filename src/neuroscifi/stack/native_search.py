@@ -262,8 +262,8 @@ def fetch(name, host, native, *, progress=None, images=True) -> dict:
 
 
 def control(host, native=None) -> dict | None:
-    """The control M7 run now against the running container (deploy/macos/search/loopback.py), its record written:
-    its report, or None on a computer whose search engine is not this provider's."""
+    """The control M7 run now (deploy/macos/search/loopback.py, in a throwaway container of the pinned image), its
+    record written: its report, or None on a computer whose search engine is not this provider's."""
     from . import services as s
     native = native or s._native("search", host)
     if native is None or not hasattr(native, "control_argv"):
@@ -281,10 +281,12 @@ def control(host, native=None) -> dict | None:
 
 
 def ensure(name, host, native, *, db=None, consent=False, progress=None, timeout=None, wait_ready=True, **_) -> dict:
-    """As stack.services.ensure: fetched only with `consent`; then the machine started, the image pulled, the
-    container started (Container.start: the pinned image, today's flags, the honest-User-Agent check), and the
-    control M7 run. Search is ready only when the control passes; otherwise the container is stopped and search is
-    blocked (decision D1)."""
+    """As stack.services.ensure: fetched only with `consent`; then the machine started and the image pulled; then the
+    control M7 runs FIRST, in a throwaway container of the pinned image (loopback.py), so that the search engine never
+    runs unchecked; only on a pass for the machine's current boot is the container started (Container.start: the
+    pinned image, today's flags, the honest-User-Agent check), its restart policy then set to "no" (on a Mac the
+    launcher starts it after each start of the machine, once the control passed again: vm_launch.py). Otherwise a
+    container left running is stopped and search is blocked (decision D1)."""
     from . import services as s
     from ..webcortex.search import ProviderError
     from ..instance.errors import ValidationError
@@ -310,6 +312,17 @@ def ensure(name, host, native, *, db=None, consent=False, progress=None, timeout
     failed = _engine(name, host, native, progress, timeout) or _pull(name, host, native, progress)
     if failed:
         return {**failed, "fetched_bytes": fetched}
+    s._say(progress, name, "wait", "checking, before it starts, that the search engine cannot reach this Mac's own "
+           "services (control M7)")
+    report = control(host, native)
+    boot = native.boot_id(home)
+    if report["verdict"] != "pass" or not boot or report.get("boot_id") != boot:
+        if _container_state(native, home) == "running":
+            native.docker_run(home, ["stop", "--time", "15", "neuroscifi-searxng"], 60)
+        detail = report["detail"] if report["verdict"] != "pass" else "the control's report is not of this start of " \
+            "its virtual machine"
+        return s._result(name, "needs attention", _blocked(native, home, detail), f"nsf services probe {name}",
+                         state="cannot_run", reason="blocked", fetched_bytes=fetched, control=report.get("verdict"))
     s._say(progress, name, "start", f"starting {LABEL} (the pinned image, the same settings as on the DGX Spark)")
     try:
         box = container(host, native, url=_url(db))
@@ -318,12 +331,9 @@ def ensure(name, host, native, *, db=None, consent=False, progress=None, timeout
         return s._result(name, "needs attention", f"{LABEL} did not start: {getattr(error, 'detail', None) or error}"[:500],
                          f"nsf services restart {name}", state=status(name, host, native)["state"],
                          fetched_bytes=fetched)
-    s._say(progress, name, "wait", "checking that the search engine cannot reach this Mac's own services (control M7)")
-    report = control(host, native)
-    if report["verdict"] != "pass":
-        box.stop()
-        return s._result(name, "needs attention", _blocked(native, home, report["detail"]), f"nsf services probe {name}",
-                         state="cannot_run", reason="blocked", fetched_bytes=fetched, control=report.get("verdict"))
+    # Docker never starts it on its own on a Mac: after each start of the machine, the launcher does, once the
+    # control passed again (vm_launch.py); with Docker Desktop, nsf services start search does
+    native.docker_run(home, ["update", "--restart", "no", "neuroscifi-searxng"], 30)
     return s._result(name, "done", f"{LABEL} is ready, in a small Linux virtual machine; {report['detail']}"
                      + (f" (downloaded {s._gb(fetched)})" if fetched else ""), state="ready", fetched_bytes=fetched,
                      control="pass")
