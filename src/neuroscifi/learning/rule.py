@@ -343,12 +343,14 @@ def _open_request(db, epoch, now):
 
 
 def region_d_requests(db, epoch, now, window) -> int:
-    """The reference requests learned-v1 opened in region d in the ask budget's window (all of the epoch's with no
-    window): the opening decision is one rules-v1 would have acted on."""
+    """The reference requests the active candidate opened in region d in the ask budget's window (all of the epoch's
+    with no window): the opening decision is one rules-v1 would have acted on. A candidate no longer active counts
+    nothing (spec v1 L1: after a rollback the questions used are those of an individual that never adopted it)."""
     where = " AND p.created_at>?" if window else ""
     return db.execute(
         "SELECT count(*) FROM pending p JOIN learning_uses u ON u.pending_id = p.id WHERE p.epoch=? "
-        "AND p.kind='test_reference'" + where + " AND u.rules_action='act' AND u.taken_action='test_reference'",
+        "AND p.kind='test_reference'" + where + " AND u.rules_action='act' AND u.taken_action='test_reference' "
+        "AND u.candidate_id IN (SELECT id FROM learning_candidates WHERE state='active')",
         (epoch, now - window) if window else (epoch,)).fetchone()[0]
 
 

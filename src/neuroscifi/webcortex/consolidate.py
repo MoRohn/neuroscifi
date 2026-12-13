@@ -1362,8 +1362,11 @@ def _question_value(cluster, verdict) -> float:
             + (0.1 if _values(cluster)[0] else 0.0))
 
 
-def _question(statement, n_sources, confidence, freshness, basis=None):
-    return (f"Accept as knowledge: «{knowledge.quote(statement)}» ({n_sources} independent sources, confidence "
+def _question(statement, n_sources, confidence, freshness, basis=None, replaces=None):
+    """The "Accept as knowledge" question; a new version that replaces an item names it (V1 K9: the one question of
+    the change says what it changes)."""
+    instead = f" in place of knowledge #{replaces['id']} «{knowledge.quote(replaces['statement'])}»" if replaces else ""
+    return (f"Accept as knowledge: «{knowledge.quote(statement)}»{instead} ({n_sources} independent sources, confidence "
             f"{confidence:.2f}, freshness class {freshness}" + (f", verified by {basis}" if basis else "") + ")?")
 
 
@@ -1429,7 +1432,7 @@ class _Questions:
         return knowledge.review_question(self.db, self.task_id, self.deferred, now, self.cfg)
 
 
-def _insert_knowledge(db, task_id, cluster, freshness, now, *, key, version, questions, verdict):
+def _insert_knowledge(db, task_id, cluster, freshness, now, *, key, version, questions, verdict, replaces=None):
     values, polarity = _values(cluster)
     valid_from, valid_until = _validity(cluster, now)
     published, event, retrieved = _times(cluster)
@@ -1446,7 +1449,7 @@ def _insert_knowledge(db, task_id, cluster, freshness, now, *, key, version, que
          state.dumps(verdict), published, event, retrieved)).lastrowid
     statement = _statement(cluster)
     questions.offer(kid, statement, _question(statement, cluster.independent_sources, confidence, freshness,
-                                              verdict.get("basis")), _question_value(cluster, verdict))
+                                              verdict.get("basis"), replaces), _question_value(cluster, verdict))
     wanted = set(supporting)
     evolution.record_knowledge_edges(
         db, task_id, [c for c in cluster.claims if c.id in wanted], kid,
@@ -1712,7 +1715,7 @@ def _replace_by_rule(db, task_id, cfg, found, item, freshness, now, summary, que
     differ = _compare(*_values(sub), item)[1] or "a newer value from independent sources"
     kid, valid_from = _insert_knowledge(db, task_id, sub, freshness, now, key=item["key"],
                                         version=next_version(db, item["key"]), questions=questions,
-                                        verdict=verdict | record)
+                                        verdict=verdict | record, replaces=item)
     db.execute("UPDATE web_knowledge SET status='superseded', valid_until=?, superseded_by=?, updated_at=? WHERE id=?",
                (valid_from, kid, now, item["id"]))
     closed = knowledge.close_questions(db, f"web:knowledge:{item['id']}",
@@ -2025,7 +2028,7 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
                 if newer and ok:
                     kid, valid_from = _insert_knowledge(db, task_id, cluster, freshness, now,
                                                              key=item["key"], version=next_version(db, item["key"]),
-                                                             questions=questions, verdict=verdict)
+                                                             questions=questions, verdict=verdict, replaces=item)
                     db.execute("UPDATE web_knowledge SET status='superseded', valid_until=?, superseded_by=?, "
                                "updated_at=? WHERE id=?", (valid_from, kid, now, item["id"]))
                     knowledge.close_questions(db, f"web:knowledge:{item['id']}",

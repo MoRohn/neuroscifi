@@ -12,7 +12,8 @@ signature routing's transfer rule reads, SPEC 12.3). The episode names its task 
   one read back; an episode verified on one read-back beside a composed or acknowledged claim is no example), the same
   environment class first, then any class of the same environment kind; each is `{"verbs", "steps": [{"how", "role",
   "name", "verdict"}]}` with the target's name redacted and cut to 80 characters, and no value. Examples go to the
-  STEP prompt only, as untrusted data (A5: the plan is made from the objective alone).
+  STEP prompt only, as untrusted data (A5: the plan is made from the objective alone). An episode a skill carried
+  is no example once the owner has retired that skill (`skills.retired_carried`, spec v1 N-f).
 - `demonstrated(record)`: the steps of an owner's demonstration (`organs/demonstration.validate`; ValueError for a
   record that is not one), for the skills lane to align beside verified episodes (SPEC 11.2.1). Nothing calls it in
   the product yet; there is no command that records a demonstration.
@@ -92,7 +93,9 @@ def examples(db, intent_class: str | None, env_class: str, k: int = 2, *, enviro
     else:
         found = [e for e in record.episodes(db, environment=environment, outcome="verified", limit=200)
                  if list(e["verbs"]) == list(verbs or ())][:50]
-    found = [e for e in found if e["channel"] == "independent"]          # ruling R-15
+    from . import skills
+    found = [e for e in found if e["channel"] == "independent"          # ruling R-15
+             and not skills.retired_carried(db, e)]                     # a retired skill's episodes (spec v1 N-f)
     same = [e for e in found if e["env_class"] == env_class]
     rest = [e for e in found if e["env_class"] != env_class]
     return [_example(db, e) for e in (same + rest)[:max(0, k)]]

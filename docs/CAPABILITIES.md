@@ -47,7 +47,7 @@ Everything runs on one host, your machine. Figures are from the NVIDIA DGX Spark
 | Procedural memory: research-mode statistics; skills (see Procedural intelligence) | On | `webcortex/strategies.py` |
 | Continuity across sessions and checkpoints; across a Pocket family's devices (questions and reports) | On | drafts, preferences and the open workspace are not synced |
 | Discovery: research on its own, chosen by expected information gain, under a daily cap | On (standard install) | `webcortex/curiosity.py`, `autonomy.py`; [research policy](autonomy/RESEARCH_POLICY.md) |
-| Governed forgetting that cascades through every derived record; a restore replays every forget | On | `instance/governance.py`; `nsf forget` |
+| Governed forgetting that cascades through every derived record; a restore replays every forget. One boundary: the text of a research report that found or quoted a forgotten knowledge item stays (its links to the item are removed and the report is marked); the forget names those reports and the `nsf forget research` command that removes each. Knowledge and hypothesis numbers are never given again after a forget | On | `instance/governance.py`; `nsf forget` |
 | Working memory as a module of its own; links between memory kinds | Groundwork / Not built | decaying open questions and the task table only |
 
 ### Continuous development: learning that has to prove itself

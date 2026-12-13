@@ -330,7 +330,9 @@ def purge(db) -> int:
 
 def _cli_rechecks(db, a, now):
     from . import premises, recheck
-    out = premises.status(db) | {"list": premises.listing(db, status=a.status, limit=a.limit)}
+    out = premises.status(db) | {"list": premises.listing(db, status=a.status, limit=a.limit),
+                                 "tasks_affected": premises.affected_listing(db, getattr(a, "knowledge", None),
+                                                                             limit=a.limit)}
     if a.rank:
         out["rank"] = recheck.rank(db, now, limit=a.limit)
     return out
@@ -379,6 +381,8 @@ def register_cli(cmd):
     p.add_argument("--limit", type=LIMIT, default=50)
     p.add_argument("--rank", action="store_true", help="also the idle re-check's ranking (importance x staleness x "
                                                        "dependents)")
+    p.add_argument("--knowledge", type=int, metavar="ID", help="list only the finished tasks affected by this "
+                                                                "knowledge item (and its other versions)")
     p = cmd("reflect", _cli_reflect, "a bounded, traceable reflection over the records of a period")
     p.add_argument("--since-days", type=days)
     p.add_argument("--phrase", action="store_true", help="let a configured local model summarise it (display only)")

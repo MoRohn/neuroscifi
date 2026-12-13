@@ -6,7 +6,8 @@ at `off` or `observe` the plan, every row Sleep writes and the report are what t
 sub-step does the next stage of one small state machine and writes what it did as ONE `learning_experiments` row keyed
 by (cycle, sub-step), its probe being "that row exists" (probe()): running a sub-step again changes nothing, and a
 crash between sub-steps resumes at the cursor the last row holds. Sleep's own checks between sub-steps (foreground,
-admit, a cancel, the setting) stop the night within one sub-step; the test, the one long stage, also stops on them.
+admit, a cancel, the setting) stop the night within one sub-step; the test and the sets, the long stages, also stop
+on them (the sets between two variants, spec v1 L3).
 
 No stage holds the write lock while it computes. Its reads run outside any transaction (_Late) and its writes, with
 its row, come in one short write transaction at its end, which first checks again that its gap is where the stage
@@ -44,7 +45,12 @@ The stages, the row of each saying what it did (`ran`) and what comes next (`sta
           in its generic mode
           instead: no signature, no recorded state (design generic=1, unseeded); the gap, the lineage, the test and
           the keep rule are the same. Nothing searches without a gap at either setting: an evaluator that wants a
-          night's practice with no gap of the individual's own opens one itself (record.open_gap).
+          night's practice with no gap of the individual's own opens one itself (record.open_gap). Sleep's stop
+          (the owner's activity, a cancel) is asked before each variant the pool lives and the explanations'
+          experiments live, and before the search begins (spec v1 L3; the local reinforcement experiment's own
+          loop does not ask it). When it is true nothing is written but the row: `stopped` interrupted, its stage
+          still `sets`, charged the decisions lived; the next sub-step, or a later night, draws the sets afresh
+          (its search then holds that much less of tonight's budget). The search here begins with no evaluation.
   slice   candidate.search resumed for at most LEARN_SLICE simulated decisions (and never into the test's reserve).
           When the search ends: its candidate (`proposed`) moves the gap to `candidate` (next: `test`); none beating
           the parent closes the gap (next: wait_for_outcomes, so the gap rule takes it up again only on outcomes
@@ -310,8 +316,9 @@ def _write(db, cycle_id, n, gap, now, budget, began, *, ran, stage, cursor=None,
 
 def step(db, cycle_id, n, budget=None, *, now=None, stop=None) -> dict:
     """Sub-step learn.n of sleep cycle `cycle_id` (module doc) within the night's `budget` (config `night`'s fields;
-    None: the saved settings'). `stop()`, asked while the test's fresh process runs, ends it when true (Sleep's own
-    checks: the owner's activity, a cancel). Returns Sleep's step result."""
+    None: the saved settings'). `stop()`, asked while the test's fresh process runs and between the variants the sets
+    stage lives, ends it when true (Sleep's own checks: the owner's activity, a cancel). Returns Sleep's step
+    result."""
     now = time.time() if now is None else now
     cfg = config.load(db).config
     if cfg.mode != "propose":
@@ -339,7 +346,7 @@ def step(db, cycle_id, n, budget=None, *, now=None, stop=None) -> dict:
         if not _fits(used, budget, 1, candidate.POOL * (candidate.TRAIN_VARIANTS + candidate.TEST_VARIANTS)
                      * practice.MAX_HORIZON):
             return {"skipped": "cycle_budget_spent"}
-        return _sets(db, cycle_id, n, gap, now, budget, used, began)
+        return _sets(db, cycle_id, n, gap, now, budget, used, began, stop)
     if stage == "slice":
         if not _fits(used, budget, cursor["reserve"] + 1, LEARN_SLICE):
             return {"skipped": "cycle_budget_spent"}
@@ -505,13 +512,13 @@ def _lacking(db):
     return out + (["act"] if not estimate.mix(db)["suspect"][1] else [])
 
 
-def _match(conn, gap, sig, seed, mixed):
-    """Spec 20.2, 20.4: the parent lives the search's pool variants (candidate.pool_lives); their cells and the
-    individual's `mixed` give the weights table, put in `sig`, and the fidelity gate is checked on them. Returns
-    (the pool lives, None), or (None, (the failed checks, the decisions the pool lives spent))."""
+def _match(conn, gap, sig, seed, mixed, stop=None):
+    """Spec 20.2, 20.4: the parent lives the search's pool variants (candidate.pool_lives, `stop` asked between them);
+    their cells and the individual's `mixed` give the weights table, put in `sig`, and the fidelity gate is checked on
+    them. Returns (the pool lives, None), or (None, (the failed checks, the decisions the pool lives spent))."""
     from . import candidate, practice
 
-    pool = candidate.pool_lives(conn, gap, sig, seed, candidate._parent(conn)[1])
+    pool = candidate.pool_lives(conn, gap, sig, seed, candidate._parent(conn)[1], stop=stop)
     table, unmatched = practice.weights(mixed["shares"], [r["cell"] for life in pool["lives"] for r in life])
     gate = practice.fidelity(mixed, pool["lives"], table, unmatched)
     if not gate["passed"]:
@@ -520,7 +527,7 @@ def _match(conn, gap, sig, seed, mixed):
     return pool, None
 
 
-def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
+def _sets(db, cycle_id, n, gap, now, budget, used, began, stop=None) -> dict:
     from . import candidate, estimate, hypotheses
 
     generic = config.load(db).config.practice == "generic"
@@ -539,20 +546,25 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
 
     def work(late):
         sig = None if generic else signature(db, gap)
-        pool = None
-        if not generic:         # the parent's pool lives: the weights, the fidelity gate, the early states
-            pool, failed = _match(late, gap, sig, _seed(cycle_id), mixed)
-            if failed is not None:
-                return ("practice_unmatched", *failed)
-        spent_pool = 0 if pool is None else pool["decisions"]
-        # RECURSIVE R4-A: the experiment the gap's explanations call for before the search (none: the search as it
-        # was); an explanation held ends the night's work on the gap; else the search runs, its starts the
-        # explanations' shapes too (_decode)
-        # RECURSIVE R4-B third: the experiments only when the search still evaluates once after them (else none: the
-        # explanations' starts and a held explanation as before, with nothing to spend)
-        fits = left - spent_pool - EXPERIMENTS_MOST >= candidate.least(late, gap)
-        planned = hypotheses.plan(late, gap, left - spent_pool if fits else 0, _seed(cycle_id), now, signature=sig,
-                                  generic=generic)
+        pool, spent_pool = None, 0
+        try:                    # spec v1 L3: Sleep's stop, asked between variants; nothing is written before the search
+            if not generic:     # the parent's pool lives: the weights, the fidelity gate, the early states
+                pool, failed = _match(late, gap, sig, _seed(cycle_id), mixed, stop)
+                if failed is not None:
+                    return ("practice_unmatched", *failed)
+            spent_pool = 0 if pool is None else pool["decisions"]
+            # RECURSIVE R4-A: the experiment the gap's explanations call for before the search (none: the search as
+            # it was); an explanation held ends the night's work on the gap; else the search runs, its starts the
+            # explanations' shapes too (_decode)
+            # RECURSIVE R4-B third: the experiments only when the search still evaluates once after them (else none:
+            # the explanations' starts and a held explanation as before, with nothing to spend)
+            fits = left - spent_pool - EXPERIMENTS_MOST >= candidate.least(late, gap)
+            planned = hypotheses.plan(late, gap, left - spent_pool if fits else 0, _seed(cycle_id), now,
+                                      signature=sig, generic=generic, stop=stop)
+            if stop is not None and stop():
+                raise candidate.Interrupted(planned["spent"])
+        except candidate.Interrupted as cut:
+            return ("interrupted", spent_pool + cut.decisions)
         found = None if planned["no_change"] else candidate.search(
             late, gap, left - planned["spent"], _seed(cycle_id), signature=sig, now=now, slice_budget=0,
             generic=generic, pool=pool)
@@ -574,6 +586,10 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
     out = _late(db, work)
     if isinstance(out, tuple) and out[0] == "practice_unmatched":     # the fidelity gate failed: nothing proposed
         return _unmatched(db, cycle_id, n, gap, now, budget, began, {"fidelity": out[1], "n": mixed["n"]}, out[2])
+    if isinstance(out, tuple) and out[0] == "interrupted":    # stopped between variants: the next sub-step draws again
+        with store.write(db):
+            return _write(db, cycle_id, n, gap, now, budget, began, ran="sets", stage="sets", decisions=out[1],
+                          stopped="interrupted")
     return _stop(db, cycle_id, n, gap, now, budget, began, "sets", *out) if isinstance(out, tuple) else out
 
 
@@ -784,6 +800,12 @@ def _encode(state) -> dict:
         out["weights"] = list(state["weights"])
     if state.get("frames") is not None:         # the parent's cells, day by day (-1: an untraced day)
         out["frames"] = [[-1 if c is None else c for c in f] for f in state["frames"]]
+    if state.get("parent_right") is not None:   # deferral, reported only (spec v1 L2): the parent's right days on
+        defer = {"act": [list(d) for d in state["parent_right"]]}     # each training variant, its counts and the best's
+        for key, side in (("baseline", "parent_deferral"), ("decisions", "deferral")):
+            if state.get(side) is not None:
+                defer[key] = [state[side][k] for k in ("defers", "decisions", "given_up")]
+        out["defer"] = defer
     if state.get("training") is not None:
         out |= {"training": dict(state["training"]), "divergence": state["divergence"]}
     return out
@@ -824,6 +846,12 @@ def _decode(db, gap, r, *, searching=True) -> dict | None:
              "parent_utility": r.get("baseline"), "done": False, "weights": r.get("weights"),
              "frames": None if "frames" not in r else [[None if c < 0 else c for c in f] for f in r["frames"]],
              "local": None if r.get("weights") is None else candidate.local_of(db, gap)}
+    defer = r.get("defer") or {}
+    if "act" in defer:
+        state["parent_right"] = [list(d) for d in defer["act"]]
+        for key, side in (("baseline", "parent_deferral"), ("decisions", "deferral")):
+            if key in defer:
+                state[side] = dict(zip(("defers", "decisions", "given_up"), defer[key]))
     if "training" in r:
         state |= {"training": dict(r["training"]), "divergence": r["divergence"], "done": True}
     return state
@@ -981,7 +1009,8 @@ def summary(db, cycle_id) -> dict:
     opened = db.execute("SELECT count(*) FROM learning_gaps WHERE opened_at>=? AND (? IS NULL OR opened_at<=?)",
                         (opened_at, closed_at, closed_at)).fetchone()[0]
     results = [json.loads(r[0]) for r in rows]
-    experiments = sum(1 for r in results if r["ran"] in ("sets", "test")) \
+    experiments = sum(1 for r in results if r["ran"] == "test" or (r["ran"] == "sets" and r.get("stopped") !=
+                                                                   "interrupted")) \
         + sum(1 for r in results if r["ran"] == "detect" and r["stage"] in ("slice", "test"))
     tested = [r[1] for r, x in zip(rows, results) if x["ran"] == "test"]
     passed, failed = tested.count("as_predicted"), tested.count("not_as_predicted")
@@ -1008,8 +1037,10 @@ def summary(db, cycle_id) -> dict:
                                "opened_at<=?) ORDER BY cause", (opened_at, closed_at, closed_at)):
         if diagnose.evidence_sentence(cause):      # a gap from the scopes' own later readings (spec 19.3)
             lines.append(diagnose.evidence_sentence(cause))
+    uncertain = [lines[3]] + [x for x in lines[4:] if x.startswith("Practice ")]   # spec v1 L4: the report's groups
     return {"kept": True, "gaps_opened": opened, "experiments": experiments, "passed": passed, "not_passed": failed,
-            "spent": used, "budget": budget, "next": word, "lines": lines}
+            "spent": used, "budget": budget, "next": word, "lines": lines,
+            "groups": {"reviewed": [x for x in lines if x not in uncertain], "uncertain": uncertain}}
 
 
 def unmatched_sentence(result, match_min=config.MATCH_MIN) -> str:

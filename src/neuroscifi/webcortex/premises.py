@@ -30,6 +30,14 @@ Forget: purge() (called in the forget's transaction, governance._web_finish, and
 governance.replay_web_forgets) marks the dependents of a premise that is gone with reason 'premise_forgotten' (the mark
 does not name what was forgotten), then deletes every premise row and mark that names a record no longer held.
 Setting: WebConfig.premise_recheck (on: records and marks are display-only).
+
+Tasks (V1 K1, spec section 5.2; migration 34): a finished task records the knowledge its answer drew on (`used`: every
+id of its report's memory.knowledge_ids, not only those its text shows) and the knowledge its consolidation made
+(`produced`) in web_task_premises (record_task). A task is never marked: affected_tasks() joins those rows over the
+supersedes chain of an item when asked, and lists the finished tasks that rest on a version of it that no longer holds
+(replaced, rejected or archived). The owner's own decisions (knowledge.decide, knowledge._owner_status and a
+superseding knowledge.assert_fact) mark the knowledge and hypotheses resting on the item as consolidation does
+(owner_changed). purge() deletes the rows naming a task or an item no longer held.
 """
 from __future__ import annotations
 
@@ -202,6 +210,85 @@ def failed_prediction(db, pred: dict, now) -> list[int]:
     return out
 
 
+# ---- the owner's decisions and the tasks that rest on knowledge (V1 K1) ---------------------------------------------------
+
+# the reason a mark records when the owner takes an item out of current knowledge (web_rechecks.reason's words)
+OWNER_REASONS = {"rejected": "premise_contradicted", "archived": "premise_superseded",
+                 "superseded": "premise_superseded"}
+FINISHED = ("completed", "partial")
+_CHANGED = {"rejected": "which you rejected", "archived": "which you archived"}
+
+
+def owner_changed(db, knowledge_id, status, now) -> list[int]:
+    """The owner rejected, archived or (by asserting another value) superseded a knowledge item: mark the knowledge
+    and hypotheses resting on it, as a consolidation's change does (nothing changes in them). Caller owns the txn."""
+    if status not in OWNER_REASONS or not enabled(db):
+        return []
+    return premise_changed(db, "knowledge", knowledge_id, OWNER_REASONS[status], now)
+
+
+def tasks_present(db) -> bool:
+    """Migration 34 is present (web_task_premises)."""
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_task_premises'").fetchone() \
+        is not None
+
+
+def record_task(db, task_id, report) -> int:
+    """A task finished with `report`: record every knowledge item its answer drew on (memory.knowledge_ids) as `used`
+    and every item its consolidation made as `produced`. Ids no longer held are skipped. Caller owns the txn.
+    Returns the rows written (0 while the setting is off)."""
+    if not tasks_present(db) or not enabled(db):
+        return 0
+    memory = (report or {}).get("memory") if isinstance(report, dict) else None
+    used = [i for i in ((memory or {}).get("knowledge_ids") or []) if isinstance(i, int) and not isinstance(i, bool)]
+    rows = [(task_id, kid, "used") for kid in dict.fromkeys(used)
+            if db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (kid,)).fetchone()]
+    rows += [(task_id, kid, "produced") for (kid,) in db.execute("SELECT id FROM web_knowledge WHERE task_id=? "
+                                                                 "ORDER BY id", (task_id,)).fetchall()]
+    before = db.total_changes
+    db.executemany("INSERT OR IGNORE INTO web_task_premises(task_id, knowledge_id, relation) VALUES(?,?,?)", rows)
+    return db.total_changes - before
+
+
+# every version linked to the item by superseded_by, either way (the item itself included)
+_CHAIN = ("WITH RECURSIVE chain(id) AS (VALUES(?) UNION SELECT k.superseded_by FROM web_knowledge k JOIN chain c "
+          "ON k.id = c.id WHERE k.superseded_by IS NOT NULL UNION SELECT k.id FROM web_knowledge k JOIN chain c ON "
+          "k.superseded_by = c.id) ")
+
+
+def _says(relation, kid, status, successor):
+    change = _CHANGED.get(status) or (f"which knowledge #{successor} replaced" if successor is not None else
+                                      f"which is now {status}")
+    return f"{'its answer used' if relation == 'used' else 'it found'} knowledge #{kid}, {change}"
+
+
+def affected_tasks(db, knowledge_id=None, *, limit=50) -> list[dict]:
+    """The finished tasks that rest on a version of knowledge item `knowledge_id`'s supersedes chain that no longer
+    holds (replaced, rejected or archived since): a join computed now, nothing is stored or marked. Without an id,
+    those of every item. Newest first; `says` is the line for the owner. Read-only."""
+    if not tasks_present(db):
+        return []
+    marks = ",".join("?" * len(state.LIVE_KNOWLEDGE))
+    head, join, params = ("", "", ()) if knowledge_id is None else \
+        (_CHAIN, "JOIN chain ON chain.id = p.knowledge_id ", (int(knowledge_id),))
+    rows = db.execute(
+        f"{head}SELECT p.task_id, p.knowledge_id, p.relation, k.status, k.superseded_by, t.objective, t.finished_at "
+        f"FROM web_task_premises p {join}JOIN web_knowledge k ON k.id = p.knowledge_id JOIN web_tasks t ON "
+        f"t.id = p.task_id WHERE k.status NOT IN ({marks}) AND t.status IN ('completed','partial') ORDER BY "
+        "t.finished_at DESC, p.task_id, p.knowledge_id, p.relation LIMIT ?",
+        (*params, *state.LIVE_KNOWLEDGE, int(limit))).fetchall()
+    return [{"task_id": tid, "knowledge_id": kid, "relation": rel, "knowledge_status": status, "question": objective,
+             "finished_at": finished, "says": _says(rel, kid, status, successor)}
+            for tid, kid, rel, status, successor, objective, finished in rows]
+
+
+def affected_listing(db, knowledge_id=None, *, limit=50) -> dict:
+    """`nsf knowledge rechecks`'s listing of affected tasks (affected_tasks), with what it means in plain words."""
+    return {"tasks": affected_tasks(db, knowledge_id, limit=limit),
+            "note": "Finished answers that rest on knowledge that was replaced, rejected or archived after them. They "
+                    "are kept as they were; ask the question again for an answer from what is known now."}
+
+
 # ---- consolidation hook --------------------------------------------------------------------------------------------------
 
 def after_consolidation(db, task_id, summary, now) -> dict:
@@ -217,6 +304,10 @@ def after_consolidation(db, task_id, summary, now) -> dict:
         if row is not None:
             out["premises"] += record(db, "knowledge", kid, [("claim", c, "supported_by")
                                                              for c in state.loads(row[0], [])], now)
+    if tasks_present(db):            # V1 K1: what this task produced, whichever path finishes it
+        db.executemany("INSERT OR IGNORE INTO web_task_premises(task_id, knowledge_id, relation) "
+                       "SELECT ?, id, 'produced' FROM web_knowledge WHERE id=? AND task_id=?",
+                       [(task_id, kid, task_id) for kid in dict.fromkeys(summary.get("provisional") or [])])
     for s in summary.get("superseded") or []:
         out["marked"] += premise_changed(db, "knowledge", s.get("old"), "premise_superseded", now,
                                          cause={"task_id": task_id})
@@ -345,9 +436,15 @@ def purge(db, now) -> dict:
     """After records were forgotten (live forget or a restore's replay): the held dependents of a premise that is
     gone are marked 'premise_forgotten' (the mark names no forgotten id); then every premise row and mark naming a
     record no longer held is deleted, and a mark's cause that names one loses that cause. Caller owns the txn.
-    Hypothesis details naming a removed record are pruned too. Returns {"premises_removed", "rechecks_removed",
-    "marked", "details_removed"} (zeros when lane K's migration is absent)."""
+    Hypothesis details naming a removed record are pruned too, and web_task_premises rows naming a task or an item no
+    longer held. Returns {"premises_removed", "rechecks_removed", "marked", "details_removed", "rechecks_closed"} and
+    "task_premises_removed" with migration 34 (zeros when lane K's migration is absent)."""
     out = {"premises_removed": 0, "rechecks_removed": 0, "marked": 0, "details_removed": 0, "rechecks_closed": 0}
+    if tasks_present(db):           # V1 K1: what a task used or produced, once either is gone
+        out["task_premises_removed"] = db.execute(
+            "DELETE FROM web_task_premises WHERE NOT EXISTS (SELECT 1 FROM web_knowledge k WHERE "
+            "k.id = web_task_premises.knowledge_id) OR NOT EXISTS (SELECT 1 FROM web_tasks t WHERE "
+            "t.id = web_task_premises.task_id)").rowcount
     if not present(db):
         return out
     gone = db.execute(f"SELECT DISTINCT p.premise_kind, p.premise_id FROM web_premises p WHERE {_GONE_PREMISE}"

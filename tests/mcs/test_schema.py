@@ -24,6 +24,7 @@ W4_TABLES = ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "
 SLEEP_TABLES = ("sleep_cycles", "sleep_steps", "sleep_agenda", "sleep_snapshots")  # 27 (tests/sleep/test_sleep_schema)
 LEARNING_TABLES = schema.LEARNING_TABLES                    # 28 (tests/learning/test_learning_schema.py)
 NERVOUS_TABLES = schema.NERVOUS_TABLES                      # 29 and 30 (tests/nervous/test_nervous_schema*.py)
+V1_TABLES = schema.WEB_TASK_PREMISES_TABLES                 # 34 (tests/instance/test_knowledge_ids_migration.py)
 COLUMNS = ("id", "family", "target_kind", "target_ref", "scope_digest", "epoch_digest", "issued_at",
            "issued_state_version", "due_at", "distribution", "mechanism", "mechanism_version", "settlement_rule",
            "outcome_source", "outcome", "settled_at", "status")
@@ -384,7 +385,7 @@ def test_an_individual_of_schema_21_is_checkpointed_then_migrated_and_nothing_el
         db.close()
     after = _dump(path)
     assert set(after) - set(before) == {"mcs_predictions", "mcs_refs", *W4_TABLES, *SLEEP_TABLES, *LEARNING_TABLES,
-                                             *NERVOUS_TABLES}
+                                             *NERVOUS_TABLES, *V1_TABLES}
     assert all(after[t] == [] for t in set(after) - set(before))
     assert after["checkpoints"][:len(before["checkpoints"])] == before["checkpoints"]
     assert dict(after["counters"]) == dict(before["counters"]) | {

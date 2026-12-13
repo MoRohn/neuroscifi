@@ -19,7 +19,7 @@ import pytest
 
 import sleep_testkit as sk
 from neuroscifi.instance import schema, store
-from neuroscifi.learning import candidate, config, estimate, record
+from neuroscifi.learning import candidate, config, estimate, practice, record
 from neuroscifi.learning import cycle as learning
 from neuroscifi.sleep import cli as sleep_cli, cycle, foreground, refs, report
 
@@ -211,7 +211,8 @@ def _upgraded(rows, now):
 def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_step(tmp_path, mode):
     """The twin run: one individual made by the code before this package (with decisions, so `observe` holds
     traces), copied; a whole sleep cycle run on one copy by that code and on the other by this tree, each in a fresh
-    process: the step plan, every row of every table and the report are the same. `caps`: at observe with data over
+    process: the step plan, every row of every table and the report are the same (the report's read-time groups
+    apart, spec v1 L4). `caps`: at observe with data over
     every storage cap, the night's prune removes learning rows, and every other table is still the same."""
     runner = _load("_before")
     old = _before(tmp_path)
@@ -226,8 +227,9 @@ def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_
         out[label] = json.loads((tmp_path / f"{label}.json").read_text())
     before, now = out["before"], out["now"]
     assert now["done"]["state"] == "completed" and now["plan"] == before["plan"]
-    assert set(now["tables"]) == set(before["tables"]) | set(schema.NERVOUS_TABLES)   # 29's, 30's tables, empty
-    assert all(now["tables"][name] == [] for name in schema.NERVOUS_TABLES)
+    added = schema.NERVOUS_TABLES + schema.WEB_TASK_PREMISES_TABLES
+    assert set(now["tables"]) == set(before["tables"]) | set(added)                  # 29's, 30's, 34's tables, empty
+    assert all(now["tables"][name] == [] for name in added)
     # this tree upgrades the copy to 29 and takes one safety copy before it does (store.SAFETY_COPY_LAST), which
     # moves the state version once; 29's empty tables make the file a few pages larger, which the night records
     assert before["tables"]["checkpoints"] == [] and len(now["tables"]["checkpoints"]) == 1
@@ -238,6 +240,11 @@ def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_
             assert _upgraded(now["tables"][name], True) == _upgraded(rows, False), name
     def text(report):
         return [[json.dumps(report, sort_keys=True, separators=(",", ":"))]]
+    # spec v1 L4: every report read now has its lines under four headings ("groups", read-time only, never stored);
+    # the lines themselves are compared under "wake", and nothing at off or observe adds to the groups
+    grouped = now["report"].pop("groups")
+    assert sorted(json.dumps(x, sort_keys=True) for g in grouped for x in g["lines"]) == \
+        sorted(json.dumps(x, sort_keys=True) for x in now["report"]["wake"]["lines"])
     assert _upgraded(text(now["report"]), True) == _upgraded(text(before["report"]), False)
     assert "learning" not in now["report"]
     if mode == "caps":          # what the caps removed: learning rows only
@@ -309,6 +316,101 @@ def test_learning_sleep_the_owners_activity_stops_the_night_within_one_sub_step(
     done = night(db, NIGHT + 120)
     assert done["state"] == "completed" and done["cycle"] == out["cycle"]
     assert learn_rows(db)[-1][1:] == ("test", "done")
+    db.close()
+
+
+REAL_MATCH = learning._match        # the matching step as the product runs it, before planted() replaces it
+
+
+def pooled(monkeypatch):
+    """The sets stage with its pool lives (candidate.pool_lives at the small search's size, by the product's own
+    _match), the fidelity gate let through: the stage's long part is these lives, one practice.run per variant."""
+    monkeypatch.setattr(learning, "_match", REAL_MATCH)
+    monkeypatch.setattr(candidate, "pool_lives", functools.partial(candidate.pool_lives, n_train=4, horizon=8))
+    monkeypatch.setattr(practice, "fidelity", lambda *a: {"passed": True, "failed": []})
+
+
+def left_by(db):
+    """What a night leaves besides its own rows and its times: the gap, the explanations, the candidates and every
+    experiment that is not a sub-step's row (searches, tests, the explanations' experiments) with its budget apart."""
+    gaps = db.execute("SELECT status, next_word FROM learning_gaps").fetchall()
+    hypotheses = db.execute("SELECT label, prior, posterior, status FROM learning_hypotheses ORDER BY label").fetchall()
+    candidates = db.execute("SELECT state, rule_word, payload, divergence FROM learning_candidates ORDER BY created_at"
+                            ).fetchall()
+    # sorted: the experiments one stage writes share one instant, and their ids are random
+    experiments = sorted(db.execute("SELECT kind, execution, design, result_word, state, cursor FROM "
+                                    "learning_experiments WHERE cycle_id IS NULL").fetchall(), key=repr)
+    budgets = sorted(db.execute("SELECT kind, design, budget FROM learning_experiments WHERE cycle_id IS NULL"
+                                ).fetchall(), key=repr)
+    return {"gaps": gaps, "hypotheses": hypotheses, "candidates": candidates, "experiments": experiments}, budgets
+
+
+def test_learning_sleep_the_owners_activity_mid_sets_stops_it_within_one_variant_and_it_resumes_once(tmp_path,
+                                                                                                     monkeypatch):
+    """Spec v1 L3: the sets stage asks Sleep's stop (the owner's activity, a cancel) between two variants of its pool
+    lives (and between the explanations' experiments, and before the search begins). The owner's task arrives while
+    the parent lives its third pool variant: no further variant is lived, nothing of the stage is written but its
+    row (`stopped` interrupted, the stage still `sets`, charged the decisions the three lives took), and the night
+    yields. Resumed, the stage draws its sets once (the report counts one experiment for it): the end state is an uninterrupted twin night's (the same gap,
+    explanations, candidate and experiments), the search's recorded budget lower by exactly the interrupted charge
+    (the night's budget counts what was computed)."""
+    (tmp_path / "twin").mkdir()
+    twin = planted(tmp_path / "twin", monkeypatch, small=True)
+    pooled(monkeypatch)
+    pools = []
+    real_pool = candidate.pool_lives
+    monkeypatch.setattr(candidate, "pool_lives", lambda *a, **k: pools.append(real_pool(*a, **k)) or pools[-1])
+    whole = night(twin.db)
+    assert whole["state"] == "completed" and learn_rows(twin.db, whole["cycle"])[1][1:] == ("sets", "slice")
+    assert len(pools) == 1 and len(pools[0]["lives"]) == candidate.POOL * 4      # the pool was lived, once
+    expected, budgets = left_by(twin.db)
+    assert expected["candidates"] and twin.db.execute("SELECT count(*) FROM learning_candidates WHERE rule_word IS "
+                                                      "NOT NULL").fetchone()[0] == 1
+    twin.db.close()
+
+    kit = planted(tmp_path, monkeypatch, small=True)
+    pooled(monkeypatch)
+    db = kit.db
+    busy, lived, real_run, real_active = {"on": False}, [], practice.run, foreground.active
+    monkeypatch.setattr(foreground, "active", lambda *a, **k: "owner_task" if busy["on"] else real_active(*a, **k))
+
+    def run(env, params, **kwargs):
+        out = real_run(env, params, **kwargs)
+        lived.append((kwargs.get("tail", False), len(out["records"]), busy["on"]))
+        if kwargs.get("tail") and len(lived) == 3:     # the owner's task arrives during the third pool life
+            busy["on"] = True
+        return out
+    monkeypatch.setattr(practice, "run", run)
+    out = cycle.advance(db, NIGHT)
+    assert out["state"] == "yielding" and out["reason"] == "owner_task"
+    assert [x[0] for x in lived] == [True] * 3 and not any(x[2] for x in lived)    # no variant after the signal
+    assert learn_rows(db, out["cycle"]) == [(1, "detect", "sets"), (2, "sets", "sets")]
+    result, cost = (json.loads(v) for v in db.execute(
+        "SELECT result, cost FROM learning_experiments WHERE cycle_id=? AND substep=2", (out["cycle"],)).fetchone())
+    assert result == {"ran": "sets", "stage": "sets", "stopped": "interrupted"}
+    assert cost["decisions"] == sum(x[1] for x in lived) > 0
+    assert db.execute("SELECT count(*) FROM learning_experiments WHERE cycle_id IS NULL").fetchone()[0] == 0
+    assert db.execute("SELECT count(*) FROM learning_candidates").fetchone()[0] == 0
+    assert db.execute("SELECT status FROM learning_gaps").fetchone()[0] == "investigating"
+    charged = cost["decisions"]
+
+    busy["on"] = False
+    done = night(db, NIGHT + 120)
+    assert done["state"] == "completed" and done["cycle"] == out["cycle"]
+    rows = learn_rows(db)
+    assert [r[1] for r in rows][:3] == ["detect", "sets", "sets"] and [r[1] for r in rows].count("sets") == 2
+    assert report.of(db, done["cycle"])["learning"]["experiments"] == sum(r[1] == "test" for r in rows) + 1
+    if rows[-1][1:] != ("test", "done"):            # the extra sub-step: the test falls to the next night
+        assert night(db, NIGHT + DAY)["state"] == "completed"
+    found, spent = left_by(db)
+    assert found == expected
+    assert [k[:2] for k in spent] == [k[:2] for k in budgets]
+    for (kind, _, mine), (_, _, theirs) in zip(spent, budgets):
+        mine, theirs = json.loads(mine), json.loads(theirs)
+        if kind == "search":
+            assert mine == {"decisions": theirs["decisions"] - charged}
+        else:
+            assert mine == theirs
     db.close()
 
 
@@ -426,20 +528,26 @@ def test_learning_sleep_the_report_has_a_learning_section_only_for_a_night_at_pr
     second = night(db, NIGHT + DAY)
     section = report.of(db, second["cycle"])["learning"]
     assert set(section) == {"kept", "gaps_opened", "experiments", "passed", "not_passed", "spent", "budget", "next",
-                            "lines"} and section["kept"] is True
+                            "lines", "groups"} and section["kept"] is True
+    assert section["groups"] == {"reviewed": section["lines"][:3], "uncertain": section["lines"][3:]}   # spec v1 L4
     assert section["lines"][0].startswith("Learning: ") and len(section["lines"]) == 4
     assert "learning" not in report.of(db, first["cycle"])
     for line in section["lines"]:
         assert not re.search(r"lg_|lc_|le_|slc_|[0-9a-f]{16}", line)    # no id, no digest: plain words and numbers
-    # `nsf sleep report` prints the section's lines
+    # `nsf sleep report` prints the section's lines under the report's headings (spec v1 L4)
     _, said = sleep_cli._cmd_report(db, argparse.Namespace(cycle=second["cycle"]), NIGHT + 2 * DAY)
-    assert said[-4:] == section["lines"]
+    heads = [i for i, line in enumerate(said) if line in sleep_cli.GROUP_WORDS.values()]
+    assert said[heads[0]] == "What was reviewed:" and said[heads[1] - 3:heads[1]] == section["lines"][:3]
+    uncertain = said.index("What is still uncertain:")
+    assert said[uncertain + 1:].count(section["lines"][3]) == 1
     # once the storage caps have removed the night's rows, it says the detail is no longer kept
     with store.write(db):
         db.execute("DELETE FROM learning_experiments WHERE cycle_id=?", (second["cycle"],))
     assert report.of(db, second["cycle"])["learning"] == {"kept": False, "lines": [learning.NOT_KEPT]}
     _, said = sleep_cli._cmd_report(db, argparse.Namespace(cycle=second["cycle"]), NIGHT + 2 * DAY)
-    assert said[-1] == learning.NOT_KEPT and not any(line.startswith("Budget spent") for line in said)
+    heads = [i for i, line in enumerate(said) if line in sleep_cli.GROUP_WORDS.values()] + [len(said)]
+    assert said[0:heads[0]] and said[heads[0]] == "What was reviewed:" and learning.NOT_KEPT in said[heads[0]:heads[1]]
+    assert not any(line.startswith("Budget spent") for line in said)
     db.close()
 
 

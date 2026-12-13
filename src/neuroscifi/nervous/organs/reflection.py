@@ -217,12 +217,14 @@ def _under(db, episode_id: str, grant_id: str) -> bool:
 
 def narratives(db, environment: str, verbs, k: int = 2, *, grant_id: str | None = None) -> list[dict]:
     """The narrative memory for a task of `environment` with these plan verbs under the grant `grant_id` (see the
-    module docstring): only episodes that acted under that grant alone (ruling R-16). Without a grant id, nothing."""
+    module docstring): only episodes that acted under that grant alone (ruling R-16), and none a retired skill
+    carried (skills.retired_carried, spec v1 N-f). Without a grant id, nothing."""
     if not isinstance(grant_id, str) or not grant_id:
         return []
+    from .. import skills
     found = [e for e in record.episodes(db, environment=environment, limit=200)
              if e.get("outcome") is not None and list(e["verbs"] or []) == list(verbs or ())
-             and _under(db, e["id"], grant_id)]
+             and _under(db, e["id"], grant_id) and not skills.retired_carried(db, e)]     # spec v1 N-f
     first = [next((e for e in found if e["outcome"] == "verified"), None),
              next((e for e in found if e["outcome"] in ("failed", "exhausted", "unverified")), None)]
     chosen = [e for e in first if e is not None]

@@ -164,6 +164,31 @@ def test_learning_cycle_runs_stage_by_stage_and_each_sub_step_writes_once(night)
         assert "lg_" not in text and "lc_" not in text and "le_" not in text   # a cursor holds no id
 
 
+def test_learning_cycle_a_sliced_night_records_the_deferral_of_its_training_variants(night):
+    """Spec v1 L2: the deferral the search reports (reported only) crosses the night's cursor between slices: the
+    search's result and the candidate's training record carry the "defer" of the best found against rules-v1 on the
+    training variants the cursor names, lived again here; the test's figures carry their own."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    run(db, cid)
+    stages = rows(db, cid)
+    assert sum(s[1] == "slice" for s in stages) >= 2                          # the search ran in slices
+    cursor = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND "
+                                   "json_extract(result, '$.stage') = 'test'", (cid,)).fetchone()[0])
+    (result,) = [json.loads(r) for (r,) in db.execute(
+        "SELECT result FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL AND state='done'")]
+    training, tested = (json.loads(v) for v in db.execute(
+        "SELECT training, test FROM learning_candidates WHERE state IN ('eligible','rejected')").fetchone())
+    part = {k: cursor[k] for k in practice.GENERATOR_KEYS if k in cursor}
+    envs = [practice.environment(part, s, horizon=cursor.get("horizon")) for s in cursor["train"]["seed"]]
+    best = [practice.run(env, tuple(cursor["parameters"])) for env in envs]
+    parent = [practice.run(env, None) for env in envs]
+    expected = candidate._reported(candidate._deferral(best, candidate._right_days(parent, envs)),
+                                   candidate._deferral(parent))
+    assert result["defer"] == training["defer"] == expected
+    assert set(tested["defer"]) == {"share", "baseline", "act"}
+
+
 def test_learning_cycle_a_crash_between_sub_steps_resumes_at_the_cursor_to_the_same_candidate(tmp_path, monkeypatch,
                                                                                              night):
     kit, opener = night
@@ -243,6 +268,45 @@ def test_learning_cycle_seconds_are_checked_before_a_stage(night):
     assert out[0] == {"n": 0} and out[1:] == [{"skipped": "cycle_budget_spent"}] * 2
     assert [r[1:3] for r in rows(db, cid)] == [("detect", "sets")]               # the cursor waits for a night
     assert learning.step(db, cid, 4, now=NIGHT + 4)["n"] > 0                     # with seconds, the sets are drawn
+
+
+def test_learning_cycle_a_stop_between_two_experiment_variants_ends_the_sets_stage_and_it_runs_again(night,
+                                                                                                    monkeypatch):
+    """Spec v1 L3 (the explanations' side; the pool lives' is tests/sleep/test_learning_sleep_step.py's): stop()
+    true after the first variant an experiment lives ends the sets stage before the next variant, with nothing
+    written but its row (`stopped` interrupted, the stage still `sets`, charged what was lived); the next sub-step
+    draws the sets as a stage never stopped does (a stop() never true is the control: the same rows as no stop)."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    lived, real_run = [], practice.run
+
+    def counted(env, params, **kwargs):
+        out = real_run(env, params, **kwargs)
+        lived.append(out["counters"]["decisions"])
+        return out
+    monkeypatch.setattr(practice, "run", counted)
+    from neuroscifi.learning import hypotheses
+
+    replayed, real_replay = [], hypotheses.run_replay       # a replay experiment before it: its decisions count too
+    monkeypatch.setattr(hypotheses, "run_replay", lambda *a: replayed.append(real_replay(*a)) or replayed[-1])
+    asked = []
+    assert learning.step(db, cid, 1, now=NIGHT + 1) == {"n": 0}
+    before = kit.rows()
+    out = learning.step(db, cid, 2, now=NIGHT + 2, stop=lambda: asked.append(len(lived)) or len(lived) >= 1)
+    assert len(lived) == 1 and asked[-1] == 1                    # asked after the first variant; none lived after
+    assert out == {"n": lived[0] + sum(r["decisions"] for r in replayed)}
+    result = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=2",
+                                   (cid,)).fetchone()[0])
+    assert result == {"ran": "sets", "stage": "sets", "stopped": "interrupted"}
+    after = kit.rows()
+    assert {k: v for k, v in after.items() if k != "learning_experiments"} == \
+        {k: v for k, v in before.items() if k != "learning_experiments"}
+    assert len(after["learning_experiments"]) == len(before["learning_experiments"]) + 1
+    lived.clear()
+    assert learning.step(db, cid, 3, now=NIGHT + 3, stop=lambda: False)["n"] > 0     # the control
+    assert [r[1:3] for r in rows(db, cid)] == [("detect", "sets"), ("sets", "sets"), ("sets", "slice")]
+    assert db.execute("SELECT count(*) FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL"
+                      ).fetchone()[0] == 1
 
 
 def test_learning_cycle_at_observe_or_off_the_step_does_nothing(night):

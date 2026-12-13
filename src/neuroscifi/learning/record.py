@@ -567,10 +567,13 @@ def _decided_by(harness):
     raise ValidationError("only a harness passes its marker; the owner's decision passes none")
 
 
-def _ledger(db, candidate, decision, decided_by, now):
-    """One improvement_ledger row for an adoption (`retain`) or a rollback (`revert`) of `candidate`."""
+def _ledger(db, candidate, decision, decided_by, now, restored_from=None):
+    """One improvement_ledger row for an adoption (`retain`) or a rollback (`revert`) of `candidate`; a parent made
+    active again by the rollback of `restored_from` says so, not "adopted by you"."""
     cid, gap_id, destination, lineage, test = candidate
     words = {"retain": "adopted by you", "revert": "rolled back"}[decision]
+    if restored_from is not None:
+        words = f"active again after you rolled back candidate {restored_from}"
     if decided_by == "harness_owner":
         words += " (a harness world's simulated owner)"
     db.execute("INSERT INTO improvement_ledger(capability,level,change,evidence,generalisation,regressions,cost,"
@@ -582,11 +585,12 @@ def _ledger(db, candidate, decision, decided_by, now):
                 now))
 
 
-def activate(db, candidate_id, now, *, harness=None) -> dict:
+def activate(db, candidate_id, now, *, harness=None, restored_from=None) -> dict:
     """Adopt a candidate: it becomes the active one for its capability (the one active before is superseded), and one
     improvement_ledger row says so, in one transaction. The candidate must be eligible, rolled back or superseded
     (tested and found eligible), with a destination that changes a response; an adapter is adopted by a harness
-    world's simulated owner only (HARNESS_OWNER). Returns {"active", "superseded"}."""
+    world's simulated owner only (HARNESS_OWNER). `restored_from`: the child whose rollback makes this parent active
+    again; the ledger row says that, not "adopted by you". Returns {"active", "superseded"}."""
     by = _decided_by(harness)
     now = _time(now, "now")
     with _tx(db):
@@ -610,14 +614,18 @@ def activate(db, candidate_id, now, *, harness=None) -> dict:
                (", decided_by=?, decided_at=?, updated_at=max(updated_at, ?)", (by, now, now)))
         db.execute("UPDATE learning_gaps SET status='adopted', updated_at=max(updated_at, ?) "
                    "WHERE id=? AND status='eligible'", (now, row[1]))
-        _ledger(db, row[:5], "retain", by, now)
+        _ledger(db, row[:5], "retain", by, now, restored_from)
         store.bump_state_version(db)
     return {"active": candidate_id, "superseded": before}
 
 
 def rollback(db, candidate_id, now, *, harness=None) -> dict:
-    """Roll back the active candidate: it is rolled back, none is active (the rules in force decide again), and one
-    improvement_ledger row says so, in one transaction."""
+    """Roll back the active candidate: it is rolled back, none is active (the rules in force decide again), the
+    reference requests it made that are still open are closed as a model change naming it (spec v1 L1: no request of
+    a candidate that is gone stays open or counts), and one improvement_ledger row says so, in one transaction.
+    Returns {"rolled_back", "closed"}: the ids of the requests closed."""
+    from ..instance import executive
+
     by = _decided_by(harness)
     now = _time(now, "now")
     with _tx(db):
@@ -627,9 +635,21 @@ def rollback(db, candidate_id, now, *, harness=None) -> dict:
             raise NotFound(f"no candidate {candidate_id}")
         _moved(db, "learning_candidates", candidate_id, "state", "active", "rolled_back", _CANDIDATE_MOVES,
                "candidate", (", decided_by=?, decided_at=?, updated_at=max(updated_at, ?)", (by, now, now)))
+        opened = db.execute("SELECT p.id, p.epoch FROM pending p JOIN learning_uses u ON u.pending_id = p.id "
+                            "WHERE u.candidate_id=? AND u.taken_action='test_reference' AND p.kind='test_reference' "
+                            "AND p.resolved_at IS NULL ORDER BY p.id", (candidate_id,)).fetchall()
+        text = f"{executive.MODEL_CHANGE} learned-v1 candidate {candidate_id}, which made this reference request, " \
+               "was rolled back"
+        for pid, _ in opened:
+            db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?", (now, text, pid))
+        if opened and store.config(db).mcs_observe:     # their predictions end as executive.close_superseded's do
+            for epoch in sorted({e for _, e in opened}):
+                ended = [pid for pid, e in opened if e == epoch]
+                executive._observe(db, lambda ledger, epoch=epoch, ended=ended: ledger.emit(db, now, epoch=epoch,
+                                                                                            ended=ended))
         _ledger(db, row, "revert", by, now)
         store.bump_state_version(db)
-    return {"rolled_back": candidate_id}
+    return {"rolled_back": candidate_id, "closed": [pid for pid, _ in opened]}
 
 
 def finalise_scope(db, trace_id, scope_digest, at):

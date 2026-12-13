@@ -30,6 +30,13 @@ never reach, and on eight variants it can overfit them (the test on 36 unseen va
 `defer_everything` in the experiment's result and the candidate's training record), because the evaluator separately
 requires a learned arm to beat "always defer".
 
+Unnecessary deferral is REPORTED, never judged (spec v1 L2; D-V6 keeps any keep-rule check against it for a registered
+amendment): the search's result and the candidate's training record carry it for the best the search found on the
+training variants, and the test's figures for the unseen variants, under the key "defer", in the record's existing
+fixed words: {"share": the candidate's deferrals over its decisions, "baseline": the parent's share, "act": the right
+acts given up, i.e. the days the candidate deferred where its parent, on the same day of the same variant, acted and
+was right (practice.reward's right act)}. keep() reads none of it.
+
 test(params, parent, spec) runs in a FRESH PROCESS: the interpreter started isolated (-I) with this package's own
 directory placed just before the first site-packages entry of its path (the copy the parent runs, which a bare `-m`
 could not guarantee in a checkout or worktree; the child refuses to run when `neuroscifi` is imported from anywhere
@@ -167,8 +174,9 @@ def _scores(envs, lives, costs, weights=None, frames=None):
 
 
 def _episodes(envs, params, costs, weights=None, frames=None):
-    """_scores of `params` (None: rules-v1) lived on each variant."""
-    return _scores(envs, [practice.run(env, params) for env in envs], costs, weights, frames)
+    """_scores of `params` (None: rules-v1) lived on each variant, and the lives (the deferral reported, spec v1 L2)."""
+    lives = [practice.run(env, params) for env in envs]
+    return _scores(envs, lives, costs, weights, frames), lives
 
 
 def frame(life) -> list:
@@ -216,6 +224,25 @@ def _merely_defers(runs) -> bool:
     """Whether a policy deferred at every decision it scored, having scored at least one."""
     scored = sum(s for *_, (s, _) in runs)
     return scored > 0 and scored == sum(d for *_, (_, d) in runs)
+
+
+def _right_days(lives, envs) -> list:
+    """[[the days (0-based) the life acted and was right]] of each life on its variant (practice.reward's right act)."""
+    return [[i for i, r in enumerate(life["records"]) if practice.reward([r], env, "V1")["acts_right"]]
+            for life, env in zip(lives, envs)]
+
+
+def _deferral(mine, right=None) -> dict:
+    """{"defers", "decisions", "given_up"} of the lives `mine` against the parent's right days on the same variants
+    (`right`, _right_days; None: none known): its deferrals, its decisions, and the deferrals on a day its parent acted
+    right."""
+    defers = decisions = given_up = 0
+    for i, life in enumerate(mine):
+        records, days = life["records"], right[i] if right else ()
+        defers += sum(r["decision"] == "defer" for r in records)
+        decisions += len(records)
+        given_up += sum(1 for i in days if i < len(records) and records[i]["decision"] == "defer")
+    return {"defers": defers, "decisions": decisions, "given_up": given_up}
 
 
 def _mean(values) -> float:
@@ -297,16 +324,29 @@ def _signature(conn, gap, signature, generic) -> dict:
     return practice.signature(raw)
 
 
-def pool_lives(conn, gap, signature, seed, parent, *, n_train=TRAIN_VARIANTS, horizon=None) -> dict:
+class Interrupted(Exception):
+    """A stage's `stop()` seen between two variants (spec v1 L3): `decisions` the simulated decisions lived before."""
+
+    def __init__(self, decisions):
+        super().__init__(int(decisions))
+        self.decisions = int(decisions)
+
+
+def pool_lives(conn, gap, signature, seed, parent, *, n_train=TRAIN_VARIANTS, horizon=None, stop=None) -> dict:
     """The parent's pool lives (spec 20.2, 20.4): the POOL x n_train training-pool variants a search of `gap` from
     `seed` draws (the even seeds), each lived by `parent` (None: rules-v1) with the readings-only tail and its final
     settlement. They give the night its weights, its fidelity check and the early states of nearest-state seeding
     (practice.life_state), in place of the probes. Writes nothing. {"seeds", "digests", "lives": [the records of each
-    life], "states": [each variant's early state or None], "decisions", "cpu_seconds", "n_train", "horizon"}."""
+    life], "states": [each variant's early state or None], "decisions", "cpu_seconds", "n_train", "horizon"}.
+    `stop()`, asked before each variant is lived, raises Interrupted when true (spec v1 L3)."""
     started = time.process_time()
     sig = _signature(conn, gap, signature, False)
     envs, seeds = practice.variants(sig, _seeds(seed, False), POOL * n_train, horizon=horizon)
-    lives = [practice.run(env, parent, tail=True)["records"] for env in envs]
+    lives = []
+    for env in envs:
+        if stop is not None and stop():
+            raise Interrupted(sum(len(life) for life in lives))
+        lives.append(practice.run(env, parent, tail=True)["records"])
     return {"seeds": seeds, "digests": [e["digest"] for e in envs], "lives": lives, "n_train": n_train,
             "horizon": horizon,
             "states": [practice.life_state(env, life) for env, life in zip(envs, lives)],
@@ -387,13 +427,15 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
         else:
             label, proposal = None, _step(state, state["seed"])
             state["steps"] += 1
-        runs = _episodes(train, proposal, state["costs"], state.get("weights"), state.get("frames"))
+        runs, lives = _episodes(train, proposal, state["costs"], state.get("weights"), state.get("frames"))
         state["spent"] += cost
         spent_here += cost
         state["evaluations"] += 1
         score = _mean([u for u, *_ in runs])
         if label == "parent":
             state["parent_utility"] = score
+            state["parent_right"] = _right_days(lives, train)       # reported only (spec v1 L2)
+            state["parent_deferral"] = _deferral(lives)
             if proposal is None:            # rules-v1 itself: RULES_LIKE stands for it among the starts
                 continue
             label = "learned-v1"
@@ -401,6 +443,7 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
             state["utility"], state["parameters"] = score, list(proposal)
             state["start"] = label or state["start"]
             state["deferred"] = _merely_defers(runs)
+            state["deferral"] = _deferral(lives, state.get("parent_right"))
             state["gained"] = True
     state["cpu_seconds"] += time.process_time() - started
     if state["done"]:
@@ -480,6 +523,14 @@ def _divergence(params, parent):
     return math.sqrt(sum((a - b) ** 2 for a, b in zip(params, base)))
 
 
+def _reported(mine, parent) -> dict | None:
+    """What a record carries under "defer" (module doc) from _deferral's counts of the candidate and of its parent."""
+    if not mine or not parent or not mine["decisions"] or not parent["decisions"]:
+        return None
+    return {"share": round(mine["defers"] / mine["decisions"], 6),
+            "baseline": round(parent["defers"] / parent["decisions"], 6), "act": mine["given_up"]}
+
+
 def _finish(conn, state, now):
     """The search's result and, when its best beats the parent, the candidate (`proposed`)."""
     gain = None if state["utility"] is None or state["parent_utility"] is None \
@@ -491,6 +542,9 @@ def _finish(conn, state, now):
         result["gain"] = round(gain, 6)
     if state["deferred"]:
         result["arm"] = "defer_everything"
+    deferral = _reported(state.get("deferral"), state.get("parent_deferral"))
+    if deferral is not None:
+        result["defer"] = deferral
     cost = {"decisions": state["spent"], "updates": 0, "cpu_seconds": round(state["cpu_seconds"], 3),
             "wall_seconds": round(max(0.0, time.time() - state["wall_started"]), 3)}
     better = gain is not None and gain > 0 and (state["parent"] is None or
@@ -502,6 +556,8 @@ def _finish(conn, state, now):
                     "decisions": state["spent"], "n": len(state["train"]["seeds"]), "control": state["start"]}
         if state["deferred"]:
             training["arm"] = "defer_everything"
+        if deferral is not None:
+            training["defer"] = deferral
         state["candidate"] = record.propose(conn, state["gap"], destination="procedural",
                                             payload=seam.payload(state["parameters"]), now=now,
                                             parent_id=state["parent_id"])
@@ -579,7 +635,8 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT, stop=None, started=None)
     `stop()` (asked every STOP_POLL seconds) is true, or when this call ends any other way; on Linux the child also
     dies with its parent (_GUARD, its own first act). `started()` is called once the child runs. Returns {"sets":
     [{"candidate": [utility per variant], "parent": [...], "candidate_interruptions", "parent_interruptions",
-    "decisions"}], "failed": None or a fixed word (overlap, start, timeout, stopped, child, digests)}.
+    "decisions", "candidate_defers", "parent_defers", "given_up" (the deferral counts, module doc)}], "failed": None or
+    a fixed word (overlap, start, timeout, stopped, child, digests)}.
 
     The launch seam: with LAUNCHER set, the child is started by LAUNCHER(argv, env=env, cwd=folder, stdin=text,
     timeout=seconds) instead of subprocess.Popen, handed exactly what the product's own launch uses: the argv
@@ -711,10 +768,13 @@ def _child(raw: str) -> dict:
         lives = [practice.run(env, candidate) for env in envs], [practice.run(env, parent) for env in envs]
         frames = None if table is None else [frame(life["records"]) for life in lives[1]]     # the parent's cells
         mine, theirs = (_scores(envs, side, costs, table, frames) for side in lives)
+        deferral = _deferral(lives[0], _right_days(lives[1], envs))       # reported only (spec v1 L2)
         item = {"candidate": [u for u, *_ in mine], "parent": [u for u, *_ in theirs],
                 "candidate_interruptions": sum(i for _, i, *_ in mine),
                 "parent_interruptions": sum(i for _, i, *_ in theirs),
-                "decisions": sum(d for *_, d, _ in mine), "digests": [e["digest"] for e in envs]}
+                "decisions": sum(d for *_, d, _ in mine), "digests": [e["digest"] for e in envs],
+                "candidate_defers": deferral["defers"], "parent_defers": _deferral(lives[1])["defers"],
+                "given_up": deferral["given_up"]}
         if local is not None:
             item["differ"], item["local"], item["differ_weight"], item["local_weight"] = _locality(*lives, local, table)
         out.append(item)
@@ -843,6 +903,13 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None, 
     if kept["local"] is not None:               # spec 20.3: [differing decisions in the gap's cell, all differing,
                                                 # the same two by weight]
         figures["local"] = list(kept["local"])
+    first = result["sets"][0] if result["sets"] else {}
+    if "given_up" in first:                     # reported only (spec v1 L2): keep() above read none of it
+        deferral = _reported({"defers": first["candidate_defers"], "decisions": first["decisions"],
+                              "given_up": first["given_up"]},
+                             {"defers": first["parent_defers"], "decisions": first["decisions"]})
+        if deferral is not None:
+            figures["defer"] = deferral
     decisions = 2 * sum(s["decisions"] for s in result["sets"])
     interrupted = result["failed"] == "stopped" or (result["failed"] == "timeout" and timeout < TEST_TIMEOUT)
     elapsed = time.time() - wall
@@ -901,7 +968,7 @@ def main(argv=None) -> int:
     return 0
 
 
-__all__ = ["DEFER_EVERYTHING", "KEEP_CONFIDENCE", "KEEP_INTERRUPTION_RATE", "KEEP_MIN_GAIN", "KEEP_RETENTION_SETS",
+__all__ = ["DEFER_EVERYTHING", "Interrupted", "KEEP_CONFIDENCE", "KEEP_INTERRUPTION_RATE", "KEEP_MIN_GAIN", "KEEP_RETENTION_SETS",
            "KEEP_RETENTION_TOLERANCE", "REJECTION_OBSERVATIONS", "RULES_LIKE", "SEARCH_ORDER", "WORDS", "keep",
            "frame", "kept_sets", "least", "payload", "search", "starts", "t_quantile", "test", "test_set", "trial"]
 

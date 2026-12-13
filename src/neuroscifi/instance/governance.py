@@ -1986,6 +1986,7 @@ def _drop_knowledge(db, ids, now):
     if _has_evolution(db):
         _drop_node_links(db, ("knowledge", "interval"), ids)
     _drop_counter_support(db, ids)
+    reports = _scrub_report_ids(db, ids)
     lines = _forget_learned(db, ids)        # the rows are still there to read (a reply written before its links)
     for part in _chunks(ids):
         marks = _in(part)
@@ -1997,11 +1998,53 @@ def _drop_knowledge(db, ids, now):
         db.execute(f"DELETE FROM web_feedback WHERE knowledge_id IN ({marks})", part)
         db.execute(f"DELETE FROM web_mentions WHERE knowledge_id IN ({marks})", part)
         db.execute(f"DELETE FROM web_events WHERE json_extract(detail,'$.knowledge_id') IN ({marks})", part)
-    closed = _forget_pending(db, [f"web:knowledge:{k}" for k in ids], [], now)
+    named = {str(k) for k in ids}           # V1 K5: a web:replaces:<new>:<old> question quotes both items
+    replaces = [scope for (scope,) in db.execute("SELECT DISTINCT scope FROM pending WHERE substr(scope, 1, 13) = "
+                                                 "'web:replaces:'").fetchall() if set(scope[13:].split(":")) & named]
+    closed = _forget_pending(db, [f"web:knowledge:{k}" for k in ids] + replaces, [], now)
     _forget_replaced_statements(db, ids)
     _drop_in_process_copies()
     return {"knowledge_deleted": ids, "versions_restored": sorted(restored), "versions_relinked": sorted(relinked),
-            "pending_closed": closed, **({"transcript_lines_removed": lines} if lines else {})}
+            "pending_closed": closed, **({"transcript_lines_removed": lines} if lines else {}),
+            **({"reports_marked": reports} if reports else {})}
+
+
+def _scrub_report_ids(db, ids):
+    """V1 K6: a stored report that drew on a forgotten knowledge item loses its id (memory.knowledge_ids and
+    provisional_ids, an answer line's knowledge_id) and is marked memory.quotes_forgotten: its text may still quote the
+    item (the owner is told: forget_knowledge's `remains`). Live and in a restore's replay (_drop_knowledge). Caller
+    owns the txn. Returns the task ids changed."""
+    doomed, changed = set(ids), []
+    for part in _chunks(sorted(doomed)):
+        for task_id, raw in db.execute(
+                "SELECT id, result FROM web_tasks WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(result) "
+                "AND json_type(result, '$.memory.knowledge_ids') = 'array' THEN json_extract(result, "
+                f"'$.memory.knowledge_ids') END) j WHERE j.value IN ({_in(part)}))", part).fetchall():
+            if task_id in changed:
+                continue
+            report = json.loads(raw)
+            memory = report["memory"]
+            for key in ("knowledge_ids", "provisional_ids"):
+                if isinstance(memory.get(key), list):
+                    memory[key] = [i for i in memory[key] if i not in doomed]
+            memory["quotes_forgotten"] = True
+            for line in report.get("answer") or []:
+                if isinstance(line, dict) and line.get("knowledge_id") in doomed:
+                    del line["knowledge_id"]
+            db.execute("UPDATE web_tasks SET result=? WHERE id=?", (_dump(report), task_id))
+            changed.append(task_id)
+    return sorted(changed)
+
+
+def _remains(db, task_ids):
+    """V1 K6: what a knowledge forget leaves in reports, for the owner: the tasks still held whose report the item was
+    found in or quoted, and the command that removes each. {} when none."""
+    held = [t for t in sorted(set(task_ids)) if db.execute("SELECT 1 FROM web_tasks WHERE id=?", (t,)).fetchone()]
+    if not held:
+        return {}
+    return {"remains": {"tasks": held, "says": " ".join(
+        f"The report of research task {t} still holds text the forgotten item was found in or quoted; "
+        f"`nsf forget research {t}` removes that task with its report." for t in held)}}
 
 
 def _forget_replaced_statements(db, ids):
@@ -3363,9 +3406,14 @@ def forget_knowledge(db, knowledge_id, now):
                                                      (task_id,))])
     with store.write(db):
         running = _running(db, _refresh_tasks(db, _knowledge_chain(db, knowledge_id)))
+        found = []                          # V1 K6: the tasks whose report the item was found in
+        for part in _chunks(_knowledge_chain(db, knowledge_id)):
+            found += _ids(db, f"SELECT DISTINCT task_id FROM web_knowledge WHERE id IN ({_in(part)}) AND task_id IS "
+                              "NOT NULL", part)
         effects = _forget_knowledge_core(db, knowledge_id, now, marks)
         if effects is None:
             return {"status": "absent", "effects": {}}
+        remains = _remains(db, found + effects.get("reports_marked", []))
         cache = effects.pop("cache", None)
         _web_finish(db, "knowledge", str(knowledge_id), effects, now)
         tasks = bool(effects["refresh_tasks_forgotten"])
@@ -3373,7 +3421,7 @@ def forget_knowledge(db, knowledge_id, now):
     if cache is not None:
         effects["cache"] = cache
     sidecars = clear_sidecars(db, cache, now=now)
-    return _result(db, effects, cleanup=False) | sidecars
+    return _result(db, effects, cleanup=False) | sidecars | remains
 
 
 def _source_target(url_or_domain):

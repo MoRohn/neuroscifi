@@ -105,7 +105,10 @@ def _meta(rows):
     meta = {key: value for key, value in rows}
     birth = json.loads(meta.pop("birth"))
     birth.pop("schema_version")
-    return meta | {"birth": birth}
+    birth.pop("software_version")           # main's is its own (0.7.0); this tree's is the release candidate's
+    moved = json.loads(meta.pop("graph_rule_migration"))
+    moved.pop("software_version")
+    return meta | {"birth": birth, "graph_rule_migration": moved}
 
 
 @pytest.mark.parametrize("rule", ["rules-v1", "information-v1"])
@@ -118,7 +121,7 @@ def test_with_learning_off_the_rules_decide_as_on_main_bit_for_bit(tmp_path, rul
     for now, then in zip(got, expected):
         assert now["decided"] == then["decided"]
         assert set(now["tables"]) - set(then["tables"]) == {n for n in now["tables"] if n.startswith("learning_")} \
-            | set(schema.NERVOUS_TABLES)                                 # and migrations 29's, 30's, empty below
+            | set(schema.NERVOUS_TABLES + schema.WEB_TASK_PREMISES_TABLES)   # and migrations 29's, 30's, 34's, empty
         for name, rows in then["tables"].items():
             if name == "meta":
                 assert _meta(r[:2] for r in now["tables"][name]) == _meta(r[:2] for r in rows)

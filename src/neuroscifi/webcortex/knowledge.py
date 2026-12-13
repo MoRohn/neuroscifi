@@ -22,7 +22,7 @@ import threading
 
 from ..instance import store
 from ..instance.errors import Conflict, NotFound, ValidationError
-from . import state
+from . import premises, state
 
 COLUMNS = ("id", "key", "version", "statement", "status", "confidence", "uncertainty", "freshness_class",
            "first_verified_at", "last_verified_at", "valid_from", "valid_until", "superseded_by", "supporting",
@@ -493,6 +493,8 @@ def decide(db, item, accept: bool, now, *, note="", via="review", question_id=No
     if before != verdict:
         db.execute("UPDATE web_knowledge SET status=?, note=?, updated_at=? WHERE id=?",
                    (verdict, text, now, item["id"]))
+        if before in state.LIVE_KNOWLEDGE and verdict == "rejected":     # V1 K1: what rests on it is re-checked
+            premises.owner_changed(db, item["id"], verdict, now)
     scope = f"web:knowledge:{item['id']}"
     closed = [pid for pid in (r[0] for r in db.execute("SELECT id FROM pending WHERE scope=? AND resolved_at IS NULL",
                                                         (scope,)).fetchall()) if pid != question_id]
@@ -592,6 +594,7 @@ def apply_review(db, current: dict, confirm: bool, now) -> dict:
     web:knowledge:<id>  confirm=True -> accepted, False -> rejected
     web:monitor:<id>    confirm=True -> the proposed monitor becomes active (due now), False -> stopped
     web:research:<id>   confirm=True -> the proposed task is queued for the worker, False -> cancelled
+    web:replaces:<new>:<old>  confirm=True -> the owner's item <old> is superseded by <new>, False -> both stay
     web:action:<task>   (an action cut off midway only: v1 K10) confirm=True -> its one continuation, which reads the
                         place back first (orchestrator.continue_interrupted), False -> recorded, nothing starts
     Other web questions (web:contested:..., web:review:<task> aggregates, web:finding:<monitor>:<task> monitor
@@ -604,6 +607,8 @@ def apply_review(db, current: dict, confirm: bool, now) -> dict:
         out = {"kind": "knowledge", "id": done["id"], "previous_status": done["previous_status"],
                "status": done["status"]}
         return out | ({"decisions_revised": done["decisions_revised"]} if done["decisions_revised"] else {})
+    if kind == "replaces":
+        return _answer_replaces(db, ident, confirm, now)
     if kind == "monitor":
         mid = _int(ident)
         found = db.execute("SELECT status FROM web_monitors WHERE id=?", (mid,)).fetchone()
@@ -672,6 +677,10 @@ def review_outcome(db, current: dict):
     if kind == "knowledge":
         found = db.execute("SELECT status FROM web_knowledge WHERE id=?", (_maybe_int(ident),)).fetchone()
         return {"accepted": True, "rejected": False}.get(found[0]) if found else None
+    if kind == "replaces":
+        new_id, _, old_id = ident.partition(":")
+        found = db.execute("SELECT superseded_by FROM web_knowledge WHERE id=?", (_maybe_int(old_id),)).fetchone()
+        return None if found is None else found[0] == _maybe_int(new_id)
     if kind == "monitor":
         found = db.execute("SELECT status FROM web_monitors WHERE id=?", (_maybe_int(ident),)).fetchone()
         return {"active": True, "paused": True, "stopped": False}.get(found[0]) if found else None
@@ -725,6 +734,8 @@ def _owner_status(db, knowledge_id, status, now, note) -> dict:
             raise Conflict(f"Knowledge item {item['id']} is {before}; it cannot become {status}")
         db.execute("UPDATE web_knowledge SET status=?, note=?, updated_at=? WHERE id=?",
                    (status, f"owner {status}" + (f": {note}" if note else ""), now, item["id"]))
+        if before in state.LIVE_KNOWLEDGE and status != before:          # V1 K1: what rests on it is re-checked
+            premises.owner_changed(db, item["id"], status, now)
         closed = _close_questions(db, f"web:knowledge:{item['id']}", f"{status} by the owner", now)
         version = store.bump_state_version(db)
     return {"id": item["id"], "previous_status": before, "status": status, "pending_closed": closed,
@@ -748,7 +759,7 @@ def assert_fact(db, statement, now, *, note="") -> dict:
     superseded by a NEW version (old row kept with its interval, a knowledge -> knowledge 'supersedes' edge and a
     'reversed' feedback row). Web evidence never supersedes a user-asserted row (consolidate records a
     contradiction and asks the owner instead)."""
-    from . import claims, evolution, temporal, text
+    from . import claims, temporal, text
     from .consolidate import SIMILAR_KEY, _compare, _similar, next_version
     if not isinstance(statement, str) or not statement.strip() or len(statement) > 2000:
         raise ValidationError("statement must be a non-blank string of at most 2000 characters")
@@ -778,23 +789,76 @@ def assert_fact(db, statement, now, *, note="") -> dict:
             (key, next_version(db, key), statement, temporal.CATEGORY_FRESHNESS[category], now, now, now,
              state.dumps(values), polarity, "asserted by the owner" + (f": {note}" if note else ""), now, now,
              state.dumps(verification))).lastrowid
-        superseded = None
+        superseded, asked = None, None
         if current is not None:
             superseded = current["id"]
-            db.execute("UPDATE web_knowledge SET status='superseded', valid_until=?, superseded_by=?, note=?, "
-                       "updated_at=? WHERE id=?", (now, kid, f"superseded by the owner's assertion #{kid}", now,
-                                                   current["id"]))
-            _close_questions(db, f"web:knowledge:{current['id']}", f"superseded by the owner's assertion #{kid}", now)
-            evolution.link(db, None, "knowledge", kid, "supersedes", "knowledge", current["id"],
-                           {"reason": "owner assertion"}, now)
-            db.execute("INSERT INTO web_feedback(task_id,knowledge_id,key,effect,before_confidence,after_confidence,"
-                       "info_gain,detail,created_at) VALUES(NULL,?,?,'reversed',?,0.5,0,?,?)",
-                       (kid, key, state.finite(current["confidence"], 0.0),
-                        state.dumps({"superseded": current["id"], "owner_assertion": True}), now))
+            _replace_by_owner(db, current, kid, key, now)
+        else:
+            asked = _ask_replaces(db, kid, statement, key, now)
         store.bump(db, "teacher_interventions")
         version = store.bump_state_version(db)
     return {"id": kid, "status": "accepted", "provenance": "user_asserted", "superseded": superseded,
-            "state_version": version}
+            "state_version": version} | ({"asked": asked} if asked else {})
+
+
+def _replace_by_owner(db, current, kid, key, now):
+    """The owner's item #kid replaces `current`: the old row is kept as a superseded version with its interval, a
+    knowledge -> knowledge 'supersedes' edge and a 'reversed' feedback row (keyed `key`); its questions close and what
+    rests on it is marked to re-check (V1 K1). Caller owns the txn."""
+    from . import evolution
+    db.execute("UPDATE web_knowledge SET status='superseded', valid_until=?, superseded_by=?, note=?, updated_at=? "
+               "WHERE id=?", (now, kid, f"superseded by the owner's assertion #{kid}", now, current["id"]))
+    _close_questions(db, f"web:knowledge:{current['id']}", f"superseded by the owner's assertion #{kid}", now)
+    premises.owner_changed(db, current["id"], "superseded", now)
+    evolution.link(db, None, "knowledge", kid, "supersedes", "knowledge", current["id"], {"reason": "owner assertion"},
+                   now)
+    db.execute("INSERT INTO web_feedback(task_id,knowledge_id,key,effect,before_confidence,after_confidence,"
+               "info_gain,detail,created_at) VALUES(NULL,?,?,'reversed',?,0.5,0,?,?)",
+               (kid, key, state.finite(current["confidence"], 0.0),
+                state.dumps({"superseded": current["id"], "owner_assertion": True}), now))
+
+
+# ---- V1 K5: an owner assertion on the subject of an owner item asks whether it replaces it ----------------------------
+
+REPLACES = "web:replaces:"      # web:replaces:<new id>:<old id>
+
+
+def shares_subject(key, other) -> bool:
+    """Two claim keys (claims.claim_key: numbers and units already left out) name the same subject with another
+    value: once the tokens that differ are set aside at least two are left, and at most one differs on each side (the
+    value: "metric" against "imperial"). Spec section 5, Also; the project condition waits for the project column."""
+    a, b = set(str(key or "").split()), set(str(other or "").split())
+    return a != b and len(a & b) >= 2 and len(a - b) <= 1 and len(b - a) <= 1
+
+
+def _ask_replaces(db, kid, statement, key, now) -> dict | None:
+    """The owner's new item #kid, below the supersession similarity of every live item, shares its subject with a
+    live owner item (shares_subject): ask once whether it replaces it (the most recent such item); nothing changes
+    until the owner answers (apply_review, kind 'replaces'). Caller owns the txn. {"replaces", "pending_id"} or None."""
+    from . import claims
+    found = [r for r in rows(db, f"provenance='user_asserted' AND id<>? AND status IN "
+                                 f"({','.join('?' * len(state.LIVE_KNOWLEDGE))})", (kid, *state.LIVE_KNOWLEDGE))
+             if shares_subject(key, r["key"]) or shares_subject(key, claims.claim_key(r["statement"]))]
+    if not found:
+        return None
+    old = max(found, key=lambda r: (r["updated_at"], r["id"]))
+    pid = open_question(db, f"{REPLACES}{kid}:{old['id']}",
+                        f"You said «{quote(statement)}». Does it replace knowledge #{old['id']} «{quote(old['statement'])}»?"
+                        " Confirm: the earlier one is kept only as an old version. Reject: both stay as they are.", now)
+    return {"replaces": old["id"], "pending_id": pid}
+
+
+def _answer_replaces(db, ident, confirm, now) -> dict:
+    """The owner's answer to a web:replaces question. Caller owns the txn."""
+    new_id, _, old_id = ident.partition(":")
+    new, old = row(db, _int(new_id)), row(db, _int(old_id))
+    if not confirm:
+        return {"kind": "replaces", "id": new["id"], "replaced": None, "status": "kept"}
+    for item in (new, old):
+        if item["status"] not in state.LIVE_KNOWLEDGE:
+            raise Conflict(f"Knowledge item {item['id']} is {item['status']}; nothing is replaced")
+    _replace_by_owner(db, old, new["id"], new["key"], now)
+    return {"kind": "replaces", "id": new["id"], "replaced": old["id"], "status": "superseded"}
 
 
 def forget(db, knowledge_id, now) -> dict:

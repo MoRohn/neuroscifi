@@ -1076,3 +1076,22 @@ def test_a_newer_merely_related_sentence_never_leads_the_most_relevant_one():
     clusters = [C.score(k, now=NOW, freshness_class="release") for k in C.cluster(claims)]
     lead = next(k for k in clusters if any("Rust 1.0" in c.text for c in k.claims))
     assert "Rust 1.0" in lead.statement, lead.statement
+
+
+def test_a_claim_is_dated_by_its_event_not_by_the_publication_date_it_also_names():
+    """V1 K8 (audit D3): the event date of a claim was the first date of its sentence, so a sentence that names the
+    document's publication date before the period it reports was dated by the publication. A date that differs from
+    the document's publication day is preferred; a sentence with one date, or whose dates are all the publication
+    day, keeps the date it had."""
+    published = ts(2026, 12, 3, 9)
+    q = "When did the Harbor warehouse lose power?"
+    both = doc("https://n.example/audit", "The audit, published on 3 December 2026, found that the Harbor warehouse "
+               "lost power in March 2025 for two days.", title="Harbor warehouse audit", published=published)
+    (claim,) = C.extract_claims(both, q)
+    assert claim.event_at == ts(2025, 3, 1)                 # March 2025, the period it reports
+    one = doc("https://n.example/one", "The Harbor warehouse lost power on 3 December 2026 for two days.",
+              title="Harbor warehouse audit", published=published)
+    assert C.extract_claims(one, q)[0].event_at == ts(2026, 12, 3)      # control: one date, unchanged
+    undated = doc("https://n.example/two", "The audit, published on 3 December 2026, found that the Harbor warehouse "
+                  "lost power in March 2025 for two days.", title="Harbor warehouse audit", published=None)
+    assert C.extract_claims(undated, q)[0].event_at == ts(2026, 12, 3)  # control: no publication date to set aside

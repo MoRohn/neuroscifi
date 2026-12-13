@@ -453,13 +453,17 @@ INDIVIDUAL = {
         "refresh tasks and a forgotten voice session's research). Other tasks lose a parent link to it, records "
         "naming a forgotten source (also once no row of the source is left), and a forgotten root's name: in the "
         "objective (cut to its 2000 characters), the error, and the report and checkpoint, whose subject keys are "
-        "relabelled as the keys themselves are.",
-        by=(*_WEB_CORE, "instance.governance:_scrub_web_mentions", *_ROOT_SCRUB, "instance.governance:_key_scrubber"),
+        "relabelled as the keys themselves are. A report that drew on a forgotten knowledge item loses its id and is "
+        "marked as quoting a forgotten item (V1 K6): its text stays, and the knowledge forget's result names the task "
+        "and the command that removes it.",
+        by=(*_WEB_CORE, "instance.governance:_scrub_web_mentions", *_ROOT_SCRUB, "instance.governance:_key_scrubber",
+            "instance.governance:_scrub_report_ids"),
         replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_WEB + "test_forget_research_erases_the_task_and_knowledge_resting_on_it",
               _WEB + "test_restore_never_resurrects_forgotten_research",
               _OWN_WEB + "test_a_forgotten_task_is_in_no_removing_table_live_or_restored", _NAME_REACH, _CAP_REPLAY,
-              _AFTER_TASK)),
+              _AFTER_TASK, "tests/webcortex/test_knowledge_ids.py::test_a_forget_scrubs_the_id_from_reports_and_says_"
+                           "which_reports_still_hold_its_text")),
     "web_events": Rule(
         "cascade", "A task's events go with it; events naming a forgotten knowledge item, hypothesis, source URL or "
         "domain are deleted, also when no row of the source is left. A restore replays source forgets before task "
@@ -702,6 +706,14 @@ INDIVIDUAL = {
         "dependents are marked to re-check).",
         by=("webcortex.premises:purge",), replay=("instance.governance:_premise_cascade", *_WEB_REPLAY),
         test=(_LANE_K + "test_forgetting_a_premise_marks_its_dependents_and_removes_every_reference_also_on_restore",)),
+    "web_task_premises": Rule(
+        "orphan", "What a finished task used and produced (V1 K1): a row naming a task or a knowledge item no longer "
+        "held is deleted.",
+        by=("webcortex.premises:purge",), replay=("instance.governance:_premise_cascade", *_WEB_REPLAY),
+        test=("tests/webcortex/test_knowledge_ids.py::test_a_forget_scrubs_the_id_from_reports_and_says_which_reports_"
+              "still_hold_its_text",
+              "tests/webcortex/test_knowledge_ids.py::test_the_newest_forgotten_item_s_id_is_never_given_again_and_a_"
+              "restore_does_not_bring_it_back")),
     "web_rechecks": Rule(
         "orphan", "Re-check marks: a mark whose subject is gone is deleted, a cause naming a forgotten record loses "
         "it and a forgotten task's id is cleared.",

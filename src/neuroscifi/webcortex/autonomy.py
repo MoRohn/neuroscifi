@@ -1365,8 +1365,13 @@ def after_task(db, task_id, now) -> dict | None:
         row = db.execute("SELECT origin FROM web_hypotheses WHERE id=?", (s.get("hypothesis_id"),)).fetchone()
         if row and row[0] in ("conflicting", "disputed"):
             resolved.append(s)
-    findings = {"new_verified": list(consolidation.get("provisional") or []), "resolved_contradictions": resolved,
-                "settled_predictions": settled}
+    # V1 K9: a new version that replaced an item already has its one owner question (consolidate asks "Accept as
+    # knowledge ... in place of knowledge #<old>"), so it is not reported a second time as a finding
+    asked = {s.get("new") for s in consolidation.get("superseded") or []
+             if db.execute("SELECT 1 FROM pending WHERE scope=? AND resolved_at IS NULL",
+                           (f"web:knowledge:{s.get('new')}",)).fetchone()}
+    findings = {"new_verified": [k for k in consolidation.get("provisional") or [] if k not in asked],
+                "resolved_contradictions": resolved, "settled_predictions": settled}
     if not any(findings.values()):
         with store.write(db):
             state.log_event(db, task_id, "decision", {"autonomy": "no meaningful finding: no notification"}, now)
