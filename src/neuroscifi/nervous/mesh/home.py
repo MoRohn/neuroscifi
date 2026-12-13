@@ -36,6 +36,8 @@ from collections import Counter, deque
 import http.server
 import ipaddress
 import os
+import re
+import socket
 from pathlib import Path
 import stat
 import threading
@@ -346,13 +348,40 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 BUSY = protocol.dumps({"busy": True})
+DRAIN_BYTES = protocol.MAX_REQUEST_BYTES + 8192   # the most of a refused request read and thrown away: a request, its headers
+DRAIN_SECONDS = 0.1           # the longest the accepting thread waits for it
+
+
+def _drain(request) -> None:
+    """Read (and drop) the request a busy listener refuses, so that closing does not reset the connection under
+    the 503 on its way: stops at the end of the request, at EOF, at DRAIN_BYTES or after DRAIN_SECONDS in all.
+    A request without a usable Content-Length (chunked, 7 or more digits, negative) is drained only to the end of
+    its headers."""
+    end = time.monotonic() + DRAIN_SECONDS
+    seen = b""
+    while len(seen) < DRAIN_BYTES:
+        left = end - time.monotonic()
+        if left <= 0:
+            return
+        request.settimeout(left)
+        chunk = request.recv(DRAIN_BYTES - len(seen))
+        if not chunk:
+            return
+        seen += chunk
+        head, sep, body = seen.partition(b"\r\n\r\n")
+        if sep:
+            match = re.search(rb"(?im)^content-length:[ \t]*([0-9]{1,6})[ \t\r]*$", head)
+            if len(body) >= (int(match.group(1)) if match else 0):
+                return
 
 
 class Server(NoLookupBind, http.server.ThreadingHTTPServer):
     """The listener (bound without a name lookup: localserver.NoLookupBind): one thread per request, at most
     protocol.MAX_CONCURRENT at once. Past that a connection gets a
-    plain 503 (unsigned: nothing was read; the device takes it as the home being out of reach) from the accepting
-    thread, and is closed; `busy` counts them."""
+    plain 503 (unsigned: the request is not acted on; the device takes it as the home being out of reach) from the
+    accepting thread, and is closed after the request is read and dropped (to the end of its headers when it names no
+    usable length), for at most DRAIN_BYTES and DRAIN_SECONDS
+    (closing on a request still being sent would reset the connection under the 503); `busy` counts them."""
     daemon_threads = True
     request_queue_size = 16
 
@@ -368,6 +397,8 @@ class Server(NoLookupBind, http.server.ThreadingHTTPServer):
                 request.settimeout(1.0)
                 request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
                                 b"Content-Length: " + str(len(BUSY)).encode() + b"\r\nConnection: close\r\n\r\n" + BUSY)
+                request.shutdown(socket.SHUT_WR)
+                _drain(request)
             except OSError:
                 pass
             self.shutdown_request(request)
