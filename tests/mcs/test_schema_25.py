@@ -521,6 +521,12 @@ def test_s1_against_schema_24_differs_by_migration_25_only(tmp_path):
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
     assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 24)
+    born.pop("software_version"), born_before.pop("software_version")     # each tree's own version
+    for m in (new_meta, old_meta):                                        # and the same field of the migration note
+        if "graph_rule_migration" in m:
+            note = json.loads(m["graph_rule_migration"])
+            note.pop("software_version", None)
+            m["graph_rule_migration"] = json.dumps(note, sort_keys=True)
     assert born == born_before and new_meta == old_meta
 
 
