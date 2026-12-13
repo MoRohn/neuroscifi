@@ -166,7 +166,7 @@ def test_without_launchd_the_launcher_binds_loopback_itself_and_says_so(capsys):
     fd = launch.listen_socket("listen", port, take=not_launchd)
     try:
         sock = socket.socket(fileno=os.dup(fd))
-        assert sock.getsockname() == ("127.0.0.1", port) and sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+        assert sock.getsockname() == ("127.0.0.1", port) and launch._listening(sock)
         sock.close()
     finally:
         os.close(fd)
