@@ -5,7 +5,17 @@ This is what setup will do:
   The search engine: research looks things up on the web through your own search engine.
       Now: cannot run here (the search engine is blocked on a Mac until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal) (decision D1)). Setup: leaves it out for now; NeuroSciFi works without it.
   The local model: answers and research are written on this computer.
-      Now: cannot run here (the local model is not built for a Mac yet: package MS-24a builds it). Setup: leaves it out for now; NeuroSciFi works without it.
+      Now: not installed (missing the weights and the local model's program, llama.cpp (built here from source)). Setup: leaves it out for now; NeuroSciFi works without it.
+      Runs on: llama.cpp's llama-server (v1.1.1), built on this Mac from pinned source with Metal on, serving Qwen3-30B-A3B-Instruct-2507 as an 8-bit file (Q8_0) made on this Mac, on a Unix socket under its own sandbox profile (no network at all), behind NeuroSciFi's front on this Mac's loopback address (licence: MIT (llama.cpp), BSD-3-Clause (CMake), Apache-2.0 (the Qwen weights)).
+      Needs first: Apple's command line tools (a compiler), its current version (not pinned). Licence: Apple's licence, shown by macOS in its own window.
+      Needs first: llama.cpp v1.1.1, built here from its source archive pinned by sha256, with CMake (its own wheel, pinned by sha256) in a Python environment of their own on CPython 3.12.16: about 123 MB to download, about 10 minutes to build. Licence: MIT (llama.cpp), BSD-3-Clause (CMake).
+      Needs first: Qwen's own BF16 weights of Qwen3-30B-A3B-Instruct-2507 (61 GB, pinned by revision and each file's sha256), converted here to the 8-bit file (about 32.5 GB) by llama.cpp's converter of the same pinned source in a Python environment of its own (torch, transformers; every wheel pinned by sha256), then deleted: about 95 GB of free disk at the peak, about 1 to 3 hours. Licence: Apache-2.0 (the weights), BSD-3-Clause (torch), Apache-2.0 (transformers).
+      Limitation: the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's.
+      Limitation: no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked.
+      Limitation: background research is queued behind your questions by admission order only (llama-server reads no priority).
+      Limitation: whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor).
+      Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
+      If it does not work here, setup says why and leaves it out; it never moves to another way of running it on its own.
   Memory by meaning: memory finds a fact asked in other words.
       Now: not installed (missing the weights and the memory server's Python packages). Setup: will download about 3 GB, then start it.
       Runs on: NeuroSciFi's own memory server (deploy/memory/server.py) with PyTorch on Apple's GPU, under its sandbox profile (no network for the process that holds your texts), published on this Mac's loopback address by its forwarder under a profile of its own (which never reads the key) (licence: AGPL-3.0-or-later (NeuroSciFi's server); BSD-3-Clause (PyTorch); Apache-2.0 (transformers, tokenizers, safetensors, and the two models)).

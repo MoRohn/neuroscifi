@@ -1,0 +1,101 @@
+name: macos model (informational)
+# The local model on a Mac (packages MS-24t, MS-24b, MS-23) on GitHub's macOS runner, with a TINY model of the real
+# one's architecture (random weights from a fixed seed, Qwen's real tokenizer and chat template): the runner has 7 GB of
+# memory and no GPU for Metal, so the real 32.5 GB file is never made here. scripts/macos_model_tiny.py runs each step:
+# llama.cpp v1.1.1 built from its source archive pinned by sha256 (once with Metal, compiled and not run; once without,
+# which serves), the conversion's Python environment from its hashed lock, the tiny model made and converted by the
+# pinned converter (its bytes must be the ones Linux made: scripts/weights/tiny_qwen3moe.json), the tokenizer identity
+# checks, the launcher's settings and the two launchd agents (llama-server under model.sb on its Unix socket, the front
+# under front.sb on 127.0.0.1:8811), and the model's contract rows with random weights (L1-L5, L10, X1-X6). It never
+# touches ci.yml's result: ci.yml is the gate. A server that cannot start here is recorded "cannot start on the
+# runner", never as passed.
+#
+# Runs: a push to the branch mac-model, and by hand (workflow_dispatch). No secrets; a read-only token that no checkout
+# keeps (persist-credentials: false); no expression spliced into a shell command.
+on:
+  push:
+    branches: [mac-model]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-model-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOMEBREW_NO_ANALYTICS: "1"
+jobs:
+  model:
+    name: local model, tiny (macOS)
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - name: record the machine (the image changes weekly)
+        run: |
+          j() { printf '%s' "$1" | tr -d '"\\\n\r\t'; }
+          printf '{"ImageOS": "%s", "ImageVersion": "%s", "ProductVersion": "%s", "uname_m": "%s", "hw_memsize": "%s", "cpu_brand_string": "%s", "date": "%s"}\n' \
+            "$(j "${ImageOS:-}")" "$(j "${ImageVersion:-}")" "$(j "$(sw_vers -productVersion)")" "$(j "$(uname -m)")" \
+            "$(j "$(sysctl -n hw.memsize)")" "$(j "$(sysctl -n machdep.cpu.brand_string)")" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/machine.json"
+          cat "$RUNNER_TEMP/machine.json"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: mkdir -p model-evidence && cp "$RUNNER_TEMP/machine.json" model-evidence/machine.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.13.14"   # the uv scripts/install/install.sh pins (UV_PIN)
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - run: uv pip install -p .venv/bin/python -e .
+      - name: D6 on a 7 GB Mac (the local model is refused, and says why)
+        run: .venv/bin/nsf services status model --json | tee model-evidence/status-d6.json
+      - name: llama.cpp built with Metal (compiled, not run; the runner has no GPU for it)
+        timeout-minutes: 40
+        run: .venv/bin/python scripts/macos_model_tiny.py build --metal 1 --evidence model-evidence
+      - name: llama.cpp built without Metal (the one that serves here)
+        timeout-minutes: 40
+        run: .venv/bin/python scripts/macos_model_tiny.py build --metal 0 --evidence model-evidence
+      - name: the conversion's Python environment (every wheel by its hash)
+        timeout-minutes: 20
+        run: .venv/bin/python scripts/macos_model_tiny.py converter --evidence model-evidence
+      - name: the tiny model, converted here (must be Linux's bytes), and the tokenizer identity
+        timeout-minutes: 30
+        run: .venv/bin/python scripts/macos_model_tiny.py tiny --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+      - name: serve it (launchd, the sandbox profiles, the front on 127.0.0.1:8811)
+        timeout-minutes: 15
+        run: .venv/bin/python scripts/macos_model_tiny.py serve --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+      - name: the model's contract rows with random weights (L1-L5, L10, X1-X6)
+        timeout-minutes: 15
+        run: |
+          set +e
+          .venv/bin/python scripts/macos_model_tiny.py probe --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+          code=$?
+          echo "contract rows (tiny model): exit $code" >> "$GITHUB_STEP_SUMMARY"
+          cat model-evidence/probe.json >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: stop
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: .venv/bin/python scripts/macos_model_tiny.py stop --evidence model-evidence
+      - name: the logs, the settings and what the sandbox refused
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          cp "$HOME"/Library/Logs/neuroscifi/model*.log model-evidence/ 2>/dev/null || true
+          cp "$HOME/.config/neuroscifi/inference/model-mac.json" model-evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/LaunchAgents/neuroscifi.model*.plist model-evidence/ 2>/dev/null || true
+          log show --last 120m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
+            > model-evidence/sandbox-refusals.txt
+          wc -l model-evidence/sandbox-refusals.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: macos-model
+          path: model-evidence/

@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""The local model on a Mac (packages MS-24t, MS-24b): the launcher of llama.cpp's llama-server and of its front, run by
+their launchd agents (src/neuroscifi/machine/darwin/model.py builds the server, makes the 8-bit model file, writes the
+agents and this launcher's settings file).
+
+  llama_cpp_launch.py server --config FILE   llama-server (built here from pinned source) under deploy/macos/sandbox/
+                                             model.sb: no network at all, only its own Unix socket; reads its program,
+                                             the one model file's folder and its cache folder; writes only inside its
+                                             cache folder and its socket; Apple's GPU only with METAL "1"
+  llama_cpp_launch.py front  --config FILE   deploy/macos/front.py (kind model) under front.sb: the key, /v1/models,
+                                             /metrics, /health and admission by priority, on 127.0.0.1:8811 (the
+                                             Spark's port), reaching the server by its Unix socket only
+
+Before the server starts, the model file is checked against the size and sha256 its settings carry (the catalog's
+pin, or, while the catalog pins no reference conversion, this Mac's first conversion: owner decision D3); a file that
+differs keeps it from starting, with the reason in the log and in <run>/<name>.refused, and the launcher ends with
+status 0 so launchd does not start it again every 10 s. The digest of the checked line is passed to the front
+(--loaded-sha256), which reports it in /health's X-NSF-Loaded-Sha256 (the contract's X5).
+
+What llama-server is asked (the Spark's deploy/vllm/vllm.env, as far as llama-server has the same thing): the file's
+own chat template rendered by its jinja engine (--jinja: Qwen's template, hermes-style tool calls parsed into
+tool_calls), the served name, a KV cache sized by the settings (`slots` requests at once, each with its own `max_len`
+tokens: ctx is their product, never shared), no built-in chat app, no /slots, no automatic resizing (-fit off), no prompt cache beyond the slots' own
+(-cram 0), offline. Its own key option is not used: the front checks the key, and the server's socket is in a folder
+only this account can enter. Each process runs under the memory watchdog of deploy/macos/contain.py through the
+supervise() of deploy/macos/memory/launch.py, which this file loads by its path. The standard library only; run as
+`<venv>/bin/python -I -S llama_cpp_launch.py ...`."""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+
+HERE = Path(__file__).resolve().parent
+MACOS = HERE.parent
+FRONT = MACOS / "front.py"
+FORMAT = 1
+KEYS = ("venv", "python", "server", "model", "file", "key_file", "cache", "sockets", "port", "served_name", "threads",
+        "ctx", "slots", "max_len", "metal", "cap_bytes", "front_cap_bytes", "pid_files", "files")
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+base = _load("nsf_memory_launch", MACOS / "memory" / "launch.py")     # supervise, check_files, catalog_digest ...
+
+
+def read_config(path) -> dict:
+    with open(path, encoding="utf-8") as fh:
+        config = json.load(fh)
+    if not isinstance(config, dict) or config.get("format") != FORMAT or config.get("service") != "model":
+        raise SystemExit(f"llama_cpp_launch.py: {path} is not this launcher's settings file (model, format {FORMAT})")
+    for key in KEYS:
+        if key not in config:
+            raise SystemExit(f"llama_cpp_launch.py: {path} has no {key!r}")
+    files = config["files"]
+    if not isinstance(files, list) or len(files) != 1 or files[0].get("path") != config["file"]:
+        raise SystemExit(f"llama_cpp_launch.py: {path} names no one checked line for {config['file']!r}")
+    for key in ("ctx", "slots", "max_len", "threads", "port"):
+        if not isinstance(config[key], int) or isinstance(config[key], bool) or config[key] <= 0:
+            raise SystemExit(f"llama_cpp_launch.py: {path}: {key} is not a positive whole number")
+    if config["ctx"] != config["slots"] * config["max_len"]:
+        raise SystemExit(f"llama_cpp_launch.py: {path}: ctx is not slots times max_len")
+    config["config_file"] = str(path)
+    return config
+
+
+def socket_path(config) -> str:
+    path = os.path.join(config["sockets"], "model.sock")     # llama-server takes a host ending in .sock as a socket
+    if len(os.fsencode(path)) > base.SOCKET_MAX:
+        raise SystemExit(f"llama_cpp_launch.py: the socket path {path} is longer than {base.SOCKET_MAX} bytes "
+                         "(macOS's limit); the settings must name a shorter folder")
+    return path
+
+
+def server_env(config) -> dict:
+    """Nothing of the launcher's own environment (llama-server reads LLAMA_ARG_* variables: none passes): its folders
+    are its cache folder, the only one it may write."""
+    cache = config["cache"]
+    return {"PATH": "/usr/bin:/bin", "HOME": cache, "TMPDIR": os.path.join(cache, "tmp")}
+
+
+def server_argv(config) -> list:
+    """llama-server under model.sb (contain): its model file, its socket, its served name and KV cache, the chat
+    template of the file through its jinja engine, Apple's GPU (every layer) with METAL "1" or the processor."""
+    program = os.path.realpath(config["server"])
+    folder = os.path.dirname(program)
+    metal = bool(config["metal"])
+    argv = [program, "-m", os.path.join(config["model"], config["file"]), "--host", socket_path(config),
+            "--alias", config["served_name"], "-c", str(config["ctx"]), "-np", str(config["slots"]),
+            "--no-kv-unified", "--jinja", "--no-webui", "--no-slots",
+            "-ngl", "999" if metal else "0", "-fit", "off", "-cram", "0", "-t", str(int(config["threads"])),
+            "--offline"]
+    values = {"RUNTIME": folder, "CODE": folder, "MODELS": config["model"], "CACHE": config["cache"],
+              "LOGS": config["cache"], "SOCKET": socket_path(config), "METAL": "1" if metal else "0"}
+    return base.contain_module().contain(argv, "model-llama", values)
+
+
+def front_argv(config, digest) -> list:
+    """front.py (kind model) under front.sb on the venv's interpreter (-I -S imports nothing of the venv)."""
+    python = os.path.realpath(config["python"])
+    runtime = base.runtime_of(config["python"])
+    key = os.path.realpath(config["key_file"])
+    if runtime == "/" or runtime == os.path.realpath(Path.home()) or key == runtime or \
+            key.startswith(runtime.rstrip("/") + "/"):
+        raise SystemExit(f"llama_cpp_launch.py: the Python installation the venv names ({runtime}) would open the key "
+                         "or the whole of the home folder to the front's profile; make the venv again from a Python "
+                         "of its own")
+    argv = [python, "-I", "-S", "-B", str(FRONT), "--kind", "model", "--port", str(config["port"]), "--served-name",
+            config["served_name"], "--key-file", config["key_file"], "--upstream", f"unix:{socket_path(config)}",
+            "--loaded-sha256", digest, "--slots", str(config["slots"])]
+    values = {"RUNTIME": runtime, "CODE": str(MACOS), "KEY_FILE": config["key_file"], "PORT": config["port"],
+              "UPSTREAM_SOCKET": socket_path(config)}
+    return base.contain_module().contain(argv, "front", values)
+
+
+def cache_folder(config) -> None:
+    """The cache folder (also the log folder of model.sb): this account's own plain folder, never a link, 0700. The
+    profile grants the folder's contents as the launcher names it, resolved: a link to the home folder put there would
+    grant the home folder, so a link (or a file, or another account's folder) stops the start."""
+    folder = config["cache"]
+    Path(folder).parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.mkdir(folder, 0o700)
+    except FileExistsError:
+        pass
+    seen = os.lstat(folder)
+    if stat.S_ISLNK(seen.st_mode) or not stat.S_ISDIR(seen.st_mode) or seen.st_uid != os.getuid():
+        raise SystemExit(f"llama_cpp_launch.py: {folder} is not a plain folder of this account (a link, a file or "
+                         "another account's folder); remove it and start again")
+    os.chmod(folder, 0o700)
+
+
+def plain_socket(config) -> None:
+    """The socket path holds a socket or nothing: a link or any other file there is removed before a profile is given
+    the path (it would reach whatever the link names)."""
+    path = socket_path(config)
+    try:
+        seen = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if not stat.S_ISSOCK(seen.st_mode):
+        base.log(f"{path} is not a socket (a link or another file): removed")
+        base._remove(path)
+
+
+def refused_file(config) -> str:
+    return config["pid_files"]["server"][:-len(".pid")] + ".refused"
+
+
+def serve(config, *, watch=None) -> int:
+    cache_folder(config)
+    base._remove(refused_file(config))
+    problem = base.check_files(config["model"], config["files"])
+    if problem:
+        base.log(f"server: not started: {problem}. Make the file again: nsf services fetch model --yes")
+        Path(refused_file(config)).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        Path(refused_file(config)).write_text(problem + "\n", encoding="utf-8")
+        return 0                        # launchd must not start it again every 10 s; the log and status say why
+    base.socket_folder(config)
+    base._remove(socket_path(config))   # a stale socket of a server that was killed
+    env = server_env(config)
+    os.makedirs(env["TMPDIR"], exist_ok=True, mode=0o700)
+    where = "Apple's GPU" if config["metal"] else "the processor"
+    base.log(f"server: starting on {where} ({config['slots']} requests at once, {config['ctx']} tokens of context in "
+             f"all, at most {config['max_len']} each), memory cap {config['cap_bytes'] / 2 ** 30:.1f} GiB")
+    return base.supervise(server_argv(config), env, config["cap_bytes"], config["pid_files"]["server"], "server",
+                          watch=watch)
+
+
+def front(config, *, watch=None) -> int:
+    cache_folder(config)
+    base.socket_folder(config)
+    plain_socket(config)
+    digest = base.catalog_digest(config["files"])
+    base.log("front: starting")
+    return base.supervise(front_argv(config, digest), {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},
+                          config["front_cap_bytes"], config["pid_files"]["front"], "front", watch=watch)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    ap.add_argument("what", choices=("server", "front"))
+    ap.add_argument("--config", required=True, help="the settings file darwin/model.py writes")
+    a = ap.parse_args(argv)
+    config = read_config(a.config)
+    return serve(config) if a.what == "server" else front(config)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

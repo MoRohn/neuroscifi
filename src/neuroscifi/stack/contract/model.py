@@ -1,6 +1,6 @@
 """The answer model's rows (L1-L12) and X3, as inference/gateway.py uses the service. Each request is the smallest
-that shows the shape: a few tokens, temperature 0. The request of each row is built in one place, so a later row
-(MS-24t: tool_choice required, a grammar) can sit beside the one it extends."""
+that shows the shape: a few tokens, temperature 0. The request of each row is built in one place; with random weights
+(the tiny test model of MS-24t, `random_weights`) L4 and L5 ask their structure of the runtime's grammar."""
 from __future__ import annotations
 
 import json
@@ -16,6 +16,8 @@ L4_PROMPT = "On a clear day at noon, is the sky blue or grey? Answer in one word
 L5_PROMPT = "Use knowledge_query to look up the James Webb Space Telescope."
 CHAT = "/v1/chat/completions"
 X3_TOKENS = 512          # long enough to be seen running before the probe hangs up
+RANDOM_OPENING = "<tool_call>\n"      # random weights: the opening of a hermes tool call, given (L5)
+RANDOM_TOKENS = 320                   # random weights: room for a schema's longest string (knowledge_query: 200)
 
 
 def _chat(ctx, **extra) -> dict:
@@ -33,9 +35,21 @@ def _tool_specs() -> list[dict]:
 
 
 def _l5_payload(ctx, stream) -> dict:
+    """The tools offered as Gateway.chat offers them (tool_choice auto). With random weights (the tiny test model,
+    MS-24t) nothing would ever choose a tool, so the call is required of the runtime instead: tool_choice names
+    knowledge_query (the one-function form of "required"), one call, and the answer is opened with the hermes tag a
+    real model writes itself (`<tool_call>` and its newline, as the last assistant message the runtime continues).
+    The runtime's own grammar then holds the call to the tool's schema, and its own parser must turn it into
+    tool_calls: what the row checks."""
     extra = {"stream": True, "stream_options": {"include_usage": True}} if stream else {}
-    return {"model": ctx.served(), "messages": [{"role": "user", "content": L5_PROMPT}], "max_tokens": 64,
-            "temperature": 0, "stream": bool(stream), "tools": _tool_specs(), "tool_choice": "auto"} | extra
+    payload = {"model": ctx.served(), "messages": [{"role": "user", "content": L5_PROMPT}], "max_tokens": 64,
+               "temperature": 0, "stream": bool(stream), "tools": _tool_specs(), "tool_choice": "auto"} | extra
+    if ctx.random_weights:
+        payload |= {"messages": [{"role": "user", "content": L5_PROMPT},
+                                 {"role": "assistant", "content": RANDOM_OPENING}],
+                    "tool_choice": {"type": "function", "function": {"name": "knowledge_query"}},
+                    "parallel_tool_calls": False, "max_tokens": RANDOM_TOKENS}
+    return payload
 
 
 def _json(reply):
@@ -153,6 +167,8 @@ def check_l4(ctx) -> Result:
     from ...inference.jsonschema import validate
     fmt = {"type": "json_schema", "json_schema": {"name": "nsf_contract_l4", "schema": L4_SCHEMA, "strict": True}}
     payload = _chat(ctx, messages=[{"role": "user", "content": L4_PROMPT}], max_tokens=32, response_format=fmt)
+    if ctx.random_weights:              # the grammar allows some white space, which random weights may spend
+        payload["max_tokens"] = RANDOM_TOKENS
     reply = ctx.post(CHAT, payload)
     body = _json(reply)
     shape = client.shape(body) if isinstance(body, dict) else {}

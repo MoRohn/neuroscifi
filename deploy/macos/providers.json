@@ -1,8 +1,125 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20) and speech recognition (MS-21) are built; none is shown on a real Mac Studio yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22) and the local model through llama.cpp (MS-24b) are built; none is shown on a real Mac Studio yet. The search engine stays blocked on a Mac, whichever Docker runs it, until the control M7 (AM-6.11) passes (owner decision D1). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
+   {
+    "id": "llama-cpp",
+    "runtime": "llama.cpp's llama-server (v1.1.1), built on this Mac from pinned source with Metal on, serving Qwen3-30B-A3B-Instruct-2507 as an 8-bit file (Q8_0) made on this Mac, on a Unix socket under its own sandbox profile (no network at all), behind NeuroSciFi's front on this Mac's loopback address",
+    "licence": "MIT (llama.cpp), BSD-3-Clause (CMake), Apache-2.0 (the Qwen weights)",
+    "built": true,
+    "package": "MS-24b",
+    "accelerator": "metal",
+    "min_memory_gb": 96,
+    "memory_decision": "D6",
+    "prerequisites": [
+     {
+      "what": "Apple's command line tools (a compiler)",
+      "licence": "Apple's licence, shown by macOS in its own window",
+      "pinned": false,
+      "admin": false
+     },
+     {
+      "what": "llama.cpp v1.1.1, built here from its source archive pinned by sha256, with CMake (its own wheel, pinned by sha256) in a Python environment of their own on CPython 3.12.16: about 123 MB to download, about 10 minutes to build",
+      "licence": "MIT (llama.cpp), BSD-3-Clause (CMake)",
+      "pinned": true,
+      "admin": false
+     },
+     {
+      "what": "Qwen's own BF16 weights of Qwen3-30B-A3B-Instruct-2507 (61 GB, pinned by revision and each file's sha256), converted here to the 8-bit file (about 32.5 GB) by llama.cpp's converter of the same pinned source in a Python environment of its own (torch, transformers; every wheel pinned by sha256), then deleted: about 95 GB of free disk at the peak, about 1 to 3 hours",
+      "licence": "Apache-2.0 (the weights), BSD-3-Clause (torch), Apache-2.0 (transformers)",
+      "pinned": true,
+      "admin": false
+     }
+    ],
+    "limitations": [
+     "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's",
+     "no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked",
+     "background research is queued behind your questions by admission order only (llama-server reads no priority)",
+     "whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor)",
+     "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
+    ],
+    "optional_rows": [
+     "L6",
+     "L7",
+     "L8",
+     "L12",
+     "X3",
+     "X4"
+    ],
+    "installs": [
+     {
+      "role": "agent",
+      "what": "the local model server's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.model.plist"
+     },
+     {
+      "role": "agent",
+      "what": "the local model front's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.model-front.plist"
+     },
+     {
+      "role": "log",
+      "what": "the local model server's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/model.log"
+     },
+     {
+      "role": "log",
+      "what": "the local model front's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/model-front.log"
+     },
+     {
+      "role": "venv",
+      "what": "the local model's build environment and the server program built in it",
+      "path": "~/.local/share/neuroscifi/venvs/model"
+     },
+     {
+      "role": "convert",
+      "what": "the conversion's Python environment (deleted once the 8-bit file is made)",
+      "path": "~/.local/share/neuroscifi/venvs/model-convert"
+     },
+     {
+      "role": "cache",
+      "what": "the local model server's cache folder (the only folder it may write)",
+      "path": "~/Library/Caches/neuroscifi/model"
+     },
+     {
+      "role": "sockets",
+      "what": "the folder of its Unix socket",
+      "path": "~/Library/Caches/neuroscifi/l"
+     },
+     {
+      "role": "config",
+      "what": "the launcher's settings",
+      "path": "~/.config/neuroscifi/inference/model-mac.json"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.model.pid"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.model-front.pid"
+     },
+     {
+      "role": "key",
+      "what": "the local model's key (read by the front only)",
+      "path": "~/.config/neuroscifi/inference/api_key"
+     },
+     {
+      "role": "weights",
+      "what": "the 8-bit model file made here (about 32.5 GB)",
+      "path": "~/.local/share/neuroscifi/models/qwen3-30b-a3b-instruct-2507-q8_0"
+     },
+     {
+      "role": "weights",
+      "what": "Qwen's BF16 weights while they are converted (61 GB, deleted after)",
+      "path": "~/.local/share/neuroscifi/models/qwen3-30b-a3b-instruct-2507-bf16"
+     }
+    ]
+   },
    {
     "id": "vllm-metal",
     "runtime": "vllm-metal (vLLM's plugin for Apple's GPU), serving Qwen3-30B-A3B-Instruct-2507 as an 8-bit file (Q8_0)",
@@ -27,7 +144,8 @@
      }
     ],
     "limitations": [
-     "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's"
+     "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's",
+     "not built: package MS-24a builds it after llama.cpp (MS-24b), which serves the model on a Mac meanwhile"
     ],
     "optional_rows": [
      "L6",
@@ -36,40 +154,6 @@
      "L12",
      "X3",
      "X4"
-    ]
-   },
-   {
-    "id": "llama-cpp",
-    "runtime": "llama.cpp's llama-server (Metal), built here from pinned source, serving the same 8-bit file behind NeuroSciFi's front",
-    "licence": "MIT",
-    "built": false,
-    "package": "MS-24b",
-    "accelerator": "metal",
-    "min_memory_gb": 96,
-    "memory_decision": "D6",
-    "prerequisites": [
-     {
-      "what": "Apple's command line tools (a compiler)",
-      "licence": "Apple's licence, shown by macOS in its own window",
-      "pinned": false,
-      "admin": false
-     },
-     {
-      "what": "llama.cpp, built here from pinned source (about 10 minutes)",
-      "licence": "MIT",
-      "pinned": true,
-      "admin": false
-     }
-    ],
-    "limitations": [
-     "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's",
-     "background research is queued behind your questions by admission order only (llama-server reads no priority)"
-    ],
-    "optional_rows": [
-     "L6",
-     "L7",
-     "L8",
-     "X3"
     ]
    }
   ],

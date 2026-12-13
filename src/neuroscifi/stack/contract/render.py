@@ -1,7 +1,8 @@
 """X6: the model renders the product's own conversations as the reference machine does.
 
 The 40 conversations (conversations.json, written by scripts/contract_conversations.py from what Gateway.chat and
-Gateway.structured put on the wire) are sent to the server's /tokenize, and the sha256 of each list of token ids is
+Gateway.structured put on the wire) are sent to the server's /tokenize (vLLM renders a conversation there; llama-server,
+which answers an empty list, renders it with /apply-template and tokenizes the text), and the sha256 of each list of token ids is
 compared with the reference recorded on the reference machine (reference/<served model id>.json, recorded by
 MS-00a). Every conversation's count and digests are listed in the report (`tokenize`), so a reference can be
 recorded from it (reference() turns that list into the reference's form).
@@ -84,6 +85,34 @@ def packaged_reference(served: str) -> dict | None:
     return data if isinstance(data, dict) and isinstance(data.get("conversations"), dict) else None
 
 
+def _templated(ctx, conversation):
+    """The token ids of a conversation rendered by the runtime's /apply-template, then tokenized as text with special
+    tokens read as such (llama-server); a Result when the runtime cannot."""
+    if conversation.get("add_generation_prompt") is False:     # /apply-template always adds the assistant's turn
+        return Result("cannot_check", "a conversation without the assistant's turn cannot be rendered through "
+                                      "/apply-template")
+    body = {k: v for k, v in conversation.items() if k != "add_generation_prompt"}
+    reply = ctx.post("/apply-template", body)
+    if 400 <= reply.status < 500:
+        return Result("cannot_check", f"the service renders no conversation through /tokenize or /apply-template "
+                                      f"(HTTP {reply.status})")
+    if reply.status != 200:
+        return Result("fail", f"/apply-template answered HTTP {reply.status}")
+    try:
+        prompt = reply.json().get("prompt")
+    except (ValueError, AttributeError):
+        prompt = None
+    if not isinstance(prompt, str) or not prompt:
+        return Result("fail", "/apply-template did not answer the rendered conversation")
+    reply = ctx.post("/tokenize", {"content": prompt, "add_special": False, "parse_special": True})
+    if reply.status != 200:
+        return Result("fail", f"/tokenize answered HTTP {reply.status} for the rendered conversation")
+    try:
+        return reply.json().get("tokens")
+    except (ValueError, AttributeError):
+        return None
+
+
 def check_x6(ctx) -> Result:
     served = ctx.served()
     reference = packaged_reference(served) if ctx.reference is None else ctx.reference.get(served)
@@ -100,6 +129,13 @@ def check_x6(ctx) -> Result:
             tokens = reply.json().get("tokens")
         except (ValueError, AttributeError):
             tokens = None
+        if tokens == []:
+            # llama-server's /tokenize reads text only and answers [] for a conversation: it renders a conversation
+            # with /apply-template, whose text its /tokenize then reads with the template's special tokens (DESIGN
+            # §6.1). A conversation of the product never renders to nothing, so [] is never taken as its rendering.
+            tokens = _templated(ctx, conversation["tokenize"])
+            if isinstance(tokens, Result):
+                return tokens
         if not isinstance(tokens, list) or not all(isinstance(t, int) and not isinstance(t, bool) for t in tokens):
             return Result("fail", "/tokenize did not answer a list of token ids")
         item = {"conversation": conversation["id"], "count": len(tokens), "ids_sha256": digest(tokens),

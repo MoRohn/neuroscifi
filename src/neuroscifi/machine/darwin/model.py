@@ -1,0 +1,214 @@
+"""The local model on a Mac (packages MS-24b and MS-23): deploy/macos/providers.json's `llama-cpp`, run natively.
+
+llama.cpp's llama-server, built on this Mac from a source archive pinned by version and sha256 (deploy/macos/model/
+source.json; Metal on, the GPU's shaders compiled by macOS when the server starts) with CMake from its own pinned
+wheel (deploy/macos/model/requirements.lock), and run on a Unix socket by deploy/macos/model/llama_cpp_launch.py under
+deploy/macos/sandbox/model.sb, behind deploy/macos/front.py on the Spark's model port (127.0.0.1:8811), each supervised
+by a launchd agent of the person's login: `neuroscifi.model` and `neuroscifi.model-front`. The key is the Spark's
+(~/.config/neuroscifi/inference/api_key).
+
+The model file (Qwen3-30B-A3B-Instruct-2507 as an 8-bit GGUF file, Q8_0) is made here (owner decision D3), never
+downloaded made: Qwen's own BF16 weights, pinned by revision and per-file sha256 in the catalog, are downloaded, then
+converted by llama.cpp's own converter (convert_hf_to_gguf.py of the same pinned source) in a Python environment of
+its own, pinned by hashes (deploy/macos/model/convert/requirements.lock), then the file made is checked (stack/
+weights.check_converted: against the catalog's pin of the reference conversion, or, while none is pinned, against this
+Mac's first conversion, which it records), and only then are the BF16 download and the conversion environment deleted.
+
+What it puts on the Mac is the provider's `installs` data (an uninstall reads the same list): the build environment
+holding the built program (`server/`), the conversion environment while it is used, the cache and socket folders, the
+launcher's settings file, the two agents, their logs and pid files, and the weights folders.
+
+Everything that runs a command goes through the caller's `run(argv, timeout)` (stack.Host.run); nothing here imports
+feature code."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import tarfile
+
+from . import asr as _asr
+
+GIB = _asr.GIB
+SERVER, FRONT = "model", "model-front"                     # the launchd parts (labels neuroscifi.<part>)
+PYTHON = _asr.PYTHON
+SOURCE_ENTRY = "qwen3-30b-a3b-instruct-2507-bf16"           # the catalog's BF16 weights, the conversion's source
+WEIGHTS = "qwen3-30b-a3b-instruct-2507-q8_0"                # the catalog's 8-bit file, made here
+RUNTIME_DOWNLOAD = 123_000_000      # bytes to download: the source archive (40 MB), the CMake wheel (57 MB) and uv's
+#                                     CPython 3.12.16 (25 MB)
+RUNTIME_DISK = 700_000_000          # bytes on disk at the build's peak: the source unpacked (210 MB, measured on Linux)
+#                                     and its build folder (110 MB with Metal off), the venv with CMake (150 MB), uv's
+#                                     CPython (71 MB, MS-20); after it, the program and the venv
+CONVERT_DOWNLOAD = 150_000_000      # bytes the conversion environment downloads (torch's wheel for macOS is 70 MB)
+CONVERT_DISK = 1_100_000_000        # bytes it takes on disk with the source tree (800 MB measured on Linux, CPU torch)
+INSTALL_TIMEOUT = 1800.0
+BUILD_TIMEOUT = 3600.0
+CONVERT_TIMEOUT = 4 * 3600.0        # a 61 GB conversion; not measured on a Mac
+START_WINDOW = 900.0                # seconds a started server may take to answer: the launcher hashes the 32 GB file,
+#                                     then the server maps it and macOS compiles its Metal shaders
+CAP_GIB = 60.0                      # the watchdog's cap of the server's footprint: the file (32.5 GB), the KV cache the
+#                                     settings give (13 GB on the Spark's figures) and its work buffers; not measured
+THREADS_MAX = 12
+CLT_MISSING = ("building the local model needs Apple's command line tools (a compiler), and this Mac has none: run "
+               "`xcode-select --install` (macOS shows its own window and its licence), then run this command again")
+
+
+class LlamaServer(_asr.AsrServer):
+    """The provider `llama-cpp` on this Mac. `metal`: the build and the server use Apple's GPU (False on a machine
+    without one, such as CI's virtual Macs)."""
+
+    START_WINDOW = START_WINDOW
+    FOLDERS = (WEIGHTS,)                # the weights folder it reads: the 8-bit file made here
+    RUNTIME_DOWNLOAD, RUNTIME_DISK = RUNTIME_DOWNLOAD, RUNTIME_DISK
+    CONVERT_DOWNLOAD, CONVERT_DISK = CONVERT_DOWNLOAD, CONVERT_DISK
+
+    def __init__(self, provider, *, repo, supervision=None, health=None, fetch=None, metal=True):
+        super().__init__(provider, repo=repo, supervision=supervision, health=health, fetch=fetch)
+        self.metal = bool(metal)
+
+    # ---- where ------------------------------------------------------------------------------------------------
+    def folder(self) -> Path:
+        return self.repo / "deploy" / "macos" / "model"
+
+    def source(self) -> dict:
+        return json.loads((self.folder() / "source.json").read_text("utf-8"))
+
+    def lock(self) -> Path:
+        return self.folder() / "requirements.lock"
+
+    def convert_lock(self) -> Path:
+        return self.folder() / "convert" / "requirements.lock"
+
+    def marker(self, home) -> Path:
+        return self.place("venv", home) / ".neuroscifi-model"
+
+    def cmake_args(self) -> list:
+        source = self.source()
+        return [*source["cmake_args"], *(source["metal_args"] if self.metal else source["cpu_args"])]
+
+    def tools_missing(self, *, run) -> str | None:
+        found = super().tools_missing(run=run)
+        return CLT_MISSING if found else None
+
+    # ---- the conversion (MS-23) ---------------------------------------------------------------------------------
+    def convert_env(self, home) -> Path:
+        return self.place("convert", home)
+
+    def install_converter(self, home, *, run, which) -> str | None:
+        """The conversion environment: uv's CPython and the converter's pinned packages, every wheel by its hash."""
+        uv = self._uv(home, which)
+        if not uv:
+            return "uv is not on this Mac (the NeuroSciFi installer puts it in ~/.local/bin): run the installer again"
+        venv = self.convert_env(home)
+        venv.parent.mkdir(parents=True, exist_ok=True)
+        python = venv / "bin" / "python"
+        for argv in ([uv, "venv", "--quiet", "--allow-existing", "--managed-python", "-p", PYTHON, str(venv)],
+                     [uv, "pip", "sync", "--quiet", "--python", str(python), "--require-hashes", "--only-binary",
+                      ":all:", str(self.convert_lock())]):
+            done = run(argv, INSTALL_TIMEOUT)
+            if getattr(done, "returncode", 1) != 0:
+                return f"{argv[1]} {argv[2]} gave exit status {getattr(done, 'returncode', None)}" + _asr._why(done)
+        return None
+
+    def _uv(self, home, which):
+        local = Path(home) / ".local" / "bin" / "uv"
+        return which("uv") or (str(local) if local.exists() else None)
+
+    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None) -> dict:
+        """Convert the BF16 folder (already downloaded and checked) into the 8-bit file in `target_folder` and judge
+        it (weights.check_converted). On success the conversion environment and the BF16 folder are deleted and the
+        file is renamed into place; a file that differs is deleted. `weights` is stack.weights (passed in: nothing
+        here imports feature code). {"ok", "detail", "size", "sha256", "pinned", "first"}."""
+        recipe = weights.converted(WEIGHTS)
+        failed = self.install_converter(home, run=run, which=which)
+        if failed:
+            return {"ok": False, "detail": f"the conversion's Python environment could not be made: {failed}"}
+        work = self.convert_env(home) / "work"
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(mode=0o700, parents=True)
+        target_folder = Path(target_folder)
+        target_folder.mkdir(parents=True, exist_ok=True, mode=0o755)
+        out = target_folder / (recipe["file"] + ".part")
+        _asr._remove(out)
+        try:
+            source = self.source()
+            archive = work / "source.tar.gz"
+            failed = self.fetch(source["url"], archive, source["sha256"], source["size"])
+            if failed:
+                return {"ok": False, "detail": failed}
+            with tarfile.open(archive) as tar:
+                tar.extractall(work / "src", filter="data")
+            tree = work / "src" / source["top"]
+            converter = tree / source["converter"]
+            if not converter.is_file():
+                return {"ok": False, "detail": f"the source archive holds no {source['top']}/{source['converter']}"}
+            (work / "tmp").mkdir(mode=0o700)
+            argv = weights.conversion_argv(WEIGHTS, python=self.convert_env(home) / "bin" / "python",
+                                           converter=converter, source=source_folder, out=out)
+            env = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", f"HOME={work}", f"TMPDIR={work / 'tmp'}",
+                   "HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1", "PYTHONDONTWRITEBYTECODE=1"]
+            done = run(env + argv, CONVERT_TIMEOUT)
+            if getattr(done, "returncode", 1) != 0 or not out.is_file():
+                _asr._remove(out)
+                return {"ok": False, "detail": f"the converter gave exit status {getattr(done, 'returncode', None)}"
+                                               + _asr._why(done)}
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        first = weights.recorded(WEIGHTS)
+        checked = weights.check_converted(WEIGHTS, out, first=first, progress=progress)
+        if not checked["ok"]:
+            _asr._remove(out)
+            return {**checked, "first": first is None}
+        if not checked["pinned"] and first is None:
+            weights.record(WEIGHTS, checked)
+        os.chmod(out, 0o644)
+        os.replace(out, target_folder / recipe["file"])
+        shutil.rmtree(self.convert_env(home), ignore_errors=True)
+        shutil.rmtree(source_folder, ignore_errors=True)
+        return {**checked, "first": first is None and not checked["pinned"]}
+
+    # ---- the settings file and the agents ---------------------------------------------------------------------
+    def configure(self, home, where, *, run=None) -> dict:
+        """Write the launcher's settings and the two agents; nothing is started. `where`: {"model": the weights
+        folder, "file", "key_file", "port", "served_name", "files": the file's checked line, "ctx", "slots",
+        "max_len"}."""
+        home = Path(home)
+        self.key(where["key_file"])
+        config_path = self.place("config", home)
+        config_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for role in ("cache", "sockets"):
+            self.place(role, home).mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(self.place(role, home), 0o700)
+        labels = self.labels()
+        config = {"format": 1, "service": "model", "venv": str(self.place("venv", home)),
+                  "python": str(self.python(home)), "server": str(self.program(home)),
+                  "model": str(where["model"]), "file": where["file"], "key_file": str(where["key_file"]),
+                  "cache": str(self.place("cache", home)), "sockets": str(self.place("sockets", home)),
+                  "port": int(where["port"]), "served_name": where["served_name"], "files": where["files"],
+                  "threads": max(1, min(os.cpu_count() or 1, THREADS_MAX)), "ctx": int(where["ctx"]),
+                  "slots": int(where["slots"]), "max_len": int(where["max_len"]), "metal": self.metal,
+                  "cap_bytes": int(CAP_GIB * GIB), "front_cap_bytes": 256 << 20,
+                  "pid_files": {"server": str(self.supervision.pid_file(labels["server"], home=home)),
+                                "front": str(self.supervision.pid_file(labels["front"], home=home))}}
+        _asr._write_json(config_path, config)
+        launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / "llama_cpp_launch.py")]
+        self.supervision.install(SERVER, [*launcher, "server", "--config", str(config_path)])
+        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)])
+        return {"threads": config["threads"], "metal": self.metal}
+
+    def labels(self) -> dict:
+        return {"server": _asr._launchd.label(SERVER), "front": _asr._launchd.label(FRONT)}
+
+
+def kv_plan(kv_bytes, max_len, max_seqs, per_token) -> dict:
+    """The Spark's KV cache settings in llama-server's terms: as many requests at once (at most `max_seqs`) as
+    `kv_bytes` holds at `per_token` bytes a token (16-bit K and V), each with its own `max_len` tokens.
+    {"ctx", "slots", "max_len"}; ValueError when not even one request fits."""
+    slots = min(int(max_seqs), int(kv_bytes) // (int(per_token) * int(max_len)))
+    if slots < 1:
+        raise ValueError(f"the KV cache ({kv_bytes} bytes) holds less than one request of {max_len} tokens")
+    return {"ctx": slots * int(max_len), "slots": slots, "max_len": int(max_len)}
+
+
+__all__ = ["LlamaServer", "kv_plan"]

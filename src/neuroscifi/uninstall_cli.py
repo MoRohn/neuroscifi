@@ -94,10 +94,10 @@ PATHS = [
 ]
 # What a Mac provider puts on the computer is deploy/macos/providers.json's `installs` (one source: machine/providers.py
 # reads it, machine/darwin/memory.py installs from it); the removal derives its entries from there. The role says what
-# is done at the default level: the app (agents, venv, caches, sockets, pids, logs) goes, APP; the settings, the key
+# is done at the default level: the app (agents, venvs, the conversion environment, caches, sockets, pids, logs) goes, APP; the settings, the key
 # and the weights are covered by the entries of PATHS above ("config", "models") and so stay at this level. A role this
 # list does not know is shown, kept.
-INSTALL_ROLES = {"agent": APP, "venv": APP, "cache": APP, "sockets": APP, "pid": APP, "log": APP}
+INSTALL_ROLES = {"agent": APP, "venv": APP, "convert": APP, "cache": APP, "sockets": APP, "pid": APP, "log": APP}
 INSTALL_COVERED = ("config", "key", "weights")
 
 

@@ -8,6 +8,8 @@ from .client import Result
 
 IDLE_SERIES = ("vllm:num_requests_running", "vllm:num_requests_waiting", "vllm:request_success_total")
 NO_HASH = "the service does not report which weights it loaded"
+UNPINNED = ("the catalog pins no reference conversion of this file yet (owner decision D3): the launcher checked it "
+            "against this computer's first conversion only")
 UNSEEN = ("no process on this computer is listening on the port, though the service answered (the port may be "
           "forwarded)")
 
@@ -80,6 +82,8 @@ def check_x5(ctx) -> Result:
     known = catalog().get(entry)
     if known is None:
         return Result("cannot_check", "the catalog has no entry for this model")
+    if known.get("converted") and not known["files"]:
+        return Result("cannot_check", UNPINNED)
     if found.strip().lower() != client.catalog_digest(known):
         return Result("fail", "the weights the service reports are not the catalog's")
     return Result("pass")

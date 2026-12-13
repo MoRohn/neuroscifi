@@ -309,6 +309,8 @@ SITES = {
         (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for memory by meaning to answer"),
     ("neuroscifi.stack.native_voice:wait", "loop"):
         (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for speech recognition to answer"),
+    ("neuroscifi.stack.native_model:wait", "loop"):
+        (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for the local model to answer"),
     ("neuroscifi.webcortex.cli:node_info", "process"): (1, "owner", "`nsf web status`: `node --version` once"),
     ("neuroscifi.webcortex.fixtureweb:FixtureWeb.start", "thread"):
         (1, "owner", "the offline benchmark's local fixture web server (127.0.0.1, measurement only)"),

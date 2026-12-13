@@ -13,6 +13,12 @@ and only then renamed into place. A file that does not match is deleted and the 
 kept and resumed by the next run. The folders written into must be this account's and closed to others; no link is
 followed to a partial file or the lock.
 
+An entry with "converted" (the Mac's 8-bit model file, MS-23) is made on the computer by a pinned converter from another
+entry's files, never downloaded: `converted()` gives its recipe, `conversion_argv()` the converter's command, and
+`check_converted()` hashes the file made and judges it against the catalog's pin (the reference conversion's size and
+sha256), or, while the catalog pins none (owner decision D3's default: no reference conversion has run yet), against
+the first conversion this computer recorded.
+
 `verify()` checks the sha256 of files that are in place (weights setup did not fetch itself) and remembers each one
 that matched by path, size, mtime, inode, device and ctime in a stamp under ${XDG_STATE_HOME:-~/.local/state}/
 neuroscifi/ (0600, never in the models folder; read only when it is still so), so it is read once; `download()` stamps
@@ -81,8 +87,11 @@ def missing(folder, root=None, *, base=None) -> list[dict]:
     download already holds. Reads no file. `base` is the folder itself when the deploy settings put it elsewhere
     than <root>/<folder>."""
     base = Path(base) if base else Path(root or models_root()) / folder
+    recipe = converted(folder)
+    if recipe is not None and not files_of(folder):     # made here, and not yet: its size is the converter's to say
+        return [{"path": recipe["file"], "size": recipe["expected_bytes"], "sha256": None, "have": 0}]
     out = []
-    for item in catalog()[folder]["files"]:
+    for item in files_of(folder):
         target = base / item["path"]
         try:
             if target.stat().st_size == item["size"]:
@@ -298,6 +307,8 @@ def download(folder, root=None, *, progress=None, opener=None, base=None) -> dic
     `progress(event)` is called with {"stage": "download", "file", "done_bytes", "total_bytes"}.
     Returns {"folder", "fetched_bytes", "files"}; raises WeightsError."""
     entry = catalog()[folder]
+    if entry.get("converted"):
+        raise WeightsError(f"{folder} is made on this computer by a conversion (converted()), never downloaded")
     base = Path(base) if base else Path(root or models_root()) / folder
     opener = opener or _open
     with _locked(base.parent, folder):
@@ -468,7 +479,7 @@ def _unchecked(folder, base, known) -> list:
     """[(item, path, stat, trusted)]: the files of `folder` in place at their catalog size that the stamp `known`
     does not hold as they are now. A file in a folder others may write to (not `trusted`) is never held so."""
     out = []
-    for item in catalog()[folder]["files"]:
+    for item in files_of(folder):
         target = base / item["path"]
         try:
             info = os.stat(target)
@@ -517,3 +528,116 @@ def verify(folder, root=None, *, base=None, progress=None, force=False) -> dict:
     if progress is not None and todo:
         progress({"stage": "verify", "file": None, "done_bytes": total, "total_bytes": total})
     return {"folder": folder, "checked_bytes": total, "bad": bad}
+
+
+# ---- a file made here by a conversion (the Mac's 8-bit model, MS-23) -------------------------------------------------
+
+def converted(folder) -> dict | None:
+    """The recipe of an entry made by a conversion ({"from", "file", "tool", "version", "source_sha256",
+    "environment", "environment_sha256", "python", "outtype", "model_name", "expected_bytes", "kv_bytes_per_token",
+    "reference", "reference_note"}), else None."""
+    return catalog()[folder].get("converted")
+
+
+def reference(folder) -> dict | None:
+    """The catalog's pin of a converted file ({"path", "size", "sha256"}: what the reference conversion produced),
+    or None while no reference conversion has been recorded (D3's default)."""
+    files = catalog()[folder]["files"]
+    return dict(files[0]) if converted(folder) and len(files) == 1 else None
+
+
+def record_path(folder) -> Path:
+    """Where this computer keeps the size and sha256 of its first conversion of `folder` while the catalog pins no
+    reference (a settings file: an uninstall keeps it unless everything is removed)."""
+    return Path.home() / ".config" / "neuroscifi" / "inference" / f"{folder}.conversion.json"
+
+
+def recorded(folder) -> dict | None:
+    """This computer's record of its first conversion of `folder` ({"path", "size", "sha256", ...}), or None."""
+    try:
+        data = json.loads(record_path(folder).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    recipe = converted(folder)
+    ok = isinstance(data, dict) and recipe is not None and data.get("path") == recipe["file"] and \
+        isinstance(data.get("size"), int) and isinstance(data.get("sha256"), str) and \
+        re.fullmatch(r"[0-9a-f]{64}", data["sha256"]) is not None
+    return data if ok else None
+
+
+def record(folder, checked) -> None:
+    """Keep `checked` (check_converted's answer for the first conversion) as this computer's record, 0600."""
+    recipe = converted(folder)
+    path = record_path(folder)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    data = {"path": recipe["file"], "size": checked["size"], "sha256": checked["sha256"],
+            "converter": recipe["version"], "source_sha256": recipe["source_sha256"],
+            "environment_sha256": recipe["environment_sha256"], "note": "the first conversion on this computer; "
+            "the catalog pins no reference conversion yet (owner decision D3)"}
+    tmp = path.with_name(path.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
+def files_of(folder) -> list[dict]:
+    """The files of `folder` with the size and sha256 they must have: the catalog's; for a converted entry the
+    catalog pins no reference of yet, this computer's record of its first conversion (none before it)."""
+    entry = catalog()[folder]
+    if entry.get("converted") and not entry["files"]:
+        found = recorded(folder)
+        return [{k: found[k] for k in ("path", "size", "sha256")}] if found else []
+    return entry["files"]
+
+
+def conversion_argv(folder, *, python, converter, source, out) -> list[str]:
+    """The converter's command for `folder`: the conversion environment's `python` (-E -s: nothing of the caller's
+    environment or user site; not -I, which would hide the converter's own `conversion` package beside it) runs
+    `converter` (the pinned source tree's convert_hf_to_gguf.py) on the source folder, whose name must be the source
+    entry's own (the converter derives metadata from the folder's name), into `out`."""
+    recipe = converted(folder)
+    if recipe is None:
+        raise ValueError(f"{folder} is not made by a conversion")
+    if Path(source).name != recipe["from"]:
+        raise ValueError(f"the source folder must be named {recipe['from']} (the converter reads its name)")
+    return [str(python), "-E", "-s", str(converter), str(source), "--outfile", str(out), "--outtype",
+            recipe["outtype"], "--model-name", recipe["model_name"]]
+
+
+def file_sha256(path, *, progress=None) -> tuple[int, str]:
+    """(size, sha256) of a file, read once; `progress(event)` hears {"stage": "verify", "done_bytes", "total_bytes"}."""
+    digest = hashlib.sha256()
+    total = os.stat(path).st_size
+    done = told = 0
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(CHUNK), b""):
+            digest.update(chunk)
+            done += len(chunk)
+            if progress is not None and done - told >= PROGRESS_EVERY:
+                told = done
+                progress({"stage": "verify", "file": Path(path).name, "done_bytes": done, "total_bytes": total})
+    return done, digest.hexdigest()
+
+
+def check_converted(folder, path, *, first=None, progress=None) -> dict:
+    """Hash the converted file at `path` and judge it. {"ok", "size", "sha256", "pinned", "detail"}:
+      the catalog pins a reference: ok only when size and sha256 are the pin's;
+      it pins none yet (D3's default): ok when `first` (this computer's first conversion, {"size", "sha256"}) is
+      None or equal; "pinned" False says the file is checked against no independent conversion."""
+    size, sha256 = file_sha256(path, progress=progress)
+    pin = reference(folder)
+    out = {"size": size, "sha256": sha256, "pinned": pin is not None}
+    if pin is not None:
+        same = (size, sha256) == (pin["size"], pin["sha256"])
+        return {**out, "ok": same, "detail": "the converted file is the reference conversion's (size and sha256)"
+                if same else "the converted file is not the reference conversion's: its size or sha256 differs from "
+                             "the catalog's pin, so it is not used"}
+    if first is None:
+        return {**out, "ok": True, "detail": "the catalog pins no reference conversion yet: this is the first "
+                                             "conversion on this computer, and its size and sha256 become its record"}
+    same = (size, sha256) == (first.get("size"), first.get("sha256"))
+    return {**out, "ok": same, "detail": "the converted file is the one this computer's first conversion made"
+            if same else "the converted file differs from the one this computer's first conversion made (its size "
+                         "or sha256), so the same pinned converter gave another file: it is not used"}

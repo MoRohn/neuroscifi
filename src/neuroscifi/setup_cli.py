@@ -77,8 +77,10 @@ from .setup_record import setup_record_path
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
 DEFAULT_PORT = 8765
 MODEL_PROBE_SECONDS = 2.0
-# On a Mac (beta) no model server is bundled: setup uses one the person already runs, on its usual loopback address,
-# when --model-url is not given. Nothing is downloaded or installed for it.
+# On a Mac (beta) the local model is a service added with `nsf setup --with model` (llama.cpp, MS-24b, on a Mac with
+# at least 96 GiB): it answers at DEFAULT_MODEL_URL, asked first when this Mac's providers serve it. Else setup uses a
+# server the person already runs, on its usual loopback address, when --model-url is not given; nothing is downloaded
+# or installed for that one.
 MAC_MODEL_SERVERS = (("Ollama", "http://127.0.0.1:11434/v1"), ("LM Studio", "http://127.0.0.1:1234/v1"))
 MAC_NO_MODEL = ("no local model server runs on this Mac (Ollama at 127.0.0.1:11434, LM Studio at 127.0.0.1:1234), "
                 "so your Neuro agent's answers quote your own sources (extractive) meanwhile; an Ollama or LM Studio "
@@ -416,13 +418,19 @@ def _model(report, a, db):
                     "set them again with nsf llm config --url URL (that starts them again), then nsf setup")
         return
     mac = sys.platform == "darwin" and a.model_url == DEFAULT_MODEL_URL
+    # this Mac's own local model first, when its providers serve it here (llama.cpp, MS-24b)
+    candidates = ([DEFAULT_MODEL_URL] if _chosen_providers(["model"]) else []) + [u for _, u in MAC_MODEL_SERVERS] \
+        if mac else [a.model_url]
     current = iconfig.get_config(db) if db is not None else None
-    if current is not None and current.configured:
-        same = current.base_url in ([u for _, u in MAC_MODEL_SERVERS] if mac else [a.model_url.rstrip("/")])
+    # a server setup chose itself on a Mac gives way to this Mac's own local model once that is served here
+    own = mac and candidates[0] == DEFAULT_MODEL_URL and current is not None and current.configured and \
+        current.base_url in [u for _, u in MAC_MODEL_SERVERS]
+    if current is not None and current.configured and not own:
+        same = current.base_url in ([u.rstrip("/") for u in candidates] if mac else [a.model_url.rstrip("/")])
         _step(report, "model", "already done", f"configured: {current.base_url}"
               + ("" if same else " (kept; change it with nsf llm config --url URL)"), model=current.model or None)
         return
-    for url in [u for _, u in MAC_MODEL_SERVERS] if mac else [a.model_url]:
+    for url in candidates:
         try:
             cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
                                           connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)

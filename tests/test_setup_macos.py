@@ -48,7 +48,9 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
         pytest.fail("recorded tests/data/setup_macos/plan-fresh.txt: review the diff, then run again without "
                     "NSF_FREEZE_RECORD")
     assert text == (GOLDEN / "plan-fresh.txt").read_text(encoding="utf-8")
-    assert "the local model is not built for a Mac yet: package MS-24a builds it" in text
+    model = text[text.index("  The local model: "):text.index("  Memory by meaning: ")]   # built by MS-24b
+    assert "Runs on: llama.cpp's llama-server (v1.1.1)" in model and "about 95 GB of free disk at the peak" in model
+    assert "tensor identity to an independent conversion: not checked" in model and "1 to 3 hours" in model
     assert "the search engine is blocked on a Mac until" in text and "(decision D1)" in text
     voice = text[text.index("  Voice: "):text.index("  The vision model: ")]             # built by MS-21
     assert "Runs on: whisper.cpp's whisper-server (speech recognition only)" in voice
@@ -57,7 +59,7 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
     memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
     assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
     assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory
-    rest = text.replace(memory, "").replace(voice, "")
+    rest = text.replace(memory, "").replace(voice, "").replace(model, "")
     for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing else is available here
         assert word not in rest
     assert "your Spark" not in text and "equal" not in text

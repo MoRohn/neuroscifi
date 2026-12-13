@@ -138,8 +138,12 @@ class AsrServer:
     def mark(self) -> str:
         """What the marker says once the program is built from this source, with this CMake, by these options."""
         source = self.source()
-        options = hashlib.sha256(" ".join(source["cmake_args"]).encode("ascii")).hexdigest()[:16]
+        options = hashlib.sha256(" ".join(self.cmake_args()).encode("ascii")).hexdigest()[:16]
         return f"{source['sha256']} {_sha256(self.lock())} cpython-{PYTHON} {options}"
+
+    def cmake_args(self) -> list:
+        """The build's options: the source pin's."""
+        return list(self.source()["cmake_args"])
 
     def labels(self) -> dict:
         return {"server": _launchd.label(SERVER), "front": _launchd.label(FRONT)}
@@ -151,7 +155,7 @@ class AsrServer:
             done = self.marker(home).read_text(encoding="ascii").strip() == self.mark()
         except OSError:
             done = False
-        return 0 if done and self.program(home).exists() else RUNTIME_DOWNLOAD
+        return 0 if done and self.program(home).exists() else self.RUNTIME_DOWNLOAD
 
     def tools_missing(self, *, run) -> str | None:
         """None when Apple's command line tools are installed (`xcode-select -p` names a folder), else the plain
@@ -195,8 +199,8 @@ class AsrServer:
                 return f"the source archive holds no {source['top']}/CMakeLists.txt"
             cmake = venv / "bin" / "cmake"
             jobs = str(max(1, min(os.cpu_count() or 1, 8)))
-            for argv in ([str(cmake), "-S", str(tree), "-B", str(build / "out"), *source["cmake_args"]],
-                         [str(cmake), "--build", str(build / "out"), "--target", "whisper-server", "-j", jobs]):
+            for argv in ([str(cmake), "-S", str(tree), "-B", str(build / "out"), *self.cmake_args()],
+                         [str(cmake), "--build", str(build / "out"), "--target", source["program"], "-j", jobs]):
                 done = run(argv, BUILD_TIMEOUT)
                 if getattr(done, "returncode", 1) != 0:
                     return f"the build ({argv[1]}) gave exit status {getattr(done, 'returncode', None)}" + _why(done)
