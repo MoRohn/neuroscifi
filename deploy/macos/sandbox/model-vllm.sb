@@ -126,6 +126,11 @@
       (allow iokit-get-properties)
       (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
 
+;; One file in the cache folder it may neither read nor change: the launcher knows the server's processes by what
+;; their sandbox answers (vllm_metal_launch.server_process), and an application given the whole cache folder (in an
+;; Open dialog) would be allowed to read this file. After every allow (the last rule that matches decides).
+(deny file-read* file-write* (literal (string-append (param "CACHE") "/.nsf-not-the-server")))
+
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
 ;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's

@@ -225,11 +225,13 @@ __all__ = ["VllmMetal", "CONFIG_ENTRY"]
 
 
 def kill_strays(home, native, *, run):
-    """The launcher's `strays` command run by nsf's own Python (it needs neither the environment nor the settings,
-    which may be gone): the processes under the server's sandbox (vllm_metal_launch.server_process) killed, [] when
-    none."""
-    done = run([sys.executable, "-I", "-S", str(native.folder() / LAUNCHER), "strays", "--cache",
-                str(native.place("cache", home))], 60)
+    """The launcher's `strays` command run by nsf's own Python (it does not need the environment, which may be gone),
+    with the settings that name the server's folders: the processes under the server's sandbox (vllm_metal_launch.
+    server_process) killed, [] when none or when there are no settings."""
+    config = native.place("config", home)
+    if not config.is_file():                    # without its folders nothing can be told the server's
+        return []
+    done = run([sys.executable, "-I", "-S", str(native.folder() / LAUNCHER), "strays", "--config", str(config)], 60)
     try:
         return json.loads((getattr(done, "stdout", "") or "").strip().splitlines()[-1])["killed"]
     except (ValueError, IndexError, KeyError, TypeError):

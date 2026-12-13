@@ -39,9 +39,10 @@ and after each stop (and by nsf when it stops or switches the model, and at unin
 
 A process is the server's when its sandbox says so, which a process cannot change or drop (the security re-review of
 a1487f2a: a name or an executable path is the process's own choice): sandbox_check() finds it sandboxed, and its
-sandbox lets it read the server's cache folder and refuses it the home folder, which of this account's processes
-only model-vllm.sb's do (server_process()). Its
-identity is checked again immediately before each kill, so a process number used again since is left alone.
+sandbox lets it read the server's own folders and refuses it the home folder and one file in its cache folder, which
+of NeuroSciFi's profiles only model-vllm.sb's does (server_process()). Its identity is checked again immediately
+before each kill, so a process number used again since is left alone; at each of the guard's readings the server's
+first process must still be recognised (and the launcher not), else the reading counts as failed.
 
 Before each start the cache folder is emptied whole (shutil.rmtree, which does not follow links on macOS), so nothing
 the server wrote in one run is there for the next.
@@ -77,6 +78,7 @@ PROC_PGRP_ONLY = 2              # <libproc.h>: proc_listpids() of one process gr
 PROC_UID_ONLY = 4               # <libproc.h>: proc_listpids() of one effective user
 SANDBOX_FILTER_NONE = 0         # libsystem_sandbox's enum sandbox_filter_type: no filter (is it sandboxed at all)
 SANDBOX_FILTER_PATH = 1         # the same: the argument is a path
+NOT_THE_SERVER = ".nsf-not-the-server"   # a file in the cache folder model-vllm.sb refuses (server_process)
 LSOF = "/usr/sbin/lsof"
 LOOPBACK = ("127.0.0.1", "::1")
 IP_POLL = 1.0                   # seconds between two readings of the server's internet sockets
@@ -272,6 +274,7 @@ def fresh_cache(config) -> str:
     own_folder(cache)
     tmp = server_env(config)["TMPDIR"]
     os.mkdir(tmp, 0o700)
+    os.close(os.open(os.path.join(cache, NOT_THE_SERVER), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
     return tmp
 
 
@@ -349,37 +352,49 @@ def _sandbox_check():
     return _SANDBOX[0]
 
 
-def server_process(pid, cache, *, check=None, home=None) -> bool:
+def identity_paths(config, *, home=None) -> dict:
+    """What model-vllm.sb answers about paths, and nothing else of this account's processes does (server_process):
+    "read": the folders it reads (its cache, environment, model, config and socket folders: the profile's own set);
+    "refused": the home folder, and NOT_THE_SERVER inside its cache folder, a file the profile refuses though a grant
+    of the whole cache folder (an application given it in an Open dialog) would cover it."""
+    home = home or pwd.getpwuid(os.geteuid()).pw_dir
+    cache = os.path.realpath(config["cache"])
+    return {"read": [cache] + [os.path.realpath(config[k]) for k in ("venv", "model", "config_dir", "sockets")],
+            "refused": [os.path.realpath(home), os.path.join(cache, NOT_THE_SERVER)]}
+
+
+def server_process(pid, config, *, check=None, home=None) -> bool:
     """True when process `pid` runs under the server's sandbox: sandboxed at all (sandbox_check with no operation: 1),
-    its sandbox lets it read the server's cache folder (0) and refuses it the home folder (1). Of this account's
-    processes only model-vllm.sb's answer so: the other profiles do not read that folder, and a process that is not
-    sandboxed, or sandboxed by an application or a profile that reads the home folder, is not the server's. The
-    process cannot change the answer: not by its name, its arguments, its session or the program it starts.
-    (Asked of writes, sandbox_check answered 1 for every process on GitHub's runner, unsandboxed ones too: run
-    49133951621. The path goes as sandbox_check's variadic argument.)"""
+    its sandbox lets it read each folder of identity_paths()["read"] (0) and refuses it each path of ["refused"] (1).
+    Of this account's processes only model-vllm.sb's answer so: NeuroSciFi's other profiles do not read those folders;
+    a process that is not sandboxed, or under a sandbox that reads the home folder, is not the server's; nor is an
+    application given the cache folder (it may read NOT_THE_SERVER). The process cannot change the answer: not by its
+    name, its arguments, its session, the program it starts, or a second sandbox (refused on the runner: run
+    49134597007). Asked of writes, or of a path that does not exist, sandbox_check answered 1 for every process,
+    unsandboxed ones too (run 49133951621): only reads of existing paths are asked. The path goes as sandbox_check's
+    variadic argument."""
     check = check or _sandbox_check
     call, no_report = check()
     if call(int(pid), None, SANDBOX_FILTER_NONE) != 1:
         return False
-    home = home or pwd.getpwuid(os.geteuid()).pw_dir
+    paths = identity_paths(config, home=home)
 
     def read(path):
-        return call(int(pid), b"file-read-data", SANDBOX_FILTER_PATH | no_report,
-                    ctypes.c_char_p(os.fsencode(os.path.realpath(path))))
-    return read(cache) == 0 and read(home) == 1
+        return call(int(pid), b"file-read-data", SANDBOX_FILTER_PATH | no_report, ctypes.c_char_p(os.fsencode(path)))
+    return all(read(path) == 0 for path in paths["read"]) and all(read(path) == 1 for path in paths["refused"])
 
 
 def strays(config, *, processes=_processes, identify=server_process) -> list:
     """The processes of this account under the server's sandbox (server_process) other than this launcher: the
     server's, in its group or not. OSError when they cannot be listed or asked."""
-    return [pid for pid in processes() if pid != os.getpid() and identify(pid, config["cache"])]
+    return [pid for pid in processes() if pid != os.getpid() and identify(pid, config)]
 
 
 def _kill_if_server(pid, config, identify) -> bool:
     """SIGKILL `pid` if it is still the server's (its identity checked again just before: a process number may have
     been used again since it was listed). True when it was killed."""
     try:
-        if not identify(pid, config["cache"]):
+        if not identify(pid, config):
             return False
         os.kill(pid, signal.SIGKILL)
     except (ProcessLookupError, OSError):
@@ -423,6 +438,10 @@ def guard(pgid, config, done, found, seen, *, pids=None, others=None, read=ip_so
     missed, extra = 0, []
     while not done.wait(poll):
         try:
+            # the group's first process must still be recognised as the server's, and this launcher not: if a macOS
+            # update changed sandbox_check's answers, strays() would find nothing and the guard would watch less
+            if not identify(pgid, config) or identify(os.getpid(), config):
+                raise OSError("its sandbox cannot be recognised")
             extra = others()
             seen["strays"] = extra
             members = sorted(set(pids(pgid)) | set(extra))
@@ -431,7 +450,8 @@ def guard(pgid, config, done, found, seen, *, pids=None, others=None, read=ip_so
             missed += 1
             if missed < unread:
                 continue
-            found.append(f"its internet sockets could not be read {missed} times in a row ({type(error).__name__})")
+            found.append(f"its internet sockets could not be read, or its sandbox recognised, {missed} times in a row "
+                         f"({type(error).__name__}: {error})")
         else:
             missed = 0
             if not outside:
@@ -527,16 +547,11 @@ def front(config, *, watch=None, take=None) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     ap.add_argument("what", choices=("server", "front", "strays"))
-    ap.add_argument("--config", help="the settings file darwin/model_metal.py writes (server, front)")
-    ap.add_argument("--cache", help="strays: the server's cache folder, by which its sandbox is known")
+    ap.add_argument("--config", required=True, help="the settings file darwin/model_metal.py writes")
     a = ap.parse_args(argv)
     if a.what == "strays":                  # after the agents are stopped (model_metal.VllmMetal.stop, nsf uninstall)
-        if not a.cache:
-            ap.error("strays needs --cache")
-        print(json.dumps({"killed": kill_strays({"cache": a.cache}, "after the agents were stopped")}))
+        print(json.dumps({"killed": kill_strays(read_config(a.config), "after the agents were stopped")}))
         return 0
-    if not a.config:
-        ap.error(f"{a.what} needs --config")
     if a.what == "front":                       # the part with a Sockets entry: a refusal holds it closed
         return base.holding(("listen",), "front", lambda: front(read_config(a.config)), watch_paths=(a.config,))
     return serve(read_config(a.config))

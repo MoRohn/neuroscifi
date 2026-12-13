@@ -82,8 +82,14 @@ environment, and four more, each one seen needed on GitHub's runner:
   asynchronous server as a second process whatever `VLLM_ENABLE_V1_MULTIPROCESSING` says), so the engine is a second
   process of the same interpreter. A process can leave the group with `setsid()` and give itself any name or
   arguments, so the launcher finds the server's processes by their sandbox, which no process can change or drop: every
-  process of your account that `sandbox_check()` finds sandboxed, and whose sandbox lets it read the server's cache
-  folder and refuses it the home folder (of your account's processes, only `model-vllm.sb` answers so). On GitHub's
+  process of your account that `sandbox_check()` finds sandboxed, and whose sandbox lets it read the server's own
+  folders (its cache, environment, model, config and socket folders) and refuses it the home folder and one file in
+  its cache folder that `model-vllm.sb` alone refuses (`.nsf-not-the-server`, made by the launcher; the server can
+  neither read, remove nor rename it). Of NeuroSciFi's profiles only `model-vllm.sb` answers so. An application of
+  yours that you gave the cache folder in an Open dialog may read that file, so it is not taken for the server; what
+  is left is a sandboxed program that is granted each of those folders but refused that one file, which none is. At
+  every reading, the guard also asks that the server's first process is still recognised and the launcher is not;
+  if a macOS update changed these answers, the readings count as failed and the server is stopped. On GitHub's
   runner (run 49134597007) a process under `model-vllm.sb` that forked, left its session, renamed itself, ran uv's
   CPython directly and listened on `0.0.0.0` was found, and the socket guard killed it 1.2 s after it started
   watching; its attempt to put itself under a second sandbox (to change the answer) was refused. The launcher, a

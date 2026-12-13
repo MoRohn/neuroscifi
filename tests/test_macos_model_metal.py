@@ -305,7 +305,9 @@ def test_the_cache_folder_is_emptied_whole_without_following_a_link(tmp_path):
     (cache / "vllm_dist_x").write_text("")
     (cache / "outside").symlink_to(keep)
     assert launch.fresh_cache(settings(tmp_path)) == str(cache / "tmp")
-    assert [p.name for p in cache.iterdir()] == ["tmp"] and list((cache / "tmp").iterdir()) == []
+    assert sorted(p.name for p in cache.iterdir()) == [".nsf-not-the-server", "tmp"]
+    assert list((cache / "tmp").iterdir()) == [] and (cache / ".nsf-not-the-server").read_bytes() == b""
+    assert stat.S_IMODE((cache / ".nsf-not-the-server").stat().st_mode) == 0o600
     assert stat.S_IMODE(cache.stat().st_mode) == stat.S_IMODE((cache / "tmp").stat().st_mode) == 0o700
     assert (keep / "precious").exists()
     shutil.rmtree(cache)
@@ -315,11 +317,10 @@ def test_the_cache_folder_is_emptied_whole_without_following_a_link(tmp_path):
 
 
 class FakeSandbox:
-    """sandbox_check() as the kernel answers it: `sandboxed` pids are under a sandbox, `readers` may read the folder
-    `folder` (the server's cache), `home_readers` the home folder `home`."""
-    def __init__(self, folder, home, sandboxed, readers, home_readers, *, no_report=0x40000000):
-        self.folder, self.home, self.no_report, self.asked = folder, home, no_report, []
-        self.sandboxed, self.readers, self.home_readers = sandboxed, readers, home_readers
+    """sandbox_check() as the kernel answers it: `sandboxed` pids are under a sandbox; `reads[pid]` the paths its
+    sandbox lets it read (any other path: refused)."""
+    def __init__(self, sandboxed, reads, *, no_report=0x40000000):
+        self.sandboxed, self.reads, self.no_report, self.asked = sandboxed, reads, no_report, []
 
     def __call__(self):
         return self.call, self.no_report
@@ -330,28 +331,34 @@ class FakeSandbox:
             assert kind == launch.SANDBOX_FILTER_NONE and not args
             return 1 if pid in self.sandboxed else 0
         assert operation == b"file-read-data" and kind == launch.SANDBOX_FILTER_PATH | self.no_report
-        path = args[0].value
-        if path == os.fsencode(os.path.realpath(self.folder)):
-            return 0 if pid in self.readers else 1
-        assert path == os.fsencode(os.path.realpath(self.home))
-        return 0 if pid in self.home_readers else 1
+        return 0 if os.fsdecode(args[0].value) in self.reads.get(pid, ()) else 1
 
 
 def test_the_servers_processes_are_known_by_their_sandbox_not_by_their_name_group_or_program(tmp_path):
     config = settings(tmp_path)
-    home = tmp_path / "home"
-    # 101, 102: vLLM's (one renamed, out of its group, its program any CPython: the sandbox is the same); 103: under
-    # the front's sandbox (it may not read the cache); 104: under a sandbox that reads everything; 105: not sandboxed
-    sandbox = FakeSandbox(config["cache"], home, sandboxed={101, 102, 103, 104, os.getpid()},
-                          readers={101, 102, 104, 105, os.getpid()}, home_readers={104, 105})
-    identify = functools.partial(launch.server_process, check=sandbox, home=str(home))
-    listing = [101, 102, 103, 104, 105, os.getpid()]
+    home = str(tmp_path / "home")
+    paths = launch.identity_paths(config, home=home)
+    assert paths == {"read": [os.path.realpath(config[k]) for k in ("cache", "venv", "model", "config_dir",
+                                                                      "sockets")],
+                     "refused": [os.path.realpath(home), os.path.join(os.path.realpath(config["cache"]),
+                                                                      ".nsf-not-the-server")]}
+    server = set(paths["read"])
+    # 101, 102: vLLM's (one renamed, out of its group, its program any CPython: the sandbox is the same); 103: the
+    # front's sandbox (none of those folders); 104: a sandbox that reads everything (the home folder too); 105: an
+    # application given the cache folder in an Open dialog, and the others besides (it may read the marker); 106:
+    # a sandbox that reads the cache folder only; 107: not sandboxed
+    sandbox = FakeSandbox(sandboxed={101, 102, 103, 104, 105, 106, os.getpid()},
+                          reads={101: server, 102: server, 103: set(), 104: server | set(paths["refused"]),
+                                 105: server | {paths["refused"][1]}, 106: {paths["read"][0]},
+                                 107: server | set(paths["refused"]), os.getpid(): server})
+    identify = functools.partial(launch.server_process, check=sandbox, home=home)
+    listing = [101, 102, 103, 104, 105, 106, 107, os.getpid()]
     assert launch.strays(config, processes=lambda: listing, identify=identify) == [101, 102]
-    assert not [a for a in sandbox.asked if a[0] == 105 and a[1]]           # an unsandboxed one is not asked further
+    assert not [a for a in sandbox.asked if a[0] == 107 and a[1]]           # an unsandboxed one is not asked further
     victim = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         sandbox.sandboxed.add(victim.pid)
-        sandbox.readers.add(victim.pid)
+        sandbox.reads[victim.pid] = server
         assert launch.kill_strays(config, "before its start", processes=lambda: [victim.pid],
                                   identify=identify) == [victim.pid]
         assert victim.wait(timeout=10) == -9
@@ -366,7 +373,7 @@ def test_a_process_is_checked_again_just_before_it_is_killed(tmp_path):
     answers = iter([True, False])                     # listed as the server's; by the kill, its number is another's
     try:
         assert launch.kill_strays(config, "before its start", processes=lambda: [other.pid],
-                                  identify=lambda pid, cache: next(answers)) == []
+                                  identify=lambda pid, config: next(answers)) == []
         assert other.poll() is None
     finally:
         other.kill()
@@ -380,15 +387,14 @@ def test_the_sandbox_question_fails_closed_where_it_cannot_be_asked(tmp_path, mo
         launch.strays(settings(tmp_path), processes=lambda: [1])
 
 
-def test_the_strays_command_needs_only_the_cache_folder(tmp_path, monkeypatch, capsys):
+def test_the_strays_command_reads_the_servers_folders_from_its_settings(tmp_path, monkeypatch, capsys):
     seen = []
+    monkeypatch.setattr(launch, "read_config", lambda path: {"read": path})
     monkeypatch.setattr(launch, "kill_strays", lambda config, when: seen.append(config) or [7])
-    assert launch.main(["strays", "--cache", str(tmp_path / "c")]) == 0
-    assert seen == [{"cache": str(tmp_path / "c")}] and json.loads(capsys.readouterr().out) == {"killed": [7]}
+    assert launch.main(["strays", "--config", str(tmp_path / "c.json")]) == 0
+    assert seen == [{"read": str(tmp_path / "c.json")}] and json.loads(capsys.readouterr().out) == {"killed": [7]}
     with pytest.raises(SystemExit):
         launch.main(["strays"])
-    with pytest.raises(SystemExit):
-        launch.main(["server"])
 
 
 def test_vllms_group_is_killed_inside_launchds_exit_timeout_and_only_in_this_launchers_copy():
@@ -416,7 +422,7 @@ def test_the_socket_guard_kills_the_server_on_any_internet_socket_off_loopback(t
     try:
         thread = threading.Thread(target=launch.guard, args=(child.pid, settings(tmp_path), done, found, seen),
                                   kwargs={"others": lambda: [stray.pid], "read": read, "poll": 0.05,
-                                          "identify": lambda pid, cache: pid == stray.pid})
+                                          "identify": lambda pid, config: pid in (child.pid, stray.pid)})
         thread.start()
         if kept:
             import time
@@ -443,8 +449,27 @@ def test_the_socket_guard_kills_the_server_when_its_sockets_cannot_be_read_five_
     try:
         found = []
         launch.guard(child.pid, settings(tmp_path), threading.Event(), found, {}, others=lambda: [], read=read,
-                     poll=0.01)
-        assert len(calls) == 5 and child.wait(5) == -9 and "could not be read 5 times" in found[0]
+                     poll=0.01, identify=lambda pid, config: pid == child.pid)
+        assert len(calls) == 5 and child.wait(5) == -9 and "5 times in a row" in found[0]
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.parametrize("leader,launcher", [(False, False), (True, True)])
+def test_the_socket_guard_kills_the_server_when_its_sandbox_is_no_longer_recognised(tmp_path, leader, launcher):
+    """A macOS update that changed sandbox_check's answers would make strays() find nothing: each reading also asks
+    that the group's first process is recognised and this launcher is not, or it counts as failed."""
+    import threading
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    reads = []
+    try:
+        found = []
+        launch.guard(child.pid, settings(tmp_path), threading.Event(), found, {}, others=lambda: [],
+                     read=lambda pids: reads.append(pids) or [], poll=0.01,
+                     identify=lambda pid, config: leader if pid == child.pid else launcher)
+        assert reads == [] and child.wait(5) == -9
+        assert "its sandbox cannot be recognised" in found[0] and "5 times in a row" in found[0]
     finally:
         child.kill()
         child.wait()
@@ -676,7 +701,7 @@ def test_switching_providers_stops_the_other_ones_agents_first_and_each_knows_it
     assert sorted(c for c in srv.supervision.calls if c[0] == "stop") == [("stop", "neuroscifi.model"),
                                                                           ("stop", "neuroscifi.model-front")]
     assert ran == [[sys.executable, "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays",
-                    "--cache", str(srv.place("cache", home))]]
+                    "--config", str(srv.place("config", home))]]
 
 
 def test_stopping_vllm_metal_kills_what_still_runs_under_its_sandbox(tmp_path):
@@ -687,8 +712,12 @@ def test_stopping_vllm_metal_kills_what_still_runs_under_its_sandbox(tmp_path):
     done = srv.stop(run=lambda argv, timeout: ran.append(argv) or subprocess.CompletedProcess(
         argv, 0, '{"killed": [41, 42]}\n', ""), home=home)
     assert done == {"ok": True, "detail": "stopped", "strays": [41, 42]}
-    assert ran[-1] == [sys.executable, "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays", "--cache",
-                       str(srv.place("cache", home))]
+    assert ran[-1] == [sys.executable, "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays", "--config",
+                       str(srv.place("config", home))]
+    srv.place("config", home).unlink()                      # no settings: nothing can be told the server's
+    ran.clear()
+    assert srv.stop(run=lambda argv, timeout: ran.append(argv), home=home)["strays"] == [] and not [
+        a for a in ran if "strays" in a]
 
 
 def test_uninstall_kills_what_still_runs_under_vllm_metals_sandbox_once_the_models_agent_is_stopped(tmp_path,

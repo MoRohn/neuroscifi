@@ -179,6 +179,9 @@ CLOSED = parse("""
 """)
 
 
+NOT_THE_SERVER = ["deny", "file-read*", "file-write*", ["literal", ["string-append", ["param", ("str", "CACHE")],
+                                                                ("str", "/.nsf-not-the-server")]]]
+
 VIRTUAL_TEST = ["string=?", ["param", ("str", "VIRTUAL")], ("str", "1")]
 
 
@@ -207,8 +210,12 @@ def test_a_profile_denies_by_default_and_then_only_allows(name):
     assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
     # MS-26: the profiles that take TCP connections on a handed-over socket deny every TCP bind, after their allows
     bind = ["deny", "network-bind", ["local", "ip", ("str", "*:*")]]
-    last = -5 if name in ("front.sb", "forward.sb", "tts.sb", "service.sb") else -4
-    assert (top[-5] == bind) == (last == -5) and top.count(bind) == (last == -5)
+    last = -5 if name in ("front.sb", "forward.sb", "tts.sb", "service.sb", "model-vllm.sb") else -4
+    assert (top[-5] == bind) == (name != "model-vllm.sb" and last == -5) and top.count(bind) == (top[-5] == bind)
+    # MS-24a: the one file of its cache folder model-vllm.sb may neither read nor change (the launcher knows the
+    # server's processes by what their sandbox answers about it: vllm_metal_launch.server_process)
+    assert (top[-5] == NOT_THE_SERVER) == (name == "model-vllm.sb") and top.count(NOT_THE_SERVER) == (top[-5] ==
+                                                                                                    NOT_THE_SERVER)
     kinds = [form[0] for form in top[3:last]]
     assert set(kinds) - {"if"} == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
     assert kinds.count("if") == (1 if name in METAL_PROFILES else 0) and all(r[0] == "allow" for r in metal_block(name))
@@ -356,17 +363,18 @@ def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
     def contents_only(f):             # (require-all (subpath (param X)) (require-not (literal (param X)))): the folder's
         return f[0] == "require-all" and len(f) == 3 and f[1][0] == "subpath" and f[1][1][0] == "param" and \
             f[2] == ["require-not", ["literal", f[1][1]]]                    # contents, never the folder itself
-    for _, ops, filters in rules(name):
-        if any(op.startswith("file-write") for op in ops):
+    for action, ops, filters in rules(name):
+        if action == "allow" and any(op.startswith("file-write") for op in ops):
             for f in filters:
                 assert (f[0] in ("subpath", "literal") and f[1][0] == "param") or f == ["literal", ("str", "/dev/null")] \
                     or contents_only(f)
-    flat = [f[1] if contents_only(f) else f for _, ops, fs in rules(name) if "file-write*" in ops for f in fs]
+    flat = [f[1] if contents_only(f) else f for action, ops, fs in rules(name) if action == "allow" and
+            "file-write*" in ops for f in fs]
     writes = {f[1][1][1] for f in flat if f[1][0] == "param"}
     if name in ("runtime.sb", "model.sb", "model-vllm.sb"):    # a runtime's folders: by their contents only (M1)
-        assert all(contents_only(f) for _, ops, fs in rules(name) if "file-write*" in ops for f in fs
-                   if f[0] == "require-all") and any(f[0] == "require-all" for _, ops, fs in rules(name)
-                                                     if "file-write*" in ops for f in fs)
+        assert all(contents_only(f) for action, ops, fs in rules(name) if action == "allow" and "file-write*" in ops
+                   for f in fs if f[0] == "require-all") and any(f[0] == "require-all" for _, ops, fs in rules(name)
+                                                                 if "file-write*" in ops for f in fs)
     assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
                       "service.sb": {"CACHE", "LOGS", "SOCKET"}, "runtime.sb": {"CACHE", "LOGS", "SOCKET"},
                       "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}, "tts.sb": {"CACHE"},
