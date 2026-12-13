@@ -248,3 +248,49 @@ def test_the_owners_address_file_must_be_a_regular_file(pair):
     where.write_text("192.0.2.7\n")
     where.chmod(0o600)
     assert mesh_home.owner_address(pair.home_path) == "192.0.2.7"
+
+
+def test_a_busy_listener_does_not_reset_a_request_still_being_sent_and_never_waits_long(pair, monkeypatch):
+    import socket
+    import threading
+    from neuroscifi.nervous.mesh import home as mesh_home
+    monkeypatch.setattr(protocol, "MAX_CONCURRENT", 1)
+    srv = mesh_home.server(pair.home, "127.0.0.1", 0)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+    thread.start()
+    url = mesh_home.url_of(srv)
+    held = socket.create_connection(srv.server_address[:2], timeout=5)
+    try:
+        time.sleep(0.2)
+        assert [protocol.post(url, "/mesh/enrol", b"{" + b" " * 4000 + b"}", {})[0] for _ in range(300)] == [503] * 300
+        silent = socket.create_connection(srv.server_address[:2], timeout=5)      # sends nothing: costs the loop DRAIN_SECONDS
+        start = time.monotonic()
+        assert protocol.post(url, "/mesh/enrol", b"{}", {})[0] == 503
+        assert time.monotonic() - start < 2 * mesh_home.DRAIN_SECONDS + 1
+        silent.close()
+    finally:
+        held.close()
+        srv.shutdown()
+        srv.server_close()
+        thread.join(10)
+
+
+def test_drain_reads_the_whole_body_when_content_length_is_not_the_last_header(monkeypatch):
+    import socket
+    import threading
+    from neuroscifi.nervous.mesh import home as mesh_home
+    monkeypatch.setattr(mesh_home, "DRAIN_SECONDS", 2.0)
+    mine, theirs = socket.socketpair()
+    try:
+        head = b"POST /x HTTP/1.1\r\nContent-Length: 5 \r\nHost: h\r\n\r\n"
+        later = threading.Timer(0.03, lambda: mine.sendall(b"abcde"))      # the body 30 ms after the headers
+        later.start()
+        mine.sendall(head)
+        mesh_home._drain(theirs)
+        later.join()
+        mine.sendall(b"TAIL")
+        theirs.settimeout(0.5)
+        assert theirs.recv(100) == b"TAIL"                                          # nothing but the body was consumed
+    finally:
+        mine.close()
+        theirs.close()
