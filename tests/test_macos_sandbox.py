@@ -663,6 +663,9 @@ def test_the_probe_refuses_what_it_cannot_run(tmp_path):
     done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run", "--profiles", "search"],
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 2 and "profiles among" in done.stderr
+    done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run", "--no-sandbox", "--profiles",
+                           "launcher"], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and "launcher with the sandbox only" in done.stderr       # it needs the real lsof
     if sys.platform != "darwin":                  # no sandbox-exec here: only --no-sandbox runs
         done = subprocess.run([sys.executable, str(MACOS / "sandbox_probe.py"), "run"], capture_output=True,
                               text=True, timeout=60)

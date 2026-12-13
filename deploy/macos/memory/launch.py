@@ -418,11 +418,12 @@ def on_loopback(name) -> bool:
     return bool(sep) and port.isdigit() and host.strip("[]").split("%", 1)[0] in LOOPBACK
 
 
-def backstop(pid, read, done, found, *, first=LISTEN_FIRST, poll=LISTEN_POLL) -> None:
-    """Until `done` is set: read the TCP listeners of `pid` (`read(pid)`) after `first` seconds and then every `poll`;
-    on one not on 127.0.0.1 or ::1, or after LISTEN_UNREAD readings in a row that failed, append why to `found` and
-    kill the process group. Run in a thread of its own beside watch()."""
-    wait, unread = first, 0
+def backstop(pid, read, done, found, *, first=None, poll=None) -> None:
+    """Until `done` is set: read the TCP listeners of `pid` (`read(pid)`) after `first` seconds (LISTEN_FIRST) and then
+    every `poll` (LISTEN_POLL); on one not on 127.0.0.1 or ::1, or after LISTEN_UNREAD readings in a row that failed,
+    append why to `found` and kill the process group. Run in a thread of its own beside watch()."""
+    wait, unread = LISTEN_FIRST if first is None else first, 0
+    poll = LISTEN_POLL if poll is None else poll
     while not done.wait(wait):
         wait = poll
         try:

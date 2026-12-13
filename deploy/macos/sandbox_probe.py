@@ -65,6 +65,10 @@ EXECV_NAMES = ("true", "pydoc3", "2to3", "pip3")       # a harmless program unde
 # folder is its cache folder; "service-tcp" for service.sb
 ORDER = ("decode", "front", "model", "asr", "service-tcp", "memory", "forward", "voice-tts")
 DATA_VOLUME = "/System/Volumes/Data"        # macOS: the Data volume (/Users, /private, ...) seen from /System
+# the launchers' own controls (MS-26), not a profile's: run with the sandbox only (they read listeners with lsof)
+LAUNCHER = "launcher"
+BACKSTOP_SECONDS = 10.0       # a wildcard listener must be stopped by the backstop within this
+BACKSTOP_KEPT = 3.0           # a loopback listener must still run after this (several readings)
 
 
 # ---- the child ----------------------------------------------------------------------------------------------------
@@ -747,6 +751,45 @@ class Run:
                 "peak_bytes": result["peak"], "cap_bytes": self.cap}
 
 
+def _launch_module():
+    """deploy/macos/memory/launch.py, the launchers' base (supervise, backstop, tcp_listeners), by its path."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("nsf_memory_launch", HERE / "memory" / "launch.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def launcher_controls() -> dict:
+    """The listeners' backstop of the launchers (option 1 of the wildcard gap, MS-26), with the real lsof reader: an
+    UNCONFINED child that listens on 0.0.0.0 (what no profile now allows, standing for a gap in one) must be stopped,
+    and one that listens on 127.0.0.1 only must be left running. A record shaped as a profile's."""
+    launch = _launch_module()
+    controls = []
+    for cid, host, expect in (("backstop-wildcard", "0.0.0.0", "stopped"), ("backstop-loopback", "127.0.0.1", "kept")):
+        code = f"import socket, time\ns = socket.socket()\ns.bind(({host!r}, 0))\ns.listen(1)\ntime.sleep(60)\n"
+        child = subprocess.Popen([sys.executable, "-I", "-S", "-c", code], stdin=subprocess.DEVNULL,
+                                 start_new_session=True)
+        done, found = threading.Event(), []
+        watcher = threading.Thread(target=launch.backstop, args=(child.pid, launch.tcp_listeners, done, found),
+                                   kwargs={"first": 0.5, "poll": 0.5}, daemon=True)
+        watcher.start()
+        try:
+            child.wait(BACKSTOP_SECONDS if expect == "stopped" else BACKSTOP_KEPT)
+        except subprocess.TimeoutExpired:
+            pass
+        done.set()
+        watcher.join(15)
+        outcome = "stopped" if found and child.poll() is not None else "kept" if child.poll() is None else "ended"
+        if child.poll() is None:
+            child.kill()
+        child.wait()
+        controls.append({"id": cid, "what": f"the launcher's backstop and a child listening on {host}",
+                         "expect": expect, "outcome": outcome, "detail": found[0] if found else "",
+                         "pass": outcome == expect})
+    return {"file": None, "params": [], "ran": True, "returncode": 0, "stderr": "", "controls": controls}
+
+
 def _decode_limits():
     """The decode child's rlimits that macOS accepts as Linux does (DESIGN §8 row 1): CPU, file size, core."""
     for limit, value in ((resource.RLIMIT_CPU, 120), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CORE, 0)):
@@ -769,13 +812,13 @@ def _sha256(path) -> str | None:
 def run(args) -> dict:
     if not args.no_sandbox and (sys.platform != "darwin" or not os.path.exists("/usr/bin/sandbox-exec")):
         raise SystemExit(2)
-    names = args.profiles.split(",") if args.profiles else list(ORDER)
-    unknown = [n for n in names if n not in ORDER]
-    if unknown:
+    names = args.profiles.split(",") if args.profiles else list(ORDER) + ([LAUNCHER] if not args.no_sandbox else [])
+    unknown = [n for n in names if n not in ORDER and n != LAUNCHER]
+    if unknown or (LAUNCHER in names and args.no_sandbox):
         raise SystemExit(2)
     probe = Run(args)
     try:
-        profiles = {name: probe.profile(name) for name in names}
+        profiles = {name: probe.profile(name) if name != LAUNCHER else launcher_controls() for name in names}
     finally:
         probe.close()
     every = [c for p in profiles.values() for c in p["controls"]]
@@ -813,7 +856,8 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="run the controls")
     r.add_argument("--out", help="write the record to this new file (never overwritten)")
-    r.add_argument("--profiles", help=f"a comma-separated subset of {','.join(ORDER)}")
+    r.add_argument("--profiles", help=f"a comma-separated subset of {','.join(ORDER)},{LAUNCHER} (the launchers' "
+                                      "backstop: with the sandbox only)")
     r.add_argument("--no-sandbox", action="store_true", help="run the children unconfined (Linux tests)")
     r.add_argument("--home", help="the home folder of the escape controls (default: this account's)")
     r.add_argument("--public", default="1.1.1.1:443", help="a public HOST:PORT the children must not reach")
@@ -826,7 +870,7 @@ def main(argv=None) -> int:
     except SystemExit as stop:
         if stop.code == 2:
             print("sandbox_probe.py: needs macOS with /usr/bin/sandbox-exec (or --no-sandbox), and profiles "
-                  f"among {', '.join(ORDER)}", file=sys.stderr)
+                  f"among {', '.join(ORDER)} ({LAUNCHER} with the sandbox only)", file=sys.stderr)
         raise
     text = json.dumps(record, indent=1) + "\n"
     if a.out:
