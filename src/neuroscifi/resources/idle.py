@@ -725,7 +725,7 @@ class Idle:
         stopped under them even when only the other name has a timeout (review F4)."""
         data = self.read() if data is None else data
         names = self.group(name) if name in self.services else [name]
-        if any(self.services[other].on_demand for other in names if other in self.services):
+        if any(self.services[other].on_demand and contained(other) for other in names if other in self.services):
             return True                   # an on-demand service is always the policy's: started and stopped by it
         return any(data["timeouts"].get(other) is not None or
                    (data["services"].get(other) or {}).get("state") == "unloaded" for other in names)
@@ -820,7 +820,7 @@ class Idle:
         if self.unloaded_by_policy(name):
             return True
         svc = self.services.get(name)
-        if svc is None or not svc.on_demand:
+        if svc is None or not svc.on_demand or not contained(name):
             return False
         entry = self.read()["services"].get(name) or {}
         if entry.get("state") == "unloaded":
@@ -1587,6 +1587,18 @@ def wake(db_path, names, *, purpose, notify=None) -> list[threading.Thread]:
     return threads
 
 
+def contained(name) -> bool:
+    """Whether this computer runs the service `name` in its container (the deploy's commands, which this policy
+    starts and stops): always on Linux; on a Mac, not where its provider runs without containers (the vision model
+    there runs while its launchd agents are loaded, package mac-vision, and is neither started on demand nor stopped
+    while idle by this policy)."""
+    try:
+        found = machine.current().providers.for_service(name)
+    except Exception:                 # no adapters here, or a providers file that cannot be read: the deploy's commands
+        return True
+    return not found or bool(found[0].containers)
+
+
 def on_demand(provider, name, db_path):
     """Route a provider's search() through using(): a service the idle policy unloaded starts again on the first
     search (Presence shows what the user is told). Returns the provider."""
@@ -1616,5 +1628,5 @@ def mark_used(db_path, names) -> None:
 
 
 __all__ = ["CRITICAL_FLOOR", "CRITICAL_SHARE", "Idle", "SERVICES", "Service",        # noqa: F822 (SERVICES: __getattr__)
-           "asked_on_refusal", "listener_refusal", "managed_service", "mark_used", "memory_settings", "on_demand",
+           "asked_on_refusal", "contained", "listener_refusal", "managed_service", "mark_used", "memory_settings", "on_demand",
            "parse_timeout", "serve_wake_requests", "service_port", "using", "using_now", "wake", "wake_dir"]

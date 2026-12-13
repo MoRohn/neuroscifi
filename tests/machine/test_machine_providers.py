@@ -76,8 +76,9 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
     assert sorted(built) == [("memory", "memory-server-mps"), ("model", "llama-cpp"), ("search", "searxng-vm"),
-                             ("voice", "kokoro-tts-cpu-mps"), ("voice", "whisper-cpp-asr")]   # search (MS-19), memory
-    for service, found in every.items():          # (MS-20), speech (MS-21, MS-22), the local model (MS-24b)
+                             ("vision", "llama-cpp-vision"), ("voice", "kokoro-tts-cpu-mps"),
+                             ("voice", "whisper-cpp-asr")]   # search (MS-19), memory (MS-20), speech (MS-21, MS-22),
+    for service, found in every.items():          # the local model (MS-24b), the vision model (mac-vision)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
             assert not p.containers                      # no Mac provider runs in a Docker on the PATH
@@ -100,8 +101,11 @@ def test_a_mac_never_says_available_for_what_is_not_built():
         if name == "model":                                    # llama.cpp built by MS-24b, on a Mac of 96 GiB or more
             assert out.ok and "llama.cpp's llama-server" in out.detail and out.others == 1
             continue
+        if name == "vision":                                   # llama.cpp built by mac-vision, 36 GiB or more (MV1)
+            assert out.ok and "llama.cpp's llama-server" in out.detail and out.others == 0
+            continue
         assert not out.ok and out.status in (providers.NOT_BUILT, providers.NONE)
-        assert "available" not in out.detail and ("not built for a Mac yet" in out.detail or name == "vision")
+        assert "available" not in out.detail and "not built for a Mac yet" in out.detail
 
 
 def test_no_mac_provider_claims_to_equal_the_spark():
@@ -132,7 +136,9 @@ def test_the_owner_decisions_are_in_the_data():
         for p in found:
             for pre in p.prerequisites:
                 assert "Homebrew" not in pre.what.replace("no Homebrew", ""), pre.what
-    assert every["vision"] == ()
+    vision = every["vision"]                  # mac-vision: one provider; MV1 (36 GiB) waits for the owner
+    assert [p.id for p in vision] == ["llama-cpp-vision"] and vision[0].built and vision[0].package == "mac-vision"
+    assert vision[0].min_memory_gb == 36 and vision[0].memory_decision == "MV1"
 
 
 @pytest.mark.parametrize("gib,said", [(64, True), (36, True), (95.5, True), (96, False), (128, False)])
@@ -214,6 +220,7 @@ def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path
     host = make_host(tmp_path, fake, memory=lambda: pytest.fail("a Mac's memory is the adapter's (sysctl)"))
     data = mac_data()
     data["services"]["model"] = data["services"]["model"][1:]          # vllm-metal alone: not built (MS-24a)
+    data["services"]["vision"] = []                       # a Mac with no provider for it (before mac-vision)
     path = tmp_path / "providers.json"
     path.write_text(json.dumps(data))
     with machine.use(mac(lambda: 64 * GIB_, path)):
@@ -315,7 +322,7 @@ def test_setup_records_a_provider_only_when_it_is_not_todays_containers(tmp_path
     with machine.use(DARWIN):
         assert setup_cli._chosen_providers(list(services.STACK)) == {
             "search": "searxng-vm", "memory": "memory-server-mps", "voice": "whisper-cpp-asr",   # MS-19, MS-20, MS-21
-            "model": "llama-cpp"}                                                                # MS-24b
+            "model": "llama-cpp", "vision": "llama-cpp-vision"}                                  # MS-24b, mac-vision
     data = mac_data()
     data["services"]["model"][0].update(built=True, min_memory_gb=None, memory_decision=None)
     path = tmp_path / "providers.json"

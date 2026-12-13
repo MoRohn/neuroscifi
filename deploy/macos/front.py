@@ -22,6 +22,16 @@ process sits in front of it, on the port the product calls, and supplies that pa
       runtime then stops working on the request is the runtime's: the front's own running figure drops when the
       front has closed the connection, not when the runtime has stopped.
 
+For the vision model (kind vision, llama-server with its image part) the front also holds what the Spark's vLLM holds
+and llama-server has no setting for: at most --max-images images in a request (the Spark's limit-mm-per-prompt, 2),
+and no video or audio part (the Spark's video limit is 0); both refused with 400, as vLLM refuses them. A content
+part is text or an image in the request itself (a data: URL); any other part, and an image named by an address
+llama-server would fetch, are refused with 400 too (its sandbox profile has no network either). And it passes
+the one structured output the product asks of the vision model, vLLM's `structured_outputs: {"json": SCHEMA}`, on as
+llama-server's own field for it, `json_schema`: llama-server then holds the answer to the schema with its grammar
+while it decodes (the front changes the field's name, not what is enforced). Any other kind of structured output is
+refused with 400 rather than dropped.
+
 It relays only the routes of the contract (ROUTES), to the runtime over a Unix socket in a private folder
 (unix:/path) or a loopback port (http://127.0.0.1:PORT), and caps the size of a request and of a reply as the
 product's clients cap them. What a front cannot supply (schema enforced while decoding, true streaming,
@@ -66,14 +76,21 @@ import time
 #          model's context (tens of KiB) plus tools: 8 MiB is far above it;
 #   asr    voice/hub.py sends at most 30 s of 16 kHz 16-bit audio (960 000 bytes) as multipart: 4 MiB; a reply is
 #          at most voice/engines.py MAX_REPLY (1 MiB).
+#   vision inference/gateway.py sends PNG screenshots of at most MAX_IMAGE_BYTES (16 MiB) each, in base64 (4/3 of
+#          that): two of them and the words are under 48 MiB; a reply is at most MAX_RESPONSE (8 MiB).
 # /tokenize and /apply-template are the routes the contract's X6 row asks of a runtime (DESIGN §6.1).
 KINDS = {
     "model": {"routes": ("/v1/chat/completions", "/tokenize", "/apply-template"), "health": "/health",
               "max_request": 8 << 20, "max_reply": 8 << 20, "priority": True},
     "asr": {"routes": ("/v1/audio/transcriptions",), "health": "/health",
             "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False},
+    "vision": {"routes": ("/v1/chat/completions",), "health": "/health",
+               "max_request": 48 << 20, "max_reply": 8 << 20, "priority": False},
 }
 LOOPBACK = ("127.0.0.1", "::1")
+MAX_IMAGES = 2              # the vision model's images per request by default (deploy/vision/vision.env NSF_VISION_MM_LIMIT)
+PARTS = ("text", "image_url")               # the content parts a vision request may hold (inference/gateway.py look)
+IMAGE_URL = re.compile(r"data:image/[a-z0-9.+-]+;base64,", re.I)   # an image inside the request, never one fetched
 SUN_PATH_MAX = 103          # bytes of a Unix socket path: macOS's sun_path holds 104 with the closing NUL
 MAX_CONNECTIONS = 64        # handled at once; one more evicts the oldest whose head is still arriving, or is closed
 MAX_WAITING = 256           # requests queued for a slot; one more is answered 503
@@ -229,6 +246,7 @@ class Config:
     max_waiting: int = MAX_WAITING
     max_request: int = 0                 # 0: the kind's cap
     max_reply: int = 0
+    max_images: int = MAX_IMAGES         # kind vision: images in one request
     started: float = field(default_factory=time.time)
 
     def __post_init__(self):
@@ -240,6 +258,8 @@ class Config:
             raise Refused("--loaded-sha256 is 64 lower-case hexadecimal digits")
         if not 1 <= self.slots <= 256:
             raise Refused("--slots is from 1 to 256")
+        if not 1 <= self.max_images <= 16:
+            raise Refused("--max-images is from 1 to 16")
         if not self.key:
             raise Refused("no key")
         spec = KINDS[self.kind]
@@ -623,6 +643,58 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         return value, json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
+    def vision(self, data) -> bytes | None:
+        """A vision request as llama-server takes it, or None after refusing it (400): more images than allowed, a
+        content part other than text and an image inside the request, or a structured output other than vLLM's
+        {"json": SCHEMA}, which is passed on as llama-server's `json_schema`. A body that is not a JSON object passes
+        unchanged (the runtime answers it)."""
+        try:
+            payload = json.loads(data)
+        except ValueError:
+            return data
+        if not isinstance(payload, dict):
+            return data
+        images = 0
+        messages = payload.get("messages")
+        for message in messages if isinstance(messages, list) else ():
+            content = message.get("content") if isinstance(message, dict) else None
+            for part in content if isinstance(content, list) else ():
+                kind = part.get("type") if isinstance(part, dict) else None
+                if kind not in PARTS:
+                    self.error(400, "a content part is text or image_url here (no video, audio or file)")
+                    return None
+                if kind == "image_url":
+                    url = (part.get("image_url") or {}).get("url") if isinstance(part.get("image_url"), dict) \
+                        else None
+                    if not isinstance(url, str) or not IMAGE_URL.match(url):
+                        self.error(400, "an image is sent inside the request (data:image/...;base64,), never by "
+                                        "an address")
+                        return None
+                    images += 1
+        if images > self.config.max_images:
+            self.error(400, f"at most {self.config.max_images} images in a request")
+            return None
+        if "structured_outputs" not in payload:
+            return data
+        wanted = payload.pop("structured_outputs")
+        if not isinstance(wanted, dict) or set(wanted) != {"json"}:
+            self.error(400, "only structured_outputs.json (a JSON schema) is supported here")
+            return None
+        if "json_schema" in payload or "response_format" in payload or "grammar" in payload:
+            self.error(400, "structured_outputs and json_schema, response_format or grammar do not go together")
+            return None
+        schema = wanted["json"]
+        if isinstance(schema, str):
+            try:
+                schema = json.loads(schema)
+            except ValueError:
+                schema = None
+        if not isinstance(schema, dict):
+            self.error(400, "structured_outputs.json must be a JSON schema (an object)")
+            return None
+        payload["json_schema"] = schema
+        return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
     def relay(self, path):
         for name in FORWARDED:                # L1: only a plain printable value is passed on
             value = self.headers.get(name)
@@ -635,6 +707,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if ranked is None:
             return
         priority, data = ranked
+        if self.config.kind == "vision":
+            data = self.vision(data)
+            if data is None:
+                return
         admission = self.server.admission
         admitted = admission.enter(priority, lambda: _gone(self.connection))
         if admitted is None:
@@ -731,11 +807,13 @@ def main(argv=None) -> int:
     ap.add_argument("--upstream", required=True, help="unix:/path (preferred) or http://127.0.0.1:PORT")
     ap.add_argument("--loaded-sha256", help="the digest the launcher computed of the files it passed (X5)")
     ap.add_argument("--slots", type=int, default=1, help="requests the runtime works on at once (its --parallel)")
+    ap.add_argument("--max-images", type=int, default=MAX_IMAGES, help="kind vision: images in one request")
     a = ap.parse_args(argv)
     if not 0 < a.port < 65536:
         raise Refused("--port is from 1 to 65535")
     config = Config(kind=a.kind, served_name=a.served_name, key=read_key(os.path.expanduser(a.key_file)),
-                    upstream=parse_upstream(a.upstream), loaded_sha256=a.loaded_sha256, slots=a.slots)
+                    upstream=parse_upstream(a.upstream), loaded_sha256=a.loaded_sha256, slots=a.slots,
+                    max_images=a.max_images)
     server = serve(a.host, a.port, config)
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
