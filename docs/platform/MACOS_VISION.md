@@ -166,6 +166,8 @@ profiles and launchd exactly as setup would, and runs VM1-VM4 (`scripts/macos_vi
 noise, but under the schema's grammar the answer is still a point. The same rows passed against a Linux build of the
 same llama-server behind the same front on the reference machine (2026-12-13).
 
+On GitHub's macOS runner (macos-26, Apple M1 virtual machine with 7 GB, run 49105759019 of `macos-vision.yml`, 2026-12-13): both builds succeeded, the tiny files came out with the pinned sha256 (the same bytes as on Linux), `nsf services status vision` on that 7 GB Mac said the vision model is off under MV1, and llama-server under `model.sb` on the processor with its image part, behind the front under `front.sb`, both started by launchd, passed VM1-VM4. Apple's GPU was not there, so the Metal build was compiled, not run.
+
 ## Removing it
 
 `nsf uninstall` (and the installer's own removal when `nsf` does not run) stops and removes both agents, the build
