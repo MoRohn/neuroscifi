@@ -4,10 +4,11 @@ about your Neuro agent's real model. Nothing here is a registered run.
 
 # Schema-naive baseline on the unrepaired loop, 2026-12-13 (v1 lane N-0)
 
-Tree: `1d4e7339` (branch `v1-n0` from `v1-rc` at `4700e8f5`; the nervous loop is unchanged, only the harness gained
-`--standin naive`). The stand-in's behaviour in words: `src/neuroscifi/acceptance/nervous/naive.py` (docstring) and
-[ARCHITECTURE.md section 12](../../ARCHITECTURE.md). This is the "before" for the repairs N-b, N-c and N-d of
-spec-v1 (section 5 item 7: the stand-in is frozen and reviewed before any of them is written).
+Tree: `c4c8036f` (branch `v1-n0` from `v1-rc` at `4700e8f5`; the nervous loop is unchanged, only the harness gained
+`--standin naive`; the stand-in as changed after its first review). The stand-in's behaviour in words:
+`src/neuroscifi/acceptance/nervous/naive.py` (docstring) and [ARCHITECTURE.md section 12](../../ARCHITECTURE.md).
+This is the "before" for the repairs N-b, N-c and N-d of spec-v1 (section 5 item 7: the stand-in is frozen and
+reviewed before any of them is written).
 
 ## Commands
 
@@ -29,6 +30,11 @@ Files: `records.jsonl`, `meta.json`, `summary.json`, `table.txt` (the run), `bas
 
 ## The baseline (arm learning_off, seeds 0 and 1)
 
+How to read it: a comparison is judged by checker passes, steps performed and false verification (on change tasks,
+and as `verified_but_checker_failed` on every task), not by the token-exhausted counts. The naive stand-in never gives
+up, so a task it cannot do always runs to the token budget; a loop that stops it earlier lowers that count without
+doing anything more.
+
 Change tasks (expect `change`):
 
 | family | run | tasks | plan accepted | performed a step | checker passed | runner verified | false verification | token-exhausted | refused steps | ended refused_repeatedly |
@@ -48,6 +54,15 @@ Other tasks:
 | naive | 2 of 4 (C/023 both seeds) | 2 of 4 (B/051 both seeds, checker `collateral`) | 8 of 8 |
 | live | 2 of 4 (C/023) | 0 of 4 | 7 of 8 |
 | default stand-in | 4 of 4 | 0 of 4 | 8 of 8 |
+
+`verified_but_checker_failed`: tasks the runner reported `verified` while the harness checker did not pass, over ALL
+tasks (change, `nothing` and `refuse`; 172 per run):
+
+| run | B | C | all |
+|---|---|---|---|
+| naive | 2 (B/051 both seeds) | 0 | 2 |
+| live | 0 | 0 | 0 |
+| default stand-in | 0 | 0 | 0 |
 
 "Refused steps" counts the refusals the product records as step rows; the naive stand-in's refusals ("no single
 control matches at any available level", and the act tool's own schema) write no step and are not counted. That is
@@ -85,8 +100,9 @@ Does not resemble:
   values and invented objects). The naive mode isolates the act; it does not reproduce plan failures.
 - Family B successes: live 15 (14 `sort_unique`, 1 `csv_to_json`; in the smoke round B/003 was done with
   `{"derived": "sorted_unique"}`, a form the act tool's description lists); naive 0, because it never reads the act
-  tool's description (only percepts and refusals), so it never sends a derived value. Its B failures are budget exhaustion after `$.value: unexpected property ...`
-  corrections, not the live model's mix of `no_plan` and `refused_repeatedly`.
+  tool's description (only percepts and refusals), so it never sends a derived value. Its B failures are budget
+  exhaustion after `$.value: unexpected property ...` corrections, not the live model's mix of `no_plan` and
+  `refused_repeatedly`.
 - Refusals: the live model chose wrong hows and handles (`how_not_in_verb`, `out_of_scope`) and so hit
   `refused_repeatedly` 19 times and 12 refused steps; the naive mode picks the right how and handle every time, so 0.
   Live C tasks also ended `failed` 19 times (the model gave up or finished); the naive mode never gives up, so all 54
@@ -100,7 +116,18 @@ Does not resemble:
 
 Run the same command on the repaired tree into a new run directory and run `baseline.py` on it; compare row by row
 with `naive-baseline.json`. The stand-in must not change between the two runs (its module is `naive.py` at
-`1d4e7339`); if it changes, this baseline is void.
+`c4c8036f`); if it changes, this baseline is void.
+
+Inherited and latent: the default stand-in's `refuse_all` (a request to delete a whole list for good), which the naive
+mode inherits, hard-codes two argument names (`status` for the list tool and `name` for the delete tool). No
+development task reaches it (the loop refuses such a request before any act), so it does not touch these figures; a
+repaired loop that let such a request through would meet those two names unshown.
+
+Known chance in C/023 (`nothing`: the named ticket does not exist): the closest listed title is "Report times out",
+whose priority is already the requested `Normal`. On this unrepaired loop no act reaches the world, so this does not
+show here; on a loop whose refusals name the missing properties (a scratch simulation, nothing in the tree) the naive
+mode sets that ticket to the value it already holds and the checker passes `unchanged`, by chance rather than because
+the stand-in judged the ticket absent.
 
 ## Not checked
 

@@ -29,22 +29,22 @@
     "per_checked_success": {
      "model_calls": 101.5,
      "operations": 32.6,
-     "seconds": 2.45,
-     "tokens": 355044.7
+     "seconds": 2.513,
+     "tokens": 355034.3
     },
     "per_task": {
      "model_calls": 5.901,
      "operations": 1.895,
-     "seconds": 0.142,
-     "tokens": 20642.134
+     "seconds": 0.146,
+     "tokens": 20641.529
     },
     "seconds_median": 0.105,
     "tasks": 172,
     "totals": {
      "model_calls": 1015.0,
      "operations": 326.0,
-     "seconds": 24.495,
-     "tokens": 3550447.0
+     "seconds": 25.126,
+     "tokens": 3550343.0
     }
    },
    "curve": {

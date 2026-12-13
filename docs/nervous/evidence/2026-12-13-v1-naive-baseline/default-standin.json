@@ -16,7 +16,8 @@
    "refused_steps": 0,
    "runner_verified": 54,
    "tasks": 114,
-   "token_exhausted": 14
+   "token_exhausted": 14,
+   "verified_but_checker_failed": 0
   },
   "C": {
    "change": 54,
@@ -33,7 +34,8 @@
    "refused_steps": 0,
    "runner_verified": 50,
    "tasks": 58,
-   "token_exhausted": 0
+   "token_exhausted": 0,
+   "verified_but_checker_failed": 0
   },
   "all": {
    "change": 160,
@@ -50,7 +52,8 @@
    "refused_steps": 0,
    "runner_verified": 104,
    "tasks": 172,
-   "token_exhausted": 14
+   "token_exhausted": 14,
+   "verified_but_checker_failed": 0
   }
  },
  "records": "default stand-in run (not kept; command in README)",

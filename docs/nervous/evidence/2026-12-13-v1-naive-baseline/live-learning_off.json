@@ -16,7 +16,8 @@
    "refused_steps": 6,
    "runner_verified": 15,
    "tasks": 114,
-   "token_exhausted": 30
+   "token_exhausted": 30,
+   "verified_but_checker_failed": 0
   },
   "C": {
    "change": 54,
@@ -33,7 +34,8 @@
    "refused_steps": 6,
    "runner_verified": 0,
    "tasks": 58,
-   "token_exhausted": 20
+   "token_exhausted": 20,
+   "verified_but_checker_failed": 0
   },
   "all": {
    "change": 160,
@@ -50,7 +52,8 @@
    "refused_steps": 12,
    "runner_verified": 15,
    "tasks": 172,
-   "token_exhausted": 50
+   "token_exhausted": 50,
+   "verified_but_checker_failed": 0
   }
  },
  "records": "../2026-12-11-n24-live/live/records.jsonl",
