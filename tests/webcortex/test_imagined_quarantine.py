@@ -84,6 +84,8 @@ WRITERS: dict[str, str] = {
                               "records (written_by)",
     "instance/imagine.py": "lane M (ADR-052): `nsf imagine ... --keep` stores an answer the owner asked to keep, "
                            "derived from the epoch and readings it names",
+    "webcortex/whatif.py": "V1 K11: `nsf web whatif ... --keep` stores a calculation the owner asked to keep, "
+                           "derived from the task and the knowledge items it used",
     "webcortex/reflection.py": "lane K (ADR-055): the optional model summary of a reflection report, stored as an "
                                "inference (reflection_model_summary, off); the report itself is not imagined",
     "acceptance/cognition/adversarial.py": "the cognitive benchmark's adversarial case "

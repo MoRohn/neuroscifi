@@ -1022,6 +1022,23 @@ def _knowledge(db, a, now):
     return out
 
 
+def _pairs(items, flag) -> dict:
+    out = {}
+    for item in items or []:
+        name, eq, value = item.partition("=")
+        if not eq or not name.strip():
+            raise ValidationError(f"{flag} takes NAME=VALUE, got «{item}»")
+        out[name.strip()] = value
+    return out
+
+
+def _whatif(db, a, now):
+    """`nsf web whatif TASK`: V1 K11, exact arithmetic on the task's figures (whatif.py); writes only with --keep."""
+    from . import whatif
+    return whatif.calculate(db, a.task, figures=_pairs(a.figure, "--figure"), result=a.result, holds=a.holds,
+                            change=_pairs(a.change, "--change"), vary=a.vary, keep=a.keep, now=now)
+
+
 def _memory(db, a, now):
     """`nsf web memory`: semantic memory retrieval (semantic.py). status; config sets the switch, the two
     endpoints (inference providers `embed` and `rerank`) and the retrieval settings. The API key stays in a file."""
@@ -1317,6 +1334,17 @@ def register(sub):
                                      ("requeue", _requeue, "queue a failed task again (same id) or continue a "
                                                            "partial/cancelled one as a linked new task")):
         cmd(name, handler, help_text).add_argument("task")
+    p = cmd("whatif", _whatif, "what if a figure of a task's conclusion were different: exact arithmetic on its "
+                               "records, the value at which the conclusion flips; writes nothing unless --keep")
+    p.add_argument("task")
+    p.add_argument("--figure", action="append", metavar="NAME=VALUE", help="a figure: k:ID (the value knowledge item "
+                   "ID states; k:ID.N its N-th), or a value you state (2027-01-14, 9 days, 1.2 kg, USD 300, 15%%)")
+    p.add_argument("--result", required=True, metavar="EXPR", help="what is computed, e.g. 'ships + transit'")
+    p.add_argument("--holds", metavar="OP EXPR", help="the conclusion, e.g. '<= deadline'")
+    p.add_argument("--change", action="append", metavar="NAME=VALUE", help="the alternative value of a figure")
+    p.add_argument("--vary", metavar="NAME", help="the figure whose flipping value is computed (default: the one "
+                                                  "changed)")
+    p.add_argument("--keep", action="store_true", help="keep the calculation in the imagined store (never evidence)")
 
     p = cmd("knowledge", _knowledge, "what is known about TOPIC, or list knowledge items")
     p.add_argument("topic", nargs="?")
