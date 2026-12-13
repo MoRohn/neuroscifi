@@ -19,8 +19,8 @@ The same server, the same weights, the same voices and the same markup as on the
   file by path and uses its `Engine`, `State`, `Handler`, `Server` and `VOICES` as they are: the same twelve voices, the
   same routes (`/health`, `/v1/voices`, `/v1/audio/speech`), the same limits (8 KiB body, 1 000 characters), the
   same Bearer key, the same misaki pronunciation markup, and the same refusal to say "ready" without espeak-ng's
-  fallback. It adds only three things: it binds `127.0.0.1` itself (the Spark's `main()` binds 0.0.0.0 inside a
-  container), the device is the launcher's choice (`mps` or `cpu`), and `/health` carries `X-NSF-Loaded-Sha256`.
+  fallback. It adds only three things: it serves the socket on `127.0.0.1` its launcher hands over (the Spark's
+  `main()` binds 0.0.0.0 inside a container), the device is the launcher's choice (`mps` or `cpu`), and `/health` carries `X-NSF-Loaded-Sha256`.
 - **The weights:** the catalog's `kokoro-82m` (hexgrad/Kokoro-82M, revision f3ff3571, Apache-2.0): 14 files, each
   checked against its size and sha256 before the server starts. The digest of the checked lines is the contract's
   X5 header, so a changed file keeps it from starting.
@@ -55,11 +55,23 @@ The same server, the same weights, the same voices and the same markup as on the
   own, so it has all of them that its rows ask for (`/health`, `/v1/voices`, key, X5 header). A front would add a hop for
   every audio reply, and a `tts` kind in `front.py`, a file other packages share.
 - The cost, named: a Unix socket behind the front would let the profile allow **no TCP at all** (`runtime.sb`). Here
-  the profile (`tts.sb`) allows its one port. The sandbox names a port, not an address: a compromised server could listen on
-  every address of that port, the limit `service.sb` already records (the sandbox probe's `bind-wildcard` control
-  records it as a known limit, and flips red if macOS ever refuses it). The program itself binds only 127.0.0.1
-  (`tts_native.build` refuses another address), and the contract's **X1** looks at the listener table. If the owner wants
-  the stronger form, the move is a `tts` kind in the front and `runtime.sb`; the launcher and the rows stay.
+  the profile (`tts.sb`) takes connections on its one port, but binds nothing (MS-26): launchd binds 127.0.0.1:18432
+  (the agent's `Sockets` entry), the launcher takes the socket and hands it over (`--listen-fd`), `tts_native.py`
+  checks it (a listening TCP socket on 127.0.0.1 or ::1 and the port) and serves it, and the profile denies every
+  bind of an IP address, TCP or UDP (the probe's `bind-loopback`, `bind-wildcard`, `bind-other-port`, `listen-unbound`, `listen-unbound-v6`
+  and `bind-udp` controls). The launcher's backstop stops the server if it ever listens elsewhere
+  ([MACOS_FRONT_AND_SANDBOXES](MACOS_FRONT_AND_SANDBOXES.md)). The contract's **X1** also looks at the listener table.
+  If the owner wants the stronger form, the move is a `tts` kind in the front and `runtime.sb`; the launcher and the
+  rows stay.
+- A request's whole head and body must arrive within 20 seconds (`REQUEST_SECONDS`), and its whole reply must be taken
+  within 20 seconds once written (`REPLY_SECONDS`; a reply is a few megabytes of audio at most, which a client on
+  loopback takes in well under a second), not only each read and each write: a client that sends or reads a byte at
+  a time cannot hold one of the server's 16 slots longer than that (the time the server spends making the audio is
+  apart).
+- A Kokoro file that fails its check keeps the server from starting (`nsf services status voice` says why). The
+  launcher then holds the port: each connection is closed at once, rather than wait in launchd's queue while
+  launchd starts the launcher again for it every 10 s. Once the files change (`nsf services fetch voice --yes`) it
+  checks them again by itself.
 
 ## The sandbox profile
 

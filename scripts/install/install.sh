@@ -742,7 +742,7 @@ recommend() {
             fi
             MACHINE=mac RECOMMEND=core
             if [ "$MAC_STUDIO" = 1 ]; then MACHINE_LABEL="Mac Studio"; else MACHINE_LABEL="a Mac with Apple silicon"; fi
-            lines_add REASONS "the local model and the vision model run in Docker with an NVIDIA GPU, which a Mac does not have; memory by meaning, speech recognition and synthesis, and the search engine run on a Mac (beta), added after the install with: nsf setup --with memory, nsf setup --with voice, nsf setup --with search"
+            lines_add REASONS "memory by meaning, speech recognition and synthesis, the search engine, the local model (96 GiB of memory or more) and the vision model (36 GiB or more) run on a Mac (beta), added after the install with: nsf setup --with memory, nsf setup --with voice, nsf setup --with search, nsf setup --with model, nsf setup --with vision"
             needs
             return ;;
         windows)
@@ -1615,6 +1615,14 @@ rm_mac_apps() {
         "$HOME_REAL/Library/Caches/neuroscifi/model" "$HOME_REAL/Library/Caches/neuroscifi/l" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model.pid" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model-front.pid" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.vision.plist" \
+        "$HOME_REAL/Library/LaunchAgents/neuroscifi.vision-front.plist" \
+        "$HOME_REAL/Library/Logs/neuroscifi/vision.log" "$HOME_REAL/Library/Logs/neuroscifi/vision.log.1" \
+        "$HOME_REAL/Library/Logs/neuroscifi/vision-front.log" "$HOME_REAL/Library/Logs/neuroscifi/vision-front.log.1" \
+        "$HOME_REAL/.local/share/neuroscifi/venvs/vision" "$HOME_REAL/.local/share/neuroscifi/venvs/vision-convert" \
+        "$HOME_REAL/Library/Caches/neuroscifi/vision" "$HOME_REAL/Library/Caches/neuroscifi/v" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.vision.pid" \
+        "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.vision-front.pid" \
         "$HOME_REAL/Library/LaunchAgents/neuroscifi.search-vm.plist" \
         "$HOME_REAL/Library/Logs/neuroscifi/search-vm.log" "$HOME_REAL/Library/Logs/neuroscifi/search-vm.log.1" \
         "$HOME_REAL/.local/share/neuroscifi/vm" "$HOME_REAL/.local/share/neuroscifi/runtimes/search" \
@@ -1664,6 +1672,8 @@ rm_safe() {
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.tts.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.model.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.model-front.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.vision.plist" \
+            "$HOME_REAL/Library/LaunchAgents/neuroscifi.vision-front.plist" \
             "$HOME_REAL/Library/LaunchAgents/neuroscifi.search-vm.plist" "$HOME_REAL/Library/Logs/neuroscifi" \
             "$HOME_REAL/Library/Caches/neuroscifi" "$HOME_REAL/.local/share/neuroscifi" \
             "$HOME_REAL/.local/state/neuroscifi"; do

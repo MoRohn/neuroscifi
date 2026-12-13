@@ -272,12 +272,13 @@ def test_the_front_carries_the_checked_lines_digest_and_the_slots(tmp_path):
     config = settings(tmp_path)
     digest = launch.base.catalog_digest(config["files"])
     assert digest == client.catalog_digest({"files": config["files"]})              # what X5 compares
-    argv = launch.front_argv(config, digest)
+    argv = launch.front_argv(config, digest, 5)
     assert argv[2].endswith("deploy/macos/sandbox/front.sb")
     rest = argv[argv.index(os.path.realpath(runtime / "bin" / "python3.12")) + 1:]
     assert rest[rest.index("--kind") + 1] == "model" and rest[rest.index("--port") + 1] == "8811"
     assert rest[rest.index("--loaded-sha256") + 1] == digest and rest[rest.index("--slots") + 1] == "4"
     assert rest[rest.index("--upstream") + 1] == f"unix:{os.path.realpath(tmp_path / 's')}/model.sock"
+    assert rest[rest.index("--listen-fd") + 1] == "5"          # MS-26: the socket launchd bound, handed over
 
 
 def test_a_file_that_is_not_the_recorded_one_keeps_the_server_from_starting_and_launchd_from_retrying(tmp_path):
@@ -338,9 +339,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None):
-        self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment)
+    def install(self, part, argv, environment=None, sockets=None):
+        self.calls.append(("install", part, list(argv), sockets))
+        return self.real.install(part, argv, environment=environment, sockets=sockets)
 
     def start(self, name, run):
         self.calls.append(("start", name))
@@ -413,10 +414,11 @@ def test_the_conversion_runs_the_pinned_converter_offline_records_the_first_file
     monkeypatch.setenv("HOME", str(home))
     source_folder = tmp_path / "models" / BF16
     source_folder.mkdir(parents=True)
-    (source_folder / "model.safetensors").write_text("weights")
+    for item in weights.catalog()[BF16]["files"][:2]:            # the catalog's own files: deleted after
+        (source_folder / item["path"]).write_text("weights")
     calls = []
     done = srv.convert(home, source_folder, tmp_path / "models" / Q8, run=fake_run(calls), which=lambda n: "/opt/uv",
-                       weights=weights)
+                       weights=weights, root=tmp_path / "models")
     assert done["ok"] and done["first"] and not done["pinned"], done
     converter = next(c for c in calls if "--outfile" in c)
     assert converter[:2] == ["/usr/bin/env", "-i"] and "HF_HUB_OFFLINE=1" in converter
@@ -436,6 +438,33 @@ def test_the_conversion_runs_the_pinned_converter_offline_records_the_first_file
                         which=lambda n: "/opt/uv", weights=weights)
     assert not again["ok"] and "first conversion made" in again["detail"]
     assert not list((tmp_path / "models" / Q8).iterdir()) and source_folder.exists()
+
+
+def test_after_a_conversion_only_the_catalogs_files_under_the_models_root_are_deleted(tmp_path):
+    names = [item["path"] for item in weights.catalog()[BF16]["files"][:2]]
+    root = tmp_path / "models"
+
+    def folder(where, *extra):
+        where.mkdir(parents=True)
+        for name in (*names, *extra):
+            (where / name).write_text("x")
+        return where
+    mine = folder(root / BF16, "notes.txt")                         # something the catalog does not name: kept
+    model.drop_source(weights, BF16, mine, root)
+    assert sorted(p.name for p in mine.iterdir()) == ["notes.txt"]
+    elsewhere = folder(tmp_path / "owner" / BF16)                     # a folder the owner named: untouched
+    model.drop_source(weights, BF16, elsewhere, root)
+    assert sorted(p.name for p in elsewhere.iterdir()) == sorted(names)
+    model.drop_source(weights, BF16, root, root)                     # never the models root itself
+    assert root.is_dir()
+    outside = folder(tmp_path / "outside")
+    link = root / "linked"
+    link.symlink_to(outside)                                          # a link into somewhere else: not followed
+    model.drop_source(weights, BF16, link, root)
+    assert sorted(p.name for p in outside.iterdir()) == sorted(names)
+    gone = folder(root / "plain")
+    model.drop_source(weights, BF16, gone, root)
+    assert not gone.exists()
 
 
 def test_a_failing_converter_names_itself_and_keeps_the_download(tmp_path, monkeypatch):
@@ -615,7 +644,7 @@ def test_a_second_conversion_stops_at_once_without_reading_the_weights_again(mac
     assert "another conversion of this model is running; try again when it has finished" in done["detail"]
     assert "status" not in native_model._make_file("model", mac_host, fake, None)
     assert read and converted == [{"weights": weights, "progress": converted[0]["progress"], "run": mac_host.run,
-                                   "which": mac_host.which, "locked": True}]
+                                   "which": mac_host.which, "locked": True, "root": mac_host.models_root()}]
 
 
 def test_a_weights_error_in_the_conversion_is_a_sentence_not_a_traceback(mac_host, monkeypatch):
@@ -649,6 +678,7 @@ def test_configure_writes_the_settings_the_key_and_two_agents(tmp_path):
     assert config["service"] == "model" and config["metal"] is True and config["cap_bytes"] == 60 * GIB
     assert config["server"].endswith("venvs/model/server/llama-server")
     assert [c[1] for c in srv.supervision.calls if c[0] == "install"] == ["model", "model-front"]
+    assert [c[3] for c in srv.supervision.calls if c[0] == "install"] == [None, {"listen": 8811}]     # MS-26
     assert srv.supervision.calls[0][2][-4:] == [str(FOLDER / "llama_cpp_launch.py"), "server", "--config",
                                                 str(srv.place("config", home))]
     assert (home / "Library" / "LaunchAgents" / "neuroscifi.model-front.plist").is_file()

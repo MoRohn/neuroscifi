@@ -116,10 +116,12 @@ class LlamaServer(_asr.AsrServer):
         local = Path(home) / ".local" / "bin" / "uv"
         return which("uv") or (str(local) if local.exists() else None)
 
-    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None, locked=False) -> dict:
+    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None, locked=False,
+                root=None) -> dict:
         """Convert the BF16 folder (already downloaded and checked) into the 8-bit file in `target_folder` and judge
-        it (weights.check_converted). On success the conversion environment and the BF16 folder are deleted and the
-        file is renamed into place; a file that differs is deleted. One conversion at a time (the weights' lock of
+        it (weights.check_converted). On success the conversion environment and the BF16 weights are deleted
+        (drop_source: the catalog's files only, in a folder under `root`, the models root) and the file is renamed
+        into place; a file that differs is deleted. One conversion at a time (the weights' lock of
         the folder, held throughout: two would share the partial file and the record). `weights` is stack.weights
         (passed in: nothing here imports feature code). {"ok", "detail", "size", "sha256", "pinned", "first",
         "stale"}: "stale" when a record made with another converter, source or environment was replaced. `locked`:
@@ -132,9 +134,9 @@ class LlamaServer(_asr.AsrServer):
                         "sha256": made["sha256"], "pinned": weights.reference(WEIGHTS) is not None, "first": False,
                         "stale": False}
             return self._convert(home, source_folder, target_folder, run=run, which=which, weights=weights,
-                                 progress=progress)
+                                 progress=progress, root=root)
 
-    def _convert(self, home, source_folder, target_folder, *, run, which, weights, progress) -> dict:
+    def _convert(self, home, source_folder, target_folder, *, run, which, weights, progress, root) -> dict:
         recipe = weights.converted(WEIGHTS)
         failed = self.install_converter(home, run=run, which=which)
         if failed:
@@ -187,7 +189,7 @@ class LlamaServer(_asr.AsrServer):
         os.chmod(out, 0o644)
         os.replace(out, target_folder / recipe["file"])
         shutil.rmtree(self.convert_env(home), ignore_errors=True)
-        shutil.rmtree(source_folder, ignore_errors=True)
+        drop_source(weights, SOURCE_ENTRY, source_folder, root or weights.models_root())
         return {**checked, "first": first is None and not checked["pinned"], "stale": stale}
 
     # ---- the settings file and the agents ---------------------------------------------------------------------
@@ -216,11 +218,36 @@ class LlamaServer(_asr.AsrServer):
         _asr._write_json(config_path, config)
         launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / "llama_cpp_launch.py")]
         self.supervision.install(SERVER, [*launcher, "server", "--config", str(config_path)])
-        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)])
+        self.supervision.install(FRONT, [*launcher, "front", "--config", str(config_path)],
+                                 sockets={"listen": config["port"]})
         return {"threads": config["threads"], "metal": self.metal}
 
     def labels(self) -> dict:
         return {"server": _asr._launchd.label(SERVER), "front": _asr._launchd.label(FRONT)}
+
+
+def drop_source(weights, entry, folder, root) -> None:
+    """After a conversion, the weights it was made from: the catalog's files of `entry` are deleted from `folder`,
+    then the folder itself if nothing else is left in it. Only in a folder under `root` (the models root): a folder
+    the owner named elsewhere (NSF_VISION_MODEL_DIR, say) keeps everything, and so does anything the catalog does
+    not name. A link is removed as a link (what it points to is not touched)."""
+    folder = Path(folder)
+    try:
+        where, base = folder.resolve(strict=True), Path(root).resolve(strict=True)
+    except OSError:
+        return
+    if where == base or not where.is_relative_to(base):
+        return
+    names = [item["path"] for item in weights.catalog()[entry]["files"]]
+    for name in names:
+        target = folder / name
+        if target.is_symlink() or target.is_file():
+            with contextlib.suppress(OSError):
+                target.unlink()
+    for sub in sorted({(folder / name).parent for name in names} | {folder}, key=lambda p: len(p.parts),
+                      reverse=True):
+        with contextlib.suppress(OSError):
+            sub.rmdir()                       # only when empty
 
 
 def kv_plan(kv_bytes, max_len, max_seqs, per_token) -> dict:
@@ -233,4 +260,4 @@ def kv_plan(kv_bytes, max_len, max_seqs, per_token) -> dict:
     return {"ctx": slots * int(max_len), "slots": slots, "max_len": int(max_len)}
 
 
-__all__ = ["LlamaServer", "kv_plan"]
+__all__ = ["LlamaServer", "drop_source", "kv_plan"]

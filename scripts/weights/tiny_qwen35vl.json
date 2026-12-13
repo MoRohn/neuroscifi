@@ -1,0 +1,16 @@
+{
+ "about": "The pins of the tiny random model of make_tiny_qwen35vl.py (package mac-vision): its seed, its sizes (Holo-3.1-9B's architecture, Qwen3_5ForConditionalGeneration, smaller) and the sha256 of the checkpoint and of the two files the pinned converter makes of it (the language part Q8_0 with --no-mtp, the image part F16 with --mmproj). Made on Linux aarch64; the macOS runner must make the same bytes.",
+ "seed": 20261213,
+ "config": {"text": {"vocab_size": 248320, "hidden_size": 256, "head_dim": 64, "num_attention_heads": 4,
+                     "num_key_value_heads": 2, "num_hidden_layers": 4, "full_attention_interval": 4,
+                     "intermediate_size": 512, "linear_key_head_dim": 32, "linear_num_key_heads": 4,
+                     "linear_num_value_heads": 8, "linear_value_head_dim": 32, "mrope_section": [3, 3, 2]},
+            "vision": {"depth": 2, "hidden_size": 64, "intermediate_size": 128, "num_heads": 2,
+                       "num_position_embeddings": 2304}},
+ "served": "tiny-qwen35vl-random-q8_0",
+ "safetensors_sha256": "5db9f76d06b15bbfb154c08e09e83c690aaf3e2ec17f7399941de713ca5d339a",
+ "files": {"holo-3.1-9b-q8_0": {"path": "holo-3.1-9b-q8_0.gguf", "size": 148864704,
+                                 "sha256": "1efd2d9f8271595e16a8309198f3b8c51203e95d1e62898689e3ea14d0cd00c5"},
+           "holo-3.1-9b-mmproj-f16": {"path": "mmproj-holo-3.1-9b-f16.gguf", "size": 1191008,
+                                       "sha256": "1510a7bdd5776572f8a24c94ad6689f78c1b83a90d27bebc8045a4bff63ae21e"}}
+}

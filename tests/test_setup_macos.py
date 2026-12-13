@@ -66,7 +66,11 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
     memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
     assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
     assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory
-    rest = text.replace(memory, "").replace(voice, "").replace(search, "").replace(model, "")
+    vision = text[text.index("  The vision model: "):text.index("  Research on its own: ")]     # built by mac-vision
+    assert "Runs on: llama.cpp's llama-server (v1.1.1) with its multimodal library" in vision
+    assert "about 32 GB of free disk at the peak" in vision and "30 to 60 minutes" in vision
+    assert "tensor identity to an independent conversion: not checked" in vision and "xcode-select --install" in vision
+    rest = text.replace(memory, "").replace(voice, "").replace(search, "").replace(model, "").replace(vision, "")
     for word in ("Runs on:", "Needs first:", "Limitation:"):          # nothing else is available here
         assert word not in rest
     assert "your Spark" not in text and "equal" not in text
@@ -123,7 +127,8 @@ def test_a_core_install_on_a_mac_says_why_each_service_is_not_there(capsys, monk
     assert said["search"] == ("--core: not part of the core install (nsf setup --full adds it, or nsf setup --with "
                               "search)")                                   # built (MS-19), and left to the owner
     assert said["voice"] == "--core: not part of the core install (nsf setup --full adds it, or nsf setup --with voice)"
-    assert "the vision model has no provider for a Mac yet" in said["vision"]
+    assert said["vision"] == ("--core: not part of the core install (nsf setup --full adds it, or nsf setup --with "
+                              "vision)")                                   # built (mac-vision), left to the owner
     assert said["memory"] == ("memory is ranked by its words: the memory models are not installed here (optional: "
                               "nsf setup --with memory)")                  # built (MS-20), and left to the owner
     assert "NVIDIA" not in json.dumps(said)

@@ -79,6 +79,7 @@ NO_DESKTOP_CAPTURE = "no desktop screen capture is wired: the owner's screen is 
 WEIGHTS_ABSENT = "the vision model's weights are not on this machine (nsf services fetch vision)"
 NOT_RUNNING = "the vision model is not running and nothing here can start it (bash deploy/vision/run.sh start)"
 OWNER_UNLOADED = "the owner unloaded the vision model (nsf resources load vision starts it again)"
+STOPPED_HERE = "the vision model is stopped, and on this computer nothing starts it on demand (nsf services start vision)"
 
 # ---- the client contract (vision report, profile `holo`) -------------------------------------------------------------
 HOLO_SCHEMA = {
@@ -437,12 +438,14 @@ class VisionLevel:
                 return f"the vision model's endpoint answers but {health['reason']}"
             if health["state"] == "unauthorised":
                 return f"the vision model refused this program's key: {health['reason']}"
+            from ...resources import idle
+            if not idle.contained("vision"):   # a Mac: its launchd agents run it, never a call (mac-vision)
+                return STOPPED_HERE
             if not (self._model_dir() / "config.json").is_file():
                 return WEIGHTS_ABSENT
             db_path = getattr(gw, "db_path", None)
             if db_path is None:
                 return NOT_RUNNING
-            from ...resources import idle
             entry = idle.Idle(db_path).read()["services"].get("vision") or {}
             if entry.get("state") == "unloaded" and entry.get("by") != "idle policy":
                 return OWNER_UNLOADED
@@ -592,6 +595,6 @@ PROVIDERS = [VisionLevel]
 
 __all__ = ["CONFIDENCE", "DESCRIBE_PROMPT", "HOLO_PROMPT", "HOLO_SCHEMA", "INPUT_KINDS", "ImageError", "Location",
            "MIN_PIXELS", "NOT_CONFIGURED", "NOT_LOCAL", "NOT_RUNNING", "NO_DESKTOP_CAPTURE", "NO_PHONE_CAPTURE", "OWNER_UNLOADED",
-           "PROVIDERS", "SCREEN_ROLE", "VisionLevel", "VisionUnavailable", "WEIGHTS_ABSENT", "decode_png", "describe",
+           "PROVIDERS", "SCREEN_ROLE", "STOPPED_HERE", "VisionLevel", "VisionUnavailable", "WEIGHTS_ABSENT", "decode_png", "describe",
            "encode_png", "enlarge", "factor", "grounding_prompt", "input_operation", "locate", "parse_point",
            "png_size", "to_pixels"]

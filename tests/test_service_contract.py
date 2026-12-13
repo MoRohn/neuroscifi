@@ -117,10 +117,12 @@ def test_the_entries_are_the_catalogs_keys_and_the_served_names_of_the_deploy_fi
     from neuroscifi.stack import weights
     entries = contract.load_rows()["entries"]
     # every catalog model but the optional on-demand vision model, which has no contract rows (NERVOUS N4v), and the
-    # Mac's own files (a Mac expects them in place of the Spark's: contract._provided_entries)
+    # Mac's own files (a Mac expects them in place of the Spark's: contract._provided_entries; the vision model's
+    # two, mac-vision, have no contract rows either: stack/native_vision.py checks them, VM1-VM4)
     assert set(entries.values()) == set(weights.catalog()) - {"holo-3.1-9b", "whisper-large-v3-turbo-ggml",
                                                               "qwen3-30b-a3b-instruct-2507-q8_0",
-                                                              "qwen3-30b-a3b-instruct-2507-bf16"}
+                                                              "qwen3-30b-a3b-instruct-2507-bf16",
+                                                              "holo-3.1-9b-q8_0", "holo-3.1-9b-mmproj-f16"}
     assert entries["model"] == _env("deploy/vllm/vllm.env", "NSF_VLLM_SERVED_NAME")
     assert entries["embed"] == _env("deploy/memory/memory.env", "NSF_MEMORY_EMBED_SERVED_NAME")
     assert entries["rerank"] == _env("deploy/memory/memory.env", "NSF_MEMORY_RERANK_SERVED_NAME")

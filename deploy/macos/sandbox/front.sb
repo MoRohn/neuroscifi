@@ -1,17 +1,18 @@
 ;; NeuroSciFi on macOS: the generic front (deploy/macos/front.py; Mac Studio design §6.3 and §8 row 3; MS-26p).
 ;; The strictest service profile: it reads only its program, its runtime, its code and its key file, writes nothing,
-;; listens on its port, and reaches only the runtime it fronts, by that runtime's Unix socket. No other network, no
-;; new process. Under this profile the runtime is on a Unix socket, never on a port: the sandbox cannot tell a
-;; loopback address from any other (a rule's host is "*" or "localhost", and "localhost:PORT" let a child connect to
-;; this machine's network address on PORT and bind 0.0.0.0, :: and that address: the macOS runner, 2026-12-12), so
-;; an outbound port rule would reach that port on every host.
+;; takes connections on the listening socket of its port that its launcher hands over (it may bind nothing: MS-26),
+;; and reaches only the runtime it fronts, by that runtime's Unix socket. No other network, no new process. Under
+;; this profile the runtime is on a Unix socket, never on a port: the sandbox cannot tell a loopback address from
+;; any other (a rule's host is "*" or "localhost", and "localhost:PORT" let a child connect to this machine's network
+;; address on PORT and bind 0.0.0.0, :: and that address: the macOS runner, 2026-12-12), so an outbound port rule
+;; would reach that port on every host.
 ;; params: PROGRAM LAUNCH RUNTIME CODE KEY_FILE PORT UPSTREAM_SOCKET
 ;;   PROGRAM          the program's own file (resolved)
 ;;   LAUNCH           the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME          the folder of the interpreter's installation (resolved)
 ;;   CODE             the folder of its code (resolved)
 ;;   KEY_FILE         its key file (resolved)
-;;   PORT             the port it listens on (front.py binds it on a loopback address; see the note below)
+;;   PORT             the port of the listening socket it is handed (launchd binds it on 127.0.0.1)
 ;;   UPSTREAM_SOCKET  the runtime's Unix socket (resolved). The folders above it may be stat-ed: the front checks
 ;;                    who owns them before it starts
 (version 1)
@@ -57,10 +58,18 @@
 
 (allow file-write* (literal "/dev/null"))
 
-;; its port. "localhost" here limits the PORT only: a bind of 0.0.0.0 or :: on it is not refused (the probe's
-;; bind-wildcard control records it); front.py itself binds 127.0.0.1 or ::1 only.
-(allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
+;; its port: inbound only, on the listening socket its launcher hands over (launchd binds it on 127.0.0.1; MS-26).
+;; No network-bind at all: "localhost" in a rule limits the PORT, not the address, so a bind rule let a compromised
+;; front bind 0.0.0.0 or :: on its port (the macOS runner, 2026-12-12); without one it can bind nothing, the
+;; wildcard included (the probe's bind-loopback, bind-wildcard, bind-other-port and listen-unbound controls).
+(allow network-inbound (local ip (string-append "localhost:" (param "PORT"))))
 (allow network-outbound (remote unix-socket (path-literal (param "UPSTREAM_SOCKET"))))
+
+;; No TCP bind, said outright (MS-26), after every allow: without this deny, the network-inbound rule on its port let a
+;; child bind 127.0.0.1, 0.0.0.0 and :: on that port, though no rule allows network-bind (the macOS runner,
+;; 2026-12-13: the probe's bind-loopback and bind-wildcard controls; a bind on another port was refused). Its
+;; listening socket is bound by launchd and handed over.
+(deny network-bind (local ip "*:*"))
 
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach

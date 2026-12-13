@@ -414,12 +414,13 @@ FOLDER_SETTINGS = {"qwen3-30b-a3b-instruct-2507-fp8": "NSF_VLLM_MODEL_DIR",
 
 def weights_dir(folder, host) -> Path:
     """Where the service's run.sh looks for `folder`: the folder its env files (or the owner's override of them)
-    name, else <models root>/<folder>. A Host given its own models root (tests) uses that."""
+    name, else <models root>/<folder>, or the folder a catalog entry names for itself ("folder": the Mac's two vision
+    files share one, which its sandbox profile reads). A Host given its own models root (tests) uses that."""
     if not host.models and folder in FOLDER_SETTINGS:
         named = host.env_path(_env_files(weights.catalog()[folder]["service"], host), FOLDER_SETTINGS[folder])
         if named is not None:
             return named
-    return host.models_root() / folder
+    return host.models_root() / ((weights.catalog().get(folder) or {}).get("folder") or folder)
 
 
 def _missing_weights(name, host, folders=None) -> dict:
@@ -591,6 +592,10 @@ def on_demand_preflight(name, host=None, *, db=None) -> dict:
     if not found.ok:
         return _verdict(name, host, found.code, found.detail, [{"check": "provider", "ok": False,
                                                                 "detail": found.detail}])
+    native = _native(name, host)
+    if native is not None:            # a provider without containers (the vision model on a Mac): not started on
+        from . import native as without_containers          # demand there, so its own check is the one that counts
+        return without_containers.preflight(name, host, native)
     checks = []
     docker = host.docker()
     checks.append({"check": "docker", "ok": docker["code"] == "ok", "detail": docker["detail"]})

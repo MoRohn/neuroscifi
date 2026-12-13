@@ -37,6 +37,7 @@ PREFIX = "neuroscifi."
 THROTTLE = 10
 LOG_KEEP = 16 << 20                   # bytes of a part's log kept before rotate() copies it to <log>.1
 ASK = 10                              # seconds for one launchctl call
+LOOPBACK = "127.0.0.1"                # the only address an agent's Sockets entry binds
 NOT_FOUND = 113                       # launchctl print / bootout: no such service in the domain
 
 
@@ -86,21 +87,29 @@ class Launchd:
         return self.agents_dir() / f"{name}.plist"
 
     # ---- the agent ------------------------------------------------------------------------------------------
-    def plist(self, part: str, argv, *, environment=None) -> dict:
-        """The agent of one service part: `argv` is its launcher in the foreground (it must not daemonise)."""
+    def plist(self, part: str, argv, *, environment=None, sockets=None) -> dict:
+        """The agent of one service part: `argv` is its launcher in the foreground (it must not daemonise).
+        `sockets` ({name: port}): TCP ports launchd binds on 127.0.0.1 for it (the Sockets entry; MS-26), which its
+        launcher takes with launch_activate_socket(name) and hands to the sandboxed program, whose profile lets it
+        bind none. launchd holds them while the agent is loaded, so no other program can take the port between two
+        starts; a connection that comes while the part is down starts it (at most once per ThrottleInterval)."""
         log = str(self.logs_dir() / f"{part}.log")
         out = {"Label": label(part), "ProgramArguments": [str(a) for a in argv], "RunAtLoad": True,
                "KeepAlive": {"SuccessfulExit": False}, "ThrottleInterval": THROTTLE, "ProcessType": "Standard",
                "WorkingDirectory": "/", "StandardOutPath": log, "StandardErrorPath": log}
         if environment:
             out["EnvironmentVariables"] = {str(k): str(v) for k, v in sorted(environment.items())}
+        if sockets:
+            out["Sockets"] = {str(name): {"SockNodeName": LOOPBACK, "SockServiceName": str(_port(port)),
+                                          "SockType": "stream", "SockFamily": "IPv4", "SockPassive": True}
+                              for name, port in sorted(sockets.items())}
         return out
 
     @staticmethod
     def render(agent: dict) -> bytes:
         return plistlib.dumps(agent, fmt=plistlib.FMT_XML, sort_keys=True)
 
-    def install(self, part: str, argv, *, environment=None) -> Path:
+    def install(self, part: str, argv, *, environment=None, sockets=None) -> Path:
         """Write the part's agent (0644, replaced whole) and its log folder (0700). Nothing is loaded."""
         logs = self.logs_dir()
         logs.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -109,7 +118,7 @@ class Launchd:
         folder.mkdir(parents=True, exist_ok=True)
         path = self.plist_path(label(part))
         tmp = path.with_name(path.name + ".tmp")
-        tmp.write_bytes(self.render(self.plist(part, argv, environment=environment)))
+        tmp.write_bytes(self.render(self.plist(part, argv, environment=environment, sockets=sockets)))
         os.chmod(tmp, 0o644)
         os.replace(tmp, path)
         return path
@@ -218,6 +227,12 @@ class Launchd:
             return False
         folder = Path(home) / "Library" / "LaunchAgents" if home is not None else self.agents_dir()
         return (folder / f"{name}.plist").is_file()
+
+
+def _port(port) -> int:
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 < port < 65536:
+        raise ValueError(f"a socket's port is a whole number from 1 to 65535, not {port!r}")
+    return port
 
 
 def _said(done, what) -> str:

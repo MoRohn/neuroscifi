@@ -189,7 +189,7 @@ class TtsServer:
                                           "step": step.name, "why": why,
                                           "metal": metal or {"verdict": None, "venv": mark}})
         self.supervision.install(PART, [str(self.python(home)), "-I", "-S", str(self.launcher()), "server",
-                                        "--config", str(config_path)])
+                                        "--config", str(config_path)], sockets={"listen": config["port"]})
         return {"step": step, "why": why, "metal": (metal or {}).get("verdict")}
 
     def step(self, home) -> tuple[Step, str] | None:
