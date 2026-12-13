@@ -1,0 +1,146 @@
+;; NeuroSciFi on macOS: vLLM with its Metal plugin (vllm-metal) behind the front (the local model, package MS-24a; Mac
+;; Studio design §6.3 and §8 row 3). model.sb's rules for a Python program in its own environment, which starts its
+;; engine as a second process of the same interpreter (vLLM's "spawn"): it holds no key (the front checks the key) and
+;; sees the conversations it is asked to answer. Reads only its runtime, its environment, its model file's folder, the
+;; model's settings and tokenizer folder and its own folders; writes only inside its cache folder and its socket folder
+;; (their contents, never the folders); connects to Unix sockets in that folder only, and to nothing by TCP or UDP;
+;; listens on Unix sockets in that folder (its HTTP socket, the one the front reaches, and the sockets between its API
+;; server and its engine) AND on TCP ports, which this profile cannot hold to the loopback address (PyTorch's gloo
+;; needs one, below): a listener on 0.0.0.0 or :: is refused by no rule here, only killed by the launcher's socket
+;; guard when one of its readings (about a second apart) sees it: one opened and closed between two readings is never
+;; seen, and a server that slows the readings can delay the kill to about 55 s. It may fork, start Apple's vm_stat
+;; and use semaphores named /mp-... (below).
+;; Apple's GPU always: vllm-metal runs nowhere else.
+;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS METAL VIRTUAL
+;;   PROGRAM  the program's own file (resolved): the environment's interpreter
+;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself for uv's CPython)
+;;   RUNTIME  the folder of the interpreter's installation (resolved)
+;;   VENV     its virtual environment (resolved; the libraries it imports and the native code they load)
+;;   MODELS   the folder of the model file it serves (resolved)
+;;   CONFIG   the folder of the model's config, tokenizer and chat template (resolved)
+;;   CACHE    its cache folder (resolved): its home, temporary and cache folders
+;;   SOCKETS  its socket folder (resolved): its HTTP socket and the API server's and engine's sockets
+;;   METAL    "1" from its launcher always (vllm-metal runs on Apple's GPU only): model.sb's switch, so the GPU rules
+;;            are the same block as model.sb's and memory.sb's
+;;   VIRTUAL  "1" only on a virtual Mac (the launcher reads kern.hv_vmm_present: GitHub's runner), else "0": the
+;;            virtual GPU's one class (below), never allowed on a Mac Studio
+(version 1)
+(deny default)
+(import "system.sb")
+
+;; the program, and the one binary it hands over to: the only things it may start (sandbox-exec itself starts
+;; PROGRAM; vLLM starts its engine and multiprocessing's resource tracker as PROGRAM again, so it may fork, which no
+;; other service profile allows), and Apple's /usr/bin/vm_stat, which vllm-metal reads before it sizes its KV cache (its
+;; startup check that the cache can be held without swapping; refused on the runner, run 49107742965). Code may be
+;; mapped from those, the runtime's folder and the environment (numpy, torch, MLX, ZeroMQ, the plugin's Metal code).
+(allow process-exec (literal (param "PROGRAM")) (literal (param "LAUNCH")) (literal "/usr/bin/vm_stat"))
+(allow process-fork)
+(allow file-map-executable (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "VENV")) (literal "/usr/bin/vm_stat"))
+;; the system values the interpreter, psutil and MLX read; no process table, no other process's arguments
+(allow sysctl-read
+       (sysctl-name "hw.activecpu") (sysctl-name "hw.logicalcpu") (sysctl-name "hw.logicalcpu_max")
+       (sysctl-name "hw.ncpu") (sysctl-name "hw.physicalcpu") (sysctl-name "hw.physicalcpu_max")
+       (sysctl-name "hw.memsize") (sysctl-name "hw.pagesize") (sysctl-name "hw.machine") (sysctl-name "hw.model")
+       (sysctl-name "hw.cpufrequency") (sysctl-name "hw.cachelinesize") (sysctl-name "hw.l1dcachesize")
+       (sysctl-name "hw.l2cachesize") (sysctl-name "hw.perflevel0.physicalcpu") (sysctl-name "hw.perflevel1.physicalcpu")
+       (sysctl-name "hw.optional.arm.FEAT_BF16") (sysctl-name "hw.optional.arm.FEAT_DotProd")
+       (sysctl-name "hw.optional.arm.FEAT_I8MM") (sysctl-name "hw.optional.arm.FEAT_FP16")
+       (sysctl-name "iogpu.wired_limit_mb") (sysctl-name "vm.swapusage") (sysctl-name "kern.boottime")
+       (sysctl-name "kern.hostname") (sysctl-name "kern.ostype") (sysctl-name "kern.osrelease")
+       (sysctl-name "kern.osversion") (sysctl-name "kern.osproductversion") (sysctl-name "kern.version"))
+;; signals within its own processes only (vLLM stops its engine with one)
+(allow signal (target self) (target same-sandbox))
+;; multiprocessing's locks between its two processes: POSIX semaphores named "/mp-" and a random id (refused on the
+;; runner without this rule, run 49105877524: the engine could not start); no other POSIX name
+(allow ipc-posix-sem* (ipc-posix-name-prefix "/mp-"))
+
+;; reading: an allow-list. The system's own files (libraries, the shared cache, time zones, a few devices), the
+;; same in every profile, then the paths of its parameters below.
+(allow file-read*
+       (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share") (subpath "/Library/Apple")
+       (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld") (literal "/private/etc/localtime")
+       (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+       (literal "/dev/dtracehelper"))
+(allow file-read*
+       (literal "/usr/bin/vm_stat") (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "VENV")) (subpath (param "MODELS")) (subpath (param "CONFIG")) (subpath (param "CACHE"))
+       (subpath (param "SOCKETS")))
+;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
+;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
+(define (ancestors path)
+  (let loop ((i 1) (found (list "/")))
+    (if (>= i (string-length path))
+        found
+        (loop (+ i 1) (if (string=? (substring path i (+ i 1)) "/") (cons (substring path 0 i) found) found)))))
+(for-each (lambda (path) (for-each (lambda (folder) (allow file-read-metadata (literal folder))) (ancestors path)))
+          (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
+                "/private/etc/localtime" "/dev/null"
+                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "VENV") (param "MODELS")
+                (param "CONFIG") (param "CACHE") (param "SOCKETS")))
+
+;; Everything inside the cache and socket folders, and not the folders themselves: a runtime that could remove its
+;; folder (or rename it) could put a link to the home folder in its place, which the launcher's next start would hand
+;; to this profile as the folder (the launcher refuses a link too; this is the second lock).
+(allow file-write*
+       (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE"))))
+       (require-all (subpath (param "SOCKETS")) (require-not (literal (param "SOCKETS"))))
+       (literal "/dev/null"))
+
+;; Unix sockets in its own socket folder only: its HTTP socket and ZeroMQ's sockets between its API server and engine
+;; (vLLM names them by a random id, so the folder, not a name, is what the rule can hold)
+(allow network-bind network-inbound (local unix-socket (subpath (param "SOCKETS"))))
+(allow network-outbound (remote unix-socket (subpath (param "SOCKETS"))))
+
+;; PyTorch's gloo (vLLM's control plane between processes, one process here) listens on a TCP port even alone: without
+;; this rule the engine stopped at gloo's bind on GitHub's runner (run 49107742965), with it the engine went on. TCP
+;; only (no UDP). The launcher points gloo at the loopback interface (GLOO_SOCKET_IFNAME=lo0), but a rule cannot name
+;; the address ("localhost" limits the port, not the address: MS-26's finding), so a compromised runtime could bind
+;; and listen on another address (0.0.0.0 or ::) too. What holds that is the launcher, not this profile: its socket
+;; guard lists the server's internet sockets every second and kills the server on one off 127.0.0.1 and ::1
+;; (vllm_metal_launch.guard), which finds the server's processes by this profile itself, whatever their group or
+;; name. A listener opened and closed between two readings is not seen; failed readings (up to 10 s each, 5 in a row)
+;; can delay the kill to about 55 s: a named limitation (docs/platform/MACOS_MODEL.md). It connects to nothing by TCP or UDP.
+(allow network-bind network-inbound (local tcp "localhost:*"))
+
+;; Apple's GPU (METAL "1", always here): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
+;; service (MLX compiles its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to
+;; open on Apple silicon, as in memory.sb and model.sb), not yet shown on a Mac Studio: no network, no file, no other
+;; service is opened by it. Only on a virtual Mac (VIRTUAL "1"), one class more: AppleParavirtDeviceUserClient, its
+;; virtual GPU (GitHub's runner, "Apple Paravirtual device"; refused there on 2026-12-13, run 49102690341), so the
+;; runner can show the rest of this profile. A Mac Studio is no virtual Mac: the class stays closed there.
+(if (string=? (param "METAL") "1")
+    (begin
+      (if (defined? 'iokit-open-user-client)
+          (allow iokit-open-user-client
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+          (allow iokit-open
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+      (if (string=? (param "VIRTUAL") "1")
+          (if (defined? 'iokit-open-user-client)
+              (allow iokit-open-user-client (iokit-user-client-class "AppleParavirtDeviceUserClient"))
+              (allow iokit-open (iokit-user-client-class "AppleParavirtDeviceUserClient"))))
+      ;; unfiltered and unproven, as in memory.sb: to be tightened on the first real Mac
+      (allow iokit-get-properties)
+      (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
+
+;; One file in the cache folder it may neither read nor change: the launcher knows the server's processes by what
+;; their sandbox answers (vllm_metal_launch.server_process), and an application given the whole cache folder (in an
+;; Open dialog) would be allowed to read this file. After every allow (the last rule that matches decides).
+(deny file-read* file-write* (literal (string-append (param "CACHE") "/.nsf-not-the-server")))
+
+;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
+;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
+;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's
+;; arguments (kern.procargs2) and information; and the Data volume by its /System path.
+(deny mach-lookup
+      (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
+      (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
+      (global-name "com.apple.system.notification_center"))
+(deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
+(deny process-info* (target others))
+;; the Data volume seen from inside /System (/System/Volumes/Data/Users/...): the same files as /Users, /private,
+;; /Library, but under the /System read rule above
+(deny file-read* (subpath "/System/Volumes/Data"))

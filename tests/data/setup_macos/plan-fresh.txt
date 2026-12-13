@@ -25,6 +25,7 @@ This is what setup will do:
       Limitation: whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor).
       Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
       If it does not work here, setup says why and leaves it out; it never moves to another way of running it on its own.
+      Another way to run it, only if you choose it: vLLM with its Metal plugin, beta (nsf setup --with model --model-provider vllm-metal).
   Memory by meaning: memory finds a fact asked in other words.
       Now: not installed (missing the weights and the memory server's Python packages). Setup: will download about 3 GB, then start it.
       Runs on: NeuroSciFi's own memory server (deploy/memory/server.py) with PyTorch on Apple's GPU, under its sandbox profile (no network for the process that holds your texts), published on this Mac's loopback address by its forwarder under a profile of its own (which never reads the key) (licence: AGPL-3.0-or-later (NeuroSciFi's server); BSD-3-Clause (PyTorch); Apache-2.0 (transformers, tokenizers, safetensors, and the two models)).

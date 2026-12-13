@@ -832,7 +832,7 @@ def mac_memory_install(box):
 
 def agent_labels():
     """The launchd labels of every provider's agents: what the removal must boot out, once each."""
-    return sorted(Path(i["path"]).stem for i in mac_installs() if i["role"] == "agent")
+    return sorted({Path(i["path"]).stem for i in mac_installs() if i["role"] == "agent"})   # shared agents once
 
 
 def bootouts(box):

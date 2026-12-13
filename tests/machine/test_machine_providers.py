@@ -75,10 +75,10 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     every = providers.from_data(mac_data())
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
-    assert sorted(built) == [("memory", "memory-server-mps"), ("model", "llama-cpp"), ("search", "searxng-vm"),
-                             ("vision", "llama-cpp-vision"), ("voice", "kokoro-tts-cpu-mps"),
+    assert sorted(built) == [("memory", "memory-server-mps"), ("model", "llama-cpp"), ("model", "vllm-metal"),
+                             ("search", "searxng-vm"), ("vision", "llama-cpp-vision"), ("voice", "kokoro-tts-cpu-mps"),
                              ("voice", "whisper-cpp-asr")]   # search (MS-19), memory (MS-20), speech (MS-21, MS-22),
-    for service, found in every.items():          # the local model (MS-24b), the vision model (mac-vision)
+    for service, found in every.items():          # the local model (MS-24b, MS-24a), the vision model (mac-vision)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
             assert not p.containers                      # no Mac provider runs in a Docker on the PATH
@@ -121,10 +121,11 @@ def test_no_mac_provider_claims_to_equal_the_spark():
 
 def test_the_owner_decisions_are_in_the_data():
     every = providers.from_data(mac_data())
-    # DESIGN §6.2 put vllm-metal first; it is not built (MS-24a), so llama.cpp (MS-24b) comes first meanwhile: setup
-    # never moves to the next candidate on its own (D23), so the one that serves must be the first
+    # DESIGN §6.2 put vllm-metal first; llama.cpp (MS-24b) was built first and stays the default now that vllm-metal is
+    # built too (MS-24a): setup never moves to the next candidate on its own (D23), and vllm-metal serves only when the
+    # person chooses it at setup (nsf setup --model-provider vllm-metal)
     assert [p.id for p in every["model"]] == ["llama-cpp", "vllm-metal"]
-    assert every["model"][0].built and not every["model"][1].built and every["model"][1].package == "MS-24a"
+    assert every["model"][0].built and every["model"][1].built and every["model"][1].package == "MS-24a"
     assert all(p.min_memory_gb == 96 and p.memory_decision == "D6" for p in every["model"])
     memory = every["memory"][0]                    # D5 changed by the owner: built by MS-20, under its sandbox
     assert memory.package == "MS-20" and memory.built and memory.off is None and "sandbox" in memory.runtime
@@ -199,7 +200,7 @@ def test_the_mac_list_is_read_at_every_call(tmp_path):
 @pytest.mark.parametrize("change,words", [
     (lambda d: d.update(version=2), "version 1"),
     (lambda d: d["services"].update(printer=[]), "not a stack service"),
-    (lambda d: d["services"]["model"][1].pop("package"), "names the package"),
+    (lambda d: d["services"]["model"][1].update(built=False, package=""), "names the package"),
     (lambda d: d["services"]["model"][0].update(built="no"), "true or false"),
     (lambda d: d["services"]["model"][0].update(min_memory_gb=96.5), "whole GB"),
     (lambda d: d["services"]["search"][0].update(blocked={"decision": "D1", "until": "AM-6.11"}), "its decision"),
@@ -219,7 +220,7 @@ def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path
     fake = FakeDocker({}, set())
     host = make_host(tmp_path, fake, memory=lambda: pytest.fail("a Mac's memory is the adapter's (sysctl)"))
     data = mac_data()
-    data["services"]["model"] = data["services"]["model"][1:]          # vllm-metal alone: not built (MS-24a)
+    data["services"]["model"] = [dict(data["services"]["model"][1], built=False)]   # one not built (as vllm-metal was)
     data["services"]["vision"] = []                       # a Mac with no provider for it (before mac-vision)
     path = tmp_path / "providers.json"
     path.write_text(json.dumps(data))

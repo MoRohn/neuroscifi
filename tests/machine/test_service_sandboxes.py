@@ -47,9 +47,13 @@ from neuroscifi.machine.darwin import launchd
 ROOT = Path(__file__).resolve().parents[2]
 MACOS = ROOT / "deploy" / "macos"
 LAUNCHERS = {"memory/launch.py": ("server", "forward"), "voice/asr_launch.py": ("server", "front"),
-             "voice/tts_launch.py": ("server",), "model/llama_cpp_launch.py": ("server", "front")}
+             "voice/tts_launch.py": ("server",), "model/llama_cpp_launch.py": ("server", "front"),
+             "model/vllm_metal_launch.py": ("server", "front")}
 NOT_CONTAINED = {"search/vm_launch.py": "Colima's virtual machine: the machine is the boundary (control M7)"}
 TCP_PROFILES = ("front.sb", "forward.sb", "tts.sb", "service.sb")
+# the one profile whose program binds TCP itself, a named limitation the owner decides on (MACOS_MODEL.md): PyTorch's
+# gloo in vLLM's Metal worker listens on a port of its own choosing; behind the launcher's socket guard and the backstop
+BINDS_TCP = {"model-vllm.sb": '(allow network-bind network-inbound (local tcp "localhost:*"))'}
 
 
 def _module(path, name):
@@ -114,11 +118,14 @@ def test_no_profile_lets_a_program_bind_a_tcp_port():
     for path in sorted((MACOS / "sandbox").glob("*.sb")):
         text = "\n".join(line.split(";", 1)[0] for line in path.read_text().splitlines())
         assert not re.search(r"\(allow[^()]*network-bind[^()]*\(local ip", text), path.name
-        if path.name in TCP_PROFILES:
+        if path.name in BINDS_TCP:
+            assert re.findall(r"\(allow[^()]*network-[a-z]+[^()]*\(local [a-z]+ [^()]*\)\)", text) == \
+                [BINDS_TCP[path.name]], path.name                    # that bind alone: no UDP, no other rule
+        elif path.name in TCP_PROFILES:
             assert "(allow network-inbound\n" in text or "(allow network-inbound (local ip" in text, path.name
             assert text.count(deny) == 1 and text.index(deny) > text.rfind("(allow "), path.name
         else:
-            assert "(local ip" not in text, path.name
+            assert "(local ip" not in text and "(local tcp" not in text and "(local udp" not in text, path.name
 
 
 # ---- the socket: launchd's, taken by the launcher, handed over ------------------------------------------------------
