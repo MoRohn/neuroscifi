@@ -387,12 +387,16 @@ def test_apples_gpu_is_opened_only_with_metal_on_and_only_its_drivers_clients_an
     assert {x[0] for x in opens} == {"iokit-user-client-class"}
     assert {x[1][1] for x in opens} == {"AGXDeviceUserClient", "AGXSharedUserClient", "IOSurfaceRootUserClient",
                                         "IOSurfaceSendRight"}
+    assert "AppleParavirt" not in "".join(p.read_text() for p in SANDBOX.glob("*.sb") if p.name != "model-vllm.sb")
     assert [f for f in block if f[1] == "mach-lookup"][0][2:] == [["global-name", ("str", "com.apple.MTLCompilerService")]]
     assert [f for f in block if f[1] == "iokit-get-properties"] == [["allow", "iokit-get-properties"]]
     assert all(metal_block(name) == [] for name in FILES if name not in METAL_PROFILES)
     assert metal_block("tts.sb") == metal_block("memory.sb")          # MS-22: the same candidate rules, not more
     assert metal_block("model.sb") == metal_block("memory.sb")        # MS-24b: the same again
-    assert metal_block("model-vllm.sb") == metal_block("memory.sb")   # MS-24a: the same again (METAL always "1")
+    paravirt = ["iokit-user-client-class", ("str", "AppleParavirtDeviceUserClient")]   # MS-24a: + a virtual Mac's GPU
+    assert [f if f[1] not in ("iokit-open-user-client", "iokit-open") else [x for x in f if x != paravirt]
+            for f in metal_block("model-vllm.sb")] == metal_block("memory.sb")    # else the same (METAL always "1")
+    assert all(paravirt in f for f in metal_block("model-vllm.sb") if f[1] in ("iokit-open-user-client", "iokit-open"))
 
 
 @pytest.mark.parametrize("value", ["0", "1"])

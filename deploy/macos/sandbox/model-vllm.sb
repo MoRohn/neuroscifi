@@ -94,16 +94,20 @@
 ;; Apple's GPU (METAL "1", always here): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
 ;; service (MLX compiles its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to
 ;; open on Apple silicon, as in memory.sb and model.sb), not yet shown on a Mac Studio: no network, no file, no other
-;; service is opened by it.
+;; service is opened by it. One class more than theirs: AppleParavirtDeviceUserClient, the virtual GPU of a virtual Mac
+;; (GitHub's runner, "Apple Paravirtual device"; refused there on 2026-12-13, run 49102690341), so the runner can show
+;; the rest of this profile; a Mac Studio has no such class.
 (if (string=? (param "METAL") "1")
     (begin
       (if (defined? 'iokit-open-user-client)
           (allow iokit-open-user-client
                  (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")
+                 (iokit-user-client-class "AppleParavirtDeviceUserClient"))
           (allow iokit-open
                  (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")
+                 (iokit-user-client-class "AppleParavirtDeviceUserClient")))
       ;; unfiltered and unproven, as in memory.sb: to be tightened on the first real Mac
       (allow iokit-get-properties)
       (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))

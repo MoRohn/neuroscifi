@@ -75,7 +75,7 @@ jobs:
         id: serve
         timeout-minutes: 20
         continue-on-error: true
-        run: .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 900
+        run: .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 420
       - name: when it did not start, once more with gloo's loopback port allowed (evidence for the profile's GLOO)
         if: steps.serve.outcome == 'failure'
         timeout-minutes: 20
@@ -85,7 +85,7 @@ jobs:
           log show --last 60m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
             > model-evidence/sandbox-refusals-gloo0.txt
           .venv/bin/python scripts/macos_model_tiny.py stop --provider vllm-metal --evidence model-evidence/gloo1
-          .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --gloo 1 --work "$RUNNER_TEMP/tiny" --evidence model-evidence/gloo1 --timeout 900
+          .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --gloo 1 --work "$RUNNER_TEMP/tiny" --evidence model-evidence/gloo1 --timeout 420
       - name: the model's contract rows with random weights (L1-L5, L10, X1-X6)
         timeout-minutes: 15
         run: |
