@@ -65,6 +65,12 @@
 (allow network-inbound (local ip (string-append "localhost:" (param "PORT"))))
 (allow network-outbound (remote unix-socket (path-literal (param "UPSTREAM_SOCKET"))))
 
+;; No TCP bind, said outright (MS-26), after every allow: without this deny, the network-inbound rule on its port let a
+;; child bind 127.0.0.1, 0.0.0.0 and :: on that port, though no rule allows network-bind (the macOS runner,
+;; 2026-12-13: the probe's bind-loopback and bind-wildcard controls; a bind on another port was refused). Its
+;; listening socket is bound by launchd and handed over.
+(deny network-bind (local ip "*:*"))
+
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
 ;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's

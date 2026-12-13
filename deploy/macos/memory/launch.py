@@ -5,7 +5,8 @@ launchd agents (src/neuroscifi/machine/darwin/memory.py writes the agents and th
   launch.py server  --config FILE   deploy/memory/server.py under deploy/macos/sandbox/memory.sb: no network but its
                                     two Unix sockets, reads only its runtime, its code, the two model folders and its
                                     key file, writes only its cache folder and its sockets
-  launch.py forward --config FILE   deploy/memory/forward.py under deploy/macos/sandbox/forward.sb: the two loopback
+  launch.py forward --config FILE   deploy/memory/forward.py (through forward_native.py, which serves the sockets
+                                    it is handed) under deploy/macos/sandbox/forward.sb: the two loopback
                                     ports joined to those sockets, byte for byte; it never reads the key, and binds
                                     no port: launchd binds 127.0.0.1 on each (the agent's Sockets entry), this
                                     launcher takes the sockets and hands them over (listen_socket, MS-26)
@@ -244,16 +245,17 @@ def forward_ports(config) -> dict:
 
 
 def forward_argv(config, fds) -> list:
-    """forward.py under forward.sb: the interpreter's own installation (not the venv: -I -S imports nothing of it),
+    """forward.py (the Spark's, through forward_native.py) under forward.sb: the interpreter's own installation (not
+    the venv: -I -S imports nothing of it),
     each port of forward_ports() with the descriptor of its listening socket (`fds`: {name: fd}): forward.sb lets it
     bind no TCP port at all. -B: uv's interpreter has no compiled standard library, and the profile refuses writing
     one into it (the runner's sandbox log, 2026-12-12)."""
     socks = sockets(config)
     python = os.path.realpath(config["python"])
-    argv = [python, "-I", "-S", "-B", str(CODE / "forward.py")]
+    argv = [python, "-I", "-S", "-B", str(HERE / "forward_native.py"), "--code", str(CODE)]
     for name, port in forward_ports(config).items():
         argv += ["--listen", f"{port}={socks[name]}", "--listen-fd", f"{port}={int(fds[name])}"]
-    values = {"RUNTIME": runtime(config), "CODE": str(CODE), "EMBED_PORT": config["embed_port"],
+    values = {"RUNTIME": runtime(config), "CODE": str(CODE), "NATIVE": str(HERE), "EMBED_PORT": config["embed_port"],
               "RERANK_PORT": config["rerank_port"], "EMBED_SOCKET": socks["embed"], "RERANK_SOCKET": socks["rerank"]}
     return contain_module().contain(argv, "forward", values)
 

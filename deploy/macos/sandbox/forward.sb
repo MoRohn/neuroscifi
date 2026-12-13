@@ -1,13 +1,15 @@
-;; NeuroSciFi on macOS: the memory models' forwarder (deploy/memory/forward.py; Mac Studio design §8 row 2; MS-26p).
+;; NeuroSciFi on macOS: the memory models' forwarder (deploy/memory/forward.py through
+;; deploy/macos/memory/forward_native.py; Mac Studio design §8 row 2; MS-26p, MS-26).
 ;; It joins the two loopback ports to the memory server's two Unix sockets, byte for byte. It reads only its
 ;; program, its runtime and its code: the memory key is not among them (it holds no key by design: the server
 ;; checks it), nor is anything else of the home folder. It writes nothing, starts nothing and binds nothing: it is
 ;; handed its two listening sockets (MS-26).
-;; params: PROGRAM LAUNCH RUNTIME CODE EMBED_PORT RERANK_PORT EMBED_SOCKET RERANK_SOCKET
+;; params: PROGRAM LAUNCH RUNTIME CODE NATIVE EMBED_PORT RERANK_PORT EMBED_SOCKET RERANK_SOCKET
 ;;   PROGRAM        the program's own file (resolved)
 ;;   LAUNCH         the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
 ;;   RUNTIME        the folder of the interpreter's installation (resolved)
-;;   CODE           the folder of its code (resolved)
+;;   CODE           the folder of its code (resolved: deploy/memory, the Spark's forward.py)
+;;   NATIVE         the folder of forward_native.py (resolved: deploy/macos/memory)
 ;;   EMBED_PORT     the embedding model's loopback port (its listening socket is handed over)
 ;;   RERANK_PORT    the reranker's loopback port (its listening socket is handed over)
 ;;   EMBED_SOCKET   the embedding model's Unix socket (resolved)
@@ -39,7 +41,7 @@
        (literal "/dev/dtracehelper"))
 (allow file-read*
        (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
-       (subpath (param "CODE")))
+       (subpath (param "CODE")) (subpath (param "NATIVE")))
 ;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
 ;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
 (define (ancestors path)
@@ -50,7 +52,7 @@
 (for-each (lambda (path) (for-each (lambda (folder) (allow file-read-metadata (literal folder))) (ancestors path)))
           (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
                 "/private/etc/localtime" "/dev/null"
-                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "CODE")))
+                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "CODE") (param "NATIVE")))
 
 (allow file-write* (literal "/dev/null"))
 
@@ -63,6 +65,12 @@
 (allow network-outbound
        (remote unix-socket (path-literal (param "EMBED_SOCKET")))
        (remote unix-socket (path-literal (param "RERANK_SOCKET"))))
+
+;; No TCP bind, said outright (MS-26), after every allow: without this deny, the network-inbound rule on its port let a
+;; child bind 127.0.0.1, 0.0.0.0 and :: on that port, though no rule allows network-bind (the macOS runner,
+;; 2026-12-13: the probe's bind-loopback and bind-wildcard controls; a bind on another port was refused). Its
+;; listening socket is bound by launchd and handed over.
+(deny network-bind (local ip "*:*"))
 
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach

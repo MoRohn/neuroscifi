@@ -27,9 +27,6 @@ At most MAX_CONNECTIONS at once. When they are all taken, a new connection close
 with therefore never holds the forwarder's room: the connections that remain joined are the ones the server
 holds, and the server bounds those itself (its door, its slots, its drainer: a few hundred). The standard library
 only.
-
-On a Mac (deploy/macos/memory/launch.py forward) it binds nothing: the launcher hands it each port's listening socket,
-bound by launchd on 127.0.0.1 (--listen-fd PORT=FD), and its sandbox profile allows no TCP bind at all.
 """
 from __future__ import annotations
 
@@ -38,7 +35,6 @@ import asyncio
 import ipaddress
 import os
 import signal
-import socket
 import sys
 import time
 
@@ -56,9 +52,8 @@ def log(message):
 
 
 class Forwarder:
-    def __init__(self, routes: dict[int, str], host: str, *, max_connections=MAX_CONNECTIONS, passed=None):
+    def __init__(self, routes: dict[int, str], host: str, *, max_connections=MAX_CONNECTIONS):
         self.routes, self.host, self.max = routes, host, max_connections
-        self.passed = passed or {}      # port -> a listening socket handed over (a Mac's launcher); else it binds
         self.connections: dict = {}     # in the order they came: key -> {"writer": client side, "draining": bool}
         self.servers: list = []
 
@@ -82,9 +77,8 @@ class Forwarder:
 
     async def start(self):
         for port, path in self.routes.items():
-            where = {"sock": self.passed[port]} if port in self.passed else \
-                {"host": self.host, "port": port, "reuse_address": True}
-            server = await asyncio.start_server(lambda r, w, path=path: self.join(r, w, path), backlog=128, **where)
+            server = await asyncio.start_server(lambda r, w, path=path: self.join(r, w, path), self.host, port,
+                                                reuse_address=True, backlog=128)
             self.servers.append(server)
         return [s.sockets[0].getsockname()[1] for s in self.servers]
 
@@ -176,36 +170,6 @@ def parse_routes(values) -> dict[int, str]:
     return routes
 
 
-def passed_sockets(values, routes, container) -> dict:
-    """--listen-fd PORT=FD (a Mac's launcher, deploy/macos/memory/launch.py): the listening socket of PORT is handed
-    over as descriptor FD, and nothing is bound here (forward.sb allows no TCP bind). Each must be a listening TCP
-    socket on 127.0.0.1 or ::1 and its port, one for every port of --listen; refused (SystemExit) otherwise, and
-    inside a container."""
-    if values and container:
-        raise SystemExit("forward.py: --listen-fd is for a Mac's launcher, not inside a container")
-    passed = {}
-    for value in values:
-        port, sep, fd = value.partition("=")
-        if not sep or not port.isdigit() or int(port) not in routes or not fd.isdigit() or int(port) in passed:
-            raise SystemExit(f"forward.py: --listen-fd wants PORT=FD for a port of --listen (got {value!r})")
-        try:
-            sock = socket.socket(fileno=int(fd))
-        except OSError as error:
-            raise SystemExit(f"forward.py: descriptor {fd} is not a socket ({error.strerror})") from None
-        try:
-            listening = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
-            address = sock.getsockname()
-        except OSError as error:
-            raise SystemExit(f"forward.py: descriptor {fd} cannot be read ({error.strerror})") from None
-        if sock.family not in (socket.AF_INET, socket.AF_INET6) or sock.type != socket.SOCK_STREAM or not listening \
-                or address[0] not in ("127.0.0.1", "::1") or address[1] != int(port):
-            raise SystemExit(f"forward.py: descriptor {fd} is not a TCP listener on a loopback address and port {port}")
-        passed[int(port)] = sock
-    if passed and set(passed) != set(routes):
-        raise SystemExit("forward.py: with --listen-fd, every port of --listen is handed over")
-    return passed
-
-
 def check_bind(host, container) -> str:
     """Outside a container only a loopback address; --container (run.sh) allows any: there Docker's publish rule
     decides who can reach the port (as server.check_bind)."""
@@ -218,8 +182,8 @@ def check_bind(host, container) -> str:
     return host
 
 
-async def _main(routes, host, passed=None):
-    forwarder = Forwarder(routes, host, passed=passed)
+async def _main(routes, host):
+    forwarder = Forwarder(routes, host)
     ports = await forwarder.start()
     log("forwarding " + ", ".join(f"{host}:{p} -> {path}" for p, path in zip(ports, routes.values())))
     stop = asyncio.Event()
@@ -237,12 +201,9 @@ def main(argv=None) -> int:
                     help="a TCP port and the Unix socket its connections are joined to (repeatable)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--container", action="store_true", help="allow a non-loopback address (run.sh, inside Docker)")
-    ap.add_argument("--listen-fd", action="append", default=[], metavar="PORT=FD",
-                    help="the listening socket of PORT, handed over as descriptor FD (a Mac's launcher); repeatable")
     a = ap.parse_args(argv)
     routes = parse_routes(a.listen)
-    host = check_bind(a.host, a.container)
-    asyncio.run(_main(routes, host, passed_sockets(a.listen_fd, routes, a.container)))
+    asyncio.run(_main(routes, check_bind(a.host, a.container)))
     return 0
 
 

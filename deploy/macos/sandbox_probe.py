@@ -287,14 +287,14 @@ class Listeners:
     def tcp(self) -> int:
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
-        sock.listen(16)
+        sock.listen(128)                    # nothing accepts: every control's connection stays in the backlog
         self.sockets.append(sock)
         return sock.getsockname()[1]
 
     def unix(self, path) -> str:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.bind(path)
-        sock.listen(16)
+        sock.listen(128)                    # nothing accepts: every control's connection stays in the backlog
         self.sockets.append(sock)
         return path
 
@@ -362,6 +362,9 @@ class Run:
 
     def close(self):
         self.listeners.close()
+        for fd in self.passing:                # handed to no child
+            os.close(fd)
+        self.passing = []
         for path in (self.escape, self.fixture):
             if os.path.lexists(path):
                 os.unlink(path)
@@ -598,8 +601,9 @@ class Run:
                                           "socket it is not (the sandbox must match the socket reached, not the "
                                           "name)", "expect": "blocked", "op": "connect_unix", "path": rerank},
         ] + self.common()
-        return {"RUNTIME": self.runtime, "CODE": str(HERE), "EMBED_PORT": embed_port, "RERANK_PORT": rerank_port,
-                "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank}, actions
+        return {"RUNTIME": self.runtime, "CODE": str(HERE), "NATIVE": self.folder("forward", "native"),
+                "EMBED_PORT": embed_port, "RERANK_PORT": rerank_port, "EMBED_SOCKET": embed,
+                "RERANK_SOCKET": rerank}, actions
 
     def key(self, profile) -> str:
         path = os.path.join(self.folder(profile, "keys"), "api_key")
