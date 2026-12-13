@@ -1250,9 +1250,12 @@ INDIVIDUAL = {
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
-        "file's so no seq is ever issued twice.",
+        "file's so no seq is ever issued twice, and the knowledge and hypothesis entries likewise, so an id issued "
+        "and forgotten after the archive was taken is never issued again.",
         replay=("instance.checkpoints:_replay",),
-        test=(_CONSOLIDATION + "test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used",)),
+        test=(_CONSOLIDATION + "test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used",
+              "tests/instance/test_restore_id_counters.py::"
+              "test_a_restore_of_an_older_checkpoint_never_gives_a_forgotten_newer_id_again")),
 }
 
 ARTIFACTS = {
