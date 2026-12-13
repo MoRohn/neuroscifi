@@ -658,6 +658,8 @@ INDIVIDUAL = {
         by=("instance.governance:_drop_predictions", "instance.governance:_drop_knowledge",
             "instance.governance:_scrub_observations", *_ROOT_SCRUB), replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_EVOLUTION + "test_forgetting_a_task_removes_its_hypotheses_predictions_edges_and_observations",
+              "tests/webcortex/test_settle_attribution.py::"
+              "test_forgetting_the_settling_task_takes_the_attribution_with_its_observation",
               "tests/webcortex/test_recalibration.py::"
               "test_forgetting_the_task_behind_a_hypothesis_takes_its_settled_forecasts_out", _ROOT_REACH,
               _NAME_REACH, _FLAG_REACH)),
