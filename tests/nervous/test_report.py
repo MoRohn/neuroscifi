@@ -80,7 +80,9 @@ def test_every_reason_word_has_a_phrase_and_templates_are_plain_literals():
 def test_limitations_and_action_block():
     rep = report.build(objective=OBJECTIVE, outcome="verified", channel="same_channel", episode="ne_x", steps=2,
                        levels=["input", "structure"], undo=[{"step": 1}])
-    assert rep["limitations"] == [report.LIMITATIONS["same_channel"], report.LIMITATIONS["undo"]]
+    # v1 N2: the undo is said in plain words; a note that names no undo says the change cannot be undone from here
+    assert rep["limitations"] == [report.LIMITATIONS["same_channel"],
+                                  report.LIMITATIONS["cannot_undo"].replace("PATHS", "a change")]
     assert rep["action"]["levels"] == ["structure", "input"] and rep["live"] is False and rep["sources"] == []
     unchecked = report.build(objective=OBJECTIVE, outcome="unverified", channel="none", episode=None, steps=1,
                              levels=[])

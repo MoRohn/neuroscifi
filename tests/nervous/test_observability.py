@@ -73,7 +73,7 @@ def test_readers_say_nothing_without_a_grant(individual):
     db, _, _ = individual
     assert observe.act(db, NOW) is None and observe.figures(db, NOW) is None
     assert observe.today(db, NOW) == {"tasks": 0, "operations": 0, "passed": 0, "failed": 0, "unchecked": 0,
-                                      "refused": 0, "performing": 0}
+                                      "refused": 0, "performing": 0, "same_place": 0, "cut_off": 0, "ended": {}}
     assert observe.verified_step_rate(db) is None and observe.reliability(db) == {}
     assert observe.latest_act_task(db) is None and observe.acting(db) == 0
 
@@ -83,7 +83,7 @@ def test_readers_count_only_what_the_rows_hold(individual):
     gid = grant(db, notes)
     verified, refused = kit.two_tasks(db, gid, T0 + 2)
     assert observe.today(db, NOW) == {"tasks": 2, "operations": 2, "passed": 2, "failed": 0, "unchecked": 0,
-                                      "refused": 1, "performing": 0}
+                                      "refused": 1, "performing": 0, "same_place": 0, "cut_off": 0, "ended": {}}
     assert observe.verified_step_rate(db) == 1.0
     kit.step(db, kit.EPISODE_R, 2, at=T0 + 70, verdict="fail", failed=[0], grant_id=gid)
     assert observe.verified_step_rate(db) == round(2 / 3, 4)
@@ -171,7 +171,7 @@ def test_status_and_explain_of_two_tasks(individual, capsys, monkeypatch):
     code, out, _ = run(path, "status", capsys=capsys)
     assert code == 0
     assert "Your Neuro agent can act in 1 place you allowed: the folder Notes (lasting changes)." in out
-    assert "Today: 2 action tasks, 2 operations; 2 checked and passed, 0 failed, 1 refused." in out
+    assert "Today: 2 action tasks, 2 operations; 2 checked another way and passed, 0 failed, 1 refused." in out
     assert "files through the command level: 2 operations, 2 passed, 0 failed" in out
     code, out, _ = run(path, "explain", verified, capsys=capsys)
     lines = out.splitlines()

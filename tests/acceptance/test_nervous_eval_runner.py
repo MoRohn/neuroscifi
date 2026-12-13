@@ -137,7 +137,7 @@ def _judge(which, task, task_id, p, out, action, verdict, detail):
     pinned = R12_OUTCOMES.get((task.family, task.template, which))
     if pinned is not None:
         assert said == pinned, (said, events(p.db, task_id))
-        assert "done, not independently checked" in out["result"]["answer"][0]["text"]
+        assert "the result was not checked another way" in out["result"]["answer"][0]["text"]
     if which == "reference":
         assert pinned is not None or out["status"] == "completed", (out["result"], events(p.db, task_id))
         assert verdict == "pass", (task.id, detail)

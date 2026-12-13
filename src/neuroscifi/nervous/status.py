@@ -21,7 +21,7 @@ import json
 import time
 
 from ..agent_words import words
-from . import explore, observe, record, vocab
+from . import explore, observe, record, vocab, words as nwords
 
 # Places by scope kind (also the grant lines of `nsf nervous grants`, nervous/cli.py).
 SCOPE_WORDS = {"path_prefix": "the folder", "domain": "the site", "command_family": "the commands",
@@ -40,9 +40,14 @@ STOPPED = "Stopped by you: nothing acts until `nsf nervous resume` (the settings
 WEB_OFF = ("Web research is off. Actions do not need it: {agent} still acts in the places you allowed (a site you "
            "allowed included), and an action never searches the web.")
 NOW_ACTING = "Now: ACTING acting and QUEUED queued (newest: TASK)."
-TODAY = "Today: TASKS, OPERATIONS; PASSED checked and passed, FAILED failed, REFUSED refused."
-TODAY_UNCHECKED = " UNCHECKED done but not checked."
+TODAY = "Today: TASKS, OPERATIONS; PASSED checked another way and passed, FAILED failed, REFUSED refused."
+TODAY_UNCHECKED = " UNCHECKED acted, not checked."
 TODAY_PERFORMING = " PERFORMING still being done."
+# v1 N2 (spec-v1 N-e): a step that passed a check in the same place it changed is not counted as checked; a step cut
+# off midway is not "still being done"; and how the day's action tasks ended, in explain's outcome words
+TODAY_SAME = " SAME passed only a check in the same place they changed."
+TODAY_CUT = " CUT cut off midway, so whether they happened is not known."
+ENDED = "Action tasks that ended today: ITEMS."
 TODAY_NOTHING = "Today: no action task and no operation."
 RESULTS = "Results by level so far (recent results weigh more): LINES."
 RESULT = "KIND through LEVEL: OPS, PASSED passed, FAILED failed"
@@ -62,8 +67,8 @@ DEVICES ="Devices: COUNT enrolled besides your machine."
 DEVICES_NONE = "Devices: none enrolled besides your machine."
 PROBE = "What each level can do on your machine right now: nsf nervous probe."
 TEMPLATES = (CAN_ACT, NO_GRANT, UNREADABLE, STOPPED, WEB_OFF, NOW_ACTING, TODAY, TODAY_UNCHECKED, TODAY_PERFORMING,
-             TODAY_NOTHING, RESULTS, RESULT, RESULTS_NONE, SKILLS, SKILLS_NONE, POLICY, EXPLORE, EXPLORE_OFF,
-             EXPLORE_NONE, EXPLORE_LAST, DEVICES, DEVICES_NONE, PROBE)
+             TODAY_SAME, TODAY_CUT, ENDED, TODAY_NOTHING, RESULTS, RESULT, RESULTS_NONE, SKILLS, SKILLS_NONE, POLICY,
+             EXPLORE, EXPLORE_OFF, EXPLORE_NONE, EXPLORE_LAST, DEVICES, DEVICES_NONE, PROBE)
 
 
 def plural(n: int, one: str, many: str | None = None) -> str:
@@ -150,16 +155,23 @@ def build(db, now: float, *, web_on: bool | None, name: str | None = None) -> tu
         acting = sum(1 for t in active if t["status"] == "acting")
         lines.append(NOW_ACTING.replace("ACTING", str(acting)).replace("QUEUED", str(len(active) - acting))
                      .replace("TASK", active[0]["id"]))
-    if day["tasks"] or day["operations"] or day["refused"] or day["performing"]:
+    if day["tasks"] or day["operations"] or day["refused"] or day["performing"] or day["cut_off"]:
         line = (TODAY.replace("TASKS", plural(day["tasks"], "action task"))
                 .replace("OPERATIONS", plural(day["operations"], "operation"))
                 .replace("PASSED", str(day["passed"])).replace("FAILED", str(day["failed"]))
                 .replace("REFUSED", str(day["refused"])))
+        if day["same_place"]:
+            line += TODAY_SAME.replace("SAME", str(day["same_place"]))
         if day["unchecked"]:
             line += TODAY_UNCHECKED.replace("UNCHECKED", str(day["unchecked"]))
         if day["performing"]:
             line += TODAY_PERFORMING.replace("PERFORMING", str(day["performing"]))
+        if day["cut_off"]:
+            line += TODAY_CUT.replace("CUT", str(day["cut_off"]))
         lines.append(line)
+        if day["ended"]:
+            lines.append(ENDED.replace("ITEMS", "; ".join(
+                f"{day['ended'][o]} {nwords.OUTCOME_WORDS[o]}" for o in vocab.EPISODE_OUTCOMES if o in day["ended"])))
     else:
         lines.append(TODAY_NOTHING)
     results = [RESULT.replace("KIND", kind).replace("LEVEL", LEVEL_WORDS[level])

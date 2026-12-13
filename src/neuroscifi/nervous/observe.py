@@ -143,22 +143,34 @@ def active_tasks(db, limit: int = ITEMS) -> list[dict]:
 def today(db, now: float) -> dict:
     """What happened on the UTC day of `now`: action tasks submitted (`web_tasks`), operations charged
     (`nervous_usage`), and the steps taken that day by how they ended (`nervous_steps`): passed (allowed, verdict
-    pass), failed (allowed, verdict fail or a perform error), unchecked (allowed, performed, verdict unknown),
-    refused, and still performing."""
+    pass, checked another way: channel `independent`), passed in the same place only (allowed, verdict pass, channel
+    `same_channel`: v1 N2, never counted as checked), failed (allowed, verdict fail or a perform error), unchecked
+    (allowed, performed, verdict unknown), refused, still performing (in an episode not yet finished) and cut off
+    (`performing` in a finished episode: it may or may not have happened, AMENDMENTS D3). v1 N2 (spec-v1 N-e):
+    `ended`, the action tasks that ended that day by their report's outcome (`result.action.outcome`)."""
     start = day_start(now)
     out = {"tasks": 0, "operations": sum(u["operations"] for u in usage(db, now).values()), "passed": 0,
-           "failed": 0, "unchecked": 0, "refused": 0, "performing": 0}
+           "same_place": 0, "failed": 0, "unchecked": 0, "refused": 0, "performing": 0, "cut_off": 0, "ended": {}}
     if present(db, "web_tasks"):
         out["tasks"] = db.execute("SELECT count(*) FROM web_tasks WHERE mode='act' AND created_at>=?",
                                   (start,)).fetchone()[0]
+        out["ended"] = {o: n for o, n in db.execute(
+            "SELECT json_extract(result, '$.action.outcome') AS o, count(*) FROM web_tasks WHERE mode='act' AND "
+            "finished_at>=? AND json_valid(result) AND o IS NOT NULL GROUP BY o", (start,))
+            if o in vocab.EPISODE_OUTCOMES}
     if present(db, "nervous_steps"):
+        ended = "(SELECT outcome FROM nervous_episodes e WHERE e.id = nervous_steps.episode_id) IS NOT NULL"
         row = db.execute(
-            "SELECT coalesce(sum(decision='allowed' AND result<>'performing' AND verdict='pass'),0), "
+            "SELECT coalesce(sum(decision='allowed' AND result<>'performing' AND verdict='pass' "
+            "AND channel='independent'),0), "
+            "coalesce(sum(decision='allowed' AND result<>'performing' AND verdict='pass' "
+            "AND channel<>'independent'),0), "
             "coalesce(sum(decision='allowed' AND result<>'performing' AND (verdict='fail' OR result='error')),0), "
             "coalesce(sum(decision='allowed' AND result='performed' AND verdict='unknown'),0), "
-            "coalesce(sum(decision='refused'),0), coalesce(sum(result='performing'),0) "
+            f"coalesce(sum(decision='refused'),0), coalesce(sum(result='performing' AND NOT {ended}),0), "
+            f"coalesce(sum(result='performing' AND {ended}),0) "
             "FROM nervous_steps WHERE at>=?", (start,)).fetchone()
-        out.update(zip(("passed", "failed", "unchecked", "refused", "performing"), row))
+        out.update(zip(("passed", "same_place", "failed", "unchecked", "refused", "performing", "cut_off"), row))
     return out
 
 
@@ -255,6 +267,15 @@ def latest_act_task(db) -> dict | None:
     return None if row is None else dict(zip(TASK_COLUMNS, row))
 
 
+def report_text(db, task_id: str) -> str | None:
+    """v1 N2: the first sentence of a finished action task's report (`web_tasks.result`), or None."""
+    if not present(db, "web_tasks"):
+        return None
+    row = db.execute("SELECT json_extract(result, '$.answer[0].text') FROM web_tasks WHERE id=? AND json_valid(result)",
+                     (task_id,)).fetchone()
+    return row[0] if row and isinstance(row[0], str) else None
+
+
 def _episode(row) -> dict:
     out = dict(zip(EPISODE_COLUMNS, row))
     out["verbs"] = _json(out["verbs"], [])
@@ -340,5 +361,5 @@ def routes_for(db, environment: str, pairs, device: str = "home") -> list[dict]:
 
 __all__ = ["ACTIVE", "ENVIRONMENTS_SHOWN", "RATE_STEPS", "act", "acting", "active_tasks", "any_live", "day_of",
            "day_start", "devices", "episode", "episodes_of", "events", "figures", "latest_act_task", "live_grants",
-           "percept", "place", "present", "question", "reliability", "routes_for", "settings", "skills", "skills_from",
-           "steps", "task", "today", "usage", "verified_step_rate"]
+           "percept", "place", "present", "question", "reliability", "report_text", "routes_for", "settings", "skills",
+           "skills_from", "steps", "task", "today", "usage", "verified_step_rate"]
