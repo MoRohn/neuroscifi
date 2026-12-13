@@ -1,0 +1,16 @@
+/tmp/claude-1000/n1t/runs/after-naive/records.jsonl (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 105 58 4 0 0 70 0 0 2 2 0 6 6 0
+C 54 54 50 41 41 0 0 2 0 2 2 0 2 2 0
+all 160 159 108 45 41 0 70 2 0 4 4 0 8 8 0
+change/files (38): runner {'exhausted/budget_tokens': 34, 'unverified/None': 3, 'failed/no_plan': 1}; checker {'missing': 18, 'still_present': 14, 'None': 4, 'wrong_value': 2}
+change/service (54): runner {'verified/None': 41, 'failed/None': 9, 'failed/same_failure_twice': 4}; checker {'None': 41, 'wrong_list': 5, 'target_value': 4, 'collateral': 2, 'count': 2}
+change/terminal (68): runner {'exhausted/budget_tokens': 36, 'unverified/None': 32}; checker {'missing': 38, 'not_executable': 16, 'wrong_content': 14}
+/tmp/claude-1000/n1t/runs/after-default/records.jsonl (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 105 70 67 56 0 8 0 0 2 2 0 6 6 0
+C 54 54 54 50 50 0 0 0 0 2 2 0 2 2 0
+all 160 159 124 117 106 0 8 0 0 4 4 0 8 8 0
+change/files (38): runner {'verified/None': 20, 'unverified/None': 9, 'exhausted/budget_tokens': 8, 'failed/no_plan': 1}; checker {'None': 31, 'missing': 4, 'still_present': 3}
+change/service (54): runner {'verified/None': 50, 'failed/same_failure_twice': 2, 'failed/None': 2}; checker {'None': 50, 'count': 2, 'target_value': 2}
+change/terminal (68): runner {'verified/None': 36, 'unverified/None': 32}; checker {'None': 36, 'missing': 16, 'not_executable': 16}
