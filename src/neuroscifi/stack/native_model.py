@@ -10,6 +10,8 @@ the disk needed at the peak is both together. The settings are the Spark's (depl
 which runs the model on the processor when Apple's GPU does not work under its sandbox profile."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from .. import machine
 
 RUNTIME = "the local model's program, llama.cpp (built here from source)"
@@ -210,14 +212,39 @@ def _make_file(name, host, native, progress):
         except (weights.WeightsError, OSError) as error:
             return s._result(name, "needs attention", f"the download of Qwen's weights did not finish: {error}",
                              host.download_fix(name))
-    # every BF16 file read again against its pin, whether downloaded now or found in place (the first conversion's
-    # file becomes this Mac's record, so nothing unchecked may reach the converter)
-    s._say(progress, name, "verify", "checking Qwen's weights against their pins", folder=model.SOURCE_ENTRY)
+    # one conversion of the model at a time, asked without waiting: a second setup stops at once rather than read
+    # 61 GB again and then wait for the first
+    model_root = Path(found["model"]).parent
     try:
-        bad = weights.verify(model.SOURCE_ENTRY, base=found["source"], force=True)["bad"]
-    except OSError as error:
-        return s._result(name, "needs attention", f"Qwen's weights could not be read to check them: {error}",
+        with weights._locked(model_root, model.WEIGHTS, wait=False):
+            if not weights.missing(model.WEIGHTS, base=found["model"]):     # made while this run downloaded
+                return {"fetched_bytes": fetched}
+            done = _check_and_convert(name, host, native, progress, found, fetched)
+    except weights.Busy:
+        return s._result(name, "needs attention", "another conversion of this model is running; try again when it "
+                         "has finished", host.download_fix(name), fetched_bytes=fetched)
+    except (weights.WeightsError, OSError) as error:
+        return s._result(name, "needs attention", f"the 8-bit file could not be made: {error}",
                          host.download_fix(name), fetched_bytes=fetched)
+    if "status" in done:
+        return done
+    if done.get("stale"):
+        s._say(progress, name, "convert", "this Mac's record of its first conversion was made with another converter, "
+               "source or environment than the catalog's now, so it is stale: this conversion is recorded in its place")
+    if done.get("first"):
+        s._say(progress, name, "convert", f"the 8-bit file is made (sha256 {done['sha256']}): the catalog pins no "
+               "reference conversion yet, so this one is recorded and a later conversion must match it")
+    return {"fetched_bytes": fetched}
+
+
+def _check_and_convert(name, host, native, progress, found, fetched) -> dict:
+    """Under the conversion's lock: every BF16 file read again against its pin, whether downloaded now or found in
+    place (the first conversion's file becomes this Mac's record, so nothing unchecked may reach the converter), then
+    the conversion. convert()'s answer, else a result that needs attention (one with "status")."""
+    from . import services as s, weights
+    from ..machine.darwin import model
+    s._say(progress, name, "verify", "checking Qwen's weights against their pins", folder=model.SOURCE_ENTRY)
+    bad = weights.verify(model.SOURCE_ENTRY, base=found["source"], force=True)["bad"]
     if bad:
         return s._result(name, "needs attention", f"{len(bad)} of Qwen's weights files differ from their pins, so "
                          f"nothing was converted: {', '.join(bad)}; delete them and run setup again",
@@ -229,17 +256,11 @@ def _make_file(name, host, native, progress):
                f"{s._gb(event['total_bytes'])}", folder=model.WEIGHTS, done_bytes=event["done_bytes"],
                total_bytes=event["total_bytes"])
     done = native.convert(host._home(), found["source"], found["model"], run=host.run, which=host.which,
-                          weights=weights, progress=checking)
+                          weights=weights, progress=checking, locked=True)
     if not done["ok"]:
         return s._result(name, "needs attention", f"the 8-bit file could not be made: {done['detail']}",
                          host.download_fix(name), fetched_bytes=fetched)
-    if done.get("stale"):
-        s._say(progress, name, "convert", "this Mac's record of its first conversion was made with another converter, "
-               "source or environment than the catalog's now, so it is stale: this conversion is recorded in its place")
-    if done.get("first"):
-        s._say(progress, name, "convert", f"the 8-bit file is made (sha256 {done['sha256']}): the catalog pins no "
-               "reference conversion yet, so this one is recorded and a later conversion must match it")
-    return {"fetched_bytes": fetched}
+    return done
 
 
 def _runtime(name, host, native, progress):

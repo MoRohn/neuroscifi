@@ -22,6 +22,7 @@ Everything that runs a command goes through the caller's `run(argv, timeout)` (s
 feature code."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -115,15 +116,16 @@ class LlamaServer(_asr.AsrServer):
         local = Path(home) / ".local" / "bin" / "uv"
         return which("uv") or (str(local) if local.exists() else None)
 
-    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None) -> dict:
+    def convert(self, home, source_folder, target_folder, *, run, which, weights, progress=None, locked=False) -> dict:
         """Convert the BF16 folder (already downloaded and checked) into the 8-bit file in `target_folder` and judge
         it (weights.check_converted). On success the conversion environment and the BF16 folder are deleted and the
         file is renamed into place; a file that differs is deleted. One conversion at a time (the weights' lock of
         the folder, held throughout: two would share the partial file and the record). `weights` is stack.weights
         (passed in: nothing here imports feature code). {"ok", "detail", "size", "sha256", "pinned", "first",
-        "stale"}: "stale" when a record made with another converter, source or environment was replaced."""
+        "stale"}: "stale" when a record made with another converter, source or environment was replaced. `locked`:
+        the caller holds that lock already (a second hold from this process would wait on itself)."""
         target_folder = Path(target_folder)
-        with weights._locked(target_folder.parent, WEIGHTS):
+        with contextlib.nullcontext() if locked else weights._locked(target_folder.parent, WEIGHTS):
             if not weights.missing(WEIGHTS, base=target_folder):       # another run made it while this one waited
                 made = weights.files_of(WEIGHTS)[0]
                 return {"ok": True, "detail": "another run made the 8-bit file meanwhile", "size": made["size"],
@@ -177,7 +179,11 @@ class LlamaServer(_asr.AsrServer):
             _asr._remove(out)
             return {**checked, "first": first is None, "stale": stale}
         if not checked["pinned"] and first is None:
-            weights.record(WEIGHTS, checked)
+            try:
+                weights.record(WEIGHTS, checked)
+            except BaseException:
+                _asr._remove(out)              # no 32 GB file left behind without the record that vouches for it
+                raise
         os.chmod(out, 0o644)
         os.replace(out, target_folder / recipe["file"])
         shutil.rmtree(self.convert_env(home), ignore_errors=True)

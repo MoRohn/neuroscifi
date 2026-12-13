@@ -574,6 +574,58 @@ def test_bf16_files_in_place_are_read_against_their_pins_before_any_conversion(m
     assert forced == [True, True]                     # never vouched for by the stamp: every file is read again
 
 
+def _bf16_in_place(mac_host, monkeypatch, content=b"right"):
+    real = weights.catalog()
+    pinned = {**real[BF16], "files": [{"path": "model.safetensors", "size": 5,
+                                       "sha256": hashlib.sha256(b"right").hexdigest()}]}
+    monkeypatch.setattr(weights, "catalog", lambda: {**real, BF16: pinned})
+    found = native_model.where(mac_host)
+    Path(found["source"]).mkdir(parents=True)
+    (Path(found["source"]) / "model.safetensors").write_bytes(content)
+    return found
+
+
+def test_a_second_conversion_stops_at_once_without_reading_the_weights_again(mac_host, monkeypatch):
+    import fcntl
+    found = _bf16_in_place(mac_host, monkeypatch)
+    root = Path(found["model"]).parent
+    read, converted = [], []
+    monkeypatch.setattr(weights, "verify", lambda *a, **k: read.append(a) or {"bad": []})
+    fake = type("N", (), {"convert": lambda self, *a, **k: converted.append(k) or {"ok": True}})()
+    fd = os.open(root / f".{Q8}.download.lock", os.O_RDWR | os.O_CREAT, 0o600)      # the first conversion's hold
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        done = native_model._make_file("model", mac_host, fake, None)
+    finally:
+        os.close(fd)
+    assert done["status"] == "needs attention" and read == [] and converted == []
+    assert "another conversion of this model is running; try again when it has finished" in done["detail"]
+    assert "status" not in native_model._make_file("model", mac_host, fake, None)
+    assert read and converted == [{"weights": weights, "progress": converted[0]["progress"], "run": mac_host.run,
+                                   "which": mac_host.which, "locked": True}]
+
+
+def test_a_weights_error_in_the_conversion_is_a_sentence_not_a_traceback(mac_host, monkeypatch):
+    _bf16_in_place(mac_host, monkeypatch)
+
+    def convert(self, *a, **k):
+        raise weights.WeightsError("the record's folder is open to others")
+    done = native_model._make_file("model", mac_host, type("N", (), {"convert": convert})(), None)
+    assert done["status"] == "needs attention"
+    assert done["detail"] == "the 8-bit file could not be made: the record's folder is open to others"
+
+
+def test_a_record_that_cannot_be_written_leaves_no_converted_file_behind(tmp_path, monkeypatch):
+    srv, home, source_folder, target = _converting(tmp_path, monkeypatch)
+
+    def record(folder, checked):
+        raise weights.WeightsError("not written")
+    monkeypatch.setattr(weights, "record", record)
+    with pytest.raises(weights.WeightsError):
+        srv.convert(home, source_folder, target, run=fake_run([]), which=lambda n: "/opt/uv", weights=weights)
+    assert not list(target.iterdir()) and source_folder.exists()
+
+
 def test_configure_writes_the_settings_the_key_and_two_agents(tmp_path):
     srv, home = runner(tmp_path)
     where = {"model": tmp_path / "m", "file": f"{Q8}.gguf", "key_file": tmp_path / "cfg" / "api_key", "port": 8811,
@@ -775,6 +827,15 @@ def test_setup_on_a_mac_keeps_a_server_or_model_the_owner_set(monkeypatch):
     report = {"steps": []}
     setup_cli._model(report, _setup_args(), db)
     assert saved == {} and report["steps"][-1]["status"] == "already done"
+    # ... and the step says this Mac's own model is ready, and how to use it (an install from before setup kept a
+    # record of its own pick reads the same way)
+    assert report["steps"][-1]["detail"].endswith(
+        "; this Mac's own local model is ready; to use it: nsf llm config --url http://127.0.0.1:8811/v1 "
+        "--model qwen3-30b-a3b-instruct-2507-q8_0")
+    _, saved = _setup_model_fakes(monkeypatch, current, own_answers=False)        # not ready: nothing said of it
+    setup_cli._model(report, _setup_args(), db)
+    assert saved == {} and "own local model" not in report["steps"][-1]["detail"]
+    _, saved = _setup_model_fakes(monkeypatch, current)
     # setup chose Ollama, then the owner picked another model on it: kept too
     setup_cli._remember_pick(db, _cfg("http://127.0.0.1:11434/v1", "llama3"))
     current.model = "qwen3:30b"

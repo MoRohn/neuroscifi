@@ -427,10 +427,16 @@ def _model(report, a, db):
     # that answers here; until it does, it is kept, and a server or model the owner set is never replaced
     own = mac and candidates[0] == DEFAULT_MODEL_URL and current is not None and current.configured and \
         current.base_url in [u for _, u in MAC_MODEL_SERVERS] and _model_pick(db) == _pick_of(current)
-    if current is not None and current.configured and not (own and _answers(DEFAULT_MODEL_URL)):
+    here = DEFAULT_MODEL_URL.rstrip("/")
+    # this Mac's own model, served now (its name), when another server answers instead
+    ready = _answers(DEFAULT_MODEL_URL) if mac and candidates[0] == DEFAULT_MODEL_URL and current is not None and \
+        current.configured and current.base_url.rstrip("/") != here else None
+    if current is not None and current.configured and not (own and ready):
         same = current.base_url in ([u.rstrip("/") for u in candidates] if mac else [a.model_url.rstrip("/")])
         _step(report, "model", "already done", f"configured: {current.base_url}"
-              + ("" if same else " (kept; change it with nsf llm config --url URL)"), model=current.model or None)
+              + ("" if same else " (kept; change it with nsf llm config --url URL)")
+              + (f"; this Mac's own local model is ready; to use it: nsf llm config --url {here} --model {ready}"
+                 if ready else ""), model=current.model or None)
         return
     if own:
         candidates = [DEFAULT_MODEL_URL]
@@ -507,16 +513,17 @@ def _remember_pick(db, cfg) -> None:
                    (MODEL_SETUP_KEY, json.dumps(_pick_of(cfg), sort_keys=True)))
 
 
-def _answers(url) -> bool:
-    """Whether a model server at `url` lists a model now (one short try, the key setup would send)."""
+def _answers(url) -> str | None:
+    """The first model a model server at `url` lists now (one short try, the key setup would send), else None."""
     from .inference import config as iconfig
     from .inference.gateway import Gateway, InferenceError
     try:
         cfg = iconfig.InferenceConfig(base_url=iconfig._validate("base_url", url), max_retries=0,
                                       connect_timeout=MODEL_PROBE_SECONDS, read_timeout=MODEL_PROBE_SECONDS)
-        return bool(Gateway(cfg, key=iconfig.read_key(cfg)).models(retries=0))
+        served = Gateway(cfg, key=iconfig.read_key(cfg)).models(retries=0)
     except InferenceError:
-        return False
+        return None
+    return str(served[0].get("id") or "") or None if served else None
 
 
 def _served_here(name):

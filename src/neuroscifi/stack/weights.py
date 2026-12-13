@@ -168,14 +168,22 @@ def _make_folders(folder, mode) -> None:
             pass
 
 
+class Busy(WeightsError):
+    """Another run holds the folder's lock (only when asked not to wait)."""
+
+
 @contextmanager
-def _locked(root, folder):
-    """One download of a folder at a time (two setups started at once would write the same files)."""
+def _locked(root, folder, *, wait=True):
+    """One download (or conversion) of a folder at a time (two setups started at once would write the same files).
+    `wait` False: Busy at once when another run holds it."""
     _make_folders(root, 0o755)
     _ours(root)
     fd = os.open(root / f".{folder}.download.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            raise Busy(f"another run holds the lock of {folder}") from None
         yield
     finally:
         os.close(fd)
