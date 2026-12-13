@@ -472,10 +472,13 @@ def front(config, *, watch=None) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    ap.add_argument("what", choices=("server", "front"))
+    ap.add_argument("what", choices=("server", "front", "strays"))
     ap.add_argument("--config", required=True, help="the settings file darwin/model_metal.py writes")
     a = ap.parse_args(argv)
     config = read_config(a.config)
+    if a.what == "strays":                  # after the agents are stopped (model_metal.VllmMetal.stop)
+        print(json.dumps({"killed": kill_strays(config, "after the agents were stopped")}))
+        return 0
     return serve(config) if a.what == "server" else front(config)
 
 

@@ -33,6 +33,7 @@ from . import model as _model
 GIB = _asr.GIB
 CONFIG_ENTRY = "qwen3-30b-a3b-instruct-2507-config"     # the catalog's config, tokenizer and template files
 LAUNCHER = "vllm_metal_launch.py"
+EXIT_TIMEOUT = 30                   # seconds launchd gives the server's launcher to stop vLLM (configure)
 RUNTIME_DOWNLOAD = 560_000_000      # bytes to download: the lock's wheels for macOS 15 on Apple silicon add up to 520 MB
 #                                     (PyPI's and GitHub's sizes of the files their hashes name: torch 2.14.0, vLLM,
 #                                     MLX and its Metal library, OpenCV ...), with the build tools, mlx-lm's archive and
@@ -166,6 +167,15 @@ class VllmMetal(_model.LlamaServer):
         return None
 
     # ---- the settings file and the agents ---------------------------------------------------------------------
+    def stop(self, *, run, home=None) -> dict:
+        """Both agents stopped (launchctl bootout), then every process still running this environment's interpreter
+        killed (kill_strays): a vLLM that outlived its launcher, or left its process group, holds its memory and the
+        GPU until it is."""
+        done = super().stop(run=run)
+        if done["ok"]:
+            done["strays"] = kill_strays(home or Path.home(), self, run=run)
+        return done
+
     def configure(self, home, where, *, run=None) -> dict:
         """Write the launcher's settings and the two agents; nothing is started. Agents of the local model that run
         another provider's launcher are stopped first (launchd would keep running what it loaded). `where`: native_
@@ -196,9 +206,28 @@ class VllmMetal(_model.LlamaServer):
         # the launchers run on the environment's CPython itself, not by the environment's name: every process started
         # by that name is the server's (vllm_metal_launch.strays), and only the standard library is used (-I -S)
         launcher = [os.path.realpath(self.python(home)), "-I", "-S", str(self.folder() / LAUNCHER)]
-        self.supervision.install(_model.SERVER, [*launcher, "server", "--config", str(config_path)])
+        # launchd waits 30 s after its SIGTERM before it kills the server's launcher, which kills vLLM's process group
+        # after 10 (vllm_metal_launch.py): on the runner the launcher was killed first and vLLM, a session of its
+        # own, lived on (run 49113087230)
+        self.supervision.install(_model.SERVER, [*launcher, "server", "--config", str(config_path)],
+                                 exit_timeout=EXIT_TIMEOUT)
         self.supervision.install(_model.FRONT, [*launcher, "front", "--config", str(config_path)])
         return {"metal": True}
 
 
 __all__ = ["VllmMetal", "CONFIG_ENTRY"]
+
+
+def kill_strays(home, native, *, run):
+    """The launcher's `strays` command (its own rule: vllm_metal_launch.strays), run by the environment's CPython:
+    the processes it killed, [] when none or when there are no settings to read (nothing installed)."""
+    config = native.place("config", home)
+    python = native.python(home)
+    if not config.is_file() or not python.exists():
+        return []
+    done = run([os.path.realpath(python), "-I", "-S", str(native.folder() / LAUNCHER), "strays", "--config",
+                str(config)], 60)
+    try:
+        return json.loads((getattr(done, "stdout", "") or "").strip().splitlines()[-1])["killed"]
+    except (ValueError, IndexError, KeyError, TypeError):
+        return []

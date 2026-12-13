@@ -253,7 +253,15 @@ class LlamaServer(_asr.AsrServer):
         other = self.launcher_of(home)
         if other is None or other == self.LAUNCHER or run is None:
             return False
-        return bool(self.stop(run=run)["ok"])
+        stopped = bool(self.stop(run=run)["ok"])
+        if stopped and self.LAUNCHER != "vllm_metal_launch.py":
+            from . import model_metal                     # vLLM's processes that outlived their launcher (MS-24a)
+            from .providers import FromData
+            found = [p for p in FromData(choice=dict).for_service("model") if p.id == "vllm-metal"]
+            if found:
+                vllm = model_metal.VllmMetal(found[0], repo=self.repo, supervision=self.supervision)
+                model_metal.kill_strays(Path(home), vllm, run=run)
+        return stopped
 
 
 def kv_plan(kv_bytes, max_len, max_seqs, per_token) -> dict:

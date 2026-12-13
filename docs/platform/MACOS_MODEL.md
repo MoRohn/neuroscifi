@@ -83,7 +83,10 @@ environment, and four more, each one seen needed on GitHub's runner:
   process of the same interpreter. A process can leave the group with `setsid()`, so the launcher also finds every
   process of your account running the environment's interpreter (the launchers themselves run on the resolved
   CPython, never by the environment's name): they count in the memory cap, the socket guard watches them, and they are
-  killed before each start and after each stop. One that starts the interpreter under another name is not found;
+  killed before each start, after each stop, and by `nsf services stop model` and a switch of provider once launchd
+  has stopped the agents (on GitHub's runner a vLLM outlived its launcher when launchd killed the launcher first; the
+  launcher now kills vLLM's group 10 s after its SIGTERM, and launchd waits 30). One that starts the interpreter under
+  another name is not found;
 - it may start Apple's `/usr/bin/vm_stat` (vllm-metal reads the swap counters before it sizes the KV cache, its check
   that the cache can be held without swapping), and no other program but its own interpreter;
 - it may use POSIX semaphores named `/mp-…` (multiprocessing's locks between the two processes);

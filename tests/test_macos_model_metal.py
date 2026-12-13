@@ -9,6 +9,7 @@ serving the file, and the speed. The macos-model-metal workflow runs the tiny mo
 import hashlib
 import importlib.util
 import json
+import plistlib
 import os
 from pathlib import Path
 import re
@@ -442,9 +443,9 @@ class FakeSupervision:
     def __getattr__(self, name):
         return getattr(self.real, name)
 
-    def install(self, part, argv, environment=None):
+    def install(self, part, argv, environment=None, exit_timeout=None):
         self.calls.append(("install", part, list(argv)))
-        return self.real.install(part, argv, environment=environment)
+        return self.real.install(part, argv, environment=environment, exit_timeout=exit_timeout)
 
     def stop(self, name, run):
         self.calls.append(("stop", name))
@@ -563,6 +564,34 @@ def test_switching_providers_stops_the_other_ones_agents_first_and_each_knows_it
     srv.supervision.calls.clear()
     srv.configure(home, _where(tmp_path), run=lambda argv, timeout: pytest.fail("its own agents are not stopped"))
     assert not [c for c in srv.supervision.calls if c[0] == "stop"]
+    plist = plistlib.loads(srv.supervision.plist_path("neuroscifi.model").read_bytes())
+    assert plist["ExitTimeOut"] == 30 and "ExitTimeOut" not in plistlib.loads(
+        srv.supervision.plist_path("neuroscifi.model-front").read_bytes())
+    # back to llama.cpp: vLLM's agents stopped, then whatever still runs vLLM's interpreter killed by its launcher
+    (home / ".local" / "share" / "neuroscifi" / "venvs" / "model-metal" / "bin").mkdir(parents=True, exist_ok=True)
+    srv.python(home).write_text("")
+    ran = []
+    srv.supervision.calls.clear()
+    llama.configure(home, {**_where(tmp_path), "ctx": 131072, "slots": 4},
+                    run=lambda argv, timeout: ran.append(argv) or subprocess.CompletedProcess(argv, 0,
+                                                                                            '{"killed": [7]}', ""))
+    assert sorted(c for c in srv.supervision.calls if c[0] == "stop") == [("stop", "neuroscifi.model"),
+                                                                          ("stop", "neuroscifi.model-front")]
+    assert ran == [[os.path.realpath(srv.python(home)), "-I", "-S", str(FOLDER / "vllm_metal_launch.py"), "strays",
+                    "--config", str(srv.place("config", home))]]
+
+
+def test_stopping_vllm_metal_kills_what_still_runs_its_interpreter(tmp_path):
+    srv, home = metal_runner(tmp_path)
+    srv.configure(home, _where(tmp_path))
+    ran = []
+    assert srv.stop(run=lambda argv, timeout: ran.append(argv), home=home)["strays"] == []    # nothing installed
+    srv.python(home).parent.mkdir(parents=True, exist_ok=True)
+    srv.python(home).write_text("")
+    done = srv.stop(run=lambda argv, timeout: ran.append(argv) or subprocess.CompletedProcess(
+        argv, 0, '{"killed": [41, 42]}\n', ""), home=home)
+    assert done == {"ok": True, "detail": "stopped", "strays": [41, 42]} and ran[-1][-3:] == [
+        "strays", "--config", str(srv.place("config", home))]
 
 
 # ---- the person's choice at setup (D23) -------------------------------------------------------------------------------

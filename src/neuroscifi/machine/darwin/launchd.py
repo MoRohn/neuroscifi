@@ -86,21 +86,25 @@ class Launchd:
         return self.agents_dir() / f"{name}.plist"
 
     # ---- the agent ------------------------------------------------------------------------------------------
-    def plist(self, part: str, argv, *, environment=None) -> dict:
-        """The agent of one service part: `argv` is its launcher in the foreground (it must not daemonise)."""
+    def plist(self, part: str, argv, *, environment=None, exit_timeout=None) -> dict:
+        """The agent of one service part: `argv` is its launcher in the foreground (it must not daemonise).
+        `exit_timeout`: seconds launchd waits after its SIGTERM before it kills the launcher (ExitTimeOut), for a
+        launcher that needs longer than launchd's own default to stop what it runs."""
         log = str(self.logs_dir() / f"{part}.log")
         out = {"Label": label(part), "ProgramArguments": [str(a) for a in argv], "RunAtLoad": True,
                "KeepAlive": {"SuccessfulExit": False}, "ThrottleInterval": THROTTLE, "ProcessType": "Standard",
                "WorkingDirectory": "/", "StandardOutPath": log, "StandardErrorPath": log}
         if environment:
             out["EnvironmentVariables"] = {str(k): str(v) for k, v in sorted(environment.items())}
+        if exit_timeout is not None:
+            out["ExitTimeOut"] = int(exit_timeout)
         return out
 
     @staticmethod
     def render(agent: dict) -> bytes:
         return plistlib.dumps(agent, fmt=plistlib.FMT_XML, sort_keys=True)
 
-    def install(self, part: str, argv, *, environment=None) -> Path:
+    def install(self, part: str, argv, *, environment=None, exit_timeout=None) -> Path:
         """Write the part's agent (0644, replaced whole) and its log folder (0700). Nothing is loaded."""
         logs = self.logs_dir()
         logs.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -109,7 +113,7 @@ class Launchd:
         folder.mkdir(parents=True, exist_ok=True)
         path = self.plist_path(label(part))
         tmp = path.with_name(path.name + ".tmp")
-        tmp.write_bytes(self.render(self.plist(part, argv, environment=environment)))
+        tmp.write_bytes(self.render(self.plist(part, argv, environment=environment, exit_timeout=exit_timeout)))
         os.chmod(tmp, 0o644)
         os.replace(tmp, path)
         return path

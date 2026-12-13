@@ -531,6 +531,9 @@ def serve(a) -> int:
     started = native.start(run=_run)
     answers = started["ok"] and _health(a.timeout)
     state = native.state(home, _where(a.work, a.model))
+    if state.get("server") != "running":            # what launchd says of the server's agent, for the evidence
+        told = _run(["launchctl", "print", f"gui/{os.getuid()}/neuroscifi.model"], 60)
+        state["launchd"] = "\n".join(((told.stdout or "") + (told.stderr or "")).strip().splitlines()[-25:])
     out = {"provider": a.provider, "model": a.model, "configured": configured, "started": started, "answers": answers,
            "state": {k: (v if isinstance(v, (str, bool, int, float, type(None))) else str(v)) for k, v in state.items()},
            "verdict": "running" if answers else "cannot start on the runner"}
