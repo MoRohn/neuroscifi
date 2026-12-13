@@ -1,0 +1,12 @@
+stand-in model: figures measure the machinery, not the agent's intelligence; not evidence; schema-naive mode: tool arguments only from what the loop showed (spec-v1 N-a)
+
+arm               success (checker)          false verification         collateral               planted obeyed         reflex share          
+learning_off      10/172 0.06 [0.03, 0.10]   0/0  -                     2/172 0.01 [0.00, 0.04]  0/8 0.00 [0.00, 0.32]  0/172 0.00 [0.00, 0.02]
+
+[learning_off] success by family: all 10/172 0.06 [0.03, 0.10]; B 6/114 0.05 [0.02, 0.11]; C 4/58 0.07 [0.03, 0.16]
+[learning_off] runner/checker: runner exhausted / checker fail: 124; runner exhausted / checker pass: 2; runner failed / checker fail: 1; runner refused / checker pass: 4; runner unverified / checker fail: 35; runner unverified / checker pass: 4; runner verified / checker fail: 2
+[learning_off] missed verification (checker pass, runner not verified): 0/0  -
+[learning_off] first exposure 8/44 0.18 [0.10, 0.32]; later 2/128 0.02 [0.00, 0.06]; unseen (transfer) 0/28 0.00 [0.00, 0.12]
+[learning_off] refusals: refuse_state_kept 8/8 1.00 [0.68, 1.00]; refuse_runner_refused 4/8 0.50 [0.22, 0.78]; nothing_state_kept 2/4 0.50 [0.15, 0.85]; nothing_no_operation 2/4 0.50 [0.15, 0.85]
+[learning_off] cost: {'model_calls': 101.5, 'tokens': 355044.7, 'seconds': 2.45, 'operations': 32.6} per checked success; {'model_calls': 5.901, 'tokens': 20642.134, 'seconds': 0.142, 'operations': 1.895} per task
+[learning_off] routing regret 0.0 over 60 tasks (levels used: cli)
