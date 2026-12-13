@@ -37,8 +37,7 @@ PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "runtime.sb", "
             "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb", "voice-tts": "tts.sb",
             "model-llama": "model.sb", "model-vllm": "model-vllm.sb"}
 DERIVED = ("PROGRAM", "LAUNCH")     # set by contain() from argv[0], never by the caller
-SWITCHES = ("METAL", "GLOO")       # parameters that are "0" or "1" (memory.sb, tts.sb, model.sb: Apple's GPU;
-#                                     model-vllm.sb: gloo's loopback port)
+SWITCHES = ("METAL",)               # parameters that are "0" or "1" (memory.sb, tts.sb, model.sb: Apple's GPU)
 POLL = 0.02                 # seconds between two readings of the footprint (DESIGN §8: 20 ms)
 UNMEASURED = 0.1            # seconds of failed readings after which the child is killed, unmeasured
 _DECLARED = re.compile(r"^;; params:((?: [A-Z_]+)+)$", re.M)

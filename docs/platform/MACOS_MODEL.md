@@ -75,6 +75,17 @@ vllm-metal sizes from that alone), `NSF_VLLM_EXTRA_ARGS`, a key of its own (the 
 your environment: offline (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`), no usage reports, its home, caches, temporary
 files and ZeroMQ sockets in its own folders.
 
+**Its sandbox.** `model-vllm.sb` is `model.sb`'s rules for a Python program with its own environment, and four
+more, each one seen needed on GitHub's runner: it may fork (vLLM runs its engine as a second process of the same
+interpreter); it may start Apple's `/usr/bin/vm_stat` (vllm-metal reads the swap counters before it sizes the KV cache,
+its check that the cache can be held without swapping); it may use POSIX semaphores named `/mp-…` (the locks between
+the two processes); and it may listen on a TCP port: PyTorch's gloo, vLLM's control plane between processes, listens
+on one even for a single process. The launcher points gloo at the loopback interface (`GLOO_SOCKET_IFNAME=lo0`), but a
+sandbox rule cannot hold a listener to an address, so a compromised server could listen on another one: a named
+limitation, as for the search engine's port. It connects to nothing by TCP; its other sockets are Unix sockets in its
+own folder (`~/Library/Caches/neuroscifi/v`). On the runner's virtual Mac its GPU is `AppleParavirtDeviceUserClient`,
+one class more than the candidate set of `model.sb` (a Mac Studio has no such class).
+
 **What it does not promise.** It runs on Apple's GPU only (no processor fallback; llama.cpp has one). vllm-metal is
 alpha by its own classifiers, and 0.35.0 came out on 2026-12-12. PyTorch is vLLM's own pin, not the nightly build
 vllm-metal's installer adds for a backend this model does not use. Its download is about 0.56 GB (the sizes of the

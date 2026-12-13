@@ -5,8 +5,8 @@ pinned wheels, writes the agents and this launcher's settings file). The agents 
 (`neuroscifi.model`, `neuroscifi.model-front`): one local model server runs at a time, whichever provider setup chose.
 
   vllm_metal_launch.py server --config FILE   `vllm serve` under deploy/macos/sandbox/model-vllm.sb: no network but
-                                              Unix sockets in its own socket folder (and, with GLOO "1", the
-                                              loopback port PyTorch's gloo opens); reads its runtime, its environment,
+                                              Unix sockets in its own socket folder and the loopback port
+                                              PyTorch's gloo opens; reads its runtime, its environment,
                                               the model file's folder and the model's config and tokenizer folder;
                                               writes only inside its cache and socket folders; Apple's GPU
   vllm_metal_launch.py front  --config FILE   deploy/macos/front.py (kind model) under front.sb: the key, /v1/models,
@@ -45,7 +45,7 @@ MACOS = HERE.parent
 FRONT = MACOS / "front.py"
 FORMAT = 1
 KEYS = ("venv", "python", "model", "file", "config_dir", "config_files", "key_file", "cache", "sockets", "port",
-        "served_name", "kv_bytes", "max_len", "max_seqs", "batched_tokens", "scheduling", "tool_parser", "gloo",
+        "served_name", "kv_bytes", "max_len", "max_seqs", "batched_tokens", "scheduling", "tool_parser",
         "cap_bytes", "front_cap_bytes", "pid_files", "files")
 SOCKET_NAME = "model.sock"
 ZMQ_NAME = 36                   # vLLM names its ZeroMQ sockets by a uuid4: 36 characters in the socket folder
@@ -89,8 +89,6 @@ def read_config(path) -> dict:
         raise SystemExit(f"vllm_metal_launch.py: {path}: scheduling is fcfs or priority, not {config['scheduling']!r}")
     if not isinstance(config["tool_parser"], str) or not config["tool_parser"].isidentifier():
         raise SystemExit(f"vllm_metal_launch.py: {path}: tool_parser is not a parser's name")
-    if config["gloo"] not in (True, False):
-        raise SystemExit(f"vllm_metal_launch.py: {path}: gloo is true or false")
     config["config_file"] = str(path)
     return config
 
@@ -139,7 +137,7 @@ def vllm_args(config) -> list:
 def server_values(config) -> dict:
     return {"RUNTIME": base.runtime(config), "VENV": config["venv"], "MODELS": config["model"],
             "CONFIG": config["config_dir"], "CACHE": config["cache"], "SOCKETS": config["sockets"],
-            "METAL": "1", "GLOO": "1" if config["gloo"] else "0"}
+            "METAL": "1"}
 
 
 def server_argv(config) -> list:
@@ -310,8 +308,7 @@ def serve(config, *, watch=None) -> int:
     fresh_tmp(config)
     base.log(f"server: starting vLLM with its Metal plugin on Apple's GPU ({config['max_seqs']} requests at once, at "
              f"most {config['max_len']} tokens each, a KV cache of {config['kv_bytes'] / 2 ** 30:.1f} GiB), memory "
-             f"cap {config['cap_bytes'] / 2 ** 30:.1f} GiB for its processes together"
-             + (", gloo on a loopback port" if config["gloo"] else ""))
+             f"cap {config['cap_bytes'] / 2 ** 30:.1f} GiB for its processes together")
     return base.supervise(server_argv(config), server_env(config), config["cap_bytes"], config["pid_files"]["server"],
                           "server", watch=watch or _watch_group)
 

@@ -76,20 +76,10 @@ def forms(name):
 METAL_PROFILES = ("memory.sb", "tts.sb", "model.sb", "model-vllm.sb")
 
 
-def gloo_block(name):
-    """model-vllm.sb's second guarded block (MS-24a): (if (string=? (param "GLOO") "1") RULE) -> [RULE]; [] for any
-    other profile."""
-    blocks = [form for form in forms(name) if form[0] == "if" and form[1][1] == ["param", ("str", "GLOO")]]
-    if not blocks:
-        return []
-    assert name == "model-vllm.sb" and len(blocks) == 1 and len(blocks[0]) == 3
-    return [blocks[0][2]]
-
-
 def metal_block(name):
     """memory.sb's one guarded block (MS-20): (if (string=? (param "METAL") "1") (begin RULE ...)) -> [RULE, ...];
     [] for a profile without one."""
-    blocks = [form for form in forms(name) if form[0] == "if" and form[1][1] != ["param", ("str", "GLOO")]]
+    blocks = [form for form in forms(name) if form[0] == "if"]
     if not blocks:
         return []
     assert name in METAL_PROFILES and len(blocks) == 1
@@ -109,9 +99,9 @@ def metal_block(name):
 
 
 def rules(name):
-    """(action, [operations], [filters]) of each allow / deny form, the guarded blocks' included."""
+    """(action, [operations], [filters]) of each allow / deny form, the guarded Metal block's included."""
     out = []
-    for form in forms(name) + metal_block(name) + gloo_block(name):
+    for form in forms(name) + metal_block(name):
         if form[0] in ("allow", "deny"):
             ops = [x for x in form[1:] if isinstance(x, str)]
             filters = [x for x in form[1:] if isinstance(x, list)]
@@ -197,8 +187,7 @@ def test_a_profile_denies_by_default_and_then_only_allows(name):
     assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
     kinds = [form[0] for form in top[3:-4]]
     assert set(kinds) - {"if"} == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
-    assert kinds.count("if") == {"model-vllm.sb": 2}.get(name, 1 if name in METAL_PROFILES else 0)
-    assert all(r[0] == "allow" for r in metal_block(name) + gloo_block(name))
+    assert kinds.count("if") == (1 if name in METAL_PROFILES else 0) and all(r[0] == "allow" for r in metal_block(name))
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
     metadata_paths(name)
     assert not [r for r in rules(name) if "default" in r[1] and r[0] == "allow"]
@@ -216,8 +205,7 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
     assert len(declared) == len(set(declared))
     assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
                                                                params_in(metadata_paths(name)),
-                                                               {"METAL"} if metal_block(name) else set(),
-                                                               {"GLOO"} if gloo_block(name) else set())
+                                                               {"METAL"} if metal_block(name) else set())
     assert declared[:3] == ("PROGRAM", "LAUNCH", "RUNTIME")
     comment = (SANDBOX / name).read_text().split("(version 1)", 1)[0]
     for param in declared:                                   # each one explained in the header
@@ -225,8 +213,10 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
 
 
 # vLLM starts its engine as a second process of the same interpreter (multiprocessing's spawn) and its resource
-# tracker: model-vllm.sb alone may fork; what it may start stays PROGRAM and LAUNCH (MS-24a)
+# tracker: model-vllm.sb alone may fork; what it may start is PROGRAM, LAUNCH and Apple's vm_stat, which vllm-metal
+# reads before it sizes its KV cache (MS-24a, run 49107742965)
 FORKS = {"model-vllm.sb"}
+VM_STAT = ["literal", ("str", "/usr/bin/vm_stat")]
 
 
 @pytest.mark.parametrize("name", FILES)
@@ -237,7 +227,8 @@ def test_a_profile_starts_only_its_own_program_and_never_forks(name):
                 assert filters == []
                 continue
             assert ops == ["process-exec"], ops
-            assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["literal", ["param", ("str", "LAUNCH")]]]
+            assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["literal", ["param", ("str", "LAUNCH")]]] \
+                + ([VM_STAT] if name in FORKS else [])
     assert ("(allow process-fork)" in (SANDBOX / name).read_text()) is (name in FORKS)
 
 
@@ -272,7 +263,7 @@ def _network(name):
 def _loopback(filter_, name=None) -> bool:
     """(local|remote ip (string-append "localhost:" (param "X"))) or (local|remote unix-socket (path-literal
     (param "X"))); in model-vllm.sb, a socket in the folder (subpath (param "SOCKETS")) too (vLLM's ZeroMQ sockets
-    are named by a random id), and under GLOO "1" a local port on localhost (gloo's, which vLLM does not name)."""
+    are named by a random id), and a local port on localhost (PyTorch gloo's, which vLLM does not name)."""
     side, kind, target = filter_[0], filter_[1], filter_[2]
     if side not in ("local", "remote"):
         return False
@@ -299,8 +290,7 @@ def test_the_network_is_loopback_or_a_named_socket_only(name):
     socket_folder = [["remote", "unix-socket", ["subpath", ["param", ("str", "SOCKETS")]]]]
     assert [fs for ops, fs in _network("model-vllm.sb") if "network-outbound" in ops] == [socket_folder]
     assert [f for ops, fs in _network("model-vllm.sb") for f in fs if f[1] == "ip"] == \
-        [["local", "ip", ("str", "localhost:*")]] == [f for r in gloo_block("model-vllm.sb") for f in r[1:]
-                                                      if isinstance(f, list)]     # TCP only under GLOO "1"
+        [["local", "ip", ("str", "localhost:*")]]                     # gloo's port: listen only, a named limitation
     assert not _network("decode.sb")                         # the decode child has no network of any kind
     assert not [f for ops, fs in _network("memory.sb") for f in fs if f[1] == "ip"]   # memory: its sockets only
     assert _network("runtime.sb") == [(["network-bind", "network-inbound"],             # behind the front: its
@@ -364,8 +354,10 @@ def test_reads_are_an_allow_list_of_the_system_and_the_profiles_own_paths(name):
     assert [ops for action, ops, _ in rules(name) if action == "allow" and any(op.startswith("file-read") for op in ops)] \
         == [["file-read*"], ["file-read*"]]
     assert reads[0] == SYSTEM_READS and all(reads)
-    assert all(f[0] in ("literal", "subpath") and f[1][0] == "param" for f in reads[1])
-    assert {f[1][1][1] for f in reads[1]} == READS[name]
+    own = [f for f in reads[1] if not (name in FORKS and f == VM_STAT)]          # model-vllm.sb: + vm_stat's file
+    assert len(own) == len(reads[1]) - (1 if name in FORKS else 0)
+    assert all(f[0] in ("literal", "subpath") and f[1][0] == "param" for f in own)
+    assert {f[1][1][1] for f in own} == READS[name]
     assert "KEY_FILE" not in (SANDBOX / "forward.sb").read_text().split("(version 1)", 1)[1]
     meta = metadata_paths(name)
     fixed = [m[1] for m in meta if isinstance(m, tuple)]

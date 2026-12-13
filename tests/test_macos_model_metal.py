@@ -134,7 +134,7 @@ def settings(tmp_path, **over):
             "config_dir": str(tmp_path / "c"), "config_files": CFG_FILES, "key_file": str(tmp_path / "cfg" / "api_key"),
             "cache": str(tmp_path / "cache"), "sockets": str(tmp_path / "v"), "port": 8811,
             "served_name": "qwen3-30b-a3b-instruct-2507-q8_0", "kv_bytes": 13958643712, "max_len": 32768,
-            "max_seqs": 8, "batched_tokens": 4096, "scheduling": "priority", "tool_parser": "hermes", "gloo": False,
+            "max_seqs": 8, "batched_tokens": 4096, "scheduling": "priority", "tool_parser": "hermes",
             "cap_bytes": 60 * GIB, "front_cap_bytes": 256 << 20,
             "pid_files": {"server": str(tmp_path / "run" / "neuroscifi.model.pid"),
                           "front": str(tmp_path / "run" / "neuroscifi.model-front.pid")},
@@ -149,16 +149,14 @@ def _files(tmp_path, gguf=b"abc", config=b"{}"):
     (tmp_path / "c" / "config.json").write_bytes(config)
 
 
-@pytest.mark.parametrize("gloo", [False, True])
-def test_vllm_serves_the_file_on_its_unix_socket_under_model_vllm_sb_with_the_sparks_flags(tmp_path, gloo, sockets):
+def test_vllm_serves_the_file_on_its_unix_socket_under_model_vllm_sb_with_the_sparks_flags(tmp_path, sockets):
     sockets.mkdir()
-    argv = launch.server_argv(settings(tmp_path, gloo=gloo, sockets=str(sockets)))
+    argv = launch.server_argv(settings(tmp_path, sockets=str(sockets)))
     assert argv[:2] == ["/usr/bin/sandbox-exec", "-f"] and argv[2].endswith("deploy/macos/sandbox/model-vllm.sb")
     program = argv.index(str(tmp_path / "venv" / "bin" / "python"))
     params = dict(a.split("=", 1) for a in argv[3:program] if "=" in a)
-    assert set(params) == {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "MODELS", "CONFIG", "CACHE", "SOCKETS", "METAL",
-                           "GLOO"}
-    assert params["METAL"] == "1" and params["GLOO"] == ("1" if gloo else "0") and params["SOCKETS"] == os.path.realpath(sockets)
+    assert set(params) == {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "MODELS", "CONFIG", "CACHE", "SOCKETS", "METAL"}
+    assert params["METAL"] == "1" and params["SOCKETS"] == os.path.realpath(sockets)
     rest = argv[program + 1:]
     assert rest[:5] == ["-I", "-B", "-m", "vllm.entrypoints.cli.main", "serve"]
     assert rest[5] == str(tmp_path / "m" / f"{Q8}.gguf")
@@ -211,13 +209,13 @@ def test_the_settings_file_is_refused_when_it_is_not_this_launchers_or_does_not_
     for change, words in ((dict(service="model"), "not this launcher's"), (dict(format=2), "not this launcher's"),
                           (dict(kv_bytes=0), "kv_bytes"), (dict(max_seqs=True), "max_seqs"),
                           (dict(batched_tokens="4096"), "batched_tokens"), (dict(scheduling="lifo"), "scheduling"),
-                          (dict(tool_parser="hermes; rm"), "tool_parser"), (dict(gloo="1"), "gloo"),
+                          (dict(tool_parser="hermes; rm"), "tool_parser"),
                           (dict(config_files=[]), "config and tokenizer"), (dict(file="other.gguf"), "checked line")):
         path.write_text(json.dumps({**good, **change}))
         with pytest.raises(SystemExit, match=words):
             launch.read_config(path)
-    path.write_text(json.dumps({k: v for k, v in good.items() if k != "gloo"}))
-    with pytest.raises(SystemExit, match="'gloo'"):
+    path.write_text(json.dumps({k: v for k, v in good.items() if k != "kv_bytes"}))
+    with pytest.raises(SystemExit, match="'kv_bytes'"):
         launch.read_config(path)
     path.write_text(json.dumps(good))
     assert launch.read_config(path)["config_file"] == str(path)
@@ -436,7 +434,7 @@ def _where(tmp_path):
 
 def test_configure_writes_settings_the_launcher_reads_and_the_local_models_two_agents(tmp_path):
     srv, home = metal_runner(tmp_path)
-    assert srv.configure(home, _where(tmp_path)) == {"metal": True, "gloo": model_metal.GLOO}
+    assert srv.configure(home, _where(tmp_path)) == {"metal": True}
     path = srv.place("config", home)
     assert path == home / ".config" / "neuroscifi" / "inference" / "model-metal.json"
     config = launch.read_config(path)

@@ -48,7 +48,6 @@ START_WINDOW = 1200.0               # seconds a started server may take to answe
 CAP_GIB = 60.0                      # the watchdog's cap of vLLM's processes together: the file (32.5 GB), the KV cache
 #                                     the settings give (13 GB on the Spark's figures), MLX's and PyTorch's working
 #                                     memory; not measured
-GLOO = False                        # gloo's loopback port under model-vllm.sb (its GLOO): see the profile
 
 
 class VllmMetal(_model.LlamaServer):
@@ -189,7 +188,7 @@ class VllmMetal(_model.LlamaServer):
                   "port": int(where["port"]), "served_name": where["served_name"], "kv_bytes": int(where["kv_bytes"]),
                   "max_len": int(where["max_len"]), "max_seqs": int(where["max_seqs"]),
                   "batched_tokens": where["batched_tokens"], "scheduling": where["scheduling"],
-                  "tool_parser": where["tool_parser"], "gloo": GLOO, "cap_bytes": int(CAP_GIB * GIB),
+                  "tool_parser": where["tool_parser"], "cap_bytes": int(CAP_GIB * GIB),
                   "front_cap_bytes": 256 << 20,
                   "pid_files": {"server": str(self.supervision.pid_file(labels["server"], home=home)),
                                 "front": str(self.supervision.pid_file(labels["front"], home=home))}}
@@ -197,7 +196,7 @@ class VllmMetal(_model.LlamaServer):
         launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / LAUNCHER)]
         self.supervision.install(_model.SERVER, [*launcher, "server", "--config", str(config_path)])
         self.supervision.install(_model.FRONT, [*launcher, "front", "--config", str(config_path)])
-        return {"metal": True, "gloo": GLOO}
+        return {"metal": True}
 
 
 __all__ = ["VllmMetal", "CONFIG_ENTRY"]

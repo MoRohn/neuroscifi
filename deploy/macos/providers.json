@@ -159,6 +159,7 @@
      "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's",
      "no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked",
      "vllm-metal is a community plugin (alpha by its own classifiers), and this release came out on 2026-12-12; whether it runs under its sandbox profile on Apple's GPU, and its speed, are not known yet: it has not run on a real Mac",
+     "besides its Unix socket, its sandbox lets it listen on one TCP port, for PyTorch's gloo (vLLM's control plane between its processes, which listens even for one): the launcher points it at the loopback interface, but the profile cannot hold it to that address",
      "it runs on Apple's GPU only: there is no processor fallback (llama.cpp, the default provider, has one)",
      "PyTorch is vLLM's own pin (2.14.0), not the nightly build vllm-metal's installer adds for its PyTorch backend, which this model does not use",
      "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"

@@ -202,10 +202,6 @@ def _settings(a) -> Path:
     home = Path.home()
     native.configure(home, _where_metal(a.work), run=_run)
     path = native.place("config", home)
-    if a.gloo is not None:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        data["gloo"] = a.gloo == "1"
-        path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return path
 
 
@@ -291,7 +287,7 @@ def serve(a) -> int:
     home = Path.home()
     if a.provider == "vllm-metal":
         _settings(a)
-        configured = {"gloo": json.loads(native.place("config", home).read_text())["gloo"]}
+        configured = {"metal": True}
     else:
         configured = native.configure(home, _where(a.work), run=_run)
     started = native.start(run=_run)
@@ -355,8 +351,6 @@ def main(argv=None) -> int:
     ap.add_argument("--key", help="probe: a key file to use instead of the product's (another machine's test only)")
     ap.add_argument("--provider", choices=("llama-cpp", "vllm-metal"), default="llama-cpp",
                     help="serve, probe, stop: the local model's provider")
-    ap.add_argument("--gloo", choices=("0", "1"), help="serve, metal (vllm-metal): gloo's loopback port under the "
-                                                       "profile, in place of the product's setting")
     a = ap.parse_args(argv)
     if a.step in ("tiny", "serve", "probe", "metal") and a.work is None:
         ap.error(f"{a.step} needs --work")
