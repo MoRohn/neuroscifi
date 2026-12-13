@@ -262,7 +262,10 @@ class MemoryServer:
             self.remove_agents(home, run=run)
         else:
             self.supervision.install(SERVER, [*launcher, "server", "--config", str(config_path)])
-            self.supervision.install(FORWARD, [*launcher, "forward", "--config", str(config_path)])
+            ports = {"embed": config["embed_port"]}
+            if "--embed-only" not in args:
+                ports["rerank"] = config["rerank_port"]
+            self.supervision.install(FORWARD, [*launcher, "forward", "--config", str(config_path)], sockets=ports)
         return {"step": step, "why": why, "metal": verdict}
 
     def remove_agents(self, home, *, run) -> None:

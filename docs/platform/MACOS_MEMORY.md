@@ -18,7 +18,7 @@ The same server and the same models as on the Spark:
 
 | Part | What it is |
 |---|---|
-| `deploy/macos/memory/launch.py` | The launcher. It checks every model file's size and sha256 against the catalog, then starts `server.py` under `deploy/macos/sandbox/memory.sb` and `forward.py` under `forward.sb`, each under the memory watchdog of `deploy/macos/contain.py`. The server gets no network but its two Unix sockets and an empty environment, and it is offline. The forwarder publishes 127.0.0.1:18441 and :18442, byte for byte, and never reads the key. |
+| `deploy/macos/memory/launch.py` | The launcher. It checks every model file's size and sha256 against the catalog, then starts `server.py` under `deploy/macos/sandbox/memory.sb` and the Spark's `forward.py` (unedited, through `forward_native.py`) under `forward.sb`, each under the memory watchdog of `deploy/macos/contain.py` and the listeners' backstop. The server gets no network but its two Unix sockets and an empty environment, and it is offline. The forwarder serves 127.0.0.1:18441 and :18442, byte for byte, on the sockets launchd binds and the launcher hands over (it binds nothing: MS-26), and never reads the key. |
 | `deploy/macos/memory/requirements.lock` | The pinned packages, every one by sha256, for macOS 15+ on arm64. They are installed with `uv pip sync --require-hashes` (which also removes any package the lock does not name) into the memory server's own venv, made on uv's own CPython 3.12.16 (`uv venv --managed-python -p 3.12.16`: uv checks that build against the sha256 it ships with; no interpreter from the PATH). |
 | `src/neuroscifi/machine/darwin/memory.py` | Installs the venv. Chooses the step of the ladder. Writes the launcher's settings and the two launchd agents (`neuroscifi.memory`, `neuroscifi.memory-ports`). |
 | `src/neuroscifi/stack/native.py` | Gives `nsf setup`, `nsf start`, `nsf services` and `nsf check` the same shapes as the container path. After a bring-up it runs the contract rows (M1-M5, X1, X2, X4, X5). |
@@ -168,8 +168,8 @@ uv's CPython 3.12.16 and its packages made exactly the lock's:
   only to an address one of them listens on; anything the check cannot read, or any error in it, keeps the key.
 - **IPv6-only sockets (left to MS-10).** The check counts this account's listener on `::` as taking a connection to
   127.0.0.1, which is true of a dual-stack socket (`IPV6_V6ONLY` off, the macOS default). Whether to tell an IPv6-only
-  one apart (lsof does not show the option) is MS-10's decision. The forwarder binds 127.0.0.1, so memory by meaning
-  does not rely on it.
+  one apart (lsof does not show the option) is MS-10's decision. The forwarder serves sockets launchd binds on
+  127.0.0.1, so memory by meaning does not rely on it.
 - **X5 on a Mac means "checked at start".** The launcher checks every file's size and sha256 against the catalog
   before the server starts, and refuses a file that does not match; the header `X-NSF-Loaded-Sha256` then names the
   catalog digest of the files it checked. It is not a hash of what the server holds in memory.

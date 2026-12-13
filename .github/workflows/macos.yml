@@ -160,13 +160,14 @@ jobs:
           cat sandbox-summary.txt
           cat sandbox-summary.txt >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ]
-      - name: the tests of the front and the sandbox profiles on macOS (informational)
+      - name: the tests of the front, the sandbox profiles and the launchers' sockets on macOS (informational)
         if: always()
         continue-on-error: true
         timeout-minutes: 12
         run: |
           uv pip install -p .venv/bin/python -e '.[dev]'
-          TMPDIR=/tmp/n .venv/bin/python -m pytest -q tests/test_front.py tests/test_macos_sandbox.py --basetemp=/tmp/n/b
+          TMPDIR=/tmp/n .venv/bin/python -m pytest -q tests/test_front.py tests/test_macos_sandbox.py \
+            tests/machine/test_service_sandboxes.py --basetemp=/tmp/n/b
       # what the sandbox itself logged as refused while the controls ran: the name of a rule a start-up needs
       - name: the sandbox's own log of what it refused (informational)
         if: always()

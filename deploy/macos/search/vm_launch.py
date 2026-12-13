@@ -166,8 +166,9 @@ def serve(config, *, watch=None) -> int:
     checker.start()
     base.STOP_SECONDS = STOP_SECONDS
     base.log(f"vm: starting the search engine's virtual machine (profile {config['profile']})")
+    # no listeners' backstop: Colima is not a sandboxed program (the machine is the boundary, and M7 its control)
     return base.supervise(start_argv(config), loopback.vm_env(config), config["cap_bytes"], config["pid_file"], "vm",
-                          watch=watch)
+                          watch=watch, listeners=None)
 
 
 def main(argv=None) -> int:
