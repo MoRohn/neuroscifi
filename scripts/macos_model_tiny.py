@@ -252,6 +252,180 @@ time.sleep(60)
 """
 
 
+ESCAPE = r"""
+import os, sys, time
+if os.fork() == 0:                      # leaves the group and the session, takes another name, runs uv's CPython itself
+    os.setsid()
+    os.execv(os.path.realpath(sys.executable), ["nsf-renamed-by-itself", "-I", "-B", "-c", sys.argv[1]])
+print(os.getpid(), flush=True)
+time.sleep(120)
+"""
+
+WILD = r"""
+import os, socket, time
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.bind(("0.0.0.0", 0))
+s.listen(1)
+print(os.getpid(), s.getsockname()[1], flush=True)
+time.sleep(120)
+"""
+
+SLEEP = "import os, time; print(os.getpid(), flush=True); time.sleep(120)"
+
+GLOO_HOLD = r"""
+import os, subprocess, sys, tempfile, time
+import torch.distributed as dist
+folder = tempfile.mkdtemp()
+dist.init_process_group("gloo", init_method="file://" + os.path.join(folder, "store"), rank=0, world_size=1)
+done = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", "-p", str(os.getpid()), "-iTCP", "-sTCP:LISTEN", "-F", "n"],
+                      capture_output=True, text=True, timeout=60)
+print(" ".join(l[1:] for l in done.stdout.splitlines() if l.startswith("n")), flush=True)
+time.sleep(90)
+"""
+
+SAME_PORT = r"""
+import errno, json, socket, sys
+port, out = int(sys.argv[1]), {}
+for family, host in ((socket.AF_INET, "0.0.0.0"), (socket.AF_INET6, "::"), (socket.AF_INET, "127.0.0.1")):
+    for name, options in (("no option", ()), ("SO_REUSEADDR", (socket.SO_REUSEADDR,)),
+                          ("SO_REUSEPORT", (socket.SO_REUSEPORT,)),
+                          ("both", (socket.SO_REUSEADDR, socket.SO_REUSEPORT))):
+        s = socket.socket(family, socket.SOCK_STREAM)
+        try:
+            for option in options:
+                s.setsockopt(socket.SOL_SOCKET, option, 1)
+            s.bind((host, port))
+            s.listen(1)
+            got = "bound and listening"
+        except OSError as error:
+            got = "refused (" + errno.errorcode.get(error.errno or 0, str(error.errno)) + ")"
+        finally:
+            s.close()
+        out[f"{host}:{port} {name}"] = got
+print(json.dumps(out))
+"""
+
+
+def _line_of(proc) -> list:
+    """The next line the process prints, split ([] at its end): each script prints, then sleeps 120 s at most."""
+    return proc.stdout.readline().split()
+
+
+def _identity_and_escape(launch, config, values, env, python) -> dict:
+    """The server's processes known by their sandbox (launch.server_process, the real sandbox_check): a process under
+    model-vllm.sb that forks, leaves its session, renames itself and runs uv's CPython is found, and the socket guard
+    kills it when it listens on 0.0.0.0; the launcher, the front's sandbox, a sandbox that may not write in the cache
+    and an unsandboxed process of the environment's interpreter are not found."""
+    contain = launch.base.contain_module().contain
+    cache = config["cache"]
+    rows, started = {}, []
+
+    def start(argv, **kw):
+        proc = subprocess.Popen(argv, env=env, cwd="/", stdout=subprocess.PIPE, text=True, start_new_session=True,
+                                **kw)
+        started.append(proc)
+        return proc
+
+    def row(name, pid, expect):
+        try:
+            got = launch.server_process(pid, cache) if pid else "not started"
+            listed = pid in launch.strays(config) if pid else False
+        except OSError as error:
+            got, listed = f"could not ask: {error}", False
+        rows[name] = {"pid": pid, "expect": expect, "got": got, "in strays()": listed,
+                      "as_expected": got is expect and listed is expect}
+    try:
+        parent = start(contain([python, "-I", "-B", "-c", ESCAPE, WILD], "model-vllm", values))
+        first, second = _line_of(parent), _line_of(parent)      # the parent's pid; the escapee's pid and port
+        lines = sorted([first, second], key=len)
+        group_pid = int(lines[0][0]) if lines[0] else 0
+        escapee = int(lines[1][0]) if len(lines[1]) == 2 else 0
+        groups = {pid: subprocess.run(["/bin/ps", "-o", "pgid=", "-p", str(pid)], capture_output=True,
+                                      text=True).stdout.strip() for pid in (group_pid, escapee) if pid}
+        rows["setup"] = {"parent": group_pid, "escapee": escapee, "escapee port": lines[1][1:] if lines[1] else None,
+                         "process groups": groups, "as_expected": bool(group_pid and escapee) and
+                         groups.get(escapee) == str(escapee) and groups.get(group_pid) == str(group_pid)}
+        row("the server's process (in its group)", group_pid, True)
+        row("the server's process that left its session and renamed itself", escapee, True)
+        row("this driver (not sandboxed)", os.getpid(), False)
+        plain = start([python, "-I", "-B", "-c", SLEEP])
+        row("the environment's interpreter, not sandboxed", int((_line_of(plain) or [0])[0]), False)
+        runtime = launch.base.runtime_of(config["python"])
+        front = start(contain([os.path.realpath(config["python"]), "-I", "-S", "-B", "-c", SLEEP], "front",
+                              {"RUNTIME": runtime, "CODE": str(ROOT / "deploy" / "macos"),
+                               "KEY_FILE": config["key_file"], "PORT": config["port"],
+                               "UPSTREAM_SOCKET": launch.socket_path(config)}))
+        row("a process under front.sb", int((_line_of(front) or [0])[0]), False)
+        deny = start(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny file-write* (subpath " +
+                      json.dumps(os.path.realpath(cache)) + "))", python, "-I", "-B", "-c", SLEEP])
+        row("a process under a sandbox that may not write in the cache", int((_line_of(deny) or [0])[0]), False)
+        for proc in started[1:]:
+            proc.kill()
+            proc.wait()
+        # the launcher's socket guard, as it runs: the group of the contained parent, strays() by the sandbox
+        import threading
+        stop, found = threading.Event(), []
+        began = time.monotonic()
+        thread = threading.Thread(target=launch.guard, args=(group_pid, config, stop, found, {}), daemon=True)
+        thread.start()
+        while time.monotonic() - began < 15 and escapee and _alive(escapee):
+            time.sleep(0.2)
+        stop.set()
+        thread.join(20)
+        rows["the socket guard against the escapee on 0.0.0.0"] = {
+            "expect": "killed", "got": "kept" if escapee and _alive(escapee) else "killed",
+            "seconds": round(time.monotonic() - began, 1), "why": found[:1],
+            "as_expected": bool(escapee) and not _alive(escapee)}
+        rows["strays() afterwards"] = {"got": launch.strays(config), "as_expected": launch.strays(config) == []}
+    finally:
+        for proc in started:
+            try:
+                os.killpg(proc.pid, 9)
+            except (ProcessLookupError, PermissionError):
+                pass
+            proc.wait()
+    return rows
+
+
+def _alive(pid) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    done = subprocess.run(["/bin/ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return bool(done.stdout.strip()) and not done.stdout.strip().startswith("Z")
+
+
+def _same_port(launch, values, env, python) -> dict:
+    """The narrowing the security re-review asked about: while gloo holds 127.0.0.1:PORT, can a process under
+    model-vllm.sb (which allows that port) bind and listen on 0.0.0.0:PORT or [::]:PORT, with and without
+    SO_REUSEADDR and SO_REUSEPORT? Information for the decision; not adopted unless it holds."""
+    contain = launch.base.contain_module().contain
+    hold = subprocess.Popen([python, "-I", "-B", "-c", GLOO_HOLD], env={**env, "GLOO_SOCKET_IFNAME": "lo0"}, cwd="/",
+                            stdout=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        held = _line_of(hold)
+        port = next((name.rsplit(":", 1)[1] for name in held if name.startswith("127.0.0.1:")), None)
+        if not port:
+            return {"gloo held": held, "error": "gloo held no 127.0.0.1 port"}
+        done = subprocess.run(contain([python, "-I", "-B", "-c", SAME_PORT, port], "model-vllm", values),
+                              capture_output=True, text=True, timeout=120, env=env, cwd="/")
+        last = (done.stdout or "").strip().splitlines()[-1:] or ["{}"]
+        try:
+            tried = json.loads(last[0])
+        except ValueError:
+            tried = {"error": (done.stderr or "").strip()[-400:]}
+        return {"gloo held": held, "tried under model-vllm.sb": tried,
+                "a wildcard bind on gloo's port refused in every way": all(
+                    v.startswith("refused") for k, v in tried.items() if not k.startswith("127.0.0.1"))}
+    finally:
+        try:
+            os.killpg(hold.pid, 9)
+        except ProcessLookupError:
+            pass
+        hold.wait()
+
+
 def controls(a) -> int:
     """model-vllm.sb's refusals and allowances tried under it with the server's values, and the launcher's socket
     guard (real lsof) against a contained listener on 0.0.0.0 (it must be killed) and on 127.0.0.1 (kept)."""
@@ -302,7 +476,12 @@ def controls(a) -> int:
                 pass
             child.wait()
     out["socket_guard"] = guarded
-    rows = list(out["profile"].values()) + list(guarded.values())
+    out["identity"] = _identity_and_escape(launch, config, values, env, python)
+    try:
+        out["gloo's port (information)"] = _same_port(launch, values, env, python)
+    except Exception as error:                     # information only: never the verdict
+        out["gloo's port (information)"] = {"error": f"{type(error).__name__}: {error}"}
+    rows = list(out["profile"].values()) + list(guarded.values()) + list(out["identity"].values())
     out["verdict"] = "as expected" if rows and all(r["as_expected"] for r in rows) and "error" not in out \
         else "not as expected"
     _write(a.evidence, "controls.json", out)
@@ -467,6 +646,21 @@ print(json.dumps(out))
 """
 
 
+def _gloo_names(native) -> dict:
+    """The environment-variable names in torch's own libraries that could set gloo's port (a search of their bytes):
+    whether gloo's listening port can be fixed at all."""
+    import re
+    venv = native.place("venv", Path.home())
+    found = {}
+    for lib in sorted(venv.glob("lib/python3*/site-packages/torch/lib/*.dylib")):
+        data = lib.read_bytes()
+        names = sorted({m.decode() for m in re.findall(rb"(?:TORCH_)?GLOO_[A-Z0-9_]{2,40}", data)} |
+                       {m.decode() for m in re.findall(rb"TORCH_[A-Z0-9_]*PORT[A-Z0-9_]*", data)})
+        if names:
+            found[lib.name] = names
+    return found
+
+
 def gloo(a) -> int:
     """Whether a gloo group of one process (vLLM's: a file:// store, so no TCPStore) listens on TCP, with each
     transport setting torch reads, in vllm-metal's environment outside any sandbox: the evidence for the TCP rule of
@@ -488,6 +682,7 @@ def gloo(a) -> int:
         if done.returncode != 0:
             found.setdefault("error", f"exit status {done.returncode}: " + (done.stderr or "").strip()[-400:])
         out[name] = {"env": extra, **found}
+    out["settings torch knows"] = _gloo_names(native)
     out["verdict"] = ("a setting without a TCP listener: " + ", ".join(
         n for n, v in out.items() if not v.get("error") and not v.get("tcp_listening"))) \
         if any(not v.get("error") and not v.get("tcp_listening") for v in out.values()) \
