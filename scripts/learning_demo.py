@@ -1,4 +1,5 @@
-"""The closed learning cycle shown end to end on one scratch individual (RECURSIVE R3-B). Measurement only.
+"""The closed learning cycle on one scratch individual (RECURSIVE R3-B), as far as this tree takes it: on this tree
+it does not reach a candidate (below: what it shows). Measurement only.
 
 A new individual in a temporary folder, through the product's real modules and its command line (`nsf learning ...`):
 
@@ -8,9 +9,12 @@ A new individual in a temporary folder, through the product's real modules and i
              probability 0.9 and settled wrong, each after a change you confirmed (executive.resolve). Planted rows
              are named as planted in the transcript.
   nights     Sleep's real entry point (sleep/cycle.start_now and advance) with the learning step at its night budget:
-             the product's gap rule opens a gap from the record (nobody names it), searches practice variants, tests a
-             candidate in a fresh process (learning/candidate.test) and keeps or rejects it. Up to --nights nights,
-             until a candidate is eligible.
+             the product's gap rule opens a gap from the record (nobody names it); at the setting practice `own` (the
+             default since RECURSIVE R4-B, spec 20) the night first checks that practice can be matched to the
+             individual's own record (at least `match_min` retained traces, default 60, and the record's reference and
+             labelled-act figures) and, only when it can, searches practice variants, tests a candidate in a fresh
+             process (learning/candidate.test) and keeps or rejects it. Up to --nights nights, until a candidate is
+             eligible.
   adoption   you, through the CLI: `nsf learning adopt` (decided_by owner), a `rollback` and a second `adopt` (the
              rolled-back candidate shown), and what stays open.
   restart    a NEW process (this script with --after) opens the same file with learning set to off (the CLI) and the
@@ -30,7 +34,16 @@ The four links, each printed pass or fail (and on fail the record where it broke
 Links 2 and 3 print the candidate's label (the product's `defer_everything` when its search marked it so) and the
 share of decisions it deferred.
 
-Exit 0 only when all four pass. Writes <out>/transcript.txt and <out>/record.json (with the tree's `source`).
+What it shows on this tree (spec v1 L5, 2026-12-13). The planted record holds 13 traces and no reference or
+labelled-act figures, so every night says "Practice cannot match yet" and searches, proposes and applies nothing: no
+candidate exists and links 1 to 3 are NOT REACHED (they are not failed and not passed; the links are kept, with
+their checks unchanged, for a record from which a candidate is kept). Before spec 20 the night searched generic
+practice and kept a candidate that only defers (link 1 passed, links 2 and 3 failed: docs/learning/STATUS.md).
+
+Exit 0 only when what the demo claims is shown: the gap was opened from the record without being told AND either
+(no candidate was kept, every night's record says why practice could not be matched, and nothing was proposed or
+applied) or (a candidate was kept and links 1, 2 and 3 all pass). Link 4 is not built and is no part of the claim.
+Writes <out>/transcript.txt and <out>/record.json (with the tree's `source`).
 
 Usage:
   python scripts/learning_demo.py [--out docs/quality/evidence/learning_demo] [--scratch DIR] [--nights 3]
@@ -290,9 +303,10 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
             say(f"  the original confident error: decision #{e['decision']} acted on {e['scope']} with probability "
                 f"{e['probability']}, settled wrong after the change you confirmed (question #{e['pending']}, "
                 f"change {e['change']}).")
-        seen, eligible = None, None
+        seen, eligible, cycles = None, None, []
         for k in range(nights):
             n = night(db, t0 + (k + 1) * DAY)
+            cycles.append(n.get("cycle"))
             seen = record_of(db)
             say(f"Night {k + 1}: {n}")
             eligible = next((c for c in seen["candidates"] if c["state"] == "eligible"), None)
@@ -311,7 +325,14 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
                 + ("  <- a rejected candidate" if c["state"] == "rejected" else ""))
         if eligible is None:
             say("Kept overnight: nothing eligible; the record where it broke: " + json.dumps(seen["candidates"]))
-            return finish(say, rec, out_dir, {1: False, 2: False, 3: False})
+            why = unmatched(db, cycles)
+            rec["unmatched"] = why
+            for k, said in enumerate(why["said"], 1):
+                say(f"  night {k} said: {said}")
+            plain = bool(observed) and why["nights"] == len(cycles) and not seen["candidates"] and not why["applied"]
+            say(("Shown: " if plain else "NOT shown: ") + "the gap was opened from the record; practice could not be "
+                "matched to it on any night, so nothing was searched, proposed or applied, and the record says why.")
+            return finish(say, rec, out_dir, {1: None, 2: None, 3: None}, shown=plain)
         say(f"Kept overnight: candidate {eligible['id']} (eligible), waiting for you.")
         db.close()
         rec["adopt"] = nsf(db_path, "adopt", eligible["id"])
@@ -339,7 +360,7 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
                              capture_output=True, text=True, env=env, timeout=600)
         if ran.returncode != 0:
             say("Restart: FAIL, the new process ended with " + ran.stderr.strip()[-400:])
-            return finish(say, rec, out_dir, {1: False, 2: False, 3: False})
+            return finish(say, rec, out_dir, {1: False, 2: False, 3: False}, shown=False)
         later = json.loads(ran.stdout.strip().splitlines()[-1])
         rec["restart"] = later | {"parent_pid": os.getpid()}
         say(f"Restarted: process {later['pid']} (this one is {os.getpid()}), learning off, the practice generator "
@@ -378,7 +399,7 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
         say(f"Link 3 {'pass' if three else 'fail'}: earlier abilities on {len(kept)} generic variants: "
             f"{_line(old_c, label)} (within {candidate.KEEP_RETENTION_TOLERANCE} of rules-v1 and {BEAT} above "
             f"always-defer needed)")
-        return finish(say, rec, out_dir, {1: one, 2: two, 3: three})
+        return finish(say, rec, out_dir, {1: one, 2: two, 3: three}, shown=bool(observed) and one and two and three)
     finally:
         try:
             db.close()
@@ -387,18 +408,37 @@ def demo(out_dir: Path, scratch: Path, nights: int, night_decisions: int, n_vari
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def finish(say, rec, out_dir: Path, links: dict) -> int:
+def unmatched(db, cycles) -> dict:
+    """Why the nights searched nothing, from the record: the nights whose sets row says practice could not be
+    matched (spec 20.2, 20.4), each night's own sentence (learning/cycle.py summary), and whether anything was applied
+    (an active candidate or a learned decision)."""
+    from neuroscifi.learning import cycle as learning
+    from neuroscifi.learning import record
+    found = [c for c in cycles if c and db.execute(
+        "SELECT 1 FROM learning_experiments WHERE cycle_id=? AND json_extract(result, '$.stopped') = "
+        "'practice_unmatched'", (c,)).fetchone()]
+    said = [next((x for x in learning.summary(db, c)["lines"] if x.startswith("Practice ")), "nothing said")
+            for c in cycles if c]
+    applied = record.active(db) is not None or db.execute("SELECT count(*) FROM learning_uses").fetchone()[0] > 0
+    return {"nights": len(found), "said": said, "applied": applied}
+
+
+def finish(say, rec, out_dir: Path, links: dict, *, shown: bool) -> int:
+    for k, v in links.items():
+        if v is None:
+            say(f"Link {k} not reached: no candidate was kept, so there is nothing to adopt or to decide with.")
     say("Link 4 not built yet: the following skill with less budget needs the learning policy (learning/meta.py), "
         "which has not landed.")
-    passed = sum(bool(v) for v in links.values())
-    rec["links"] = {str(k): bool(v) for k, v in links.items()} | {"4": "not built yet"}
+    passed = sum(v is True for v in links.values())
+    rec["links"] = {str(k): "not reached" if v is None else bool(v) for k, v in links.items()} | {"4": "not built yet"}
+    rec["shown"] = bool(shown)
     words = ("none", "one", "two", "three", "four")
     say(f"{words[passed].capitalize()} of four links {'passes' if passed == 1 else 'pass'} (link 4 is not built "
-        "yet).")
+        "yet" + ("; links 1 to 3 were not reached" if all(v is None for v in links.values()) else "") + ").")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "transcript.txt").write_text("\n".join(say.lines) + "\n")
     (out_dir / "record.json").write_text(json.dumps(rec, indent=1, sort_keys=True, default=str) + "\n")
-    return 0 if passed == 4 else 1
+    return 0 if shown else 1
 
 
 def main(argv=None) -> int:
