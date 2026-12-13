@@ -1,4 +1,4 @@
-# The local model on a Mac (packages MS-24b, MS-23, MS-24t)
+# The local model on a Mac (packages MS-24b, MS-24a, MS-23, MS-24t)
 
 A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
 guarantee. It is the same model as the DGX Spark's, Qwen3-30B-A3B-Instruct-2507, as an 8-bit file (Q8_0) instead of
@@ -28,7 +28,7 @@ It also needs Apple's Command Line Tools (a compiler): setup checks and, where t
 | `deploy/macos/model/llama_cpp_launch.py` | The launcher. Before each start it checks the file's size and sha256 (32.5 GB: about 15 seconds or more on a Mac's disk), then starts llama-server under `deploy/macos/sandbox/model.sb` and the front under `front.sb`, each under the memory watchdog of `deploy/macos/contain.py`. A file that differs keeps the server from starting, with the reason in `nsf services status model`. |
 | `src/neuroscifi/machine/darwin/model.py` | Builds the program, makes the 8-bit file, writes the launcher's settings and the two launchd agents (`neuroscifi.model`, `neuroscifi.model-front`). |
 | `src/neuroscifi/stack/native_model.py` | Gives `nsf setup`, `nsf start`, `nsf services` and `nsf check` the shapes of the container path; after a bring-up it runs the model's contract rows. |
-| `deploy/macos/providers.json` (`llama-cpp`) | The provider's terms and limits; `installs` lists every path it puts on the Mac. vLLM's Metal plugin (`vllm-metal`, package MS-24a) is listed after it and is not built: it is the next package. |
+| `deploy/macos/providers.json` (`llama-cpp`) | The provider's terms and limits; `installs` lists every path it puts on the Mac. vLLM with its Metal plugin (`vllm-metal`, package MS-24a) is listed after it: built, and used only when you choose it (below). |
 
 **What llama-server is asked.** The Spark's settings, read from `deploy/vllm/vllm.env` and your
 `~/.config/neuroscifi/inference/vllm.env`: the port, the key's folder, and the KV cache. The Spark's figures (13.96 GB
@@ -44,6 +44,41 @@ own (llama-server reads `LLAMA_ARG_*` variables; none passes).
 profile opens the GPU's driver clients and Metal's shader compiler only when its `METAL` parameter is `1` (the same
 candidate rules as memory by meaning's). If it does not, put `NSF_LLAMA_METAL=0` in
 `~/.config/neuroscifi/inference/vllm.env`: the program is built again without Metal and runs on the processor (slower).
+
+## The second way: vLLM with its Metal plugin (MS-24a, beta, chosen only by you)
+
+llama.cpp is the default. vLLM (the Spark's own server) with vllm-metal, its community plugin for Apple's GPU, is a
+second way to run the same file, which setup uses **only when you choose it**:
+
+    nsf setup --with model --model-provider vllm-metal      # and back: --model-provider llama-cpp
+
+Setup records the choice in `~/.config/neuroscifi/mac-providers.json` (0600, read only as setup writes it) and keeps it
+for later runs; it never switches on its own (owner decision D23), and the plan screen names the other way and its
+command. Both serve the same 8-bit file under the same served name on the same port behind the same front, with the
+same two launchd agents, so `nsf llm config` and your Neuro agent's answers need no change; switching stops the other
+one's agents before writing its own. The file is made exactly as above (the same conversion, the same D3 record).
+
+| Part | What it is |
+|---|---|
+| vLLM 0.35.0 and vllm-metal 0.35.0 | Their publishers' wheels from GitHub releases (`vllm-0.35.0+cpu-cp38-abi3-macosx_11_0_arm64.whl`, sha256 `31e7b8ca7809374be4040c48911f433a8e8a1a27909e7f96231585a0388653c7`; `vllm_metal-0.35.0-cp312-cp312-macosx_15_0_arm64.whl`, sha256 `71ae9c25f49e533e223bd4e1a7abababe79c968ec80389b7acd899ea66e352dc`; both checked against GitHub's own digests), in `deploy/macos/model/metal/requirements.lock` with every other wheel by sha256: MLX 0.32.5 (the plugin's exact pin), mlx-vlm 0.8.3, transformers 5.25.1, PyTorch 2.14.0. |
+| mlx-lm | The plugin asks for it from a git commit (`4cfc6478473b0668ede3eb0cc93f2a9181a15052`, newer than any release on PyPI): GitHub's archive of that commit, pinned by sha256 (`d6623b52ddbfbfd6059b0f3a431ad124199f71e376e3e33f1632b0ee0fb989d9`, `deploy/macos/model/metal/source.json`), built on your Mac offline into a wheel with build tools pinned by hash (`build.lock`) and installed without dependencies. It is Python only: no compiler is needed. |
+| The config and tokenizer | A GGUF file carries no Hugging Face config, so vLLM reads the model's config, tokenizer, chat template and generation settings from Qwen's own small files of the same pinned revision (catalog entry `qwen3-30b-a3b-instruct-2507-config`, 16 MB, each by sha256). |
+| `deploy/macos/model/vllm_metal_launch.py` | The launcher. It checks the file and the config files against their lines, then starts `vllm serve` under `deploy/macos/sandbox/model-vllm.sb` on a Unix socket (`--uds`, no TCP port) and the same front under `front.sb`. vLLM runs as two processes (its API server and its engine), so the memory watchdog reads the footprint of the whole process group (cap 60 GiB, an estimate). |
+| `src/neuroscifi/machine/darwin/model_metal.py` | Installs the environment, writes the launcher's settings (`~/.config/neuroscifi/inference/model-metal.json`) and the two agents. |
+
+**What vLLM is asked.** The Spark's `deploy/vllm/vllm.env` flags that vllm-metal accepts: the served name, the KV cache
+in bytes (`--kv-cache-memory-bytes`, 13.96 GB), 32 768 tokens a request, 8 requests at once, priority scheduling,
+4 096 tokens a step, hermes tool calls (`--enable-auto-tool-choice --tool-call-parser hermes`), cached-token details,
+no access log; and the config folder for the tokenizer, the config and the generation settings. Not passed:
+`--gpu-memory-utilization` (0.45 is the Spark's fraction of another machine's memory; with a KV cache in bytes
+vllm-metal sizes from that alone), `NSF_VLLM_EXTRA_ARGS`, a key of its own (the front checks it). vLLM is given nothing of
+your environment: offline (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`), no usage reports, its home, caches, temporary
+files and ZeroMQ sockets in its own folders.
+
+**What it does not promise.** It runs on Apple's GPU only (no processor fallback; llama.cpp has one). vllm-metal is
+alpha by its own classifiers, and 0.35.0 came out on 2026-12-12. PyTorch is vLLM's own pin, not the nightly build
+vllm-metal's installer adds for a backend this model does not use. Its download (about 0.8 GB) and disk (about 3 GB)
+are estimates.
 
 ## Built from source
 
@@ -126,7 +161,9 @@ optional for this provider). Apple's GPU was not there, so the Metal build was c
 
 `nsf uninstall` (and the installer's own removal when `nsf` does not run) stops and removes both agents, the build
 environment with the program (`~/.local/share/neuroscifi/venvs/model`), the conversion's environment if a conversion
-stopped half-way (`venvs/model-convert`), the cache and socket folders, the logs and the process-number files. **The
+stopped half-way (`venvs/model-convert`), the cache and socket folders, the logs and the process-number files; for vLLM
+with its Metal plugin, its environment (`venvs/model-metal`), its cache (`~/Library/Caches/neuroscifi/model-metal`) and
+socket folder (`~/Library/Caches/neuroscifi/v`) and the config and tokenizer folder. **The
 weights are removed at the default level**, as every other model's are (the 8-bit file, and a BF16 download left by a
 conversion that did not finish: both under `~/.local/share/neuroscifi/models`), because they are 32 to 95 GB that
 NeuroSciFi alone uses; a later install makes the file again. Kept unless you remove everything: your settings, the key
@@ -134,6 +171,9 @@ and this Mac's record of its first conversion (`~/.config/neuroscifi/inference`)
 to the first one's hash.
 
 ## What is not known yet
+
+For vLLM with its Metal plugin, the same as for llama.cpp, and: whether it runs on a real Mac Studio, its speed and
+memory use there, and how its answers compare with llama.cpp's on the same file.
 
 - Whether it runs on a real Mac Studio at all, and on Apple's GPU under `model.sb`.
 - Its speed, its memory use (the watchdog's cap of 60 GiB is an estimate: the file, the KV cache and work buffers), and

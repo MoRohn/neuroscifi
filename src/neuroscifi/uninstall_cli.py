@@ -116,12 +116,13 @@ def install_entries(w=None) -> list[dict]:
             found = providers.read(path)
         except (OSError, ValueError):
             continue
-        out = []
+        out, seen = [], set()
         for service, candidates in found.items():
             for provider in candidates:
                 for n, item in enumerate(provider.installs):
-                    if item["role"] in INSTALL_COVERED:
-                        continue
+                    if item["role"] in INSTALL_COVERED or item["path"] in seen:
+                        continue                # a path two providers share (the local model's agents) is one entry
+                    seen.add(item["path"])
                     template = "{home}/" + item["path"][2:]
                     entry = {"key": f"install:{provider.id}:{item['role']}:{n}", "what": item["what"],
                              "level": INSTALL_ROLES.get(item["role"], KEPT), "path": template,

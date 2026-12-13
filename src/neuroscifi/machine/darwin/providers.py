@@ -30,6 +30,7 @@ class FromData:
         self.path = Path(path) if path is not None else REPO / "deploy" / "macos" / "providers.json"
         self.memory = memory or facts.memory          # () -> bytes | Unreadable
         self.choice = choice or read_choice           # () -> {service: provider id} the person chose at setup
+        self.pending = {}                             # this process's choice, before setup writes it (choose)
 
     def _all(self) -> dict:
         return common.read(self.path)
@@ -38,9 +39,27 @@ class FromData:
         """The candidates in the order setup tries them: the data's order, with the one the person chose at setup
         (when it is one of them) first."""
         found = tuple(self._all().get(name, ()))
-        chosen = self.choice().get(name)
+        chosen = {**self.choice(), **self.pending}.get(name)
         first = [p for p in found if p.id == chosen]
         return tuple(first + [p for p in found if p.id != chosen]) if first else found
+
+    def choose(self, service, provider_id) -> str | None:
+        """The person's choice of `service`'s provider for this process (setup's, shown on its plan before it is
+        written with write_choice): None when it is one of the service's built candidates, else why not in words."""
+        try:
+            found = self._all().get(service, ())
+        except (OSError, ValueError) as error:
+            return f"{self.path.name} cannot be used ({type(error).__name__}: {error})"
+        built = [p.id for p in found if p.built]
+        if provider_id not in built:
+            return (f"{service} has no built provider {provider_id!r} on a Mac" +
+                    (f" (one of: {', '.join(built)})" if built else ""))
+        self.pending[service] = provider_id
+        return None
+
+    def keep(self, service, home=None) -> Path:
+        """Write this process's choice of `service`'s provider (choose) for later runs: write_choice."""
+        return write_choice(service, self.pending[service], home)
 
     def availability(self, name, *, label) -> common.Availability:
         try:

@@ -139,7 +139,7 @@ def vllm_args(config) -> list:
 def server_values(config) -> dict:
     return {"RUNTIME": base.runtime(config), "VENV": config["venv"], "MODELS": config["model"],
             "CONFIG": config["config_dir"], "CACHE": config["cache"], "SOCKETS": config["sockets"],
-            "GLOO": "1" if config["gloo"] else "0"}
+            "METAL": "1", "GLOO": "1" if config["gloo"] else "0"}
 
 
 def server_argv(config) -> list:

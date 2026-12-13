@@ -52,11 +52,11 @@ def provider():
 
 # ---- the provider's data, D6 and the pins ----------------------------------------------------------------------------
 
-def test_llama_cpp_is_built_first_and_vllm_metal_waits_named_as_the_next_package():
+def test_llama_cpp_is_built_first_and_vllm_metal_is_the_second_choice():
     first, second = common.read(DATA)["model"]
     assert first.id == "llama-cpp" and first.built and first.package == "MS-24b" and not first.containers
     assert first.min_memory_gb == 96 and first.memory_decision == "D6" and first.accelerator == "metal"
-    assert second.id == "vllm-metal" and not second.built and second.package == "MS-24a"
+    assert second.id == "vllm-metal" and second.built and second.package == "MS-24a"   # chosen at setup only (D23)
     said = " ".join((first.runtime, *first.limitations, *(n.what for n in first.prerequisites)))
     assert "not the DGX Spark's FP8 file" in said and "not measured against the Spark's" in said
     assert "tensor identity to an independent conversion: not checked" in said and "D3" in said

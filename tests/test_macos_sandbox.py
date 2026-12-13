@@ -73,13 +73,26 @@ def forms(name):
     return parse((SANDBOX / name).read_text(encoding="utf-8"))
 
 
+METAL_PROFILES = ("memory.sb", "tts.sb", "model.sb", "model-vllm.sb")
+
+
+def gloo_block(name):
+    """model-vllm.sb's second guarded block (MS-24a): (if (string=? (param "GLOO") "1") RULE) -> [RULE]; [] for any
+    other profile."""
+    blocks = [form for form in forms(name) if form[0] == "if" and form[1][1] == ["param", ("str", "GLOO")]]
+    if not blocks:
+        return []
+    assert name == "model-vllm.sb" and len(blocks) == 1 and len(blocks[0]) == 3
+    return [blocks[0][2]]
+
+
 def metal_block(name):
     """memory.sb's one guarded block (MS-20): (if (string=? (param "METAL") "1") (begin RULE ...)) -> [RULE, ...];
     [] for a profile without one."""
-    blocks = [form for form in forms(name) if form[0] == "if"]
+    blocks = [form for form in forms(name) if form[0] == "if" and form[1][1] != ["param", ("str", "GLOO")]]
     if not blocks:
         return []
-    assert name in ("memory.sb", "tts.sb", "model.sb") and len(blocks) == 1
+    assert name in METAL_PROFILES and len(blocks) == 1
     test, then = blocks[0][1], blocks[0][2:]
     assert test == ["string=?", ["param", ("str", "METAL")], ("str", "1")] and len(then) == 1 and then[0][0] == "begin"
     out = []
@@ -96,9 +109,9 @@ def metal_block(name):
 
 
 def rules(name):
-    """(action, [operations], [filters]) of each allow / deny form, the guarded Metal block's included."""
+    """(action, [operations], [filters]) of each allow / deny form, the guarded blocks' included."""
     out = []
-    for form in forms(name) + metal_block(name):
+    for form in forms(name) + metal_block(name) + gloo_block(name):
         if form[0] in ("allow", "deny"):
             ops = [x for x in form[1:] if isinstance(x, str)]
             filters = [x for x in form[1:] if isinstance(x, list)]
@@ -126,11 +139,12 @@ FILES = sorted(p.name for p in SANDBOX.glob("*.sb"))
 
 
 def test_the_profiles_are_the_five_of_the_design_and_every_contained_process_has_one():
-    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "model.sb", "runtime.sb", "service.sb",
-                     "tts.sb"]
+    assert FILES == ["decode.sb", "forward.sb", "front.sb", "memory.sb", "model-vllm.sb", "model.sb", "runtime.sb",
+                     "service.sb", "tts.sb"]
     assert set(contain.PROFILES) == {"decode", "front", "model", "asr", "tts", "service-tcp", "memory", "forward",
-                                    "voice-tts", "model-llama"}
+                                    "voice-tts", "model-llama", "model-vllm"}
     assert contain.PROFILES["model-llama"] == "model.sb"                                # MS-24b: llama-server
+    assert contain.PROFILES["model-vllm"] == "model-vllm.sb"                            # MS-24a: vLLM, vllm-metal
     assert {contain.PROFILES[n] for n in ("model", "asr", "tts")} == {"runtime.sb"}       # behind the front (N1)
     assert contain.PROFILES["service-tcp"] == "service.sb"
     assert sorted(set(contain.PROFILES.values())) == FILES
@@ -183,7 +197,8 @@ def test_a_profile_denies_by_default_and_then_only_allows(name):
     assert top[-4:] == CLOSED                                # the only denies: last, so they override system.sb
     kinds = [form[0] for form in top[3:-4]]
     assert set(kinds) - {"if"} == {"allow", "define", "for-each"} and kinds.count("define") == kinds.count("for-each") == 1
-    assert kinds.count("if") == (1 if name in ("memory.sb", "tts.sb", "model.sb") else 0) and all(r[0] == "allow" for r in metal_block(name))
+    assert kinds.count("if") == {"model-vllm.sb": 2}.get(name, 1 if name in METAL_PROFILES else 0)
+    assert all(r[0] == "allow" for r in metal_block(name) + gloo_block(name))
     assert [form for form in top if form[0] == "define"] == [ANCESTORS]
     metadata_paths(name)
     assert not [r for r in rules(name) if "default" in r[1] and r[0] == "allow"]
@@ -201,25 +216,42 @@ def test_a_profile_declares_exactly_the_parameters_its_rules_use(name):
     assert len(declared) == len(set(declared))
     assert set(declared) == contain.used(owner) == set().union(*(params_in(f) for _, _, f in rules(name)),
                                                                params_in(metadata_paths(name)),
-                                                               {"METAL"} if metal_block(name) else set())
+                                                               {"METAL"} if metal_block(name) else set(),
+                                                               {"GLOO"} if gloo_block(name) else set())
     assert declared[:3] == ("PROGRAM", "LAUNCH", "RUNTIME")
     comment = (SANDBOX / name).read_text().split("(version 1)", 1)[0]
     for param in declared:                                   # each one explained in the header
         assert re.search(rf"^;;   {param} +\S", comment, re.M), (name, param)
 
 
+# vLLM starts its engine as a second process of the same interpreter (multiprocessing's spawn) and its resource
+# tracker: model-vllm.sb alone may fork; what it may start stays PROGRAM and LAUNCH (MS-24a)
+FORKS = {"model-vllm.sb"}
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_a_profile_starts_only_its_own_program_and_never_forks(name):
     for action, ops, filters in rules(name):
         if action == "allow" and any(op.startswith("process") for op in ops):
+            if ops == ["process-fork"] and name in FORKS:
+                assert filters == []
+                continue
             assert ops == ["process-exec"], ops
             assert filters == [["literal", ["param", ("str", "PROGRAM")]], ["literal", ["param", ("str", "LAUNCH")]]]
-    assert "process-fork" not in (SANDBOX / name).read_text()
+    assert ("(allow process-fork)" in (SANDBOX / name).read_text()) is (name in FORKS)
 
 
 SYSCTLS = {"hw.activecpu", "hw.logicalcpu", "hw.logicalcpu_max", "hw.ncpu", "hw.physicalcpu", "hw.physicalcpu_max",
            "hw.memsize", "hw.pagesize", "hw.machine", "hw.model", "kern.hostname", "kern.ostype", "kern.osrelease",
            "kern.osversion", "kern.osproductversion", "kern.version"}
+
+
+# what psutil, PyTorch and MLX read besides (vLLM's start: processors, caches, Apple's GPU's wired memory, swap, the
+# boot time); still names, never a prefix, never the process table (MS-24a)
+VLLM_SYSCTLS = {"hw.cpufrequency", "hw.cachelinesize", "hw.l1dcachesize", "hw.l2cachesize",
+                "hw.perflevel0.physicalcpu", "hw.perflevel1.physicalcpu", "hw.optional.arm.FEAT_BF16",
+                "hw.optional.arm.FEAT_DotProd", "hw.optional.arm.FEAT_I8MM", "hw.optional.arm.FEAT_FP16",
+                "iogpu.wired_limit_mb", "vm.swapusage", "kern.boottime"}
 
 
 @pytest.mark.parametrize("name", FILES)
@@ -229,21 +261,27 @@ def test_a_profile_reads_only_the_system_values_it_names(name):
     found = [fs for action, ops, fs in rules(name) if "sysctl-read" in ops and action == "allow"]
     assert len(found) == 1 and found[0]
     assert all(f[0] == "sysctl-name" and len(f) == 2 for f in found[0])
-    assert {f[1][1] for f in found[0]} == SYSCTLS
+    assert {f[1][1] for f in found[0]} == SYSCTLS | (VLLM_SYSCTLS if name == "model-vllm.sb" else set())
+    assert not {n for n in VLLM_SYSCTLS if n.startswith("kern.proc")}
 
 
 def _network(name):
     return [(ops, filters) for _, ops, filters in rules(name) if any(op.startswith("network") for op in ops)]
 
 
-def _loopback(filter_) -> bool:
+def _loopback(filter_, name=None) -> bool:
     """(local|remote ip (string-append "localhost:" (param "X"))) or (local|remote unix-socket (path-literal
-    (param "X")))."""
+    (param "X"))); in model-vllm.sb, a socket in the folder (subpath (param "SOCKETS")) too (vLLM's ZeroMQ sockets
+    are named by a random id), and under GLOO "1" a local port on localhost (gloo's, which vLLM does not name)."""
     side, kind, target = filter_[0], filter_[1], filter_[2]
     if side not in ("local", "remote"):
         return False
     if kind == "ip":
+        if name == "model-vllm.sb" and side == "local" and target == ("str", "localhost:*"):
+            return True
         return target[0] == "string-append" and target[1] == ("str", "localhost:") and target[2][0] == "param"
+    if name == "model-vllm.sb" and kind == "unix-socket" and target == ["subpath", ["param", ("str", "SOCKETS")]]:
+        return True
     return kind == "unix-socket" and target[0] == "path-literal" and target[1][0] == "param"
 
 
@@ -251,13 +289,18 @@ def _loopback(filter_) -> bool:
 def test_the_network_is_loopback_or_a_named_socket_only(name):
     for ops, filters in _network(name):
         assert set(ops) <= {"network-bind", "network-inbound", "network-outbound"}, ops
-        assert filters and all(_loopback(f) for f in filters), (ops, filters)
+        assert filters and all(_loopback(f, name) for f in filters), (ops, filters)
         if "network-outbound" in ops:                       # out: only to a socket or port named by a parameter
             assert ops == ["network-outbound"] and all(f[0] == "remote" for f in filters)
         else:
             assert all(f[0] == "local" for f in filters)
     outbound = {name for name in FILES if any("network-outbound" in ops for ops, _ in _network(name))}
-    assert outbound <= {"front.sb", "forward.sb"}
+    assert outbound <= {"front.sb", "forward.sb", "model-vllm.sb"}
+    socket_folder = [["remote", "unix-socket", ["subpath", ["param", ("str", "SOCKETS")]]]]
+    assert [fs for ops, fs in _network("model-vllm.sb") if "network-outbound" in ops] == [socket_folder]
+    assert [f for ops, fs in _network("model-vllm.sb") for f in fs if f[1] == "ip"] == \
+        [["local", "ip", ("str", "localhost:*")]] == [f for r in gloo_block("model-vllm.sb") for f in r[1:]
+                                                      if isinstance(f, list)]     # TCP only under GLOO "1"
     assert not _network("decode.sb")                         # the decode child has no network of any kind
     assert not [f for ops, fs in _network("memory.sb") for f in fs if f[1] == "ip"]   # memory: its sockets only
     assert _network("runtime.sb") == [(["network-bind", "network-inbound"],             # behind the front: its
@@ -285,14 +328,14 @@ def test_writes_go_only_to_the_folders_and_sockets_named_by_parameters(name):
                     or contents_only(f)
     flat = [f[1] if contents_only(f) else f for _, ops, fs in rules(name) if "file-write*" in ops for f in fs]
     writes = {f[1][1][1] for f in flat if f[1][0] == "param"}
-    if name in ("runtime.sb", "model.sb"):    # a runtime's folders are granted by their contents only (review M1)
+    if name in ("runtime.sb", "model.sb", "model-vllm.sb"):    # a runtime's folders: by their contents only (M1)
         assert all(contents_only(f) for _, ops, fs in rules(name) if "file-write*" in ops for f in fs
                    if f[0] == "require-all") and any(f[0] == "require-all" for _, ops, fs in rules(name)
                                                      if "file-write*" in ops for f in fs)
     assert writes == {"decode.sb": {"WORK"}, "front.sb": set(), "forward.sb": set(),
                       "service.sb": {"CACHE", "LOGS", "SOCKET"}, "runtime.sb": {"CACHE", "LOGS", "SOCKET"},
                       "memory.sb": {"CACHE", "EMBED_SOCKET", "RERANK_SOCKET"}, "tts.sb": {"CACHE"},
-                      "model.sb": {"CACHE", "LOGS", "SOCKET"}}[name]
+                      "model.sb": {"CACHE", "LOGS", "SOCKET"}, "model-vllm.sb": {"CACHE", "SOCKETS"}}[name]
 
 
 SYSTEM_READS = [["subpath", ("str", p)] for p in ("/System", "/usr/lib", "/usr/share", "/Library/Apple",
@@ -304,6 +347,7 @@ READS = {"decode.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "INPUT", "WORK"},
          "service.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
          "runtime.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
          "model.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE", "MODELS", "CACHE", "LOGS"},
+         "model-vllm.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "MODELS", "CONFIG", "CACHE", "SOCKETS"},
          "memory.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "VENV", "CODE", "MODEL_EMBED", "MODEL_RERANK", "KEY_FILE",
                        "CACHE", "EMBED_SOCKET", "RERANK_SOCKET"},
          "forward.sb": {"PROGRAM", "LAUNCH", "RUNTIME", "CODE"},
@@ -345,9 +389,10 @@ def test_apples_gpu_is_opened_only_with_metal_on_and_only_its_drivers_clients_an
                                         "IOSurfaceSendRight"}
     assert [f for f in block if f[1] == "mach-lookup"][0][2:] == [["global-name", ("str", "com.apple.MTLCompilerService")]]
     assert [f for f in block if f[1] == "iokit-get-properties"] == [["allow", "iokit-get-properties"]]
-    assert all(metal_block(name) == [] for name in FILES if name not in ("memory.sb", "tts.sb", "model.sb"))
+    assert all(metal_block(name) == [] for name in FILES if name not in METAL_PROFILES)
     assert metal_block("tts.sb") == metal_block("memory.sb")          # MS-22: the same candidate rules, not more
     assert metal_block("model.sb") == metal_block("memory.sb")        # MS-24b: the same again
+    assert metal_block("model-vllm.sb") == metal_block("memory.sb")   # MS-24a: the same again (METAL always "1")
 
 
 @pytest.mark.parametrize("value", ["0", "1"])

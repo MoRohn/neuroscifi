@@ -1748,7 +1748,7 @@ def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(
     code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
     assert code == 0, text
     left = home_files(machine)
-    labels = sorted(Path(i["path"]).stem for i in installs if i["role"] == "agent")
+    labels = sorted({Path(i["path"]).stem for i in installs if i["role"] == "agent"})   # shared agents once
     assert {"neuroscifi.memory", "neuroscifi.asr", "neuroscifi.asr-front"} <= set(labels)
     assert sorted(c for c in machine.calls() if c.startswith("launchctl")) == sorted(
         f"launchctl bootout gui/{os.getuid()}/{label}" for label in labels)

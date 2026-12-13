@@ -6,7 +6,7 @@
 ;; own folders; writes only inside its cache folder and its socket folder (their contents, never the folders); listens
 ;; on and connects to Unix sockets in that folder only (its HTTP socket, the one the front reaches, and the sockets
 ;; between its API server and its engine). TCP: see GLOO below. Apple's GPU always: vllm-metal runs nowhere else.
-;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS GLOO
+;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS METAL GLOO
 ;;   PROGRAM  the program's own file (resolved): the environment's interpreter
 ;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself for uv's CPython)
 ;;   RUNTIME  the folder of the interpreter's installation (resolved)
@@ -15,6 +15,8 @@
 ;;   CONFIG   the folder of the model's config, tokenizer and chat template (resolved)
 ;;   CACHE    its cache folder (resolved): its home, temporary and cache folders
 ;;   SOCKETS  its socket folder (resolved): its HTTP socket and the API server's and engine's sockets
+;;   METAL    "1" from its launcher always (vllm-metal runs on Apple's GPU only): model.sb's switch, so the GPU rules
+;;            are the same block as model.sb's and memory.sb's
 ;;   GLOO     "1": PyTorch's gloo (vLLM's control plane between processes, one process here) may listen on a loopback
 ;;            port, which it does even alone; "0": no TCP at all. The launcher passes "1" only where a start without
 ;;            it was seen to fail (docs/platform/MACOS_MODEL.md)
@@ -89,20 +91,22 @@
 (if (string=? (param "GLOO") "1")
     (allow network-bind network-inbound (local ip "localhost:*")))
 
-;; Apple's GPU: the GPU driver's user clients and shared surfaces, and Metal's shader compiler service (MLX compiles
-;; its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to open on Apple
-;; silicon, as in memory.sb and model.sb), not yet shown on a Mac Studio: no network, no file, no other service is
-;; opened by it.
-(if (defined? 'iokit-open-user-client)
-    (allow iokit-open-user-client
-           (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-           (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
-    (allow iokit-open
-           (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
-           (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
-;; unfiltered and unproven, as in memory.sb: to be tightened on the first real Mac
-(allow iokit-get-properties)
-(allow mach-lookup (global-name "com.apple.MTLCompilerService"))
+;; Apple's GPU (METAL "1", always here): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
+;; service (MLX compiles its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to
+;; open on Apple silicon, as in memory.sb and model.sb), not yet shown on a Mac Studio: no network, no file, no other
+;; service is opened by it.
+(if (string=? (param "METAL") "1")
+    (begin
+      (if (defined? 'iokit-open-user-client)
+          (allow iokit-open-user-client
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+          (allow iokit-open
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+      ;; unfiltered and unproven, as in memory.sb: to be tightened on the first real Mac
+      (allow iokit-get-properties)
+      (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
 
 ;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
 ;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
@@ -114,8 +118,6 @@
       (global-name "com.apple.system.notification_center"))
 (deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
 (deny process-info* (target others))
-;; but its own processes (the API server and its engine watch each other)
-(allow process-info* (target same-sandbox))
 ;; the Data volume seen from inside /System (/System/Volumes/Data/Users/...): the same files as /Users, /private,
 ;; /Library, but under the /System read rule above
 (deny file-read* (subpath "/System/Volumes/Data"))
