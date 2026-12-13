@@ -1037,8 +1037,10 @@ def summary(db, cycle_id) -> dict:
                                "opened_at<=?) ORDER BY cause", (opened_at, closed_at, closed_at)):
         if diagnose.evidence_sentence(cause):      # a gap from the scopes' own later readings (spec 19.3)
             lines.append(diagnose.evidence_sentence(cause))
+    uncertain = [lines[3]] + [x for x in lines[4:] if x.startswith("Practice ")]   # spec v1 L4: the report's groups
     return {"kept": True, "gaps_opened": opened, "experiments": experiments, "passed": passed, "not_passed": failed,
-            "spent": used, "budget": budget, "next": word, "lines": lines}
+            "spent": used, "budget": budget, "next": word, "lines": lines,
+            "groups": {"reviewed": [x for x in lines if x not in uncertain], "uncertain": uncertain}}
 
 
 def unmatched_sentence(result, match_min=config.MATCH_MIN) -> str:

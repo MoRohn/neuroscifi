@@ -62,6 +62,7 @@ def test_the_report_is_stored_with_the_cycle_and_read_by_id_or_as_the_last(
         "close_reason",
         "spent",
         "wake",
+        "groups",
     }
     wake = found["wake"]
     assert set(wake) == {
@@ -154,6 +155,65 @@ def test_nsf_sleep_agenda_lists_items_with_their_outcomes(
     data = json.loads(capsys.readouterr().out)
     assert data["items"] == [] and data["counts"] == agenda.counts(db)
     assert nsf(path, "agenda", "--status", "lost") == 2
+
+
+def _line(phase, name, n=0, **kw):
+    return report.line(phase, name, n, **kw)
+
+
+def test_the_wake_report_is_grouped_under_four_plain_headings_with_real_counts(individual):
+    """Spec v1 L4: what was reviewed, what changed, what needs your approval (changes that passed their own practice
+    test, supported self-adjustment proposals, skills that passed their trials, the questions the cycle asked), what
+    is still uncertain. Each line keeps its words; a group with nothing in it is left out (never "none"); the counts
+    waiting for you are the record's own, counted here by hand."""
+    db, _ = individual
+    lines = [_line("reflect", "tasks", 2, counts={"completed": 2}), _line("reflect", "missing", 1, word="mode"),
+             _line("consolidate", "swept", 0), _line("consolidate", "contradictions", 3),
+             _line("discover", "submitted", 1), _line("synthesise", "follow_ups", 0),
+             _line("improve", "no_candidate_supported", 0), _line("validate", "knowledge_disputed", 0)]
+    view = {"cycle": "slc_" + "1" * 32, "opened_at": T0, "closed_at": T0 + 600,
+            "wake": {"lines": lines}}
+    groups = report.groups(db, view)
+    assert [g["group"] for g in groups] == ["reviewed", "changed", "uncertain"]   # nothing waits: no approval group
+    by = {g["group"]: g["lines"] for g in groups}
+    # a change of 0 is no change and disputed 0 is not uncertain: such lines stay with what was reviewed (none lost)
+    assert by["reviewed"] == [lines[0], lines[2], lines[5], lines[6], lines[7]]
+    assert by["changed"] == [lines[4]]
+    assert by["uncertain"] == [lines[1], lines[3]]
+    assert sum(len(g["lines"]) for g in groups) == len(lines)
+    said = sleep_cli.grouped(groups)
+    assert said[0] == "What was reviewed:" and "What needs your approval:" not in said
+    assert said.index("What changed:") < said.index("What is still uncertain:")
+    assert not [s for s in said if "none" in s.lower()]
+    # what waits for you, planted through the record's own writers, then counted by hand
+    from neuroscifi.learning import record
+
+    did = db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) VALUES"
+                     "('desk',1,'act',NULL,'planted',?)", (T0,)).lastrowid
+    db.commit()
+    gap = record.open_gap(db, stratum="d.camera", cause="poor_decision", now=T0 + 1, refs=[("decision", did)],
+                          boundary={"state_version": 1, "horizon": 1, "settled": 0, "wrong": 0})
+    for k in range(3):
+        made = record.propose(db, gap, destination="procedural", now=T0 + 2 + k, payload={"threshold": 0.5 + k / 10})
+        if k < 2:
+            record.judge(db, made, training={}, divergence=0.0, test={}, rule_word="eligible", now=T0 + 5 + k)
+    with store.write(db):
+        db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES('desk','ask',?,?,?)",
+                   ("web:action:nk_" + "a" * 32, "A procedure is ready for your decision.", T0 + 10))
+        db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES('desk','ask',?,?,?)",
+                   ("web:action:nk_" + "b" * 32, "Asked before the cycle.", T0 - 10))
+    eligible = db.execute("SELECT count(*) FROM learning_candidates WHERE state='eligible'").fetchone()[0]
+    proposed = db.execute("SELECT count(*) FROM learning_candidates WHERE state='proposed'").fetchone()[0]
+    assert (eligible, proposed) == (2, 1)
+    groups = report.groups(db, view)
+    assert [g["group"] for g in groups] == ["reviewed", "changed", "approval", "uncertain"]
+    by = {g["group"]: g["lines"] for g in groups}
+    assert by["approval"] == [
+        {"said": "2 changes passed their own practice test and wait for your decision (nsf learning status)."},
+        {"said": "1 question the cycle asked you is still open."}]
+    assert by["uncertain"][-1] == {"said": "1 change found in practice is not tested yet."}
+    said = sleep_cli.grouped(groups)
+    assert said[said.index("What needs your approval:") + 1].startswith("2 changes passed")
 
 
 def test_every_word_the_report_can_hold_has_its_plain_words():

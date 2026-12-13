@@ -211,7 +211,8 @@ def _upgraded(rows, now):
 def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_step(tmp_path, mode):
     """The twin run: one individual made by the code before this package (with decisions, so `observe` holds
     traces), copied; a whole sleep cycle run on one copy by that code and on the other by this tree, each in a fresh
-    process: the step plan, every row of every table and the report are the same. `caps`: at observe with data over
+    process: the step plan, every row of every table and the report are the same (the report's read-time groups
+    apart, spec v1 L4). `caps`: at observe with data over
     every storage cap, the night's prune removes learning rows, and every other table is still the same."""
     runner = _load("_before")
     old = _before(tmp_path)
@@ -238,6 +239,11 @@ def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_
             assert _upgraded(now["tables"][name], True) == _upgraded(rows, False), name
     def text(report):
         return [[json.dumps(report, sort_keys=True, separators=(",", ":"))]]
+    # spec v1 L4: every report read now has its lines under four headings ("groups", read-time only, never stored);
+    # the lines themselves are compared under "wake", and nothing at off or observe adds to the groups
+    grouped = now["report"].pop("groups")
+    assert sorted(json.dumps(x, sort_keys=True) for g in grouped for x in g["lines"]) == \
+        sorted(json.dumps(x, sort_keys=True) for x in now["report"]["wake"]["lines"])
     assert _upgraded(text(now["report"]), True) == _upgraded(text(before["report"]), False)
     assert "learning" not in now["report"]
     if mode == "caps":          # what the caps removed: learning rows only
@@ -521,20 +527,26 @@ def test_learning_sleep_the_report_has_a_learning_section_only_for_a_night_at_pr
     second = night(db, NIGHT + DAY)
     section = report.of(db, second["cycle"])["learning"]
     assert set(section) == {"kept", "gaps_opened", "experiments", "passed", "not_passed", "spent", "budget", "next",
-                            "lines"} and section["kept"] is True
+                            "lines", "groups"} and section["kept"] is True
+    assert section["groups"] == {"reviewed": section["lines"][:3], "uncertain": section["lines"][3:]}   # spec v1 L4
     assert section["lines"][0].startswith("Learning: ") and len(section["lines"]) == 4
     assert "learning" not in report.of(db, first["cycle"])
     for line in section["lines"]:
         assert not re.search(r"lg_|lc_|le_|slc_|[0-9a-f]{16}", line)    # no id, no digest: plain words and numbers
-    # `nsf sleep report` prints the section's lines
+    # `nsf sleep report` prints the section's lines under the report's headings (spec v1 L4)
     _, said = sleep_cli._cmd_report(db, argparse.Namespace(cycle=second["cycle"]), NIGHT + 2 * DAY)
-    assert said[-4:] == section["lines"]
+    heads = [i for i, line in enumerate(said) if line in sleep_cli.GROUP_WORDS.values()]
+    assert said[heads[0]] == "What was reviewed:" and said[heads[1] - 3:heads[1]] == section["lines"][:3]
+    uncertain = said.index("What is still uncertain:")
+    assert said[uncertain + 1:].count(section["lines"][3]) == 1
     # once the storage caps have removed the night's rows, it says the detail is no longer kept
     with store.write(db):
         db.execute("DELETE FROM learning_experiments WHERE cycle_id=?", (second["cycle"],))
     assert report.of(db, second["cycle"])["learning"] == {"kept": False, "lines": [learning.NOT_KEPT]}
     _, said = sleep_cli._cmd_report(db, argparse.Namespace(cycle=second["cycle"]), NIGHT + 2 * DAY)
-    assert said[-1] == learning.NOT_KEPT and not any(line.startswith("Budget spent") for line in said)
+    heads = [i for i, line in enumerate(said) if line in sleep_cli.GROUP_WORDS.values()] + [len(said)]
+    assert said[0:heads[0]] and said[heads[0]] == "What was reviewed:" and learning.NOT_KEPT in said[heads[0]:heads[1]]
+    assert not any(line.startswith("Budget spent") for line in said)
     db.close()
 
 
