@@ -390,11 +390,10 @@ def test_a_model_requests_priority_is_read_whatever_its_spelling_and_never_passe
     assert model_front.seen == [{"messages": []}]
 
 
-def _jpeg(width, height, *, marker=0xC0, before=b""):
-    frame = bytes([0xFF, marker]) + (17).to_bytes(2, "big") + b"\x08" + height.to_bytes(2, "big") + \
-        width.to_bytes(2, "big") + b"\x03" + b"\x01\x22\x00\x02\x11\x01\x03\x11\x01"
-    app0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
-    return b"\xff\xd8" + app0 + before + frame + b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00" + b"\x00" * 16 + b"\xff\xd9"
+def _jpeg(width, height):
+    frame = b"\xff\xc0" + (17).to_bytes(2, "big") + b"\x08" + height.to_bytes(2, "big") + width.to_bytes(2, "big") + \
+        b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    return b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00" + frame + b"\xff\xd9"
 
 
 def _png_header(width, height, first=b"IHDR"):
@@ -402,20 +401,34 @@ def _png_header(width, height, first=b"IHDR"):
         height.to_bytes(4, "big") + b"\x08\x02\x00\x00\x00" + b"\x00" * 4
 
 
+def _chunk(kind, body):
+    import zlib
+    return len(body).to_bytes(4, "big") + kind + body + zlib.crc32(kind + body).to_bytes(4, "big")
+
+
+def _png_inflating(width, height, raw_bytes, *, pieces=1):
+    """A PNG whose IHDR says width x height and whose IDAT chunks inflate to `raw_bytes` bytes."""
+    import zlib
+    packed = zlib.compress(b"\x00" * raw_bytes, 9)
+    step = -(-len(packed) // pieces)
+    ihdr = width.to_bytes(4, "big") + height.to_bytes(4, "big") + b"\x08\x02\x00\x00\x00"
+    return front.PNG_SIGNATURE + _chunk(b"IHDR", ihdr) + b"".join(
+        _chunk(b"IDAT", packed[i:i + step]) for i in range(0, len(packed), step)) + _chunk(b"IEND", b"")
+
+
 @pytest.mark.parametrize("data, kind, word", [
     (_png_header(100_000, 100_000), "png", b"at most 4194304 pixels (100000x100000"),   # a few bytes, 30 GB decoded
     (_png_header(2049, 2048), "png", b"at most 4194304 pixels"),
     (_png_header(0, 10), "png", b"at most 4194304 pixels"),
-    (_png_header(10, 10, first=b"tEXt"), "png", b"a PNG or a JPEG"),
-    (_jpeg(30_000, 30_000), "jpeg", b"at most 4194304 pixels (30000x30000"),
-    (_jpeg(3000, 3000, marker=0xC2), "jpeg", b"at most 4194304 pixels"),             # progressive
-    (_jpeg(3000, 3000, before=b"\xff\xff\xff\xe1\x00\x04ab"), "jpeg", b"at most 4194304 pixels"),  # fill, APP1
-    (_jpeg(10, 0), "jpeg", b"at most 4194304 pixels"),                              # height from a later DNL
-    (b"\xff\xd8\xff\xda\x00\x02", "jpeg", b"a PNG or a JPEG"),                     # a scan before any frame
-    (b"GIF89a\x10\x27\x10\x27\x00\x00\x00", "gif", b"a PNG or a JPEG"),
-    (b"BM" + b"\x00" * 64, "bmp", b"a PNG or a JPEG"),
-    (b"\x00\x00\x00\x0cjP  \r\n\x87\n", "jp2", b"a PNG or a JPEG"),
-    (b"RIFF\x00\x00\x00\x00WAVEfmt ", "png", b"a PNG or a JPEG"),                  # audio, whatever it says
+    (_png_header(10, 10, first=b"tEXt"), "png", b"a PNG here"),
+    (_png_inflating(1, 1, 64 << 20), "png", b"more than its 1x1 pixels hold"),     # 64 KiB inflating to 64 MiB
+    (_png_inflating(1, 1, 64 << 20, pieces=40), "png", b"more than its 1x1 pixels hold"),   # in many IDAT chunks
+    (_png_inflating(100, 100, 100 * (1 + 100 * 8) + 8 * 100 + 1025), "png", b"more than its 100x100 pixels hold"),
+    (_png_header(4, 4) + _chunk(b"IDAT", b"not zlib at all"), "png", b"or damaged"),
+    (_jpeg(100, 100), "jpeg", b"a PNG here"),               # the gateway sends PNG only (inference/gateway.py)
+    (b"GIF89a\x10\x27\x10\x27\x00\x00\x00", "gif", b"a PNG here"),
+    (b"BM" + b"\x00" * 64, "bmp", b"a PNG here"),
+    (b"RIFF\x00\x00\x00\x00WAVEfmt ", "png", b"a PNG here"),                       # audio, whatever it says
 ])
 def test_an_image_is_measured_from_its_header_before_llama_server_decodes_it(vision_front, data, kind, word):
     body = {"model": "m", "messages": [{"role": "user", "content": [{"type": "image_url",
@@ -425,12 +438,12 @@ def test_an_image_is_measured_from_its_header_before_llama_server_decodes_it(vis
 
 
 def test_images_within_the_gateways_limits_pass(vision_front):
-    for data, kind in ((_png(2048, 2048), "png"), (_jpeg(2048, 2048), "jpeg"), (_jpeg(1000, 400, marker=0xC2),
-                                                                                    "jpeg")):
+    exact = 100 * (1 + 100 * 8) + 8 * 100 + 1024                    # the bound itself, at the deepest format
+    for data in (_png(2048, 2048), _png(1, 1), _png_inflating(100, 100, exact), _png_inflating(7, 3, 0)):
         body = {"model": "m", "messages": [{"role": "user", "content": [{"type": "image_url",
-                                                                         "image_url": {"url": _url(data, kind)}}]}]}
+                                                                         "image_url": {"url": _url(data)}}]}]}
         assert post(vision_front.port, body)[0] == 200
-    assert len(vision_front.raw) == 3
+    assert len(vision_front.raw) == 4
     for bad in (_url(_png())[:-4] + "\n" + _url(_png())[-4:], _url(_png()).rstrip("=") + "A", _url(_png()) + "#"):
         body = {"model": "m", "messages": [{"role": "user", "content": [{"type": "image_url",
                                                                          "image_url": {"url": bad}}]}]}
@@ -446,47 +459,87 @@ def test_the_fronts_image_limits_are_the_gateways():
     assert front.PNG_SIGNATURE == gateway.PNG_SIGNATURE
 
 
-def test_the_bodies_held_at_once_are_capped_and_given_back(vision_front):
+def test_what_reading_requests_costs_at_once_is_capped_and_given_back(vision_front):
     server = vision_front.server
-    assert server.config.body_budget == 96 << 20 and front.Config(
-        kind="model", served_name="m", key=b"k", upstream=front.Upstream(host="127.0.0.1", port=1)).body_budget == 0
+    assert server.config.budget == 400 << 20
+    assert [front.KINDS[k]["budget"] for k in ("model", "asr")] == [160 << 20, 0]
     body = json.dumps({"model": "m", "messages": [{"role": "user", "content": [IMAGE]}]}).encode()
     with server.held_lock:
-        server.held = (96 << 20) - len(body) + 1                  # two large requests are being answered
+        server.held = (400 << 20) - front.PARSE_FACTOR * len(body) + 1     # two large requests are being answered
     status, answer = post(vision_front.port, body)
     assert status == 503 and b"holding other large requests" in answer and vision_front.raw == []
+    with server.held_lock:
+        server.held = (400 << 20) - front.PARSE_FACTOR * len(body)        # room for the bytes, not for parsing them
+    status, answer = post(vision_front.port, body)
+    assert status == 503 and vision_front.raw == []
     with server.held_lock:
         server.held = 0
     assert post(vision_front.port, body)[0] == 200 and post(vision_front.port, b"[1]")[0] == 400
     assert server.held == 0                                       # each request gave back what it held
 
 
-def test_one_request_costs_the_front_at_most_four_times_its_body(tmp_path):
-    """The figure behind body_budget (front.py): a vision request of two screenshots and a long text, its peak
-    measured with tracemalloc while the front checks it and writes it again."""
-    import numpy as np
+def test_a_model_request_of_millions_of_tiny_objects_is_refused_before_it_is_parsed(model_front):
+    """8 MiB of [] costs Python about 24 times its size to parse: charged per structural character, it goes over
+    the model front's budget and is answered 503 without being parsed."""
+    body = b"[" + b",".join([b"[]"] * ((8 << 20) // 3 - 1)) + b"]"
+    assert len(body) <= 8 << 20
+    status, answer = post(model_front.port, body)
+    assert status == 503 and b"holding other large requests" in answer and model_front.raw == []
+    assert model_front.server.held == 0
+
+
+def _handler(kind):
+    config = front.Config(kind=kind, served_name="m", key=b"k", upstream=front.Upstream(host="127.0.0.1", port=1))
+    handler = object.__new__(front.Handler)
+    handler.server, refused = SimpleNamespace(config=config, held=0, held_lock=threading.Lock()), []
+    handler.error = lambda *a: refused.append(a)
+    return handler, refused
+
+
+def _peak(run, data):
     import tracemalloc
+    tracemalloc.start()
+    try:
+        out = run(data)
+        return out, tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+
+def test_one_vision_request_costs_the_front_at_most_four_times_its_body():
+    """The figure behind PARSE_FACTOR (front.py): a vision request of two screenshots and a long text, its peak
+    measured with tracemalloc while the front checks it (each PNG decoded, measured, its pixel data inflated) and
+    writes it again."""
+    import numpy as np
     from neuroscifi.artifacts.make import png_write
     picture = png_write.png(np.random.default_rng(1).integers(0, 256, (1024, 1024, 3), dtype=np.uint8))
     url = _url(picture)
     filler = "x" * ((12 << 20) - 2 * len(url))
-    body = {"model": "m", "structured_outputs": {"json": {"type": "object"}}, "messages": [
+    data = json.dumps({"model": "m", "structured_outputs": {"json": {"type": "object"}}, "messages": [
         {"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}}] * 2 +
-         [{"type": "text", "text": filler}]}]}
-    config = front.Config(kind="vision", served_name="m", key=b"k", upstream=front.Upstream(host="127.0.0.1", port=1))
-    handler = object.__new__(front.Handler)
-    handler.server, refused = SimpleNamespace(config=config), []
-    handler.error = lambda *a: refused.append(a)
+         [{"type": "text", "text": filler}]}]}).encode()
     del picture, url, filler
-    tracemalloc.start()
-    try:
-        data = json.dumps(body).encode()
-        del body
-        out = front.Handler.vision(handler, data)
-        peak = tracemalloc.get_traced_memory()[1]
-    finally:
-        tracemalloc.stop()
+    handler, refused = _handler("vision")
+    out, peak = _peak(lambda d: front.Handler.vision(handler, d), data)
     assert refused == [] and out and peak <= 4.25 * len(data), peak / len(data)
+
+
+@pytest.mark.parametrize("make", [
+    lambda n: b"[" + b",".join([b"[]"] * n) + b"]",
+    lambda n: b"[" + b",".join([b"{}"] * n) + b"]",
+    lambda n: b"[" + b",".join([b'{"a":1}'] * n) + b"]",
+    lambda n: b'{"messages":[],' + b",".join(b'"k%d":0' % i for i in range(n)) + b"}",
+    lambda n: b"[" + b",".join([b"1.5"] * n) + b"]",
+    lambda n: b'{"messages":[],"x":[' + b",".join(b"%d" % (10 ** 30 + i) for i in range(n)) + b"]}",
+], ids=["lists", "dicts", "small-dicts", "keys", "floats", "big-ints"])
+def test_what_a_body_is_charged_covers_what_parsing_it_costs(make):
+    """The figures behind PARSE_FACTOR and TOKEN_BYTES: bodies of nothing but tiny objects cost Python up to 27
+    times their size, all within what the front charges for them."""
+    data = make(100_000)
+    handler, refused = _handler("model")
+    tokens = data.count(b",") + data.count(b":") + data.count(b"[") + data.count(b"{") + 1
+    _, peak = _peak(lambda d: front.Handler.written(handler, front.Handler.checked(handler, d) or [[]]), data)
+    assert peak <= front.PARSE_FACTOR * len(data) + front.TOKEN_BYTES * tokens, (peak, len(data), tokens)
 
 
 def test_the_vision_kind_relays_chat_only_and_takes_two_screenshots_in_base64():
