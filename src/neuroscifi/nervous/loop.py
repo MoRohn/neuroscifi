@@ -90,7 +90,7 @@ from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, hygiene, intent, levels, places,
-               record, reflex, routing, sidecar, trials, verify, vocab)
+               record, reflex, routing, sidecar, trials, verify, vocab, words)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -182,8 +182,11 @@ QUESTION_REASONS = ("no_grant", "grant_expired", "device_not_granted", "origin_n
                     "risk_above_grant", "network_not_granted", "live_session_not_granted")
 QUESTION = ("{Agent} was asked to VERB (TARGET), which no grant allows (REASON). Nothing was done. To allow that, "
             "run: nsf nervous grant ...")
-INTERRUPTED = ("{Agent} stopped because an action was cut off midway and may or may not have happened: OBJECT. "
-               "Please look at the place before asking again.")
+# K10 (spec-v1 C6, N5): the question names the operation (VERB: what the cut-off step did, words.operation_words) and
+# its place (TARGET); confirming it makes one continuation that reads the place back first (runner.continue_interrupted)
+INTERRUPTED = ("{Agent} stopped because a step was cut off midway, so whether the step that VERB happened is not known "
+               "(in TARGET; the request: OBJECT). Confirm this question to have {agent} read TARGET back first and do "
+               "only what is missing; nothing starts again until then.")
 PERMANENCE_REFUSED = ("the request asks to remove something for good, and no grant allows removing for good here; "
                       "it is not done in a weaker way, such as moving it to the trash")
 BUDGET_WORDS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds")
@@ -194,6 +197,7 @@ READBACK_STEPS = 1
 READBACK_SECONDS = 20
 TOKEN_MARGIN = 1.25
 READBACK_WHY = "the final read-back needs what is left of the budget"
+CUT_OFF = " (cut off midway: whether this happened is not known)"           # v1 N2: a step left `performing` (D3)
 FAILED_WORDS = ("grant_revoked", "ladder_exhausted", "same_failure_twice", "no_plan", "no_level", "environment_lost",
                 "model_unavailable", "interrupted_action", "settings_unreadable")
 SCOPE_ENVIRONMENT = {"path_prefix": "files", "command_family": "terminal", "domain": "web", "http_host": "service",
@@ -250,7 +254,10 @@ class Result:
     not_found: str | None = None        # v1 N1 (N-d): the name of a target the request names that is not there
     place: str | None = None            # v1 N1: the place's name for that sentence
     other_changes: list = field(default_factory=list)  # v1 N1: what changed in the place outside the goal
-    place_unchecked: str | None = None  # v1 N1: why the place could not be compared (a NOT_CHECKED word)
+    place_unchecked: str | None = None  # v1 N1: why the place could not be compared (a NOT_CHECKED word, no_listing)
+    operations: list = field(default_factory=list)  # v1 N2: each changing operation performed ({"op", "said"})
+    place_compared: bool = False        # v1 N2: the whole place was compared before and after; nothing else changed
+    reconciled: dict | None = None      # v1 N2 (K10): what the read-back of an earlier cut-off operation found
 
 
 @dataclass
@@ -513,6 +520,11 @@ class Loop:
         self.place_first: pc.Percept | None = None
         self.others: list = []
         self.place_unchecked: str | None = None
+        self.place_compared = False         # v1 N2: compared at the last check, and nothing else changed
+        self.schema_refused = False         # v1 N2: the last refusal was n1's schema refusal (its own words)
+        self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+        held = self.s.task.get("checkpoint") or {}
+        self.reconcile_ref: dict | None = held.get("reconcile") if isinstance(held.get("reconcile"), dict) else None
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -843,7 +855,8 @@ class Loop:
         return {"phase": phase, "step": self.n, "episode": self.episode_id, "verified_steps": list(self.verified_steps),
                 "plan": digest(_canonical(body)) if body is not None else None, "plan_body": body,
                 "device": self.env.device, "skill": self.skill_id, "ceiling": self.s.ceiling,
-                "ceiling_reason": self.s.ceiling_reason, "grant": self.env.grant_id, "root": self.env.root}
+                "ceiling_reason": self.s.ceiling_reason, "grant": self.env.grant_id, "root": self.env.root} \
+            | ({"reconcile": self.reconcile_ref} if self.reconcile_ref is not None else {})
 
     # -- the step prompt --
     def handles(self) -> set:
@@ -866,7 +879,7 @@ class Loop:
     def refused_before(self, word: str, why: str | None = None) -> None:
         """A call refused by the registry's scoped check, or a derived value refused (no operation, so no step row)."""
         self.refusals += 1
-        self.refused_word = word
+        self.refused_word, self.schema_refused = word, False
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word} | ({"why": why} if why else {}))
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
@@ -944,7 +957,7 @@ class Loop:
         verdict = self.check_goal()
         if verdict.verdict == "pass" and not self.outstanding():
             self.word = "goal_verified"
-        elif verdict.verdict == "unknown" and not self.outstanding():
+        elif verdict.verdict == "unknown" and not self.outstanding() and not self.others:
             self.word = "goal_unknown"
         elif self.others:                   # v1 N1: something outside the goal changed: it cannot be made undone here
             self.word = "goal_failed"
@@ -1253,7 +1266,7 @@ class Loop:
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "out_of_scope", "why": why})
         self.history.append({"i": it.i, "how": how, "target": None, "verdict": "refused", "failed": []})
         self.refusals += 1
-        self.refused_word = "out_of_scope"
+        self.refused_word, self.schema_refused = "out_of_scope", False
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
@@ -1284,7 +1297,7 @@ class Loop:
                                 "lines": len(invalid["lines"])})
         self.history.append({"i": it.i, "how": how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
-        self.refused_word = word
+        self.refused_word, self.schema_refused = word, True
         key = _canonical({"i": it.i, "how": how, "target": target, "value": value})
         if self.refusals >= REFUSALS_IN_A_ROW or key in self.invalid_acts:
             self.word = "refused_repeatedly"
@@ -1302,7 +1315,7 @@ class Loop:
             self.word = reserved
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
-        self.refused_word = reason
+        self.refused_word, self.schema_refused = reason, False
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         if reason in QUESTION_REASONS:
@@ -1347,7 +1360,7 @@ class Loop:
             pending.effect = Effect("not_performed", None, 0)
             self.event("decision", {"phase": "decide", "step": pending.n, "refused": refusal})
             self.refusals += 1
-            self.refused_word = refusal
+            self.refused_word, self.schema_refused = refusal, False
             if self.refusals >= REFUSALS_IN_A_ROW:
                 self.word = "refused_repeatedly"
             return
@@ -1619,17 +1632,18 @@ class Loop:
         failed = tuple(i for i in range(len(goal)) if verdicts[i] == "fail")
         word = "fail" if failed else "unknown" if not goal or "unknown" in (verdicts[i] for i in range(len(goal))) \
             else "pass"
-        self.others, self.place_unchecked = [], None
-        if word == "pass":                  # v1 N1: verified only when nothing outside the goal changed in the place
+        self.others, self.place_unchecked, self.place_compared = [], None, False
+        # v1 N1: verified only when nothing outside the goal changed in the place; v1 N2 (N-e): an act whose result
+        # could not be checked is compared as well, so its report says what else changed or stayed as it was
+        if word == "pass" or (word == "unknown" and goal and self.performed):
             with self.track("verifying", "check the goal"):
                 self.others, self.place_unchecked = self.other_changes(goal, p, records, record_why)
+            self.place_compared = not self.others and self.place_unchecked is None
             independent = any(c.get("evidence") == "read_back" for c in claims.values())     # as `independent`
             if self.others:
-                word = "fail"
-            elif self.place_unchecked is not None and independent:
+                word = "fail" if word == "pass" else word
+            elif self.place_unchecked not in (None, "no_listing") and independent and word == "pass":
                 word = "unknown"            # it would be verified; the place could not be compared
-            else:
-                self.place_unchecked = None     # not verified on its own: the comparison changes nothing
         self.claims = [claims[i] for i in sorted(claims)]
         # R-12: verified on one read-back; R-15: the goal's channel is independent (a learning source) only when every
         # passed claim was read back or held before and one was read back
@@ -1690,8 +1704,8 @@ class Loop:
             found, why = verify.other_records(before, after, goal)
             if found is None:
                 return [], why
-        else:                               # web, desktop, phone: no listing of the place to compare (not checked)
-            return [], None
+        else:                               # web, desktop, phone: no listing of the place to compare (v1 N2: said so)
+            return [], "no_listing"
         shown = [self.redact(x)[:120] for x in found[:verify.OTHERS_SHOWN]]
         if len(found) > verify.OTHERS_SHOWN:
             shown.append(f"and {len(found) - verify.OTHERS_SHOWN} more")
@@ -1937,6 +1951,66 @@ class Loop:
         result.place = place_name(grant) if grant is not None else None
         return result
 
+    def reconcile(self) -> str | None:
+        """K10 (spec-v1 C6, N5): a continuation of a task cut off midway (runner.continue_interrupted, or a request
+        for the same thing again, runner.resubmitted) reads the place back before anything else. The cut-off task's
+        plan is this task's plan (no model call); its goal is checked on the final check's own decided read-back
+        (`check_goal`: a fresh look and a read of the goal's files and records, each decided by authority now), and
+        the cut-off step's own expectations on one more decided read of the files they name. Found: `already_done`
+        (the goal holds: nothing is done again; the read-back verifies it), `partly_done` (the step's effect is there,
+        the goal is not yet), `not_done` (none of the step's effect is there) or `unknown` (neither can be told:
+        nothing is done, never a blind repeat). Returns the stop word that ends the task, or None when the ordinary
+        loop goes on to do only what is missing. A refused look or read ends the task as any refusal does."""
+        ref = self.reconcile_ref
+        found = {"task": ref.get("task"), "operation": ref.get("operation"), "found": "unknown"}
+        self.reconciled = found
+        plan = ref.get("plan")
+        try:
+            self.set_plan(plan)
+        except (KeyError, TypeError, ValueError, pr.PredicateError):
+            plan = None
+        if not plan or not self.plan["goal"]:
+            self.event("decision", {"phase": "verify", "reconcile": "unknown"})
+            return "goal_unknown"
+        verdict = self.check_goal().verdict
+        step = next((s for s in record.steps(self.db, ref.get("episode") or "") if s["n"] == ref.get("step")), None)
+        expected = [g for g in (step or {}).get("predicates") or [] if isinstance(g, dict)
+                    and g.get("p") in pr.FILE_PREDICATES]
+        held = []
+        if expected:
+            files, _why = self.read_paths(sorted({g["path"] for g in expected}))
+            held = [verify.evaluate(g, None, self.percept, files=files) for g in expected]
+        if verdict == "pass":
+            found["found"] = "already_done"
+        elif held and all(h == "pass" for h in held):
+            found["found"] = "partly_done"
+        elif held and all(h == "fail" for h in held):
+            found["found"] = "not_done"
+        elif "pass" in held and "fail" in held:
+            found["found"] = "partly_done"
+        self.event("decision", {"phase": "verify", "reconcile": found["found"], "goal": verdict})
+        if found["found"] == "already_done":
+            # the goal was read back now, through operations authority decided: what the cut-off step did is checked
+            self.claims = [dict(c, evidence="read_back") if c["evidence"] == "unchanged" else c for c in self.claims]
+            self.goal_channel = "independent" if self.learnable() else self.goal_channel
+            return "goal_verified"
+        if found["found"] == "unknown":
+            return "goal_unknown"
+        return None
+
+    def operations(self) -> list:
+        """v1 N2 (N-e): each changing operation this task's episode performed or tried (performed or error), in step
+        order, as {"op", "said"} (words.operation_words of its row; its recorded arguments are already redacted)."""
+        if self.episode_id is None:
+            return []
+        out = []
+        for step in record.steps(self.db, self.episode_id):
+            if step["decision"] == "allowed" and step["result"] in ("performed", "error", "performing"):
+                said = words.operation_words(step)
+                if said is not None:
+                    out.append({"op": step["op"], "said": said + (CUT_OFF if step["result"] == "performing" else "")})
+        return out
+
     def learnable(self) -> bool:
         """Ruling R-15: every passed goal claim was read back or held before, and one was read back (an episode a skill
         or a worked example may come from)."""
@@ -1977,7 +2051,11 @@ class Loop:
                 if checkpoint.get("episode") == ep["id"] and checkpoint.get("plan_body"):
                     self.set_plan(checkpoint["plan_body"])
                 self.n = max((s["n"] for s in record.steps(self.db, ep["id"])), default=0)
-                self.ask(INTERRUPTED)
+                cut = next(s for s in record.steps(self.db, ep["id"]) if s["result"] == "performing"
+                           and authority.rank(s["risk"]) >= authority.rank("persistent"))
+                grant = next((g for g in authority.load(self.db) if g.id == self.env.grant_id), None)
+                self.ask(INTERRUPTED, verb=words.operation_words(cut) or "acted",
+                         target=place_name(grant) if grant is not None else self.env.kind)
                 return self.ended("interrupted_action")
         resume = resume or bool(checkpoint.get("episode"))
         if resume and checkpoint.get("episode"):
@@ -2000,7 +2078,12 @@ class Loop:
             self.ask(QUESTION, verb="remove for good", target=self.env.root or self.env.id, reason="risk_above_grant")
             return self.ended("risk_above_grant", refused_at_start=True)
         body = checkpoint.get("plan_body") if resume else None
-        if body is not None:
+        if body is None and self.reconcile_ref is not None and self.reconciled is None:
+            word = self.reconcile()               # K10: the earlier cut-off step read back before anything is done
+            if word is not None:
+                return self.ended(word)
+            self.baseline_read()
+        elif body is not None:
             self.set_plan(body)
             for n in self.verified_steps:
                 done = next((s for s in record.steps(self.db, self.episode_id) if s["n"] == n), None)
@@ -2069,6 +2152,8 @@ class Loop:
                           for c in self.claims]
         result.not_checked = [dict(c, subject=self.redact(c["subject"])) for c in self.not_checked]
         result.other_changes, result.place_unchecked = list(self.others), self.place_unchecked
+        result.place_compared, result.reconciled = self.place_compared, self.reconciled
+        result.operations = self.operations()
         if word == "goal_verified" and not self.independent():
             # R-12: every passed goal predicate is the act's own answer, its own written text, or held before
             outcome, reason, result.unchecked = "unverified", None, True
@@ -2102,6 +2187,8 @@ class Loop:
         elif outcome in ("unverified", "exhausted") and self.channels:
             channel = verify.weakest(self.channels)
         result.outcome, result.reason, result.channel = outcome, reason, channel
+        if reason == "value_not_in_plan" and self.schema_refused:
+            result.reason = words.SCHEMA_REASON         # v1 N2: the step word stays; the report says it as it was
         result.usage = self._usage()
         if self.episode_id is not None:
             final = self.percept

@@ -216,7 +216,7 @@ def test_mcp_call_end_to_end(world):
     action = task["result"]["action"]
     assert (task["status"], action["outcome"], action["channel"]) == ("partial", "unverified", "same_channel")
     assert [c["evidence"] for c in action["checked"]] == ["acknowledged"]
-    assert "done, not independently checked" in task["result"]["answer"][0]["text"]
+    assert "the result was not checked another way" in task["result"]["answer"][0]["text"]
     found = record.steps(db, action["episode"])
     assert len(found) == 1 and found[0]["verdict"] == "pass"
     assert found[0]["op"] == "mcp_call" and found[0]["args"]["tool"] == "echo"

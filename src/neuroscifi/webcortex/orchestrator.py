@@ -3293,6 +3293,9 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
                             served conditionally from the public cache. Idempotent: while a child of this task is
                             queued or running it is returned (requeued 'existing') instead of creating another; the
                             check and the insert are one transaction.
+    an action that failed -> Conflict (never started again on its own), except one cut off midway (v1 K10): its one
+                            continuation, which reads the place back first and does only what is missing, as
+                            confirming its question does (that question is answered with REQUEUED_ANSWER).
     anything else        -> Conflict.
     Returns the queued task with `resumed_from` (the given id) and `requeued` ('same', 'child' or 'existing').
     Every caller is an owner surface (CLI, console, Pocket, voice): a background task queued again here is owner-asked
@@ -3308,16 +3311,30 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
             # Wave 4 lane D (review3b L6/N5 (f)): an autonomous task outside the day's window counts again once
             # queued (scheduler._window), so the day's task count is checked here, in the transaction that queues it
             _within_task_count(db, now, path="owner")       # R1-C: the owner's re-queue: the cap only
-        if task["mode"] == ACT and (task["status"] == "failed" or crashed):
+        continued = None
+        if task["mode"] == ACT and task["status"] == "failed":     # v1 K10: cut off midway -> its one continuation
+            asked = db.execute("SELECT id, resolved_at FROM pending WHERE scope=? ORDER BY id DESC LIMIT 1",
+                               (f"web:action:{task_id}",)).fetchone()
+            continued = continue_interrupted(db, {"id": asked[0] if asked else None,
+                                                  "scope": f"web:action:{task_id}"}, True, now)
+            if continued is not None and asked is not None and asked[1] is None:
+                db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?",
+                           (now, REQUEUED_ANSWER, asked[0]))
+            if continued is not None and continued["created"]:
+                background.asked_by_owner(db, continued["continuation"], task["origin"], now)
+        if continued is None and task["mode"] == ACT and (task["status"] == "failed" or crashed):
             raise Conflict(f"Task {task_id} is an action that {'failed' if task['status'] == 'failed' else 'stopped'}"
                            "; an action is never started again on its own. Ask for it again to have it done")
-        if task["status"] == "failed" or crashed:
+        if continued is None and (task["status"] == "failed" or crashed):
             state.update_task(db, task_id, now, status="queued", stage=None, finished_at=None, error=None,
                               lease_holder=None, lease_expires_at=None, cancel_requested=0)
             state.log_event(db, task_id, "resumed", {"requeued": True, "worker_stopped": crashed, "stages_done":
                                                      (task["checkpoint"] or {}).get("stages_done", [])}, now)
             background.asked_by_owner(db, task_id, task["origin"], now)
             store.bump_state_version(db)
+    if continued is not None:
+        return get(db, continued["continuation"], family=family) | {
+            "resumed_from": task_id, "requeued": "child" if continued["created"] else "existing"}
     if task["status"] == "failed" or crashed:
         return get(db, task_id, family=family) | {"resumed_from": task_id, "requeued": "same"}
     if task["status"] not in ("partial", "cancelled"):
@@ -3345,6 +3362,25 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
     if existing is not None:
         return get(db, existing, family=family) | {"resumed_from": task_id, "requeued": "existing"}
     return get(db, child, family=family) | {"resumed_from": task_id, "requeued": "child"}
+
+
+REQUEUED_ANSWER = "queued again from the task list: read the place back first, then do only what is missing"
+
+
+def continue_interrupted(db, current: dict, confirm: bool, now) -> dict | None:
+    """v1 K10: the owner's answer to the question of an action cut off midway (nervous.runner.continue_interrupted:
+    one continuation that reads the place back first, made now or found); None when `current` is not such a question.
+    Caller owns the transaction."""
+    from ..nervous import runner
+    if runner.interrupted_question(db, current) is None:
+        return None
+    return runner.continue_interrupted(db, current, confirm, now, insert=insert)
+
+
+def interrupted_answer(db, current: dict):
+    """True/False when a cut-off action's question was answered (a continuation made / declined), else None."""
+    from ..nervous import runner
+    return runner.answered(db, current) if runner.interrupted_question(db, current) is not None else None
 
 
 def _open_child(db, parent_id):

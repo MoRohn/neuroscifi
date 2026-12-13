@@ -592,6 +592,8 @@ def apply_review(db, current: dict, confirm: bool, now) -> dict:
     web:knowledge:<id>  confirm=True -> accepted, False -> rejected
     web:monitor:<id>    confirm=True -> the proposed monitor becomes active (due now), False -> stopped
     web:research:<id>   confirm=True -> the proposed task is queued for the worker, False -> cancelled
+    web:action:<task>   (an action cut off midway only: v1 K10) confirm=True -> its one continuation, which reads the
+                        place back first (orchestrator.continue_interrupted), False -> recorded, nothing starts
     Other web questions (web:contested:..., web:review:<task> aggregates, web:finding:<monitor>:<task> monitor
     findings) are informational: answer them without confirm.
     """
@@ -629,6 +631,11 @@ def apply_review(db, current: dict, confirm: bool, now) -> dict:
                           error="proposal declined by the owner")
         state.log_event(db, ident, "cancelled", {"reason": "proposal declined by the owner"}, now)
         return {"kind": "research", "id": ident, "status": "cancelled"}
+    if kind == "action":                # v1 K10: an action cut off midway; any other action question is informational
+        from . import orchestrator
+        answered = orchestrator.continue_interrupted(db, current, bool(confirm), now)
+        if answered is not None:
+            return answered
     raise ValidationError(f"Question {current['id']} ({current['scope']}) is informational; answer it without "
                           "confirm")
 
@@ -673,6 +680,9 @@ def review_outcome(db, current: dict):
         if found is None or found[1] == "proposed":
             return None
         return found[0] != "cancelled"
+    if kind == "action":
+        from . import orchestrator
+        return orchestrator.interrupted_answer(db, current)
     return None
 
 
