@@ -1920,7 +1920,7 @@ def _scrub_observations(db, task_id):
         obs = value.get("observation") or {}
         changed = False
         if obs.get("task_id") == task_id or value.get("task_id") == task_id:
-            for k in ("observation", "error_analysis", "task_id"):
+            for k in ("observation", "error_analysis", "attribution", "task_id"):
                 changed |= value.pop(k, None) is not None
             value["observation"] = {"forgotten": True}
         kept = [o for o in value.get("observations") or [] if o.get("task_id") != task_id]

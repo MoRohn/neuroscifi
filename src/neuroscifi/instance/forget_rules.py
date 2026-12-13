@@ -651,7 +651,8 @@ INDIVIDUAL = {
               _SEVERAL, _TITLE_SEVERAL)),
     "web_predictions": Rule(
         "cascade", "Predictions about a forgotten knowledge item or hypothesis are deleted; one settled by a "
-        "forgotten task keeps its outcome but loses what the task observed (detail, task_id). A forgotten root in "
+        "forgotten task keeps its outcome but loses what the task observed (detail, with the failure's cause "
+        "attribution, and task_id). A forgotten root in "
         "the expectation is replaced by its label, and in the criteria (the subject key they copy) and the detail "
         "(the observations that did not settle it: a statement and its key) relabelled as the text and the key are.",
         by=("instance.governance:_drop_predictions", "instance.governance:_drop_knowledge",

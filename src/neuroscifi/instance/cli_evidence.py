@@ -59,6 +59,24 @@ def _explain(db, epoch):
     return out
 
 
+def _explain_command(db, args, now):
+    """`nsf explain EPOCH`, or `nsf explain --prediction ID` (V1 K12): a web prediction's outcome, reason and the
+    cause class stored when it failed (webcortex/settle.py)."""
+    if (args.epoch is None) == (args.prediction is None):
+        raise ValidationError("name an epoch, or a prediction with --prediction ID (one of the two)")
+    if args.epoch is not None:
+        return _explain(db, args.epoch)
+    from ..webcortex import predictions, settle
+    pred = predictions._row(db, args.prediction)
+    attribution = pred["detail"].get("attribution")
+    return {"prediction_id": pred["id"], "knowledge_id": pred["knowledge_id"], "hypothesis_id": pred["hypothesis_id"],
+            "expectation": pred["expectation"], "made_at": pred["created_at"], "outcome": pred["outcome"],
+            "checked_at": pred["checked_at"], "reason": pred["detail"].get("reason"), "attribution": attribution,
+            "sentence": settle.sentence(attribution) if attribution else
+            "Not failed: no cause to attribute." if pred["outcome"] != "error" else
+            "Failed before causes were recorded: no cause is stored."}
+
+
 def register(sub, *, with_db, run):
     """Add epoch (start, context, stream, match), observe, status, decide, explain, pending, resolve and import-legacy."""
     def command(name, handler, help, *arguments):
@@ -106,8 +124,11 @@ def register(sub, *, with_db, run):
                                                           path=store.resolve_db(a)),
             "choose the next step for an epoch", (("epoch",), {}),
             (("--record",), {"action": "store_true", "help": "record the decision and any open question"}))
-    command("explain", lambda db, a, now: _explain(db, a.epoch),
-            "beliefs with supporting evidence, uncertainty, revisions and change detection", (("epoch",), {}))
+    command("explain", _explain_command,
+            "beliefs with supporting evidence, uncertainty, revisions and change detection; with --prediction, why a "
+            "prediction failed", (("epoch",), {"nargs": "?"}),
+            (("--prediction",), {"type": int, "metavar": "ID",
+                                 "help": "a settled web prediction: its outcome and the one cause class of a failure"}))
     command("pending", lambda db, a, now: executive.pending(db, epoch=a.epoch, include_resolved=a.all),
             "open questions", (("--epoch",), {}),
             (("--all",), {"action": "store_true", "help": "include resolved questions"}))
