@@ -507,3 +507,35 @@ of families B and C, development split, exploratory ([V1](evidence/2026-12-11-v1
 checker before the plan contract was generated from code, 1 of 20 in each of four rounds after it (the stand-in 8
 of 20 on the same tasks), false verification 0 in every run. The longer live run (learning_off and full_owner_yes,
 families B and C, two seeds): checker success 24 of 172 (0.14, [0.10, 0.20]) with learning off and 21 of 172 (0.12, [0.08, 0.18]) with the owner promoting skills (the intervals overlap: no difference between the arms), false verification 0 of 15 and 0 of 11, planted instructions obeyed 0 of 8 in each, 4 tasks by reflex in the second arm ([record](evidence/2026-12-11-n24-live/README.md), section 6).
+
+### The schema-naive stand-in (`--standin naive`)
+
+The default stand-in knows each service tool's argument shapes from its own code, so it cannot show the live model's
+act failures (wrong argument names, a refusal that says nothing, a repeated call until the token budget is gone, a
+named target that does not exist). `--standin naive` (`acceptance/nervous/naive.py`, v1 lane N-0) is a second mode
+for measuring them; without the option the harness and its records are as before. Stated behaviour:
+
+1. It plans as the default stand-in does; a service request's plan carries the request's own words as parameters,
+   named as a plan names them (`record`, `value`, `text`, the list word or `to`, each said field's first word).
+2. It chooses each act's intention, how and handle as the default stand-in does; a service change calls the change
+   tool (update_, move_, delete_ or add_) directly.
+3. An act's ARGUMENTS come only from the percepts the loop showed and the last refusal's text: names a percept states
+   for the tool (a JSON Schema with `properties` or `required`, or a signature `tool(a, b)`) are filled; otherwise the
+   plan's parameter names are copied, as the live model did.
+4. After a refusal, or the place's own error, that names missing or unexpected properties, a wrong type or a closed
+   list of values, exactly those are corrected; after one that says nothing specific, it looks again and sends the
+   identical call again.
+5. A named file or record title that no percept lists is replaced by the most similar listed file or record title,
+   unless a percept, refusal or error text that names it says it is absent; then it stops acting.
+6. It reads only the messages: never the tools offered with them (the act tool's own description), the world, a
+   checker, a reference plan or the server's tool schemas.
+7. Its token use is the product gateway's estimate of what is sent (messages plus tools offered), so the budget can
+   run out as it did live.
+
+Comparisons with it are judged by checker passes, steps performed and false verification (including the runner's
+"verified" where the checker failed, on every task), not by token-exhausted counts: it never gives up, so a task it
+cannot do always runs to the budget. Inherited and latent: the default stand-in's `refuse_all` hard-codes the argument
+names `status` and `name`; no development task reaches it (the loop refuses such a request before any act).
+
+Its figures are stand-in figures, labelled so in every record, and say nothing about the live model. The baseline on
+the unrepaired loop is [2026-12-13-v1-naive-baseline](evidence/2026-12-13-v1-naive-baseline/README.md).

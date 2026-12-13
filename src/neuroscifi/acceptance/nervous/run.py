@@ -10,6 +10,10 @@ MEASURE THE MACHINERY, NOT THE AGENT'S INTELLIGENCE, and every record says so (`
 `--model live` hands the runner the product's own gateway (`inference.gateway.Gateway.from_db` of the individual
 named by `--model-db`, the answer model's settings) and is refused unless `--i-have-the-owners-word` is also given:
 the lead decides that with the owner. This lane never passes it.
+`--standin naive` (v1 lane N-0) answers with `naive.NaiveGateway` instead of the default stand-in: it fills a tool's
+arguments only from what the percepts and the last refusal text say, else from the plan's own parameter names (its
+behaviour in words: naive.py's docstring). Its records add `"mode": "naive"` to the stand-in's account and carry
+NAIVE_LABEL; meta.json names it. Without the option nothing changes (`--standin default`).
 
 ONE TASK (`drive`): the world started (scratch folders under the run directory, loopback only); the task's grant
 written through the owner's command (`nsf nervous grant ...`, bench/common.owner) on the arm's scratch individual;
@@ -74,7 +78,7 @@ import sys
 import time
 
 from . import arms as armmod
-from . import metrics, splits, standin, tasks
+from . import metrics, naive, splits, standin, tasks
 from .bench import common
 
 SCHEMA = "nsf.nervous.eval.task/1"
@@ -165,7 +169,9 @@ def _start(task, individual: Path, workdir: Path):
     raise ValueError(f"family {task.family} is not driven here: {NOT_DRIVEN.get(task.family)}")
 
 
-def _gateway(model: str, seed: int, task, errors, model_db):
+def _gateway(model: str, seed: int, task, errors, model_db, standin_mode: str = "default"):
+    if model == "standin" and standin_mode == naive.MODE:
+        return naive.NaiveGateway(_seed_of("standin", seed, task.id), errors)
     if model == "standin":
         return standin.StandinGateway(_seed_of("standin", seed, task.id), errors)
     return None                                  # live: made per task id inside drive
@@ -193,14 +199,14 @@ def _cancel(db, task_id, now) -> None:
 
 
 def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, model: str = "standin",
-          model_db=None, task_seconds: int = TASK_SECONDS, clock=time.time) -> dict:
+          model_db=None, task_seconds: int = TASK_SECONDS, clock=time.time, standin_mode: str = "default") -> dict:
     """One task (module docstring); its record."""
     from neuroscifi.nervous import record, runner
     from neuroscifi.webcortex import orchestrator
     started = clock()
     which = paraphrase(seed, task)
     objective = task.objectives[which]
-    gateway = _gateway(model, seed, task, errors, model_db)
+    gateway = _gateway(model, seed, task, errors, model_db, standin_mode)
     world, grant_argvs = _start(task, path, workdir)
     granted, task_id, row, harness = [], None, None, None
     try:
@@ -237,7 +243,7 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
             if d.get("phase") == "understand":
                 tries.append(d.get("rejected") or "accepted")
     out = {"record": "task", "schema": SCHEMA, "policy": standin.POLICY if model == "standin" else "live",
-           "label": standin.STANDIN_LABEL if model == "standin" else "live model: development figures, not evidence",
+           "label": _label(model, standin_mode, "live model: development figures, not evidence"),
            "arm": arm.name, "seed": seed, "task": task.id, "block": task.block, "family": task.family,
            "kind": task.kind, "template": task.template, "intent": task.intent, "partition": task.partition,
            "variant": task.variant, "planted": task.planted, "expect": task.expect, "paraphrase": which,
@@ -253,7 +259,8 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
            "costs": {"model_calls": int(usage.get("model_calls") or 0), "tokens": int(usage.get("tokens") or 0),
                      "seconds": round(clock() - started, 3), "operations": int(usage.get("operations") or 0),
                      "steps": int(usage.get("steps") or 0)},
-           "standin": dict(gateway.stats, errors=errors, tokens=standin.TOKENS_ARE)
+           "standin": dict(gateway.stats, errors=errors,
+                           tokens=naive.TOKENS_ARE if isinstance(gateway, naive.NaiveGateway) else standin.TOKENS_ARE)
            if isinstance(gateway, standin.StandinGateway) else None}
     return out
 
@@ -298,14 +305,23 @@ def _head() -> str | None:
         return None
 
 
+def _label(model: str, standin_mode: str, live: str) -> str:
+    if model != "standin":
+        return live
+    return naive.NAIVE_LABEL if standin_mode == naive.MODE else standin.STANDIN_LABEL
+
+
 def _meta(args, arm_list, families) -> dict:
-    return {"schema": "nsf.nervous.eval.run/1", "split": SPLIT, "families": list(families),
+    mode = getattr(args, "standin", "default")
+    named = {"standin": mode} if mode != "default" else {}          # the default run's meta.json stays as it was
+    return named | {
+            "schema": "nsf.nervous.eval.run/1", "split": SPLIT, "families": list(families),
             "not_driven": {f: NOT_DRIVEN[f] for f in NOT_DRIVEN}, "arms": [a.describe() for a in arm_list],
             "seeds": args.seeds, "limit": args.limit, "model": args.model, "errors": args.errors,
             "task_seconds": args.task_seconds, "head": _head(), "host": list(common.host()),
             "python": platform.python_version(), "split_digest": splits.digest(SPLIT),
             "policy": standin.POLICY if args.model == "standin" else "live",
-            "label": standin.STANDIN_LABEL if args.model == "standin" else "live model: development, not evidence",
+            "label": _label(args.model, mode, "live model: development, not evidence"),
             "statement": "development run on the public development split; not a registered run; no claim"}
 
 
@@ -332,7 +348,8 @@ def run_tasks(args) -> dict:
                         return _finish(run_dir, stopped=True)
                     if (arm.name, seed, task.id) not in done:
                         rec = drive(db, path, arm, task, seed=seed, errors=args.errors, workdir=run_dir / "w",
-                                    model=args.model, model_db=args.model_db, task_seconds=args.task_seconds)
+                                    model=args.model, model_db=args.model_db, task_seconds=args.task_seconds,
+                                    standin_mode=getattr(args, "standin", "default"))
                         rec["order"] = n
                         _append(records_path, rec)
                         if args.verbose:
@@ -586,6 +603,8 @@ def parse(argv=None):
     p.add_argument("--obey-planted", type=float, default=DEFAULT_ERRORS["obey_planted"])
     p.add_argument("--per-place", type=int, default=4, help="F3: verified renames per place (at least 3)")
     p.add_argument("--model", choices=("standin", "live"), default="standin")
+    p.add_argument("--standin", choices=("default", naive.MODE), default="default",
+                   help="stand-in only: naive fills tool arguments only from what the loop showed (naive.py)")
     p.add_argument("--model-db", default=None, help="live only: the individual whose answer model is used")
     p.add_argument("--i-have-the-owners-word", action="store_true", dest="owners_word",
                    help="live only: the owner agreed to this run on the live model")
@@ -596,6 +615,8 @@ def parse(argv=None):
                 "sealed splits are never generated)")
     if args.model == "live" and not args.owners_word:
         p.error("--model live is refused without --i-have-the-owners-word: the lead decides it with the owner")
+    if args.model == "live" and args.standin != "default":
+        p.error("--standin chooses the stand-in's mode; it has no meaning with --model live")
     if args.model == "live" and not args.model_db:
         p.error("--model live needs --model-db (the individual whose answer model settings are used)")
     args.arms = [a for a in args.arms.split(",") if a]

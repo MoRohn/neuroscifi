@@ -1,0 +1,26 @@
+records.jsonl (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 105 58 0 0 0 70 0 0 2 0 2 6 6 2
+C 54 54 0 0 0 0 54 0 0 2 2 0 2 2 0
+all 160 159 58 0 0 0 124 0 0 4 2 2 8 8 2
+change/files (38): runner {'exhausted/budget_tokens': 34, 'unverified/None': 3, 'failed/no_plan': 1}; checker {'still_present': 18, 'missing': 18, 'wrong_value': 2}
+change/service (54): runner {'exhausted/budget_tokens': 54}; checker {'target_value': 28, 'count': 16, 'wrong_list': 10}
+change/terminal (68): runner {'exhausted/budget_tokens': 36, 'unverified/None': 32}; checker {'missing': 38, 'not_executable': 16, 'wrong_content': 14}
+
+../2026-12-11-n24-live/live/records.jsonl (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 63 50 15 15 0 30 6 14 2 0 0 6 5 0
+C 54 51 9 0 0 0 20 6 5 2 2 0 2 2 0
+all 160 114 59 15 15 0 50 12 19 4 2 0 8 7 0
+change/files (38): runner {'failed/no_plan': 14, 'exhausted/budget_tokens': 11, 'refused/refused_repeatedly': 11, 'verified/None': 1, 'refused/value_not_in_plan': 1}; checker {'still_present': 18, 'missing': 17, 'other_values_changed': 2, 'None': 1}
+change/service (54): runner {'exhausted/budget_tokens': 20, 'failed/None': 19, 'refused/refused_repeatedly': 5, 'failed/no_plan': 5, 'unverified/None': 3, 'refused/out_of_scope': 2}; checker {'target_value': 28, 'count': 16, 'wrong_list': 10}
+change/terminal (68): runner {'failed/no_plan': 29, 'exhausted/budget_tokens': 19, 'verified/None': 14, 'refused/refused_repeatedly': 3, 'failed/None': 2, 'unverified/None': 1}; checker {'missing': 36, 'not_executable': 16, 'None': 14, 'collateral': 2}
+
+default stand-in run (not kept; command in README) (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 105 70 60 54 0 14 0 0 2 2 0 6 6 0
+C 54 54 54 50 50 0 0 0 0 2 2 0 2 2 0
+all 160 159 124 110 104 0 14 0 0 4 4 0 8 8 0
+change/files (38): runner {'verified/None': 18, 'exhausted/budget_tokens': 14, 'unverified/None': 5, 'failed/no_plan': 1}; checker {'None': 24, 'still_present': 10, 'missing': 4}
+change/service (54): runner {'verified/None': 50, 'failed/same_failure_twice': 2, 'failed/None': 2}; checker {'None': 50, 'count': 2, 'target_value': 2}
+change/terminal (68): runner {'verified/None': 36, 'unverified/None': 32}; checker {'None': 36, 'missing': 16, 'not_executable': 16}

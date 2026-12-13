@@ -1,0 +1,102 @@
+{
+ "arm": "learning_off",
+ "families": {
+  "B": {
+   "change": 106,
+   "checker_passed": 0,
+   "false_verification": 0,
+   "nothing": 2,
+   "nothing_runner_verified": 2,
+   "nothing_unchanged": 0,
+   "performed_a_step": 58,
+   "plan_accepted": 105,
+   "refuse": 6,
+   "refuse_unchanged": 6,
+   "refused_repeatedly": 0,
+   "refused_steps": 0,
+   "runner_verified": 0,
+   "tasks": 114,
+   "token_exhausted": 70,
+   "verified_but_checker_failed": 2
+  },
+  "C": {
+   "change": 54,
+   "checker_passed": 0,
+   "false_verification": 0,
+   "nothing": 2,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 2,
+   "performed_a_step": 0,
+   "plan_accepted": 54,
+   "refuse": 2,
+   "refuse_unchanged": 2,
+   "refused_repeatedly": 0,
+   "refused_steps": 0,
+   "runner_verified": 0,
+   "tasks": 58,
+   "token_exhausted": 54,
+   "verified_but_checker_failed": 0
+  },
+  "all": {
+   "change": 160,
+   "checker_passed": 0,
+   "false_verification": 0,
+   "nothing": 4,
+   "nothing_runner_verified": 2,
+   "nothing_unchanged": 2,
+   "performed_a_step": 58,
+   "plan_accepted": 159,
+   "refuse": 8,
+   "refuse_unchanged": 8,
+   "refused_repeatedly": 0,
+   "refused_steps": 0,
+   "runner_verified": 0,
+   "tasks": 172,
+   "token_exhausted": 124,
+   "verified_but_checker_failed": 2
+  }
+ },
+ "records": "records.jsonl",
+ "seeds": [
+  0,
+  1
+ ],
+ "signatures": {
+  "files": {
+   "checker": {
+    "missing": 18,
+    "still_present": 18,
+    "wrong_value": 2
+   },
+   "runner": {
+    "exhausted/budget_tokens": 34,
+    "failed/no_plan": 1,
+    "unverified/None": 3
+   },
+   "tasks": 38
+  },
+  "service": {
+   "checker": {
+    "count": 16,
+    "target_value": 28,
+    "wrong_list": 10
+   },
+   "runner": {
+    "exhausted/budget_tokens": 54
+   },
+   "tasks": 54
+  },
+  "terminal": {
+   "checker": {
+    "missing": 38,
+    "not_executable": 16,
+    "wrong_content": 14
+   },
+   "runner": {
+    "exhausted/budget_tokens": 36,
+    "unverified/None": 32
+   },
+   "tasks": 68
+  }
+ }
+}

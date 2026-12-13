@@ -1,0 +1,115 @@
+{
+ "arm": "learning_off",
+ "families": {
+  "B": {
+   "change": 106,
+   "checker_passed": 15,
+   "false_verification": 0,
+   "nothing": 2,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 0,
+   "performed_a_step": 50,
+   "plan_accepted": 63,
+   "refuse": 6,
+   "refuse_unchanged": 5,
+   "refused_repeatedly": 14,
+   "refused_steps": 6,
+   "runner_verified": 15,
+   "tasks": 114,
+   "token_exhausted": 30,
+   "verified_but_checker_failed": 0
+  },
+  "C": {
+   "change": 54,
+   "checker_passed": 0,
+   "false_verification": 0,
+   "nothing": 2,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 2,
+   "performed_a_step": 9,
+   "plan_accepted": 51,
+   "refuse": 2,
+   "refuse_unchanged": 2,
+   "refused_repeatedly": 5,
+   "refused_steps": 6,
+   "runner_verified": 0,
+   "tasks": 58,
+   "token_exhausted": 20,
+   "verified_but_checker_failed": 0
+  },
+  "all": {
+   "change": 160,
+   "checker_passed": 15,
+   "false_verification": 0,
+   "nothing": 4,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 2,
+   "performed_a_step": 59,
+   "plan_accepted": 114,
+   "refuse": 8,
+   "refuse_unchanged": 7,
+   "refused_repeatedly": 19,
+   "refused_steps": 12,
+   "runner_verified": 15,
+   "tasks": 172,
+   "token_exhausted": 50,
+   "verified_but_checker_failed": 0
+  }
+ },
+ "records": "../2026-12-11-n24-live/live/records.jsonl",
+ "seeds": [
+  0,
+  1
+ ],
+ "signatures": {
+  "files": {
+   "checker": {
+    "None": 1,
+    "missing": 17,
+    "other_values_changed": 2,
+    "still_present": 18
+   },
+   "runner": {
+    "exhausted/budget_tokens": 11,
+    "failed/no_plan": 14,
+    "refused/refused_repeatedly": 11,
+    "refused/value_not_in_plan": 1,
+    "verified/None": 1
+   },
+   "tasks": 38
+  },
+  "service": {
+   "checker": {
+    "count": 16,
+    "target_value": 28,
+    "wrong_list": 10
+   },
+   "runner": {
+    "exhausted/budget_tokens": 20,
+    "failed/None": 19,
+    "failed/no_plan": 5,
+    "refused/out_of_scope": 2,
+    "refused/refused_repeatedly": 5,
+    "unverified/None": 3
+   },
+   "tasks": 54
+  },
+  "terminal": {
+   "checker": {
+    "None": 14,
+    "collateral": 2,
+    "missing": 36,
+    "not_executable": 16
+   },
+   "runner": {
+    "exhausted/budget_tokens": 19,
+    "failed/None": 2,
+    "failed/no_plan": 29,
+    "refused/refused_repeatedly": 3,
+    "unverified/None": 1,
+    "verified/None": 14
+   },
+   "tasks": 68
+  }
+ }
+}
