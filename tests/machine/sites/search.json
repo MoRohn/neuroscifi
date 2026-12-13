@@ -1,0 +1,10 @@
+{
+ "class": "pending",
+ "package": "MS-19",
+ "about": "nsf web searxng start|stop on a Mac: through the search engine's service (its own process), which runs the control M7 first",
+ "sites": {
+  "neuroscifi.webcortex.cli:_mac_search": {
+   "layer:.adapters": 1
+  }
+ }
+}

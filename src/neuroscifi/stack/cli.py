@@ -207,6 +207,36 @@ def _act(a, names, host, db, tell) -> list[dict]:
     return out
 
 
+def _mac_control(report) -> None:
+    """On a Mac (MS-19), the control M7 (AM-6.11) as one more required check of the search engine: from inside its
+    container, this Mac's own services must not answer, and the internet must. A control that fails stops the
+    container (decision D1: search stays blocked). Nothing is added on Linux, whose search engine is the Spark's."""
+    from . import contract, native_search, services
+    host = services.Host()
+    native = services._native("search", host)
+    if native is None:
+        return
+    if not native.engine_answers(host._home()):
+        status, detail = "not_run", "the search engine's virtual machine does not run"
+    else:
+        found = native_search.control(host, native)
+        status = found["verdict"] if found["verdict"] in ("pass", "fail") else "cannot_check"
+        detail = found.get("detail") or "the control gave no detail"
+        if status != "pass" and native_search._container_state(native, host._home()) == "running":
+            native_search.container(host, native).stop()
+            detail += "; the search engine was stopped (decision D1)"
+    report["m7"] = status                 # contract.plain's first lines then say that a failing engine is stopped
+    search = next(s for s in report["services"] if s["service"] == "search")
+    search["results"].append({"row": "M7", "endpoint": "search", "status": status, "required": True,
+                              "detail": f"this Mac's own services from inside the search engine: {detail}",
+                              "shape": {}, "ms": 0})
+    every = [r for s in report["services"] for r in s["results"]]
+    report["summary"] = {k: sum(1 for r in every if r["status"] == k) for k in contract.STATUSES}
+    report["required_not_passed"] = [f"{r['row']}:{r['endpoint']}" for r in every
+                                     if r["required"] and r["status"] in ("fail", "not_run", "cannot_check")]
+    report["exit"] = contract.exit_code(report)
+
+
 def _probe(a, names) -> int:
     """`nsf services probe`: the checks of `stack.contract`, then the report (plain lines or --json) and, with --out,
     one write of the JSON report to a file that did not exist. The checks open nothing for writing."""
@@ -226,6 +256,8 @@ def _probe(a, names) -> int:
     except ValueError:
         print("nsf services: the service rows cannot be read", file=sys.stderr)
         return 2
+    if "search" in names:
+        _mac_control(report)
     code, problem = report["exit"], None
     if a.out is not None:
         try:

@@ -3,7 +3,16 @@ This is what setup will do:
   NeuroSciFi itself: your individual, the owner console and Pocket for your phones.
       Setup: will set it up.
   The search engine: research looks things up on the web through your own search engine.
-      Now: cannot run here (the search engine is blocked on a Mac until a test on a Mac shows that the search engine's virtual machine cannot reach this Mac's own services (control M7); Docker Desktop opens them to every container by default (host.docker.internal) (decision D1)). Setup: leaves it out for now; NeuroSciFi works without it.
+      Now: not installed (missing the search engine's virtual machine (Colima, Lima and the docker command, and the machine's disk) and its image). Setup: will download about 792 MB, then start it.
+      Runs on: SearXNG, the same pinned image with the same container settings as on the DGX Spark, in a small Linux virtual machine: NeuroSciFi's own (Colima 0.10.3 with Lima 2.2.1, Apple's Virtualization framework), or a Docker Desktop already installed on this Mac (licence: AGPL-3.0 (SearXNG), MIT (Colima), Apache-2.0 (Lima and the docker command); a Docker Desktop of your own comes with its licence (free for personal use and small businesses, paid for larger ones)).
+      Needs first: Colima 0.10.3, Lima 2.2.1 and the docker command 29.10.2, downloaded from their publishers and each checked against its sha256 (about 64 MB), into NeuroSciFi's own folder: no Homebrew and no administrator's password. Licence: MIT (Colima), Apache-2.0 (Lima, the docker command).
+      Needs first: the virtual machine's disk, about 332 MB to download (Colima checks it against the sha512 its version carries), and the search engine's image, about 395 MB; the machine's two disks may grow to 16 GB on this Mac. Licence: Ubuntu's (the machine's disk), AGPL-3.0 (SearXNG).
+      Needs first: a Mac with Apple silicon on macOS 13 or later that can run virtual machines (a Mac that is itself a virtual machine cannot), its current version (not pinned). Licence: Apple's.
+      Limitation: the search engine runs inside a small Linux virtual machine on this Mac (2 processors and 2 GB of memory while it runs).
+      Limitation: it is switched on only once a check on this Mac shows that its container cannot reach this Mac's own services (control M7); until then, and whenever that check does not pass, it is blocked (decision D1).
+      Limitation: with Docker Desktop that check is expected to fail: Docker Desktop opens this Mac's own services to every container (host.docker.internal), and NeuroSciFi cannot close that inside Docker Desktop.
+      Limitation: nothing of it has run on a real Mac Studio yet.
+      Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
   The local model: answers and research are written on this computer.
       Now: cannot run here (the local model is not built for a Mac yet: package MS-24a builds it). Setup: leaves it out for now; NeuroSciFi works without it.
   Memory by meaning: memory finds a fact asked in other words.
@@ -43,5 +52,5 @@ This is what setup will do:
       Setup: will turn it on (you can turn it off at any time).
 
   To download: about 3 GB from the internet.
-  Memory: all of them together hold about 9 GB. What setup starts now needs about 9 GB; 107 GB is free.
+  Memory: all of them together hold about 11 GB. What setup starts now needs about 11 GB; 107 GB is free.
   Time: about 10 minutes, most of it the download.
