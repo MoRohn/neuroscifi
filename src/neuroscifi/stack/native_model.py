@@ -269,7 +269,7 @@ def _make_file(name, host, native, progress):
     except weights.Busy:
         return s._result(name, "needs attention", "another conversion of this model is running; try again when it "
                          "has finished", host.download_fix(name), fetched_bytes=fetched)
-    except (weights.WeightsError, OSError) as error:
+    except (weights.WeightsError, OSError, ValueError) as error:
         return s._result(name, "needs attention", f"the 8-bit file could not be made: {error}",
                          host.download_fix(name), fetched_bytes=fetched)
     if "status" in done:
@@ -302,7 +302,7 @@ def _check_and_convert(name, host, native, progress, found, fetched) -> dict:
                f"{s._gb(event['total_bytes'])}", folder=model.WEIGHTS, done_bytes=event["done_bytes"],
                total_bytes=event["total_bytes"])
     done = native.convert(host._home(), found["source"], found["model"], run=host.run, which=host.which,
-                          weights=weights, progress=checking, locked=True)
+                          weights=weights, progress=checking, locked=True, root=host.models_root())
     if not done["ok"]:
         return s._result(name, "needs attention", f"the 8-bit file could not be made: {done['detail']}",
                          host.download_fix(name), fetched_bytes=fetched)

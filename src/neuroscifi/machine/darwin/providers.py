@@ -82,7 +82,8 @@ class FromData:
 
     def runner(self, provider, *, repo=None, home=None):
         """What runs a provider that is not today's containers, or None (the search engine, MS-19; memory by meaning,
-        MS-20; speech recognition, MS-21; speech synthesis, MS-22; the local model, MS-24b and MS-24a).
+        MS-20; speech recognition, MS-21; speech synthesis, MS-22; the local model, MS-24b and MS-24a; the vision
+        model, mac-vision).
         `home`: the account folder its agents, logs and settings go under (a Host's)."""
         if provider.id == "memory-server-mps":
             from .launchd import Launchd
@@ -103,6 +104,11 @@ class FromData:
             from .launchd import Launchd
             from .model_metal import VllmMetal
             return VllmMetal(provider, repo=repo or REPO, supervision=Launchd(home=home) if home is not None else None)
+        if provider.id == "llama-cpp-vision":
+            from .launchd import Launchd
+            from .vision import VisionServer
+            return VisionServer(provider, repo=repo or REPO,
+                                supervision=Launchd(home=home) if home is not None else None)
         if provider.id == "searxng-vm":
             from .container_runtime import SearchVm
             from .launchd import Launchd

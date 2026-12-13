@@ -124,7 +124,10 @@ could bind `0.0.0.0` or `::` on it (the probe recorded that as the known limit `
    queue. It takes the socket and closes each connection at once (`hold_closed()` in `launch.py`), until it is
    stopped (`nsf services stop`, status 0) or what it was refused for changes: a file it checks (a fetch) or its
    settings file (setup). It then ends with status 1, and launchd starts it again after 10 s to check again. Ending
-   on its own is needed because `nsf services start` does not start an agent that is already running.
+   on its own is needed because `nsf services start` does not start an agent that is already running. A front
+   or forwarder also watches the key file its settings name (a fixed mode or owner ends the hold), and every hold
+   ends with status 1 after 600 s (`HOLD_MAX_SECONDS`), for a cause it does not watch (the socket folder's owner).
+   `nsf services restart` ends a hold at once.
    The four profiles (`front.sb`, `forward.sb`, `tts.sb`, `service.sb`) then allow `network-inbound` on their port
    and **deny `network-bind` for every IP address**, after every allow. The deny is needed: the runner showed
    (2026-12-13, the first run of these controls) that with the inbound rule and no bind rule a child could still

@@ -24,6 +24,16 @@ process sits in front of it, on the port the product calls, and supplies that pa
       runtime then stops working on the request is the runtime's: the front's own running figure drops when the
       front has closed the connection, not when the runtime has stopped.
 
+For the vision model (kind vision, llama-server with its image part) the front also holds what the Spark's vLLM holds
+and llama-server has no setting for: at most --max-images images in a request (the Spark's limit-mm-per-prompt, 2),
+and no video or audio part (the Spark's video limit is 0); both refused with 400, as vLLM refuses them. A content
+part is text or an image in the request itself (a data: URL); any other part, and an image named by an address
+llama-server would fetch, are refused with 400 too (its sandbox profile has no network either). And it passes
+the one structured output the product asks of the vision model, vLLM's `structured_outputs: {"json": SCHEMA}`, on as
+llama-server's own field for it, `json_schema`: llama-server then holds the answer to the schema with its grammar
+while it decodes (the front changes the field's name, not what is enforced). Any other kind of structured output is
+refused with 400 rather than dropped.
+
 It relays only the routes of the contract (ROUTES), to the runtime over a Unix socket in a private folder
 (unix:/path) or a loopback port (http://127.0.0.1:PORT), and caps the size of a request and of a reply as the
 product's clients cap them. What a front cannot supply (schema enforced while decoding, true streaming,
@@ -44,6 +54,8 @@ sandbox profile (deploy/macos/sandbox/front.sb).
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 from dataclasses import dataclass, field
 import heapq
 import hmac
@@ -68,14 +80,36 @@ import time
 #          model's context (tens of KiB) plus tools: 8 MiB is far above it;
 #   asr    voice/hub.py sends at most 30 s of 16 kHz 16-bit audio (960 000 bytes) as multipart: 4 MiB; a reply is
 #          at most voice/engines.py MAX_REPLY (1 MiB).
+#   vision inference/gateway.py sends PNG screenshots of at most MAX_IMAGE_BYTES (16 MiB) each, in base64 (4/3 of
+#          that): two of them and the words are under 48 MiB; a reply is at most MAX_RESPONSE (8 MiB). Its bodies
+#          are large, so the bodies held at once are capped too (body_budget, below).
 # /tokenize and /apply-template are the routes the contract's X6 row asks of a runtime (DESIGN §6.1).
 KINDS = {
     "model": {"routes": ("/v1/chat/completions", "/tokenize", "/apply-template"), "health": "/health",
-              "max_request": 8 << 20, "max_reply": 8 << 20, "priority": True},
+              "max_request": 8 << 20, "max_reply": 8 << 20, "priority": True, "body_budget": 0},
     "asr": {"routes": ("/v1/audio/transcriptions",), "health": "/health",
-            "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False},
+            "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False, "body_budget": 0},
+    "vision": {"routes": ("/v1/chat/completions",), "health": "/health",
+               "max_request": 48 << 20, "max_reply": 8 << 20, "priority": False, "body_budget": 96 << 20},
 }
+# body_budget (0: none): the request bodies the front holds at once, counted from their Content-Length before one
+# byte is read; a request that would go over it is answered 503 at once, and what it holds is given back when it
+# has been answered. Kind vision: 96 MiB, two requests of the largest size. What one request costs the front at its
+# peak, measured (tracemalloc, tests/test_macos_vision.py; 4.0 times for a 48 MiB request of two 2048 x 2048
+# screenshots): 4 times its body (the bytes read, the objects parsed from them, the checked request written again
+# as text and as bytes; an image is decoded and measured before that, when only two copies are held), then its body
+# and its reply (at most 8 MiB) while it is answered. So the bodies held at once cost at most 4 x 96 = 384 MiB,
+# their replies 2 x 8 = 16 MiB, the interpreter about 20 MiB and 64 connections' heads 4 MiB: about 424 MiB, under
+# the watchdog's 640 MiB cap of the vision front (machine/darwin/vision.py FRONT_CAP_BYTES).
 LOOPBACK = ("127.0.0.1", "::1")
+MAX_IMAGES = 2              # the vision model's images per request by default (deploy/vision/vision.env NSF_VISION_MM_LIMIT)
+PARTS = ("text", "image_url")               # the content parts a vision request may hold (inference/gateway.py look)
+IMAGE_URL = re.compile(r"data:image/[a-z0-9.+-]+;base64,", re.I)   # an image inside the request, never one fetched
+# An image's own limits, as inference/gateway.py checks them before it sends one (held equal by a test): llama-server
+# decodes any image it is given whole (stb_image, no pixel limit), so a small file of huge dimensions is refused here.
+MAX_IMAGE_PIXELS = 4_194_304
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SUN_PATH_MAX = 103          # bytes of a Unix socket path: macOS's sun_path holds 104 with the closing NUL
 MAX_CONNECTIONS = 64        # handled at once; one more evicts the oldest whose head is still arriving, or is closed
 MAX_WAITING = 256           # requests queued for a slot; one more is answered 503
@@ -260,6 +294,7 @@ class Config:
     max_waiting: int = MAX_WAITING
     max_request: int = 0                 # 0: the kind's cap
     max_reply: int = 0
+    max_images: int = MAX_IMAGES         # kind vision: images in one request
     started: float = field(default_factory=time.time)
 
     def __post_init__(self):
@@ -271,11 +306,17 @@ class Config:
             raise Refused("--loaded-sha256 is 64 lower-case hexadecimal digits")
         if not 1 <= self.slots <= 256:
             raise Refused("--slots is from 1 to 256")
+        if not 1 <= self.max_images <= 16:
+            raise Refused("--max-images is from 1 to 16")
         if not self.key:
             raise Refused("no key")
         spec = KINDS[self.kind]
         self.max_request = self.max_request or spec["max_request"]
         self.max_reply = self.max_reply or spec["max_reply"]
+
+    @property
+    def body_budget(self) -> int:
+        return KINDS[self.kind]["body_budget"]
 
     @property
     def routes(self):
@@ -365,6 +406,8 @@ class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self.active_lock = threading.Lock()
         self.deadlines: dict = {}       # connection -> (deadline, evictable: its head is still arriving), in order
         self.reaped = threading.Event()
+        self.held = 0                   # bytes of the request bodies held now (Config.body_budget)
+        self.held_lock = threading.Lock()
         super().__init__((check_host(host), port), Handler, bind_and_activate=sock is None)
         if sock is not None:
             self.socket.close()         # the unbound socket TCPServer made
@@ -504,6 +547,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "nsf-front"
     sys_version = ""
     timeout = READ_TIMEOUT
+    reserved = 0                         # bytes of FrontServer.held this request holds (Config.body_budget)
 
     def log_message(self, *args):        # nothing about a request is logged
         return
@@ -634,6 +678,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if size > self.config.max_request:
             self.refuse(413, f"a request is at most {self.config.max_request} bytes")
             return None
+        budget = self.config.body_budget
+        if budget:
+            with self.server.held_lock:
+                room = self.server.held + size <= budget
+                if room:
+                    self.server.held += size
+                    self.reserved += size
+            if not room:
+                self.refuse(503, "the front is holding other large requests; try again shortly")
+                return None
         self.server.due(self.connection, BODY_SECONDS, False)
         try:
             data = self.rfile.read(size)
@@ -645,28 +699,112 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         return data
 
-    def priority(self, data) -> tuple[int, bytes] | None:
-        """(priority, the body without it) for a model request; None after refusing a priority that is not a
-        whole number. A body that is not a JSON object passes unchanged (the runtime answers it)."""
-        if not KINDS[self.config.kind]["priority"] or b'"priority"' not in data:
-            return 0, data
+    def checked(self, data) -> dict | None:
+        """The request's JSON object, or None after refusing it (400). Read strictly (UTF-8 only, no NaN or
+        Infinity, nesting Python can follow, an object at the top), and what is passed on is that object written
+        again (written()), never the bytes received: a body read otherwise by the runtime than here cannot slip past
+        the checks."""
         try:
-            payload = json.loads(data)
-        except ValueError:
+            payload = json.loads(data.decode("utf-8"), parse_constant=_no_constant)
+        except (ValueError, RecursionError):
+            payload = None
+        if not isinstance(payload, dict):
+            self.error(400, "the request is not one JSON object")
+            return None
+        return payload
+
+    def written(self, payload) -> bytes | None:
+        """The checked request as the runtime is given it (UTF-8 JSON), or None after refusing it (400): a lone
+        surrogate (an escape such as \\ud800 with no pair, which no UTF-8 holds) is refused rather than passed on."""
+        try:
+            return json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (ValueError, RecursionError):            # UnicodeEncodeError is a ValueError
+            self.error(400, "the request is not one JSON object")
+            return None
+
+    def priority(self, data) -> tuple[int, bytes] | None:
+        """(priority, the request without it, written again) for a model request; None after refusing it: a body
+        that is not one JSON object, or a priority that is not a whole number."""
+        if not KINDS[self.config.kind]["priority"]:
             return 0, data
-        if not isinstance(payload, dict) or "priority" not in payload:
-            return 0, data
-        value = payload.pop("priority")
+        payload = self.checked(data)
+        if payload is None:
+            return None
+        value = payload.pop("priority", 0)
         if not isinstance(value, int) or isinstance(value, bool):
             self.error(400, "priority must be a whole number")
             return None
-        return value, json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        data = self.written(payload)
+        return None if data is None else (value, data)
+
+    def vision(self, data) -> bytes | None:
+        """A vision request as llama-server takes it, written again, or None after refusing it (400): a body that is
+        not one JSON object, more images than allowed, a content part other than text and an image inside the
+        request, an image that is not a PNG or a JPEG within the gateway's limits, or a structured output other
+        than vLLM's {"json": SCHEMA}, which is passed on as llama-server's `json_schema`."""
+        payload = self.checked(data)
+        if payload is None:
+            return None
+        images = 0
+        messages = payload.get("messages")
+        for message in messages if isinstance(messages, list) else ():
+            content = message.get("content") if isinstance(message, dict) else None
+            for part in content if isinstance(content, list) else ():
+                kind = part.get("type") if isinstance(part, dict) else None
+                if kind not in PARTS:
+                    self.error(400, "a content part is text or image_url here (no video, audio or file)")
+                    return None
+                if kind == "image_url":
+                    url = (part.get("image_url") or {}).get("url") if isinstance(part.get("image_url"), dict) \
+                        else None
+                    if not isinstance(url, str) or not IMAGE_URL.match(url):
+                        self.error(400, "an image is sent inside the request (data:image/...;base64,), never by "
+                                        "an address")
+                        return None
+                    images += 1
+                    if images > self.config.max_images:
+                        break
+                    why = image_refusal(url)
+                    if why:
+                        self.error(400, why)
+                        return None
+        if images > self.config.max_images:
+            self.error(400, f"at most {self.config.max_images} images in a request")
+            return None
+        if "structured_outputs" in payload:
+            wanted = payload.pop("structured_outputs")
+            if not isinstance(wanted, dict) or set(wanted) != {"json"}:
+                self.error(400, "only structured_outputs.json (a JSON schema) is supported here")
+                return None
+            if "json_schema" in payload or "response_format" in payload or "grammar" in payload:
+                self.error(400, "structured_outputs and json_schema, response_format or grammar do not go together")
+                return None
+            schema = wanted["json"]
+            if isinstance(schema, str):
+                try:
+                    schema = json.loads(schema, parse_constant=_no_constant)
+                except (ValueError, RecursionError):
+                    schema = None
+            if not isinstance(schema, dict):
+                self.error(400, "structured_outputs.json must be a JSON schema (an object)")
+                return None
+            payload["json_schema"] = schema
+        return self.written(payload)
 
     def relay(self, path):
         for name in FORWARDED:                # L1: only a plain printable value is passed on
             value = self.headers.get(name)
             if value is not None and not HEADER_VALUE.fullmatch(value):
                 return self.refuse(400, f"the {name} header is not a plain printable value")
+        try:
+            self.relay_body(path)
+        finally:
+            if self.reserved:
+                with self.server.held_lock:
+                    self.server.held -= self.reserved
+                self.reserved = 0
+
+    def relay_body(self, path):
         data = self.body()
         if data is None:
             return
@@ -674,6 +812,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if ranked is None:
             return
         priority, data = ranked
+        if self.config.kind == "vision":
+            data = self.vision(data)
+            if data is None:
+                return
         admission = self.server.admission
         admitted = admission.enter(priority, lambda: _gone(self.connection))
         if admitted is None:
@@ -753,6 +895,61 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return 200 <= answer.status < 300
 
 
+def _no_constant(name):
+    raise ValueError(f"{name} is not JSON")
+
+
+def image_size(data) -> tuple[int, int] | None:
+    """(width, height) of a PNG (its IHDR, which must come first) or a JPEG (its first frame header, the markers
+    before it walked as a decoder walks them), else None: no other format is read here."""
+    if data.startswith(PNG_SIGNATURE):
+        if len(data) < 24 or data[12:16] != b"IHDR":
+            return None
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if not data.startswith(b"\xff\xd8"):
+        return None
+    at = 2
+    while at + 4 <= len(data):
+        if data[at] != 0xFF:
+            return None
+        marker = data[at + 1]
+        if marker == 0xFF:                          # a fill byte
+            at += 1
+            continue
+        if marker == 0x01 or 0xD0 <= marker <= 0xD7:   # markers without a length
+            at += 2
+            continue
+        if marker in (0xD8, 0xD9, 0xDA):            # a second start, the end or the scan before any frame header
+            return None
+        length = int.from_bytes(data[at + 2:at + 4], "big")
+        if length < 2:
+            return None
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            if at + 9 > len(data):
+                return None
+            return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
+        at += 2 + length
+    return None
+
+
+def image_refusal(url) -> str | None:
+    """Why an image (a data: URL whose prefix IMAGE_URL matched) is refused, else None: its base64 is not strict,
+    it is not a PNG or a JPEG, or it is larger than the gateway sends (MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS)."""
+    try:
+        data = base64.b64decode(url[url.index(",") + 1:], validate=True)
+    except (binascii.Error, ValueError):
+        return "an image's base64 cannot be read"
+    if len(data) > MAX_IMAGE_BYTES:
+        return f"an image is at most {MAX_IMAGE_BYTES} bytes"
+    size = image_size(data)
+    if size is None:
+        return "an image is a PNG or a JPEG here, with its size in its header"
+    width, height = size
+    if not width or not height or width * height > MAX_IMAGE_PIXELS:
+        return f"an image is at most {MAX_IMAGE_PIXELS} pixels ({width}x{height} was sent)"
+    return None
+
+
 # ---- running it -----------------------------------------------------------------------------------------------------
 
 def serve(host, port, config, sock=None) -> FrontServer:
@@ -770,6 +967,7 @@ def main(argv=None) -> int:
     ap.add_argument("--upstream", required=True, help="unix:/path (preferred) or http://127.0.0.1:PORT")
     ap.add_argument("--loaded-sha256", help="the digest the launcher computed of the files it passed (X5)")
     ap.add_argument("--slots", type=int, default=1, help="requests the runtime works on at once (its --parallel)")
+    ap.add_argument("--max-images", type=int, default=MAX_IMAGES, help="kind vision: images in one request")
     ap.add_argument("--listen-fd", type=int, help="the listening socket of --port, handed over as this descriptor "
                                                   "(a Mac's launcher: nothing is bound then)")
     a = ap.parse_args(argv)
@@ -777,7 +975,8 @@ def main(argv=None) -> int:
         raise Refused("--port is from 1 to 65535")
     sock = None if a.listen_fd is None else adopt(a.listen_fd, a.port)
     config = Config(kind=a.kind, served_name=a.served_name, key=read_key(os.path.expanduser(a.key_file)),
-                    upstream=parse_upstream(a.upstream), loaded_sha256=a.loaded_sha256, slots=a.slots)
+                    upstream=parse_upstream(a.upstream), loaded_sha256=a.loaded_sha256, slots=a.slots,
+                    max_images=a.max_images)
     server = serve(a.host, a.port, config, sock)
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):

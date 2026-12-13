@@ -1168,6 +1168,9 @@ VISION_FOLDER = "holo-3.1-9b"
 VISION_SETUP_KEY = "vision_setup"       # meta: the vision model's settings as setup wrote them (the memory step's rule)
 OLD_VISION = (".cache", "neuroscifi", "nervous", "vision", VISION_FOLDER)  # where it was put before setup installed it
 VISION_LATER = "it is not started now: it starts when a step needs it, and stops once idle"
+# a Mac (beta, package mac-vision): its launchd agents run it; nothing starts it on demand or stops it while idle there
+VISION_MAC_LATER = "beta: on a Mac it runs while you are logged in (nsf services stop vision stops it until the next " \
+    "login)"
 
 
 def _vision_settings(host) -> dict:
@@ -1247,6 +1250,8 @@ def _vision_look(a, ctx, db, *, first=False) -> dict:
     if unsure:
         return attention(f"{label} is not set up: {unsure}", "not installed (a setting cannot be read)",
                          "leaves it as it is (a setting cannot be read)")
+    if services._native(VISION, host) is not None:     # a Mac: llama.cpp, made and run here (mac-vision)
+        return _vision_look_mac(ctx, db, settings, out, attention, first=first)
     db_path = str(ctx["db_path"]) if ctx["db_path"].exists() else None
     check = services.on_demand_preflight(VISION, host, db=db_path)
     if not check["ok"]:
@@ -1323,6 +1328,61 @@ def _vision_look(a, ctx, db, *, first=False) -> dict:
     return out
 
 
+def _vision_look_mac(ctx, db, settings, out, attention, *, first) -> dict:
+    """_vision_look on a Mac (beta, package mac-vision): its own provider builds llama.cpp, makes the two model files
+    from H Company's weights and runs them with launchd (stack/native_vision.py). Before anything is fetched it says
+    the download, the free disk at the peak and the time, and checks the disk and Apple's command line tools. "act":
+    "fetch" (all of it, after the owner's yes), "start" (installed, not running), "configure" (running, the settings
+    not written yet), else None. The settings point at the Mac's served name; settings the owner made are kept."""
+    from .stack import native_vision, services
+    host = ctx["host"]
+    label = services.STACK[VISION].label
+    now = services.status(VISION, host)
+    if now["state"] == "cannot_run":
+        return attention(f"{label} cannot run here: {now['detail']}", f"cannot run here ({now['detail']})",
+                         "leaves it out for now; NeuroSciFi works without it", now["fix"], now.get("reason"))
+    if now["state"] == "failing":
+        return attention(f"{label} is installed but {now['detail']}", "installed, not answering",
+                         "leaves it as it is", now["fix"], "failing")
+    if now["state"] == "not_installed":
+        check = services.preflight(VISION, host)
+        if not check["ok"]:
+            return attention(f"{label} cannot be installed here: {check['detail']}",
+                             f"cannot run here ({check['detail']})",
+                             "leaves it out for now; NeuroSciFi works without it", check["fix"], check["code"])
+        size = native_vision.sizes(host)
+        said = f"{_size(size['download'])} to download" + (
+            f" (H Company's own weights of Holo-3.1-9B, which your Mac turns into two files of {_size(size['made'])} "
+            f"and then deletes, and llama.cpp's source), {_size(size['peak'])} of free disk at the peak"
+            if size["file"] else " (llama.cpp's source, built here)") + f", {native_vision.TIME}"
+        if not first and not ctx["consent"]:
+            return attention(f"{label} (beta) is not installed: it needs {said}, which needs your yes",
+                             "not installed", "leaves it out for now", _fix(services.SETUP_FIX, ctx), "no_consent")
+        out.update(act="fetch", download=size["download"], now="not installed",
+                   detail=f"{label} (beta): {said}; after your yes it is made here and started; {VISION_MAC_LATER}",
+                   todo=f"will download {_size(size['download'])}, make its files here and start it (beta; "
+                        f"{_size(size['peak'])} of free disk at the peak, {native_vision.TIME})")
+        return out
+    target = {"base_url": settings["base_url"], "model": native_vision.served_name(), "key_file": settings["key_file"]}
+    row, note = _vision_row(db), _vision_note(db)
+    kept = row is not None and row != note and row != target       # the owner's own settings (nsf llm config): kept
+    running = now["state"] in ("ready", "starting")
+    out.update(target=target, kept=kept, now="installed and running" if running else "installed, stopped")
+    if not running:
+        out.update(act="start", detail=f"start {label}{' (your settings for it are kept)' if kept else ''}; "
+                                       f"{VISION_MAC_LATER}", todo="will start it (beta)")
+    elif kept:
+        out.update(status="already done", todo="keeps the settings you made for it",
+                   detail=f"{label} runs, with the settings you made for it (kept; see them: nsf llm status "
+                          f"--provider vision); {VISION_MAC_LATER}")
+    elif row == target and Path(settings["key_file"]).is_file():
+        out.update(status="already done", now="set up and running", todo="nothing to do",
+                   detail=f"{label} is set up; {VISION_MAC_LATER}")
+    else:
+        out.update(act="configure", detail=f"set up {label}; {VISION_MAC_LATER}", todo="will set it up (beta)")
+    return out
+
+
 def _vision_key(host) -> str:
     """The vision model's API key file: made 0600 by `deploy/vision/run.sh key` when it is missing (the one key
     format; the script prints the file's path, never the key)."""
@@ -1361,8 +1421,23 @@ def _vision(report, a, db, ctx):
     host, progress = ctx["host"], ctx["progress"]
     progress.begin(VISION)
     did, configured = [], False
+    mac = services._native(VISION, host) is not None
     try:
-        if look["act"] == "fetch":
+        if mac and look["act"] in ("fetch", "start"):
+            # a Mac: fetched and made (the owner's yes is the plan screen's), started, waited for and checked (VM1-4)
+            got = services.ensure(VISION, host, consent=True, progress=progress)
+            if got["status"] == "needs attention":
+                progress.end(got)
+                _service_step(report, VISION, {**got, "state": None}, ctx)
+                return
+            did.append((f"downloaded {_size(got['fetched_bytes'])}, " if got.get("fetched_bytes") else "")
+                       + "started and checked")
+            look = _vision_look(a, ctx, db)
+            if look["status"] == "needs attention":
+                progress.end(look)
+                _service_step(report, VISION, {**look, "state": None}, ctx)
+                return
+        elif look["act"] == "fetch":
             got = services.fetch(VISION, host, progress=progress, images=False)
             if got["status"] == "needs attention":
                 progress.end(got)
@@ -1375,7 +1450,8 @@ def _vision(report, a, db, ctx):
                                                        f"{services._gb(e['done_bytes'])} of "
                                                        f"{services._gb(e['total_bytes'])}"}))
             did.append("its files moved into place")
-        checked = services.verify(VISION, host, progress=progress)
+        # on a Mac the launcher checks both files at every start, and the conversion checked them as they were made
+        checked = services.verify(VISION, host, progress=progress) if not mac else {"status": "already done"}
         if checked["status"] == "needs attention":
             progress.end(checked)
             _service_step(report, VISION, {**checked, "state": None}, ctx)
@@ -1384,14 +1460,16 @@ def _vision(report, a, db, ctx):
             did[-1] += " and checked"
         elif checked["status"] == "done":
             did.append("its files checked")
-        if look["act"] in ("fetch", "move"):
+        if look["act"] in ("fetch", "move") and not mac:
             look = _vision_look(a, ctx, db)       # the files are in place now: what is left is its settings
             if look["status"] == "needs attention":
                 progress.end(look)
                 _service_step(report, VISION, {**look, "state": None}, ctx)
                 return
         if look["act"] == "configure":
-            target = {**look["target"], "key_file": _vision_key(host)}
+            if mac and not _private_file(look["target"]["key_file"]):     # made 0600 by the provider's configure
+                raise OSError(f"its key file {look['target']['key_file']} is not this account's alone (0600)")
+            target = {**look["target"], "key_file": look["target"]["key_file"] if mac else _vision_key(host)}
             iconfig.set_config(db, target, time.time(), provider=VISION)
             from .instance import store
             with store.write(db):
@@ -1405,11 +1483,12 @@ def _vision(report, a, db, ctx):
         _service_step(report, VISION, result, ctx)
         return
     done = " (" + ", ".join(did) + ")" if did else ""
+    later = VISION_MAC_LATER if mac else VISION_LATER
     if look["kept"]:
         detail = (f"{label} is installed, with the settings you made for it (kept; see them: nsf llm status "
-                  f"--provider vision){done}; {VISION_LATER}")
+                  f"--provider vision){done}; {later}")
     else:
-        detail = f"{label} is set up{done}; {VISION_LATER}"
+        detail = f"{label} is set up{done}; {later}"
     result = {"status": "done" if did or configured else "already done", "detail": detail}
     progress.end(result)
     _service_step(report, VISION, {**result, "state": None}, ctx)

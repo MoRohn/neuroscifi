@@ -627,6 +627,66 @@
      "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
     }
    ]
+  },
+  "holo-3.1-9b-q8_0": {
+   "service": "vision",
+   "only": "macos",
+   "folder": "holo-3.1-9b-gguf",
+   "served": "holo-3.1-9b-q8_0",
+   "about": "The Mac's vision model (package mac-vision): Holo-3.1-9B's language part as an 8-bit file (Q8_0), made on the Mac by llama.cpp's own converter from H Company's own weights (the catalog's holo-3.1-9b, the Spark's files), never downloaded from a third party. Not the Spark's 16-bit weights: the same model, its language part as an 8-bit file. Served with the image part below.",
+   "repo": "Hcompany/Holo-3.1-9B",
+   "revision": "bcd6a36af9f100f57cba28e2bf6481ac3feedf33",
+   "licence": "Apache-2.0",
+   "converted": {
+    "from": "holo-3.1-9b",
+    "tool": "llama.cpp convert_hf_to_gguf.py",
+    "version": "v1.1.1",
+    "source": "deploy/macos/model/source.json",
+    "source_sha256": "fc070bab744397dba8bff7caf1b14346ff6305418da6a456ac5b74e293e4ed7b",
+    "environment": "deploy/macos/model/convert/requirements.lock",
+    "environment_sha256": "512c28d6c2540ddef5314b9c7f394f7923e59d1ae723262bad82d5271f403d43",
+    "python": "3.12.16",
+    "model_name": "Holo-3.1-9B",
+    "file": "holo-3.1-9b-q8_0.gguf",
+    "outtype": "q8_0",
+    "args": [
+     "--no-mtp"
+    ],
+    "expected_bytes": 9530000000,
+    "kv_bytes_per_token": 32768,
+    "reference": null,
+    "reference_note": "Not produced yet. Owner decision D3 (default): no reference conversion is pinned. The first Mac that converts records its file's size and sha256 on that Mac (~/.config/neuroscifi/inference/holo-3.1-9b-q8_0.conversion.json) and in the evidence it prints; a later conversion on that Mac must give the same, or setup refuses it. The pin here is made from that evidence by a reviewed edit. A conversion with the same converter, source and environment on Linux aarch64 (2026-12-13, docs/platform/MACOS_VISION.md) gave 9527499776 bytes, sha256 7288f66f5d163de1bc268f631e45e8f80ae63ac24b78d1cad846105ccc6941f9: evidence, not a pin. Named limitation: tensor identity to an independent conversion: not checked."
+   },
+   "files": []
+  },
+  "holo-3.1-9b-mmproj-f16": {
+   "service": "vision",
+   "only": "macos",
+   "folder": "holo-3.1-9b-gguf",
+   "about": "The Mac's vision model, its image part (package mac-vision): Holo-3.1-9B's vision encoder and projector as a 16-bit file (F16, llama.cpp's mmproj), made on the Mac by the same converter from the same weights. Never served alone: llama-server loads it beside holo-3.1-9b-q8_0 (--mmproj).",
+   "repo": "Hcompany/Holo-3.1-9B",
+   "revision": "bcd6a36af9f100f57cba28e2bf6481ac3feedf33",
+   "licence": "Apache-2.0",
+   "converted": {
+    "from": "holo-3.1-9b",
+    "tool": "llama.cpp convert_hf_to_gguf.py",
+    "version": "v1.1.1",
+    "source": "deploy/macos/model/source.json",
+    "source_sha256": "fc070bab744397dba8bff7caf1b14346ff6305418da6a456ac5b74e293e4ed7b",
+    "environment": "deploy/macos/model/convert/requirements.lock",
+    "environment_sha256": "512c28d6c2540ddef5314b9c7f394f7923e59d1ae723262bad82d5271f403d43",
+    "python": "3.12.16",
+    "model_name": "Holo-3.1-9B",
+    "file": "mmproj-holo-3.1-9b-f16.gguf",
+    "outtype": "f16",
+    "args": [
+     "--mmproj"
+    ],
+    "expected_bytes": 920000000,
+    "reference": null,
+    "reference_note": "Not produced yet. Owner decision D3 (default): no reference conversion is pinned. The first Mac that converts records its file's size and sha256 on that Mac (~/.config/neuroscifi/inference/holo-3.1-9b-mmproj-f16.conversion.json) and in the evidence it prints; a later conversion on that Mac must give the same, or setup refuses it. The pin here is made from that evidence by a reviewed edit. A conversion with the same converter, source and environment on Linux aarch64 (2026-12-13, docs/platform/MACOS_VISION.md) gave 918166624 bytes, sha256 dc0d0d6f253c071ba59f3cbc656be7954edaf4602e52848d54c81dab545f31c3: evidence, not a pin. Named limitation: tensor identity to an independent conversion: not checked."
+   },
+   "files": []
   }
  }
 }

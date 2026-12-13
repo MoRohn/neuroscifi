@@ -545,6 +545,45 @@ def test_a_held_socket_ends_with_0_at_sigterm_and_a_launcher_not_run_by_launchd_
     assert "cannot be held" in capsys.readouterr().out
 
 
+def test_a_hold_ends_with_1_at_the_cap_and_when_the_key_file_changes_and_its_socket_is_non_blocking(monkeypatch, tmp_path,
+                                                                                                     capsys):
+    """MS-26 r12: R1 a hold ends by itself at HOLD_MAX_SECONDS, and when the key file its settings name changes (a
+    mode or owner fixed); R2 the socket it holds is non-blocking (a client that resets before accept() must not block)."""
+    monkeypatch.setattr(launch, "HOLD_POLL", 0.05)
+    given = listener()
+    fd, blocking = given.detach(), {}
+
+    def take(name):
+        return [fd]
+    monkeypatch.setattr(launch, "HOLD_MAX_SECONDS", 0.3)
+    real = launch.select.select
+
+    def spy(held, *rest):
+        blocking["got"] = [sock.getblocking() for sock in held]
+        return real(held, *rest)
+    monkeypatch.setattr(launch.select, "select", spy)
+    started = time.monotonic()
+    assert launch.hold_closed(("listen",), "front", take=take) == 1 and 0.25 <= time.monotonic() - started < 5
+    assert blocking["got"] == [False] and "still not started after 0.3 seconds" in capsys.readouterr().out
+    monkeypatch.undo()
+    monkeypatch.setattr(launch, "HOLD_POLL", 0.05)
+
+    key = tmp_path / "key"
+    key.write_text("k", encoding="utf-8")
+    key.chmod(0o644)
+    config = tmp_path / "front.json"
+    config.write_text(json.dumps({"key_file": str(key)}), encoding="utf-8")
+    watching = launch.watched(str(config), lambda path: json.loads(Path(path).read_text(encoding="utf-8")))
+    assert watching == (str(config), str(key))
+    assert launch.watched(str(config), lambda path: (_ for _ in ()).throw(SystemExit("bad"))) == (str(config),)
+    given = listener()
+    fd = given.detach()
+    threading.Timer(0.3, lambda: key.chmod(0o600)).start()
+    started = time.monotonic()
+    assert launch.hold_closed(("listen",), "front", take=lambda name: [fd], watch_paths=watching) == 1
+    assert time.monotonic() - started < 5 and "what it was refused for changed" in capsys.readouterr().out
+
+
 def test_settings_the_forwarder_cannot_use_hold_the_socket_it_took_and_the_one_it_had_not(monkeypatch, capsys):
     """holding(): a SystemExit with a reason after the first socket was taken keeps that one (give_back closes only
     a socket the launcher bound itself), takes the second, and holds both closed; an agent with no such socket

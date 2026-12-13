@@ -82,6 +82,14 @@ def on_demand_of(record) -> list[str]:
 
 
 ON_DEMAND_LINE = "{label} is not started now: it starts when a step needs it, and stops once idle"
+# where the idle policy does not run it (the vision model on a Mac: its launchd agents do, package mac-vision)
+ON_DEMAND_HERE = "{label} is not started by nsf start: on this computer it runs while its launchd agents are loaded " \
+    "(nsf services status {name})"
+
+
+def on_demand_line(name, label) -> str:
+    from .resources import idle
+    return (ON_DEMAND_LINE if idle.contained(name) else ON_DEMAND_HERE).format(label=label, name=name)
 
 
 def _and(words) -> str:
@@ -430,14 +438,14 @@ def _start(a):
         for name in names:
             print(f"{name}: {STACK[name].label}, started when it is not running (nsf services start {name})")
         for name in on_demand:
-            print(f"{name}: " + ON_DEMAND_LINE.format(label=STACK[name].label))
+            print(f"{name}: " + on_demand_line(name, STACK[name].label))
         for line in ticks.lines():
             print(line)
         return 0
     if on_demand:
         from .stack import STACK
         for name in on_demand:
-            line = ON_DEMAND_LINE.format(label=STACK[name].label)
+            line = on_demand_line(name, STACK[name].label)
             say(name, line[:1].upper() + line[1:])
     url_file = Path(record["console_url_file"])
     procs, opener = [], None

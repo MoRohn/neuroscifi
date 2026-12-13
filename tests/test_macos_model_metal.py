@@ -76,7 +76,7 @@ def test_both_providers_share_the_agents_logs_pids_key_and_file_but_not_their_pr
     own = dict(sorted(r for r in paths["vllm-metal"] - shared))
     assert own == {"cache": "~/Library/Caches/neuroscifi/model-metal", "config":
                    "~/.config/neuroscifi/inference/model-metal.json",
-                   "sockets": "~/Library/Caches/neuroscifi/v", "venv": "~/.local/share/neuroscifi/venvs/model-metal",
+                   "sockets": "~/Library/Caches/neuroscifi/vl", "venv": "~/.local/share/neuroscifi/venvs/model-metal",
                    "weights": f"~/.local/share/neuroscifi/models/{CONFIG}"}
 
 
@@ -662,7 +662,7 @@ def test_configure_writes_settings_the_launcher_reads_and_the_local_models_two_a
     path = srv.place("config", home)
     assert path == home / ".config" / "neuroscifi" / "inference" / "model-metal.json"
     config = launch.read_config(path)
-    assert config["cap_bytes"] == 60 * GIB and config["sockets"].endswith("Library/Caches/neuroscifi/v")
+    assert config["cap_bytes"] == 60 * GIB and config["sockets"].endswith("Library/Caches/neuroscifi/vl")
     assert [c[1] for c in srv.supervision.calls if c[0] == "install"] == ["model", "model-front"]
     assert srv.supervision.calls[0][2][-4:] == [str(FOLDER / "vllm_metal_launch.py"), "server", "--config", str(path)]
     assert srv.launcher_of(home) == "vllm_metal_launch.py"
@@ -912,10 +912,10 @@ def test_the_removal_takes_vllm_metals_environment_cache_and_sockets_once_each()
     paths = [e["path"] for e in entries]
     assert len(paths) == len(set(paths))
     for path in ("{home}/.local/share/neuroscifi/venvs/model-metal", "{home}/Library/Caches/neuroscifi/model-metal",
-                 "{home}/Library/Caches/neuroscifi/v", "{home}/.local/share/neuroscifi/venvs/model-convert"):
+                 "{home}/Library/Caches/neuroscifi/vl", "{home}/.local/share/neuroscifi/venvs/model-convert"):
         assert path in paths and next(e for e in entries if e["path"] == path)["level"] == uninstall_cli.APP
     script = (ROOT / "scripts" / "install" / "install.sh").read_text()
-    for path in ("venvs/model-metal", "Library/Caches/neuroscifi/model-metal", "Library/Caches/neuroscifi/v\""):
+    for path in ("venvs/model-metal", "Library/Caches/neuroscifi/model-metal", "Library/Caches/neuroscifi/vl\""):
         assert path in script
 
 

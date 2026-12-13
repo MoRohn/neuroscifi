@@ -422,7 +422,8 @@ def test_request_and_reply_sizes_are_capped(world):
     key = world.keys["model"]
     assert request(server, "POST", "/tokenize", key=key, body=b"x" * 1025)[0] == 413
     assert runtime.state.seen == []
-    assert request(server, "POST", "/tokenize", key=key, body=b"x" * 1024)[0] == 200
+    assert request(server, "POST", "/tokenize", key=key, body=b'{"a": "' + b"x" * 1015 + b'"}')[0] == 200
+    assert request(server, "POST", "/tokenize", key=key, body=b"x" * 1024)[0] == 400     # not one JSON object
     runtime.state.reply = b"y" * 2049
     status, _, body = request(server, "POST", "/tokenize", key=key, body=b"{}")
     assert status == 502 and b"larger than 2048 bytes" in body

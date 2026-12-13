@@ -128,7 +128,7 @@ environment, and four more, each one seen needed on GitHub's runner:
   handed its socket by launchd and denied every bind.
 
 It connects to nothing by TCP or UDP; its other sockets are Unix sockets in its own folder
-(`~/Library/Caches/neuroscifi/v`). Its cache folder is emptied whole before each start, so nothing one run writes is
+(`~/Library/Caches/neuroscifi/vl`). Its cache folder is emptied whole before each start, so nothing one run writes is
 there for the next. On the runner's virtual Mac its GPU is `AppleParavirtDeviceUserClient`,
 one class more than the candidate set of `model.sb`: the profile opens it only when the launcher finds a virtual Mac
 (`kern.hv_vmm_present` 1, its switch `VIRTUAL`), so on a Mac Studio the class stays closed.
@@ -258,7 +258,7 @@ is followed with vLLM's next pin. The server has no network out.
 environment with the program (`~/.local/share/neuroscifi/venvs/model`), the conversion's environment if a conversion
 stopped half-way (`venvs/model-convert`), the cache and socket folders, the logs and the process-number files; for vLLM
 with its Metal plugin, its environment (`venvs/model-metal`), its cache (`~/Library/Caches/neuroscifi/model-metal`) and
-socket folder (`~/Library/Caches/neuroscifi/v`) and the config and tokenizer folder. **The
+socket folder (`~/Library/Caches/neuroscifi/vl`) and the config and tokenizer folder. **The
 weights are removed at the default level**, as every other model's are (the 8-bit file, and a BF16 download left by a
 conversion that did not finish: both under `~/.local/share/neuroscifi/models`), because they are 32 to 95 GB that
 NeuroSciFi alone uses; a later install makes the file again. Kept unless you remove everything: your settings, the key
