@@ -1,0 +1,26 @@
+# Speech synthesis on a Mac (package MS-22): the DGX Spark image's own Kokoro stack (deploy/voice/Dockerfile.tts and
+# constraints.txt: kokoro 0.9.4, misaki 0.9.4, spacy 3.8.7, phonemizer-fork 3.3.2, espeakng-loader 0.2.4 and the rest,
+# numpy 2.2.6, transformers 5.22.1, huggingface_hub 2.4.0, safetensors 0.8.0) and PyTorch 2.15.0 (the Spark has
+# 2.14.0+cu130, a CUDA build with no Mac wheel; the memory server's venv uses the same 2.15.0). The Spark's image
+# leaves out spacy-curated-transformers (only transformer spaCy models need it): overrides.txt does the same.
+# requirements.lock is made from this file with:
+#   MACOSX_DEPLOYMENT_TARGET=15.0 uv pip compile --generate-hashes --python-version 3.12 \
+#     --python-platform aarch64-apple-darwin --only-binary :all: --override overrides.txt requirements.in \
+#     -o requirements.lock
+# (the spaCy model wheel is not on PyPI: it is a GitHub release asset, pinned by the sha256 in its link).
+torch==2.15.0
+numpy==2.2.6
+transformers==5.22.1
+huggingface_hub==2.4.0
+safetensors==0.8.0
+kokoro==0.9.4
+misaki[en]==0.9.4
+soundfile==0.13.1
+loguru==0.7.3
+addict==2.4.0
+num2words==0.5.14
+spacy==3.8.7
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+regex==2026.9.29
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85

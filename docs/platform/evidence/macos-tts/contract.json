@@ -1,0 +1,138 @@
+{
+  "date": "2026-12-12T19:02:40Z",
+  "exit": 4,
+  "format": "nsf-services-probe/1",
+  "limitations": [],
+  "neuroscifi": "0.7.0",
+  "offline": false,
+  "platform": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "required_not_passed": [
+    "V2:asr",
+    "X1:asr",
+    "X2:asr",
+    "X5:asr"
+  ],
+  "rows_version": 1,
+  "services": [
+    {
+      "endpoints": {
+        "asr": "127.0.0.1:18431",
+        "tts": "127.0.0.1:18432"
+      },
+      "results": [
+        {
+          "detail": "not running",
+          "endpoint": "asr",
+          "ms": 0,
+          "required": true,
+          "row": "V2",
+          "shape": {},
+          "status": "not_run"
+        },
+        {
+          "detail": "not running",
+          "endpoint": "asr",
+          "ms": 0,
+          "required": true,
+          "row": "X1",
+          "shape": {},
+          "status": "not_run"
+        },
+        {
+          "detail": "not running",
+          "endpoint": "asr",
+          "ms": 0,
+          "required": true,
+          "row": "X2",
+          "shape": {},
+          "status": "not_run"
+        },
+        {
+          "detail": "not running",
+          "endpoint": "asr",
+          "ms": 0,
+          "required": true,
+          "row": "X5",
+          "shape": {},
+          "status": "not_run"
+        },
+        {
+          "detail": "",
+          "endpoint": "tts",
+          "ms": 2,
+          "required": true,
+          "row": "V4",
+          "shape": {
+            "device": "string",
+            "error": "null",
+            "failures": "integer",
+            "requests": "integer",
+            "rtf": "null",
+            "sample_rate": "integer",
+            "status": "string"
+          },
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "tts",
+          "ms": 1575,
+          "required": true,
+          "row": "V3",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "tts",
+          "ms": 2379,
+          "required": true,
+          "row": "V5",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "1 listening sockets, all for this computer only",
+          "endpoint": "tts",
+          "ms": 55,
+          "required": true,
+          "row": "X1",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "tts",
+          "ms": 3,
+          "required": true,
+          "row": "X2",
+          "shape": {},
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "endpoint": "tts",
+          "ms": 2,
+          "required": true,
+          "row": "X5",
+          "shape": {},
+          "status": "pass"
+        }
+      ],
+      "service": "voice",
+      "state": "partly running"
+    }
+  ],
+  "summary": {
+    "cannot_check": 0,
+    "fail": 0,
+    "not_applicable": 0,
+    "not_run": 4,
+    "pass": 6,
+    "skipped": 0
+  },
+  "tokenize": []
+}

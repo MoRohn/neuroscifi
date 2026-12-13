@@ -52,7 +52,8 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
     assert "the search engine is blocked on a Mac until" in text and "(decision D1)" in text
     voice = text[text.index("  Voice: "):text.index("  The vision model: ")]             # built by MS-21
     assert "Runs on: whisper.cpp's whisper-server (speech recognition only)" in voice
-    assert "Limitation: it runs on the processor, not on Apple's GPU" in voice and "Homebrew" not in voice
+    assert "Limitation: it runs on the processor, not on Apple's GPU" in voice and "Homebrew" not in voice.replace("(no Homebrew)", "")
+    assert "Also runs: NeuroSciFi's own speech synthesis server" in voice and "about 330 MB" in voice
     memory = text[text.index("  Memory by meaning: "):text.index("  Voice: ")]       # built by MS-20
     assert "Now: not installed (missing the weights and the memory server's Python packages)" in memory
     assert "Limitation: where it runs on Apple's GPU, its scores are not yet measured against the Spark's." in memory

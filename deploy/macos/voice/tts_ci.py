@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Speech synthesis on a Mac (package MS-22): the steps the macOS runner takes, one command each, through the same
+code a Mac's setup will call (src/neuroscifi/machine/darwin/tts.py). Each prints one JSON object and exits 0 when it did
+what it says.
+
+  tts_ci.py fetch            the Kokoro files into the models folder (the catalog's, sha256-checked) and the venv
+  tts_ci.py start [--device cpu|mps]  write the settings and the agent, start the agent through launchd, wait for ready
+  tts_ci.py probe --out FILE the contract rows V3-V5, X1, X2 and X5 of speech synthesis, from the product's own probe
+  tts_ci.py status | stop
+
+Run inside the app's environment (`.venv/bin/python deploy/macos/voice/tts_ci.py ...`), on a Mac only."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+REPO = Path(__file__).resolve().parents[3]
+ROWS = ("V3", "V4", "V5", "X1", "X2", "X5")
+KOKORO = "kokoro-82m"
+
+
+def _run(argv, timeout):
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+
+
+def _runner(home=None):
+    from neuroscifi.machine import providers
+    from neuroscifi.machine.darwin.launchd import Launchd
+    from neuroscifi.machine.darwin.tts import TtsServer
+    found = [p for p in providers.read(REPO / "deploy" / "macos" / "providers.json")["voice"]
+             if p.id == "kokoro-tts-cpu-mps"]
+    return TtsServer(found[0], repo=REPO, supervision=Launchd(home=home))
+
+
+def _where(home):
+    from neuroscifi.stack import weights
+    return {"model": weights.models_root() / KOKORO, "key_file": Path(home) / ".config" / "neuroscifi" / "voice" / "api_key",
+            "files": weights.catalog()[KOKORO]["files"]}
+
+
+def fetch(home) -> dict:
+    from neuroscifi.stack import weights
+    tts = _runner(home)
+    got = weights.download(KOKORO)
+    why = tts.install_runtime(home, run=_run, which=lambda name: __import__("shutil").which(name))
+    return {"weights": got, "venv": why or "done", "ok": why is None}
+
+
+def start(home, device) -> dict:
+    tts = _runner(home)
+    done = tts.configure(home, _where(home), run=_run, override=device)
+    started = tts.start(run=_run)
+    if not started["ok"]:
+        return {"ok": False, "detail": started["detail"], "step": done["step"].name}
+    waited = time.time()
+    while time.time() - waited < tts.START_WINDOW:
+        state = tts.state(home)
+        if state["ready"] or state["refused"]:
+            break
+        time.sleep(3)
+    return {"ok": bool(state["ready"]), "step": done["step"].name, "why": done["why"], "metal": done["metal"],
+            "seconds": round(time.time() - waited, 1), "state": {k: str(v) for k, v in state.items()}}
+
+
+def probe(out) -> dict:
+    from neuroscifi.stack import contract
+    report = contract.probe(["voice"], only=list(ROWS))
+    mine = [r for s in report["services"] for r in s["results"] if r.get("endpoint") == "tts"]
+    if out:
+        Path(out).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    bad = [r for r in mine if r["status"] != "pass" and r.get("row") in ROWS]
+    return {"ok": bool(mine) and not bad, "rows": {r.get("row"): r["status"] for r in mine},
+            "detail": {r.get("row"): r.get("detail") for r in bad}}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    ap.add_argument("what", choices=("fetch", "start", "probe", "status", "stop"))
+    ap.add_argument("--device", choices=("cpu", "mps"), default=None)
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    home = os.path.expanduser("~")
+    if a.what == "fetch":
+        out = fetch(home)
+    elif a.what == "start":
+        out = start(home, a.device)
+    elif a.what == "probe":
+        out = probe(a.out)
+    elif a.what == "stop":
+        out = _runner(home).stop(run=_run)
+    else:
+        out = {k: str(v) for k, v in _runner(home).state(home).items()}
+        out["ok"] = True
+    print(json.dumps(out, sort_keys=True))
+    return 0 if out.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

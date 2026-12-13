@@ -1741,7 +1741,8 @@ def test_without_a_working_nsf_the_installer_removes_the_mac_memory_service_too(
     before = home_files(machine)
     code, text = machine.run("--uninstall", "--dry-run", FAKE_NSF_OLD=1)
     assert code == 0 and home_files(machine) == before and "launchctl" not in "".join(machine.calls())
-    for name in ("neuroscifi.memory.plist", "neuroscifi.memory-ports.plist", "venvs/memory", "memory.log"):
+    for name in ("neuroscifi.memory.plist", "neuroscifi.memory-ports.plist", "venvs/memory", "memory.log",
+                 "neuroscifi.tts.plist", "venvs/tts", "tts.log"):
         assert name in text, name
     code, text = machine.run("--uninstall", "--yes", *level, FAKE_NSF_OLD=1)
     assert code == 0, text

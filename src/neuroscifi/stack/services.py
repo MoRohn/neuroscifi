@@ -1106,7 +1106,11 @@ def _folders(name, host) -> list[str]:
     """The model folders `name` reads here: those of the provider that runs it without containers when it names its
     own (`FOLDERS`: speech recognition on a Mac reads whisper.cpp's file, MS-21), else the catalog's for the service."""
     native = _native(name, host)
-    return list(getattr(native, "FOLDERS", None) or weights.folders(name))
+    folders = list(getattr(native, "FOLDERS", None) or weights.folders(name))
+    if native is not None and name == "voice":          # speech synthesis, the second unit (MS-22), reads Kokoro's
+        from . import native_voice
+        folders += native_voice.more_folders(host)
+    return folders
 
 
 def unverified(name, host=None) -> int:

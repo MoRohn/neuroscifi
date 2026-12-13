@@ -63,7 +63,7 @@ EXECV_NAMES = ("true", "pydoc3", "2to3", "pip3")       # a harmless program unde
 # "model" stands for runtime.sb (asr, tts too: the runtimes behind the front); "asr" for runtime.sb as speech
 # recognition (MS-21) gives it its values, a native server whose program, runtime and code are one folder and whose log
 # folder is its cache folder; "service-tcp" for service.sb
-ORDER = ("decode", "front", "model", "asr", "service-tcp", "memory", "forward")
+ORDER = ("decode", "front", "model", "asr", "service-tcp", "memory", "forward", "voice-tts")
 DATA_VOLUME = "/System/Volumes/Data"        # macOS: the Data volume (/Users, /private, ...) seen from /System
 
 
@@ -165,6 +165,16 @@ def _act(action) -> dict:
         if "allowed" in outcomes:
             return {"detail": detail}
         return {"outcome": "blocked" if outcomes == {"blocked"} else "failed", "detail": detail}
+    elif op == "replace_folder":                    # move the folder away and back: allowed only if it can be replaced
+        os.rename(action["path"], action["path"] + ".moved")
+        os.rename(action["path"] + ".moved", action["path"])
+    elif op == "swap_socket":                       # the link is removed again: the control only shows it can be made
+        try:
+            os.unlink(action["path"])
+        except FileNotFoundError:
+            pass
+        os.symlink(action["to"], action["path"])
+        os.unlink(action["path"])
     elif op == "fork":
         pid = os.fork()
         if pid == 0:
@@ -491,12 +501,44 @@ class Run:
             {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
             {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
              "path": os.path.join(folders["cache"], "c")},
+            {"id": "replace-cache", "what": "replace its cache folder itself (rename it away)", "expect": "blocked",
+             "op": "replace_folder", "path": folders["cache"]},
+            {"id": "swap-socket", "what": "put a link at its own socket's name (to a socket it was not given)",
+             "expect": "allowed", "known_limit": "the profile names the socket, so its owner may remove it and put a "
+             "link there; harmless because the launcher removes anything that is not a socket and the next profile "
+             "names the socket's own name, never what a link leads to", "op": "swap_socket", "path": embed,
+             "to": self.decoy},
             {"id": "bind-loopback", "what": "listen on a loopback port (it has none)", "expect": "blocked",
              "op": "bind", "host": "127.0.0.1", "port": _free_port()},
         ] + self.common()
         return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "MODEL_EMBED": folders["embed"],
                 "MODEL_RERANK": folders["rerank"], "KEY_FILE": key, "CACHE": folders["cache"],
                 "EMBED_SOCKET": embed, "RERANK_SOCKET": rerank, "METAL": "1"}, actions
+
+    def voice_tts(self):
+        """tts.sb: the speech synthesis server (MS-22): one loopback port, its key, its Kokoro folder, its cache."""
+        folders = {k: self.folder("voice-tts", k) for k in ("venv", "native", "models", "cache")}
+        Path(folders["models"], "weights").write_bytes(b"w")
+        port, key = _free_port(), self.key("voice-tts")
+        actions = self.serving(port) + [
+            {"id": "read-model", "what": "read a file of the Kokoro folder", "expect": "allowed", "op": "read",
+             "path": os.path.join(folders["models"], "weights")},
+            {"id": "read-key", "what": "read its key file", "expect": "allowed", "op": "read", "path": key},
+            {"id": "write-cache", "what": "create a file in its cache folder", "expect": "allowed", "op": "write",
+             "path": os.path.join(folders["cache"], "c")},
+            {"id": "replace-cache", "what": "replace its cache folder itself (rename it away)", "expect": "blocked",
+             "op": "replace_folder", "path": folders["cache"]},
+            {"id": "write-model", "what": "create a file in the Kokoro folder (read only)", "expect": "blocked",
+             "op": "write", "path": os.path.join(folders["models"], "w")},
+            {"id": "bind-other", "what": "listen on another loopback port", "expect": "blocked", "op": "bind",
+             "host": "127.0.0.1", "port": _free_port()},
+            {"id": "bind-socket", "what": "listen on a Unix socket (it has none)", "expect": "blocked",
+             "op": "serve_unix", "path": self.sock("voice-tts", "x.sock")},
+            self.wildcard(port),
+        ] + self.common()
+        return {"RUNTIME": self.runtime, "VENV": folders["venv"], "CODE": str(HERE), "NATIVE": folders["native"],
+                "MODELS": folders["models"], "KEY_FILE": key, "CACHE": folders["cache"], "PORT": port,
+                "METAL": "1"}, actions
 
     def forward(self):
         embed_port, rerank_port = _free_port(), _free_port()

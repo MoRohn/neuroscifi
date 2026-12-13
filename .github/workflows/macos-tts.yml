@@ -1,0 +1,127 @@
+name: macos speech synthesis (informational)
+# Speech synthesis on a Mac (package MS-22), end to end on GitHub's macOS runner: the Kokoro files from the catalog
+# (sha256-checked) and the pinned Python packages into their own venv (deploy/macos/voice/tts/requirements.lock, by
+# sha256: espeak-ng comes from the espeakng-loader wheel, nothing from Homebrew), the launcher's settings and the
+# launchd agent `neuroscifi.tts` written and started through launchctl (deploy/macos/voice/tts_ci.py start), the server
+# (the Spark's tts_server.py classes) under deploy/macos/sandbox/tts.sb on 127.0.0.1:18432, and the contract rows of
+# speech synthesis (V3, V4, V5, X1, X2, X5) from the product's own probe. It never touches ci.yml's result: ci.yml is
+# the gate.
+#
+# The runner has 3 processors, 7 GB of memory and, by GitHub's documentation, no GPU for Metal: the server runs on the
+# processor (--device cpu), and the Metal check under the profile is expected to say "cannot check". What is not
+# shown here: Apple's GPU, the sound and speed of the voices on a Mac Studio.
+#
+# Runs: a push to the branch mac-tts, and by hand (workflow_dispatch). No secrets; a read-only token that no checkout
+# keeps (persist-credentials: false); no expression spliced into a shell command.
+on:
+  push:
+    branches: [mac-tts]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-tts-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOMEBREW_NO_ANALYTICS: "1"
+jobs:
+  tts:
+    name: speech synthesis (macOS)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: record the machine (the image changes weekly)
+        run: |
+          j() { printf '%s' "$1" | tr -d '"\\\n\r\t'; }
+          printf '{"ImageOS": "%s", "ImageVersion": "%s", "ProductVersion": "%s", "uname_m": "%s", "hw_memsize": "%s", "cpu_brand_string": "%s", "date": "%s"}\n' \
+            "$(j "${ImageOS:-}")" "$(j "${ImageVersion:-}")" "$(j "$(sw_vers -productVersion)")" "$(j "$(uname -m)")" \
+            "$(j "$(sysctl -n hw.memsize)")" "$(j "$(sysctl -n machdep.cpu.brand_string)")" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/machine.json"
+          cat "$RUNNER_TEMP/machine.json"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: mkdir -p tts-evidence && cp "$RUNNER_TEMP/machine.json" tts-evidence/machine.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.13.14"   # the uv scripts/install/install.sh pins (UV_PIN)
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - run: uv pip install -p .venv/bin/python -e .
+      - name: the sandbox's own controls for the speech profile (tts.sb)
+        timeout-minutes: 10
+        run: |
+          set +e
+          .venv/bin/python deploy/macos/sandbox_probe.py run --profiles voice-tts --out tts-evidence/sandbox-controls.json
+          echo "sandbox_probe voice-tts: exit $?" >> "$GITHUB_STEP_SUMMARY"
+          true
+      - name: the Kokoro files and the Python packages (tts_ci.py fetch)
+        timeout-minutes: 25
+        run: |
+          .venv/bin/python deploy/macos/voice/tts_ci.py fetch | tee tts-evidence/fetch.json
+          du -sk "$HOME/.local/share/neuroscifi/venvs/tts" | tee tts-evidence/venv-size.txt
+          du -sk "$HOME"/.local/share/uv/python/cpython-3.12.16-* | tee -a tts-evidence/venv-size.txt
+          du -sk "$HOME/.local/share/neuroscifi/models/kokoro-82m" | tee -a tts-evidence/venv-size.txt
+      - name: the agent, started through launchd, on the processor (tts_ci.py start)
+        timeout-minutes: 20
+        run: |
+          set +e
+          .venv/bin/python deploy/macos/voice/tts_ci.py start --device cpu | tee tts-evidence/start.json
+          code=${PIPESTATUS[0]}
+          echo "tts_ci.py start: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: the contract rows V3-V5 and X1, X2, X5 (tts_ci.py probe)
+        if: always()
+        timeout-minutes: 10
+        run: |
+          set +e
+          .venv/bin/python deploy/macos/voice/tts_ci.py probe --out tts-evidence/contract.json | tee tts-evidence/probe.json
+          code=${PIPESTATUS[0]}
+          echo "tts_ci.py probe: exit $code" >> "$GITHUB_STEP_SUMMARY"
+          cat tts-evidence/probe.json >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ]
+      - name: Apple's GPU, outside and under tts.sb
+        if: always()
+        timeout-minutes: 10
+        run: |
+          "$HOME/.local/share/neuroscifi/venvs/tts/bin/python" -I -S deploy/macos/voice/tts_launch.py metal \
+            --config "$HOME/.config/neuroscifi/voice/tts.mac.json" | tee tts-evidence/metal.json
+          echo "Apple's GPU under tts.sb: $(cat tts-evidence/metal.json)" >> "$GITHUB_STEP_SUMMARY"
+      - name: the port is not on the network address (X1, by hand)
+        if: always()
+        timeout-minutes: 5
+        run: |
+          lan="$(ipconfig getifaddr en0 || true)"
+          echo "network address: ${lan:-none}" | tee tts-evidence/lan.txt
+          if [ -n "$lan" ]; then
+            if curl -sS -m 5 "http://$lan:18432/health" >> tts-evidence/lan.txt 2>&1; then echo "REACHABLE on the network address" | tee -a tts-evidence/lan.txt; exit 1; fi
+            echo "refused on the network address, as it must be" | tee -a tts-evidence/lan.txt
+          fi
+      - name: status, then stop
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          .venv/bin/python deploy/macos/voice/tts_ci.py status | tee tts-evidence/status.json
+          .venv/bin/python deploy/macos/voice/tts_ci.py stop | tee tts-evidence/stop.json
+      - name: the logs, the settings and what the sandbox refused
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          cp "$HOME"/Library/Logs/neuroscifi/tts*.log tts-evidence/ 2>/dev/null || true
+          cp "$HOME/.config/neuroscifi/voice/tts.mac.json" tts-evidence/ 2>/dev/null || true
+          cp "$HOME"/Library/LaunchAgents/neuroscifi.tts.plist tts-evidence/ 2>/dev/null || true
+          log show --last 40m --style compact --predicate 'sender == "Sandbox"' 2>&1 | tail -n 800 \
+            > tts-evidence/sandbox-refusals.txt
+          wc -l tts-evidence/sandbox-refusals.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: macos-tts
+          path: tts-evidence/

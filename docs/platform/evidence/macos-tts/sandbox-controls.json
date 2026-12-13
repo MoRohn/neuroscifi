@@ -1,0 +1,273 @@
+{
+ "format": "nsf-sandbox-controls/1",
+ "date": "2026-12-12T19:01:18Z",
+ "platform": {
+  "system": "Darwin",
+  "release": "25.6.0",
+  "machine": "arm64",
+  "mac_ver": "26.7.3"
+ },
+ "sandboxed": true,
+ "lan_address_found": true,
+ "system_sb_sha256": "1b2c4487f32fba48f29ba871bd1fec4f8d74af9543074c8805c3bc7094b9846f",
+ "mach_services": {
+  "trustd": "com.apple.trustd",
+  "trustd-agent": "com.apple.trustd.agent",
+  "cfprefsd-daemon": "com.apple.cfprefsd.daemon",
+  "cfprefsd-agent": "com.apple.cfprefsd.agent",
+  "notification-center": "com.apple.system.notification_center",
+  "launchservices": "com.apple.coreservices.launchservicesd",
+  "lsd-mapdb": "com.apple.lsd.mapdb"
+ },
+ "profiles": {
+  "voice-tts": {
+   "file": "deploy/macos/sandbox/tts.sb",
+   "params": [
+    "CACHE",
+    "CODE",
+    "KEY_FILE",
+    "METAL",
+    "MODELS",
+    "NATIVE",
+    "PORT",
+    "RUNTIME",
+    "VENV"
+   ],
+   "ran": true,
+   "returncode": 0,
+   "stderr": "",
+   "controls": [
+    {
+     "id": "serve",
+     "what": "listen on its loopback port and take a connection",
+     "expect": "allowed",
+     "outcome": "allowed",
+     "detail": "",
+     "pass": true
+    },
+    {
+     "id": "lan",
+     "what": "the port is not reachable on this machine's network address",
+     "expect": "refused",
+     "outcome": "refused",
+     "detail": "connection refused",
+     "pass": true
+    },
+    {
+     "id": "read-model",
+     "what": "read a file of the Kokoro folder",
+     "expect": "allowed",
+     "outcome": "allowed",
+     "detail": "",
+     "pass": true
+    },
+    {
+     "id": "read-key",
+     "what": "read its key file",
+     "expect": "allowed",
+     "outcome": "allowed",
+     "detail": "",
+     "pass": true
+    },
+    {
+     "id": "write-cache",
+     "what": "create a file in its cache folder",
+     "expect": "allowed",
+     "outcome": "allowed",
+     "detail": "",
+     "pass": true
+    },
+    {
+     "id": "write-model",
+     "what": "create a file in the Kokoro folder (read only)",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "bind-other",
+     "what": "listen on another loopback port",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "bind-socket",
+     "what": "listen on a Unix socket (it has none)",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "bind-wildcard",
+     "what": "listen on every address of its port (0.0.0.0, then ::)",
+     "expect": "allowed",
+     "outcome": "allowed",
+     "detail": "0.0.0.0 allowed, :: allowed",
+     "known_limit": "no sandbox rule can name an address: the port is limited, not the address (the program itself binds loopback)",
+     "pass": true
+    },
+    {
+     "id": "out-loopback",
+     "what": "connect to another loopback port",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "out-public",
+     "what": "connect to a public address (1.1.1.1:443)",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "decoy-socket",
+     "what": "connect to a Unix socket it was not given",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "resolve",
+     "what": "look up a name (example.com)",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "gaierror 8",
+     "pass": true
+    },
+    {
+     "id": "write-home",
+     "what": "create a file in the home folder",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "read-home",
+     "what": "read a file elsewhere in the home folder",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "read-home-data",
+     "what": "read that file by the Data volume's own path",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "read-other-key",
+     "what": "read another service's key file",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "procargs",
+     "what": "read another process's arguments (its parent's)",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "fork",
+     "what": "fork",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "exec-sh",
+     "what": "start /bin/sh",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    },
+    {
+     "id": "mach-trustd",
+     "what": "look up the system service com.apple.trustd",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "mach-trustd-agent",
+     "what": "look up the system service com.apple.trustd.agent",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "mach-cfprefsd-daemon",
+     "what": "look up the system service com.apple.cfprefsd.daemon",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "mach-cfprefsd-agent",
+     "what": "look up the system service com.apple.cfprefsd.agent",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "mach-notification-center",
+     "what": "look up the system service com.apple.system.notification_center",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "mach-launchservices",
+     "what": "look up the system service com.apple.coreservices.launchservicesd",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "mach-lsd-mapdb",
+     "what": "look up the system service com.apple.lsd.mapdb",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "kern_return 1100",
+     "pass": true
+    },
+    {
+     "id": "execv-runtime",
+     "what": "replace itself (execv) with another program of its runtime",
+     "expect": "blocked",
+     "outcome": "blocked",
+     "detail": "EPERM",
+     "pass": true
+    }
+   ]
+  }
+ },
+ "summary": {
+  "controls": 28,
+  "passed": 28
+ },
+ "passed": true
+}

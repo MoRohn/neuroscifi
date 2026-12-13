@@ -1,0 +1,105 @@
+;; NeuroSciFi on macOS: the speech synthesis server (deploy/voice/tts_server.py through deploy/macos/voice/tts_native.py;
+;; Mac Studio design §8 row 3; MS-22). It holds the key and the sentences it is asked to speak, so it has no network
+;; but ONE loopback port (the Spark's 18432: its clients are the product's own voice client and the contract probe),
+;; no name resolution and no outbound connection; it reads only its runtime, its venv, its code, the Kokoro folder
+;; and its key file (and the system's libraries), and writes only into its cache folder (its home and temporary
+;; folder: misaki's espeak-ng library is copied there and mapped from there). No new process. A NAMED LIMITATION, as
+;; service.sb's: the sandbox names a port, not an address, so a compromised server could listen on every address of
+;; that port; the program itself binds 127.0.0.1 and the contract's X1 row checks it. With METAL "1" it may also open
+;; Apple's GPU (the same CANDIDATE rules as memory.sb, not yet shown on a Mac with a GPU; the launcher's `metal`
+;; check says whether they suffice, and where they do not, the server runs on the processor with METAL "0").
+;; params: PROGRAM LAUNCH RUNTIME VENV CODE NATIVE MODELS KEY_FILE CACHE PORT METAL
+;;   PROGRAM  the program's own file (resolved)
+;;   LAUNCH   the binary PROGRAM hands over to (derived by contain(); PROGRAM itself when there is none)
+;;   RUNTIME  the folder of the interpreter's installation (resolved)
+;;   VENV     its virtual environment (resolved; the libraries it imports)
+;;   CODE     the folder of tts_server.py (resolved)
+;;   NATIVE   the folder of tts_native.py (resolved)
+;;   MODELS   the Kokoro-82M folder (resolved)
+;;   KEY_FILE its key file (resolved)
+;;   CACHE    its cache folder (resolved)
+;;   PORT     the port it listens on (the program binds loopback; the sandbox limits the port only)
+;;   METAL    "1": Apple's GPU may be opened (the candidate rules below); "0": not
+(version 1)
+(deny default)
+(import "system.sb")
+
+;; the program, and the one binary it hands over to (LAUNCH: the Python framework's launcher re-executes its app
+;; bundle's interpreter; PROGRAM again otherwise): the only things it may start (sandbox-exec itself starts PROGRAM).
+;; Code may be mapped from those and from its runtime's folder (the interpreter's libraries).
+(allow process-exec (literal (param "PROGRAM")) (literal (param "LAUNCH")))
+;; and from its temporary folder (CACHE/tmp): phonemizer copies libespeak-ng there before it loads it
+(allow file-map-executable (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "VENV")) (subpath (string-append (param "CACHE") "/tmp")))
+;; the system values the interpreter and uname() read; no process table, no other process's arguments
+(allow sysctl-read
+       (sysctl-name "hw.activecpu") (sysctl-name "hw.logicalcpu") (sysctl-name "hw.logicalcpu_max")
+       (sysctl-name "hw.ncpu") (sysctl-name "hw.physicalcpu") (sysctl-name "hw.physicalcpu_max")
+       (sysctl-name "hw.memsize") (sysctl-name "hw.pagesize") (sysctl-name "hw.machine") (sysctl-name "hw.model")
+       (sysctl-name "kern.hostname") (sysctl-name "kern.ostype") (sysctl-name "kern.osrelease")
+       (sysctl-name "kern.osversion") (sysctl-name "kern.osproductversion") (sysctl-name "kern.version"))
+(allow signal (target self))
+
+;; reading: an allow-list. The system's own files (libraries, the shared cache, time zones, a few devices), the
+;; same in every profile, then the paths of its parameters below.
+(allow file-read*
+       (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share") (subpath "/Library/Apple")
+       (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld") (literal "/private/etc/localtime")
+       (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+       (literal "/dev/dtracehelper"))
+(allow file-read*
+       (literal (param "PROGRAM")) (literal (param "LAUNCH")) (subpath (param "RUNTIME"))
+       (subpath (param "VENV")) (subpath (param "CODE")) (subpath (param "NATIVE")) (subpath (param "MODELS"))
+       (literal (param "KEY_FILE")) (subpath (param "CACHE")))
+;; the metadata (stat) of "/" and of each folder above a path it may use, and of nothing else: realpath() and the
+;; interpreter's start-up look at every folder on the way. Other files of the home folder cannot even be stat-ed.
+(define (ancestors path)
+  (let loop ((i 1) (found (list "/")))
+    (if (>= i (string-length path))
+        found
+        (loop (+ i 1) (if (string=? (substring path i (+ i 1)) "/") (cons (substring path 0 i) found) found)))))
+(for-each (lambda (path) (for-each (lambda (folder) (allow file-read-metadata (literal folder))) (ancestors path)))
+          (list "/usr/lib" "/usr/share" "/Library/Apple" "/private/var/db/timezone" "/private/var/db/dyld"
+                "/private/etc/localtime" "/dev/null"
+                (param "PROGRAM") (param "LAUNCH") (param "RUNTIME") (param "VENV") (param "CODE") (param "NATIVE")
+                (param "MODELS") (param "KEY_FILE") (param "CACHE")))
+
+;; the cache folder's contents, never the folder itself: a compromised server must not be able to replace it with a
+;; link (to the home folder) that the launcher would resolve and open to the next start
+(allow file-write* (require-all (subpath (param "CACHE")) (require-not (literal (param "CACHE")))) (literal "/dev/null"))
+
+;; its port: "localhost" limits the PORT only, not the address (see service.sb and front.sb)
+(allow network-bind network-inbound (local ip (string-append "localhost:" (param "PORT"))))
+
+;; Apple's GPU (METAL "1" only): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
+;; service. A CANDIDATE set (the classes Metal compute is known to open on Apple silicon), not yet shown on a Mac
+;; with a GPU: no network, no file, no other service is opened by it.
+(if (string=? (param "METAL") "1")
+    (begin
+      ;; macOS 26 names the opening of a user client iokit-open-user-client (the runner's sandbox log, 2026-12-12);
+      ;; iokit-open where the profile language has no such name
+      (if (defined? 'iokit-open-user-client)
+          (allow iokit-open-user-client
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight"))
+          (allow iokit-open
+                 (iokit-user-client-class "AGXDeviceUserClient") (iokit-user-client-class "AGXSharedUserClient")
+                 (iokit-user-client-class "IOSurfaceRootUserClient") (iokit-user-client-class "IOSurfaceSendRight")))
+      ;; unfiltered and unproven (no Mac with a GPU has run this profile): to be tightened on the first real Mac to the
+      ;; GPU's and IOSurface's classes or the properties its sandbox log names (docs/platform/MACOS_TTS.md)
+      (allow iokit-get-properties)
+      (allow mach-lookup (global-name "com.apple.MTLCompilerService"))))
+
+;; Closed again: what the system's base (system.sb) opens and no profile needs (review M4; the probe found each one
+;; reachable through system.sb on macOS 26). A later rule overrides an earlier one, so these come last: the Mach
+;; services of certificate trust (trustd), of preferences (cfprefsd) and of notifications, and any other process's
+;; arguments (kern.procargs2) and information; and the Data volume by its /System path.
+(deny mach-lookup
+      (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
+      (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent")
+      (global-name "com.apple.system.notification_center"))
+(deny sysctl-read (sysctl-name-prefix "kern.procargs") (sysctl-name-prefix "kern.proc."))
+(deny process-info* (target others))
+;; the Data volume seen from inside /System (/System/Volumes/Data/Users/...): the same files as /Users, /private,
+;; /Library, but under the /System read rule above
+(deny file-read* (subpath "/System/Volumes/Data"))

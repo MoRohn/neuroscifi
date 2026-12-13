@@ -76,8 +76,8 @@ def test_every_mac_provider_not_built_says_so_and_names_its_package():
     assert set(every) == {"search", "model", "memory", "voice", "vision"}
     built = [(service, p.id) for service, found in every.items() for p in found if p.built]
     assert sorted(built) == [("memory", "memory-server-mps"), ("search", "containers"),
-                             ("voice", "whisper-cpp-asr")]               # the pinned image in a Docker
-    for service, found in every.items():                         # already running; memory by meaning (MS-20)
+                             ("voice", "kokoro-tts-cpu-mps"), ("voice", "whisper-cpp-asr")]   # the pinned image in a Docker
+    for service, found in every.items():                         # already running; memory (MS-20), speech (MS-21, MS-22)
         for p in found:
             assert p.licence and p.runtime and (p.built or p.package.startswith("MS-"))
             assert p.containers == (p.id == "containers")

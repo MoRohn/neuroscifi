@@ -55,7 +55,7 @@ def test_the_provider_is_built_for_speech_recognition_only_and_claims_nothing_eq
     said = " ".join((p.runtime, *p.limitations, *(n.what for n in p.prerequisites)))
     assert "same Whisper weights converted to its format" in " ".join(p.limitations)
     assert "not on Apple's GPU" in said and "measured against the DGX Spark" in said
-    assert "speech synthesis is a separate step" in said
+    assert "speech synthesis is a separate program" in said
     assert not re.search(r"\b(equal|same as the Spark|as fast|as accurate)\b", said)
     assert [n.what for n in p.prerequisites][0] == "Apple's command line tools (a compiler)"
     assert all(n.pinned for n in p.prerequisites[1:]) and not any(n.admin for n in p.prerequisites)
@@ -464,6 +464,8 @@ def mac_host(tmp_path, monkeypatch):
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("NSF_VOICE_KEY_FILE", raising=False)
+    monkeypatch.setattr(native_voice.native_tts, "runner", lambda host: None)     # speech recognition alone (the two
+    #                                                                              units together: tests/test_macos_tts.py)
     real = select.build("darwin")
     fake = machine.Machine(kernel="darwin", adapters="darwin", facts=real.facts, isolation=real.isolation,
                            supervision=real.supervision, providers=FromData(DATA, memory=lambda: 36 * GIB),
@@ -530,7 +532,7 @@ def test_a_mac_brings_speech_recognition_up_through_launchd_and_its_contract_row
     monkeypatch.setattr(asr._launchd.Launchd, "state", lambda self, name, alive=None, home=None:
                         "running" if state["running"] else "stopped")
     monkeypatch.setattr(asr, "_health", lambda port: True)
-    monkeypatch.setattr(native_voice, "contract_rows", lambda: {"code": 0, "rows": {"V1": "pass"},
+    monkeypatch.setattr(native_voice, "contract_rows", lambda with_tts=False: {"code": 0, "rows": {"V1": "pass"},
                                                                 "said": "its contract rows pass (V1)"})
     assert stack.status("voice", mac_host)["state"] == "stopped"
     real_sleep = mac_host.sleep
@@ -541,7 +543,7 @@ def test_a_mac_brings_speech_recognition_up_through_launchd_and_its_contract_row
     assert "on the processor" in got["detail"] and "contract rows pass" in got["detail"]
     assert any(a[:2] == ["launchctl", "bootstrap"] for a in mac_host.calls)
     assert stack.status("voice", mac_host)["state"] == "ready"
-    assert "speech synthesis is a separate step" in stack.status("voice", mac_host)["detail"]
+    assert "on the processor" in stack.status("voice", mac_host)["detail"]
     stopped = stack.stop("voice", mac_host)
     assert stopped["status"] == "done" and any("bootout" in a for a in mac_host.calls)
 
@@ -656,3 +658,23 @@ def test_the_asr_profile_use_refuses_a_second_listener_on_macos(tmp_path):
                           capture_output=True, text=True, timeout=300)
     record = json.loads(out.read_text())
     assert done.returncode in (0, 1) and record["profiles"]["asr"]["ran"]
+
+
+# ---- review of 30a7f557 (MS-22): the profile's socket names are resolved up to their folder, never through a link -----
+
+def test_the_fronts_upstream_socket_and_the_servers_socket_are_never_resolved_through_a_link_at_their_name(tmp_path):
+    spec = importlib.util.spec_from_file_location("nsf_contain_asr", ROOT / "deploy" / "macos" / "contain.py")
+    contain = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contain)
+    real = tmp_path / "real"
+    real.mkdir()
+    target = tmp_path / "docker.sock"
+    target.write_text("")
+    (real / "asr.sock").symlink_to(target)                 # the swap: a link at the socket's own name
+    for profile, key in (("front", "UPSTREAM_SOCKET"), ("asr", "SOCKET")):
+        values = {k: str(tmp_path / k.lower()) for k in contain.declared(profile) if k not in contain.DERIVED}
+        values[key] = str(real / "asr.sock")
+        if "PORT" in values:
+            values["PORT"] = "18431"
+        argv = contain.contain([sys.executable, "-c", "pass"], profile, values)
+        assert f"{key}={os.path.realpath(real)}/asr.sock" in argv and f"{key}={os.path.realpath(target)}" not in argv

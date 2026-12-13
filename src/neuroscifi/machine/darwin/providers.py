@@ -49,7 +49,7 @@ class FromData:
         return dict(NOT_NVIDIA)
 
     def runner(self, provider, *, repo=None, home=None):
-        """What runs a provider that is not today's containers, or None (memory by meaning, MS-20; speech recognition, MS-21).
+        """What runs a provider that is not today's containers, or None (memory by meaning, MS-20; speech recognition, MS-21; speech synthesis, MS-22).
         `home`: the account folder its agents, logs and settings go under (a Host's)."""
         if provider.id == "memory-server-mps":
             from .launchd import Launchd
@@ -61,4 +61,8 @@ class FromData:
             from .launchd import Launchd
             return AsrServer(provider, repo=repo or REPO,
                              supervision=Launchd(home=home) if home is not None else None)
+        if provider.id == "kokoro-tts-cpu-mps":
+            from .launchd import Launchd
+            from .tts import TtsServer
+            return TtsServer(provider, repo=repo or REPO, supervision=Launchd(home=home) if home is not None else None)
         return None

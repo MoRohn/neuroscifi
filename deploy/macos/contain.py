@@ -34,7 +34,7 @@ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 # the front, on a Unix socket: runtime.sb, which allows no TCP at all. service.sb is for a runtime that must listen
 # on a TCP port itself, a named limitation (no profile can refuse a wildcard bind on a port it allows).
 PROFILES = {"decode": "decode.sb", "front": "front.sb", "model": "runtime.sb", "asr": "runtime.sb",
-            "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb"}
+            "tts": "runtime.sb", "service-tcp": "service.sb", "memory": "memory.sb", "forward": "forward.sb", "voice-tts": "tts.sb"}
 DERIVED = ("PROGRAM", "LAUNCH")     # set by contain() from argv[0], never by the caller
 SWITCHES = ("METAL",)               # parameters that are "0" or "1" (memory.sb: Apple's GPU may be opened)
 POLL = 0.02                 # seconds between two readings of the footprint (DESIGN §8: 20 ms)
@@ -76,6 +76,10 @@ def _value(key, value) -> str:
     path = os.fspath(value)
     if not os.path.isabs(path):
         raise ValueError(f"{key} is an absolute path, not {path!r}")
+    if key.endswith("SOCKET"):
+        # a socket the profile lets its process create and remove: its folder is resolved, its own name never, so a
+        # link put at that name (to a Docker socket, say) is not the path the next profile opens
+        return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
     return os.path.realpath(path)
 
 
