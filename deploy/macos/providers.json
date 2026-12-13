@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22) and the local model through llama.cpp (MS-24b) are built; none is shown on a real Mac Studio yet. The search engine (MS-19) is built: it stays blocked on a Mac, whichever virtual machine runs it, until the control M7 (AM-6.11) passes on that Mac, at setup and after every start of its machine (owner decision D1); nothing of it is installed with Homebrew (D2). Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22) the local model through llama.cpp (MS-24b) and the vision model through llama.cpp (mac-vision) are built; none is shown on a real Mac Studio yet. The search engine (MS-19) is built: it stays blocked on a Mac, whichever virtual machine runs it, until the control M7 (AM-6.11) passes on that Mac, at setup and after every start of its machine (owner decision D1); nothing of it is installed with Homebrew (D2). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
    {
@@ -506,6 +506,116 @@
     ]
    }
   ],
-  "vision": []
+  "vision": [
+   {
+    "id": "llama-cpp-vision",
+    "runtime": "llama.cpp's llama-server (v1.1.1) with its multimodal library, built on this Mac from pinned source with Metal on, serving Holo-3.1-9B as an 8-bit file (Q8_0) with its image part as a 16-bit file (F16), both made on this Mac, on a Unix socket under its own sandbox profile (no network at all), behind NeuroSciFi's front on this Mac's loopback address",
+    "licence": "MIT (llama.cpp), BSD-3-Clause (CMake), Apache-2.0 (the Holo weights)",
+    "built": true,
+    "package": "mac-vision",
+    "accelerator": "metal",
+    "min_memory_gb": 36,
+    "memory_decision": "MV1",
+    "prerequisites": [
+     {
+      "what": "Apple's command line tools (a compiler)",
+      "licence": "Apple's licence, shown by macOS in its own window",
+      "pinned": false,
+      "admin": false
+     },
+     {
+      "what": "llama.cpp v1.1.1, built here from its source archive pinned by sha256 (the local model's source and options, in an environment of its own), with CMake (its own wheel, pinned by sha256) in a Python environment on CPython 3.12.16: about 123 MB to download, about 10 minutes to build",
+      "licence": "MIT (llama.cpp), BSD-3-Clause (CMake)",
+      "pinned": true,
+      "admin": false
+     },
+     {
+      "what": "H Company's own weights of Holo-3.1-9B (18.8 GB, pinned by revision and each file's sha256: the DGX Spark's files), converted here to an 8-bit file of its language part (about 9.5 GB) and a 16-bit file of its image part (about 0.9 GB) by llama.cpp's converter of the same pinned source in a Python environment of its own (torch, transformers; every wheel pinned by sha256), then deleted: about 32 GB of free disk at the peak, an estimated 30 to 60 minutes (not measured on a Mac)",
+      "licence": "Apache-2.0 (the weights), BSD-3-Clause (torch), Apache-2.0 (transformers)",
+      "pinned": true,
+      "admin": false
+     }
+    ],
+    "limitations": [
+     "the Mac runs the same vision model with its language part as an 8-bit file (Q8_0) and its image part as a 16-bit file (F16), on llama.cpp, not the DGX Spark's 16-bit weights on vLLM; where it points on a screen is not measured against the Spark",
+     "no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked",
+     "it is not started on demand and not stopped while idle on a Mac yet (the idle policy reads containers): once added it runs while you are logged in and holds about 14 GB of memory (an estimate); nsf services stop vision stops it until the next login",
+     "whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vision.env runs it on the processor)",
+     "at most 2 images a request, each a PNG or a JPEG of at most 4194304 pixels, held by NeuroSciFi's front (the Spark's limit and the product's); an image's size, 64 to 4096 image tokens, by llama-server (the Spark's figures); a grounding answer's schema by llama-server's grammar (the front passes the Spark's structured_outputs as llama-server's json_schema)"
+    ],
+    "installs": [
+     {
+      "role": "agent",
+      "what": "the vision model server's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.vision.plist"
+     },
+     {
+      "role": "agent",
+      "what": "the vision model front's launchd agent",
+      "path": "~/Library/LaunchAgents/neuroscifi.vision-front.plist"
+     },
+     {
+      "role": "log",
+      "what": "the vision model server's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/vision.log"
+     },
+     {
+      "role": "log",
+      "what": "the vision model front's log (and its older part, .log.1)",
+      "path": "~/Library/Logs/neuroscifi/vision-front.log"
+     },
+     {
+      "role": "venv",
+      "what": "the vision model's build environment and the server program built in it",
+      "path": "~/.local/share/neuroscifi/venvs/vision"
+     },
+     {
+      "role": "convert",
+      "what": "the conversion's Python environment (deleted once the two files are made)",
+      "path": "~/.local/share/neuroscifi/venvs/vision-convert"
+     },
+     {
+      "role": "cache",
+      "what": "the vision model server's cache folder (the only folder it may write)",
+      "path": "~/Library/Caches/neuroscifi/vision"
+     },
+     {
+      "role": "sockets",
+      "what": "the folder of its Unix socket",
+      "path": "~/Library/Caches/neuroscifi/v"
+     },
+     {
+      "role": "config",
+      "what": "the launcher's settings",
+      "path": "~/.config/neuroscifi/inference/vision-mac.json"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.vision.pid"
+     },
+     {
+      "role": "pid",
+      "what": "the launchers' process numbers",
+      "path": "~/.local/state/neuroscifi/run/neuroscifi.vision-front.pid"
+     },
+     {
+      "role": "key",
+      "what": "the vision model's key (read by the front only)",
+      "path": "~/.config/neuroscifi/inference/vision_api_key"
+     },
+     {
+      "role": "weights",
+      "what": "the two files made here (about 10.5 GB)",
+      "path": "~/.local/share/neuroscifi/models/holo-3.1-9b-gguf"
+     },
+     {
+      "role": "weights",
+      "what": "H Company's weights while they are converted (18.8 GB, deleted after)",
+      "path": "~/.local/share/neuroscifi/models/holo-3.1-9b"
+     }
+    ]
+   }
+  ]
  }
 }

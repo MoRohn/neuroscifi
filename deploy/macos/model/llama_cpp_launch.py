@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""The local model on a Mac (packages MS-24t, MS-24b): the launcher of llama.cpp's llama-server and of its front, run by
-their launchd agents (src/neuroscifi/machine/darwin/model.py builds the server, makes the 8-bit model file, writes the
-agents and this launcher's settings file).
+"""The local model and the vision model on a Mac (packages MS-24t, MS-24b, mac-vision): the launcher of llama.cpp's
+llama-server and of its front, run by their launchd agents (src/neuroscifi/machine/darwin/model.py and vision.py build
+the server, make the model files, write the agents and this launcher's settings file). The settings file says which
+service it is: "model" (one file, the front on 127.0.0.1:8811) or "vision" (the language file and its image part,
+llama.cpp's mmproj, in one folder; the front, kind vision, on 127.0.0.1:8826, the Spark's vision port).
 
   llama_cpp_launch.py server --config FILE   llama-server (built here from pinned source) under deploy/macos/sandbox/
                                              model.sb: no network at all, only its own Unix socket; reads its program,
@@ -11,7 +13,7 @@ agents and this launcher's settings file).
                                              /metrics, /health and admission by priority, on 127.0.0.1:8811 (the
                                              Spark's port), reaching the server by its Unix socket only
 
-Before the server starts, the model file is checked against the size and sha256 its settings carry (the catalog's
+Before the server starts, each model file is checked against the size and sha256 its settings carry (the catalog's
 pin, or, while the catalog pins no reference conversion, this Mac's first conversion: owner decision D3); a file that
 differs keeps it from starting, with the reason in the log and in <run>/<name>.refused, and the launcher ends with
 status 0 so launchd does not start it again every 10 s. The digest of the checked line is passed to the front
@@ -21,7 +23,9 @@ What llama-server is asked (the Spark's deploy/vllm/vllm.env, as far as llama-se
 own chat template rendered by its jinja engine (--jinja: Qwen's template, hermes-style tool calls parsed into
 tool_calls), the served name, a KV cache sized by the settings (`slots` requests at once, each with its own `max_len`
 tokens: ctx is their product, never shared), no built-in chat app, no /slots, no automatic resizing (-fit off), no prompt cache beyond the slots' own
-(-cram 0), offline. Its own key option is not used: the front checks the key, and the server's socket is in a folder
+(-cram 0), offline; for the vision model also its image part (--mmproj) and the Spark's image sizes as image token
+limits (--image-min-tokens, --image-max-tokens), while the front holds the Spark's images per request. Its own key
+option is not used: the front checks the key, and the server's socket is in a folder
 only this account can enter. Each process runs under the memory watchdog of deploy/macos/contain.py through the
 supervise() of deploy/macos/memory/launch.py, which this file loads by its path. The standard library only; run as
 `<venv>/bin/python -I -S llama_cpp_launch.py ...`."""
@@ -41,6 +45,8 @@ FRONT = MACOS / "front.py"
 FORMAT = 1
 KEYS = ("venv", "python", "server", "model", "file", "key_file", "cache", "sockets", "port", "served_name", "threads",
         "ctx", "slots", "max_len", "metal", "cap_bytes", "front_cap_bytes", "pid_files", "files")
+VISION_KEYS = ("projector", "image_min_tokens", "image_max_tokens", "max_images")
+SERVICES = ("model", "vision")
 
 
 def _load(name, path):
@@ -56,25 +62,35 @@ base = _load("nsf_memory_launch", MACOS / "memory" / "launch.py")     # supervis
 def read_config(path) -> dict:
     with open(path, encoding="utf-8") as fh:
         config = json.load(fh)
-    if not isinstance(config, dict) or config.get("format") != FORMAT or config.get("service") != "model":
-        raise SystemExit(f"llama_cpp_launch.py: {path} is not this launcher's settings file (model, format {FORMAT})")
-    for key in KEYS:
+    if not isinstance(config, dict) or config.get("format") != FORMAT or config.get("service") not in SERVICES:
+        raise SystemExit(f"llama_cpp_launch.py: {path} is not this launcher's settings file (model or vision, format "
+                         f"{FORMAT})")
+    vision = config["service"] == "vision"
+    for key in KEYS + (VISION_KEYS if vision else ()):
         if key not in config:
             raise SystemExit(f"llama_cpp_launch.py: {path} has no {key!r}")
     files = config["files"]
-    if not isinstance(files, list) or len(files) != 1 or files[0].get("path") != config["file"]:
-        raise SystemExit(f"llama_cpp_launch.py: {path} names no one checked line for {config['file']!r}")
-    for key in ("ctx", "slots", "max_len", "threads", "port"):
+    named = [config["file"], config["projector"]] if vision else [config["file"]]
+    if not isinstance(files, list) or not all(isinstance(f, dict) for f in files) or \
+            [f.get("path") for f in files] != named or any(os.path.basename(n) != n or n in ("", ".", "..")
+                                                           for n in named):
+        raise SystemExit(f"llama_cpp_launch.py: {path} names no one checked line for each of {', '.join(named)} (plain "
+                         "file names, in that order)")
+    numbers = ("ctx", "slots", "max_len", "threads", "port") + (VISION_KEYS[1:] if vision else ())
+    for key in numbers:
         if not isinstance(config[key], int) or isinstance(config[key], bool) or config[key] <= 0:
             raise SystemExit(f"llama_cpp_launch.py: {path}: {key} is not a positive whole number")
     if config["ctx"] != config["slots"] * config["max_len"]:
         raise SystemExit(f"llama_cpp_launch.py: {path}: ctx is not slots times max_len")
+    if vision and config["image_min_tokens"] > config["image_max_tokens"]:
+        raise SystemExit(f"llama_cpp_launch.py: {path}: image_min_tokens is above image_max_tokens")
     config["config_file"] = str(path)
     return config
 
 
 def socket_path(config) -> str:
-    path = os.path.join(config["sockets"], "model.sock")     # llama-server takes a host ending in .sock as a socket
+    # llama-server takes a host ending in .sock as a socket
+    path = os.path.join(config["sockets"], f"{config['service']}.sock")
     if len(os.fsencode(path)) > base.SOCKET_MAX:
         raise SystemExit(f"llama_cpp_launch.py: the socket path {path} is longer than {base.SOCKET_MAX} bytes "
                          "(macOS's limit); the settings must name a shorter folder")
@@ -90,7 +106,8 @@ def server_env(config) -> dict:
 
 def server_argv(config) -> list:
     """llama-server under model.sb (contain): its model file, its socket, its served name and KV cache, the chat
-    template of the file through its jinja engine, Apple's GPU (every layer) with METAL "1" or the processor."""
+    template of the file through its jinja engine, Apple's GPU (every layer) with METAL "1" or the processor; for the
+    vision model also its image part and the image token limits."""
     program = os.path.realpath(config["server"])
     folder = os.path.dirname(program)
     metal = bool(config["metal"])
@@ -99,14 +116,17 @@ def server_argv(config) -> list:
             "--no-kv-unified", "--jinja", "--no-webui", "--no-slots",
             "-ngl", "999" if metal else "0", "-fit", "off", "-cram", "0", "-t", str(int(config["threads"])),
             "--offline"]
+    if config["service"] == "vision":
+        argv += ["--mmproj", os.path.join(config["model"], config["projector"]), "--image-min-tokens",
+                 str(config["image_min_tokens"]), "--image-max-tokens", str(config["image_max_tokens"])]
     values = {"RUNTIME": folder, "CODE": folder, "MODELS": config["model"], "CACHE": config["cache"],
               "LOGS": config["cache"], "SOCKET": socket_path(config), "METAL": "1" if metal else "0"}
     return base.contain_module().contain(argv, "model-llama", values)
 
 
 def front_argv(config, digest, listen_fd) -> list:
-    """front.py (kind model) under front.sb on the venv's interpreter (-I -S imports nothing of the venv), serving the
-    listening socket handed over as `listen_fd` (front.sb allows it no TCP bind: base.listen_socket)."""
+    """front.py (kind model or vision) under front.sb on the venv's interpreter (-I -S imports nothing of the venv),
+    serving the listening socket handed over as `listen_fd` (front.sb allows it no TCP bind: base.listen_socket)."""
     python = os.path.realpath(config["python"])
     runtime = base.runtime_of(config["python"])
     key = os.path.realpath(config["key_file"])
@@ -115,9 +135,12 @@ def front_argv(config, digest, listen_fd) -> list:
         raise SystemExit(f"llama_cpp_launch.py: the Python installation the venv names ({runtime}) would open the key "
                          "or the whole of the home folder to the front's profile; make the venv again from a Python "
                          "of its own")
-    argv = [python, "-I", "-S", "-B", str(FRONT), "--kind", "model", "--port", str(config["port"]), "--served-name",
-            config["served_name"], "--key-file", config["key_file"], "--upstream", f"unix:{socket_path(config)}",
-            "--loaded-sha256", digest, "--listen-fd", str(int(listen_fd)), "--slots", str(config["slots"])]
+    argv = [python, "-I", "-S", "-B", str(FRONT), "--kind", config["service"], "--port", str(config["port"]),
+            "--served-name", config["served_name"], "--key-file", config["key_file"], "--upstream",
+            f"unix:{socket_path(config)}", "--loaded-sha256", digest, "--listen-fd", str(int(listen_fd)), "--slots",
+            str(config["slots"])]
+    if config["service"] == "vision":
+        argv += ["--max-images", str(config["max_images"])]
     values = {"RUNTIME": runtime, "CODE": str(MACOS), "KEY_FILE": config["key_file"], "PORT": config["port"],
               "UPSTREAM_SOCKET": socket_path(config)}
     return base.contain_module().contain(argv, "front", values)
@@ -162,7 +185,7 @@ def serve(config, *, watch=None) -> int:
     base._remove(refused_file(config))
     problem = base.check_files(config["model"], config["files"])
     if problem:
-        base.log(f"server: not started: {problem}. Make the file again: nsf services fetch model --yes")
+        base.log(f"server: not started: {problem}. Make the file again: nsf services fetch {config['service']} --yes")
         Path(refused_file(config)).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         Path(refused_file(config)).write_text(problem + "\n", encoding="utf-8")
         return 0                        # launchd must not start it again every 10 s; the log and status say why

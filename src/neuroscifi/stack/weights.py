@@ -543,7 +543,8 @@ def verify(folder, root=None, *, base=None, progress=None, force=False) -> dict:
 def converted(folder) -> dict | None:
     """The recipe of an entry made by a conversion ({"from", "file", "tool", "version", "source_sha256",
     "environment", "environment_sha256", "python", "outtype", "model_name", "expected_bytes", "kv_bytes_per_token",
-    "reference", "reference_note"}), else None."""
+    "reference", "reference_note", and "args": the converter's further options, such as the vision model's
+    --mmproj), else None."""
     return catalog()[folder].get("converted")
 
 
@@ -653,14 +654,15 @@ def conversion_argv(folder, *, python, converter, source, out) -> list[str]:
     """The converter's command for `folder`: the conversion environment's `python` (-E -s: nothing of the caller's
     environment or user site; not -I, which would hide the converter's own `conversion` package beside it) runs
     `converter` (the pinned source tree's convert_hf_to_gguf.py) on the source folder, whose name must be the source
-    entry's own (the converter derives metadata from the folder's name), into `out`."""
+    entry's own (the converter derives metadata from the folder's name), into `out`, with the recipe's further
+    options last ("args": --mmproj makes the vision model's image part, --no-mtp leaves out a head it has not)."""
     recipe = converted(folder)
     if recipe is None:
         raise ValueError(f"{folder} is not made by a conversion")
     if Path(source).name != recipe["from"]:
         raise ValueError(f"the source folder must be named {recipe['from']} (the converter reads its name)")
     return [str(python), "-E", "-s", str(converter), str(source), "--outfile", str(out), "--outtype",
-            recipe["outtype"], "--model-name", recipe["model_name"]]
+            recipe["outtype"], "--model-name", recipe["model_name"], *recipe.get("args", ())]
 
 
 def file_sha256(path, *, progress=None) -> tuple[int, str]:

@@ -313,6 +313,8 @@ SITES = {
         (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for speech recognition to answer"),
     ("neuroscifi.stack.native_model:wait", "loop"):
         (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for the local model to answer"),
+    ("neuroscifi.stack.native_vision:wait", "loop"):
+        (1, "owner", "`nsf services start` and `nsf setup --with vision` on a Mac: waits, bounded, for the vision model"),
     ("neuroscifi.stack.native_search:wait", "loop"):
         (1, "owner", "`nsf services start` and `nsf setup` on a Mac: waits, bounded, for the search engine (MS-19)"),
     ("neuroscifi.stack.native_search:_engine", "loop"):
