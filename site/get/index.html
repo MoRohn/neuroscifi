@@ -126,7 +126,7 @@
         <div class="cmd cmd-bar">
           <p class="cmd-where" aria-hidden="true">In a terminal</p>
           <button type="button" class="copy" data-copy="cmd-install" aria-label="Copy the install command">Copy</button>
-          <pre id="cmd-install" tabindex="0"><code>curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh</code></pre>
+          <pre id="cmd-install" tabindex="0"><code>curl -fsSL {{BASE_URL}}install.sh | sh</code></pre>
         </div>
         <p class="copy-status" role="status"></p>
 
@@ -144,7 +144,7 @@
 
         <h3>Read it before you run it</h3>
         <ol class="review-steps">
-          <li><span>Download it</span><code>curl -fsSLo install.sh https://morohn.github.io/neuroscifi/install.sh</code></li>
+          <li><span>Download it</span><code>curl -fsSLo install.sh {{BASE_URL}}install.sh</code></li>
           <li><span>Read it</span><code>less install.sh</code></li>
           <li><span>Run it</span><code>sh install.sh</code></li>
         </ol>

@@ -245,8 +245,7 @@ def test_get_the_terminal_way_is_folded_away_and_holds_everything_advanced(new_p
     expect(page.locator("#cmd-install")).to_be_hidden()                            # collapsed at first
     adv.locator("summary").click()
     expect(page.locator("#cmd-install")).to_be_visible()
-    assert page.locator("#cmd-install").text_content().strip() == \
-        "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"
+    assert page.locator("#cmd-install").text_content().strip() == f"curl -fsSL {site}install.sh | sh"
     for option in ("--check", "--core", "--standard", "--without NAME", "--dir DIR", "--yes", "nsf check", "nsf start"):
         expect(adv.locator("dt code", has_text=option).first).to_be_visible()
     shas = {k: page.locator(f"#sha{'-' + k if k else ''}").text_content() for k in ("", "linux", "mac")}
@@ -266,8 +265,7 @@ def test_get_copy_puts_the_command_on_the_clipboard(new_page, site):
     page.locator("#adv summary").click()
     page.locator("#adv button.copy").click()
     expect(page.locator("#adv .copy-status")).to_have_text("Copied. Paste it into a terminal on your machine.")
-    assert page.evaluate("navigator.clipboard.readText()") == \
-        "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh"
+    assert page.evaluate("navigator.clipboard.readText()") == f"curl -fsSL {site}install.sh | sh"
     assert page.problems == []
 
 

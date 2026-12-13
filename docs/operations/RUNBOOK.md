@@ -22,7 +22,7 @@ Paths: code `/opt/neuroscifi/venv`, state `/var/lib/neuroscifi` (0700, owned by 
 
 ## 1. Install (no services started)
 
-This section installs NeuroSciFi as system services. For one person on their own computer, `nsf setup` and `nsf start` do the whole install and run it from one terminal ([README, Quick start](../../README.md#quick-start)); `nsf services` shows and controls the four included services either way.
+This section installs NeuroSciFi as system services. For one person on their own computer, `nsf setup` and `nsf start` do the whole install and run it from one terminal ([README, Get started](../../README.md#get-started)); `nsf services` shows and controls the four included services either way.
 
 1. Prepare the encrypted volume and mount it at `/var/lib/neuroscifi` **before** installing (section 11, checklist item 5). The units refuse to start unless that path's mounts are up (`RequiresMountsFor=`), but systemd cannot tell whether the volume is encrypted.
 2. From the project folder, review the plan, then install as root:

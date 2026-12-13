@@ -3,6 +3,7 @@ asset missing on disk is a 404 rather than a dropped connection. `nsf --version`
 import fnmatch
 import http.client
 from pathlib import Path
+import re
 import threading
 import tomllib
 
@@ -101,7 +102,9 @@ def test_nsf_version(capsys):
     with pytest.raises(SystemExit) as e:
         main(["--version"])
     assert e.value.code == 0
-    assert capsys.readouterr().out.strip() == f"nsf {neuroscifi.__version__}"
+    # and the installed commit (tests/test_version.py: from git, the archive marker, or "unknown commit")
+    assert re.fullmatch(rf"nsf {re.escape(neuroscifi.__version__)} \((commit [0-9a-f]{{40}}|unknown commit)\)",
+                        capsys.readouterr().out.strip())
 
 
 def test_explorable_runtime_is_package_data():

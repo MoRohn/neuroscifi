@@ -12,7 +12,7 @@ acts only where you allow it, and shows you what it is really doing.
 
 [![Website](https://img.shields.io/badge/website-morohn.github.io%2Fneuroscifi-3A3437)](https://morohn.github.io/neuroscifi/)
 [![CI](https://img.shields.io/github/actions/workflow/status/MoRohn/neuroscifi/ci.yml?branch=main&label=CI&color=3A3437)](https://github.com/MoRohn/neuroscifi/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
+![Version](https://img.shields.io/badge/version-1.0.0rc1-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
 
@@ -198,7 +198,7 @@ The AGPL extends the GPL to network use. If you run a modified version that user
 
 **SearXNG** is also AGPL-3.0-or-later. NeuroSciFi does not import, link or vendor its code. It runs the upstream image as a separate process and talks HTTP to it. The deployed instance is *modified*: the honest-User-Agent patch is generated at start from the pinned upstream file, and no patched SearXNG file is committed. The instance is loopback-only, so its only user is the owner. If you expose it to anyone else, add a source offer first. See [SEARXNG_INTEGRATION §9](docs/web-cortex/SEARXNG_INTEGRATION.md#9-agpl-30-review).
 
-The vendored TufaZip code in `src/neuroscifi/vendor_tufazip` keeps its upstream MIT `LICENSE` and `NOTICE`. Model weights are not part of this repository and carry their own licences. The wordmark is set in Adwaita Sans (SIL Open Font License 1.1).
+The vendored TufaZip code in `src/neuroscifi/vendor_tufazip` keeps its upstream MIT `LICENSE` and `NOTICE`. The tracked prototype archive `NeuroSciFi_Prototype.zip` carries the same vendored code with its MIT `LICENSE` and `NOTICE` inside it (`NeuroSciFi/src/vendor_tufazip/`). Model weights are not part of this repository and carry their own licences. The wordmark is set in Adwaita Sans (SIL Open Font License 1.1).
 
 <div align="center">
 <br>

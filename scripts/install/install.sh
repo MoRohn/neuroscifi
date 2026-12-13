@@ -24,7 +24,16 @@
 # The whole script is functions; nothing runs before the last line, and that line passes a word main() checks first,
 # so a download cut short runs nothing (not even main without your options).
 
-INSTALLER_VERSION=2026-12-11
+# stamped by scripts/site/build_site.py into the copy the site serves: the first 12 hex digits of the sha256 of this file
+# as committed (in the log and the state); "unstamped" when it runs from a NeuroSciFi folder
+INSTALLER_VERSION=unstamped
+# The qualified build (release/QUALIFIED.json, written at the release decision), stamped the same way: its version, the
+# commit installed (fetched by its id and checked; without git, the archive of the release source-<commit>, checked
+# against APP_ARCHIVE_SHA256, the sha256 of the uncompressed tar, before it is unpacked). Empty before a build is
+# qualified: a development build, which gets main as it is (--ref names another branch, tag or commit).
+RELEASE_VERSION=
+APP_COMMIT=
+APP_ARCHIVE_SHA256=
 # 1 only in the copies the site hands out as downloads (scripts/site/build_site.py changes this one line):
 # "Install-NeuroSF.sh" for Linux and "Install-NeuroSF.command" for a Mac, opened with a double-click. Then the installer
 # finds itself a terminal window when it has none, and keeps the window open after an error. curl | sh, sh install.sh: 0.
@@ -60,7 +69,8 @@ Usage: sh install.sh [options]        (or: curl -fsSL https://morohn.github.io/n
   --dir DIR          where the app goes (default ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/app)
   --source DIR       use this NeuroSciFi folder as it is, instead of getting one from GitHub
   --repo URL         get NeuroSciFi from this git repository (default https://github.com/MoRohn/neuroscifi.git)
-  --ref REF          the branch or tag to get (default main)
+  --ref REF          the branch, tag or commit to get instead of the qualified build (default: the qualified
+                     commit; main in a development build)
   --no-start         stop after the readiness check (do not run nsf start)
   --dry-run          print every action; change nothing
   --uninstall        remove NeuroSciFi from this computer instead (nsf uninstall); kept: your Neuro agent's memory,
@@ -547,7 +557,7 @@ parse_args() {
         return 2
     fi
     if [ "$UNINSTALL" = 1 ] && { [ "$CHECK" = 1 ] || [ "$CORE" = 1 ] || [ "$WANT_STANDARD" = 1 ] || [ -n "$WITHOUT" ] \
-            || [ -n "$SOURCE" ] || [ "$NO_START" = 1 ] || [ "$REF" != main ] || [ "$REPO" != "$DEFAULT_REPO" ]; }; then
+            || [ -n "$SOURCE" ] || [ "$NO_START" = 1 ] || [ -n "$REF" ] || [ "$REPO" != "$DEFAULT_REPO" ]; }; then
         printf 'install.sh: --uninstall goes only with --everything, --yes, --dry-run, --json and --dir\n' >&2
         return 2
     fi
@@ -969,8 +979,12 @@ ask_go_ahead() {    # the plan, then one question (or --yes); no terminal and no
     [ -z "$UV_BIN" ] && out "    - install uv $UV_PIN, the tool that sets up Python programs, into $(short "$BIN_DIR") (astral's installer, checked against its sha256)"
     if [ -n "$IN_PLACE" ]; then
         out "    - use NeuroSciFi as it is in $(short "$APP")"
+    elif [ "$EX_APP" = 1 ] && [ "$PIN" = 1 ]; then
+        out "    - move $(short "$APP") to NeuroSciFi $RELEASE_VERSION, the qualified build, when it has no changes of yours (else keep it as it is)"
     elif [ "$EX_APP" = 1 ]; then
         out "    - bring $(short "$APP") up to date when it has no changes of yours (else keep it as it is)"
+    elif [ "$PIN" = 1 ]; then
+        out "    - get NeuroSciFi $RELEASE_VERSION (commit $APP_COMMIT) from $REPO_SAFE into $(short "$APP")"
     else
         out "    - get NeuroSciFi ($REF) from $REPO_SAFE into $(short "$APP")"
     fi
@@ -1055,6 +1069,55 @@ tarball_url() {    # the GitHub archive of REPO at REF, or nothing for a reposit
     esac
 }
 
+release_url() {    # the qualified commit's archive on REPO's GitHub releases, or nothing for a repository elsewhere
+    case $REPO in
+        https://github.com/*/*)
+            RU_PATH=${REPO#https://github.com/}
+            RU_PATH=${RU_PATH%.git}
+            RU_PATH=${RU_PATH%/}
+            printf 'https://github.com/%s/releases/download/source-%s/neuroscifi-%s.tar.gz' "$RU_PATH" "$APP_COMMIT" \
+                "$APP_COMMIT" ;;
+    esac
+}
+
+build_words() {    # what the install gets, in words: the qualified build, another --ref, or a development build
+    if [ "$PIN" = 1 ]; then printf 'NeuroSciFi %s, the qualified build (commit %s)' "$RELEASE_VERSION" "$APP_COMMIT"
+    elif [ "$QUALIFIED" = 1 ]; then
+        printf '%s (--ref), not the qualified build (NeuroSciFi %s is commit %s)' "$REF" "$RELEASE_VERSION" "$APP_COMMIT"
+    else printf 'a development build: %s as it is now, not a qualified release' "$REF"; fi
+}
+
+# Without git, the archive is downloaded and, for the qualified build, checked before anything is installed: a wrong
+# sha256 stops here, with nothing unpacked and nothing installed. It is left in $TMP/app.tar for get_app, and the commit
+# it holds in ARCHIVE_COMMIT (the qualified one, or the one a GitHub archive names in its header; none when it names
+# none).
+fetch_archive() {
+    if [ "$PIN" = 1 ]; then FA_URL=$(release_url); else FA_URL=$(tarball_url); fi
+    [ -n "$FA_URL" ] || fail "git is needed to get NeuroSciFi from $REPO_SAFE" "$(package_command git)"
+    if [ "$PIN" = 1 ]; then begin "Archive" "downloading NeuroSciFi $RELEASE_VERSION from GitHub and checking it ..."
+    else begin "Archive" "downloading NeuroSciFi ($REF) as an archive from GitHub ..."; fi
+    { logged download "$FA_URL" "$TMP/app.tar.gz" && gzip -dc "$TMP/app.tar.gz" >"$TMP/app.tar" 2>/dev/null; } \
+        || { finish "not done"; fail "NeuroSciFi could not be downloaded from $FA_URL" "check the network connection, then run the same command again"; }
+    rm -f "$TMP/app.tar.gz"
+    if [ "$PIN" = 1 ]; then
+        FA_SUM=$(sha256_of "$TMP/app.tar")
+        [ -n "$FA_SUM" ] || { finish "not done"; fail "this computer has no sha256sum to check NeuroSciFi's archive with" "$(package_command coreutils)"; }
+        log "app archive sha256 $FA_SUM (expected $APP_ARCHIVE_SHA256)"
+        if [ "$FA_SUM" != "$APP_ARCHIVE_SHA256" ]; then
+            rm -f "$TMP/app.tar"
+            finish "not done"
+            fail "the archive from $FA_URL is not the qualified one (its sha256 differs), so nothing was unpacked and nothing was installed" \
+                "run the same command again later; if it says this again, tell the NeuroSciFi project (https://github.com/MoRohn/neuroscifi/issues)"
+        fi
+        ARCHIVE_COMMIT=$APP_COMMIT
+    else
+        # git archive's pax header (the first 1 kB) carries the commit as "comment=<40 hex>"
+        ARCHIVE_COMMIT=$(head -c 1024 "$TMP/app.tar" | tr -c '0-9a-z=\n' '\n' \
+            | sed -n 's/^comment=\([0-9a-f]\{40\}\)$/\1/p' | head -n 1)
+    fi
+    finish
+}
+
 get_app() {
     if [ -n "$IN_PLACE" ]; then
         row "App folder" "$(short "$APP"), used as it is"
@@ -1073,6 +1136,7 @@ get_app() {
     if [ "$DRY_RUN" = 1 ]; then
         if [ "$GIT" = 1 ]; then row "App folder" "would get NeuroSciFi ($REF) from $REPO_SAFE into $(short "$APP")"
         else row "App folder" "would download NeuroSciFi ($REF) as an archive into $(short "$APP")"; fi
+        [ "$PIN" = 1 ] && more "(fetched by its commit id and checked; an archive is checked against its sha256)"
         return 0
     fi
     GA_PARENT=$(dirname "$APP")
@@ -1087,7 +1151,21 @@ get_app() {
         || fail "a folder could not be made in $(short "$GA_PARENT")" "free some disk space, or choose another place with --dir DIR"
     : >"$PARTIAL/.neuroscifi-staging"
     GA_NEW=$PARTIAL/app
-    if [ "$GIT" = 1 ]; then
+    if [ "$GIT" = 1 ] && [ "$PIN" = 1 ]; then
+        # the qualified commit, fetched by its id (never a branch that may have moved on), and checked
+        begin "App folder" "getting NeuroSciFi $RELEASE_VERSION (commit $APP_COMMIT) from $REPO_SAFE ..."
+        { logged git init -q -- "$GA_NEW" && logged git -C "$GA_NEW" remote add -- origin "$REPO" \
+            && logged git -C "$GA_NEW" fetch -q --depth 1 -- origin "$APP_COMMIT" \
+            && logged git -C "$GA_NEW" checkout -q FETCH_HEAD --; } \
+            || { finish "not done"; fail "NeuroSciFi $RELEASE_VERSION (commit $APP_COMMIT) could not be fetched from $REPO_SAFE" "check the address and the network, then run the same command again"; }
+        GA_HEAD=$(git -C "$GA_NEW" rev-parse HEAD 2>/dev/null)
+        if [ "$GA_HEAD" != "$APP_COMMIT" ]; then
+            finish "not done"
+            fail "what $REPO_SAFE gave is commit ${GA_HEAD:-none}, not the qualified commit $APP_COMMIT, so nothing was installed" \
+                "run the same command again later; if it says this again, tell the NeuroSciFi project (https://github.com/MoRohn/neuroscifi/issues)"
+        fi
+        printf '%s\n' "$GA_HEAD" >"$GA_NEW/.git/neuroscifi-installed"
+    elif [ "$GIT" = 1 ]; then
         begin "App folder" "getting NeuroSciFi ($REF) from $REPO_SAFE, the latest version only ..."
         if ! logged git clone -q --depth 1 --branch "$REF" -- "$REPO" "$GA_NEW"; then
             rm -rf "$GA_NEW"
@@ -1099,13 +1177,13 @@ get_app() {
         fi
         git -C "$GA_NEW" rev-parse HEAD >"$GA_NEW/.git/neuroscifi-installed" 2>/dev/null
     else
-        TB=$(tarball_url)
-        [ -n "$TB" ] || fail "git is needed to get NeuroSciFi from $REPO_SAFE" "$(package_command git)"
-        begin "App folder" "downloading NeuroSciFi ($REF) as an archive from GitHub ..."
+        # the archive fetch_archive downloaded (and checked) before anything was installed
+        begin "App folder" "unpacking NeuroSciFi into $(short "$APP") ..."
         mkdir -p "$GA_NEW"
-        { logged download "$TB" "$TMP/app.tar.gz" && logged tar -xzf "$TMP/app.tar.gz" -C "$GA_NEW" --strip-components=1; } \
-            || { finish "not done"; fail "NeuroSciFi could not be downloaded from $TB" "check the network connection, then run the same command again"; }
-        printf '%s\n' "$REF" >"$GA_NEW/.neuroscifi-archive"
+        logged tar -xf "$TMP/app.tar" -C "$GA_NEW" --strip-components=1 \
+            || { finish "not done"; fail "NeuroSciFi's archive could not be unpacked" "free some disk space, then run the same command again"; }
+        rm -f "$TMP/app.tar"
+        printf '%s\n' "$ARCHIVE_COMMIT" >"$GA_NEW/.neuroscifi-archive"     # the commit (empty when it is unknown)
     fi
     is_app "$GA_NEW" || { finish "not done"; fail "what was downloaded from $REPO_SAFE is not NeuroSciFi" "check the --repo address"; }
     mv "$GA_NEW" "$APP" || { finish "not done"; fail "$(short "$APP") could not be put in place" "run the same command again"; }
@@ -1118,6 +1196,9 @@ get_app() {
 update_app() {
     if [ ! -e "$APP/.git" ]; then
         row "App folder" "$(short "$APP"), kept as it is (installed from an archive; to update it, remove the folder and run again)"
+        UA_MARK=$(head -n 1 "$APP/.neuroscifi-archive" 2>/dev/null)
+        [ "$PIN" = 1 ] && [ "$UA_MARK" != "$APP_COMMIT" ] \
+            && more "(it holds ${UA_MARK:+commit }${UA_MARK:-an unknown commit}; the qualified build is commit $APP_COMMIT)"
         return 0
     fi
     if [ "$GIT" = 0 ]; then
@@ -1132,12 +1213,14 @@ update_app() {
         row "App folder" "$(short "$APP"), kept as it is: it has changes of yours"
         return 0
     fi
-    # only the branch the installer gets (or the very commit it put here), from the same repository
+    # only the branch the installer gets (or the very commit it put here), from the same repository; the qualified
+    # build moves an install on main (what a development build got) to its commit
     UA_BEFORE=$(git -C "$APP" rev-parse HEAD 2>/dev/null)
     UA_MARK=$(cat "$APP/.git/neuroscifi-installed" 2>/dev/null)
     UA_BRANCH=$(git -C "$APP" symbolic-ref -q --short HEAD 2>/dev/null)
-    if [ -n "$UA_BRANCH" ] && [ "$UA_BRANCH" != "$REF" ]; then
-        row "App folder" "$(short "$APP"), kept as it is: it is on the branch $UA_BRANCH, not $REF"
+    if [ "$PIN" = 1 ]; then UA_ON=main UA_WHAT="the qualified commit"; else UA_ON=$REF UA_WHAT=$REF; fi
+    if [ -n "$UA_BRANCH" ] && [ "$UA_BRANCH" != "$UA_ON" ]; then
+        row "App folder" "$(short "$APP"), kept as it is: it is on the branch $UA_BRANCH, not $UA_ON"
         return 0
     fi
     if [ -z "$UA_BRANCH" ] && { [ -z "$UA_MARK" ] || [ "$UA_MARK" != "$UA_BEFORE" ]; }; then
@@ -1152,7 +1235,10 @@ update_app() {
     fi
     UA_SHALLOW=0
     [ "$(git -C "$APP" rev-parse --is-shallow-repository 2>/dev/null)" = true ] && UA_SHALLOW=1
-    if [ "$DRY_RUN" = 1 ]; then
+    if [ "$DRY_RUN" = 1 ] && [ "$PIN" = 1 ]; then
+        row "App folder" "would move $(short "$APP") to the qualified commit $APP_COMMIT when nothing of yours is lost"
+        return 0
+    elif [ "$DRY_RUN" = 1 ]; then
         row "App folder" "would bring $(short "$APP") up to date with $REF (fast-forward only)"
         return 0
     fi
@@ -1165,25 +1251,36 @@ update_app() {
         return 0
     fi
     UA_NEW=$(git -C "$APP" rev-parse FETCH_HEAD 2>/dev/null)
+    if [ "$PIN" = 1 ] && [ "$UA_NEW" != "$APP_COMMIT" ]; then
+        finish "not done"
+        fail "what $REPO_SAFE gave is commit ${UA_NEW:-none}, not the qualified commit $APP_COMMIT, so $(short "$APP") was not changed" \
+            "run the same command again later; if it says this again, tell the NeuroSciFi project (https://github.com/MoRohn/neuroscifi/issues)"
+    fi
+    UA_DONE=
+    [ "$PIN" = 1 ] && UA_DONE="moved to the qualified commit $APP_COMMIT (NeuroSciFi $RELEASE_VERSION)"
     if [ "$UA_NEW" = "$UA_BEFORE" ]; then
         finish "already up to date"
         return 0
     elif git -C "$APP" merge-base --is-ancestor HEAD FETCH_HEAD 2>/dev/null; then
         logged git -C "$APP" merge -q --ff-only FETCH_HEAD \
             || { finish "not done"; fail "$(short "$APP") could not be brought up to date" "run the same command again"; }
-        finish
-    elif [ "$UA_SHALLOW" = 1 ] && [ -n "$UA_MARK" ] && [ "$UA_MARK" = "$UA_BEFORE" ]; then
-        # a shallow copy cannot show the ancestry: this is still exactly the commit the installer put here, with no
-        # change of yours, so moving it forward loses nothing
+        finish "${UA_DONE:-done}"
+    elif { [ "$UA_SHALLOW" = 1 ] || [ "$PIN" = 1 ]; } && [ -n "$UA_MARK" ] && [ "$UA_MARK" = "$UA_BEFORE" ]; then
+        # a shallow copy cannot show the ancestry, and the qualified commit may lie behind: this is still exactly the
+        # commit the installer put here, with no change of yours, so moving it loses nothing
         logged git -C "$APP" reset -q --keep FETCH_HEAD || { finish "not done"; fail "$(short "$APP") could not be brought up to date" "run the same command again"; }
-        finish
+        finish "${UA_DONE:-done}"
+    elif [ "$UA_SHALLOW" = 0 ] && [ "$PIN" = 1 ] && git -C "$APP" merge-base --is-ancestor FETCH_HEAD HEAD 2>/dev/null; then
+        finish "kept as it is"
+        more "it has commits the qualified commit does not have (yours, or newer ones of main), so it is not moved back"
+        return 0
     elif [ "$UA_SHALLOW" = 0 ] && git -C "$APP" merge-base --is-ancestor FETCH_HEAD HEAD 2>/dev/null; then
         finish "kept as it is"
-        more "it has commits of yours that $REF does not have yet"
+        more "it has commits of yours that $UA_WHAT does not have yet"
         return 0
     elif [ "$UA_SHALLOW" = 0 ]; then
         finish "kept as it is"
-        more "it and $REF have each moved on (commits on both sides), so it is not moved"
+        more "it and $UA_WHAT have each moved on (commits on both sides), so it is not moved"
         return 0
     else
         finish "kept as it is"
@@ -1250,7 +1347,10 @@ install_python() {
         || { finish "not done"; fail "the nsf command does not run after the install" "run the same command again; if it stops again, the log says why"; }
     finish
     APP_VERSION=$("$VENV/bin/nsf" --version 2>/dev/null | awk '{ print $2 }')
-    [ -e "$APP/.git" ] && have git && APP_VERSION="$APP_VERSION $(git -C "$APP" rev-parse --short HEAD 2>/dev/null)"
+    if [ -e "$APP/.git" ] && have git; then APP_VERSION="$APP_VERSION $(git -C "$APP" rev-parse --short HEAD 2>/dev/null)"
+    elif IP_COMMIT=$(head -n 1 "$APP/.neuroscifi-archive" 2>/dev/null) && [ -n "$IP_COMMIT" ]; then
+        APP_VERSION="$APP_VERSION $(printf '%.7s' "$IP_COMMIT")"
+    fi
     done_add packages
 }
 
@@ -2056,9 +2156,23 @@ main() {
 '
     CHECK=0 JSON=0 CORE=0 WANT_STANDARD=0 YES=0 NO_START=0 DRY_RUN=0 QUIET=0 ATTENTION=0 KEEP_RECORD=0 INDEX_DOWN_OK=0
     UNINSTALL=0 EVERYTHING=0 UV_OURS=0
-    DIR_ARG='' SOURCE='' REPO=$DEFAULT_REPO REF=main WITHOUT='' STAGE=Prepare STAGE_STARTED='' LOG_OPEN='' LOG_TRIED=''
-    TMP='' PARTIAL='' UV='' UV_VERSION='' APP_VERSION='' PY_VERSION='' DONE='' NSF='' NSF_SAY=nsf
+    DIR_ARG='' SOURCE='' REPO=$DEFAULT_REPO REF='' WITHOUT='' STAGE=Prepare STAGE_STARTED='' LOG_OPEN='' LOG_TRIED=''
+    TMP='' PARTIAL='' UV='' UV_VERSION='' APP_VERSION='' PY_VERSION='' DONE='' NSF='' NSF_SAY=nsf ARCHIVE_COMMIT=''
     parse_args "$@" || exit 2
+    # the build: the qualified commit (stamped), unless --ref names another; main when nothing is qualified
+    QUALIFIED=0 PIN=0
+    if [ -n "$APP_COMMIT$APP_ARCHIVE_SHA256$RELEASE_VERSION" ]; then
+        case $APP_COMMIT$APP_ARCHIVE_SHA256 in
+            *[!0-9a-f]*) printf 'install.sh: this copy of the installer names its build wrongly; get it again\n' >&2; exit 2 ;;
+        esac
+        if [ ${#APP_COMMIT} != 40 ] || [ ${#APP_ARCHIVE_SHA256} != 64 ] || [ -z "$RELEASE_VERSION" ]; then
+            printf 'install.sh: this copy of the installer names its build wrongly; get it again\n' >&2
+            exit 2
+        fi
+        QUALIFIED=1
+    fi
+    if [ -z "$REF" ] && [ "$QUALIFIED" = 1 ]; then REF=$APP_COMMIT; elif [ -z "$REF" ]; then REF=main; fi
+    [ "$QUALIFIED" = 1 ] && [ "$REF" = "$APP_COMMIT" ] && PIN=1
     if [ "$CORE" = 1 ] && [ "$WANT_STANDARD" = 1 ]; then
         printf 'install.sh: --core and --standard ask for two different installs: choose one\n' >&2
         exit 2
@@ -2249,6 +2363,7 @@ EOF
     elif [ "$PROFILE" = core ]; then row "Installing" "the core install (recommended)"
     else row "Installing" "the standard install (recommended)"; fi
     [ -n "$WITHOUT" ] && row "Left out" "$WITHOUT"
+    [ -z "$IN_PLACE" ] && row "Build" "$(build_words)"
     TTY=0; has_tty && TTY=1
     ask_go_ahead
     trap on_interrupt INT TERM
@@ -2262,6 +2377,8 @@ EOF
         [ "$(id -u)" = 0 ] && more "Note: this runs as root, so NeuroSciFi is installed for root. The system install with its own user is deploy/install.sh."
     fi
     out ""
+    # without git, a new app folder's archive is downloaded (and checked) before anything is installed
+    if [ -z "$IN_PLACE" ] && [ "$EX_APP" != 1 ] && [ "$GIT" = 0 ] && [ "$DRY_RUN" != 1 ]; then fetch_archive; fi
     install_uv
     save_state running
     get_app

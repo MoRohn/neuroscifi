@@ -101,7 +101,8 @@ SYSTEM_PROFILER = """#!/bin/sh
 [ -n "$FAKE_MODEL_NAME" ] || exit 1
 printf 'Hardware:\\n\\n    Hardware Overview:\\n\\n      Model Name: %s\\n      Chip: Apple M3 Ultra\\n' "$FAKE_MODEL_NAME"
 """
-# reachability (-w) answers by FAKE_NET; downloads: the uv installer and GitHub's archive of the app
+# reachability (-w) answers by FAKE_NET; downloads: the uv installer, GitHub's archive of the app and the qualified
+# commit's release archive (FAKE_RELEASE_ASSET)
 CURL = """#!/bin/sh
 url='' out='' probe=0
 while [ $# -gt 0 ]; do
@@ -121,6 +122,7 @@ fi
 case $url in
   https://astral.sh/uv/*/install.sh) cp "$FAKE_UV_INSTALLER" "$out" ;;
   https://codeload.github.com/*) cp "$FAKE_TARBALL" "$out" ;;
+  https://github.com/*/releases/download/source-*) cp "$FAKE_RELEASE_ASSET" "$out" ;;
   *) exit 22 ;;
 esac
 """
@@ -706,16 +708,15 @@ def test_without_a_terminal_and_without_yes_nothing_is_assumed(machine):
 
 
 def test_without_git_the_app_comes_as_githubs_archive(machine):
+    archive = machine.base / "app.tar.gz"                # as codeload serves it: git archive, the commit in its header
+    archive.write_bytes(_archive(machine, "HEAD", "tar.gz", prefix="neuroscifi-main/"))
+    head = _git("rev-parse", "HEAD", cwd=machine.repo)
     machine.without("git")
-    archive = machine.base / "app.tar.gz"
-    staging = machine.base / "neuroscifi-main"
-    _app_tree(staging)
-    subprocess.run(["tar", "-czf", str(archive), "-C", str(machine.base), "neuroscifi-main"], check=True)
     code, text = machine.install("--core", "--repo", "https://github.com/MoRohn/neuroscifi.git",
                                  FAKE_TARBALL=archive)
     assert code == 0, text
     assert "curl https://codeload.github.com/MoRohn/neuroscifi/tar.gz/main" in machine.calls()
-    assert (machine.app / ".neuroscifi-archive").read_text() == "main\n" and is_app(machine.app)
+    assert (machine.app / ".neuroscifi-archive").read_text() == f"{head}\n" and is_app(machine.app)   # the commit
     code, text = machine.install("--core", "--repo", "https://github.com/MoRohn/neuroscifi.git", FAKE_TARBALL=archive)
     assert code == 0 and "kept as it is (installed from an archive" in text
     shutil.rmtree(machine.app)
@@ -1808,3 +1809,138 @@ def test_the_installers_removal_keeps_an_individual_when_a_folder_above_the_remo
     code, text = machine.run("--uninstall", "--yes", FAKE_NSF_OLD=1)
     assert code == 0, text
     assert (machine.base / "extcaches/neuroscifi/memory/mine.sqlite").read_text() == "memory"
+
+
+# ---- the qualified build: release/QUALIFIED.json stamped into the installer by scripts/site/build_site.py -------------
+
+def _archive(m, commit, fmt, prefix=None):
+    """git archive of the stand-in repository, as scripts/release/qualify.py makes it."""
+    prefix = prefix or f"neuroscifi-{commit}/"
+    return subprocess.run(["git", "-C", str(m.repo), "archive", f"--format={fmt}", f"--prefix={prefix}", commit],
+                          capture_output=True, check=True).stdout
+
+
+def qualify(m, commit, version="1.0.0"):
+    """The installer as the site serves it once `commit` is qualified: RELEASE_VERSION, APP_COMMIT and
+    APP_ARCHIVE_SHA256 (the sha256 of the commit's uncompressed git archive) set, each on its one empty line."""
+    digest = hashlib.sha256(_archive(m, commit, "tar")).hexdigest()
+    text = m.script.read_text()
+    for key, value in (("RELEASE_VERSION", version), ("APP_COMMIT", commit), ("APP_ARCHIVE_SHA256", digest)):
+        assert text.count(f"\n{key}=\n") == 1, key
+        text = text.replace(f"\n{key}=\n", f"\n{key}={value}\n")
+    m.script.write_text(text)
+    return digest
+
+
+def test_nothing_qualified_installs_main_as_today_and_says_development_build(machine):
+    later = upstream_commit(machine, "2")
+    code, text = machine.run("--dry-run", "--repo", str(machine.repo), "--core")
+    assert code == 0 and "a development build: main as it is now, not a qualified release" in text
+    code, text = machine.install("--core")
+    assert code == 0, text
+    assert "a development build: main as it is now, not a qualified release" in text
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == later
+    assert _git("symbolic-ref", "--short", "HEAD", cwd=machine.app) == "main"          # today's clone of main
+
+
+def test_a_qualified_installer_installs_its_commit_when_main_has_moved_on(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
+    later = upstream_commit(machine, "2")
+    qualify(machine, qualified)
+    code, text = machine.install("--core")
+    assert code == 0, text
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == qualified != later
+    assert (machine.app / "src" / "neuroscifi" / "cli.py").read_text() == "VERSION = 1\n"
+    assert f"NeuroSciFi 1.0.0, the qualified build (commit {qualified})" in text and "development build" not in text
+    log = (machine.state / "install.log").read_text()
+    assert f"fetch -q --depth 1 -- origin {qualified}" in log and "clone" not in log          # by its id
+    assert (machine.app / ".git" / "neuroscifi-installed").read_text().strip() == qualified
+
+
+def test_a_qualified_installer_stops_when_the_fetched_head_is_not_its_commit(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
+    qualify(machine, qualified)
+    real = shutil.which("git")
+    (machine.shims / "git").unlink()                     # a git whose rev-parse HEAD names another commit
+    _write(machine.shims / "git", f'#!/bin/sh\nif [ "$3 $4" = "rev-parse HEAD" ]; then echo {"e" * 40}; exit 0; fi\n'
+                                  f'exec {real} "$@"\n')
+    code, text = machine.install("--core")
+    assert code == 2, text
+    assert f"is commit {'e' * 40}, not the qualified commit {qualified}, so nothing was installed" in text
+    assert not machine.app.exists() and not list(machine.app.parent.glob(".neuroscifi-app.*"))
+
+
+def test_ref_overrides_the_qualified_build_and_says_it_is_not_the_qualified_build(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
+    later = upstream_commit(machine, "2")
+    qualify(machine, qualified)
+    code, text = machine.install("--core", "--ref", "main")
+    assert code == 0, text
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == later
+    assert f"main (--ref), not the qualified build (NeuroSciFi 1.0.0 is commit {qualified})" in text
+
+
+def test_a_qualified_installer_moves_an_install_on_main_to_its_commit_and_keeps_one_with_changes(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
+    later = upstream_commit(machine, "2")
+    assert machine.install("--core")[0] == 0                                    # a development install: main
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == later
+    qualify(machine, qualified)
+    (machine.app / "src" / "neuroscifi" / "cli.py").write_text("MINE = True\n")
+    code, text = machine.install("--core")
+    assert code == 0 and "kept as it is: it has changes of yours" in text
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == later and "MINE" in (
+        machine.app / "src" / "neuroscifi" / "cli.py").read_text()
+    _git("checkout", "-q", "--", ".", cwd=machine.app)
+    code, text = machine.install("--core")
+    assert code == 0, text
+    assert f"moved to the qualified commit {qualified} (NeuroSciFi 1.0.0)" in text
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == qualified
+    assert (machine.app / "src" / "neuroscifi" / "cli.py").read_text() == "VERSION = 1\n"
+    code, text = machine.install("--core")                                       # control: already there
+    assert code == 0 and "already up to date" in text and _git("rev-parse", "HEAD", cwd=machine.app) == qualified
+
+
+def test_a_qualified_installer_keeps_a_clone_of_yours_on_another_branch_or_with_commits_of_yours(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
+    mine = machine.base / "mine"
+    full_clone(machine, mine)
+    (mine / "notes.md").write_text("mine\n")
+    _git("add", "notes.md", cwd=mine)
+    _git("commit", "-qm", "mine", cwd=mine)
+    ahead = _git("rev-parse", "HEAD", cwd=mine)
+    qualify(machine, qualified)
+    code, text = machine.install("--core", "--dir", str(mine))
+    assert code == 0 and "commits the qualified commit does not have" in text
+    assert _git("rev-parse", "HEAD", cwd=mine) == ahead
+    _git("checkout", "-qb", "feature", cwd=mine)
+    code, text = machine.install("--core", "--dir", str(mine))
+    assert code == 0 and "kept as it is: it is on the branch feature, not main" in text
+
+
+def test_without_git_a_qualified_installer_checks_the_archive_and_a_tampered_one_changes_nothing(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
+    upstream_commit(machine, "2")
+    qualify(machine, qualified)
+    good = machine.base / "good.tar.gz"
+    good.write_bytes(_archive(machine, qualified, "tar.gz"))
+    staging = machine.base / "tampered" / f"neuroscifi-{qualified}"
+    _app_tree(staging, version="666")                    # the same names, other bytes
+    bad = machine.base / "bad.tar.gz"
+    subprocess.run(["tar", "-czf", str(bad), "-C", str(staging.parent), staging.name], check=True)
+    machine.without("git")
+    before = tree(machine.home)
+    github = "https://github.com/MoRohn/neuroscifi.git"
+    code, text = machine.install("--core", "--repo", github, FAKE_RELEASE_ASSET=bad)
+    assert code == 2, text
+    assert "is not the qualified one (its sha256 differs), so nothing was unpacked and nothing was installed" in text
+    url = f"https://github.com/MoRohn/neuroscifi/releases/download/source-{qualified}/neuroscifi-{qualified}.tar.gz"
+    assert f"curl {url}" in machine.calls()
+    assert not machine.app.exists() and not (machine.home / ".local" / "bin" / "uv").exists()
+    assert {k for k in tree(machine.home)} - set(before) <= {".local", ".local/state", ".local/state/neuroscifi",
+                                                              ".local/state/neuroscifi/install.json",
+                                                              ".local/state/neuroscifi/install.log"}
+    code, text = machine.install("--core", "--repo", github, FAKE_RELEASE_ASSET=good)
+    assert code == 0, text
+    assert (machine.app / ".neuroscifi-archive").read_text() == f"{qualified}\n"
+    assert (machine.app / "src" / "neuroscifi" / "cli.py").read_text() == "VERSION = 1\n"

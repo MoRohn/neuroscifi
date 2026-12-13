@@ -11,11 +11,15 @@ drift apart:
   theme-boot.js (light or dark before first paint), copied unchanged into app/;
 - the brand: the brain emblem and favicons from docs/assets/brand;
 - the screenshots: the README's own pictures from docs/assets/screenshots (taken from the real console and Pocket);
-- the installer: scripts/install/install.sh, served at the site root as install.sh beside install.sh.sha256 (the
-  terminal way), and as the two downloads the guided page (get/) offers: NeuroSF-Installer-Linux.zip holding
-  "Install-NeuroSF.sh" and NeuroSF-Installer-Mac.zip holding "Install-NeuroSF.command". Each is install.sh with one
-  line changed, FROM_DOWNLOAD=0 to FROM_DOWNLOAD=1 (opened with a double-click, it finds itself a terminal window).
-  The zips are byte-reproducible (fixed date, stored, mode 0755 recorded for Unix so Archive Utility and GNOME's
+- the installer: scripts/install/install.sh, stamped (stamped()), served at the site root as install.sh beside
+  install.sh.sha256 (the terminal way), and as the two downloads the guided page (get/) offers:
+  NeuroSF-Installer-Linux.zip holding "Install-NeuroSF.sh" and NeuroSF-Installer-Mac.zip holding
+  "Install-NeuroSF.command". Each is the served install.sh with one line changed, FROM_DOWNLOAD=0 to FROM_DOWNLOAD=1
+  (opened with a double-click, it finds itself a terminal window). The stamp: INSTALLER_VERSION, the first 12 hex
+  digits of the sha256 of install.sh as committed, and the qualified build of release/QUALIFIED.json
+  (scripts/release/qualify.py) in RELEASE_VERSION, APP_COMMIT and APP_ARCHIVE_SHA256; before a build is qualified
+  those three are empty and the installer is a development build. The zips are byte-reproducible (the date the build
+  was qualified, or 1980-01-01 before that, stored, mode 0755 recorded for Unix so Archive Utility and GNOME's
   extractor keep the file runnable), each with a <zip>.sha256 beside it. The guided page gets every sha256 and the
   zips' sizes in place of {{INSTALL_SHA256}}, {{LINUX_ZIP_SHA256}}, {{MAC_ZIP_SHA256}}, {{LINUX_ZIP_SIZE}} and
   {{MAC_ZIP_SIZE}}. The page's main action is a download, so a build without the installer fails.
@@ -50,11 +54,15 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "release"))
+import qualify  # noqa: E402  (scripts/release/qualify.py: QUALIFIED.json's one reader)
+
 SITE = ROOT / "site"
 WEB = ROOT / "src" / "neuroscifi" / "presence" / "web"
 BRAND = ROOT / "docs" / "assets" / "brand"
 SHOTS = ROOT / "docs" / "assets" / "screenshots"
 INSTALLER = ROOT / "scripts" / "install" / "install.sh"
+QUALIFIED = ROOT / "release" / "QUALIFIED.json"
 DEFAULT_BASE = "https://morohn.github.io/neuroscifi/"
 DEFAULT_REPO = "MoRohn/neuroscifi"
 TAG_PREFIX = "installer-"
@@ -77,6 +85,9 @@ SHOT_NAMES = ("hero", "console-research", "voice", "pocket-phone", "pocket-table
 DOWNLOADS = {"LINUX": ("NeuroSF-Installer-Linux.zip", "Install-NeuroSF.sh"),
              "MAC": ("NeuroSF-Installer-Mac.zip", "Install-NeuroSF.command")}
 MARKER, MARKER_ON = b"\nFROM_DOWNLOAD=0\n", b"\nFROM_DOWNLOAD=1\n"
+# the installer's lines the build stamps (stamped()); the last three name the qualified build
+STAMPS = ("INSTALLER_VERSION", "RELEASE_VERSION", "APP_COMMIT", "APP_ARCHIVE_SHA256")
+ZIP_EPOCH = (1980, 1, 1)          # the zips' date before a build is qualified: the earliest a zip can carry
 IMPORT = re.compile(r"""^\s*(?:import|export)\s[^;]*?\sfrom\s+['"](\./[^'"]+)['"]""", re.M)
 
 
@@ -95,6 +106,38 @@ def import_closure(entries: tuple[str, ...]) -> list[str]:
         for spec in IMPORT.findall(path.read_text(encoding="utf-8")):
             todo.append(spec[2:])
     return sorted(seen)
+
+
+def load_qualified(path: Path = QUALIFIED) -> dict:
+    """release/QUALIFIED.json: all four values None before a build is qualified."""
+    try:
+        return qualify.read_qualified(path)
+    except qualify.NotQualified as error:
+        raise SystemExit(f"build_site: {error}") from error
+
+
+def stamped(script: bytes, qualified: dict) -> bytes:
+    """install.sh as the site serves it: each STAMPS line, where the installer has it once, set by the build. The
+    stand-in installer of the site's tests has none and is served as it is; a qualified build needs every line but
+    INSTALLER_VERSION, so an installer that could not pin the commit is never handed out as the qualified one."""
+    values = {"INSTALLER_VERSION": hashlib.sha256(script).hexdigest()[:12],
+              "RELEASE_VERSION": qualified["version"] or "", "APP_COMMIT": qualified["commit"] or "",
+              "APP_ARCHIVE_SHA256": qualified["archive_sha256"] or ""}
+    for key in STAMPS:
+        value = values[key]
+        line = re.compile(rb"^" + key.encode() + rb"=.*$", re.M)
+        found = len(line.findall(script))
+        if found > 1 or (found == 0 and qualified["commit"] and key != "INSTALLER_VERSION"):
+            raise SystemExit(f"build_site: the installer must hold one line {key}=... to be stamped (it has {found})")
+        script = line.sub(f"{key}={value}".encode(), script, count=1)
+    return script
+
+
+def zip_date(qualified: dict) -> tuple[int, int, int]:
+    """The zips' date: the day the build was qualified, or ZIP_EPOCH (an input of the build, never the clock)."""
+    if qualified["qualified_on"] is None:
+        return ZIP_EPOCH
+    return tuple(int(x) for x in qualified["qualified_on"].split("-"))
 
 
 def downloadable(script: bytes) -> bytes:
@@ -117,12 +160,10 @@ def zip_one(name: str, data: bytes, date: tuple[int, int, int]) -> bytes:
     return buf.getvalue()
 
 
-def installer_files(script: bytes) -> dict[str, bytes]:
-    """The two downloads made from install.sh, each with its .sha256 (the form sha256sum -c reads): the four files the
-    site serves beside install.sh and the installer's GitHub release carries, byte for byte."""
+def installer_files(script: bytes, date: tuple[int, int, int] = ZIP_EPOCH) -> dict[str, bytes]:
+    """The two downloads made from the served install.sh, each with its .sha256 (the form sha256sum -c reads): the
+    four files the site serves beside install.sh and the installer's GitHub release carries, byte for byte."""
     copy = downloadable(script)
-    stamp = re.search(rb"^INSTALLER_VERSION=(\d{4})-(\d{2})-(\d{2})$", script, re.M)
-    date = tuple(int(x) for x in stamp.groups()) if stamp else (1980, 1, 1)
     files: dict[str, bytes] = {}
     for zip_name, inner in DOWNLOADS.values():
         data = zip_one(inner, copy, date)
@@ -202,19 +243,21 @@ def inputs_digest(sources: dict[str, str], base_url: str, repo: str, tag: str) -
 
 
 def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path | None = None,
-          repo: str = DEFAULT_REPO, release: str | None = None) -> list[str]:
-    """Build the site into `out` (emptied first). `installer`: the install script to serve as install.sh and, with its
-    FROM_DOWNLOAD line set to 1, as the two downloads; the build fails without it. `downloads`: the count to show (none:
-    no counter); `repo`: the GitHub repository whose release the Download buttons point at; `release`: the tag that
-    release was checked under, which must be this build's own."""
+          repo: str = DEFAULT_REPO, release: str | None = None, qualified: Path = QUALIFIED) -> list[str]:
+    """Build the site into `out` (emptied first). `installer`: the install script to serve, stamped, as install.sh
+    and, with its FROM_DOWNLOAD line set to 1, as the two downloads; the build fails without it. `downloads`: the count
+    to show (none: no counter); `repo`: the GitHub repository whose release the Download buttons point at; `release`:
+    the tag that release was checked under, which must be this build's own; `qualified`: the QUALIFIED.json stamped
+    into the installer."""
     if not base_url.endswith("/"):
         base_url += "/"
     if not installer.is_file():
         raise SystemExit(f"build_site: {installer} is missing (the guided page's downloads are made from it)")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise SystemExit(f"build_site: {repo!r} is not a GitHub repository (OWNER/NAME)")
-    script = installer.read_bytes()
-    files = installer_files(script)
+    chosen = load_qualified(qualified)
+    script = stamped(installer.read_bytes(), chosen)
+    files = installer_files(script, zip_date(chosen))
     tag = release_tag(files)
     if release is not None and release != tag:
         raise SystemExit(f"build_site: the release checked is {release}, but this build's downloads are {tag}")

@@ -1930,9 +1930,12 @@ def _next(report, a, paths, cert_names, fingerprint):
 
 def _write_record(path: Path, record: dict):
     """Write the setup record (0600, atomically, through a new temporary file of our own); an identical record is left
-    untouched. `nsf start` runs the commands in it, so its folder must be ours and closed to others."""
+    untouched. `nsf start` runs the commands in it, so its folder must be ours and closed to others. It keeps the
+    version and commit of the app that wrote it ("app", setup_record.app_identity)."""
     import stat
     import tempfile
+    from . import setup_record
+    record = {**record, "app": setup_record.app_identity()}
     data = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
     try:
         if path.read_bytes() == data:

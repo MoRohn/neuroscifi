@@ -5,24 +5,26 @@
 # The guided page's Download buttons point at the installer's GitHub release, where GitHub counts each download
 # (docs/site/README.md, "The downloads counter"). The release job, the only one that may write to the repository and
 # only on main, makes that release if it is missing (one per installer, never replaced: replacing a file would reset
-# its count) or checks it against this build through the API. The build job sums the download counts of every
-# installer release into the page. A scheduled run every 15 minutes refreshes the count; it deploys only when the count,
-# the release or the site's inputs differ from the live site's, or the live count is about a day old, and it never
-# fails for GitHub's API: it warns and does not deploy (a release whose files are not this build's is an error on
-# every run). Nothing in CI downloads a release file: it would add to the
+# its count) or checks it against this build through the API; it carries the two zips, their .sha256 files, install.sh
+# and SHA256SUMS. When release/QUALIFIED.json names a qualified commit, the same job makes (or checks) the release
+# source-<commit> with that commit's archive, the one the installer downloads when git is not there. The build job sums
+# the download counts of every installer release into the page. A scheduled run every 15 minutes refreshes the count; it
+# deploys only when the count, the release or the site's inputs differ from the live site's, or the live count is about
+# a day old, and it never fails for GitHub's API: it warns and does not deploy (a release whose files are not this
+# build's is an error on every run). Nothing in CI downloads a release file: it would add to the
 # count (tests/test_site_downloads.py checks every workflow, script and browser test for it).
+#
+# Nothing is released or deployed from a commit the ci workflow has not passed: the run starts when ci completes for a
+# push to main (workflow_run), and the ci job checks, for every event, that ci succeeded for the commit published and
+# for the qualified commit (scripts/release/qualify.py). A scheduled run whose commit has no successful ci run warns
+# and deploys nothing. Unverified until a push: docs/install/VALIDATION.md.
 name: pages
 
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
-    paths:
-      - "site/**"
-      - "scripts/site/**"
-      - "scripts/install/**"
-      - "src/neuroscifi/presence/web/**"
-      - "docs/assets/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
   schedule:
     - cron: "7,22,37,52 * * * *"   # the downloads count; odd minutes, away from the top of the hour's rush
@@ -47,17 +49,72 @@ jobs:
           echo "::error::this run is on $GITHUB_REF: the installer's release is made and the site deployed only from refs/heads/main, so nothing was made or deployed"
           exit 1
 
-  release:
-    if: github.ref == 'refs/heads/main'
+  # the gate: the commit to publish is the one ci ran on (workflow_run) or main's (schedule, a run by hand); ci must
+  # have succeeded for it, on a push to main, and for the qualified commit when one is named. A newer commit on main
+  # is published by its own run. Its output `sha` is empty when nothing may be published.
+  ci:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      contents: write    # the installer's release: created once, its files uploaded
+      actions: read      # gh run list
+      contents: read
     outputs:
-      tag: ${{ steps.release.outputs.tag }}    # empty when a scheduled run could not check it
+      sha: ${{ steps.green.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: release
+          persist-credentials: false
+      - name: The ci workflow succeeded for this commit (and for the qualified commit)
+        id: green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -u
+          # a scheduled run warns and publishes nothing; any other run is an error
+          stop() {
+              if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::warning::$1 (this scheduled run does not deploy)"; exit 0; fi
+              echo "::error::$1"; exit 1
+          }
+          # green COMMIT: a ci run of a push to main for COMMIT concluded success
+          green() {
+              n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$1" --event push --branch main \
+                  --status success --json databaseId --jq length) || return 1
+              [ "${n:-0}" -gt 0 ]
+          }
+          green "$SHA" || stop "the ci workflow has not succeeded for $SHA on main: nothing is released or deployed from it"
+          qualified=$(jq -r '.commit // empty' release/QUALIFIED.json) || stop "release/QUALIFIED.json could not be read"
+          if [ -n "$qualified" ]; then
+              green "$qualified" || stop "the ci workflow has not succeeded for the qualified commit $qualified"
+          fi
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) || stop "main's commit could not be read"
+          if [ "$main" != "$SHA" ]; then
+              echo "::notice::main is now $main, not $SHA: that commit's own run publishes it"
+              exit 0
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: ci
+    if: github.ref == 'refs/heads/main' && needs.ci.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write    # the installer's release and the qualified source release: each created once
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}    # empty when a scheduled run could not check it
+    env:
+      SITE_SHA: ${{ needs.ci.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.ci.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -87,11 +144,12 @@ jobs:
               if gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/all.json" 2>/dev/null; then
                   python scripts/site/releases.py drafts --releases "$RUNNER_TEMP/all.json" --tag "$tag" || true
               fi
-              # gh makes it a draft, uploads the four files, then publishes it; never marked the repository's latest
-              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" \
+              # gh makes it a draft, uploads the six files, then publishes it; never marked the repository's latest
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$SITE_SHA" --title "$title" \
                   --notes-file "$dir/notes.md" --latest=false \
                   "$dir/NeuroSF-Installer-Linux.zip" "$dir/NeuroSF-Installer-Linux.zip.sha256" \
                   "$dir/NeuroSF-Installer-Mac.zip" "$dir/NeuroSF-Installer-Mac.zip.sha256" \
+                  "$dir/install.sh" "$dir/SHA256SUMS" \
                   || stop "could not make the release $tag"
               gh api "$api" > "$RUNNER_TEMP/release.json" 2> "$RUNNER_TEMP/release.err" \
                   || stop "could not read the release $tag back: $(tr '\n' ' ' < "$RUNNER_TEMP/release.err" | head -c 300)"
@@ -101,9 +159,40 @@ jobs:
           python scripts/site/releases.py verify --release "$RUNNER_TEMP/release.json" --dir "$dir" \
               || { echo "::error::the release $tag does not hold this build's files"; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: The qualified commit's source release (only when release/QUALIFIED.json names one; made once, else checked)
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          stop() {
+              if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::warning::$1 (this scheduled run does not deploy)"; exit 0; fi
+              echo "::error::$1"; exit 1
+          }
+          qualified=$(jq -r '.commit // empty' release/QUALIFIED.json)
+          if [ -z "$qualified" ]; then echo "nothing is qualified: a development build, no source release"; exit 0; fi
+          # the qualified commit itself, by its id (public: no credentials), for git archive
+          git fetch -q --depth 1 origin "$qualified" || { echo "::error::could not fetch the qualified commit $qualified"; exit 1; }
+          dir="$RUNNER_TEMP/source"
+          # qualify.py's check runs first: an archive that is not the qualified one is never made
+          python scripts/site/releases.py source --out "$dir" > "$RUNNER_TEMP/source.txt" \
+              || { echo "::error::the qualified commit's archive does not match release/QUALIFIED.json"; exit 1; }
+          tag=$(sed -n 1p "$RUNNER_TEMP/source.txt")
+          title=$(sed -n 2p "$RUNNER_TEMP/source.txt")
+          api="repos/$GITHUB_REPOSITORY/releases/tags/$tag"
+          if ! gh api "$api" > "$RUNNER_TEMP/source.json" 2> "$RUNNER_TEMP/source.err"; then
+              grep -q 'HTTP 404' "$RUNNER_TEMP/source.err" || stop "could not look up the release $tag"
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$qualified" --title "$title" \
+                  --notes-file "$dir/notes.md" --latest=false \
+                  "$dir/neuroscifi-$qualified.tar.gz" "$dir/SHA256SUMS" \
+                  || stop "could not make the release $tag"
+              gh api "$api" > "$RUNNER_TEMP/source.json" || stop "could not read the release $tag back"
+          fi
+          python scripts/site/releases.py verify-source --release "$RUNNER_TEMP/source.json" --dir "$dir" \
+              || { echo "::error::the release $tag does not hold the qualified archive"; exit 1; }
 
   build:
-    needs: release
+    needs: [ci, release]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -114,6 +203,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.ci.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:

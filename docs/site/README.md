@@ -77,21 +77,42 @@ cat NeuroSF-Installer-Linux.zip.sha256 NeuroSF-Installer-Mac.zip.sha256 | sha256
 ```
 
 It is made from the zips' bytes rather than from `install.sh` alone, so a change to how the zips are made (not only
-to the installer) also gets its own release instead of a mismatch. The release is named "Installer
-`INSTALLER_VERSION` (`<12 hex>`)", for example "Installer 2026-12-11 (a9660b364850)", carries the two zips and their
-`.sha256` files, and is never marked the repository's latest release (`--latest=false`), so a product release keeps
-that place.
+to the installer) also gets its own release instead of a mismatch. The release is named "Installer of NeuroSciFi
+`<version>` (`<12 hex>`)" once a build is qualified, "Installer, development build (`<12 hex>`)" before that, carries
+the two zips and their `.sha256` files, the served `install.sh` and `SHA256SUMS` over the zips and `install.sh`
+(`sha256sum -c SHA256SUMS`), and is never marked the repository's latest release (`--latest=false`), so a product
+release keeps that place.
 
-**How it gets onto the page.** [`pages.yml`](../../.github/workflows/pages.yml) has four jobs (below, "How it
-deploys"); the release and the count are made in the first two, with the workflow's `GITHUB_TOKEN`:
+**The qualified build.** [`release/QUALIFIED.json`](../../release/QUALIFIED.json) names the one commit the installer
+installs and the sha256 of its archive; it is written once, at the release decision, by
+[`scripts/release/qualify.py`](../../scripts/release/qualify.py) `<commit>` (`--check` makes the archive again and
+compares). Until then it holds nulls. `build_site.py` stamps it into the `install.sh` it serves (and so into the zips):
+`RELEASE_VERSION`, `APP_COMMIT`, `APP_ARCHIVE_SHA256`, empty before a build is qualified, when the installer says
+"development build" and gets `main` as it is. It also stamps `INSTALLER_VERSION`, the first 12 hex digits of the sha256
+of `install.sh` as committed (no hand-edited date). With a commit named, the installer fetches that commit by its id and
+checks `git rev-parse HEAD`; without git it downloads the archive of the release `source-<commit>` and checks the
+sha256 of the tar it decompresses to before unpacking it. The archive is `git archive --format=tar.gz
+--prefix=neuroscifi-<commit>/ <commit>`; its sha256 is taken of the uncompressed tar, which is the same bytes on every
+git, while git 2.38 changed the gzip around it (GitHub's archive checksums changed in January 2023 for that reason).
+The source release has its own tag because the installer cannot name its own release (that tag is made from its
+bytes); it is not counted. `--ref` still picks another branch, tag or commit, and the installer then says "not the
+qualified build".
 
-1. **release** (only on `main`; the only job with `contents: write`, the token given to its one step and not to
-   `setup-python`, the checkout keeping no credentials): `releases.py files` writes the release's four files, the same bytes the build serves, and
-   prints the tag. If no release has that tag (`gh api …/releases/tags/<tag>` answers 404), it first warns about any
-   draft release of that name (see "A creation that stops halfway"), then `gh release create` makes it (a draft until
-   the four files are uploaded, then published). Then, or if it existed, `releases.py verify` checks through the API
-   that its assets are exactly those four files, uploaded, with the same sizes and, where GitHub gives one, the same
-   sha256 `digest`. Nothing is downloaded. The checked tag is the job's output.
+**How it gets onto the page.** [`pages.yml`](../../.github/workflows/pages.yml) has five jobs (below, "How it
+deploys"); after the ci gate, the release and the count are made in the next two, with the workflow's `GITHUB_TOKEN`:
+
+1. **release** (only on `main`, only for the commit the ci gate passed; the only job with `contents: write`, the token
+   given to its two release steps and not to `setup-python`, the checkout keeping no credentials): `releases.py
+   files` writes the release's six files, the same bytes the build serves, and prints the tag. If no release has that
+   tag (`gh api …/releases/tags/<tag>` answers 404), it first warns about any draft release of that name (see "A
+   creation that stops halfway"), then `gh release create` makes it (a draft until the six files are uploaded, then
+   published). Then, or if it existed, `releases.py verify` checks through the API that its assets are exactly those
+   six files, uploaded, with the same sizes and, where GitHub gives one, the same sha256 `digest`. Nothing is
+   downloaded. The checked tag is the job's output. When `release/QUALIFIED.json` names a commit, a second step fetches
+   that commit, makes its archive (`releases.py source`, which runs `qualify.py`'s check first) and makes or checks the
+   release `source-<commit>` (`releases.py verify-source`: the archive and `SHA256SUMS`, and notes naming the commit
+   and the archive's sha256; compressed bytes that differ from an earlier upload are a warning, since the installer
+   checks the tar).
 2. **build** (`contents: read`, `pages: read` for `actions/configure-pages`, which without `enablement`
    only reads the Pages site): `gh api --paginate "repos/OWNER/NAME/releases?per_page=100"` lists every release and
    `releases.py count` sums the counts into a small JSON file (total, Linux, Mac, how many releases, since, counted
@@ -129,7 +150,7 @@ it means the release or the build changed and someone must look. GitHub
 turns a public repository's schedules off after 60 days without activity in the repository; the "Counted" time then
 stops moving until the workflow is turned on again.
 
-**A creation that stops halfway.** `gh release create` makes a draft, uploads the four files, then publishes it. If
+**A creation that stops halfway.** `gh release create` makes a draft, uploads the six files, then publishes it. If
 it stops in between (a network failure, a cancelled job), a draft named like the tag is left behind. A draft has no
 tag yet, so the next run's lookup does not see it and makes the release again; the draft is never counted (drafts are
 skipped), but it stays in the repository's releases until someone deletes it. The release job warns about it
@@ -158,8 +179,9 @@ product at build time, unchanged:
 - the README's screenshots from `docs/assets/screenshots/` into `img/`;
 - the installer `scripts/install/install.sh` to the site root as `install.sh`, with `install.sh.sha256`, and as the
   two downloads: `NeuroSF-Installer-Linux.zip` holding `Install-NeuroSF.sh` and `NeuroSF-Installer-Mac.zip` holding
-  `Install-NeuroSF.command`, each the installer with its one line `FROM_DOWNLOAD=0` set to 1, with a `.sha256` beside
-  it. The zips are byte-reproducible: stored, dated by the installer's `INSTALLER_VERSION`, mode 0755 recorded for Unix
+  `Install-NeuroSF.command`, each the stamped installer (above, "The qualified build") with its one line
+  `FROM_DOWNLOAD=0` set to 1, with a `.sha256` beside it. The zips are byte-reproducible: stored, dated by the day the
+  build was qualified (1980-01-01 before that), mode 0755 recorded for Unix
   (`create_system` 3) so Archive Utility and GNOME's extractor keep the file runnable. `get/` gets the sha256 of each
   file (`{{INSTALL_SHA256}}`, `{{LINUX_ZIP_SHA256}}`, `{{MAC_ZIP_SHA256}}`) and the zips' sizes (`{{LINUX_ZIP_SIZE}}`,
   `{{MAC_ZIP_SIZE}}`). Without the script, or without its marker line, the build fails. The Download buttons get the
@@ -197,13 +219,20 @@ python scripts/site/check_links.py               # README.md, docs/README.md, do
 
 ## How it deploys
 
-[`pages.yml`](../../.github/workflows/pages.yml) runs on a push to `main` that changes `site/**`, `scripts/site/**`, `scripts/install/**`,
-`src/neuroscifi/presence/web/**`, `docs/assets/**` or the workflow itself. It can also be started by hand
+[`pages.yml`](../../.github/workflows/pages.yml) runs when the `ci` workflow completes for a push to `main`
+(`workflow_run`), so every push to `main` that passes ci builds and deploys the site. It can also be started by hand
 (`workflow_dispatch`), and it runs on a schedule for the downloads count (above). Every action is pinned by its full
 commit SHA, with its version in a comment. The workflow's token is read-only except in the release job. Its jobs:
 
-1. **release** (on `main` only): makes or checks the installer's release (above). On another branch, **not-main**
-   runs instead and fails with a message; nothing is made or deployed.
+0. **ci** (the gate): the commit to publish is the one ci ran on, or `main`'s for a scheduled run or a run by hand.
+   `gh run list --workflow ci.yml --commit <sha> --event push --branch main --status success` must list a run for it,
+   and for the qualified commit when `release/QUALIFIED.json` names one; otherwise nothing is released or deployed (a
+   scheduled run warns, any other run fails). A commit that is no longer `main`'s is left to its own run. Every later
+   job checks out the commit the gate passed. **Unverified until a push**: the gate is read and asserted by
+   `tests/test_site_release.py`, not run ([VALIDATION](../install/VALIDATION.md#the-qualified-build-and-the-ci-gate)).
+1. **release** (on `main` only): makes or checks the installer's release and, when a build is qualified, its source
+   release (above). On another branch, **not-main** runs instead and fails with a message; nothing is made or
+   deployed.
 2. **build**: counts the downloads, builds into `_site` with the address Pages reports and the release job's tag,
    checks the links (not on a scheduled run), decides whether to deploy (a scheduled run only when something
    changed, above), and uploads the Pages artifact.

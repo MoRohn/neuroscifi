@@ -51,6 +51,7 @@ import time
 from urllib.parse import urlsplit
 import zlib
 
+from .. import __version__
 from ..presence import activity
 from ..resources import idle
 from . import config as iconfig
@@ -66,7 +67,7 @@ MAX_CHARS_PER_TOKEN = 6        # output cap when the endpoint ignores max_tokens
 CHARS_PER_TOKEN = 3.5          # conservative for English and code with BPE tokenizers (Qwen3 ~3.8-4.2)
 MESSAGE_OVERHEAD = 6
 AUTHORIZED_DISCLOSURE = "owner-approved-disclosure"   # same words as webcortex.orchestrator
-USER_AGENT = "NeuroSciFi-Inference/0.7"
+USER_AGENT = f"NeuroSciFi-Inference/{'.'.join(__version__.split('.')[:2])}"   # major.minor, as the web's
 _THINK = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 # Images (look()): the endpoints that may be sent one, the format, the caps and the token estimate. 32 x 32 pixels a

@@ -252,15 +252,20 @@ def test_site_build_makes_each_download_from_the_installer_with_only_its_marker_
 
 def test_site_build_makes_the_real_installers_downloads_byte_for_byte_the_same_twice(tmp_path):
     build = _load_build_module().build
-    version = re.search(r"^INSTALLER_VERSION=(\S+)$", (ROOT / "scripts" / "install" / "install.sh").read_text(), re.M)[1]
+    committed = (ROOT / "scripts" / "install" / "install.sh").read_bytes()
+    assert re.search(rb"^INSTALLER_VERSION=unstamped$", committed, re.M)          # no hand-edited date any more
     one, two = build(tmp_path / "a", BASE), build(tmp_path / "b", BASE)    # the real scripts/install/install.sh
     assert one == two
+    served = (tmp_path / "a" / "install.sh").read_text()
+    # stamped from the installer's own bytes: the first 12 hex digits of the sha256 of the committed file
+    assert f"\nINSTALLER_VERSION={hashlib.sha256(committed).hexdigest()[:12]}\n" in served
     for zip_name, inner in DOWNLOADS.items():
         assert (tmp_path / "a" / zip_name).read_bytes() == (tmp_path / "b" / zip_name).read_bytes(), zip_name
         with zipfile.ZipFile(tmp_path / "a" / zip_name) as z:
             info = z.getinfo(inner)
             text = z.read(info).decode()
-        assert "-".join(f"{n:02d}" for n in info.date_time[:3]) == version and info.date_time[3:] == (0, 0, 0)
+        assert info.date_time == (1980, 1, 1, 0, 0, 0)          # nothing qualified: the earliest date a zip carries
+        assert text == served.replace("\nFROM_DOWNLOAD=0\n", "\nFROM_DOWNLOAD=1\n")
         assert "\nFROM_DOWNLOAD=1\n" in text and text.rstrip().endswith('main __nsf_installer_complete__ "$@"')
 
 
@@ -275,7 +280,7 @@ def test_site_build_fails_without_the_installer_or_its_marker(tmp_path):
 
 def test_site_deployment_smoke_checks_the_guided_page_the_installer_and_both_downloads():
     workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-    assert '"scripts/install/**"' in workflow
+    assert "workflow_run:\n    workflows: [ci]" in workflow          # after ci, for every push to main
     assert '"${url}get/"' in workflow and "Get NeuroSF" in workflow
     assert '"${url}install.sh"' in workflow and "#!/bin/sh" in workflow
     assert "Get NeuroSF" in (ROOT / "site" / "get" / "index.html").read_text(encoding="utf-8")
@@ -336,7 +341,7 @@ def test_site_guided_page_is_one_screen_with_two_downloads_steps_the_terminal_wa
     assert "Prefer a terminal, or setting up over SSH?" in adv
     for option in ("--core", "--standard", "--without NAME", "--dir DIR", "--yes", "--check", "nsf check"):
         assert f"<code>{option}</code>" in adv, option
-    assert "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh" in adv
+    assert f"curl -fsSL {BASE}install.sh | sh" in adv and "morohn.github.io" not in html    # the address built for
     assert html.index('<details class="adv"') > html.index('<ol class="steps-list">')
     questions = re.findall(r"<details><summary>(.*?)</summary>", html[html.index('id="questions"'):])
     assert len(questions) == 11, questions

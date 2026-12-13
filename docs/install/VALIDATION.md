@@ -260,7 +260,8 @@ to be compared with main's nightly run of the same day ([48859132928](https://gi
 
 The guided page offers `NeuroSF-Installer-Linux.zip` (`Install-NeuroSF.sh`) and `NeuroSF-Installer-Mac.zip`
 (`Install-NeuroSF.command`), built by `scripts/site/build_site.py`: `install.sh` with its one line `FROM_DOWNLOAD=0` set
-to 1, stored in a zip entry marked as made on Unix with mode 0755, dated by `INSTALLER_VERSION`, the same bytes on
+to 1, stored in a zip entry marked as made on Unix with mode 0755, dated (since the release binding, below) by the day
+the build was qualified or 1980-01-01 before that, the same bytes on
 every build, with a `.sha256` beside each. With `FROM_DOWNLOAD=1` the installer, started without a terminal on a Linux
 desktop (`DISPLAY` or `WAYLAND_DISPLAY`), opens a terminal window and runs itself there once, and after an error waits
 for Return where someone is looking. `curl | sh`, `sh install.sh`, a Mac, SSH (`ssh -X` too), `--check --json` and a
@@ -318,3 +319,44 @@ Not verified (nothing here has a desktop):
   to start. Whether alacritty and qterminal return before their window closes was not found in their docs.
 - **`nsf start` opening the browser from that window**: `nsf start` opens it itself when `DISPLAY`, `WAYLAND_DISPLAY`
   or macOS is there; the installer does not open it a second time.
+
+<a id="the-qualified-build-and-the-ci-gate"></a>
+## The qualified build and the ci gate (2026-12-13, branch `v1-r1`)
+
+What changed: `release/QUALIFIED.json` (nulls on this branch: nothing is qualified yet) is stamped into the installer
+the site serves (`RELEASE_VERSION`, `APP_COMMIT`, `APP_ARCHIVE_SHA256`, and `INSTALLER_VERSION` from the installer's
+own sha256). With a commit named, a new install fetches that commit by its id (`git fetch --depth 1 origin <commit>`,
+never `git clone --branch`) and stops, with nothing installed, when `git rev-parse HEAD` is another commit; without
+git it downloads `neuroscifi-<commit>.tar.gz` from the release `source-<commit>` before anything is installed, checks
+the sha256 of the tar it decompresses to, and stops with nothing unpacked and nothing installed when it differs. An
+install on `main` (what a development build got) is moved to the qualified commit on the next run, said as "moved to
+the qualified commit"; one with changes of yours, on another branch, or with commits the qualified commit does not
+have, is kept, as before. `--ref` installs what it names and says "not the qualified build". With nulls the installer
+gets `main` as before and says "a development build". An archive install's `.neuroscifi-archive` now holds the
+commit (the one GitHub's archive names in its header for a development build), not `main`. `nsf --version` prints
+"nsf 1.0.0rc1 (commit <40 hex>)", or "(unknown commit)", and the setup record keeps `"app": {"version", "commit"}`.
+
+`git archive` was run twice for the same commit on this host (git 2.56.0): the tar (146,452,480 bytes) and the tar.gz
+(49,193,858 bytes) were each the same bytes both times. The sha256 is taken of the uncompressed tar because the gzip
+around it is not stable across git versions (2.38 moved it from the gzip program into git; GitHub's archive checksums
+changed in January 2023 for that reason) and zlib versions; `qualify.py` pins `core.autocrlf`, `core.eol` and
+`tar.umask`, and a repository's own attributes (`.gitattributes`, `$GIT_DIR/info/attributes`) would still change the
+tar: `qualify.py --check` says so when they do (tested).
+
+What was checked: `tests/test_install_script.py` (a stand-in repository whose `main` moves on after qualification:
+the qualified commit is installed, fetched by its id; a git whose `rev-parse HEAD` names another commit: stops,
+nothing installed; a tampered archive: stops, no uv, no app folder, only the installer's own state and log written;
+the right archive: installed, the marker holds the commit; `--ref main`: main's tip and the words; nulls: main as
+before and "a development build"; an install on main moved, one with changes kept, then "already up to date"; a clone
+of yours with commits of its own or on another branch kept). `tests/test_release_qualify.py` (the digest is that of
+the uncompressed tar; `--check` passes after main moves on and fails for another tree, for attributes that change the
+archive, and for a wrong version; the asset decompresses to the qualified tar). `tests/test_site_release.py` (the
+stamp, the zips' date, the release title and notes, the source release and its check, and `pages.yml` read as YAML:
+it starts on `workflow_run` of `ci` for `main`, keeps the schedule, and the release, build, deploy and smoke jobs all
+hang on the gate's commit). `tests/test_version.py` (`nsf --version`, the setup record).
+
+**Unverified until a push**: the `pages.yml` gate itself (`gh run list` against real ci runs, the `workflow_run`
+trigger, the source release's creation, fetching the qualified commit by its id from GitHub). A GitHub release
+`source-<commit>` has never been made: none exists until a commit is qualified. Fetching a commit by its id from
+github.com (protocol v2 allows a reachable commit) was not tried from this branch; the tests fetch from a local
+repository.

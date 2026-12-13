@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
+import subprocess
 from pathlib import Path
 
 from .paths import home
@@ -38,4 +40,35 @@ def read_setup_record(path):
         return json.loads(fh.read())
 
 
-__all__ = ["RecordRefused", "read_setup_record", "setup_record_path"]
+_COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def app_identity(root: Path | None = None) -> dict:
+    """{"version", "commit"}: this app's version and the commit it was installed from, as `nsf --version` prints them
+    and the setup record keeps them ("app"). The app folder is the one whose src/neuroscifi is this package (an
+    installed wheel has none). The commit is git's HEAD when that folder is a checkout, else the one the installer
+    wrote into .neuroscifi-archive when it unpacked an archive, else None: "unknown commit"."""
+    from . import __version__
+    if root is None:
+        here = Path(__file__).resolve().parent
+        root = here.parents[1]
+        if (root / "src" / "neuroscifi").resolve() != here:
+            return {"version": __version__, "commit": None}
+    root = Path(root)
+    if (root / ".git").exists():
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}    # no GIT_DIR names another one
+        try:
+            head = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"], env=env,
+                                  capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            head = ""
+        if _COMMIT.fullmatch(head):
+            return {"version": __version__, "commit": head}
+    try:
+        marked = (root / ".neuroscifi-archive").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        marked = ""
+    return {"version": __version__, "commit": marked if _COMMIT.fullmatch(marked) else None}
+
+
+__all__ = ["RecordRefused", "app_identity", "read_setup_record", "setup_record_path"]

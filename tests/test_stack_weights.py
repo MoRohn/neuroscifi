@@ -145,7 +145,7 @@ def test_download_fetches_verifies_and_renames_with_an_honest_request(tmp_path, 
     assert not list(tmp_path.glob("tiny/**/*.part"))
     first = hub.seen[0]
     assert first["path"] == f"/org/tiny/resolve/{'b' * 40}/sub/model.bin"
-    assert first["headers"]["User-Agent"] == "neuroscifi/0.7.0"
+    assert first["headers"]["User-Agent"] == "neuroscifi/1.0.0rc1"
     assert "Authorization" not in first["headers"] and "Cookie" not in first["headers"]
     assert events[-1]["done_bytes"] == events[-1]["total_bytes"] == len(BODY) + 2
     assert weights.missing("tiny", tmp_path) == []

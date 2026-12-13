@@ -126,16 +126,17 @@ def test_downloads_files_command_writes_the_release_and_names_it(tmp_path, capsy
     tag, title = capsys.readouterr().out.splitlines()
     files = build_site.installer_files(INSTALLER.read_bytes())
     assert tag == build_site.release_tag(files)
-    assert "INSTALLER_VERSION=" not in INSTALLER.read_text()          # the stand-in has no date
-    assert title == f"Installer undated ({tag.removeprefix('installer-')})"
-    real = (ROOT / "scripts" / "install" / "install.sh").read_bytes()
-    version = re.search(rb"^INSTALLER_VERSION=(\d{4}-\d\d-\d\d)$", real, re.M)[1].decode()
-    assert releases.release_title(real, "installer-0123456789ab") == f"Installer {version} (0123456789ab)"
-    for name, data in files.items():
-        assert (tmp_path / name).read_bytes() == data
+    assert title == f"Installer, development build ({tag.removeprefix('installer-')})"      # nothing is qualified
+    script = INSTALLER.read_bytes()
+    sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(
+        [*((z, files[z]) for z in ZIPS), ("install.sh", script)]))
+    expected = {**files, "install.sh": script, "SHA256SUMS": sums.encode()}
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([*expected, "notes.md"])
+    for name, data in expected.items():
+        assert (tmp_path / name).read_bytes() == data, name
     notes = (tmp_path / "notes.md").read_text()
-    assert "never replaced" in notes and "Beta only on Mac Studio" in notes
-    assert all(files[f"{z}.sha256"].decode() in notes for z in ZIPS)
+    assert "never replaced" in notes and "Beta only on Mac Studio" in notes and sums in notes
+    assert "development build" in notes and "installs `main` as it is" in notes
 
 
 def _api_release(files, tag="installer-aaaaaaaaaaaa", digests=True):
@@ -166,16 +167,20 @@ def test_downloads_release_check_passes_only_for_exactly_this_builds_files():
 
 
 def test_downloads_verify_command_fails_loudly_on_a_mismatch(tmp_path, capsys):
-    files = build_site.installer_files(INSTALLER.read_bytes())
+    script = INSTALLER.read_bytes()
+    files = releases.release_files(script, build_site.installer_files(script))
     for name, data in files.items():
-        (tmp_path / name).write_bytes(data)
+        if name != "SHA256SUMS":              # what the smoke check has: the site's files; SHA256SUMS is made from them
+            (tmp_path / name).write_bytes(data)
     good = tmp_path / "release.json"
     good.write_text(json.dumps(_api_release(files)))
     assert releases.main(["verify", "--release", str(good), "--dir", str(tmp_path)]) == 0
-    other = build_site.installer_files(INSTALLER.read_bytes() + b"# changed\n")
+    changed = script + b"# changed\n"
+    other = releases.release_files(changed, build_site.installer_files(changed))
     good.write_text(json.dumps(_api_release(other)))
     assert releases.main(["verify", "--release", str(good), "--dir", str(tmp_path)]) == 1
-    assert capsys.readouterr().out.count("::error::") == 6         # each zip: size and digest; each .sha256: digest
+    # each zip and install.sh: size and digest; each .sha256 and SHA256SUMS: digest (the same length)
+    assert capsys.readouterr().out.count("::error::") == 9
 
 
 # ---- the build: the buttons, the line, downloads.json -----------------------------------------------------------------
@@ -211,7 +216,7 @@ def test_downloads_buttons_point_at_the_installers_github_release(uncounted):
     assert releases.page_release_tag(html, REPO) == tag
     for zip_name in ZIPS:                              # the site's own copies stay, for the terminal way
         assert (uncounted / zip_name).is_file() and (uncounted / f"{zip_name}.sha256").is_file()
-    assert "curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh" in html
+    assert f"curl -fsSL {BASE}install.sh | sh" in html
 
 
 def test_downloads_page_tag_reads_the_buttons_whatever_the_order_of_their_attributes(uncounted):
@@ -321,7 +326,8 @@ def test_downloads_build_refuses_a_count_that_is_not_one(tmp_path, bad):
 
 def test_downloads_build_takes_the_count_and_the_release_from_the_command_line(tmp_path):
     out = tmp_path / "site"
-    tag = build_site.release_tag(build_site.installer_files(build_site.INSTALLER.read_bytes()))   # the real installer
+    served = build_site.stamped(build_site.INSTALLER.read_bytes(), build_site.load_qualified())   # the real installer
+    tag = build_site.release_tag(build_site.installer_files(served, build_site.zip_date(build_site.load_qualified())))
     assert build_site.main(["--out", str(out), "--base-url", BASE, "--downloads", str(_counts(tmp_path / "d.json")),
                             "--release-tag", tag]) == 0
     assert json.loads((out / "downloads.json").read_text())["tag"] == tag
@@ -436,13 +442,14 @@ def test_downloads_pages_workflow_scopes_the_write_token_to_the_release_job_on_m
     assert workflow.count("contents: write") == 1 and "contents: write" in release
     assert "contents: write" not in workflow[:workflow.index("\njobs:")]
     assert "contents: read" in build and "pages: read" in build and "pages: write" not in build
-    assert "    if: github.ref == 'refs/heads/main'\n" in release
+    assert "    if: github.ref == 'refs/heads/main' && needs.ci.outputs.sha != ''\n" in release
     not_main = _job(workflow, "not-main")
     assert "    if: github.ref != 'refs/heads/main'\n" in not_main and "exit 1" in not_main
-    # the token reaches one step of the release job, and no checkout keeps credentials on disk
-    assert release.count("GH_TOKEN") == 1
+    # the token reaches two steps of the release job (the installer's release, the source release), both after
+    # setup-python, and no checkout keeps credentials on disk
+    assert release.count("GH_TOKEN") == 2
     assert release.index("GH_TOKEN") > release.index("id: release") > release.index("setup-python")
-    assert workflow.count("persist-credentials: false") == 3            # release, build, smoke
+    assert workflow.count("persist-credentials: false") == 4            # ci, release, build, smoke
     for line in re.findall(r"^\s*(?:- )?uses: .*$", workflow, re.M):
         assert re.fullmatch(r"\s*(?:- )?uses: [\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+", line), line
 
@@ -452,7 +459,8 @@ def test_downloads_pages_workflow_makes_the_release_counts_and_refreshes_on_a_sc
     assert 'cron: "7,22,37,52 * * * *"' in workflow
     release, build, rest = _job(workflow, "release"), _job(workflow, "build"), workflow[workflow.index("\n  deploy:"):]
     create = [line for line in _logical_lines(release) if "gh release create" in line]
-    assert len(create) == 1 and "--latest=false" in create[0] and '--target "$GITHUB_SHA"' in create[0]
+    assert len(create) == 2 and all("--latest=false" in line for line in create)     # the installer's, the source's
+    assert '--target "$SITE_SHA"' in create[0] and '--target "$qualified"' in create[1]
     assert "--clobber" not in workflow and "gh release upload" not in workflow and "gh release delete" not in workflow
     assert release.index("releases.py files") < release.index("releases.py drafts") < release.index(
         "gh release create") < release.index("releases.py verify") < release.index('echo "tag=$tag"')
@@ -460,11 +468,11 @@ def test_downloads_pages_workflow_makes_the_release_counts_and_refreshes_on_a_sc
     # a scheduled run warns instead of failing on GitHub's API, and does not deploy
     assert 'if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::warning::' in release
     # but a release whose files are not this build's is an error on every run, scheduled ones included
-    verify = [line for line in _logical_lines(release) if "releases.py verify" in line]
+    verify = [line for line in _logical_lines(release) if "releases.py verify " in line]
     assert len(verify) == 1 and verify[0].rstrip().endswith(
         """|| { echo "::error::the release $tag does not hold this build's files"; exit 1; }"""), verify
     assert "--annotate" not in workflow and 'token: ""' in release
-    assert "needs: release" in build and "RELEASE_TAG: ${{ needs.release.outputs.tag }}" in build
+    assert "needs: [ci, release]" in build and "RELEASE_TAG: ${{ needs.release.outputs.tag }}" in build
     assert '--repo "$GITHUB_REPOSITORY" --release-tag "$RELEASE_TAG" $COUNT_ARGS' in build
     assert 'gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100"' in build
     assert "github.event_name != 'schedule' || steps.count.outputs.args != ''" in build

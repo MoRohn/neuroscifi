@@ -2,8 +2,6 @@
 import argparse
 from importlib import import_module
 
-from . import __version__
-
 COMMAND_MODULES = [
     "neuroscifi.pocket.cli",
     "neuroscifi.lab.cli",
@@ -32,9 +30,24 @@ COMMAND_MODULES = [
 ]
 
 
+class _Version(argparse.Action):
+    """--version: "nsf 1.0.0rc1 (commit <40 hex>)", or "(unknown commit)" (setup_record.app_identity), looked up only
+    when asked."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS, help=None):
+        super().__init__(option_strings, dest=dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        from . import setup_record
+        app = setup_record.app_identity()
+        commit = f"commit {app['commit']}" if app["commit"] else "unknown commit"
+        print(f"nsf {app['version']} ({commit})")
+        parser.exit()
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="nsf", description="NeuroSciFi command line.")
-    parser.add_argument("--version", action="version", version=f"nsf {__version__}")
+    parser.add_argument("--version", action=_Version, help="show the version and the installed commit, and exit")
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     for name in COMMAND_MODULES:
         try:

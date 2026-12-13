@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "neuroscifi"
-version = "0.7.0"
+dynamic = ["version"]     # src/neuroscifi/__init__.py __version__, the one place it is written
 description = "NeuroSciFi: calibrated multimodal learning prototype, archives and Pocket field interface."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -34,6 +34,9 @@ nervous-cua = ["cua-driver==0.73.1"]
 
 [project.scripts]
 nsf = "neuroscifi.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "neuroscifi.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
