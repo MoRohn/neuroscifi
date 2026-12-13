@@ -784,6 +784,12 @@ def _encode(state) -> dict:
         out["weights"] = list(state["weights"])
     if state.get("frames") is not None:         # the parent's cells, day by day (-1: an untraced day)
         out["frames"] = [[-1 if c is None else c for c in f] for f in state["frames"]]
+    if state.get("parent_right") is not None:   # deferral, reported only (spec v1 L2): the parent's right days on
+        defer = {"act": [list(d) for d in state["parent_right"]]}     # each training variant, its counts and the best's
+        for key, side in (("baseline", "parent_deferral"), ("decisions", "deferral")):
+            if state.get(side) is not None:
+                defer[key] = [state[side][k] for k in ("defers", "decisions", "given_up")]
+        out["defer"] = defer
     if state.get("training") is not None:
         out |= {"training": dict(state["training"]), "divergence": state["divergence"]}
     return out
@@ -824,6 +830,12 @@ def _decode(db, gap, r, *, searching=True) -> dict | None:
              "parent_utility": r.get("baseline"), "done": False, "weights": r.get("weights"),
              "frames": None if "frames" not in r else [[None if c < 0 else c for c in f] for f in r["frames"]],
              "local": None if r.get("weights") is None else candidate.local_of(db, gap)}
+    defer = r.get("defer") or {}
+    if "act" in defer:
+        state["parent_right"] = [list(d) for d in defer["act"]]
+        for key, side in (("baseline", "parent_deferral"), ("decisions", "deferral")):
+            if key in defer:
+                state[side] = dict(zip(("defers", "decisions", "given_up"), defer[key]))
     if "training" in r:
         state |= {"training": dict(r["training"]), "divergence": r["divergence"], "done": True}
     return state

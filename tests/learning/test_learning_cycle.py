@@ -164,6 +164,31 @@ def test_learning_cycle_runs_stage_by_stage_and_each_sub_step_writes_once(night)
         assert "lg_" not in text and "lc_" not in text and "le_" not in text   # a cursor holds no id
 
 
+def test_learning_cycle_a_sliced_night_records_the_deferral_of_its_training_variants(night):
+    """Spec v1 L2: the deferral the search reports (reported only) crosses the night's cursor between slices: the
+    search's result and the candidate's training record carry the "defer" of the best found against rules-v1 on the
+    training variants the cursor names, lived again here; the test's figures carry their own."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    run(db, cid)
+    stages = rows(db, cid)
+    assert sum(s[1] == "slice" for s in stages) >= 2                          # the search ran in slices
+    cursor = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND "
+                                   "json_extract(result, '$.stage') = 'test'", (cid,)).fetchone()[0])
+    (result,) = [json.loads(r) for (r,) in db.execute(
+        "SELECT result FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL AND state='done'")]
+    training, tested = (json.loads(v) for v in db.execute(
+        "SELECT training, test FROM learning_candidates WHERE state IN ('eligible','rejected')").fetchone())
+    part = {k: cursor[k] for k in practice.GENERATOR_KEYS if k in cursor}
+    envs = [practice.environment(part, s, horizon=cursor.get("horizon")) for s in cursor["train"]["seed"]]
+    best = [practice.run(env, tuple(cursor["parameters"])) for env in envs]
+    parent = [practice.run(env, None) for env in envs]
+    expected = candidate._reported(candidate._deferral(best, candidate._right_days(parent, envs)),
+                                   candidate._deferral(parent))
+    assert result["defer"] == training["defer"] == expected
+    assert set(tested["defer"]) == {"share", "baseline", "act"}
+
+
 def test_learning_cycle_a_crash_between_sub_steps_resumes_at_the_cursor_to_the_same_candidate(tmp_path, monkeypatch,
                                                                                              night):
     kit, opener = night

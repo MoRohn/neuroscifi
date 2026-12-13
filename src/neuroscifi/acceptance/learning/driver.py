@@ -156,7 +156,8 @@ COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", 
             "day": ("op", "cycle", "day_start", "end", "readings"), "night": ("op", "at"), "finish": ("op",),
             "sleep": ("op", "at"), "tested": ("op", "stdout", "code"), "started": ("op",), "running": ("op",),
             "ended": ("op",)}
-TESTED_KEYS = ("candidate", "parent", "candidate_interruptions", "parent_interruptions", "decisions", "digests")
+TESTED_KEYS = ("candidate", "parent", "candidate_interruptions", "parent_interruptions", "decisions", "digests",
+               "candidate_defers", "parent_defers", "given_up")    # the last three: deferral, reported (spec v1 L2)
 TESTED_LOCAL = ("differ", "local", "differ_weight", "local_weight")   # a matched night's set (spec 20.3), all four
 TESTED_MOST = 1 << 22        # characters of a fresh process's output the wall passes back
 REPLY = ("record", "questions", "mechanism")
@@ -280,9 +281,10 @@ def wall(command: dict) -> dict:
 
 def _tested(command: dict) -> None:
     """A fresh process's output handed back to a night's test (arms.py's relay): its exit code, and what it printed:
-    nothing, or the product's test result, {"sets": [numbers per variant, interruptions, decisions, digests]}; on a
-    matched night (spec 20.3) a set carries all four of TESTED_LOCAL as well: "differ" and "local" whole numbers,
-    "differ_weight" and "local_weight" finite numbers, none negative."""
+    nothing, or the product's test result, {"sets": [numbers per variant, interruptions, decisions, digests, and the
+    three deferral counts, whole numbers from 0]}; on a matched night (spec 20.3) a set carries all four of
+    TESTED_LOCAL as well: "differ" and "local" whole numbers, "differ_weight" and "local_weight" finite numbers, none
+    negative."""
     code, out = command["code"], command["stdout"]
     if isinstance(code, bool) or not isinstance(code, int) or not isinstance(out, str) or len(out) > TESTED_MOST:
         raise TruthWall("a test's output is its exit code and the text it printed")
@@ -300,6 +302,8 @@ def _tested(command: dict) -> None:
         _exact(one, TESTED_KEYS + (TESTED_LOCAL if matched else ()), "a test's set")
         numbers = [*one["candidate"], *one["parent"], one["candidate_interruptions"], one["parent_interruptions"],
                    one["decisions"]]
+        if not all(type(one[k]) is int and one[k] >= 0 for k in ("candidate_defers", "parent_defers", "given_up")):
+            raise TruthWall("a test's deferral is three counts")
         if matched and not (all(type(one[k]) is int and one[k] >= 0 for k in ("differ", "local")) and all(
                 type(one[k]) in (int, float) and 0 <= one[k] < math.inf for k in ("differ_weight", "local_weight"))):
             raise TruthWall("a matched test's locality is two counts and two weights")

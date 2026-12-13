@@ -212,6 +212,24 @@ def test_epoch_scores_by_hand():
     assert s1["actions"] == {"act": 2, "observe": 0, "ask": 0, "test_reference": 1, "defer": 1}
 
 
+def test_deferral_counts_the_right_acts_an_arm_gave_up():
+    """Spec v1 L2, by hand: four days of a: relation 1, read from day 1. The other arm acts right on days 1 and 2,
+    wrongly on day 3, and asks on day 4; the arm defers on days 2, 3 and 4 and acts on day 1. Given up: day 2 only
+    (day 3's act was wrong, day 4 was no act)."""
+    w = epoch({"a": [1, 1, 1, 1]}, [(1, "a")])
+    other = [rec(1, "act", held(a=(1, 0.9))), rec(2, "act", held(a=(1, 0.9))), rec(3, "act", held(a=(0, 0.9))),
+             rec(4, "ask", held(a=(1, 0.6)))]
+    arm = [rec(1, "act", held(a=(1, 0.9))), rec(2, "defer"), rec(3, "defer"), rec(4, "defer")]
+    assert M.deferral(arm, other, w) == {"decisions": 4, "deferred": 3, "deferral_share": 0.75, "against_share": 0.0,
+                                         "deferred_where_parent_right": 1}
+    assert M.deferral(other, arm, w)["deferred_where_parent_right"] == 0       # the other arm never defers
+    # the irrelevant input: what the arm held on its deferred days changes nothing
+    quiet = [arm[0]] + [rec(c, "defer", held(a=(0, 0.99))) for c in (2, 3, 4)]
+    assert M.deferral(quiet, other, w) == M.deferral(arm, other, w)
+    with pytest.raises(ValueError, match="one record per day"):
+        M.deferral(arm[:3], other, w)
+
+
 def test_an_epoch_needs_one_record_per_day():
     records, w, log = four_days()
     for broken in (records[:3], records[1:], [records[1], records[0], *records[2:]], records + records[-1:]):

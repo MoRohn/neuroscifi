@@ -695,7 +695,7 @@ def test_learning_driver_same_day_answers_are_computed_one_after_another(life, m
 
 def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only_in_shape():
     one = {"candidate": [0.5, -1.0], "parent": [0.25, 0.0], "candidate_interruptions": 3, "parent_interruptions": 2,
-           "decisions": 30, "digests": ["ab" * 32]}
+           "decisions": 30, "digests": ["ab" * 32], "candidate_defers": 20, "parent_defers": 2, "given_up": 7}
     good = [{"op": "sleep", "at": 1.0}, {"op": "tested", "stdout": "", "code": -9},
             {"op": "tested", "stdout": json.dumps({"sets": [one]}), "code": 0}, {"op": "started"}, {"op": "running"},
             {"op": "ended"}]
@@ -707,6 +707,12 @@ def test_learning_driver_the_wall_takes_a_night_s_sleep_and_a_test_s_output_only
            {"op": "tested", "stdout": json.dumps({"sets": [one | {"held": 1}]}), "code": 0},
            {"op": "tested", "stdout": json.dumps({"sets": [one | {"digests": ["L-reading"]}]}), "code": 0},
            {"op": "tested", "stdout": json.dumps({"sets": [one | {"decisions": "x"}]}), "code": 0},
+           # the deferral counts (spec v1 L2): all three, whole numbers from 0
+           {"op": "tested", "stdout": json.dumps({"sets": [{k: v for k, v in one.items() if k != "given_up"}]}),
+            "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one | {"given_up": 1.5}]}), "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one | {"parent_defers": -1}]}), "code": 0},
+           {"op": "tested", "stdout": json.dumps({"sets": [one | {"candidate_defers": True}]}), "code": 0},
            {"op": "tested", "stdout": "0" * (driver.TESTED_MOST + 1), "code": 0}, {"op": "started", "timeout": 1},
            {"op": "running", "stdout": ""}, {"op": "ended", "code": 0}]
     for command in bad:
