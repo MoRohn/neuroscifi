@@ -225,6 +225,7 @@ def _mac_control(report) -> None:
         if status != "pass" and native_search._container_state(native, host._home()) == "running":
             native_search.container(host, native).stop()
             detail += "; the search engine was stopped (decision D1)"
+    report["m7"] = status                 # contract.plain's first lines then say that a failing engine is stopped
     search = next(s for s in report["services"] if s["service"] == "search")
     search["results"].append({"row": "M7", "endpoint": "search", "status": status, "required": True,
                               "detail": f"this Mac's own services from inside the search engine: {detail}",

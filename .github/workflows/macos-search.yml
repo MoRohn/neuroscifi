@@ -6,7 +6,7 @@ name: macos search (informational)
 #   - the three pinned programs (Colima 0.10.3, Lima 2.2.1, the docker command 29.10.2) download from their publishers,
 #     match their sha256 and size (deploy/macos/search/runtime.json), unpack into NeuroSciFi's own folder and run
 #     (`--version`), with no Homebrew and no administrator step;
-#   - the unit tests of runtime detection, the launcher and the control's logic on recorded outputs
+#   - the unit tests of runtime detection, the launcher and the control's logic on stand-in outputs
 #     (tests/test_macos_search.py), on macOS's own Python;
 #   - informational only: what `colima start` says here (it is expected to fail; never a gate).
 # What only a real Mac can show (the machine starting, the image pulled into it, the control M7 passing there) is
@@ -97,7 +97,7 @@ jobs:
           assert "29.10.2" in out["versions"]["docker"]["out"]
           PY
           du -sk "$HOME/.local/share/neuroscifi/runtimes/search" | tee search-evidence/size.txt
-      - name: the unit tests (runtime detection, the launcher, the control's logic, on recorded outputs)
+      - name: the unit tests (runtime detection, the launcher, the control's logic, on stand-in outputs)
         timeout-minutes: 10
         run: |
           mkdir -p /tmp/n

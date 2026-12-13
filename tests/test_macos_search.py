@@ -3,9 +3,10 @@ machine/darwin/container_runtime.py and stack/native_search.py, with its launche
 its control M7 deploy/macos/search/loopback.py; the firewall itself is tested in tests/test_search_guard.py.
 
 On this computer (Linux, or GitHub's macOS runner) no virtual machine starts: Colima, Lima, launchd and the container
-are stand-ins that answer as the recorded outputs in tests/data/macos_search/ do. What only a real Mac can show (the
-machine starting, its disk downloaded and checked by Colima, the published port reaching the Mac, M7 passing there)
-is ACCEPTANCE_MAC AM-6.11 (scripts/acceptance_mac/search_loopback.py)."""
+are stand-ins, answering with the stand-in outputs in tests/data/macos_search/ (written in the formats of `df -Pk` and
+`ip route`, not captured on a Mac). What only a real Mac can show (the machine starting, its disk downloaded and
+checked by Colima, the published port reaching the Mac, M7 passing there) is ACCEPTANCE_MAC AM-6.11
+(scripts/acceptance_mac/search_loopback.py)."""
 import hashlib
 import importlib.util
 import io
@@ -691,6 +692,10 @@ def test_the_probe_adds_the_control_as_a_required_check_and_a_failure_stops_sear
     row = report["services"][0]["results"][-1]
     assert (row["row"], row["status"], row["required"]) == ("M7", verdict, True) and report["exit"] == code
     assert box.stopped == stopped
+    from neuroscifi.stack import contract
+    monkeypatch.setattr(contract, "load_rows", lambda: {"rows": []})
+    opening = contract.plain(report)[1]
+    assert "only a search engine that fails the control M7 is stopped" in opening and "stopped or changed" not in opening
     assert report["required_not_passed"] == ([] if verdict == "pass" else ["M7:search"])
 
 
