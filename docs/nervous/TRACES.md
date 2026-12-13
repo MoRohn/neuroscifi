@@ -112,48 +112,53 @@ read-back the loop made itself, so the task is `verified`. "4 operations" counts
 and charged: the first look, the move and the final check's own reads (ruling R-18). The verify decision event is
 written once.
 
-## 2. Done, not independently checked
+## 2. Acted, not checked another way
 
 The owner allowed one MCP server (the test fixture `mcp_echo_server.py`, copied into the individual's workspace;
 `nsf nervous grant service echo --command 'python3 server.py' --tool-risk echo=persistent --up-to persistent`), and
-the task "Save hello through the echo tool" was submitted with `mode="act"` from the console origin.
+the task "Save hello through the echo tool" was submitted with `mode="act"` from the console origin. Produced again
+alone (`--only 2`) on `v1-n2` (spec v1 N-e, 2026-12-13); the rest of this page is unchanged.
 
 The report:
 
-    Your Neuro agent acted on the request; done, not independently checked: Save hello through the echo tool.
+    Your Neuro agent acted on the request; the result was not checked another way: Save hello through the echo tool.
     Nothing read the result back by another way: the check rests on the action's own answer, on the text that was written, or on what was already so.
     What the final check read: the answer's field echo is “hello” only by the action's own answer.
+    What was done: called the tool echo.
+    Whether anything else in the place changed was not compared: the permission names no tool that only reads.
+    There is no undo for this (called the tool echo): it went through a service, a page, an application or a phone, which cannot be taken back from here.
 
-    action: {"channel": "same_channel", "checked": [{"evidence": "acknowledged", "p": "field_equals", "subject": "echo", "value": "hello"}],
-             "episode": "ne_2d599754cda6f16f20910ba99c1c7f1d", "independent": false, "levels": ["api"], "outcome": "unverified", "reason": null,
-             "reflex": false, "skill": null, "steps": 1, "undo": []}
+    action: {"channel": "same_channel", "checked": [{"evidence": "acknowledged", "p": "field_equals", "subject": "echo", "value": "hello"}], "episode": "ne_a6cc1dca6275c8886b5410f658d24522", "independent": false, "levels": ["api"], "operations": ["called the tool echo"], "outcome": "unverified", "place_compared": false, "reason": null, "reflex": false, "skill": null, "steps": 1, "undo": []}
 
 `nsf nervous status`:
 
     Your Neuro agent can act in 1 place you allowed: the service echo (lasting changes).
-    Today: 1 action task, 3 operations; 1 checked and passed, 0 failed, 0 refused.
+    Today: 1 action task, 3 operations; 0 checked another way and passed, 0 failed, 0 refused. 1 of the operations passed only a check made in the same place they changed.
+    Action tasks that ended today: 1 acted, not checked.
     Results by level so far (recent results weigh more): service through a service's own interface: 1 operation, 1 passed, 0 failed.
     Skills: none yet.
     Not tried enough yet in the places you allowed: 6 things (`nsf nervous status --json` lists them); nothing is practised while night operations is 0.
     Devices: none enrolled besides your machine.
     What each level can do on your machine right now: nsf nervous probe.
 
-`nsf nervous explain cf9f34b5-b7b5-49d7-be4f-1478c505faf7`:
+`nsf nervous explain 54ef51d0-3e21-4427-8f37-87b13d863035`:
 
-    Task cf9f34b5-b7b5-49d7-be4f-1478c505faf7 (partial): Save hello through the echo tool.
-    Episode ne_2d599754cda6f16f20910ba99c1c7f1d in service on your machine; what was asked allows at most sending things out of your machine.
-    First look: 6 things seen (percept f769695dbec8ccff).
-    Step 1: wanted to create 'echo tool'; acted through a service's own interface (mcp_call, lasting changes); expected 1 thing; 1 of 1 held; checked in the same place the action used; looked again (percept 4cfd6fa2064f4446); 3 unexpected changes.
-    Outcome: done, not independently checked (checked in the same place the action used); 1 step, 3 model calls, 45 tokens, 0 recoveries, 0.0 s.
+    Task 54ef51d0-3e21-4427-8f37-87b13d863035 (partial): Save hello through the echo tool.
+    Episode ne_a6cc1dca6275c8886b5410f658d24522 in service on your machine; what was asked allows at most sending things out of your machine.
+    First look: 6 things seen (percept 12b5997a5f4a1473).
+    Step 1: wanted to create 'echo tool'; acted through a service's own interface (mcp_call, lasting changes); expected 1 thing; 1 of 1 held; checked in the same place the action used; looked again (percept f7da45ad6bcb9f03); 3 unexpected changes.
+    Outcome: acted, not checked another way (checked in the same place the action used); 1 step, 3 model calls, 45 tokens, 0 recoveries, 0.0 s.
     What the final check read: the answer's field echo is “hello” only by the action's own answer.
     What the routing record holds now for these levels (recent results weigh more): create through a service's own interface: 1 operation, 1 passed, 0 failed.
     No skill was made from this episode.
+    The task's report says: Your Neuro agent acted on the request; the result was not checked another way: Save hello through the echo tool.
     No question was opened.
 
 `--trace` (trimmed):
 
     {"at":1800000010.0,"phase":"perceive",…all null…}
     {"at":1800000010.0,"phase":"understand",…all null…}
+    {"at":1800000010.0,"phase":"verify",…all null…}
     {"at":1800000010.0,"phase":"decide","step":1,"level":"api","device":"home","op":"mcp_call","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
     {"at":1800000010.0,"phase":"predict","step":1,"level":"api","device":"home","op":"mcp_call","risk":"persistent","predicates":1,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
     {"at":1800000010.0,"phase":"act","step":1,"level":"api","device":"home","op":"mcp_call","risk":"persistent","predicates":null,"verdict":null,"channel":null,"failed":null,"unexpected":null,"error":null,"rung":null}
@@ -166,22 +171,28 @@ The event rows:
     submitted  {"budget":{…as in trace 1…},"ceiling":"outward","ceiling_reason":"cue_and_granted_place","disclosure_authorized":false,"mode":"act","origin":"console","proposed":false}
     decision   {"claimed":true,"recovered_lease":false}
     started    {"holder":"nsf-test","phase":null,"step":null}
-    stage      {"digest":"f769695dbec8ccff365b4cc89b2f4de6567fd2f7be7cff6ff06d78d710d344d5","entities":6,"ms":0,"phase":"perceive"}
+    stage      {"digest":"12b5997a5f4a14734c5956cdfa6e0f2e80974251f619799607de2ad53daef027","entities":6,"ms":1,"phase":"perceive"}
     decision   {"goal":1,"intentions":1,"phase":"understand"}
-    decision   {"device":"home","explored":false,"level":"api","phase":"decide","step":1,"theta":0.8574}
+    stage      {"baseline":0,"phase":"verify","unread":["*"]}
+    decision   {"device":"home","explored":false,"level":"api","phase":"decide","step":1,"theta":0.9487}
     stage      {"phase":"predict","predicates":1,"step":1}
     stage      {"ms":0,"op":"mcp_call","phase":"act","risk":"persistent","step":1}
     stage      {"channel":"same_channel","error":0.75,"failed":0,"phase":"verify","step":1,"unexpected":3,"verdict":"pass"}
-    decision   {"channel":"same_channel","claims":[{"evidence":"acknowledged","p":"field_equals","subject":"echo","value":"hello"}],"evidence":["acknowledged"],"goal":"pass","phase":"verify"}
-    partial    {"episode":"ne_2d599754cda6f16f20910ba99c1c7f1d","outcome":"unverified","reason":null}
+    decision   {"channel":"same_channel","claims":[{"evidence":"acknowledged","p":"field_equals","subject":"echo","value":"hello"}],"evidence":["acknowledged"],"goal":"pass","phase":"verify","place_unchecked":"no_reader"}
+    partial    {"episode":"ne_a6cc1dca6275c8886b5410f658d24522","outcome":"unverified","reason":null}
 
 Read it as: the only thing that says "hello" was saved is the tool's own answer to the call that saved it. The grant
 declares no tool at `observe` that could read it back (ruling R-18 calls only such a tool), so no other operation read
-it, and under ruling R-12 the task ends `partial`, with "done, not independently checked" in the first sentence. The
-objective's ceiling is `outward` because it names the granted place ("echo") and an MCP server counts as a remote
-place (ruling R-8); the operation itself was classed `persistent` by the owner's `tool_risks` and charged to that
-grant. The status line still counts the step as "checked and passed": the step's own check passed in the same
-channel; the task's outcome is what says it was not independently checked.
+it, and under ruling R-12 the task ends `partial`, with "the result was not checked another way" in the first
+sentence. Three facts stay apart on every surface (spec v1 N-e): the call was acknowledged (the claim's evidence
+`acknowledged`); the step's own check passed in the same channel (the status line counts it under "passed only a
+check made in the same place", not as checked another way); the goal was not checked through an independent channel
+(`independent` false, outcome `unverified`, "acted, not checked" in the day's endings and the explanation; Presence
+shows it without the achievement concept, `activities[].outcome` "unverified"). The report lists what was done, says
+that the rest of the service was not compared and why (the permission names no tool that only reads), and says
+plainly that there is no undo. The objective's ceiling is `outward` because it names the granted place ("echo") and
+an MCP server counts as a remote place (ruling R-8); the operation itself was classed `persistent` by the owner's
+`tool_risks` and charged to that grant. "3 operations" counts every operation authority decided and charged.
 
 ## 3. A refusal, with its question
 

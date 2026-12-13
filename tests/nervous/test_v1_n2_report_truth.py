@@ -182,7 +182,7 @@ def test_n2_a_service_change_says_there_is_no_undo():
                        checked=[{"p": "field_equals", "subject": "echo", "value": "hello", "evidence": "acknowledged"}],
                        operations=[{"op": "mcp_call", "said": "called the tool echo"}])
     assert "What was done: called the tool echo." in rep["limitations"]
-    assert any(x.startswith("There is no undo for called the tool echo") for x in rep["limitations"])
+    assert any(x.startswith("There is no undo for this (called the tool echo): it went through a service") for x in rep["limitations"])
     # the phrase comes from the step row's arguments, each slot as a whole word (TOOL is not TO + "OL")
     assert words.operation_words({"op": "mcp_call", "args": {"tool": "echo", "server": "echo"}}) == \
         "called the tool echo"

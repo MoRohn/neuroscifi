@@ -45,7 +45,7 @@ TODAY_UNCHECKED = " UNCHECKED acted, not checked."
 TODAY_PERFORMING = " PERFORMING still being done."
 # v1 N2 (spec-v1 N-e): a step that passed a check in the same place it changed is not counted as checked; a step cut
 # off midway is not "still being done"; and how the day's action tasks ended, in explain's outcome words
-TODAY_SAME = " SAME passed only a check in the same place they changed."
+TODAY_SAME = " SAME of the operations passed only a check made in the same place they changed."
 TODAY_CUT = " CUT cut off midway, so whether they happened is not known."
 ENDED = "Action tasks that ended today: ITEMS."
 TODAY_NOTHING = "Today: no action task and no operation."

@@ -86,8 +86,8 @@ LIMITATIONS["place_unchecked"] = "Whether anything else in the place changed was
 LIMITATIONS["untouched"] = "Nothing else in the place changed: it was listed before and after and compared."
 LIMITATIONS["operations"] = "What was done: OPS."
 LIMITATIONS["undo"] = "How to undo it: ITEMS."
-LIMITATIONS["no_undo"] = "There is no undo for OPS: what was done through a service, a page, an application or a " \
-                         "phone cannot be taken back from here."
+LIMITATIONS["no_undo"] = "There is no undo for this (OPS): it went through a service, a page, an application or " \
+    "a phone, which cannot be taken back from here."
 LIMITATIONS["trash"] = ("Moved to the trash: PATHS. The trash is the .nervous-trash folder inside the allowed folder; "
                         "`nsf nervous trash restore ENTRY` puts one back where it was.")
 LIMITATIONS["cannot_undo"] = "Cannot be undone from here: PATHS."
