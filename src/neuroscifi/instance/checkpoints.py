@@ -52,6 +52,7 @@ from .errors import Conflict, Gone, NotFound, ValidationError, WritesPaused
 from .schema import migrate
 
 POLICIES = {"fast": archive.FAST, "cold": archive.COLD, "experimental": archive.TRIAL}
+ID_COUNTERS = ("web_knowledge", "web_hypotheses")     # a restore keeps the larger counter (_read_forgets, _replay)
 COLUMNS = ("id", "path", "policy", "sha256", "bytes", "state_version", "max_evidence_seq",
            "created_at", "verified_at", "status")
 
@@ -1026,6 +1027,10 @@ def _read_forgets(db, now, wanted=None):
             db.execute("SELECT max(seq) FROM evidence").fetchone(),
             db.execute("SELECT max(seq) FROM evidence_consolidated").fetchone(),
             db.execute("SELECT max(seq) FROM tombstones").fetchone())),
+        # The id counters of knowledge items and hypotheses (V1 K6: an id is never given again after a forget): an
+        # archive older than an id the live file issued and forgot must not issue it again either.
+        "sequences": dict(db.execute("SELECT name, seq FROM sqlite_sequence WHERE name IN (?, ?)",
+                                     ID_COUNTERS).fetchall()),
         "datasets": [r[0] for r in db.execute("SELECT id FROM datasets WHERE deleted_at IS NOT NULL")],
         # The MCS predictions the live file holds: the copy keeps no other (lineage.replay; None: the live file has no
         # MCS tables to ask, and the copy is then tested only against itself, as with no live file).
@@ -1222,6 +1227,10 @@ def _replay(copy, forgets, now):
         if copy.execute("UPDATE sqlite_sequence SET seq=max(seq, ?) WHERE name='evidence'", (high,)).rowcount == 0 \
                 and high:
             copy.execute("INSERT INTO sqlite_sequence(name,seq) VALUES('evidence',?)", (high,))
+        for name, seq in forgets.get("sequences", {}).items():     # the larger counter of the two files
+            if copy.execute("UPDATE sqlite_sequence SET seq=max(seq, ?) WHERE name=?", (seq, name)).rowcount == 0 \
+                    and seq:
+                copy.execute("INSERT INTO sqlite_sequence(name,seq) VALUES(?,?)", (name, seq))
     # Revision causes naming a removed event id become evidence:#forgotten, as in the live forget.
     causes = [cause.partition(":")[2] for (cause,) in copy.execute(
         "SELECT DISTINCT cause FROM belief_revisions WHERE cause LIKE 'evidence:%' OR cause LIKE 'forget:%'")]

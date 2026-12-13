@@ -12,6 +12,8 @@ confidence when it was made: the posterior that the statement holds) and its res
 prediction updates the persisted calibration (evolution.record_calibration), and an 'error' gets an error analysis
 with the graph path prediction -> observation -> error -> revision (evolution.knowledge_prediction_error).
 Predictions about hypotheses (hypothesis_id, knowledge_id NULL) are made and settled by webcortex/evolution.py.
+V1 K12: an 'error' also stores one cause class from the recorded facts (detail "attribution", webcortex/settle.py),
+shown by `nsf explain --prediction ID`.
 """
 from __future__ import annotations
 
@@ -129,6 +131,9 @@ def check(db, prediction_id, task_report, now) -> dict:
                 detail["rechecks_marked"] = marked
             detail["error_analysis"] = evolution.knowledge_prediction_error(
                 db, pred, item, reason, {"task_id": report.get("task_id") or pred["task_id"]}, now)
+            from . import settle        # V1 K12: one cause class from the recorded facts
+            detail["attribution"] = settle.knowledge_attribution(db, pred, item, report.get("task_id")
+                                                                 or pred["task_id"])
             if item is not None and item["status"] in knowledge.REVIEWABLE:   # a superseded item has a successor
                 detail["pending_id"] = knowledge.ask(   # within the web question budget (None when spent)
                     db, f"web:knowledge:{kid}",

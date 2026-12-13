@@ -482,10 +482,12 @@ def _alternatives(relation, observed_verdict, hyp) -> list[str]:
     return out
 
 
-def _settle(db, pred, outcome, now, *, task_id, observation, analysis=None):
+def _settle(db, pred, outcome, now, *, task_id, observation, analysis=None, attribution=None):
     detail = dict(pred["detail"]) | {"observation": observation}
     if analysis:
         detail["error_analysis"] = analysis
+    if attribution:
+        detail["attribution"] = attribution
     db.execute("UPDATE web_predictions SET outcome=?, checked_at=?, detail=?, task_id=coalesce(task_id, ?) "
                "WHERE id=?", (outcome, now, state.dumps(detail), task_id, pred["id"]))
     if task_id is not None:
@@ -602,7 +604,10 @@ def observe(db, task_id, observed, now, *, freshness_class="stable", ttl_overrid
                     "observed": {"values": values, "polarity": polarity, "state": verdict["state"]},
                     "probability": pred["probability"], "alternatives": _alternatives(relation, verdict, hyp),
                     "label": "template analysis from the stored records"}
-        _settle(db, pred, outcome, now, task_id=task_id, observation=observation, analysis=analysis)
+        from . import settle            # V1 K12: one cause class from the recorded facts
+        _settle(db, pred, outcome, now, task_id=task_id, observation=observation, analysis=analysis,
+                attribution=settle.hypothesis_attribution(db, pred, [c.id for c in cluster.claims],
+                                                          hyp.get("verification")))
         db.execute("UPDATE web_hypotheses SET status=?, resolved_at=?, updated_at=?, alternatives=? WHERE id=?",
                    ("refuted" if verdict["state"] == "disputed" else "revised", now, now,
                     state.dumps(analysis["alternatives"]), hyp["id"]))

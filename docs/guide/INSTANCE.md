@@ -47,7 +47,7 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf graph simulate\|learn\|evaluate\|promote\|recall\|lesion\|rollback` | Graphs through the immutable-rule gate |
 | `nsf console` | Owner web console on loopback |
 | `nsf pocket serve\|invite\|list-pairings\|erase-pairing\|tls` | Pocket bridge, pairing and the private CA |
-| `nsf web …` | Web Cortex: `config`, `ask`, `tasks`, `status`, `searxng`, `provider`, `autonomy`, `node`, `work`, `memory`, `deps`, `mcp` and more |
+| `nsf web …` | Web Cortex: `config`, `ask`, `tasks`, `whatif` (exact arithmetic on a task's figures, the value at which its conclusion flips; writes nothing unless `--keep`, then only as imagined), `predictions` (a failed one names its cause: `nsf explain --prediction ID`), `status`, `searxng`, `provider`, `autonomy`, `node`, `work`, `memory`, `deps`, `mcp` and more |
 | `nsf knowledge …` | `evolution`, `changes`, `hypotheses`, `calibration`, `graph`, `learning`, `assert`, `rechecks`, `reflect`, `reflections`, `strategy`, `ledger`, `compete` |
 | `nsf self` / `nsf internal-state` | The self-description record; the internal-state record and its history |
 | `nsf imagine what-if\|questions\|retrospect\|forecast\|scm\|scenarios` | Answers computed on a private copy, labelled imagined, never evidence |

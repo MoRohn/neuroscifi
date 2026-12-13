@@ -651,12 +651,15 @@ INDIVIDUAL = {
               _SEVERAL, _TITLE_SEVERAL)),
     "web_predictions": Rule(
         "cascade", "Predictions about a forgotten knowledge item or hypothesis are deleted; one settled by a "
-        "forgotten task keeps its outcome but loses what the task observed (detail, task_id). A forgotten root in "
+        "forgotten task keeps its outcome but loses what the task observed (detail, with the failure's cause "
+        "attribution, and task_id). A forgotten root in "
         "the expectation is replaced by its label, and in the criteria (the subject key they copy) and the detail "
         "(the observations that did not settle it: a statement and its key) relabelled as the text and the key are.",
         by=("instance.governance:_drop_predictions", "instance.governance:_drop_knowledge",
             "instance.governance:_scrub_observations", *_ROOT_SCRUB), replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_EVOLUTION + "test_forgetting_a_task_removes_its_hypotheses_predictions_edges_and_observations",
+              "tests/webcortex/test_settle_attribution.py::"
+              "test_forgetting_the_settling_task_takes_the_attribution_with_its_observation",
               "tests/webcortex/test_recalibration.py::"
               "test_forgetting_the_task_behind_a_hypothesis_takes_its_settled_forecasts_out", _ROOT_REACH,
               _NAME_REACH, _FLAG_REACH)),
@@ -1250,9 +1253,12 @@ INDIVIDUAL = {
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
-        "file's so no seq is ever issued twice.",
+        "file's so no seq is ever issued twice, and the knowledge and hypothesis entries likewise, so an id issued "
+        "and forgotten after the archive was taken is never issued again.",
         replay=("instance.checkpoints:_replay",),
-        test=(_CONSOLIDATION + "test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used",)),
+        test=(_CONSOLIDATION + "test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used",
+              "tests/instance/test_restore_id_counters.py::"
+              "test_a_restore_of_an_older_checkpoint_never_gives_a_forgotten_newer_id_again")),
 }
 
 ARTIFACTS = {

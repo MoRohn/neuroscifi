@@ -280,17 +280,23 @@ class Bridge:
     # -- helpers -----------------------------------------------------------------------------------------------
     def _last_task(self, db, ctx, principal):
         """The conversation's last task, else the principal's latest research from any device (a Pocket device: its
-        family's; the owner: any user-started task), so research started in Pocket or the console is reachable."""
-        from ..webcortex import orchestrator
+        family's; the owner: any user-started task), so research started in Pocket or the console is reachable. With a
+        project active on this surface (V1 K3) only that project's tasks: a new conversation never reaches into
+        another project."""
+        from ..webcortex import orchestrator, projects
         tid = ctx.get("last_task_id")
         if not tid:
+            active = projects.surface(db, projects.surface_of(principal.origin, principal.family))["project"]
+            within = " AND id IN (SELECT ref FROM web_projects WHERE kind='task' AND project=?)" if active else ""
+            scoped = (active,) if active else ()
             if principal.owner:
                 users = orchestrator.USER_ORIGINS
                 row = db.execute("SELECT id FROM web_tasks WHERE origin IN (" + ",".join("?" * len(users)) +
-                                 ") ORDER BY created_at DESC, rowid DESC LIMIT 1", users).fetchone()
+                                 f"){within} ORDER BY created_at DESC, rowid DESC LIMIT 1", (*users, *scoped)
+                                 ).fetchone()
             elif principal.family:
-                row = db.execute("SELECT id FROM web_tasks WHERE family=? ORDER BY created_at DESC, rowid DESC "
-                                 "LIMIT 1", (principal.family,)).fetchone()
+                row = db.execute(f"SELECT id FROM web_tasks WHERE family=?{within} ORDER BY created_at DESC, rowid "
+                                 "DESC LIMIT 1", (principal.family, *scoped)).fetchone()
             else:
                 row = None
             tid = row[0] if row else None
@@ -341,6 +347,10 @@ class Bridge:
         except ValueError:          # a damaged settings row: the grammar as it was before the setting
             status_questions = False
         intent = commands.parse(text, status_questions=status_questions)
+        if intent.kind == "chatter":     # V1 K3, K4, K13: the ask box's project prefix and resume wordings
+            routed = self._project_or_resume(db, principal, ctx, text, status_questions)
+            if routed is not None:
+                return routed
         if intent.kind in ("confirm", "deny"):
             if not pending:
                 return _say(intent.kind, "There is nothing waiting for confirmation.")
@@ -368,6 +378,25 @@ class Bridge:
                                  f"I heard \"{' '.join(text.split())[:80]}\". Did you mean: {what}?")
         handler = getattr(self, "_" + intent.kind)
         return handler(db, principal, ctx, intent.arg)
+
+    def _project_or_resume(self, db, principal, ctx, text, status_questions):
+        """What the voice grammar took for chatter but the console and Pocket answer: "pick up where we stopped" (the
+        shared closed set, webcortex.intent.resume_intent) and a "for project X:" prefix before a research request or
+        alone. Both go to orchestrator.submit, which strips the prefix and resolves a resume from the task table.
+        None: chatter after all. The voice commands themselves ("continue", "resume" = resume speaking) are not
+        touched: only an utterance the grammar did not recognise comes here."""
+        from ..webcortex import intent as wintent, projects
+        said = projects.parse(text)
+        rest = said["rest"] if said["named"] else text
+        if wintent.resume_intent(rest) is not None or (said["named"] and not rest.strip()):
+            return self._submit(db, principal, ctx, text)
+        if not said["named"]:
+            return None
+        inner = commands.parse(rest, status_questions=status_questions)
+        if inner.kind != "research":
+            return None
+        prefix = f"for project {said['project']}: " if said["project"] else "no project: "
+        return self._submit(db, principal, ctx, prefix + inner.arg, instruction=inner.instruction)
 
     def execute(self, db, principal, ctx, pending) -> Reply:
         """Run a confirmed sensitive action (the caller checked id, session and expiry)."""
