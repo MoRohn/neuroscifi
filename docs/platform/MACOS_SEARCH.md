@@ -162,6 +162,14 @@ A Colima, Lima or Docker of your own is never touched. Neither is `~/Library/Cac
 - it runs the unit tests (`tests/test_macos_search.py`);
 - it tries `colima start` for information only.
 
+Run 49050848273 (head 1b39ef3b, macos-26 runner, "Apple M1 (Virtual)", macOS 26.7.3) passed:
+- `kern.hv_support` was 0;
+- `nsf services status search` said `cannot_run`: the Linux virtual machine cannot start on this computer;
+- the three programs downloaded, matched their pins and answered `colima version v0.10.3`, `limactl version 2.2.1`
+  and `Docker version 29.10.2`;
+- 130 unit tests passed (6 skipped: the Linux-only network tests);
+- `colima start` failed as expected ("error starting vm"), and `colima delete` of the profile then succeeded.
+
 These are unmeasured or unshown:
 - the machine starting on a real Mac;
 - its memory and disk use;
