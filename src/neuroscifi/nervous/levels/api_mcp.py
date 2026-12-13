@@ -22,7 +22,10 @@ sandbox's process group. A request the server sends is answered "method not foun
   state `disabled` and is never called (also one whose `pattern` does not compile or that nests past MAX_DEPTH).
   A server's `pattern` is never matched here: it is the server's own check of its input, and Python's `re` has no
   match budget, so a pattern that backtracks would hold this process (review M2). The schema kept for validation
-  is the server's without its `pattern` keywords (`_without_patterns`).
+  is the server's without its `pattern` keywords (`_without_patterns`). v1 lane N1 (spec-v1 N-b): that schema is the
+  tool entity's value in the percept (`contract`: whole up to CONTRACT_CHARS characters, else without its
+  `description` and `title` keywords, else none), and arguments that fail it leave `last_invalid` (the operation
+  not made and at most ARGUMENT_LINES of the validator's lines) for the loop's refusal.
 - What a server says is untrusted: tool descriptions and result text become text blocks (hygiene's injection scan
   flags them, and a flagged block is withheld from the model); `structuredContent` becomes `facts.result` and `field`
   entities (name the JSON path) for its scalar leaves; tool names outside `[A-Za-z0-9_.-]{1,64}` are dropped.
@@ -80,6 +83,9 @@ LIMITS = sandbox.Limits(cpu_seconds=600, wall_seconds=24 * 3600.0)
 TOOL_VERBS = ("communicate", "create", "edit", "organize", "transform")
 SECRETS_MAX = 1_048_576                    # bytes of secrets.json read, as record.secret_names
 NOT_STARTED = "not started"
+CONTRACT_CHARS = pc.MAX_VALUE              # v1 N1: a tool's input schema on its entity, at most an entity value's size
+ARGUMENT_LINES = 12                        # v1 N1: validator lines a refusal shows, each at most LINE_CHARS
+LINE_CHARS = 200
 _TOOL = re.compile(r"[A-Za-z0-9_.\-]{1,64}")
 _SERVER = re.compile(r"[a-z0-9_-]{1,32}")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
@@ -366,6 +372,19 @@ def _patterns(schema, depth=0):
             yield from _patterns(schema["items"], depth + 1)
 
 
+def contract(schema) -> str | None:
+    """v1 lane N1 (spec-v1 N-b): the tool's own input schema as its entity's value, the JSON text the model reads: the
+    schema this client checks arguments against (the server's, without `pattern`: review M2), whole when it fits in
+    CONTRACT_CHARS characters; else without its `description` and `title` keywords; else None (no contract shown)."""
+    if not isinstance(schema, dict):
+        return None
+    for shown in (schema, pc.schema_without_words(schema)):
+        text = json.dumps(shown, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        if len(text) <= CONTRACT_CHARS:
+            return text
+    return None
+
+
 def _leaves(value, path="", out=None, depth=0):
     """(path, scalar) pairs of a JSON value; below MAX_DEPTH levels a container is one leaf `…`."""
     out = [] if out is None else out
@@ -401,6 +420,7 @@ class McpProvider:
         self._last: dict[str, dict] = {}
         self._temp: dict[str, str] = {}
         self._secret_values: dict[str, tuple] = {}
+        self.last_invalid: dict | None = None
 
     # -- environment --
     @staticmethod
@@ -548,7 +568,10 @@ class McpProvider:
         b.fact("server", server)
         for name in sorted(tools):
             record = tools[name]
-            h = b.entity(f"tool:{name}", "tool", f"{server}.{name}", None,
+            # v1 N1: the tool's contract (its own input schema) is the entity's value, so the model reads the names,
+            # types and required properties it must send
+            h = b.entity(f"tool:{name}", "tool", f"{server}.{name}",
+                         contract(record["schema"]) if record["usable"] else None,
                          states=() if record["usable"] else ("disabled",))
             if record["usable"]:
                 b.affordance(h, TOOL_VERBS, ["api"])
@@ -596,7 +619,23 @@ class McpProvider:
             return "the tool's input schema could not be checked"
         return "; ".join(errors)[:300] if errors else None
 
+    @staticmethod
+    def argument_errors(record: dict, value) -> list[str]:
+        """v1 N1: the validator's own lines (`$path: ...`, inference/jsonschema.py) for the act's value against a
+        usable tool's input schema; [] when it fits. A value that is not JSON at all has one line of its own."""
+        try:
+            parsed = json.loads(value, parse_constant=_reject_constant) if isinstance(value, str) else {}
+        except (ValueError, RecursionError):
+            return ["$: not JSON"]
+        try:
+            return jsonschema.validate(parsed, record["schema"])
+        except (ValueError, TypeError, RecursionError, re.error):
+            return ["$: the tool's input schema could not be checked"]
+
     def ground(self, intention, how, target, value, percept):
+        # v1 N1: when the arguments of a listed, usable tool fail its schema, `last_invalid` keeps the operation that
+        # was not made and the validator's lines (the loop refuses the act with them); None otherwise
+        self.last_invalid = None
         server = percept.facts.get("server")
         tools = self._tools.get(percept.env_id)
         if not isinstance(server, str) or tools is None:
@@ -617,9 +656,16 @@ class McpProvider:
         if not isinstance(tool, str) or tool not in tools:
             return None
         arguments = self._arguments(value)
-        if arguments is None or self.check_arguments(tools[tool], arguments) is not None:
-            return None
         handle = pc.handle("service", f"tool:{tool}")
+        if arguments is None or self.check_arguments(tools[tool], arguments) is not None:
+            if tools[tool]["usable"]:
+                lines = self.argument_errors(tools[tool], value)
+                said = [self._said(percept.env_id, line)[:LINE_CHARS] for line in lines[:ARGUMENT_LINES]]
+                self.last_invalid = {"tool": tool, "lines": said, "op": Operation(
+                    "mcp_call", "api", intention.verb, how, intention.i, targets,
+                    {"server": server, "tool": tool, "arguments": arguments or {}},
+                    "text" if value is not None else "none", value, target=handle)}
+            return None
         return Operation("mcp_call", "api", intention.verb, how, intention.i, targets,
                          {"server": server, "tool": tool, "arguments": arguments},
                          "text" if value is not None else "none", value, target=handle)

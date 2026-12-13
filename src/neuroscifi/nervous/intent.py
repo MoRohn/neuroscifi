@@ -306,25 +306,31 @@ def faults(plan, objective: str) -> list[tuple[str, str]]:
     return out
 
 
-def _bind_one(obj: str, entities, flagged: set) -> str | None:
+def _bind_one(obj: str, entities, flagged: set, strict: bool = False) -> str | None:
     roles = set(tokens(obj)) & set(ROLE_WORDS)
     words = content_tokens(obj) - set(ROLE_WORDS)
     plain = _collapse(" ".join(t for t in obj.split() if t.casefold() not in roles))
     candidates = [e for e in entities if e.name and e.h not in flagged and (not roles or e.role in roles)]
     tiers = (lambda e: _collapse(e.name) in (_collapse(obj), plain),
+             # v1 N1: a path whose last part is the object exactly (`exports/a.txt` for `a.txt`)
+             lambda e: "/" not in plain and _collapse(e.name).endswith("/" + plain) and bool(plain),
              lambda e: bool(words) and content_tokens(e.name) - set(ROLE_WORDS) == words,
              lambda e: bool(words) and words <= content_tokens(e.name))
-    for matches in tiers:
+    for matches in tiers[:3] if strict else tiers:
         found = [e for e in candidates if matches(e)]
         if found:
             return found[0].h if len(found) == 1 else None
     return None
 
 
-def bind(plan: dict, percept) -> dict[int, str | None]:
-    """Intention index -> the handle of the one entity of `percept` its object names, or None."""
+def bind(plan: dict, percept, *, strict: bool = False) -> dict[int, str | None]:
+    """Intention index -> the handle of the one entity of `percept` its object names, or None. The tiers, each
+    taken only when it names one entity: the same name (with or without its role word), a path whose last part is
+    the object, the same content words, then the object's content words all in the entity's name. `strict` (v1 N1,
+    spec-v1 N-d: a change act) stops before that last, fuzzy tier: a change binds only to an exact or unambiguous
+    normalised match; a read keeps the looser one."""
     flagged = set(percept.flags.get("injection") or ())
-    return {i: _bind_one(it["object"], percept.entities, flagged) for i, it in enumerate(plan["intentions"])}
+    return {i: _bind_one(it["object"], percept.entities, flagged, strict) for i, it in enumerate(plan["intentions"])}
 
 
 def _strip_polite(text: str, name: str | None) -> str:

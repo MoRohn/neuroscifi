@@ -22,6 +22,11 @@ A registry may also hold scoped grants and hooks, for a caller that acts in a pl
   outcome. Their answers are the outcome's `prediction` and `verification` (the tool message carries the
   verification too). Without hooks an outcome is exactly the old dict.
 - `stop()` is asked before every round and before every call; a word ends the loop at once.
+- `latest` (v1 lane N1, spec-v1 N-c: a prompt that stops growing): the name of a key of a result or verification
+  (an action task's `percept`) that only the NEWEST answer holding one keeps; every older answer is sent again
+  without it, its status, reason, verdict and other fields kept. `keep`: answers older than that many rounds are
+  sent as their status, reason and short fields only (each at most BRIEF_CHARS characters as JSON). The assistant
+  calls and the caller's own messages are kept whole. Without `latest` every answer is sent as it was made.
 - A handler runs inside Presence tracking (`executing`, subsystem `reasoning`, `tool_execution`); a ctx may name other
   existing words for it with the attributes `activity`, `subsystem`, `secondary` and `purpose`.
 The tools of TOOLS are unchanged: a registry with hooks or scoped grants is built by its own caller.
@@ -151,13 +156,45 @@ def _tool_message(call_id, outcome) -> dict:
     return {"role": "tool", "tool_call_id": call_id or "call", "content": text}
 
 
+BRIEF_CHARS = 120
+
+
+def _without(part, key):
+    return {k: v for k, v in part.items() if k != key} if isinstance(part, dict) else part
+
+
+def _brief(part, key):
+    if not isinstance(part, dict):
+        return part if len(json.dumps(part, default=str)) <= BRIEF_CHARS else None
+    return {k: v for k, v in part.items() if k != key and len(json.dumps(v, default=str)) <= BRIEF_CHARS}
+
+
+def _holds(outcome, key) -> bool:
+    return any(isinstance(outcome.get(part), dict) and key in outcome[part] for part in ("result", "verification"))
+
+
 def run_with_tools(gateway, messages, registry: ToolRegistry, ctx, *, purpose, max_rounds=3, stop=None,
-                   **kwargs) -> dict:
+                   latest: str | None = None, keep: int | None = None, **kwargs) -> dict:
     """The bounded tool loop. `stop` (a callable giving a word or None) is asked before every round and before every
     call: a word returns at once with the last result (or None) and "stopped": word. The last round offers no
-    tools."""
+    tools. `latest` and `keep`: see the module docstring."""
     messages = list(messages)
     decisions, result = [], None
+    answers = []                                   # (message index, call id, outcome, round) of each tool answer
+
+    def trim(round_no):
+        holders = [index for index, _, outcome, _ in answers if _holds(outcome, latest)]
+        newest = holders[-1] if holders else None
+        for index, call_id, outcome, made in answers:
+            if index == newest:
+                continue
+            if keep is not None and round_no - made > keep:
+                shown = dict(outcome, **{part: _brief(outcome.get(part), latest) for part in ("result", "verification")
+                                         if outcome.get(part) is not None})
+            else:
+                shown = dict(outcome, **{part: _without(outcome.get(part), latest)
+                                         for part in ("result", "verification") if outcome.get(part) is not None})
+            messages[index] = _tool_message(call_id, shown)
 
     def stopped(round_no):
         word = stop() if stop is not None else None
@@ -170,6 +207,8 @@ def run_with_tools(gateway, messages, registry: ToolRegistry, ctx, *, purpose, m
         if early is not None:
             return early
         offer = registry.specs() if round_no < max_rounds else None   # last round: answer, no more tools
+        if latest is not None:
+            trim(round_no)
         result = gateway.chat(messages, purpose=purpose, tools=offer or None, **kwargs)
         if not result.tool_calls or not offer:
             return {"result": result, "decisions": decisions, "rounds": round_no}
@@ -184,6 +223,7 @@ def run_with_tools(gateway, messages, registry: ToolRegistry, ctx, *, purpose, m
                 verification = outcome["verification"]
                 entry["verdict"] = verification.get("verdict") if isinstance(verification, dict) else verification
             decisions.append(entry)
+            answers.append((len(messages), call.get("id"), outcome, round_no))
             messages.append(_tool_message(call.get("id"), outcome))
     return {"result": result, "decisions": decisions, "rounds": max_rounds}
 

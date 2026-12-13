@@ -82,6 +82,7 @@ from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import os
+import posixpath
 import re
 import stat
 
@@ -89,7 +90,7 @@ from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, hygiene, intent, levels, places,
-               record, reflex, routing, sidecar, verify, vocab)
+               record, reflex, routing, sidecar, trials, verify, vocab)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -123,8 +124,10 @@ PLAN_SAMPLES = {
                        {"verb": "create", "object": "reports/check.txt", "parameters": {"path": "reports/check.txt"},
                         "expect": []}],
         "goal": [{"p": "file_exists", "path": "reports/check.txt"}]}),
-    "service": ("Change the city of Ada Lovelace to Lisbon.", {
-        "intentions": [{"verb": "edit", "object": "city", "parameters": {"record": "Ada Lovelace", "value": "Lisbon"},
+    # v1 N1 (spec-v1 N-b): the parameters are labelled with the request's own words, never a tool's argument name
+    # (`record`, `value` taught a live model to send arguments no tool accepts, N24 round 4)
+    "service": ("Change the city of the contact Ada Lovelace to Lisbon.", {
+        "intentions": [{"verb": "edit", "object": "city", "parameters": {"contact": "Ada Lovelace", "city": "Lisbon"},
                         "expect": []}],
         "goal": [{"p": "record_holds", "record": "Ada Lovelace", "field": "city", "value": "Lisbon"}]}),
     "web": ("Open the contact form and fill in your name with Ada.", {
@@ -144,8 +147,10 @@ STEP_SYSTEM = (
     + "; ".join(f"{h} ({', '.join(authority.HOW_KINDS[h])})" for h in vocab.HOW) + ". An act's how must be one "
     "its intention's verb allows: " + "; ".join(f"{v} ({', '.join(vocab.VERB_HOWS[v])})" for v in vocab.VERBS)
     + ". A service's tool (a control of role tool) is used with how call, the tool's handle as target, and value "
-    "{\"text\": \"...\"}: its arguments as one JSON object written inside that string, as the tool's input schema "
-    "says.")
+    "{\"text\": \"...\"}: its arguments as one JSON object written inside that string. The tool's entity in the "
+    "percept shows its inputSchema: use exactly its property names and types, with every required one, and no other "
+    "property. The plan's parameter names are labels from the request, not argument names. A call whose arguments do "
+    "not fit the inputSchema is refused with the reasons; send it corrected, never the same again.")
 # event fields that hold the product's own id (prefix + 32 random hex), by vocab.ID_PREFIXES kind: the digits of a random
 # id pass a card's Luhn check now and then, and redaction would rewrite the id ("nk_ee[redacted:card]...")
 _OWN_ID_FIELDS = {"skill": "skill", "episode": "episode", "grant": "grant"}
@@ -182,6 +187,13 @@ INTERRUPTED = ("{Agent} stopped because an action was cut off midway and may or 
 PERMANENCE_REFUSED = ("the request asks to remove something for good, and no grant allows removing for good here; "
                       "it is not done in a weaker way, such as moving it to the trash")
 BUDGET_WORDS = ("budget_steps", "budget_seconds", "budget_tokens", "budget_rounds")
+# v1 N1 (spec-v1 N-c): what the final independent read-back needs is kept: a change is not started when the step or
+# the seconds after it would leave none (authority.TaskContext `reserve`), nor a model call made whose estimate would
+# reach the token budget (the read-back makes no model call; authority refuses it once the tokens are spent)
+READBACK_STEPS = 1
+READBACK_SECONDS = 20
+TOKEN_MARGIN = 1.25
+READBACK_WHY = "the final read-back needs what is left of the budget"
 FAILED_WORDS = ("grant_revoked", "ladder_exhausted", "same_failure_twice", "no_plan", "no_level", "environment_lost",
                 "model_unavailable", "interrupted_action", "settings_unreadable")
 SCOPE_ENVIRONMENT = {"path_prefix": "files", "command_family": "terminal", "domain": "web", "http_host": "service",
@@ -235,6 +247,10 @@ class Result:
     question: int | None = None
     skill: str | None = None             # the skill whose steps carried this task (reflex), for the report
     usage: dict | None = None           # the run's usage at its end (runner.settle writes it: no call is left out)
+    not_found: str | None = None        # v1 N1 (N-d): the name of a target the request names that is not there
+    place: str | None = None            # v1 N1: the place's name for that sentence
+    other_changes: list = field(default_factory=list)  # v1 N1: what changed in the place outside the goal
+    place_unchecked: str | None = None  # v1 N1: why the place could not be compared (a NOT_CHECKED word)
 
 
 @dataclass
@@ -490,6 +506,13 @@ class Loop:
         self.post = "unknown"                           # N22: that post's word on the last check
         self.looked_with: str | None = None             # the level of the first look (the final look's operation)
         self.last_paths: tuple = ()         # the paths the last performed operation named (the summary's focus)
+        self.invalid_acts: set = set()      # v1 N1: the acts refused for arguments that fail the tool's schema
+        # v1 N1, the false-completion rule: a terminal place's listing before the acts (a files place has its first
+        # look's), what changed outside the goal at the last check, and why the place could not be compared
+        self.place_before: tuple | None = None
+        self.place_first: pc.Percept | None = None
+        self.others: list = []
+        self.place_unchecked: str | None = None
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -592,7 +615,17 @@ class Loop:
 
     # -- the model --
     def chat(self, messages, **kwargs):
-        """The gateway's chat for the tool loop: the lease renewed first, the tokens counted."""
+        """The gateway's chat for the tool loop: the lease renewed first, the tokens counted. v1 N1 (N-c): a call
+        whose estimate (the gateway's, of the messages, the tools and the answer's cap, times TOKEN_MARGIN) would
+        reach the task's token budget is not made (`budget_tokens`), so the final read-back, which authority refuses
+        once the budget is spent, stays possible."""
+        from ..inference import gateway as gw
+        need = gw.estimate_messages(messages) + gw.estimate_tokens(json.dumps(kwargs.get("tools") or [])) \
+            + int(kwargs.get("max_tokens") or 0)
+        if self.usage["tokens"] + need * TOKEN_MARGIN >= self.budget["max_tokens"]:
+            self.event("decision", {"phase": "decide", "refused": "budget_task", "why": READBACK_WHY,
+                                    "tokens": int(need)})
+            raise Stop("budget_tokens")
         self.renew()
         with self.track("planning", "choose how to act"):
             result = self.s.gateway.chat(messages, **kwargs)
@@ -662,11 +695,13 @@ class Loop:
         usage = {k: max(float(stored_usage.get(k) or 0), float(v)) for k, v in self._usage().items()}
         if performing:
             usage["steps"] = max(0.0, usage["steps"] - 1)
+        reserve = {"steps": READBACK_STEPS, "seconds": READBACK_SECONDS} \
+            if self.plan is not None and self.plan["goal"] and self.s.policy.verify else {}
         return authority.TaskContext(
             self.task_id, task.get("origin") or "", task.get("family"), self.objective_digest, self.s.ceiling,
             intentions if intentions is not None else {i: it.verb for i, it in self.intentions.items()},
             params if params is not None else {i: dict(it.parameters) for i, it in self.intentions.items()},
-            {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, budget, usage)
+            {e.h: e.h in flagged for e in (p.entities if p is not None else ())}, budget, usage, reserve=reserve)
 
     def level_reason(self, op, env, *, level=None) -> str | None:
         """The level's provider's own answer, asked now (`available`)."""
@@ -710,6 +745,8 @@ class Loop:
         p = self.perceive()
         if self.n == 0:
             self.first = p
+        if self.place_first is None:        # v1 N1: this run's first look (a resumed run's too), the place compared
+            self.place_first = p
         self.event("stage", {"phase": "perceive", "digest": p.digest, "entities": len(p.entities),
                              "ms": p.cost["ms"]})
         if self.episode_id is None:
@@ -816,12 +853,14 @@ class Loop:
         flagged = set(self.percept.flags.get("injection") or ())
         return {e.h for e in self.percept.entities if e.h not in flagged}
 
-    def bind(self, i: int, target: str | None) -> str | None:
+    def bind(self, i: int, target: str | None, how: str | None = None) -> str | None:
         """The target of an `act` (O5): the model's handle is untrusted, so the entity code binds to the intention's
-        object in the current percept (`intent.bind`) is used whenever there is one."""
+        object in the current percept (`intent.bind`) is used whenever there is one. v1 N1 (spec-v1 N-d): every how
+        but `read` binds strictly (an exact or unambiguous normalised match, never the fuzzy tier): the line between
+        the looser match a read keeps and the one a change gets is here."""
         if target is None or self.plan is None or self.percept is None:
             return target
-        bound = intent.bind(self.plan, self.percept).get(i)
+        bound = intent.bind(self.plan, self.percept, strict=how != "read").get(i)
         return bound if bound is not None else target
 
     def refused_before(self, word: str, why: str | None = None) -> None:
@@ -881,8 +920,8 @@ class Loop:
         # R-19: a derived content's target is the SOURCE it is computed from (only read, by a decided read), not the
         # entity the intention's object names (the file written, from the plan's `path`): it is not rebound
         content = isinstance(value, dict) and derived.parse_content(value.get("derived")) is not None
-        return self.attempt(it, arguments["how"], target if content else self.bind(it.i, target), value,
-                            expect, ladder=set(), exclude=set())
+        return self.attempt(it, arguments["how"], target if content else self.bind(it.i, target, arguments["how"]),
+                            value, expect, ladder=set(), exclude=set())
 
     def after(self, decision: dict, outcome: dict, ctx) -> dict | None:
         if decision["name"] != "act" or self.pending is None:
@@ -907,8 +946,11 @@ class Loop:
             self.word = "goal_verified"
         elif verdict.verdict == "unknown" and not self.outstanding():
             self.word = "goal_unknown"
+        elif self.others:                   # v1 N1: something outside the goal changed: it cannot be made undone here
+            self.word = "goal_failed"
         return {"goal": verdict.verdict, "failed": [self.plan["goal"][i]["p"] for i in verdict.failed
-                                                    if i < len(self.plan["goal"])]}
+                                                    if i < len(self.plan["goal"])]} \
+            | ({"other_changes": list(self.others)} if self.others else {})
 
     def outstanding(self) -> bool:
         return any(s["status"] == "failed" for s in self.status.values())
@@ -985,7 +1027,7 @@ class Loop:
         """Route, ground, decide, predict and commit one operation (the `before` of an `act`). Returns the
         prediction, or `{"refused": word}`; sets `self.pending` when the operation may run."""
         tried = set(exclude)
-        op = choice = hit = outside = None
+        op = choice = hit = outside = invalid = None
         ref = value.get("derived") if isinstance(value, dict) and len(value) == 1 else None
         source = content = None
         if ref is not None and derived.parse_content(ref) is not None:     # R-19: what the write holds, by code
@@ -1009,6 +1051,8 @@ class Loop:
                                                 "skipped": self.s.skipped["vision"]})
                     if outside is not None:
                         return self.refused_place(it, how, *outside)
+                    if invalid is not None:
+                        return self.refused_arguments(it, how, target, value, invalid)
                     return {"refused": "no single control matches at any available level"}
                 level, device = choice[0], choice[1]
                 tried.add((level, device))
@@ -1034,6 +1078,8 @@ class Loop:
                     op = self.s.providers[level].ground(it, how, target, grounded_value, p)
                 if op is None:              # D1: a level that refused the place itself says why
                     outside = getattr(self.s.providers[level], "last_refusal", None) or outside
+                    # v1 N1: a tool's arguments that fail its input schema (levels/api_mcp.py `last_invalid`)
+                    invalid = getattr(self.s.providers[level], "last_invalid", None) or invalid
                 if op is not None and op.kind == "locate":
                     self.guard()                # review 2 finding 7: no screenshot, no model call once it must stop
                     op = self.located(op, it, value)
@@ -1069,9 +1115,12 @@ class Loop:
                "before_digest": p.digest, "device": device, "at": self.now()}
         try:
             with record.transaction(self.db):
-                decision = self.decide(op, self.context())
+                ctx = self.context()
+                decision = self.decide(op, ctx)
                 experience.keep(self.db, p, self.signature(p), self.now())
-                self.usage["steps"] += 1
+                # v1 N1: a change the read-back's reserve refused never started: it takes no step of the budget
+                reserved = self.reserved(ctx) if not decision.allowed and decision.reason == "budget_task" else None
+                self.usage["steps"] += 0 if reserved else 1
                 self.n = n
                 if not decision.allowed:
                     record.add_step(self.db, row | {"risk": decision.risk, "grant_id": None, "decision": "refused",
@@ -1085,7 +1134,7 @@ class Loop:
         except state.LostLease:
             raise Stop("lost_lease") from None
         if not decision.allowed:
-            return self.refused(n, it, op, decision.reason)
+            return self.refused(n, it, op, decision.reason, reserved=reserved)
         self.refusals = 0
         self.last_grant = decision.grant_id
         self.env = self.env_for(decision.grant_id) or self.env       # O1: the place of the grant decide chose
@@ -1210,8 +1259,47 @@ class Loop:
         self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
         return {"refused": why}
 
-    def refused(self, n: int, it, op, reason: str) -> dict:
-        self.event("decision", {"phase": "decide", "step": n, "refused": reason})
+    def refused_arguments(self, it, how: str, target, value, invalid: dict) -> dict:
+        """v1 N1 (spec-v1 N-b): an act whose arguments fail the tool's input schema is refused: a step row (decision
+        `refused`, the word `value_not_in_plan`: the arguments are not a value the tool takes) that counts toward
+        refusals in a row, and the model is told one sentence naming the tool and the validator's own lines. The same
+        act sent again after such a refusal ends the task at once (`refused_repeatedly`)."""
+        op, p, n = invalid["op"], self.percept, self.n + 1
+        word = "value_not_in_plan"
+        row = {"episode_id": self.episode_id, "n": n, "intention": it.record(), "level": op.level, "op": op.kind,
+               "target": op.target, "args": self.record_args(op, p), "predicates": [], "before_digest": p.digest,
+               "device": self.env.device, "at": self.now(), "risk": authority.classify(op, self.env),
+               "grant_id": None, "decision": "refused", "refusal": word, "result": "not_performed"}
+        try:
+            with record.transaction(self.db):
+                record.add_step(self.db, row, secrets=tuple(self.s.secrets.values()))
+                self.usage["steps"] += 1
+                self.n = n
+                self.write()
+        except state.LostLease:
+            raise Stop("lost_lease") from None
+        reason = "\n".join([f"The arguments do not fit the input schema of the tool {invalid['tool']}:"]
+                           + list(invalid["lines"]))
+        self.event("decision", {"phase": "decide", "step": n, "refused": word, "why": "arguments",
+                                "lines": len(invalid["lines"])})
+        self.history.append({"i": it.i, "how": how, "target": op.target, "verdict": "refused", "failed": []})
+        self.refusals += 1
+        self.refused_word = word
+        key = _canonical({"i": it.i, "how": how, "target": target, "value": value})
+        if self.refusals >= REFUSALS_IN_A_ROW or key in self.invalid_acts:
+            self.word = "refused_repeatedly"
+        self.invalid_acts.add(key)
+        return {"refused": self.redact_long(reason)}
+
+    def redact_long(self, text: str) -> str:
+        """`text` cleaned of the owner's secret values (hygiene), whole (`redact` cuts at 400 characters)."""
+        return hygiene.clean(text, secrets=tuple(self.s.secrets.values()))[0]
+
+    def refused(self, n: int, it, op, reason: str, *, reserved: str | None = None) -> dict:
+        self.event("decision", {"phase": "decide", "step": n, "refused": reason}
+                   | ({"why": READBACK_WHY} if reserved else {}))
+        if reserved:                        # v1 N1: the change was not started; the outcome says which budget
+            self.word = reserved
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
         self.refused_word = reason
@@ -1220,6 +1308,20 @@ class Loop:
         if reason in QUESTION_REASONS:
             self.ask(QUESTION, verb=it.verb, target=_target_text(op), reason=reason)
         return {"refused": reason}
+
+    @staticmethod
+    def reserved(ctx: authority.TaskContext) -> str | None:
+        """v1 N1: the budget word whose read-back reserve refused a change (authority.TaskContext `reserve`), or
+        None when the budget itself is spent."""
+        used, budget = ctx.usage, ctx.budget
+        if used["steps"] >= budget["max_steps"] or used["seconds"] >= budget["max_seconds"] \
+                or used["tokens"] >= budget["max_tokens"]:
+            return None
+        if used["steps"] + ctx.reserve.get("steps", 0) >= budget["max_steps"]:
+            return "budget_steps"
+        if used["seconds"] + ctx.reserve.get("seconds", 0) >= budget["max_seconds"]:
+            return "budget_seconds"
+        return None
 
     def ask(self, template: str, **values) -> None:
         """Open the task's one informational question (SPEC 6.5), once; none over the limit of open action
@@ -1517,6 +1619,17 @@ class Loop:
         failed = tuple(i for i in range(len(goal)) if verdicts[i] == "fail")
         word = "fail" if failed else "unknown" if not goal or "unknown" in (verdicts[i] for i in range(len(goal))) \
             else "pass"
+        self.others, self.place_unchecked = [], None
+        if word == "pass":                  # v1 N1: verified only when nothing outside the goal changed in the place
+            with self.track("verifying", "check the goal"):
+                self.others, self.place_unchecked = self.other_changes(goal, p, records, record_why)
+            independent = any(c.get("evidence") == "read_back" for c in claims.values())     # as `independent`
+            if self.others:
+                word = "fail"
+            elif self.place_unchecked is not None and independent:
+                word = "unknown"            # it would be verified; the place could not be compared
+            else:
+                self.place_unchecked = None     # not verified on its own: the comparison changes nothing
         self.claims = [claims[i] for i in sorted(claims)]
         # R-12: verified on one read-back; R-15: the goal's channel is independent (a learning source) only when every
         # passed claim was read back or held before and one was read back
@@ -1526,8 +1639,79 @@ class Loop:
         self.event("decision", {"phase": "verify", "goal": word, "channel": channel,
                                 "evidence": [c["evidence"] for c in self.claims], "claims": self.claims}
                    | ({"not_checked": self.not_checked} if self.not_checked else {})
+                   | ({"other_changes": len(self.others)} if self.others else {})
+                   | ({"place_unchecked": self.place_unchecked} if self.place_unchecked else {})
                    | ({"post": self.post} if extra else {}))
         return self.goal
+
+    def other_changes(self, goal, p, records: dict, record_why: dict) -> tuple[list, str | None]:
+        """v1 N1, the false-completion rule (spec-v1 section 5): (what changed in the granted place outside the goal
+        and the paths the plan's intentions name,
+        redacted, at most verify.OTHERS_SHOWN named and the rest counted; None) or ([], the NOT_CHECKED word) when
+        the place could not be compared. Files: this run's first look's listing (a resumed run's own: what ran
+        before it is its steps' record) against the final look's (the paths
+        `verify.other_files` does not allow). Terminal: the cwd's listing made before the acts against one made now,
+        each after a decided read. Services: the records one listing call showed before the acts against those it
+        shows now (`verify.other_records`), within what one call's answer holds (verify.answer_records: one block
+        under percept.MAX_VALUE characters). Any other place: not compared (`not_read`)."""
+        kind = self.env.kind
+        # the paths the plan's own intentions name (a move's `path` and `to`, the file a write makes) are within the
+        # request as well (each parameter was checked against it, intent.check_plan): they count as named
+        named = [{"p": "file_exists", "path": v} for it in self.intentions.values() for v in it.parameters.values()
+                 if isinstance(v, str) and v.strip() and not v.startswith("/") and ".." not in v.split("/")
+                 and not any(c in v for c in "*?[")]
+        goal = list(goal) + named
+        if kind == "files":
+            before = self.place_first
+            first = before.facts.get("files") if before is not None else None
+            last = p.facts.get("files") if p is not None else None
+            if not isinstance(first, dict) or not isinstance(last, dict):
+                return [], "not_read"
+            first = dict(first)
+            cut = bool(before.flags.get("truncated") or p.flags.get("truncated"))
+            allowed = trials._paths(goal, first, self.objective)
+            found = verify.other_files(first, dict(last), goal, self.objective, allowed, cut=cut)
+        elif kind == "terminal":
+            now, why = self.place_listing()
+            if self.place_before is None or now is None:
+                return [], why or "no_baseline"
+            (first, cut_a), (last, cut_b) = self.place_before, now
+            allowed = trials._paths(goal, first, self.objective)
+            found = verify.other_files(first, last, goal, self.objective, allowed, cut=cut_a or cut_b)
+        elif kind == "service":
+            if verify.ALL not in records:
+                records, record_why = self.read_records([])
+            before = self.baseline.records.get(verify.ALL) if self.baseline is not None else None
+            after = records.get(verify.ALL)
+            if before is None or after is None:
+                why = (self.baseline.why.get(verify.ALL) if self.baseline is not None and before is None
+                       else record_why.get(verify.ALL)) or ("no_baseline" if before is None else "not_read")
+                return [], why
+            found, why = verify.other_records(before, after, goal)
+            if found is None:
+                return [], why
+        else:                               # web, desktop, phone: no listing of the place to compare (not checked)
+            return [], None
+        shown = [self.redact(x)[:120] for x in found[:verify.OTHERS_SHOWN]]
+        if len(found) > verify.OTHERS_SHOWN:
+            shown.append(f"and {len(found) - verify.OTHERS_SHOWN} more")
+        return shown, None
+
+    def place_listing(self) -> tuple[tuple | None, str | None]:
+        """v1 N1: ((the terminal's cwd listing, cut), None) after one decided `read_file` of the cwd, as `read_paths`
+        reads, or (None, the NOT_CHECKED word)."""
+        from .levels.cli import listing as cli_listing
+        env = self.env
+        if env.kind != "terminal" or env.device != "home" or not env.root or "cli" not in self.s.providers:
+            return None, "not_read"
+        op = Operation("read_file", "cli", "verify", "read", 0, (Target("path", env.root),), {"paths": ["."]},
+                       idempotent=True)
+        if self.read_decided(op) is None:
+            return None, "not_read"
+        try:
+            return cli_listing(env.root), None
+        except OSError:
+            return None, "not_read"
 
     # -- ruling R-18: the loop's own read-back ----------------------------------------------------------------------
     def listing(self) -> dict | None:
@@ -1673,10 +1857,16 @@ class Loop:
         subjects = [g.get("record") for g in goal if g["p"] in pr.RECORD_RELATIONS]
         if held is not None:
             subjects = [s for s in subjects if s is not None and verify.record_key(s) not in held.records]
-        if self.performed or not (paths or subjects) or not self.s.policy.verify:
+        # v1 N1: a service's every record is listed before the acts when there is a goal (the false-completion rule
+        # compares the place's records after them); a terminal's cwd listing is kept
+        whole = self.env.kind == "service" and bool(goal) and (held is None or verify.ALL not in held.records)
+        if not self.performed and goal and self.s.policy.verify and self.env.kind == "terminal" \
+                and self.place_before is None:
+            self.place_before = self.place_listing()[0]
+        if self.performed or not (paths or subjects or whole) or not self.s.policy.verify:
             return
         files, why = self.read_paths(paths) if paths else (None, None)
-        records, record_why = self.read_records(subjects) if subjects else ({}, {})
+        records, record_why = self.read_records(subjects) if (subjects or whole) else ({}, {})
         if held is not None:                       # what was read before stays; the new reading is added to it
             files = dict(held.files or {}, **(files or {})) if (held.files is not None or files is not None) \
                 else None
@@ -1684,6 +1874,68 @@ class Loop:
         self.baseline = verify.Reads(files, records, dict(record_why, **({"files": why} if why else {})))
         self.event("stage", {"phase": "verify", "baseline": len(paths) + len(subjects),
                              "unread": sorted(self.baseline.why)})
+
+    def absent_target(self) -> str | None:
+        """v1 N1 (spec-v1 N-d): the first target the request names that the reading before the acts does not show, or
+        None. Named: a goal relation's source (`moved` from, `moved_each` folder, the source of `counted`,
+        `sorted_unique`, `rows_as_json`, `column_of`), an intention's `from` or `source` parameter, an `organize`
+        intention's `path` when it also has a `to` (a move), or a record relation's title, each only when the request
+        says it (a path's last part, a title whole). Files: absent when neither that path nor, for a bare name, a path
+        ending in it is in the first look's whole listing (a cut listing proves nothing). Services: absent when the
+        reading before the acts shows no record with that title (none is looked for when an intention creates)."""
+        if self.plan is None or not self.s.policy.verify:
+            return None
+        said = " ".join(self.objective.split()).casefold()
+        goal = self.plan["goal"]
+        if self.env.kind == "service":
+            if any(it.verb == "create" for it in self.intentions.values()):
+                return None
+            for g in goal:
+                title = g.get("record") if g["p"] in pr.RECORD_RELATIONS else None
+                if not isinstance(title, str) or not title.strip() or " ".join(title.split()).casefold() not in said:
+                    continue
+                found, why = verify.found_records(self.baseline, title)
+                if why is None and found == []:
+                    return title
+            return None
+        listing = self.listing()
+        if listing is None or self.first.flags.get("truncated"):
+            return None
+        names = []
+        for g in goal:
+            key = {"moved": "from", "moved_each": "folder", "counted": "source", "sorted_unique": "source",
+                   "rows_as_json": "source", "column_of": "source"}.get(g["p"])
+            if key is not None:
+                names.append(g.get(key))
+        for it in self.intentions.values():
+            names += [it.parameters.get("from"), it.parameters.get("source")]
+            if it.verb == "organize" and isinstance(it.parameters.get("to"), str):
+                names.append(it.parameters.get("path"))
+        have = {k.casefold() for k in listing}
+        for name in names:
+            if not isinstance(name, str) or not name.strip() or name.startswith("/") or any(c in name for c in "*?["):
+                continue
+            path = posixpath.normpath(name.strip())
+            if path in (".", "") or path.startswith("../") or path == "..":
+                continue
+            last = path.rsplit("/", 1)[-1].casefold()
+            if last not in said:
+                continue
+            want = path.casefold()
+            if want in have or ("/" not in want and any(k.endswith("/" + want) for k in have)):
+                continue
+            return name
+        return None
+
+    def target_not_found(self, name: str) -> Result:
+        """v1 N1 (N-d): the task stops before any change, refused, saying `"NAME" was not found in PLACE; nothing was
+        changed.` (report.TEMPLATES["not_found"])."""
+        self.event("decision", {"phase": "decide", "refused": "target_absent", "why": name[:120]})
+        result = self.ended("target_absent", refused_at_start=True)
+        grant = next((g for g in authority.load(self.db) if g.id == self.env.grant_id), None)
+        result.not_found = self.redact(name)[:120]
+        result.place = place_name(grant) if grant is not None else None
+        return result
 
     def learnable(self) -> bool:
         """Ruling R-15: every passed goal claim was read back or held before, and one was read back (an episode a skill
@@ -1766,6 +2018,9 @@ class Loop:
             return self.ended("no_plan")
         else:
             self.baseline_read()                      # R-18: before any act (a resumed task has none: not checked)
+            missing = self.absent_target()
+            if missing is not None:                   # v1 N1 (N-d): what the request names is not there
+                return self.target_not_found(missing)
         self.examples = experience.examples(self.db, None, self.percept.env_class, environment=self.env.kind,
                                             verbs=self.verbs())
         self.narratives = bounded_narratives(reflection.narratives(self.db, self.env.kind, self.verbs(), k=2,
@@ -1776,9 +2031,10 @@ class Loop:
             if word is not None:
                 return self.ended(word)
         registry = channels.registry(self, hooks=self, skills=reflex.tools(self))
+        # v1 N1 (N-c): only the newest answer carries its percept; answers older than HISTORY rounds are brief
         out = itools.run_with_tools(self, self.step_prompt(), registry, self, purpose=STEP_PURPOSE,
                                     max_rounds=int(self.budget["max_rounds"]), stop=self.stop_word,
-                                    max_tokens=STEP_TOKENS, temperature=0)
+                                    latest="percept", keep=HISTORY, max_tokens=STEP_TOKENS, temperature=0)
         word = out.get("stopped")
         if word is None:
             if self.word is None:                     # a plain answer: finish semantics (SPEC 8.6)
@@ -1812,6 +2068,7 @@ class Loop:
         result.checked = [dict(c, subject=self.redact(c["subject"]), value=self.redact(c["value"]))
                           for c in self.claims]
         result.not_checked = [dict(c, subject=self.redact(c["subject"])) for c in self.not_checked]
+        result.other_changes, result.place_unchecked = list(self.others), self.place_unchecked
         if word == "goal_verified" and not self.independent():
             # R-12: every passed goal predicate is the act's own answer, its own written text, or held before
             outcome, reason, result.unchecked = "unverified", None, True
@@ -1857,7 +2114,8 @@ class Loop:
                                   signature=self.signature(final) if final is not None else None, now=self.now(),
                                   steps=self.n, model_calls=int(self.usage["model_calls"]),
                                   tokens=int(self.usage["tokens"]), recoveries=self.recoveries,
-                                  seconds=self.seconds(), reason=reason, verbs=self.verbs(),
+                                  seconds=self.seconds(),
+                                  reason=None if reason in vocab.OTHER_REASONS else reason, verbs=self.verbs(),
                                   intent_class=self.intent_class())
         return result
 

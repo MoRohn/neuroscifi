@@ -628,6 +628,7 @@ def summary(p: Percept, *, for_model: bool = False) -> dict:
 
 MODEL_BUDGET = 5500
 ANSWER_SHARE = 0.7                         # of a model summary's budget, kept for what the last operation returned
+CONTRACT_SHARE = 0.5                       # v1 N1: over this share of the budget the contracts lose their descriptions
 LISTING_ROLES = ("file", "folder", "link")  # a files or terminal place's listing: shown compactly (handle, role, name)
 
 
@@ -645,6 +646,31 @@ def answer_blocks(p: Percept) -> tuple[TextBlock, ...]:
     return tuple(b for b in p.text if b.h not in described)
 
 
+def schema_without_words(schema, depth: int = 0):
+    """v1 lane N1: a JSON Schema without its `description` and `title` keywords (a property so NAMED stays)."""
+    if not isinstance(schema, dict) or depth > 32:
+        return schema
+    out = {k: v for k, v in schema.items() if k not in ("description", "title")}
+    if isinstance(out.get("properties"), dict):
+        out["properties"] = {name: schema_without_words(sub, depth + 1) for name, sub in out["properties"].items()}
+    if isinstance(out.get("items"), dict):
+        out["items"] = schema_without_words(out["items"], depth + 1)
+    if isinstance(out.get("anyOf"), list):
+        out["anyOf"] = [schema_without_words(sub, depth + 1) for sub in out["anyOf"]]
+    return out
+
+
+def _contract(e: Entity) -> dict | None:
+    """v1 lane N1: the input schema a service tool's entity carries as its value (JSON text of an object), or None."""
+    if e.role != "tool" or not e.value:
+        return None
+    try:
+        found = json.loads(e.value)
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
 def _in_focus(name: str | None, focus) -> bool:
     return bool(name) and any(name == f or name.startswith(f.rstrip("/") + "/") for f in focus if f)
 
@@ -653,6 +679,11 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET, *, focus=()) -> str:
     """The percept as the step prompt sees it (AMENDMENTS C3; lane N18): JSON text never longer than `budget`
     characters, whatever the injection scan flagged withheld, never quoted.
 
+    0. A service's tools with their contracts (v1 lane N1): each tool entity whose value is its input schema
+       (levels/api_mcp.py `contract`) shows it whole as `inputSchema`; when the contracts together take more than
+       CONTRACT_SHARE of the budget they are shown without their `description` and `title` keywords; a tool that
+       still does not fit is counted in `"more"`. The verbs they all share are said once in `verbs_of_role`; each
+       tool's own description (its text block) comes with it.
     1. What the last operation returned (`answer_blocks`: the read text, the command's output, the tool's answer)
        comes first, whole (up to the 2000 characters of a block), within ANSWER_SHARE of the budget: nothing else can
        crowd it out. A block cut there says how many characters were left out (`"cut": n`).
@@ -675,6 +706,12 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET, *, focus=()) -> str:
         if len(found) == 1 and next(iter(found)):
             shared[role] = list(next(iter(found)))
 
+    # v1 N1: a service's tools with a contract say the verbs they all share once, as a listing does
+    contracted = {e.h for e in p.entities if verbs.get(e.h) and e.h not in withheld and _contract(e) is not None}
+    tool_verbs = {verbs[h] for h in contracted}
+    if len(tool_verbs) == 1 and "tool" not in shared:
+        shared["tool"] = list(next(iter(tool_verbs)))
+
     def entity_item(e):
         item = {"h": e.h, "role": e.role}
         if e.h in withheld:
@@ -682,11 +719,14 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET, *, focus=()) -> str:
         else:
             if e.name is not None:
                 item["name"] = _cut(e.name, SUMMARY_FIELD)[0]
-            if e.value is not None:
+            contract = _contract(e)
+            if contract is not None:                  # v1 N1: a tool's input schema, whole (levels/api_mcp.py)
+                item["inputSchema"] = contract
+            elif e.value is not None:
                 item["value"] = _cut(e.value, SUMMARY_FIELD)[0]
         if e.states:
             item["states"] = list(e.states)
-        if verbs.get(e.h) and not (e.h in listed and e.role in shared):
+        if verbs.get(e.h) and not ((e.h in listed or e.h in contracted) and e.role in shared):
             item["verbs"] = list(verbs[e.h])
         return item
 
@@ -703,12 +743,19 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET, *, focus=()) -> str:
     salient_ = [e for e in p.entities if not verbs.get(e.h) and e.role in SALIENT_ROLES and e.h not in listed]
     placed = listed | {e.h for e in interactive + salient_}
     rest = [e for e in p.entities if e.h not in placed]
-    queue = ([("entities", entity_item(e)) for e in focused + interactive + salient_]
+    contracts = [e for e in interactive if e.h in contracted]
+    # each contract's tool comes with its own description (its text block), as the server describes it
+    server = p.facts.get("server") or ""
+    blocks = {b.h: b for b in p.text}
+    described = {e.h: blocks.get(handle("service", f"tool:{e.name[len(server) + 1:]}#description"))
+                 for e in contracts if p.env_kind == "service" and e.name and e.name.startswith(server + ".")}
+    with_contract = {b.h for b in described.values() if b is not None}
+    queue = ([("entities", entity_item(e)) for e in focused + interactive + salient_ if e not in contracts]
              + [("entities", entity_item(e)) for e in listing if e.h not in taken]
-             + [("text", text_item(b)) for b in p.text if b.h not in answer_h]
+             + [("text", text_item(b)) for b in p.text if b.h not in answer_h and b.h not in with_contract]
              + [("entities", entity_item(e)) for e in rest])
     out = {"env": {"kind": p.env_kind, "class": p.env_class}, "digest": p.digest, "facts": {}, "entities": [],
-           "text": [], "more": len(queue) + len(answer)}
+           "text": [], "more": len(queue) + len(answer) + len(contracts) + len(with_contract)}
     if shared:
         out["verbs_of_role"] = shared
 
@@ -717,6 +764,22 @@ def model_summary(p: Percept, budget: int = MODEL_BUDGET, *, focus=()) -> str:
 
     if len(render(out)) > budget:
         raise ValueError(f"a budget of {budget} characters cannot hold the summary's frame")
+    if contracts:                         # 0. v1 N1: the tools' contracts, before the answer (what an act may send)
+        items = [entity_item(e) for e in contracts]
+        if len(render(out | {"entities": items})) > budget * CONTRACT_SHARE:
+            items = [dict(i, inputSchema=schema_without_words(i["inputSchema"])) for i in items]
+        for e, item in zip(contracts, items):
+            said = described.get(e.h)
+            out["entities"].append(item)
+            if said is not None:
+                out["text"].append(text_item(said))
+            out["more"] -= 1 + (said is not None)
+            if len(render(out)) > budget:
+                out["entities"].pop()
+                if said is not None:
+                    out["text"].pop()
+                out["more"] += 1 + (said is not None)
+                break
     room = len(render(out)) + int(budget * ANSWER_SHARE)
     for b in answer:                      # 1. the last operation's answer, first and whole while its share lasts
         item = text_item(b, MAX_VALUE)
@@ -764,4 +827,5 @@ __all__ = ["ANSWER_SHARE", "Affordance", "Builder", "CHANGE_KINDS", "CHANGE_OPS"
            "Entity", "FACT_KEYS", "MAX_CAPTURE_BYTES", "MAX_ENTITIES", "MAX_FILES", "MAX_PERCEPT_BYTES",
            "MAX_RESULT_BYTES", "MAX_SUMMARY_BYTES", "MAX_TEXT", "MAX_VALUE", "Percept", "SALIENT", "SALIENT_ROLES",
            "SCHEMA", "SUMMARY_SCHEMA", "TERMINAL_PATHS", "TextBlock", "canonical_bytes", "canonical_json", "diff",
-           "digest_of", "handle", "MODEL_BUDGET", "model_summary", "salience", "salient", "sha256", "summary"]
+           "digest_of", "handle", "MODEL_BUDGET", "model_summary", "salience", "salient", "schema_without_words", "sha256",
+           "summary"]

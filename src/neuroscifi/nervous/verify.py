@@ -792,6 +792,72 @@ def record_key(title: str) -> str:
     return _collapse(title).casefold()
 
 
+# ---- v1 N1: the false-completion rule (spec-v1 section 5): nothing outside the goal changed in the granted place ----
+OTHERS_SHOWN = 8                           # the other changes a report names (the rest are counted)
+RECORD_SHOWN = 80                          # characters of a record's canonical JSON that name it
+
+
+def other_files(first: dict, last: dict, goal, objective: str, allowed, *, cut: bool = False) -> list[str]:
+    """The paths that differ between the first look's listing and the final one (path -> digest, `dir`, `link`) and
+    that the goal does not name: `allowed` are the paths the caller gives the goal (nervous/loop.py: `trials._paths`,
+    each named path, its folders and what each relation reads after the acts, as the skill trials compare), and
+    whatever lies inside a named path itself (a folder moved or removed whole) is allowed too. `cut`: a listing was cut
+    at its limit, so only the paths both listings show are compared (one present in only one may lie past the cut)."""
+    allowed = set(allowed)
+    named = set()
+    for g in goal:
+        if g["p"] in pr.FILE_PREDICATES:
+            named.add(_norm(g["path"]))
+        elif g["p"] in pr.RELATIONS:
+            named |= relation_paths(g, first, objective)[0]
+    keys = (set(first) & set(last)) if cut else (set(first) | set(last))
+    changed = sorted(rel for rel in keys if first.get(rel) != last.get(rel))
+    return [rel for rel in changed if rel not in allowed and not any(rel.startswith(n + "/") for n in named)]
+
+
+def other_records(before: list, after: list, goal) -> tuple[list[str] | None, str | None]:
+    """(the records that changed between two listings of every record and carry none of the goal's record titles,
+    each named by its canonical JSON cut to RECORD_SHOWN characters; None) or (None, the NOT_CHECKED word) when it
+    cannot be told: a record relation of the goal names no record (`ambiguous`). Records are paired by an `id` every
+    record carries once; else compared as a multiset (a changed record is then its old and its new form)."""
+    titles = []
+    for g in goal:
+        if g["p"] in pr.RECORD_RELATIONS:
+            if not isinstance(g.get("record"), str) or not g["record"].strip():
+                return None, "ambiguous"
+            titles.append(g["record"])
+
+    def ours(rec) -> bool:
+        return isinstance(rec, dict) and any(_titled(rec, t) for t in titles)
+
+    def text(rec) -> str:
+        return json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+
+    ids = [r.get("id") for r in before + after if isinstance(r, dict)]
+    paired = all(isinstance(i, (str, int)) and not isinstance(i, bool) for i in ids) \
+        and len(set(r["id"] for r in before)) == len(before) and len(set(r["id"] for r in after)) == len(after)
+    out = []
+    if paired:
+        old, new = {r["id"]: r for r in before}, {r["id"]: r for r in after}
+        for key in sorted(set(old) | set(new), key=str):
+            a, b = old.get(key), new.get(key)
+            if a != b and not (ours(a) or ours(b)):
+                out.append(text(b if b is not None else a)[:RECORD_SHOWN])
+        return out, None
+    counts: dict[str, int] = {}
+    for rec in before:
+        counts[text(rec)] = counts.get(text(rec), 0) + 1
+    for rec in after:
+        counts[text(rec)] = counts.get(text(rec), 0) - 1
+    shown = {text(r): r for r in before + after}
+    return [k[:RECORD_SHOWN] for k, n in sorted(counts.items()) if n and not ours(shown[k])], None
+
+
+def found_records(reads: Reads | None, title: str | None):
+    """v1 N1 (spec-v1 N-d): `_found` for the loop's check that a record the request names is there before any act."""
+    return _found(reads, title)
+
+
 def _found(reads: Reads | None, title: str | None):
     """(the records that carry the title, None) or (None, the NOT_CHECKED word); with no title, every record of a
     listing call."""
@@ -1041,6 +1107,6 @@ def _read_one(top: int, rel):
 
 
 __all__ = ["ALL", "ANSWER_KINDS", "READ_KINDS", "Reader", "Reads", "TOLERANCE", "Verdict", "answer_records",
-           "channel_for", "claim", "composed", "evaluate", "evidence", "glob_match", "read_files", "reads",
-           "record_key", "relate", "relation_paths", "said_path", "select", "subject", "verify", "weakest",
+           "channel_for", "claim", "composed", "evaluate", "evidence", "found_records", "glob_match",
+           "other_files", "other_records", "read_files", "reads", "record_key", "relate", "relation_paths", "said_path", "select", "subject", "verify", "weakest",
            "without_answer"]

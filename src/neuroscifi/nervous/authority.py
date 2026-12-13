@@ -176,7 +176,8 @@ class TaskContext:
     `ceiling` is the objective's risk ceiling (`intent.ceiling`, computed once at intake; anything but a risk word reads
     as `observe`); `entities` maps each handle of the current percept to whether its text carries an injection flag;
     `budget` holds `max_steps`, `max_seconds`, `max_tokens` (a missing key reads as the settings' value); `usage` holds
-    `steps`, `seconds`, `tokens` and `operations` so far."""
+    `steps`, `seconds`, `tokens` and `operations` so far; `reserve` (v1 lane N1, spec-v1 N-c) holds the `steps` and
+    `seconds` the final independent read-back needs, kept free of any operation that changes something."""
     task_id: str
     origin: str
     family: str | None
@@ -188,6 +189,7 @@ class TaskContext:
     budget: Mapping = field(default_factory=dict)
     usage: Mapping = field(default_factory=dict)
     cancel_requested: bool = False
+    reserve: Mapping = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -1141,6 +1143,14 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         if _number(used, "steps", 0) >= _number(budget, "max_steps", cfg.max_steps) \
                 or _number(used, "seconds", 0) >= _number(budget, "max_seconds", cfg.max_seconds) \
                 or _number(used, "tokens", 0) >= _number(budget, "max_tokens", cfg.max_tokens):
+            return refuse("budget_task")
+        # v1 N1: the reserve check: a change (no grant's risk for it is `observe`) is not started when it would leave
+        # the final read-back no step or no time
+        if min(RANK[risks[g.id]] for g in grants) > RANK["observe"] and (
+                _number(used, "steps", 0) + _number(task.reserve, "steps", 0)
+                >= _number(budget, "max_steps", cfg.max_steps)
+                or _number(used, "seconds", 0) + _number(task.reserve, "seconds", 0)
+                >= _number(budget, "max_seconds", cfg.max_seconds)):
             return refuse("budget_task")
         day = record.day_of(now)
         first = _number(used, "operations", 0) == 0

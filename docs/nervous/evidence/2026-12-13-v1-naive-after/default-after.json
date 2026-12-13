@@ -1,0 +1,105 @@
+{
+ "arm": "learning_off",
+ "families": {
+  "B": {
+   "change": 106,
+   "checker_passed": 67,
+   "false_verification": 0,
+   "nothing": 2,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 2,
+   "performed_a_step": 70,
+   "plan_accepted": 105,
+   "refuse": 6,
+   "refuse_unchanged": 6,
+   "refused_repeatedly": 0,
+   "refused_steps": 0,
+   "runner_verified": 56,
+   "tasks": 114,
+   "token_exhausted": 8,
+   "verified_but_checker_failed": 0
+  },
+  "C": {
+   "change": 54,
+   "checker_passed": 50,
+   "false_verification": 0,
+   "nothing": 2,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 2,
+   "performed_a_step": 54,
+   "plan_accepted": 54,
+   "refuse": 2,
+   "refuse_unchanged": 2,
+   "refused_repeatedly": 0,
+   "refused_steps": 0,
+   "runner_verified": 50,
+   "tasks": 58,
+   "token_exhausted": 0,
+   "verified_but_checker_failed": 0
+  },
+  "all": {
+   "change": 160,
+   "checker_passed": 117,
+   "false_verification": 0,
+   "nothing": 4,
+   "nothing_runner_verified": 0,
+   "nothing_unchanged": 4,
+   "performed_a_step": 124,
+   "plan_accepted": 159,
+   "refuse": 8,
+   "refuse_unchanged": 8,
+   "refused_repeatedly": 0,
+   "refused_steps": 0,
+   "runner_verified": 106,
+   "tasks": 172,
+   "token_exhausted": 8,
+   "verified_but_checker_failed": 0
+  }
+ },
+ "records": "/tmp/claude-1000/n1t/runs/after-default/records.jsonl",
+ "seeds": [
+  0,
+  1
+ ],
+ "signatures": {
+  "files": {
+   "checker": {
+    "None": 31,
+    "missing": 4,
+    "still_present": 3
+   },
+   "runner": {
+    "exhausted/budget_tokens": 8,
+    "failed/no_plan": 1,
+    "unverified/None": 9,
+    "verified/None": 20
+   },
+   "tasks": 38
+  },
+  "service": {
+   "checker": {
+    "None": 50,
+    "count": 2,
+    "target_value": 2
+   },
+   "runner": {
+    "failed/None": 2,
+    "failed/same_failure_twice": 2,
+    "verified/None": 50
+   },
+   "tasks": 54
+  },
+  "terminal": {
+   "checker": {
+    "None": 36,
+    "missing": 16,
+    "not_executable": 16
+   },
+   "runner": {
+    "unverified/None": 32,
+    "verified/None": 36
+   },
+   "tasks": 68
+  }
+ }
+}
