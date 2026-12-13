@@ -12,6 +12,9 @@
 # Usage: topology.sh GUARD LOOPBACK PYTHON OUT_DIR
 set -eu
 GUARD=$1 LOOPBACK=$2 PY=$3 OUT=$4
+# /etc/resolv.conf is often a link into /run (systemd-resolved): its target, read before /run is replaced, is where
+# the stand-in's resolv.conf is mounted (a newer mount refuses a link whose target is gone)
+RESOLV=$(readlink -f /etc/resolv.conf || echo /etc/resolv.conf)
 mount -t tmpfs tmpfs /run
 mkdir -p /run/netns
 ip netns add h
@@ -37,7 +40,10 @@ ip netns exec c sh -c 'ip link set ceth name eth0; ip addr add 172.17.0.2/16 dev
     ip link set lo up; ip route add default via 172.17.0.1'
 sysctl -qw net.ipv4.ip_forward=1
 printf 'nameserver 192.168.5.2\n' > "$OUT/resolv.conf"
-mount --bind "$OUT/resolv.conf" /etc/resolv.conf
+case $RESOLV in
+    /run/*) mkdir -p "$(dirname "$RESOLV")"; : > "$RESOLV" ;;
+esac
+mount --bind "$OUT/resolv.conf" "$RESOLV"
 # the names as Lima's host resolver answers them (Colima maps host.docker.internal to host.lima.internal)
 printf '127.0.0.1 localhost\n192.168.5.2 host.lima.internal host.docker.internal gateway.docker.internal\n' > "$OUT/hosts"
 mount --bind "$OUT/hosts" /etc/hosts

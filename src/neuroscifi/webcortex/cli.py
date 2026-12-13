@@ -582,20 +582,41 @@ def _searxng_entry(full, shared_path):
     return entry
 
 
-def _mac_search():
-    """(host, runner) of the search engine where it runs in NeuroSciFi's own small virtual machine (a Mac, MS-19),
-    else None (Linux: the container is started here, as before)."""
-    from ..stack import services as stack_services
-    host = stack_services.Host()
-    native = stack_services._native("search", host)
-    return (host, native) if native is not None else None
+MAC_SERVICE_TIMEOUT = 1800.0       # the machine's first start downloads its disk; then the control M7 and the start
 
 
-def _mac_search_start(mac, db_path):
+def _mac_search() -> bool:
+    """True where the search engine runs in NeuroSciFi's own small virtual machine (a Mac, MS-19); on Linux the
+    container is started here, as before."""
+    return sys.platform == "darwin"
+
+
+def _mac_service(action, db_path) -> dict:
+    """`nsf services ACTION search --json`, in its own process, and its one result. The stack is never imported here:
+    webcortex.cli lies in the import closure of the MCS session (acceptance/mcs/pinned.py), which the stack is not."""
+    import subprocess
+    argv = [sys.executable, "-P", "-m", "neuroscifi.cli", "services", action, "search", "--json"]
+    argv += ["--db", str(db_path)] if db_path else []
+    try:
+        done = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              timeout=MAC_SERVICE_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ValidationError(f"the search engine's service could not be asked ({type(error).__name__})") from None
+    try:
+        result = (json.loads(done.stdout).get("results") or [None])[0]
+    except (ValueError, AttributeError):
+        result = None
+    if not isinstance(result, dict) or not result.get("detail"):
+        why = ((done.stderr or "").strip().splitlines() or [""])[-1][:200]
+        raise ValidationError(f"the search engine's service gave no answer (nsf services {action} search: exit status "
+                              f"{done.returncode}{': ' + why if why else ''})")
+    return result
+
+
+def _mac_search_start(db_path):
     """On a Mac the search engine starts only through its service, which runs the control M7 first (decision D1):
     its address is set only once it is ready."""
-    from ..stack import services as stack_services
-    done = stack_services.ensure("search", mac[0], db=db_path)
+    done = _mac_service("start", db_path)
     if done.get("state") != "ready":
         raise ValidationError(f"{done['detail']}" + (f" (then: {done['fix']})" if done.get("fix") else ""))
     return {"ok": True, "detail": done["detail"], "service": "ready"}
@@ -611,15 +632,14 @@ def _searxng_cmd(db, a, now):
     mac = _mac_search() if a.action in ("start", "stop") else None
     if a.action == "start":
         cfg = state.require_enabled(db)
-        out = _mac_search_start(mac, _db_path(a)) if mac else container.start()
+        out = _mac_search_start(_db_path(a)) if mac else container.start()
         if not cfg.searxng_url:
             state.set_config(db, {"searxng_url": container.base_url}, now, by="nsf web searxng start")
             out["configured"] = container.base_url
         return out
     if a.action == "stop":
         if mac:
-            from ..stack import services as stack_services
-            return stack_services.stop("search", mac[0])
+            return _mac_service("stop", _db_path(a))
         return container.stop()
     if a.action == "status":
         return {"searxng": _searxng_view(db, cfg, now)}

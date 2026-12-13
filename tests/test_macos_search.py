@@ -903,18 +903,52 @@ def test_the_probe_adds_nothing_on_linux(monkeypatch):
 
 
 def test_searxng_start_on_a_mac_goes_through_the_service_and_its_control(monkeypatch):
+    """`nsf web searxng start|stop` on a Mac: `nsf services start|stop search` in its own process (M7 first)."""
+    import subprocess
     from neuroscifi.instance.errors import ValidationError
     from neuroscifi.webcortex import cli as wcli
-    asked = []
+    asked, answer = [], {}
 
-    def ensure(name, host, db=None):
-        asked.append(name)
-        return {"state": "cannot_run", "detail": "the search engine is blocked on this Mac: said", "fix": "nsf x"}
-    monkeypatch.setattr(services, "ensure", ensure)
+    def run(argv, **kw):
+        asked.append(argv)
+        assert kw["timeout"] == wcli.MAC_SERVICE_TIMEOUT and kw["stdin"] is subprocess.DEVNULL
+        return done(answer.get("code", 0), json.dumps({"results": [answer["result"]]}) if "result" in answer else "",
+                    answer.get("stderr", ""))
+    monkeypatch.setattr(subprocess, "run", run)
+    answer.update(result={"state": "cannot_run", "detail": "the search engine is blocked on this Mac: said",
+                          "fix": "nsf x"}, code=3)
     with pytest.raises(ValidationError, match="blocked on this Mac: said .then: nsf x."):
-        wcli._mac_search_start((object(), object()), None)
-    monkeypatch.setattr(services, "ensure", lambda name, host, db=None: {"state": "ready", "detail": "ready"})
-    assert wcli._mac_search_start((object(), object()), None)["service"] == "ready" and asked == ["search"]
+        wcli._mac_search_start("/d/b.db")
+    assert asked == [[sys.executable, "-P", "-m", "neuroscifi.cli", "services", "start", "search", "--json", "--db",
+                      "/d/b.db"]]
+    answer.update(result={"state": "ready", "detail": "ready"}, code=0)
+    assert wcli._mac_search_start(None)["service"] == "ready" and asked[-1][-1] == "--json"
+    assert wcli._mac_service("stop", None)["detail"] == "ready" and asked[-1][5] == "stop"
+    answer.clear()
+    answer.update(code=1, stderr="Traceback\nRuntimeError: boom")
+    with pytest.raises(ValidationError, match="gave no answer .nsf services start search: exit status 1: RuntimeError"):
+        wcli._mac_search_start(None)
+    monkeypatch.setattr(wcli.sys, "platform", "darwin")
+    assert wcli._mac_search() is True
+    monkeypatch.setattr(wcli.sys, "platform", "linux")
+    assert wcli._mac_search() is False
+
+
+def test_the_web_command_never_imports_the_stack():
+    """webcortex.cli lies in the import closure of the MCS session (acceptance/mcs/pinned.py ENTRY); the stack does
+    not, and must not join it through the Mac's search start (the closure's pinned refusals, tests/acceptance)."""
+    import ast
+    tree = ast.parse((ROOT / "src" / "neuroscifi" / "webcortex" / "cli.py").read_text())
+    stack = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            module = ("." * node.level) + (node.module or "")
+            if module in ("..stack", "neuroscifi.stack") or module.startswith(("..stack.", "neuroscifi.stack.")) or \
+                    (module == ".." and any(n.name == "stack" for n in node.names)):
+                stack.append(node.lineno)
+        elif isinstance(node, ast.Import) and any(n.name.startswith("neuroscifi.stack") for n in node.names):
+            stack.append(node.lineno)
+    assert stack == []
 
 
 # ---- the workflow, the installer's list and the documents ------------------------------------------------------------

@@ -316,6 +316,8 @@ SITES = {
     ("neuroscifi.stack.native_search:_engine", "loop"):
         (1, "owner", "`nsf setup --with search` on a Mac: waits, bounded by START_WINDOW, for its machine's Docker"),
     ("neuroscifi.webcortex.cli:node_info", "process"): (1, "owner", "`nsf web status`: `node --version` once"),
+    ("neuroscifi.webcortex.cli:_mac_service", "process"):
+        (1, "owner", "`nsf web searxng start|stop` on a Mac: `nsf services start|stop search`, 1800 s cap"),
     ("neuroscifi.webcortex.fixtureweb:FixtureWeb.start", "thread"):
         (1, "owner", "the offline benchmark's local fixture web server (127.0.0.1, measurement only)"),
     ("neuroscifi.webcortex.bench:environment", "process"):
