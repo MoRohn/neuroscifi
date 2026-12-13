@@ -390,6 +390,22 @@ def test_linux_without_a_gpu_gets_the_core_install_with_the_reason(machine):
     assert "no NVIDIA GPU was found" in text and "nothing was changed" in text
 
 
+def test_prepare_says_what_runs_here_what_may_leave_and_what_works_at_once(machine):
+    """v1 R-d: before any download, Prepare says what runs on this computer, what may leave it (web research only;
+    research on its own on by default, and how to decline it), what is optional and what works right away."""
+    code, text = machine.run("--check")
+    assert code == 0, text
+    prepare = " ".join(text[text.index("Prepare"):].split())
+    for words in ("Runs here your individual and everything it remembers",
+                  "May leave only web research: its searches go to search engines and public catalogues",
+                  "it reads the sites they find. Research on its own is on by default: decline it with --without "
+                  "autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it on",
+                  "Optional each service", "Works at once nsf check runs an example task on this computer, with no "
+                  "model, key, phone or service"):
+        assert words in prepare
+    assert prepare.index("May leave") < prepare.index("nothing was changed")
+
+
 def test_docker_closed_to_the_account_gives_the_core_install_and_the_usermod_fix(machine):
     spark(machine)
     machine.env.update(FAKE_DOCKER="no-permission")

@@ -117,8 +117,8 @@ def test_a_core_setup_is_ready_and_says_answers_are_extractive(capsys, home, mon
     assert code == 0 and report["status"] == "ready" and report["profile"] == "core" and report["db"] == str(db)
     assert statuses(report) == {"setup": "ready", "individual": "ready", "console": "ready", "pocket": "ready",
                                 "search": "left out", "model": "left out", "memory": "left out", "voice": "left out", "vision": "left out",
-                                "first answer": "left out"}
-    assert set(report) == {"ready", "status", "exit", "record", "profile", "db", "checks", "first_answer"}
+                                "first answer": "left out", "example": "ready"}
+    assert set(report) == {"ready", "status", "exit", "record", "profile", "db", "checks", "first_answer", "example"}
     assert all(set(c) >= {"check", "status", "detail", "fix"} for c in report["checks"])
     assert "not part of the core install (nsf setup --with search adds" in \
         next(c["detail"] for c in report["checks"] if c["check"] == "search")
@@ -145,6 +145,7 @@ def test_a_configured_model_gives_the_first_answer(capsys, home, model):
     assert asked["messages"][-1]["content"] == check_cli.FIRST_QUESTION and asked["max_tokens"] <= 80
     code, report = check(capsys, json_out=True)
     assert code == 0 and report["first_answer"] == "Hello, owner. I am ready."
+    assert report["example"] is None and "example" not in statuses(report)     # with a model: the first answer
     first = next(c for c in report["checks"] if c["check"] == "first answer")
     assert first["status"] == "ready" and first["model"] == "tiny-model"
     n = len(Model.asked)
@@ -280,3 +281,98 @@ def test_a_standard_install_whose_services_cannot_run_says_why(capsys, home, mon
     assert got["first answer"] == "needs attention"           # a standard install wants a model
     model = next(c for c in report["checks"] if c["check"] == "model")
     assert "Docker is not installed" in model["detail"]
+
+
+# ---- v1 R-d: a first success without a model, key, phone or background service -----------------------------------
+# Expected behaviour (v1 spec R-d): with no model, `nsf check` runs one small sample task entirely offline on a separate
+# example individual in a temporary folder, shows the result with its evidence in plain words, labels it as an example
+# and removes the example individual; the owner's individual is not touched and nothing goes over the network.
+
+def _tree(folder):
+    """{relative path: bytes} of every file under `folder`."""
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def offline(monkeypatch):
+    """From here on every outgoing connection and name lookup fails and is recorded (after setup, which asks the
+    model URL it is given)."""
+    tried = []
+
+    def refuse(*args, **kwargs):
+        tried.append(args)
+        raise OSError("the network is blocked in this test")
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
+    monkeypatch.setattr(socket.socket, "sendto", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    return tried
+
+
+def test_the_example_runs_offline_and_writes_nothing_of_the_owners(capsys, home, monkeypatch, tmp_path):
+    db = setup(capsys, home)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    import tempfile
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    before = _tree(home)
+    tried = offline(monkeypatch)
+    line, example = check_cli._example()
+    assert line["status"] == "ready" and example["removed"] is True
+    assert tried == []                               # nothing tried the network
+    assert _tree(home) == before                     # the owner's individual and every other file: byte-identical
+    assert not (home / "ind.sqlite-wal").exists()    # the owner's individual was not even opened
+    assert list(scratch.iterdir()) == []             # the example individual was removed
+    assert db.is_file()
+
+
+def test_without_a_model_check_shows_one_example_with_its_evidence(capsys, home, monkeypatch, tmp_path):
+    db = setup(capsys, home)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    import tempfile
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    before = _tree(home)
+    tried = offline(monkeypatch)
+    code, text = check(capsys)
+    assert code == 0, text
+    assert "Example" in text and "separate example individual" in text and "nothing entered your memory" in text
+    # the bundled week: 2.5, 0, 12, 4.5, 0, 1, 3 mm (7 days): mean 23/7 = 3.29, most 12
+    assert "3.3 mm on an average day over 7 days" in text and "the most in one day was 12 mm" in text
+    assert check_cli.EXAMPLE["name"] in text and "sha256" in text
+    code, report = check(capsys, json_out=True)
+    example = report["example"]
+    assert code == 0 and statuses(report)["example"] == "ready" and example["removed"] is True
+    assert example["question"] == check_cli.EXAMPLE["question"] and example["label"] == "example"
+    assert len(example["evidence"]) >= 3 and any("comma-separated" in e for e in example["evidence"])
+    assert tried == [] and list(scratch.iterdir()) == []
+    after = _tree(home)
+    assert db.read_bytes() == before[db.name] and {k: v for k, v in after.items() if k in before} == before
+    # new beside it: only SQLite's lock files of the read-only checks (an empty journal), no row written
+    assert set(after) - set(before) <= {db.name + "-shm", db.name + "-wal"} and not after.get(db.name + "-wal")
+
+
+def test_the_example_answer_is_measured_not_written_in(capsys, home, monkeypatch):
+    """Control: another file gives another answer, computed here independently: (10 + 20 + 60) / 3 = 30, most 60."""
+    setup(capsys, home)
+    monkeypatch.setitem(check_cli.EXAMPLE, "data", b"day,rain_mm\nMon,10\nTue,20\nWed,60\n")
+    code, report = check(capsys, json_out=True)
+    assert code == 0
+    assert report["example"]["answer"] == "30 mm on an average day over 3 days; the most in one day was 60 mm."
+
+
+def test_an_example_that_fails_needs_attention_and_still_leaves_nothing_behind(capsys, home, monkeypatch, tmp_path):
+    setup(capsys, home)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    import tempfile
+    from neuroscifi.artifacts import store as artifacts
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("the store broke")
+    monkeypatch.setattr(artifacts, "add", broken)
+    code, report = check(capsys, json_out=True)
+    assert code == 3 and statuses(report)["example"] == "needs attention" and report["example"] is None
+    assert "the store broke" in next(c["detail"] for c in report["checks"] if c["check"] == "example")
+    assert list(scratch.iterdir()) == []

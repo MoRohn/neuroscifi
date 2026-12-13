@@ -1721,6 +1721,22 @@ def _autonomy_now(db_path) -> tuple[bool, bool, str | None]:
                       (False, False, None))
 
 
+# What runs where, said on the plan screen before anything is downloaded (v1 R-d; the installer's Prepare screen says
+# the same). "What may leave": checked against the code (v1 R-d): research is the only default path out (search
+# providers, webcortex/config.py `providers`, and the pages read, webcortex/net.py); a model elsewhere needs the owner's
+# remote_allowed (inference/config.py), Pocket's Web Push needs --push (pocket/push.py), an action needs the owner's
+# grant (nervous/); the model weights and images come only after the yes below.
+WHAT_RUNS_WHERE = (
+    "  On your machine: your individual and everything it remembers, the owner console, Pocket, and the services "
+    "setup starts (the model included).",
+    "  What may leave it: only web research. Its searches go to search engines and public catalogues (such as "
+    "Wikipedia, arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it "
+    "with --no-autonomy (or later nsf web autonomy disable); nsf web config --disable turns web access off. Nothing "
+    "else leaves unless you turn it on (a model elsewhere, phone notifications, an action you allow).",
+    "  Optional: each service (leave one out with --without NAME, or all with --core) and a Brave Search key.",
+    "  Works right away: nsf check runs an example task on your machine, with no model, key, phone or service.")
+
+
 def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     """The plan screen's lines and the services' looks (read only)."""
     from . import stack
@@ -1784,7 +1800,7 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
         images.update(look["images"])
     download = sum(look["weights"] for look in looks) + sum(images.values()) + vision["download"]   # an image once
     memory = sum(look["memory"] for look in looks)
-    lines.append("")
+    lines += ["", *WHAT_RUNS_WHERE, ""]
     lines.append(f"  To download: {_size(download)} from the internet." if download else "  Nothing to download.")
     if memory:
         free = None

@@ -268,6 +268,24 @@ def test_the_plan_screen_has_one_plain_entry(capsys, home, monkeypatch):
     assert wizard(monkeypatch, capsys, home, "--without", "files") == []
 
 
+def test_the_plan_screen_says_what_runs_here_what_may_leave_and_what_works_at_once(capsys, home, monkeypatch):
+    """v1 R-d: before any download, the plan screen says what runs on your machine, what may leave it (web research
+    only, research on its own on by default and how to decline it), what is optional and what works right away."""
+    monkeypatch.setattr(setup_cli, "_tty", lambda: True)
+    monkeypatch.setattr(setup_cli.ASK, "line", lambda prompt: "n")
+    assert cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--model-url", closed_url()]) == 0
+    out = capsys.readouterr().out
+    plan = out[out.index("This is what setup will do:"):out.index("Continue?") if "Continue?" in out else None]
+    said = plan[plan.index("  On your machine:"):]
+    assert said.index("What may leave it: only web research") < said.index("download")
+    for words in ("search engines", "the sites they find", "Research on its own is on by default",
+                  "--no-autonomy", "nsf web autonomy disable", "nsf web config --disable", "Optional:",
+                  "Works right away: nsf check runs an example task on your machine, with no model, key, phone or "
+                  "service."):
+        assert words in said
+    assert not (home / "ind.sqlite").exists()
+
+
 # ---- review fixes (items A-H) ----------------------------------------------------------------------------------------
 
 def nsf(capsys, *argv):

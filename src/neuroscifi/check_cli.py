@@ -14,6 +14,10 @@ Reads what `nsf setup` recorded (~/.config/neuroscifi/setup.json) and looks at e
   first answer  with a model configured, one short real question through the same gateway the agent uses, and the
                 answer printed; without one, answers are extractive (from your own records and the sources found)
                 until a model is configured
+  example       without a model: one small sample task, run offline on a separate example individual in a
+                temporary folder (never yours) and removed afterwards: a bundled example file is kept by the
+                artifact store and the question about it answered from what the store measures in it, with the
+                evidence shown; nothing enters your memory and nothing is sent over the network
 
 It never starts, stops or downloads anything, and writes nothing but the token ledger's row of that one question
 (--no-ask leaves the question out); a port held by a program of yours is asked who it is (one HEAD request). Without
@@ -37,6 +41,13 @@ READY, ATTENTION, LEFT_OUT = "ready", "needs attention", "left out"
 ASK_SECONDS = 30.0
 FIRST_QUESTION = "Say hello to your owner in one short sentence."
 REINSTALL = "install NeuroSciFi's packages again: uv pip install -e '.[web,crypto]' in its folder"
+# The bundled sample of the example task (v1 R-d): a fixed file and question; the answer's numbers come from the run.
+EXAMPLE = {"name": "example-rainfall.csv",
+           "data": b"day,rain_mm\nMon,2.5\nTue,0\nWed,12\nThu,4.5\nFri,0\nSat,1\nSun,3\n",
+           "question": "How much rain fell on an average day of this example week, and what was the most in one day?",
+           "column": "rain_mm", "unit": "mm", "rows": "days"}
+EXAMPLE_SAID = ("Example (a sample task run offline on a separate example individual, which was removed afterwards; "
+                "nothing entered your memory):")
 EXTRACTIVE = words("no model is configured, so {agent} answers extractively (from your own records and the sources "
                    "found) until one is")
 
@@ -284,7 +295,7 @@ def _first_answer(db_path, found, ask) -> tuple[dict, str | None]:
         cfg = iconfig.get_config(conn)
         if not cfg.configured:
             if wanted:
-                return _item("first answer", ATTENTION, EXTRACTIVE, "nsf setup"), None
+                return _item("first answer", ATTENTION, EXTRACTIVE, "nsf setup", extractive=True), None
             return _item("first answer", LEFT_OUT, EXTRACTIVE + " (nsf llm config --url URL)", extractive=True), None
         fix = "nsf services start model" if wanted else "nsf llm status"
         gw = Gateway.from_db(conn, Path(db_path))
@@ -319,6 +330,56 @@ def _first_answer(db_path, found, ask) -> tuple[dict, str | None]:
         conn.close()
 
 
+def _number(value) -> str:
+    return f"{value:g}" if float(value).is_integer() else f"{value:.1f}"
+
+
+def _example() -> tuple[dict, dict | None]:
+    """(the line, the example or None): one small task run entirely offline on a separate example individual made in
+    a new temporary folder (never the owner's individual, never its folder). The bundled file EXAMPLE is kept by the
+    artifact store (detected, decoded, its bytes kept and read back against their hash) and the question answered
+    from the measurements the store derives from it (artifacts.store.facts): no model, no network, no service. The
+    folder and the example individual in it are removed however this ends."""
+    import shutil
+    import tempfile
+    import time
+    from .artifacts import store as artifacts
+    from .instance import store
+    folder = Path(tempfile.mkdtemp(prefix="nsf-example-"))
+    try:
+        now = time.time()
+        db = store.create(folder / "example.sqlite", now, note="nsf check: example individual")
+        try:
+            record = artifacts.add(db, EXAMPLE["data"], name=EXAMPLE["name"], now=now)
+            measured = artifacts.facts(db, record.id)
+        finally:
+            db.close()
+    except Exception as error:                      # said, never a traceback
+        return _item("example", ATTENTION, f"the example task did not run ({type(error).__name__}: {error})",
+                     REINSTALL), None
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    found = [f for f in measured.get("facts") or () if f["name"] == "column"
+             and f["value"].get("column") == EXAMPLE["column"] and f["value"].get("count")]
+    if not measured.get("decoded") or not found:
+        return _item("example", ATTENTION, f"the example file could not be read as a table ({measured.get('error')})",
+                     REINSTALL), None
+    column, how = found[0]["value"], found[0]["how"]
+    unit, rows = EXAMPLE["unit"], EXAMPLE["rows"]
+    answer = (f"{_number(column['mean'])} {unit} on an average day over {column['count']} {rows}; the most in one "
+              f"day was {_number(column['max'])} {unit}.")
+    detected = record.index.get("detected") or {}
+    evidence = [f"the example file {EXAMPLE['name']} ({record.size} bytes, sha256 {record.sha256[:12]}…), kept by "
+                "the artifact store and read back with its hash checked",
+                f"read as a {record.format} table: " + "; ".join(detected.get("reasons") or [record.family]),
+                f"the column {column['column']}: {column['count']} values, {column['missing']} missing; mean "
+                f"{column['mean']:.4g} and largest {column['max']:g} ({how.split(';')[0]})"]
+    example = {"label": "example", "question": EXAMPLE["question"], "answer": answer, "evidence": evidence,
+               "removed": not folder.exists()}
+    return _item("example", READY, "a sample task ran offline on a separate example individual, removed afterwards"
+                 ), example
+
+
 # ---- the run --------------------------------------------------------------------------------------------------------
 
 def run(a) -> dict:
@@ -327,7 +388,7 @@ def run(a) -> dict:
     record_path = setup_record_path()
     found = read_record(record_path)
     report = {"ready": False, "status": "not ready", "exit": 2, "record": found["record"], "profile": found["profile"],
-              "db": None, "checks": [], "first_answer": None}
+              "db": None, "checks": [], "first_answer": None, "example": None}
     checks = report["checks"]
     db = a.db or (Path(found["db"]) if found["db"] else None)
     if found["record"] is None:
@@ -367,6 +428,9 @@ def run(a) -> dict:
     line, text = _first_answer(db, found, not a.no_ask)
     checks.append(line)
     report["first_answer"] = text
+    if line.get("extractive"):          # no model: a first success all the same, on an example individual
+        line, report["example"] = _example()
+        checks.append(line)
     attention = [c for c in checks if c["status"] == ATTENTION]
     report.update(ready=True, status="needs attention" if attention else "ready", exit=3 if attention else 0)
     return report
@@ -380,6 +444,11 @@ def _print(report):
             print(f"  {'':<13} {'':<16} Note: {c['note']}.")
     if report["first_answer"]:
         print("\n" + words("{Agent}: ") + report["first_answer"])
+    if report.get("example"):
+        example = report["example"]
+        print(f"\n{EXAMPLE_SAID}\n  Question  {example['question']}\n  Answer    {example['answer']}")
+        for n, line in enumerate(example["evidence"]):
+            print(f"  {'Evidence' if n == 0 else '':<9} {line}")
     attention = [c for c in report["checks"] if c["status"] == ATTENTION]
     if report["exit"] == 2:
         first = attention[0] if attention else {"detail": "it is not set up", "fix": "nsf setup"}

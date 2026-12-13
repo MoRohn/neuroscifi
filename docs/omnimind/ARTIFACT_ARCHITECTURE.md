@@ -109,7 +109,7 @@ flowchart LR
 
 - **Bytes** live in a sidecar `<individual>.artifacts.sqlite` next to the individual's file: content-addressed by
   SHA-256, chunked, mode 0600, WAL, `secure_delete`; it also holds each artifact's text layer and a made artifact's
-  specification. It is never part of a checkpoint. Caps: 64 MiB per file, 2 GiB in all (`artifact_store_max_bytes`).
+  specification. It never enters the individual's file; since v1 a checkpoint archive holds the part of it the index names (the restore gives the copy its own sidecar from it), before v1 no checkpoint held it. Caps: 64 MiB per file, 2 GiB in all (`artifact_store_max_bytes`).
 - **Schema 20** (lane A): `artifacts`, `artifact_links`, `artifact_events` (append-only), `artifact_forgotten`
   (payload-free tombstones), `artifact_gaps`; triggers refuse an artifact id in 15 evidence-side tables.
 - **Schema 21** (lane L): `form_outcomes` (the owner's reactions and check verdicts per made artifact; a row only for a

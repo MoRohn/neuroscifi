@@ -122,6 +122,8 @@ nsfs checkpoint list
 nsfs checkpoint verify ID
 ```
 
+**What a checkpoint holds.** The individual's file, and, since v1, the kept files beside it (the bytes, text layers and specifications in `<stem>.artifacts.sqlite` that the individual's index names) and the action captures (in `<stem>.nervous/captures/`) of the tasks the individual holds, all in the one archive under its one hash. `create` says how large the archive is and what it holds (`holds`, and the sentence `said`), and refuses with nothing written when the disk lacks room for the database, the kept files and the captures plus the free-space reserve. **Not in a checkpoint, on purpose:** Pocket's private database on this machine (`mobile-private.sqlite`: the paired phones' records, sessions and outbox) and the Pocket certificate key (`ca.key`). An archive may be copied off this machine, and with them in it whoever holds it could pose as this bridge to your phones or as one of your phones to it. They stay on this machine; after a restore on a new machine, pair your phones again (Add a phone). Archives written before v1 hold the database alone; they still restore, taking the kept files from the live sidecar as before.
+
 `verify` decodes the archive and runs SQLite's integrity check. A `status` of `missing` or `stale` in `list` means the file is gone or predates a forget. Run `nsfs checkpoint verify` on the newest id at least weekly and after any disk incident. A checkpoint that has never been verified is not a backup.
 
 Restore never overwrites. It writes a new file and re-applies what the live database has forgotten since the archive was written, and is performed while the services are stopped. The replay covers tombstones (forgotten ids stay forgotten), forgotten epochs (their belief revisions, decisions, open questions, changepoints, links, graph context and the owner's note, in copies written before the forget; an epoch name used again afterwards keeps its new rows) and forgotten datasets (the blob and the lesion and coactivation effects measured on it):
@@ -132,8 +134,15 @@ nsfs checkpoint restore ID /var/lib/neuroscifi/restored.sqlite
 sudo -u neuroscifi mv /var/lib/neuroscifi/instance.sqlite /var/lib/neuroscifi/instance.sqlite.damaged
 sudo -u neuroscifi mv /var/lib/neuroscifi/restored.sqlite /var/lib/neuroscifi/instance.sqlite
 sudo -u neuroscifi rm -f /var/lib/neuroscifi/instance.sqlite-wal /var/lib/neuroscifi/instance.sqlite-shm
+# the kept files and captures the restore wrote beside the copy (only when the individual has them)
+sudo -u neuroscifi mv /var/lib/neuroscifi/instance.artifacts.sqlite /var/lib/neuroscifi/instance.artifacts.sqlite.damaged
+sudo -u neuroscifi mv /var/lib/neuroscifi/restored.artifacts.sqlite /var/lib/neuroscifi/instance.artifacts.sqlite
+sudo -u neuroscifi mv /var/lib/neuroscifi/instance.nervous /var/lib/neuroscifi/instance.nervous.damaged
+sudo -u neuroscifi mv /var/lib/neuroscifi/restored.nervous /var/lib/neuroscifi/instance.nervous
 nsfs birth
 ```
+
+The restore gives the copy its kept files (`restored.artifacts.sqlite`) and action captures (`restored.nervous/`) from the archive, without any whose source was forgotten since (a forgotten file, everything made from it, the captures of a forgotten task) and without captures past their lifetime; a kept file the archive does not hold is copied from the live sidecar, else it is marked missing. The result says what it restored (`captures_restored`, `artifact_bytes_from_checkpoint`) and what is not in a checkpoint (`not_in_checkpoint`). Pocket's private database is not touched: on the same machine the phones stay paired; on a new machine pair them again.
 
 `restore` reads the checkpoint registry from the live database. If that database is itself unreadable, restore from outside: copy the `.nsfa` file out of the checkpoint folder and unpack with `nsf archive unpack SOURCE DESTINATION` (see `nsf archive --help`; this path does not re-apply tombstones, so forgotten ids may return and must be forgotten again). Delete `instance.sqlite.damaged` only when you no longer need it, since it may hold data you have been asked to erase.
 

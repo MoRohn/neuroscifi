@@ -1156,3 +1156,54 @@ def test_speech_synthesis_install_paths_are_the_providers_and_only_those(box):
     assert paths["agent"] == "~/Library/LaunchAgents/neuroscifi.tts.plist"
     assert paths["venv"].endswith("/venvs/tts") and paths["cache"].endswith("/neuroscifi/tts")
     assert all(p.startswith("~/") and not any(c in p for c in "*?[]{}") for p in paths.values())
+
+
+# ---- v1 R-e (3): uninstall with the default level, then install again ----------------------------------------------
+
+def test_after_the_default_uninstall_a_reinstall_finds_the_memory_and_settings_as_they_were(box, monkeypatch):
+    """The reinstall's own part on this machine is `nsf setup` (the installer runs it; tests/test_install_script.py
+    covers the installer's side, which names the kept individual): it finds the kept individual through the kept
+    setup record and changes nothing the owner had, here web access the owner turned off and a fact the owner told."""
+    import socket
+    from neuroscifi.instance import store
+    from neuroscifi.pocket import tls
+    from neuroscifi.webcortex import knowledge, state
+    box.install()
+    db_path = box.data / "neuroscifi" / "individual.sqlite"
+    db_path.unlink()
+    db = store.create(db_path, 1_800_000_000.0)
+    try:
+        knowledge.assert_fact(db, "The spare key is under the blue pot.", 1_800_000_010.0)
+        state.set_config(db, {"enabled": False}, 1_800_000_020.0, stated=("enabled",))
+        instance_id = store.birth(db)["instance_id"]
+    finally:
+        db.close()
+    held = db_path.read_bytes()
+    record = (box.config / "neuroscifi" / "setup.json").read_bytes()
+    key = (box.config / "neuroscifi" / "pocket" / "server.key").read_bytes()
+    code, text = box.run("--yes")
+    assert code == 0, text
+    assert db_path.read_bytes() == held and (box.config / "neuroscifi" / "setup.json").read_bytes() == record
+    assert (box.config / "neuroscifi" / "pocket" / "server.key").read_bytes() == key
+    assert not (box.data / "neuroscifi" / "app").exists()
+
+    monkeypatch.setattr(tls, "DEFAULT_CA_DIR", box.config / "neuroscifi" / "ca")
+    monkeypatch.setattr(tls, "lan_addresses", lambda: ["192.0.2.10"])
+    monkeypatch.setattr(socket, "gethostname", lambda: "spark")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        closed = f"http://127.0.0.1:{s.getsockname()[1]}/v1"
+    box.capsys.readouterr()
+    code = cli.main(["setup", "--core", "--model-url", closed, "--json"])          # no --db: the kept record's
+    report = json.loads(box.capsys.readouterr().out)
+    assert code == 0, report
+    steps = {s["step"]: s for s in report["steps"]}
+    assert report["db"] == str(db_path) and steps["individual"]["status"] == "already done"
+    db = store.open_existing(db_path)
+    try:
+        assert store.birth(db)["instance_id"] == instance_id                       # the same individual
+        assert [s for (s,) in db.execute("SELECT statement FROM web_knowledge")] == [
+            "The spare key is under the blue pot."]
+        assert state.get_config(db).enabled is False                               # the owner's off stays off
+    finally:
+        db.close()

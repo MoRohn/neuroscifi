@@ -590,3 +590,59 @@ def test_a_group_writable_folder_of_ours_from_an_earlier_run_is_tightened(capsys
     code, report, _ = setup(capsys, home)
     assert code == 0 and report["ok"]
     assert stat.S_IMODE(folder.stat().st_mode) == 0o755
+
+
+# ---- v1 R-e (1): an interrupted setup, run again ---------------------------------------------------------------------
+
+def _settled(home):
+    """What a setup leaves, comparable between two homes: every path with its mode (bytes left out: keys and
+    certificates are new in each home), the individual's settings rows, its web config, and its deletion log of
+    setting changes without their times."""
+    paths = {p: mode for p, (mode, _) in tree(home).items() if not p.startswith("clean")}
+    db = store.open_existing(home / "ind.sqlite")
+    try:
+        meta = sorted(k for (k,) in db.execute("SELECT key FROM meta WHERE key NOT IN ('birth','state_version')"))
+        web = json.loads(db.execute("SELECT value FROM meta WHERE key='webcortex'").fetchone()[0])
+        log = sorted((kind, target, json.dumps({k: v for k, v in json.loads(effects).items() if k != "at"},
+                                               sort_keys=True))
+                     for kind, target, effects in db.execute(
+                         "SELECT target_kind, target_id, effects FROM deletion_log"))
+    finally:
+        db.close()
+    return paths, meta, web, log
+
+
+@pytest.mark.parametrize("stopped_in", ["_export_ca", "_search_step", "_brave", "_autonomy", "_files"])
+def test_an_interrupted_setup_run_again_finishes_without_duplicating_or_losing_anything(capsys, home, monkeypatch,
+                                                                                       stopped_in):
+    from neuroscifi import setup_cli
+    real = getattr(setup_cli, stopped_in)
+
+    def stopped(*args, **kwargs):
+        raise KeyboardInterrupt
+    with monkeypatch.context() as m:
+        m.setattr(setup_cli, stopped_in, stopped)
+        code, out, err = setup(capsys, home, json_out=False)
+    assert code == 130 and "What was done is kept" in err
+    kept = {p: v for p, v in tree(home).items()}           # what the interrupted run made
+    assert getattr(setup_cli, stopped_in) is real
+    code, report, _ = setup(capsys, home)
+    assert code == 0 and report["complete"] is True
+    assert set(statuses(report).values()) <= {"done", "already done", "skipped"}
+    after = tree(home)
+    for path in ("ca/ca.key", "ca/ca.pem"):                  # nothing made before the stop was made again or lost
+        if path in kept:
+            assert after[path] == kept[path]
+    assert (home / "config" / "neuroscifi" / "setup.json").is_file()
+    code, report, _ = setup(capsys, home)                    # and a third run has nothing left to do
+    assert code == 0 and set(statuses(report).values()) <= {"already done", "skipped"} and tree(home) == after
+    # the same as one run that was never interrupted, in a home of its own
+    interrupted = _settled(home)
+    clean = home / "clean"
+    clean.mkdir()
+    monkeypatch.setenv("NSF_SEARCH_KEY_DIR", str(clean / "search"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(clean / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(clean / "data"))
+    monkeypatch.setattr(tls, "DEFAULT_CA_DIR", clean / "ca")
+    assert setup(capsys, clean)[0] == 0
+    assert _settled(clean) == interrupted

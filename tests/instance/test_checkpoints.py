@@ -1002,3 +1002,221 @@ def test_a_restore_carries_exactly_the_settings_the_owner_may_change(instance, t
     finally:
         copy.close()
     assert {name: getattr(restored, name) for name in CHANGED} == CHANGED
+
+
+# ---- v1 R-c: the artifact sidecar and the nervous captures are part of a checkpoint --------------------------------
+# Expected behaviour from the v1 spec (section 5 item 9): the archive holds the kept files' bytes and the action
+# captures under the same hash; a restore brings back what its index rows and tasks still name and replays the same
+# forgets, so a file or a capture whose source was forgotten after the checkpoint never comes back; an archive written
+# before v1 (no such parts) restores as it did; Pocket's private database and certificate key are left out, said so.
+
+KEEP_TASK, DROP_TASK = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+KEPT_FILE, DROPPED_FILE = b"kept file: the owner's own notes\n", b"DROPPED-FILE-BYTES " * 40
+KEPT_CAPTURE, DROPPED_CAPTURE = "kept capture body", "dropped capture body"
+
+
+def _act_task(db, task_id):
+    with store.write(db):
+        db.execute("INSERT INTO web_tasks(id,objective,mode,status,origin,created_at,updated_at) "
+                   "VALUES(?,?,?,?,?,?,?)", (task_id, "rename a.txt to b.txt", "act", "completed", "cli", T0, T0))
+
+
+def _with_files_and_captures(db, path):
+    """Two kept files and two action tasks with one capture each; returns (keep, drop, kept capture, dropped one)."""
+    from neuroscifi.artifacts import store as A
+    from neuroscifi.nervous import sidecar
+    keep = A.add(db, KEPT_FILE, name="keep.txt", now=T0)
+    drop = A.add(db, DROPPED_FILE, name="drop.bin", now=T0)
+    _act_task(db, KEEP_TASK)
+    _act_task(db, DROP_TASK)
+    root = sidecar.folder(path)
+    kept_capture, _ = sidecar.write(root, KEEP_TASK, "dom", KEPT_CAPTURE, T0)
+    dropped_capture, _ = sidecar.write(root, DROP_TASK, "dom", DROPPED_CAPTURE, T0)
+    return keep, drop, kept_capture, dropped_capture
+
+
+def _lose_live_sidecars(path):
+    """The live artifact sidecar and capture folder are deleted (a lost disk, a move to a new machine)."""
+    import shutil
+    from neuroscifi.artifacts import store as A
+    from neuroscifi.nervous import sidecar
+    for suffix in ("", "-wal", "-shm"):
+        os.unlink(str(path.with_name(path.stem + A.SIDECAR_SUFFIX)) + suffix) if os.path.exists(
+            str(path.with_name(path.stem + A.SIDECAR_SUFFIX)) + suffix) else None
+    shutil.rmtree(sidecar.folder(path))
+
+
+def _decoded(archive_path):
+    import io
+    from neuroscifi import archive
+    out = io.BytesIO()
+    with open(archive_path, "rb") as source:
+        archive.unpack(source, out)
+    return out.getvalue()
+
+
+def _every_byte_under(folder):
+    return b"".join(p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()) if folder.exists() else b""
+
+
+def test_no_resurrection_of_files_or_captures_after_restore(instance, tmp_path):
+    from neuroscifi.artifacts import store as A
+    from neuroscifi.nervous import sidecar
+    db, path = instance
+    keep, drop, kept_capture, dropped_capture = _with_files_and_captures(db, path)
+    cp = checkpoints.create(db, path, tmp_path / "cps", T0 + 1)
+    assert cp["holds"]["artifacts"] == 2 and cp["holds"]["captures"] == 2
+    A.forget_artifact(db, drop.id, T0 + 2)
+    governance.forget_research(db, DROP_TASK, T0 + 2)
+    _lose_live_sidecars(path)                            # nothing left beside the live file to copy from
+
+    out = tmp_path / "r.sqlite"
+    res = checkpoints.restore(db, cp["id"], out, T0 + 3)
+    assert res["artifacts_removed"] == 1 and res["artifacts_missing"] == 0 and res["captures_restored"] == 1
+    with closing(store.open_existing(out, graph_migration=False)) as copy:
+        assert A.read_bytes(copy, keep.id) == KEPT_FILE          # the bytes are back, from the checkpoint
+        assert [r[0] for r in copy.execute("SELECT id FROM artifacts")] == [keep.id]
+        assert copy.execute("SELECT name FROM sqlite_master WHERE name LIKE 'checkpoint!_%' ESCAPE '!'"
+                            ).fetchall() == []
+    restored_root = sidecar.folder(out)
+    assert sidecar.read(restored_root, kept_capture)["body"] == KEPT_CAPTURE
+    assert sidecar.read(restored_root, dropped_capture) is None
+    assert not (restored_root / "captures" / DROP_TASK).exists()
+    side = out.with_name(out.stem + A.SIDECAR_SUFFIX)
+    assert b"DROPPED-FILE-BYTES" not in side.read_bytes() and b"DROPPED-FILE-BYTES" not in out.read_bytes()
+    assert KEPT_FILE not in out.read_bytes()                  # the bytes live in the sidecar, not the individual
+    assert oct(side.stat().st_mode & 0o777) == "0o600"
+    assert oct((restored_root / "captures" / KEEP_TASK).stat().st_mode & 0o777) == "0o700"
+    # opting out shows the guarantee is the replay, not an accident: both come back without it
+    raw = tmp_path / "raw.sqlite"
+    checkpoints.restore(db, cp["id"], raw, T0 + 3, apply_tombstones=False)
+    with closing(store.open_existing(raw, graph_migration=False)) as copy:
+        assert A.read_bytes(copy, drop.id) == DROPPED_FILE
+    assert sidecar.read(sidecar.folder(raw), dropped_capture)["body"] == DROPPED_CAPTURE
+
+
+def test_a_rewrite_after_a_forget_takes_the_files_bytes_and_captures_out_of_the_archive(instance, tmp_path):
+    from neuroscifi.artifacts import store as A
+    db, path = instance
+    keep, drop, kept_capture, dropped_capture = _with_files_and_captures(db, path)
+    cp = checkpoints.create(db, path, tmp_path / "cps", T0 + 1)
+    before = _decoded(cp["path"])
+    assert b"DROPPED-FILE-BYTES" in before and KEPT_FILE in before
+    A.forget_artifact(db, drop.id, T0 + 2)
+    governance.forget_research(db, DROP_TASK, T0 + 2)
+    done = checkpoints.rewrite_stale(db, T0 + 3)
+    assert [r["id"] for r in done["rewritten"]] == [cp["id"]]
+    after = _decoded(cp["path"])
+    assert b"DROPPED-FILE-BYTES" not in after and KEPT_FILE in after
+    assert dropped_capture.encode() not in after and kept_capture.encode() in after
+    assert checkpoints.verify(db, cp["id"], T0 + 4)["ok"]
+
+
+def test_an_archive_without_files_or_captures_restores_as_before(instance, tmp_path, monkeypatch):
+    """An archive written before v1 holds the database alone: the restore takes the bytes from the live sidecar as it
+    did, marks what is not there 'missing', and restores no capture."""
+    from neuroscifi.artifacts import store as A
+    from neuroscifi.nervous import sidecar
+    db, path = instance
+    keep, drop, kept_capture, _ = _with_files_and_captures(db, path)
+    with monkeypatch.context() as m:                     # what software before v1 packed: the database file alone
+        m.setattr(checkpoints, "_with_sidecars", lambda db_path, holds: checkpoints._without_cleanup)
+        old = checkpoints.create(db, path, tmp_path / "cps", T0 + 1)
+    assert "checkpoint_" not in _decoded(old["path"]).decode("latin-1")
+    res = checkpoints.restore(db, old["id"], tmp_path / "a.sqlite", T0 + 2)
+    assert res["artifact_bytes_copied"] == 2 and res["artifacts_missing"] == 0 and "captures_restored" not in res
+    with closing(store.open_existing(tmp_path / "a.sqlite", graph_migration=False)) as copy:
+        assert A.read_bytes(copy, keep.id) == KEPT_FILE
+    assert sidecar.read(sidecar.folder(tmp_path / "a.sqlite"), kept_capture) is None
+    _lose_live_sidecars(path)
+    res = checkpoints.restore(db, old["id"], tmp_path / "b.sqlite", T0 + 3)
+    assert res["artifacts_missing"] == 2 and res["artifact_bytes_copied"] == 0
+    with closing(store.open_existing(tmp_path / "b.sqlite", graph_migration=False)) as copy:
+        assert A.get(copy, keep.id).state == "missing"
+
+
+def test_an_expired_capture_is_not_brought_back(instance, tmp_path):
+    from neuroscifi.nervous import sidecar
+    db, path = instance
+    _, _, kept_capture, _ = _with_files_and_captures(db, path)
+    cp = checkpoints.create(db, path, tmp_path / "cps", T0 + 1)
+    later = T0 + (sidecar.CAPTURE_DAYS + 1) * sidecar.DAY
+    res = checkpoints.restore(db, cp["id"], tmp_path / "r.sqlite", later)
+    assert res["captures_restored"] == 0 and res["captures_expired"] == 2
+    assert sidecar.read(sidecar.folder(tmp_path / "r.sqlite"), kept_capture) is None
+
+
+def test_the_checkpoint_says_its_size_what_it_holds_and_what_it_leaves_out(tmp_path, capsys):
+    from neuroscifi.artifacts import store as A
+    db_path = tmp_path / "i.sqlite"
+    assert main(["init", "--db", str(db_path)]) == 0
+    capsys.readouterr()
+    db = store.connect(db_path)
+    try:
+        _with_files_and_captures(db, db_path)
+    finally:
+        db.close()
+    code, out, _ = run_cli(capsys, "checkpoint", "create", "--db", str(db_path))
+    assert code == 0
+    assert out["holds"] == {"database_bytes": out["holds"]["database_bytes"], "artifacts": 2,
+                            "artifact_bytes": len(KEPT_FILE) + len(DROPPED_FILE), "captures": 2,
+                            "capture_bytes": out["holds"]["capture_bytes"]}
+    assert out["holds"]["database_bytes"] > 0 and out["holds"]["capture_bytes"] > 0
+    said = out["said"]
+    assert "2 kept files" in said and "2 action captures" in said and "memory and settings" in said
+    assert f"{out['bytes']:,} bytes" in said or "MB" in said or "kB" in said
+    assert "Pocket" in said and "pair your phones again" in said
+    code, out, _ = run_cli(capsys, "checkpoint", "restore", str(out["id"]), str(tmp_path / "r.sqlite"),
+                           "--db", str(db_path))
+    assert code == 0 and "Pocket" in out["not_in_checkpoint"] and "pair your phones again" in out[
+        "not_in_checkpoint"]
+    assert A.SIDECAR_SUFFIX and (tmp_path / ("r" + A.SIDECAR_SUFFIX)).exists()
+
+
+def test_a_checkpoint_without_room_for_the_files_and_captures_stops_with_nothing_written(instance, tmp_path,
+                                                                                          monkeypatch):
+    """R-e (4): the free-space floor counts the parts beside the database; short of it, nothing is written."""
+    from neuroscifi.instance.errors import WritesPaused
+    db, path = instance
+    _with_files_and_captures(db, path)
+    before = store.state_version(db)
+    reserve = store.config(db).min_free_bytes
+    real = checkpoints.shutil.disk_usage
+
+    def room_for_the_database_alone(where):
+        usage = real(where)
+        return usage._replace(free=path.stat().st_size + reserve + 1)
+    monkeypatch.setattr(checkpoints.shutil, "disk_usage", room_for_the_database_alone)
+    with pytest.raises(WritesPaused, match="kept files and action captures"):
+        checkpoints.create(db, path, tmp_path / "cps", T0 + 1)
+    assert list((tmp_path / "cps").iterdir()) == [] and checkpoints.listing(db) == []
+    assert store.state_version(db) == before
+
+
+def test_a_disk_that_fills_while_the_captures_are_packed_leaves_nothing_half_written(instance, tmp_path,
+                                                                                     monkeypatch):
+    """R-e (4): the disk fills in the middle of packing the new parts: no archive, no registry row, no working copy,
+    no marker; the next checkpoint works."""
+    import errno
+    from neuroscifi.nervous import sidecar
+    db, path = instance
+    _with_files_and_captures(db, path)
+    before = store.state_version(db)
+    real_open, calls = os.open, []
+
+    def fills_up(name, *args, **kwargs):
+        if str(name).endswith(sidecar.SUFFIX):
+            calls.append(name)
+            if len(calls) == 2:
+                raise OSError(errno.ENOSPC, "No space left on device")
+        return real_open(name, *args, **kwargs)
+    monkeypatch.setattr(sidecar.os, "open", fills_up)
+    with pytest.raises(OSError, match="No space left"):
+        checkpoints.create(db, path, tmp_path / "cps", T0 + 1)
+    monkeypatch.undo()
+    assert len(calls) == 2
+    assert list((tmp_path / "cps").iterdir()) == [] and checkpoints.listing(db) == []
+    assert list(checkpoints.default_dir(path).glob(".in-progress.*")) == []
+    assert store.state_version(db) == before
+    cp = checkpoints.create(db, path, tmp_path / "cps", T0 + 2)
+    assert cp["holds"]["captures"] == 2 and checkpoints.verify(db, cp["id"], T0 + 3)["ok"]

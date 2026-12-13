@@ -137,7 +137,7 @@ The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, 
 
 ## artifacts
 
-The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and specifications of what the index in the individual names. Never in an archive; a restore gives the copy its own store holding only what the copy's index still names (after_restore).
+The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and specifications of what the index in the individual names. Since v1 a checkpoint archive holds what its index names (store.archive_into; an archive rewrite drops what a forget removed, replay_archived); a restore gives the copy its own store holding only what the copy's index still names (after_restore), from the archive, else from the live store.
 
 | table | rule | implemented by | pinned by | notes |
 |---|---|---|---|---|

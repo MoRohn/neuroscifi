@@ -17,8 +17,17 @@ Every function takes the sidecar `root`, the folder `<db parent>/<db stem>.nervo
   sweep and reads do nothing through it), a capture is opened with O_NOFOLLOW, the sweep looks only at regular files
   with a capture's name inside real task folders, and `forget_task`/`drop_profile` remove a link itself, never what it
   points at.
-- Raw captures never leave the device and are never sent to a model. Checkpoint archives never include them (the
-  archive packs the database file alone).
+- Raw captures never leave the device and are never sent to a model.
+- A checkpoint holds the captures of the tasks its database holds (v1 R-c, replacing "checkpoint archives never
+  include them"). NERVOUS SPEC 4.6 stated that rule beside "raw captures never leave the device" (section 15.5: a
+  mesh device keeps its own) and recorded no other reason; the archive packed the database file alone, so a lost
+  folder lost every capture of an action still under review. `archive_into` copies each capture file verbatim
+  (still compressed, one file at a time) into the checkpoint's snapshot (table ARCHIVED), under the archive's one
+  hash. The archive stays in the individual's
+  checkpoint folder on this machine; copying it elsewhere is the owner's deliberate act (RUNBOOK section 5), and it
+  then carries the captures too. `replay_archived` drops from an archive's copy the captures of a task the copy no
+  longer holds (a task forgotten since: forget_task's archive side), and `restore_into` writes the rest into the
+  restored individual's folder, leaving out what is past `capture_days` and sweeping to `capture_bytes`.
 - `profile_dir(root, grant_id)` is `root/profiles/<grant id>/` (0700), the dedicated browser profile of a web grant;
   `drop_profile` removes it when the grant is revoked.
 """
@@ -266,5 +275,98 @@ def drop_profile(root, grant_id: str) -> bool:
     return True
 
 
-__all__ = ["CAPTURE_BYTES", "CAPTURE_DAYS", "MAX_BODY", "NO_TASK", "SCHEMA", "SUFFIX", "SidecarError",
-           "drop_profile", "folder", "forget_task", "new_id", "profile_dir", "read", "sweep", "write"]
+# ---- checkpoint archives (v1 R-c) ------------------------------------------------------------------------------------
+ARCHIVED = "checkpoint_captures"        # only ever in a checkpoint's snapshot or an archive's copy
+
+
+def held(root) -> tuple[int, int]:
+    """(captures, bytes) the folder holds now."""
+    found = _captures(Path(root))
+    return len(found), sum(item[3] for item in found)
+
+
+def archive_into(snapshot, root, tasks) -> dict:
+    """Copy into a checkpoint's snapshot (its connection, before it is packed) every capture of a task in `tasks` (the
+    ids the snapshot holds) and every capture taken outside a task, verbatim, one file at a time (opened without
+    following a link; a capture swept meanwhile is skipped). An OSError (a full disk) propagates: the checkpoint then
+    publishes nothing. Returns {"captures", "capture_bytes"} of what was packed; {} when there is none."""
+    snapshot.execute(f"DROP TABLE IF EXISTS {ARCHIVED}")
+    found = [item for item in _captures(Path(root)) if item[2].parent.name == NO_TASK or item[2].parent.name in tasks]
+    if not found:
+        return {}
+    snapshot.execute(f"CREATE TABLE {ARCHIVED}(id TEXT PRIMARY KEY, task TEXT NOT NULL, at REAL NOT NULL, "
+                     "data BLOB NOT NULL)")
+    count = size = 0
+    for mtime, name, path, _ in found:
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except FileNotFoundError:
+            continue
+        with os.fdopen(fd, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                continue
+            data = handle.read()
+        snapshot.execute(f"INSERT INTO {ARCHIVED}(id,task,at,data) VALUES(?,?,?,?)",
+                         (name[:-len(SUFFIX)], path.parent.name, mtime, data))
+        count, size = count + 1, size + len(data)
+    snapshot.commit()
+    return {"captures": count, "capture_bytes": size}
+
+
+def _archived_in(copy) -> bool:
+    return copy.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (ARCHIVED,)).fetchone() is not None
+
+
+def replay_archived(copy) -> int:
+    """In a restore's or rewrite's copy, after the forgets are replayed: drop the archived captures of every task the
+    copy no longer holds. Caller owns the transaction. Returns how many went."""
+    if not _archived_in(copy):
+        return 0
+    tasks = "SELECT id FROM web_tasks" if copy.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_tasks'").fetchone() else "SELECT NULL WHERE 0"
+    return copy.execute(f"DELETE FROM {ARCHIVED} WHERE task!=? AND task NOT IN ({tasks})", (NO_TASK,)).rowcount
+
+
+def restore_into(copy, root, now: float, *, capture_days: int = CAPTURE_DAYS,
+                 capture_bytes: int = CAPTURE_BYTES) -> dict:
+    """Write the copy's archived captures into the restored individual's folder `root`, each with its capture instant,
+    never over a file already there; one past `capture_days` is left out, and the folder is then swept to
+    `capture_bytes`. {} when the archive holds no capture table (an archive written before v1)."""
+    if not _archived_in(copy):
+        return {}
+    root = Path(root)
+    written = expired = 0
+    for capture_id, task, at, data in copy.execute(f"SELECT id, task, at, data FROM {ARCHIVED} ORDER BY at, id"):
+        if not _ID.fullmatch(capture_id) or not (task == NO_TASK or _TASK.fullmatch(task)):
+            continue
+        if now - at > capture_days * DAY:
+            expired += 1
+            continue
+        path = _ensure(_ensure(_ensure(root) / "captures") / task) / (capture_id + SUFFIX)
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except FileExistsError:
+            continue
+        try:
+            os.fchmod(fd, 0o600)
+            handle = os.fdopen(fd, "wb")
+        except BaseException:
+            os.close(fd)
+            path.unlink(missing_ok=True)
+            raise
+        try:
+            with handle:
+                handle.write(data)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        os.utime(path, (at, at), follow_symlinks=False)
+        written += 1
+    swept = sweep(root, now, capture_days=capture_days, capture_bytes=capture_bytes) if written else {}
+    return {"captures_restored": written - swept.get("over_size", 0), "captures_expired": expired,
+            **({"captures_over_size": swept["over_size"]} if swept.get("over_size") else {})}
+
+
+__all__ = ["ARCHIVED", "CAPTURE_BYTES", "CAPTURE_DAYS", "MAX_BODY", "NO_TASK", "SCHEMA", "SUFFIX", "SidecarError",
+           "archive_into", "drop_profile", "folder", "forget_task", "held", "new_id", "profile_dir", "read",
+           "replay_archived", "restore_into", "sweep", "write"]
