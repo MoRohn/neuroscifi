@@ -262,22 +262,122 @@ def test_the_socket_folder_is_emptied_and_a_folder_in_it_stops_the_start(tmp_pat
         launch.empty_sockets(settings(tmp_path))
 
 
-def test_the_temporary_folder_is_emptied_without_following_a_link(tmp_path):
+def test_the_cache_folder_is_emptied_whole_without_following_a_link(tmp_path):
+    assert shutil.rmtree.avoids_symlink_attacks                 # the fd-based removal (macOS has it too)
     keep = tmp_path / "keep"
     keep.mkdir()
     (keep / "precious").write_text("x")
-    tmp = tmp_path / "cache" / "tmp"
-    (tmp / "deep").mkdir(parents=True)
-    (tmp / "deep" / "link").symlink_to(keep)
-    (tmp / "vllm_dist_x").write_text("")
-    assert launch.fresh_tmp(settings(tmp_path)) == str(tmp)
-    assert list(tmp.iterdir()) == [] and (keep / "precious").exists()
-    for entry in list(tmp.iterdir()):
-        entry.unlink()
-    tmp.rmdir()
-    tmp.symlink_to(keep)
-    launch.fresh_tmp(settings(tmp_path))
-    assert tmp.is_dir() and not tmp.is_symlink() and (keep / "precious").exists()
+    cache = tmp_path / "cache"
+    (cache / "tmp" / "deep").mkdir(parents=True)
+    (cache / "tmp" / "deep" / "link").symlink_to(keep)
+    (cache / "numba").mkdir()
+    (cache / "numba" / "persisted.nbi").write_text("x")
+    (cache / "vllm_dist_x").write_text("")
+    (cache / "outside").symlink_to(keep)
+    assert launch.fresh_cache(settings(tmp_path)) == str(cache / "tmp")
+    assert [p.name for p in cache.iterdir()] == ["tmp"] and list((cache / "tmp").iterdir()) == []
+    assert stat.S_IMODE(cache.stat().st_mode) == stat.S_IMODE((cache / "tmp").stat().st_mode) == 0o700
+    assert (keep / "precious").exists()
+    shutil.rmtree(cache)
+    cache.symlink_to(keep)                                      # the cache folder itself a link: unlinked, not followed
+    launch.fresh_cache(settings(tmp_path))
+    assert cache.is_dir() and not cache.is_symlink() and (keep / "precious").exists()
+
+
+def test_the_processes_of_the_environment_are_the_strays_whatever_their_group(tmp_path):
+    config = settings(tmp_path)
+    venv = config["venv"]
+    listing = [(101, f"{venv}/bin/python", f"{venv}/bin/python"),          # the API server, the engine
+               (102, f"{venv}/bin/python", "/u/cpython/bin/python3.12"),
+               (103, "/u/cpython/bin/python3.12", f"{venv}/bin/python"),
+               (104, "/u/cpython/bin/python3.12", "/u/cpython/bin/python3.12"),   # the launchers, the front
+               (105, f"{venv}-other/bin/python", f"{venv}-other/bin/python"),
+               (os.getpid(), f"{venv}/bin/python", f"{venv}/bin/python")]
+    assert launch.strays(config, processes=lambda: iter(listing)) == [101, 102, 103]
+    victim = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        assert launch.kill_strays(config, "before its start",
+                                  processes=lambda: iter([(victim.pid, f"{venv}/bin/python", "")])) == [victim.pid]
+        assert victim.wait(timeout=10) == -9
+    finally:
+        victim.kill()
+    assert launch.kill_strays(config, "after it ended", processes=lambda: iter([])) == []
+
+
+def test_vllms_group_is_killed_inside_launchds_exit_timeout_and_only_in_this_launchers_copy():
+    assert launch.base.STOP_SECONDS == 10.0
+    other = importlib.util.spec_from_file_location("nsf_memory_launch_other", ROOT / "deploy" / "macos" / "memory" /
+                                                   "launch.py")
+    module = importlib.util.module_from_spec(other)
+    other.loader.exec_module(module)
+    assert module.STOP_SECONDS == 20.0
+
+
+def test_the_launchers_run_on_the_resolved_interpreter_so_only_the_server_goes_by_the_environments_name(tmp_path):
+    source = (ROOT / "src" / "neuroscifi" / "machine" / "darwin" / "model_metal.py").read_text()
+    assert "launcher = [os.path.realpath(self.python(home)), \"-I\", \"-S\"" in source
+
+
+@pytest.mark.parametrize("names,kept", [
+    (["127.0.0.1:5000", "[::1]:6000", "127.0.0.1:7000"], True),
+    (["*:5000"], False), (["0.0.0.0:5000"], False), (["[::]:5000"], False), (["192.168.1.4:5000"], False),
+    (["*:*"], False), ([], True)])
+def test_the_socket_guard_kills_the_server_on_any_internet_socket_off_loopback(tmp_path, names, kept):
+    import threading
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    stray = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    done, found, seen, asked = threading.Event(), [], {}, []
+
+    def read(pids):
+        asked.append(pids)
+        return names
+    try:
+        thread = threading.Thread(target=launch.guard, args=(child.pid, settings(tmp_path), done, found, seen),
+                                  kwargs={"others": lambda: [stray.pid], "read": read, "poll": 0.05})
+        thread.start()
+        if kept:
+            import time
+            time.sleep(0.4)
+            done.set()
+        thread.join(10)
+        assert not thread.is_alive() and asked[0] == sorted([child.pid, stray.pid]) and seen["strays"] == [stray.pid]
+        assert (child.poll() is None and stray.poll() is None and found == []) if kept else \
+            (child.wait(5) == -9 and stray.wait(5) == -9 and "not on 127.0.0.1 or ::1" in found[0])
+    finally:
+        for proc in (child, stray):
+            proc.kill()
+            proc.wait()
+
+
+def test_the_socket_guard_kills_the_server_when_its_sockets_cannot_be_read_five_times_in_a_row(tmp_path):
+    import threading
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    calls = []
+
+    def read(pids):
+        calls.append(1)
+        raise OSError("lsof gave exit status 2")
+    try:
+        found = []
+        launch.guard(child.pid, settings(tmp_path), threading.Event(), found, {}, others=lambda: [], read=read,
+                     poll=0.01)
+        assert len(calls) == 5 and child.wait(5) == -9 and "could not be read 5 times" in found[0]
+    finally:
+        child.kill()
+        child.wait()
+
+
+def test_lsofs_listing_gives_the_local_address_of_each_socket():
+    listing = "p10\nf5\nn127.0.0.1:41000\nf6\nn127.0.0.1:41001->127.0.0.1:52000\np11\nf3\nn*:5353\n"
+    seen = {}
+
+    def run(argv, **kw):
+        seen["argv"] = argv
+        return subprocess.CompletedProcess(argv, 1, listing, "")      # 1: also when one of them ended
+    assert launch.ip_sockets([10, 11], run=run) == ["127.0.0.1:41000", "127.0.0.1:41001", "*:5353"]
+    assert seen["argv"] == ["/usr/sbin/lsof", "-nP", "-a", "-p", "10,11", "-i", "-F", "n"]
+    with pytest.raises(OSError):
+        launch.ip_sockets([10], run=lambda argv, **kw: subprocess.CompletedProcess(argv, 2, "", "bad"))
 
 
 def test_the_watchdog_reads_the_whole_process_group_and_counts_a_member_that_ended_as_nothing():
@@ -317,7 +417,8 @@ def test_good_files_start_vllm_under_the_group_watchdog_with_its_cap(tmp_path, s
         assert launch.serve(settings(tmp_path, sockets=str(sockets))) == 0
     finally:
         launch.base.supervise = original
-    assert seen["what"] == "server" and seen["cap"] == 60 * GIB and seen["watch"] is launch._watch_group
+    assert seen["what"] == "server" and seen["cap"] == 60 * GIB and seen["watch"].__qualname__ == \
+        "guarded_watch.<locals>.run"
     assert seen["env"] == launch.server_env(settings(tmp_path, sockets=str(sockets)))
     assert (tmp_path / "cache" / "tmp").is_dir() and stat.S_IMODE(sockets.stat().st_mode) == 0o700
 
@@ -639,7 +740,8 @@ def test_the_metal_workflow_runs_actions_by_commit_and_never_says_passed_for_wha
                  "probe --provider llama-cpp --model small"):
         assert f"macos_model_tiny.py {step}" in text
     verdict = text.split("name: the verdict")[1].split("- uses:")[0]
-    assert '[ "$TINY" = success ] && [ "$SMALL_METAL" = success ]' in verdict
+    assert '[ "$TINY" = success ] && [ "$SMALL_METAL" = success ] && [ "$CONTROLS" = success ]' in verdict
+    assert "macos_model_tiny.py controls --work" in text
 
 
 def _driver():
@@ -698,6 +800,7 @@ def test_the_small_probe_asks_every_chat_request_for_no_thinking_and_records_can
     monkeypatch.setattr(weights, "catalog", weights.catalog)        # the probe replaces it in its own process
     sent = []
     monkeypatch.setattr(client.Context, "post", lambda self, path, payload, **kw: sent.append((path, payload)))
+    monkeypatch.setattr(client.Context, "stream", lambda self, path, payload, **kw: sent.append(("stream", payload)))
     monkeypatch.setattr(driver, "_health", lambda timeout: True)
     monkeypatch.setattr(driver, "_answers", lambda a, small=False: {"small": small})
 
@@ -705,11 +808,13 @@ def test_the_small_probe_asks_every_chat_request_for_no_thinking_and_records_can
         assert kw["only"] == ["L4", "L5"] and "random_weights" not in kw
         client.Context.post(None, "/v1/chat/completions", {"model": "m"})
         client.Context.post(None, "/v1/other", {"model": "m"})
+        client.Context.stream(None, "/v1/chat/completions", {"model": "s"})
         return {"exit": 0, "services": [{"results": [{"row": "L4", "status": "pass", "detail": ""},
                                                      {"row": "L5", "status": "fail", "detail": "no"}]}]}
     monkeypatch.setattr(contract, "probe", probe)
     assert driver.probe(a) == 1
     assert sent == [("/v1/chat/completions", {"model": "m", "chat_template_kwargs": {"enable_thinking": False}}),
-                    ("/v1/other", {"model": "m"})]
+                    ("/v1/other", {"model": "m"}),
+                    ("stream", {"model": "s", "chat_template_kwargs": {"enable_thinking": False}})]
     out = json.loads((tmp_path / "probe-small-vllm-metal.json").read_text())
     assert out["not_passed"] == ["L5"] and out["answers"] == {"small": True}

@@ -80,6 +80,11 @@ jobs:
         timeout-minutes: 15
         continue-on-error: true
         run: .venv/bin/python scripts/macos_model_tiny.py metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence
+      - name: what model-vllm.sb refuses and allows, and the launcher's socket guard (negative controls)
+        id: controls
+        timeout-minutes: 10
+        continue-on-error: true
+        run: .venv/bin/python scripts/macos_model_tiny.py controls --work "$RUNNER_TEMP/tiny" --evidence model-evidence
       - name: serve it (launchd, the sandbox profiles, the front on 127.0.0.1:8811)
         timeout-minutes: 20
         run: .venv/bin/python scripts/macos_model_tiny.py serve --provider vllm-metal --work "$RUNNER_TEMP/tiny" --evidence model-evidence --timeout 420
@@ -162,9 +167,10 @@ jobs:
           TINY: ${{ steps.tiny.outcome }}
           SMALL_METAL: ${{ steps.small_metal.outcome }}
           SMALL_LLAMA: ${{ steps.small_llama.outcome }}
+          CONTROLS: ${{ steps.controls.outcome }}
         run: |
-          echo "tiny (random weights), vllm-metal: $TINY; small (real), vllm-metal: $SMALL_METAL; small (real), llama.cpp: $SMALL_LLAMA"
-          [ "$TINY" = success ] && [ "$SMALL_METAL" = success ]
+          echo "tiny (random weights), vllm-metal: $TINY; small (real), vllm-metal: $SMALL_METAL; small (real), llama.cpp: $SMALL_LLAMA; controls: $CONTROLS"
+          [ "$TINY" = success ] && [ "$SMALL_METAL" = success ] && [ "$CONTROLS" = success ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

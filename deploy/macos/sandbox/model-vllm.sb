@@ -1,11 +1,13 @@
 ;; NeuroSciFi on macOS: vLLM with its Metal plugin (vllm-metal) behind the front (the local model, package MS-24a; Mac
 ;; Studio design §6.3 and §8 row 3). model.sb's rules for a Python program in its own environment, which starts its
 ;; engine as a second process of the same interpreter (vLLM's "spawn"): it holds no key (the front checks the key) and
-;; sees the conversations it is asked to answer, so it has no network but Unix sockets in its own socket folder.
-;; Reads only its runtime, its environment, its model file's folder, the model's settings and tokenizer folder and its
-;; own folders; writes only inside its cache folder and its socket folder (their contents, never the folders); listens
-;; on and connects to Unix sockets in that folder only (its HTTP socket, the one the front reaches, and the sockets
-;; between its API server and its engine), and one TCP port on the loopback interface for PyTorch's gloo (below).
+;; sees the conversations it is asked to answer. Reads only its runtime, its environment, its model file's folder, the
+;; model's settings and tokenizer folder and its own folders; writes only inside its cache folder and its socket folder
+;; (their contents, never the folders); connects to Unix sockets in that folder only, and to nothing by TCP or UDP;
+;; listens on Unix sockets in that folder (its HTTP socket, the one the front reaches, and the sockets between its API
+;; server and its engine) AND on TCP ports, which this profile cannot hold to the loopback address (PyTorch's gloo
+;; needs one, below): a listener on 0.0.0.0 or :: is refused by no rule here, only killed by the launcher's socket
+;; guard within about a second. It may fork, start Apple's vm_stat and use semaphores named /mp-... (below).
 ;; Apple's GPU always: vllm-metal runs nowhere else.
 ;; params: PROGRAM LAUNCH RUNTIME VENV MODELS CONFIG CACHE SOCKETS METAL VIRTUAL
 ;;   PROGRAM  the program's own file (resolved): the environment's interpreter
@@ -89,11 +91,14 @@
 (allow network-outbound (remote unix-socket (subpath (param "SOCKETS"))))
 
 ;; PyTorch's gloo (vLLM's control plane between processes, one process here) listens on a TCP port even alone: without
-;; this rule the engine stopped at gloo's bind on GitHub's runner (run 49107742965), with it the engine went on. The
-;; launcher points gloo at the loopback interface (GLOO_SOCKET_IFNAME=lo0), but a rule cannot name the address (the
-;; runner's finding, 2026-12-12: "localhost" limits the port, not the address), so a compromised runtime could also
-;; listen on another address: a named limitation (docs/platform/MACOS_MODEL.md). It connects to nothing by TCP.
-(allow network-bind network-inbound (local ip "localhost:*"))
+;; this rule the engine stopped at gloo's bind on GitHub's runner (run 49107742965), with it the engine went on. TCP
+;; only (no UDP). The launcher points gloo at the loopback interface (GLOO_SOCKET_IFNAME=lo0), but a rule cannot name
+;; the address ("localhost" limits the port, not the address: MS-26's finding), so a compromised runtime could bind
+;; and listen on another address (0.0.0.0 or ::) too. What holds that is the launcher, not this profile: its socket
+;; guard lists the server's internet sockets every second and kills the server on one off 127.0.0.1 and ::1
+;; (vllm_metal_launch.guard). Between two readings, up to about a second, such a listener can be reached: a named
+;; limitation (docs/platform/MACOS_MODEL.md). It connects to nothing by TCP or UDP.
+(allow network-bind network-inbound (local tcp "localhost:*"))
 
 ;; Apple's GPU (METAL "1", always here): the GPU driver's user clients and shared surfaces, and Metal's shader compiler
 ;; service (MLX compiles its kernels when they are first used). A CANDIDATE set (the classes Metal compute is known to

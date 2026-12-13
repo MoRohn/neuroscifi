@@ -63,7 +63,7 @@ one's agents before writing its own. The file is made exactly as above (the same
 | vLLM 0.35.0 and vllm-metal 0.35.0 | Their publishers' wheels from GitHub releases (`vllm-0.35.0+cpu-cp38-abi3-macosx_11_0_arm64.whl`, sha256 `31e7b8ca7809374be4040c48911f433a8e8a1a27909e7f96231585a0388653c7`; `vllm_metal-0.35.0-cp312-cp312-macosx_15_0_arm64.whl`, sha256 `71ae9c25f49e533e223bd4e1a7abababe79c968ec80389b7acd899ea66e352dc`; both checked against GitHub's own digests), in `deploy/macos/model/metal/requirements.lock` with every other wheel by sha256: MLX 0.32.5 (the plugin's exact pin), mlx-vlm 0.8.3, transformers 5.25.1, PyTorch 2.14.0. |
 | mlx-lm | The plugin asks for it from a git commit (`4cfc6478473b0668ede3eb0cc93f2a9181a15052`, newer than any release on PyPI): GitHub's archive of that commit, pinned by sha256 (`d6623b52ddbfbfd6059b0f3a431ad124199f71e376e3e33f1632b0ee0fb989d9`, `deploy/macos/model/metal/source.json`), built on your Mac offline into a wheel with build tools pinned by hash (`build.lock`) and installed without dependencies. It is Python only: no compiler is needed. |
 | The config and tokenizer | A GGUF file carries no Hugging Face config, so vLLM reads the model's config, tokenizer, chat template and generation settings from Qwen's own small files of the same pinned revision (catalog entry `qwen3-30b-a3b-instruct-2507-config`, 16 MB, each by sha256). |
-| `deploy/macos/model/vllm_metal_launch.py` | The launcher. It checks the file and the config files against their lines, then starts `vllm serve` under `deploy/macos/sandbox/model-vllm.sb` on a Unix socket (`--uds`, no TCP port) and the same front under `front.sb`. vLLM runs as two processes (its API server and its engine), so the memory watchdog reads the footprint of the whole process group (cap 60 GiB, an estimate). |
+| `deploy/macos/model/vllm_metal_launch.py` | The launcher. It checks the file and the config files against their lines, empties the cache folder, then starts `vllm serve` under `deploy/macos/sandbox/model-vllm.sb` with its HTTP API on a Unix socket (`--uds`; the engine's gloo still opens a TCP port, below) and the same front under `front.sb`. vLLM runs as two processes (its API server and its engine), so the memory watchdog reads the footprint of the whole process group and of any process that left it (cap 60 GiB, an estimate), and a socket guard watches their internet sockets (below). |
 | `src/neuroscifi/machine/darwin/model_metal.py` | Installs the environment, writes the launcher's settings (`~/.config/neuroscifi/inference/model-metal.json`) and the two agents. |
 
 **What vLLM is asked.** The Spark's `deploy/vllm/vllm.env` flags that vllm-metal accepts: the served name, the KV cache
@@ -75,15 +75,30 @@ vllm-metal sizes from that alone), `NSF_VLLM_EXTRA_ARGS`, a key of its own (the 
 your environment: offline (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`), no usage reports, its home, caches, temporary
 files and ZeroMQ sockets in its own folders.
 
-**Its sandbox.** `model-vllm.sb` is `model.sb`'s rules for a Python program with its own environment, and four
-more, each one seen needed on GitHub's runner: it may fork (vLLM runs its engine as a second process of the same
-interpreter); it may start Apple's `/usr/bin/vm_stat` (vllm-metal reads the swap counters before it sizes the KV cache,
-its check that the cache can be held without swapping); it may use POSIX semaphores named `/mp-…` (the locks between
-the two processes); and it may listen on a TCP port: PyTorch's gloo, vLLM's control plane between processes, listens
-on one even for a single process. The launcher points gloo at the loopback interface (`GLOO_SOCKET_IFNAME=lo0`), but a
-sandbox rule cannot hold a listener to an address, so a compromised server could listen on another one: a named
-limitation, as for the search engine's port. It connects to nothing by TCP; its other sockets are Unix sockets in its
-own folder (`~/Library/Caches/neuroscifi/v`). On the runner's virtual Mac its GPU is `AppleParavirtDeviceUserClient`,
+**Its sandbox, and what it does not hold.** `model-vllm.sb` is `model.sb`'s rules for a Python program with its own
+environment, and four more, each one seen needed on GitHub's runner:
+
+- it may fork: vLLM's API server cannot run its engine in its own process (vLLM 0.35 builds the engine client of its
+  asynchronous server as a second process whatever `VLLM_ENABLE_V1_MULTIPROCESSING` says), so the engine is a second
+  process of the same interpreter. A process can leave the group with `setsid()`, so the launcher also finds every
+  process of your account running the environment's interpreter (the launchers themselves run on the resolved
+  CPython, never by the environment's name): they count in the memory cap, the socket guard watches them, and they are
+  killed before each start and after each stop. One that starts the interpreter under another name is not found;
+- it may start Apple's `/usr/bin/vm_stat` (vllm-metal reads the swap counters before it sizes the KV cache, its check
+  that the cache can be held without swapping), and no other program but its own interpreter;
+- it may use POSIX semaphores named `/mp-…` (multiprocessing's locks between the two processes);
+- it may bind and listen on TCP ports (TCP only, no UDP): PyTorch's gloo, vLLM's control plane between processes,
+  listens on one even for a single process, and vLLM's rendezvous is already a file, not a TCP store. **The profile
+  cannot hold that listener to the loopback address**: a rule names a port, not an address, so a compromised server
+  could listen on `0.0.0.0` or `::` too. The launcher points gloo at the loopback interface (`GLOO_SOCKET_IFNAME=lo0`,
+  `VLLM_HOST_IP=127.0.0.1`), and its socket guard lists the internet sockets (TCP and UDP, lsof) of the server's
+  processes every second and kills them all on one not on `127.0.0.1` or `::1` (or when they cannot be read 5 times in
+  a row); launchd starts it again. Between two readings, up to about a second, such a listener can be reached from your
+  network: a named limitation, which the owner decides on.
+
+It connects to nothing by TCP or UDP; its other sockets are Unix sockets in its own folder
+(`~/Library/Caches/neuroscifi/v`). Its cache folder is emptied whole before each start, so nothing one run writes is
+there for the next. On the runner's virtual Mac its GPU is `AppleParavirtDeviceUserClient`,
 one class more than the candidate set of `model.sb`: the profile opens it only when the launcher finds a virtual Mac
 (`kern.hv_vmm_present` 1, its switch `VIRTUAL`), so on a Mac Studio the class stays closed.
 

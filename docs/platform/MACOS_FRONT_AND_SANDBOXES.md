@@ -88,6 +88,7 @@ build's `bin/python3.12` re-executes `Python.app` inside the framework; `contain
 | `runtime.sb` | the model, speech recognition, speech synthesis behind the front (one text today) | its program, runtime, code, model folder, cache and log folders | its cache and log folders, its socket | listens on its Unix socket only: no TCP at all; nothing out |
 | `service.sb` | a runtime that must listen on a TCP port itself (a named limitation, below) | the same | the same | listens on its port or socket; nothing out |
 | `memory.sb` | the memory models' server | its program, runtime, venv, code, two model folders, key file, cache | its cache, its two sockets | listens on its two sockets; no TCP, no name lookup |
+| `model-vllm.sb` | vLLM with its Metal plugin, behind the front (MS-24a, `docs/platform/MACOS_MODEL.md`) | its program, runtime, environment, model folder, config folder, cache | its cache and socket folders' contents | listens on Unix sockets in its folder AND on TCP ports (PyTorch's gloo; no rule holds them to loopback: the launcher's socket guard kills it on a listener elsewhere); connects to its own sockets only; may fork, start `vm_stat`, use `/mp-…` semaphores |
 | `forward.sb` | the memory forwarder | its program, runtime, code (never the memory key: it is not in the list) | nothing | listens on its two ports; connects to the server's two sockets |
 
 **What a profile cannot do on macOS: name an address.** In a network rule the host is `*` or `localhost`, nothing
@@ -100,7 +101,8 @@ and that `(remote ip "localhost:PORT")` lets a child connect to the machine's ne
   only (the front refuses any other address); the probe's `bind-wildcard` control records the gap as a known limit
   (it expects the bind to succeed, and fails, to be revisited, if a later macOS refuses it). It concerns only the
   profiles that are given a port: the front, the forwarder, and `service.sb` (a runtime that must listen on TCP
-  itself, a named limitation). The runtimes behind the front get `runtime.sb`, which allows no TCP at all (its
+  itself, a named limitation), and `model-vllm.sb`, which may listen on any TCP port (PyTorch's gloo picks its own),
+  behind the launcher's socket guard only (`docs/platform/MACOS_MODEL.md`). The runtimes behind the front get `runtime.sb`, which allows no TCP at all (its
   `bind-tcp` control: 127.0.0.1, 0.0.0.0 and :: are all refused). The security re-review accepts the gap for the
   front and the forwarder as a named limit until MS-26;
 - no profile has an outbound rule by IP: the front reaches its runtime by the runtime's Unix socket only (a port

@@ -28,7 +28,20 @@ not used: the front checks the key, and the socket is in a folder only this acco
 environment of the launcher's: offline, no usage reports, its caches, temporary files and ZeroMQ sockets in its own
 folders, gloo on the loopback interface. vLLM runs as two processes (its API server and its engine), so the memory
 watchdog of deploy/macos/contain.py reads the footprint of the whole process group, not of the first process alone.
-The standard library only; run as `<venv>/bin/python -I -S vllm_metal_launch.py ...`."""
+
+What its profile cannot hold, the launcher watches (MS-24a, the security review of a27baa6e): model-vllm.sb lets it
+listen on a TCP port, because PyTorch's gloo does even for one process, and a rule cannot name the address. Every
+second the launcher lists the internet sockets (TCP and UDP, lsof) of the server's process group and of every other
+process of this account still running the environment's interpreter (one that left the group with setsid()); on one
+not on 127.0.0.1 or ::1, or when they cannot be read 5 times in a row, it kills them all and launchd starts the server
+again. Those other processes are counted in the memory cap too, and killed before each start and after each stop. A
+process that starts the interpreter under another name (argv[0]) is not found this way: a named limitation.
+
+Before each start the cache folder is emptied whole (shutil.rmtree, which does not follow links on macOS), so nothing
+the server wrote in one run is there for the next.
+
+The standard library only; run by the environment's CPython itself (the venv's python resolved, -I -S), so that only
+the server's processes go by the environment's name."""
 from __future__ import annotations
 
 import argparse
@@ -37,8 +50,12 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
+import signal
 import stat
+import subprocess
 import sys
+import threading
 
 HERE = Path(__file__).resolve().parent
 MACOS = HERE.parent
@@ -50,6 +67,10 @@ KEYS = ("venv", "python", "model", "file", "config_dir", "config_files", "key_fi
 SOCKET_NAME = "model.sock"
 ZMQ_NAME = 36                   # vLLM names its ZeroMQ sockets by a uuid4: 36 characters in the socket folder
 PROC_PGRP_ONLY = 2              # <libproc.h>: proc_listpids() of one process group
+LSOF = "/usr/sbin/lsof"
+LOOPBACK = ("127.0.0.1", "::1")
+IP_POLL = 1.0                   # seconds between two readings of the server's internet sockets
+IP_UNREAD = 5                   # readings in a row that failed, after which the server is killed
 
 
 def _load(name, path):
@@ -60,6 +81,10 @@ def _load(name, path):
 
 
 base = _load("nsf_memory_launch", MACOS / "memory" / "launch.py")     # supervise, check_files, catalog_digest ...
+# vLLM may take longer than launchd's 20 s (its ExitTimeOut) to end after a SIGTERM; launchd then kills this launcher
+# and vLLM's group, a session of its own, lived on (GitHub's runner, run 49113087230). So its group is killed after 10
+# s, well inside launchd's 20, in this launcher's own copy of launch.py only.
+base.STOP_SECONDS = 10.0
 
 
 def _whole(value) -> bool:
@@ -221,37 +246,22 @@ def plain_socket(config) -> None:
         base._remove(path)
 
 
-def fresh_tmp(config) -> str:
-    """The temporary folder inside the cache folder, emptied before each start (vLLM's process group store of an
-    earlier start is left there): a plain folder of this account, never a link."""
+def fresh_cache(config) -> str:
+    """The cache folder emptied whole before each start (vLLM's caches, its process group store and temporary files:
+    nothing of an earlier run is kept for the next), then made again, a plain folder of this account (own_folder),
+    with its temporary folder. shutil.rmtree removes without following a link (its fd-based way, which macOS has:
+    shutil.rmtree.avoids_symlink_attacks); a cache folder that is itself a link is unlinked, never followed."""
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise SystemExit("vllm_metal_launch.py: this Python cannot remove a folder without following links in it")
+    cache = config["cache"]
+    if os.path.islink(cache) or os.path.isfile(cache):
+        os.unlink(cache)
+    elif os.path.isdir(cache):
+        shutil.rmtree(cache)
+    own_folder(cache)
     tmp = server_env(config)["TMPDIR"]
-    try:
-        seen = os.lstat(tmp)
-    except FileNotFoundError:
-        seen = None
-    if seen is not None and (stat.S_ISLNK(seen.st_mode) or not stat.S_ISDIR(seen.st_mode)):
-        base._remove(tmp)
-        seen = None
-    if seen is not None:
-        for name in os.listdir(tmp):
-            path = os.path.join(tmp, name)
-            if stat.S_ISDIR(os.lstat(path).st_mode):
-                _rmtree(path)
-            else:
-                base._remove(path)
-    os.makedirs(tmp, exist_ok=True, mode=0o700)
+    os.mkdir(tmp, 0o700)
     return tmp
-
-
-def _rmtree(path) -> None:
-    """Remove a folder of the cache's temporary folder without following a link in it."""
-    for name in os.listdir(path):
-        inner = os.path.join(path, name)
-        if stat.S_ISDIR(os.lstat(inner).st_mode):
-            _rmtree(inner)
-        else:
-            base._remove(inner)
-    os.rmdir(path)
 
 
 def refused_file(config) -> str:
@@ -285,6 +295,111 @@ def _group_pids(pgid) -> list:
     return found
 
 
+def _processes():
+    """(pid, argv[0], the path it was started by) of the processes whose arguments this account may read: macOS's
+    proc_listallpids and sysctl KERN_PROCARGS2 (another account's are refused), /proc on Linux (the tests' stand-in)."""
+    if sys.platform == "darwin":
+        lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+        count = lib.proc_listallpids(None, 0)
+        buffer = (ctypes.c_int * (max(count, 0) + 256))()
+        got = lib.proc_listallpids(buffer, ctypes.sizeof(buffer))
+        argmax, size = ctypes.c_int(0), ctypes.c_size_t(ctypes.sizeof(ctypes.c_int))
+        if got <= 0 or lib.sysctl((ctypes.c_int * 2)(1, 8), 2, ctypes.byref(argmax), ctypes.byref(size), None, 0):
+            raise OSError(ctypes.get_errno(), "the processes could not be listed")
+        for pid in buffer[:got]:
+            if pid <= 0:
+                continue
+            raw = ctypes.create_string_buffer(argmax.value)
+            size = ctypes.c_size_t(argmax.value)
+            if lib.sysctl((ctypes.c_int * 3)(1, 49, pid), 3, raw, ctypes.byref(size), None, 0):
+                continue                                    # another account's, or it ended
+            data = raw.raw[4:size.value]                    # argc, then the path it was started by, then argv
+            path, _, rest = data.partition(b"\0")
+            yield pid, os.fsdecode(rest.lstrip(b"\0").split(b"\0", 1)[0]), os.fsdecode(path)
+        return
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            if os.stat(f"/proc/{entry}").st_uid != os.getuid():
+                continue
+            with open(f"/proc/{entry}/cmdline", "rb") as fh:
+                first = fh.read().split(b"\0", 1)[0]
+        except OSError:
+            continue
+        yield int(entry), os.fsdecode(first), os.fsdecode(first)
+
+
+def strays(config, *, processes=_processes) -> list:
+    """The processes of this account running the environment's interpreter (argv[0] or the path it was started by
+    inside the environment's folder) other than this launcher: the server's, in its group or not."""
+    venv = os.path.abspath(config["venv"]) + os.sep
+    return [pid for pid, first, path in processes() if pid != os.getpid()
+            and (os.path.abspath(first).startswith(venv) or os.path.abspath(path).startswith(venv))]
+
+
+def kill_strays(config, when, *, processes=_processes) -> list:
+    """Kill (SIGKILL) every process strays() finds, saying so in the log; [] when there is none."""
+    found = strays(config, processes=processes)
+    for pid in found:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    if found:
+        base.log(f"server: {len(found)} process(es) of its environment still running {when}, killed: {found}")
+    return found
+
+
+def ip_sockets(pids, *, run=subprocess.run) -> list:
+    """The local addresses ("127.0.0.1:5000", "[::1]:5000", "*:5000") of every internet socket (TCP and UDP,
+    listening, bound or connected) of processes `pids`, read with lsof. lsof's status 1 also means that one of them
+    ended, so its listing is read either way; OSError when lsof gives another status."""
+    done = run([LSOF, "-nP", "-a", "-p", ",".join(str(int(p)) for p in pids), "-i", "-F", "n"], capture_output=True,
+               text=True, errors="replace", timeout=10, stdin=subprocess.DEVNULL)
+    if done.returncode not in (0, 1):
+        raise OSError(f"lsof gave exit status {done.returncode}")
+    return [line[1:].split("->", 1)[0] for line in (done.stdout or "").splitlines() if line.startswith("n")]
+
+
+def on_loopback(name) -> bool:
+    host, sep, port = name.rpartition(":")
+    return bool(sep) and port.isdigit() and host.strip("[]").split("%", 1)[0] in LOOPBACK
+
+
+def guard(pgid, config, done, found, seen, *, pids=None, others=None, read=ip_sockets, poll=IP_POLL,
+          unread=IP_UNREAD) -> None:
+    """Until `done` is set, every `poll` seconds: the members (the group `pgid` and strays()) into seen["strays"],
+    then their internet sockets; on one not on 127.0.0.1 or ::1, or after `unread` readings in a row that failed,
+    append why to `found` and kill them all. Run in a thread of its own beside the memory watchdog."""
+    pids = pids or _group_pids
+    others = others or (lambda: strays(config))
+    missed, extra = 0, []
+    while not done.wait(poll):
+        try:
+            extra = others()
+            seen["strays"] = extra
+            members = sorted(set(pids(pgid)) | set(extra))
+            outside = [name for name in read(members) if not on_loopback(name)]
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            missed += 1
+            if missed < unread:
+                continue
+            found.append(f"its internet sockets could not be read {missed} times in a row ({type(error).__name__})")
+        else:
+            missed = 0
+            if not outside:
+                continue
+            found.append(f"it held an internet socket on {', '.join(sorted(set(outside)))}, not on 127.0.0.1 or ::1")
+        base._kill(pgid)
+        for pid in extra:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        return
+
+
 def group_footprint(pgid, *, pids=_group_pids, read=None) -> int:
     """The footprint of every process of the group `pgid` together (vLLM's API server and its engine, which holds the
     model): contain.footprint of each. OSError when the group's first process cannot be read (it ended); a member that
@@ -301,8 +416,24 @@ def group_footprint(pgid, *, pids=_group_pids, read=None) -> int:
     return total
 
 
-def _watch_group(child, cap, *, poll):
-    return base.contain_module().watch(child, cap, poll=poll, read=group_footprint)
+def guarded_watch(config, *, guard_args=None):
+    """The server's watchdog: contain.watch on the footprint of its group and of the strays the socket guard last
+    found, with the socket guard (guard()) in a thread beside it."""
+    def run(child, cap, *, poll):
+        done, found, seen = threading.Event(), [], {}
+
+        def footprint(pgid):
+            return group_footprint(pgid, pids=lambda g: sorted(set(_group_pids(g)) | set(seen.get("strays", ()))))
+        thread = threading.Thread(target=guard, args=(child.pid, config, done, found, seen),
+                                  kwargs=guard_args or {}, name="nsf-ip-sockets", daemon=True)
+        thread.start()
+        try:
+            return base.contain_module().watch(child, cap, poll=poll, read=footprint)
+        finally:
+            done.set()
+            if found:
+                base.log(f"server: stopped by the socket guard: {found[0]}; launchd starts it again")
+    return run
 
 
 def serve(config, *, watch=None) -> int:
@@ -317,12 +448,16 @@ def serve(config, *, watch=None) -> int:
         return 0                        # launchd must not start it again every 10 s; the log and status say why
     own_folder(config["sockets"])
     empty_sockets(config)
-    fresh_tmp(config)
+    kill_strays(config, "before its start")
+    fresh_cache(config)
     base.log(f"server: starting vLLM with its Metal plugin on Apple's GPU ({config['max_seqs']} requests at once, at "
              f"most {config['max_len']} tokens each, a KV cache of {config['kv_bytes'] / 2 ** 30:.1f} GiB), memory "
              f"cap {config['cap_bytes'] / 2 ** 30:.1f} GiB for its processes together")
-    return base.supervise(server_argv(config), server_env(config), config["cap_bytes"], config["pid_files"]["server"],
-                          "server", watch=watch or _watch_group)
+    try:
+        return base.supervise(server_argv(config), server_env(config), config["cap_bytes"],
+                              config["pid_files"]["server"], "server", watch=watch or guarded_watch(config))
+    finally:
+        kill_strays(config, "after it ended")
 
 
 def front(config, *, watch=None) -> int:

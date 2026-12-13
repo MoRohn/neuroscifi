@@ -193,7 +193,9 @@ class VllmMetal(_model.LlamaServer):
                   "pid_files": {"server": str(self.supervision.pid_file(labels["server"], home=home)),
                                 "front": str(self.supervision.pid_file(labels["front"], home=home))}}
         _asr._write_json(config_path, config)
-        launcher = [str(self.python(home)), "-I", "-S", str(self.folder() / LAUNCHER)]
+        # the launchers run on the environment's CPython itself, not by the environment's name: every process started
+        # by that name is the server's (vllm_metal_launch.strays), and only the standard library is used (-I -S)
+        launcher = [os.path.realpath(self.python(home)), "-I", "-S", str(self.folder() / LAUNCHER)]
         self.supervision.install(_model.SERVER, [*launcher, "server", "--config", str(config_path)])
         self.supervision.install(_model.FRONT, [*launcher, "front", "--config", str(config_path)])
         return {"metal": True}

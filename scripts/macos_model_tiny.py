@@ -24,6 +24,11 @@ the server runs on the processor (the Metal build is compiled, and is not run). 
                       by its hash, and mlx-lm built from its pinned archive), as setup makes it; the versions it holds
   metal               vllm-metal only: one MLX operation on Apple's GPU in that environment, outside any sandbox and
                       under model-vllm.sb: "works", "refused under the profile" or "cannot check" (no GPU outside either)
+  controls --work DIR vllm-metal only: what model-vllm.sb refuses, tried under it with the server's own values (TCP
+                      out, the home folder read and written, the cache and socket folders renamed or removed, /bin/sh
+                      started, UDP), what it allows (a TCP listener on 127.0.0.1, vm_stat), the listener on 0.0.0.0
+                      it cannot refuse (a known limit), and the launcher's socket guard against that listener (killed)
+                      and against one on 127.0.0.1 (kept)
   gloo                vllm-metal only: a gloo process group of one process (vLLM's own: a file:// store) in that
                       environment, outside any sandbox, with each transport setting torch reads: whether it listens
                       on TCP, and where (lsof)
@@ -197,6 +202,111 @@ def metal(a) -> int:
         if out["outside"].get("ok") else "cannot check"
     _write(a.evidence, "metal.json", out)
     return 0 if out["verdict"] == "works" else 3
+
+
+CONTROLS = r"""
+import errno, json, os, socket, subprocess, sys
+home, cache, sockets = sys.argv[1:4]
+out = {}
+def tried(name, expect, act):
+    try:
+        act()
+        got = "allowed"
+    except PermissionError as error:
+        got = "refused (" + errno.errorcode.get(error.errno, str(error.errno)) + ")"
+    except OSError as error:
+        got = "error " + errno.errorcode.get(error.errno or 0, "?") + ": " + str(error)[:120]
+    out[name] = {"expect": expect, "got": got, "as_expected": got.startswith(expect)}
+def listen(family, kind, host):
+    def act():
+        with socket.socket(family, kind) as s:
+            s.bind((host, 0))
+            if kind == socket.SOCK_STREAM:
+                s.listen(1)
+    return act
+def connect():
+    with socket.create_connection(("140.82.112.3", 443), timeout=10):
+        pass
+tried("tcp out (github.com:443)", "refused", connect)
+tried("read the home folder", "refused", lambda: os.listdir(home))
+tried("write in the home folder", "refused", lambda: open(os.path.join(home, ".nsf-control"), "w").close())
+tried("rename the cache folder", "refused", lambda: os.rename(cache, cache + ".moved"))
+tried("remove the socket folder", "refused", lambda: os.rmdir(sockets))
+tried("start /bin/sh", "refused", lambda: subprocess.run(["/bin/sh", "-c", "true"], check=True))
+tried("udp on 127.0.0.1", "refused", listen(socket.AF_INET, socket.SOCK_DGRAM, "127.0.0.1"))
+tried("tcp listener on 127.0.0.1", "allowed", listen(socket.AF_INET, socket.SOCK_STREAM, "127.0.0.1"))
+tried("start /usr/bin/vm_stat", "allowed", lambda: subprocess.run(["/usr/bin/vm_stat"], check=True,
+                                                                   capture_output=True))
+tried("tcp listener on 0.0.0.0 (the profile cannot refuse it: the socket guard's case)", "allowed",
+      listen(socket.AF_INET, socket.SOCK_STREAM, "0.0.0.0"))
+print(json.dumps(out))
+"""
+
+HOLD = r"""
+import socket, sys, time
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.bind((sys.argv[1], 0))
+s.listen(1)
+print("listening", flush=True)
+time.sleep(60)
+"""
+
+
+def controls(a) -> int:
+    """model-vllm.sb's refusals and allowances tried under it with the server's values, and the launcher's socket
+    guard (real lsof) against a contained listener on 0.0.0.0 (it must be killed) and on 127.0.0.1 (kept)."""
+    import threading
+    native = _server(provider="vllm-metal")
+    launch = _launcher()
+    config = launch.read_config(_settings(a))
+    launch.own_folder(config["cache"])
+    launch.own_folder(config["sockets"])
+    launch.empty_sockets(config)
+    env = launch.server_env(config)
+    os.makedirs(env["TMPDIR"], exist_ok=True)
+    values = launch.server_values(config)
+    python = str(native.python(Path.home()))
+    contain = launch.base.contain_module().contain
+    argv = contain([python, "-I", "-B", "-c", CONTROLS, str(Path.home()), config["cache"], config["sockets"]],
+                   "model-vllm", values)
+    done = subprocess.run(argv, capture_output=True, text=True, timeout=300, env=env, cwd="/")
+    last = (done.stdout or "").strip().splitlines()[-1:] or ["{}"]
+    try:
+        out = {"profile": json.loads(last[0])}
+    except ValueError:
+        out = {"profile": {}, "error": f"exit status {done.returncode}: " + (done.stderr or "").strip()[-600:]}
+    guarded = {}
+    for host, expect in (("0.0.0.0", "killed"), ("127.0.0.1", "kept")):
+        child = subprocess.Popen(contain([python, "-I", "-B", "-c", HOLD, host], "model-vllm", values), env=env,
+                                 cwd="/", stdout=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            ready = child.stdout.readline().strip() == "listening"
+            stop, found = threading.Event(), []
+            thread = threading.Thread(target=launch.guard, args=(child.pid, config, stop, found, {}),
+                                      kwargs={"others": lambda: []}, daemon=True)
+            began = time.monotonic()
+            thread.start()
+            try:
+                child.wait(timeout=6)
+            except subprocess.TimeoutExpired:
+                pass
+            stop.set()
+            thread.join(15)
+            got = "killed" if child.poll() is not None else "kept"
+            guarded[host] = {"listening": ready, "expect": expect, "got": got, "seconds": round(
+                time.monotonic() - began, 1), "why": found[:1], "as_expected": ready and got == expect}
+        finally:
+            try:
+                os.killpg(child.pid, 9)
+            except ProcessLookupError:
+                pass
+            child.wait()
+    out["socket_guard"] = guarded
+    rows = list(out["profile"].values()) + list(guarded.values())
+    out["verdict"] = "as expected" if rows and all(r["as_expected"] for r in rows) and "error" not in out \
+        else "not as expected"
+    _write(a.evidence, "controls.json", out)
+    return 0 if out["verdict"] == "as expected" else 1
 
 
 def _launcher():
@@ -478,14 +588,21 @@ def probe_small(a) -> int:
     entry = {"service": "model", "served": SMALL["served"], "repo": SMALL["repo"], "revision": SMALL["revision"],
              "licence": SMALL["licence"], "files": [_small_line(a.work)]}
     weights.catalog = lambda: {**real, SMALL["served"]: entry}     # this process only: the small file's catalog line
-    post = client.Context.post
+    post, stream = client.Context.post, client.Context.stream
+
+    def asked(path, payload):
+        if path == "/v1/chat/completions" and isinstance(payload, dict):
+            return {**payload, "chat_template_kwargs": NO_THINKING}
+        return payload
 
     def no_thinking(self, path, payload, **kw):
-        if path == "/v1/chat/completions" and isinstance(payload, dict):
-            payload = {**payload, "chat_template_kwargs": NO_THINKING}
-        return post(self, path, payload, **kw)
+        return post(self, path, asked(path, payload), **kw)
+
+    def no_thinking_streamed(self, path, payload, **kw):
+        return stream(self, path, asked(path, payload), **kw)
 
     client.Context.post = no_thinking                               # this process only (see the module's notes)
+    client.Context.stream = no_thinking_streamed
     endpoints = {"model": ("127.0.0.1", a.port)} if a.port != PORT else None
     keys = {"model": Path(a.key)} if a.key else None
     report = contract.probe(["model"], only=["L4", "L5"], expected={"model": SMALL["served"]}, endpoints=endpoints,
@@ -541,7 +658,7 @@ def stop(a) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     ap.add_argument("step", choices=("build", "converter", "tiny", "serve", "probe", "stop", "runtime", "metal", "gloo",
-                                     "small"))
+                                     "small", "controls"))
     ap.add_argument("--evidence", type=Path, required=True)
     ap.add_argument("--work", type=Path, help="tiny, serve, probe: the folder the tiny model is made in")
     ap.add_argument("--metal", choices=("0", "1"), default="0", help="build: with Metal (1) or without (0)")
@@ -552,10 +669,11 @@ def main(argv=None) -> int:
                     help="serve, probe, stop: the local model's provider")
     ap.add_argument("--model", choices=("tiny", "small"), default="tiny", help="serve, probe: the file they use")
     a = ap.parse_args(argv)
-    if a.step in ("tiny", "serve", "probe", "metal", "small") and a.work is None:
+    if a.step in ("tiny", "serve", "probe", "metal", "small", "controls") and a.work is None:
         ap.error(f"{a.step} needs --work")
     return {"build": build, "converter": converter, "tiny": tiny, "serve": serve, "probe": probe,
-            "stop": stop, "runtime": runtime, "metal": metal, "gloo": gloo, "small": small}[a.step](a)
+            "stop": stop, "runtime": runtime, "metal": metal, "gloo": gloo, "small": small,
+            "controls": controls}[a.step](a)
 
 
 if __name__ == "__main__":

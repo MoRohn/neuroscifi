@@ -287,9 +287,9 @@ def _loopback(filter_, name=None) -> bool:
     side, kind, target = filter_[0], filter_[1], filter_[2]
     if side not in ("local", "remote"):
         return False
+    if name == "model-vllm.sb" and kind == "tcp" and side == "local" and target == ("str", "localhost:*"):
+        return True                                       # TCP only: no UDP, and the launcher's socket guard behind it
     if kind == "ip":
-        if name == "model-vllm.sb" and side == "local" and target == ("str", "localhost:*"):
-            return True
         return target[0] == "string-append" and target[1] == ("str", "localhost:") and target[2][0] == "param"
     if name == "model-vllm.sb" and kind == "unix-socket" and target == ["subpath", ["param", ("str", "SOCKETS")]]:
         return True
@@ -309,8 +309,8 @@ def test_the_network_is_loopback_or_a_named_socket_only(name):
     assert outbound <= {"front.sb", "forward.sb", "model-vllm.sb"}
     socket_folder = [["remote", "unix-socket", ["subpath", ["param", ("str", "SOCKETS")]]]]
     assert [fs for ops, fs in _network("model-vllm.sb") if "network-outbound" in ops] == [socket_folder]
-    assert [f for ops, fs in _network("model-vllm.sb") for f in fs if f[1] == "ip"] == \
-        [["local", "ip", ("str", "localhost:*")]]                     # gloo's port: listen only, a named limitation
+    assert [f for ops, fs in _network("model-vllm.sb") for f in fs if f[1] in ("ip", "tcp", "udp")] == \
+        [["local", "tcp", ("str", "localhost:*")]]                    # gloo's port: TCP, listen only, guarded
     assert not _network("decode.sb")                         # the decode child has no network of any kind
     assert not [f for ops, fs in _network("memory.sb") for f in fs if f[1] == "ip"]   # memory: its sockets only
     assert _network("runtime.sb") == [(["network-bind", "network-inbound"],             # behind the front: its
