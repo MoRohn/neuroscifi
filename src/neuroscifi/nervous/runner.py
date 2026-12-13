@@ -160,7 +160,9 @@ def settle(db, task, services, result: loop.Result) -> dict:
     rep = report.build(objective=task["objective"], outcome=result.outcome, channel=result.channel,
                        episode=result.episode, steps=result.steps, levels=result.levels, reason=result.reason,
                        performed=result.performed, undo=result.undo, checked=result.checked,
-                       unchecked=result.unchecked, not_checked=result.not_checked,
+                       unchecked=result.unchecked, not_checked=result.not_checked, not_found=result.not_found,
+                       place=result.place, other_changes=result.other_changes,
+                       place_unchecked=result.place_unchecked,
                        reflex=result.skill is not None, skill=result.skill)
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
     usage = {"usage": result.usage} if result.usage is not None else {}

@@ -188,36 +188,28 @@ def _live_c000_calls() -> list:
     return out
 
 
-def test_today_c000_fails_with_the_live_traces_signature(tmp_path, captured):
+BASELINE = ROOT / "docs/nervous/evidence/2026-12-13-v1-naive-baseline/records.jsonl"
+BEFORE_REPAIR = "66ac82ed"                # v1-rc when the baseline was committed: the loop before lane N1's repair
+
+
+def test_before_the_repair_c000_failed_with_the_live_traces_signature():
     """The live model (N24 round 4, C/000): the same update call with the plan's names, sent again and again, the
-    token budget gone, the record's field unchanged. The naive stand-in on today's loop does the same."""
+    token budget gone, the record's field unchanged. Before the repair (commit 66ac82ed) the naive stand-in on the
+    loop did the same: this is that signature, read from the committed baseline records (v1 lane N1 changed the
+    loop, so a run today no longer shows it; the run after the repair is docs/nervous/evidence/
+    2026-12-13-v1-naive-after)."""
     live = _live_c000_calls()
     live_args = [json.loads(json.loads(c["args"])["value"]["text"]) for c in live[:3]]
     assert live_args == [{"record": "Floor mat", "value": "Bluebell Supply"}] * 3
-    task = next(t for t in tasks.generate("development", "C") if t.id == "development/C/000-set_field")
-    from neuroscifi.acceptance.nervous import arms as armmod
-    from neuroscifi.instance import store
-    arm = armmod.get("learning_off")
-    (tmp_path / "w").mkdir()
-    path = run._individual(tmp_path, arm, 0)
-    db = store.open_existing(path)
-    try:
-        rec = run.drive(db, path, arm, task, seed=0, errors=dict.fromkeys(standin.ERRORS, 0.0), workdir=tmp_path / "w",
-                        standin_mode="naive")
-    finally:
-        db.close()
+    records = [json.loads(line) for line in BASELINE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    (rec,) = [r for r in records if r.get("record") == "task" and r.get("task") == "development/C/000-set_field"
+              and r.get("seed") == 0 and r.get("arm") == "learning_off"]
+    assert rec["standin"]["mode"] == naive.MODE
     assert rec["runner"]["outcome"] == "exhausted" and rec["runner"]["reason"] == "budget_tokens"
     assert rec["checker"]["verdict"] == "fail" and rec["checker"]["why"] == "target_value"
     assert rec["runner"]["performed"] == 0 and rec["costs"]["tokens"] >= 24000
-    sent = [c for _, calls in captured for c in calls if c["function"]["name"] == "act"]
-    assert len(sent) >= 3 and len({c["function"]["arguments"] for c in sent}) == 1      # identical, every time
-    args = json.loads(json.loads(sent[0]["function"]["arguments"])["value"]["text"])
-    assert args == live_args[0]
-    answers = [json.loads(m["content"]) for m in captured[-1][0] if m["role"] == "tool"]
-    refusals = [a for a in answers if a["status"] == "refused"]
-    assert len(refusals) >= len(sent) - 1 and all("missing" not in a["reason"] for a in refusals)
     assert rec["standin"]["named_by_plan"] == 1 and rec["standin"]["corrected"] == 0
-    assert rec["standin"]["repeated"] == len(sent) - 1
+    assert rec["standin"]["named_by_percept"] == 0 and rec["standin"]["repeated"] >= 2
 
 
 # ---- what it does when the loop does say more (synthetic messages) ---------------------------------------------------

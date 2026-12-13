@@ -342,3 +342,6 @@ QUOTE_LEAD_INS = ("says", "said", "saying", "reads", "quote", "quoting", "titled
 # Why an action task asked a question instead of acting, before any episode (the runner, nervous/loop.py `route`):
 # the request names more than one place it could act in (two devices, or a device and this machine)
 OTHER_REASONS = OTHER_REASONS + ("place_unclear",)
+# --- v1 N1 --- spec-v1 N-d: the loop's word when a target the request names is not in the place before any act
+# (nervous/loop.py `absent_target`); the episode row stores no reason for it
+OTHER_REASONS = OTHER_REASONS + ("target_absent",)

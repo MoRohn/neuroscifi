@@ -103,7 +103,7 @@ def test_the_words_are_the_specs():
     assert all(re.fullmatch(r"\.[a-z]+(/[a-z]+)*", d) for d in vocab.PROTECTED_HOME_DIRS)
     # S2b (R-14): what follows these words is data; "named" and "called" name a place, so they are not here
     assert "says" in vocab.QUOTE_LEAD_INS and not {"named", "called"} & set(vocab.QUOTE_LEAD_INS)
-    assert vocab.OTHER_REASONS[-1] == "place_unclear"
+    assert vocab.OTHER_REASONS[-2:] == ("place_unclear", "target_absent")      # v1 N1 added target_absent last
     assert vocab.GUARD_METRICS == ("verified_step_rate", "skill_live_failure_rate", "routing_regret",
                                    "reinduction_rate", "tokens_per_verified_task")
 

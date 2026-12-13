@@ -57,6 +57,8 @@ REASON_WORDS = {
 }
 # --- S2b --- ruling R-14: the runner's word when the request names more than one place it could act in
 REASON_WORDS["place_unclear"] = "the request names more than one place, so which one was meant is not clear"
+# --- v1 N1 --- spec-v1 N-d: something the request names is not in the place (nervous/loop.py `absent_target`)
+REASON_WORDS["target_absent"] = "what the request names is not in the place"
 
 
 # Ruling R-12: what the final check read, one plain sentence per passed goal predicate (report.py and explain.py).

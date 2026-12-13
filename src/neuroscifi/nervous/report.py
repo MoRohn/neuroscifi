@@ -75,6 +75,12 @@ TEMPLATES["refused"] = "{Agent} did not do what was asked (OBJECT) because REASO
 TEMPLATES["refused_after_steps"] = ("{Agent} stopped before finishing what was asked (OBJECT) because REASON. COUNT "
                                     "earlier steps ran.")
 REFUSED_WORDS = "it was not allowed"
+# --- v1 N1 --- spec-v1 N-d: a target the request names that the reading before the acts did not show (NAME, in the
+# request's own words, and PLACE, the place's name, are filled last); the false-completion rule: what else changed
+TEMPLATES["not_found"] = '"NAME" was not found in PLACE; nothing was changed.'
+LIMITATIONS["other_changes"] = ("Other things in the place changed as well, outside what was asked, so the result is "
+                                "not counted as done: PATHS.")
+LIMITATIONS["place_unchecked"] = "Whether anything else in the place changed was not checked (WHY)."
 
 
 def trashed(undo) -> list:
@@ -110,11 +116,16 @@ def sentence(outcome: str, channel: str, objective: str, reason: str | None = No
 
 def build(*, objective: str, outcome: str, channel: str, episode: str | None, steps: int, levels, reason=None,
           performed: int = 0, reflex: bool = False, skill: str | None = None, undo=(), name: str | None = None,
-          checked=(), unchecked: bool = False, not_checked=()) -> dict:
+          checked=(), unchecked: bool = False, not_checked=(), not_found: str | None = None,
+          place: str | None = None, other_changes=(), place_unchecked: str | None = None) -> dict:
     """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
     said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
     read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
-    with why and kept under `action.not_checked`."""
+    with why and kept under `action.not_checked`. v1 N1: `not_found` (with `place`), the name the request gave of a
+    target the place did not show, said in TEMPLATES["not_found"]; `other_changes`, what changed in the place outside
+    the goal (the false-completion rule), said in LIMITATIONS["other_changes"] and kept under
+    `action.other_changes`; `place_unchecked`, why the place could not be compared (a NOT_CHECKED word), said in
+    LIMITATIONS["place_unchecked"]."""
     if outcome not in vocab.EPISODE_OUTCOMES or channel not in vocab.CHANNELS:
         raise ValueError("an outcome and a channel are vocabulary words")
     if unchecked and outcome != "unverified":
@@ -145,6 +156,11 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         limitations.append(LIMITATIONS["permanent"])
     if undo:
         limitations.append(LIMITATIONS["undo"])
+    if other_changes:
+        limitations.append(LIMITATIONS["other_changes"].replace("PATHS", "; ".join(other_changes)))
+    elif place_unchecked is not None:
+        limitations.append(LIMITATIONS["place_unchecked"].replace(
+            "WHY", words.NOT_CHECKED_WORDS.get(place_unchecked, words.NOT_CHECKED_WORDS["not_read"])))
     shown_as = "independent" if outcome == "verified" and "read_back" in evidence else channel
     action = {"episode": episode, "outcome": outcome, "channel": channel, "steps": int(steps),
               "levels": [lv for lv in vocab.LEVELS if lv in set(levels)], "reflex": bool(reflex),
@@ -152,8 +168,13 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
               "checked": [dict(c) for c in checked], "independent": outcome == "verified"}
     if not_checked:
         action["not_checked"] = [dict(c) for c in not_checked]
-    return {"answer": [{"text": sentence(outcome, shown_as, objective, reason, performed=performed, name=name,
-                                         unchecked=unchecked, in_part=in_part),
+    if other_changes:
+        action["other_changes"] = list(other_changes)
+    text = sentence(outcome, shown_as, objective, reason, performed=performed, name=name, unchecked=unchecked,
+                    in_part=in_part)
+    if not_found is not None:
+        text = TEMPLATES["not_found"].replace("PLACE", place or "the place").replace("NAME", not_found)
+    return {"answer": [{"text": text,
                         "type": "template", "status": "summary", "citations": [], "confidence": None}],
             "sources": [], "limitations": limitations, "live": False, "action": action}
 
