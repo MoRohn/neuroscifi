@@ -427,6 +427,18 @@ def _voice_engines_down(mode):
     return [k for k in needed if measured.get(k) not in (None, "ready")]
 
 
+# v1 N2: what a finished action whose result was not checked another way, or that stopped early, is shown as
+_ACT_PARTIAL = {"unverified": "Action ended; its result was not checked another way",
+                "exhausted": "Action stopped before finishing"}
+
+
+def _act_outcome(db, task_id):
+    """(the report's outcome word, its first sentence) of a finished action task, or (None, None)."""
+    row = db.execute("SELECT json_extract(result, '$.action.outcome'), json_extract(result, '$.answer[0].text') "
+                     "FROM web_tasks WHERE id=? AND json_valid(result)", (task_id,)).fetchone()
+    return (row[0], row[1]) if row else (None, None)
+
+
 def _candidate(activity, *, subsystem, priority, since=None, task_id=None, category=None, label=None, detail=None,
                step=None, secondary=(), concept=None, confidence=1.0, origin=None):
     return {"activity": activity, "concept": concept, "subsystem": subsystem, "priority": priority,
@@ -500,20 +512,27 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
         base = dict(subsystem="nervous" if acts else "web_cortex", task_id=t["id"], category=t["mode"],
                     label=_short(t["objective"]), origin=origin, since=t["finished_at"])
         age = now - t["finished_at"]
+        # v1 N2 (spec-v1 N-e): an action's report outcome (`result.action.outcome`) is the candidate's `outcome`; only
+        # `verified` is an achievement: `unverified` and `exhausted` (status partial) are said as what they are
+        outcome, said = _act_outcome(db, t["id"]) if acts else (None, None)
         if t["status"] == "failed":
             conditions.add("error")
             if age <= FINISHED_WINDOW:
                 cands.append(_candidate("waiting", priority="user_critical" if fg else "background", concept="error",
                                         detail=("An action task failed: " if acts else "A research task failed: ")
-                                        + _short(t["error"] or "no detail", 120), **base))
+                                        + _short(t["error"] or said or "no detail", 120), **base))
         elif t["status"] in ("completed", "partial") and age <= FINISHED_WINDOW:
             if not fg:
                 interactions.add("background_task_completed")
+            unchecked = acts and t["status"] == "partial"
             cands.append(_candidate("responding", priority="communication" if fg else "background",
-                                    concept="achievement",
-                                    detail=("Action finished" if acts else "Research finished")
-                                    + ((" with a partial result" if acts else " with a partial report")
-                                       if t["status"] == "partial" else ""), **base))
+                                    concept=None if unchecked else "achievement",
+                                    detail=(_ACT_PARTIAL.get(outcome, "Action finished with a partial result") if unchecked
+                                            else "Action finished" if acts else "Research finished")
+                                    + (" with a partial report" if t["status"] == "partial" and not acts else ""),
+                                    **base))
+        if acts and cands and cands[-1]["task_id"] == t["id"]:
+            cands[-1]["outcome"] = outcome
 
     if _findings(db, now, family):
         cands.append(_candidate("learning", subsystem="web_cortex", priority="background", concept="discovery",

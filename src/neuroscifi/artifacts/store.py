@@ -160,6 +160,11 @@ CREATE TABLE IF NOT EXISTS blobs(sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL,
 CREATE TABLE IF NOT EXISTS chunks(sha256 TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(sha256, n));
 CREATE TABLE IF NOT EXISTS layers(artifact_id TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('text','spec')),
   body TEXT NOT NULL, stored_at REAL NOT NULL, PRIMARY KEY(artifact_id, kind));
+-- v1 N-g (artifacts/revise.py): where a made artifact was written into an owner's folder (its generated base for the
+-- next revision) and the one open preview of a proposed write per artifact; both go with the artifact on a forget
+CREATE TABLE IF NOT EXISTS placements(path TEXT PRIMARY KEY, artifact_id TEXT NOT NULL, sha256 TEXT NOT NULL,
+  placed_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS previews(artifact_id TEXT PRIMARY KEY, body TEXT NOT NULL, made_at REAL NOT NULL);
 """
 
 
@@ -406,6 +411,9 @@ class Sidecar:
                     db.execute("DELETE FROM chunks WHERE sha256=?", (sha,))
                     blobs += db.execute("DELETE FROM blobs WHERE sha256=?", (sha,)).rowcount
                 layers = sum(db.execute("DELETE FROM layers WHERE artifact_id=?", (i,)).rowcount for i in ids)
+                for i in ids:                   # v1 N-g: a forgotten artifact is no longer anyone's base or preview
+                    db.execute("DELETE FROM placements WHERE artifact_id=?", (i,))
+                    db.execute("DELETE FROM previews WHERE artifact_id=?", (i,))
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:

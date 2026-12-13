@@ -81,15 +81,15 @@ def test_r12_text_the_model_composed_and_wrote_is_done_not_independently_checked
     action = out["result"]["action"]
     assert (out["status"], action["outcome"], action["channel"]) == ("partial", "unverified", "same_channel")
     assert [c["evidence"] for c in action["checked"]] == ["composed"]
-    assert out["result"]["answer"][0]["text"].startswith("Your Neuro agent acted on the request; done, not "
-                                                         "independently checked: Fill in your name")
+    assert out["result"]["answer"][0]["text"].startswith("Your Neuro agent acted on the request; the result was not "
+                                                         "checked another way: Fill in your name")    # v1 N2
     assert vocab.TASK_STATUS_OF[action["outcome"]] == out["status"]
     episode = record.episode(db, action["episode"])
     assert (episode["outcome"], episode["channel"], episode["reason"]) == ("unverified", "same_channel", None)
     # never a skill's source: the skills lane takes verified, independently checked episodes only
     assert skills.candidates(db, episode["intent_class"], episode["env_class"], 1) == []
     _rows, lines = explain.explain(db, task_id, 0.0)
-    assert any(line.startswith("Outcome: done, not independently checked") for line in lines), lines
+    assert any(line.startswith("Outcome: acted, not checked another way") for line in lines), lines     # v1 N2
     assert "What the final check read: textbox shows “Bob” and holds the text that was written; whether that text " \
            "is right was not checked." in lines
 
@@ -156,8 +156,8 @@ def test_r12_report_words_and_mapping():
     rep = report.build(objective="Sort the list", outcome="unverified", channel="same_channel", episode=None, steps=1,
                        levels=["cli"], checked=[{"p": "file_exists", "subject": "names.txt", "value": None,
                                                  "evidence": "composed"}], unchecked=True)
-    assert rep["answer"][0]["text"] == ("Your Neuro agent acted on the request; done, not independently checked: "
-                                        "Sort the list.")
+    assert rep["answer"][0]["text"] == ("Your Neuro agent acted on the request; the result was not checked another "
+                                        "way: Sort the list.")                                      # v1 N2
     assert "What the final check read: the file names.txt exists and holds the text that was written; whether that " \
            "text is right was not checked." in rep["limitations"]
     assert rep["action"]["independent"] is False

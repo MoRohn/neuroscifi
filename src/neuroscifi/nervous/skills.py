@@ -816,7 +816,26 @@ def retire(db, skill_id: str, now: float) -> dict:
             ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row), decision="revert",
                                        decided_by="owner", now=now)
         record.move_skill(db, skill_id, row["state"], "retired", "owner", now, ledger_id=ledger)
+        _unroute(db, skill_id, now)
     return {"retired": skill_id}
+
+
+def _unroute(db, skill_id: str, now: float) -> None:
+    """A retired skill's reflex steps stop counting in the routing figures (spec v1 N-f, lane n2): while the skill was
+    active they moved the routes as any performed step does (routing learns from them); at retirement each is taken
+    back (routing.unlearn), at the place class of the look before it (the episode's own when that look is gone)."""
+    from . import routing
+    half_life = config.load(db).config.retention_half_life_days
+    rows = db.execute(
+        "SELECT s.intention, s.level, s.device, s.verdict, s.at, e.environment, coalesce(p.env_class, e.env_class) "
+        "FROM nervous_steps s JOIN nervous_episodes e ON e.id = s.episode_id "
+        "LEFT JOIN nervous_percepts p ON p.digest = s.before_digest "
+        "WHERE e.skill_id=? AND e.reflex=1 AND s.decision='allowed' AND s.result='performed' AND s.verdict IS NOT NULL",
+        (skill_id,)).fetchall()
+    for intention, level, device, verdict, at, environment, env_class in rows:
+        verb = (json.loads(intention) if isinstance(intention, str) else intention)["verb"]
+        routing.unlearn(db, {"env_class": env_class, "environment": environment, "verb": verb, "level": level,
+                             "device": device, "verdict": verdict}, at, now, half_life_days=half_life)
 
 
 def retired_carried(db, episode: dict) -> bool:

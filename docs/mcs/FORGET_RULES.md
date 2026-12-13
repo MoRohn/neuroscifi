@@ -25,7 +25,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 | database | tables | cascade | scrub | orphan | expires | tombstone | numbers | audit | owner_copy | config | unrelated | gap |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | individual | 101 | 37 | 15 | 15 | 3 | 7 | 12 | 3 | 0 | 4 | 5 | 0 |
-| artifacts | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| artifacts | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | webcache | 5 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | pocket | 13 | 4 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | inference | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -148,6 +148,8 @@ The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text l
 | `blobs` | cascade | `artifacts.store:_sweep_after`<br>`artifacts.store:Sidecar.drop`<br>`artifacts.store:reconcile`<br>replay: `artifacts.store:after_restore` | `tests/artifacts/test_artifact_forget.py::test_forget_an_artifact_and_everything_made_from_it`<br>`tests/artifacts/test_artifact_forget.py::test_reconcile_sweeps_unnamed_bytes_after_the_grace_and_finds_missing_ones` | Bytes by hash: deleted after a forget when no index row names the hash any more; a restored copy gets only those its own index names. |
 | `chunks` | cascade | `artifacts.store:Sidecar.drop`<br>replay: `artifacts.store:after_restore` | `tests/artifacts/test_artifact_forget.py::test_restore_replays_artifact_forgets_and_gives_the_copy_its_bytes` | The bytes themselves, in chunks: deleted with their blob. |
 | `layers` | cascade | `artifacts.store:_sweep_after`<br>`artifacts.store:Sidecar.drop`<br>replay: `artifacts.store:after_restore` | `tests/artifacts/test_artifact_forget.py::test_forgetting_a_root_removes_every_artifact_that_names_it` | Text layers and made specifications: deleted with their artifact. |
+| `placements` | cascade | `artifacts.store:_sweep_after`<br>`artifacts.store:Sidecar.drop`<br>replay: `artifacts.store:after_restore` | `tests/artifacts/test_v1_n2_revise.py::test_ng_forgetting_what_was_made_forgets_its_placement_and_its_preview` | Where something made was written into your folder (its generated base for the next revision): deleted with its artifact; the written file stays yours. |
+| `previews` | cascade | `artifacts.store:_sweep_after`<br>`artifacts.store:Sidecar.drop`<br>replay: `artifacts.store:after_restore` | `tests/artifacts/test_v1_n2_revise.py::test_ng_forgetting_what_was_made_forgets_its_placement_and_its_preview` | An open preview of writing something made into your folder: deleted with its artifact. |
 
 ## webcache
 

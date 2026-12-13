@@ -42,8 +42,8 @@ TEMPLATES = {
     ("verified", "same_channel"): "{Agent} did what was asked; the check read the same place {agent} acted on: OBJECT.",
     # ruling R-18: one part of the result read back another way, another part resting on the action's own word
     "verified_in_part": "{Agent} did what was asked and checked part of the result another way: OBJECT.",
-    "unverified": "{Agent} did what was asked but could not check the result: OBJECT.",
-    "unchecked": "{Agent} acted on the request; " + words.NOT_INDEPENDENT + ": OBJECT.",       # ruling R-12
+    "unverified": "{Agent} acted on the request but could not check the result: OBJECT.",          # v1 N2
+    "unchecked": "{Agent} acted on the request; the result was not checked another way: OBJECT.",  # R-12, v1 N2
     "exhausted": "{Agent} stopped before finishing (REASON): OBJECT.",
     "failed": "{Agent} could not finish the task (REASON): OBJECT.",
     "refused": "{Agent} did not act: REASON. Nothing was changed.",
@@ -56,7 +56,7 @@ LIMITATIONS = {
     "same_channel": "The check read the same place that was changed; no second reading confirmed the result.",
     "none": "Nothing read the result back after the change.",
     "unverified": "The request named nothing that could be checked, so the result is unchecked.",
-    "undo": "Changes that can be undone are listed under action.undo.",
+    "undo": "Changes that can be undone are listed under action.undo.",      # v1 N2: replaced below (plain words)
     "unchecked": "Nothing read the result back by another way: the check rests on the action's own answer, on the "
                  "text that was written, or on what was already so.",
     "checked": "What the final check read: CLAIMS.",
@@ -78,10 +78,36 @@ REFUSED_WORDS = "it was not allowed"
 # --- v1 N1 --- spec-v1 N-d: a target the request names that the reading before the acts did not show (NAME, in the
 # request's own words, and PLACE, the place's name, are filled last); the false-completion rule: what else changed
 TEMPLATES["not_found"] = '"NAME" was not found in PLACE; nothing was changed.'
-LIMITATIONS["other_changes"] = ("Other things in the place changed as well, outside what was asked, so the result is "
-                                "not counted as done: PATHS.")
-LIMITATIONS["place_unchecked"] = "Whether anything else in the place changed was not checked (WHY)."
-
+# --- v1 N2 --- spec-v1 N-e, plain words: what was done, what else changed or stayed as it was, why the place was not
+# compared (never "checked"), and the undo that really exists; n1's sentences reworded
+LIMITATIONS["other_changes"] = ("Something else in the place changed too, which the request did not ask for, so this "
+                                "is not counted as done: PATHS.")
+LIMITATIONS["place_unchecked"] = "Whether anything else in the place changed was not compared: WHY."
+LIMITATIONS["untouched"] = "Nothing else in the place changed: it was listed before and after and compared."
+LIMITATIONS["operations"] = "What was done: OPS."
+LIMITATIONS["undo"] = "How to undo it: ITEMS."
+LIMITATIONS["no_undo"] = "There is no undo for this (OPS): it went through a service, a page, an application or " \
+    "a phone, which cannot be taken back from here."
+LIMITATIONS["trash"] = ("Moved to the trash: PATHS. The trash is the .nervous-trash folder inside the allowed folder; "
+                        "`nsf nervous trash restore ENTRY` puts one back where it was.")
+LIMITATIONS["cannot_undo"] = "Cannot be undone from here: PATHS."
+UNDO_WORDS = {"move_path": "move FROM back to TO", "remove_path": "remove PATH, which was made new",
+              "write_file": "the earlier content of PATH was kept with this task's record"}
+CLI_OPS = vocab.OPERATIONS["cli"]
+# K10 (spec-v1 C6, N5): an earlier operation was cut off midway (an INTERRUPTED question); the continuation read the
+# place back before anything else, and says what it found (TASK, the earlier task; OPERATION, what that step did)
+LIMITATIONS["reconciled"] = "Read back first: the earlier request (TASK) was cut off while it OPERATION; FOUND."
+RECONCILED_WORDS = {"already_done": "that had already happened, so it was not done again",
+                    "not_done": "that had not happened, so only what was missing was done",
+                    "partly_done": "that had happened only in part, so only what was missing was done",
+                    "unknown": "whether it happened could not be told, so nothing more was done",
+                    "not_read": "the place could not be read back, so whether it happened is not known and nothing "
+                                "more was done"}
+TEMPLATES["reconciled_done"] = "{Agent} read the place back first: what was asked was already done, so nothing was " \
+                               "done again: OBJECT."
+TEMPLATES["reconciled_unknown"] = "{Agent} could not tell whether the earlier cut-off action happened, so nothing " \
+                                  "was done: OBJECT."
+RECONCILED_TEMPLATES = {"already_done": "reconciled_done", "unknown": "reconciled_unknown"}
 
 def trashed(undo) -> list:
     """(path, place in the trash) of each removal the undo notes say went to the trash."""
@@ -114,23 +140,66 @@ def sentence(outcome: str, channel: str, objective: str, reason: str | None = No
     return text.replace("OBJECT", obj)                    # last: the objective's own words are never replaced
 
 
+def undo_words(undo, operations=()) -> list:
+    """v1 N2: the limitations that say the undo that really exists: each undo note of a cli change (a move back, a new
+    file removed, an earlier content kept) except the trash's own (LIMITATIONS["trash"] says it), the changes whose
+    note says none, and plainly no undo for a change made through any other level (a service, a page, an application,
+    a phone)."""
+    items, none, trash = [], [], _trash_notes(undo)
+    for u in undo:
+        if not isinstance(u, dict) or u in trash:
+            continue
+        if u.get("undo") not in UNDO_WORDS:
+            none.append(str(u.get("path") or "a change")[:80])
+            continue
+        text = UNDO_WORDS[u["undo"]]
+        for slot, key in (("FROM", "from"), ("TO", "to"), ("PATH", "path")):
+            text = text.replace(slot, str(u.get(key) or "it")[:80])
+        items.append(text)
+    out = [LIMITATIONS["undo"].replace("ITEMS", "; ".join(items))] if items else []
+    if none:
+        out.append(LIMITATIONS["cannot_undo"].replace("PATHS", "; ".join(none)))
+    other = [o["said"] for o in operations if o.get("op") not in CLI_OPS]
+    if other:
+        out.append(LIMITATIONS["no_undo"].replace("OPS", "; ".join(other)))
+    return out
+
+
+def _trash_notes(undo) -> list:
+    return [u for u in undo if isinstance(u, dict) and u.get("undo") == "move_path" and isinstance(u.get("from"), str)
+            and u["from"].startswith(TRASH + "/")]
+
+
+def reconciled_words(found: dict) -> str:
+    """v1 N2 (K10): what the read-back of an earlier cut-off operation found, in one limitation."""
+    return (LIMITATIONS["reconciled"].replace("TASK", str(found.get("task") or "-"))
+            .replace("OPERATION", str(found.get("operation") or "an operation"))
+            .replace("FOUND", RECONCILED_WORDS.get(found.get("found"), RECONCILED_WORDS["unknown"])))
+
+
 def build(*, objective: str, outcome: str, channel: str, episode: str | None, steps: int, levels, reason=None,
           performed: int = 0, reflex: bool = False, skill: str | None = None, undo=(), name: str | None = None,
           checked=(), unchecked: bool = False, not_checked=(), not_found: str | None = None,
-          place: str | None = None, other_changes=(), place_unchecked: str | None = None) -> dict:
+          place: str | None = None, other_changes=(), place_unchecked: str | None = None, operations=(),
+          place_compared: bool = False, reconciled: dict | None = None) -> dict:
     """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
     said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
     read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
     with why and kept under `action.not_checked`. v1 N1: `not_found` (with `place`), the name the request gave of a
     target the place did not show, said in TEMPLATES["not_found"]; `other_changes`, what changed in the place outside
     the goal (the false-completion rule), said in LIMITATIONS["other_changes"] and kept under
-    `action.other_changes`; `place_unchecked`, why the place could not be compared (a NOT_CHECKED word), said in
-    LIMITATIONS["place_unchecked"]."""
+    `action.other_changes`; `place_unchecked`, why the place could not be compared (a NOT_CHECKED word or
+    `no_listing`), said in LIMITATIONS["place_unchecked"] with words.PLACE_WHY. v1 N2 (spec-v1 N-e): `operations`,
+    each changing operation performed ({"op", "said"}: loop.Result), said in LIMITATIONS["operations"] and kept under
+    `action.operations`; `place_compared`, the whole place was listed before and after and nothing else changed
+    (LIMITATIONS["untouched"]); the undo that really exists (`undo_words`); `reconciled` (K10), what the read-back of
+    an earlier cut-off operation found ({"task", "operation", "found"}), said first and kept under
+    `action.reconciled`."""
     if outcome not in vocab.EPISODE_OUTCOMES or channel not in vocab.CHANNELS:
         raise ValueError("an outcome and a channel are vocabulary words")
     if unchecked and outcome != "unverified":
         raise ValueError("only an unverified outcome is done, not independently checked")
-    limitations = []
+    limitations = [reconciled_words(reconciled)] if reconciled else []
     evidence = [c.get("evidence") for c in checked]
     in_part = outcome == "verified" and any(w in ("composed", "acknowledged") for w in evidence)
     if in_part:
@@ -147,6 +216,15 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
     if not_checked:
         limitations.append(LIMITATIONS["not_checked"].replace(
             "ITEMS", "; ".join(words.not_checked_words(c) for c in not_checked)))
+    if operations:
+        limitations.append(LIMITATIONS["operations"].replace("OPS", "; ".join(o["said"] for o in operations)))
+    if other_changes:
+        limitations.append(LIMITATIONS["other_changes"].replace("PATHS", "; ".join(other_changes)))
+    elif place_unchecked is not None:
+        limitations.append(LIMITATIONS["place_unchecked"].replace(
+            "WHY", words.PLACE_WHY.get(place_unchecked, words.PLACE_WHY["not_read"])))
+    elif place_compared:
+        limitations.append(LIMITATIONS["untouched"])
     moved = trashed(undo)
     if moved:
         shown = "; ".join(f"{path} (now {where})" for path, where in moved[:TRASH_SHOWN])
@@ -154,13 +232,7 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         limitations.append(LIMITATIONS["trash"].replace("PATHS", shown + (f"; and {more} more" if more > 0 else "")))
     if outcome == "refused" and reason == "risk_above_grant" and not performed and intent.asks_permanence(objective):
         limitations.append(LIMITATIONS["permanent"])
-    if undo:
-        limitations.append(LIMITATIONS["undo"])
-    if other_changes:
-        limitations.append(LIMITATIONS["other_changes"].replace("PATHS", "; ".join(other_changes)))
-    elif place_unchecked is not None:
-        limitations.append(LIMITATIONS["place_unchecked"].replace(
-            "WHY", words.NOT_CHECKED_WORDS.get(place_unchecked, words.NOT_CHECKED_WORDS["not_read"])))
+    limitations += undo_words(undo, operations)
     shown_as = "independent" if outcome == "verified" and "read_back" in evidence else channel
     action = {"episode": episode, "outcome": outcome, "channel": channel, "steps": int(steps),
               "levels": [lv for lv in vocab.LEVELS if lv in set(levels)], "reflex": bool(reflex),
@@ -170,14 +242,25 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         action["not_checked"] = [dict(c) for c in not_checked]
     if other_changes:
         action["other_changes"] = list(other_changes)
+    if operations:
+        action["operations"] = [o["said"] for o in operations]
+    if place_unchecked is not None and not other_changes:
+        action["place_compared"] = False
+    elif place_compared or other_changes:
+        action["place_compared"] = True
+    if reconciled:
+        action["reconciled"] = dict(reconciled)
     text = sentence(outcome, shown_as, objective, reason, performed=performed, name=name, unchecked=unchecked,
                     in_part=in_part)
     if not_found is not None:
         text = TEMPLATES["not_found"].replace("PLACE", place or "the place").replace("NAME", not_found)
+    elif reconciled and reconciled.get("found") in RECONCILED_TEMPLATES and not performed:
+        text = agent_words.words(TEMPLATES[RECONCILED_TEMPLATES[reconciled["found"]]], name).replace(
+            "OBJECT", " ".join((objective or "").split())[:OBJECT_MAX])
     return {"answer": [{"text": text,
                         "type": "template", "status": "summary", "citations": [], "confidence": None}],
             "sources": [], "limitations": limitations, "live": False, "action": action}
 
 
-__all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "TEMPLATES", "TRASH", "build", "reason_words", "sentence",
-           "trashed"]
+__all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "RECONCILED_WORDS", "TEMPLATES", "TRASH", "UNDO_WORDS", "build",
+           "reason_words", "reconciled_words", "sentence", "trashed", "undo_words"]

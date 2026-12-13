@@ -74,6 +74,17 @@ def _note_label(note: str) -> str:
     return "not recovered" if _NOT_RECOVERED.search(str(note)) else "read"
 
 
+PREVIEW_WORDS = {"new": "PATH does not exist yet; it would be written as made.",
+                 "same": "PATH already holds exactly this; nothing would change.",
+                 "replace": "PATH is as it was written; it would be replaced by the new version.",
+                 "keep": "The new version changes nothing that was made before; PATH would stay as you left it.",
+                 "merge": "PATH would get the new version with your own edits kept (below: what would change).",
+                 "overlap": "Your edits and the new version change the same part of PATH, so nothing can be written; "
+                            "both are shown below.",
+                 "no_base": "PATH was not written here before, so your edits cannot be told from it; nothing would "
+                            "be written."}
+
+
 def _plain(what, value) -> str:
     if what == "add":
         lines = []
@@ -199,6 +210,21 @@ def _plain(what, value) -> str:
         named = f" (you wanted {value['by']})" if value["by"] else ""
         return (f"Recorded: you {value['outcome']} the {value['form']} made for {value['key'][0]} on the "
                 f"{value['key'][2]}{named}; {value['why'].removeprefix('recorded; ')}.")
+    if what == "preview":                   # v1 N-g: what writing a made artifact into your folder would do
+        said = PREVIEW_WORDS[value["action"]].replace("PATH", value["path"])
+        lines = [said] + ([f"Your edits kept: {len(value['kept'])}."] if value["kept"] else [])
+        for c in value["conflicts"]:
+            lines.append(f"  Yours: {c['owner']!r}\n  New:   {c['generated']!r}")
+        if value["stale_inputs"]:
+            lines.append("An input is not the one this was made from: " + ", ".join(value["stale_inputs"])
+                         + "; make it again first.")
+        return "\n".join(lines + ([value["diff"]] if value["diff"] else []))
+    if what == "write":
+        return (f"Written to {value['path']} and read back" + (f"; your {value['kept']} edit(s) kept" if value["kept"]
+                                                                else "") + ("" if not value["already"] else
+                                                                            "; it had been written before an "
+                                                                            "interruption, so it was not written "
+                                                                            "again") + ".")
     if what == "gaps":
         if not value:
             return "Every file so far was read by an adapter here."
@@ -422,7 +448,7 @@ def _command(what, handler):
 
 def register(sub):
     from ..instance import store as instance_store
-    from . import store
+    from . import revise, store
 
     p = sub.add_parser("artifact", help=HELP, description=HELP + ".")
     asub = p.add_subparsers(dest="artifact_what", required=True)
@@ -453,6 +479,16 @@ def register(sub):
                 "write an artifact's bytes to a new file (never overwrites; only you can read it)")
     q.add_argument("id")
     q.add_argument("path", type=Path)
+    for name, handler, words in (("preview", lambda db, a, now: revise.preview(db, a.id, a.path, a.input, now=now),
+                                  "what writing something made into a file of yours would do (your own edits are "
+                                  "kept; nothing is written)"),
+                                 ("write", lambda db, a, now: revise.write(db, a.id, a.path, a.input, now=now),
+                                  "write it as previewed, only if its inputs and the file are as they were then; "
+                                  "read back after")):
+        q = command(name, handler, words)
+        q.add_argument("id")
+        q.add_argument("path", type=Path)
+        q.add_argument("--input", action="append", default=[], type=Path, help="a file it was made from (repeatable)")
     q = command("forget", _forget, "forget an artifact, its bytes and everything made from it; checkpoint "
                                    "archives are rewritten without it")
     q.add_argument("id")

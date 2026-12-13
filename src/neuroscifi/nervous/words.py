@@ -12,6 +12,8 @@ imports only vocab.
 
 from __future__ import annotations
 
+import re
+
 from . import vocab
 
 REASON_WORDS = {
@@ -117,7 +119,55 @@ EVIDENCE_WORDS = {
     "acknowledged": "only by the action's own answer",
     "unchanged": "but that was already so before anything was done",
 }
-NOT_INDEPENDENT = "done, not independently checked"
+# v1 N2 (spec-v1 N-e): an operation acknowledged, a step passed and a goal verified another way are three facts; a
+# result no other reading confirmed is said as acted, never as done
+NOT_INDEPENDENT = "acted, not checked another way"
+# The outcome of an action task in a few words: one table for `nsf nervous explain` and `nsf nervous status`
+OUTCOME_WORDS = {"verified": "done and checked", "unverified": "acted, not checked", "failed": "not done",
+                 "refused": "refused, nothing was done", "cancelled": "stopped as you asked",
+                 "exhausted": "stopped before finishing"}
+# n1's schema refusal is stored with the step word `value_not_in_plan` (the step table's closed list); the task's
+# reason is then the report-only word SCHEMA_REASON (never stored in a row), said in its own words
+SCHEMA_REFUSED = "the arguments were not in the form the tool takes"
+SCHEMA_REASON = "schema_refused"
+REASON_WORDS[SCHEMA_REASON] = SCHEMA_REFUSED
+# What one changing operation did, from its step row's recorded arguments (PATH, TO, TOOL, URL, COMMAND)
+OP_WORDS = {
+    "write_file": "wrote PATH", "make_dir": "made the folder PATH", "move_path": "moved PATH to TO",
+    "remove_path": "moved PATH to the trash", "run": "ran the command COMMAND", "mcp_call": "called the tool TOOL",
+    "http_post": "sent to URL", "http_put": "sent to URL", "http_patch": "sent to URL", "http_delete": "deleted at URL",
+    "navigate": "opened a page", "click": "pressed a control", "fill": "filled in a field",
+    "select_option": "chose an option", "check": "ticked a box", "uncheck": "unticked a box", "press": "pressed a key",
+    "do_action": "used a control", "set_text": "set a text", "key_press": "pressed a key", "type_text": "typed text",
+    "pointer_click": "clicked", "touch_tap": "tapped", "touch_swipe": "swiped",
+}
+OP_PERMANENT = "removed PATH for good"
+OP_NOT_COMPLETED = " (it did not complete)"
+# Why the whole place was not compared before and after (loop.other_changes), said after "was not compared"
+PLACE_WHY = {
+    "no_listing": "a site, an application or a phone gives no list of everything in it to compare",
+    "too_large": "the list of its records is longer than one answer holds",
+    "no_baseline": "nothing was listed before acting",
+    "no_reader": "the permission names no tool that only reads",
+    "not_read": "the listing was refused or could not be made",
+    "not_parsed": "the listing was not in a form that could be read",
+    "withheld": "the listing carries instructions, so it was not used",
+    "ambiguous": "the request names no single record",
+}
+
+
+def operation_words(step: dict) -> str | None:
+    """What one changing step did, in plain words, from its row (op, args, result); None for a reading step."""
+    kind, args = step.get("op"), step.get("args") or {}
+    if kind not in OP_WORDS or vocab.OP_BASE_RISK.get(kind) == "observe":
+        return None
+    text = OP_PERMANENT if kind == "remove_path" and step.get("risk") == "irreversible" else OP_WORDS[kind]
+    argv = args.get("argv")
+    command = " ".join(str(a) for a in argv)[:60] if isinstance(argv, list) else "-"
+    slots = {"PATH": "path", "TO": "to", "TOOL": "tool", "URL": "url"}
+    text = re.sub(r"\b(PATH|TOOL|TO|URL|COMMAND)\b", lambda m: command if m[1] == "COMMAND" else
+                  str(args.get(slots[m[1]]) or "-")[:80], text)
+    return text + (OP_NOT_COMPLETED if step.get("result") == "error" else "")
 
 
 def check_words(claim: dict) -> str:
@@ -136,5 +186,6 @@ def missing() -> set:
     return (set(vocab.GIVE_UP_REASONS) | set(vocab.REFUSALS) | set(vocab.OTHER_REASONS)) - set(REASON_WORDS)
 
 
-__all__ = ["CHECK_WORDS", "EVIDENCE_WORDS", "NOT_CHECKED_WORDS", "NOT_INDEPENDENT", "REASON_WORDS", "check_words",
-           "missing", "not_checked_words", "reason_words"]
+__all__ = ["CHECK_WORDS", "EVIDENCE_WORDS", "NOT_CHECKED_WORDS", "NOT_INDEPENDENT", "OP_WORDS", "OUTCOME_WORDS",
+           "PLACE_WHY", "REASON_WORDS", "SCHEMA_REASON", "SCHEMA_REFUSED", "check_words", "missing",
+           "not_checked_words", "operation_words", "reason_words"]

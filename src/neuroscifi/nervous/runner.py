@@ -37,7 +37,7 @@ import os
 from ..instance import store
 from ..instance.errors import Conflict, ValidationError
 from ..webcortex import state
-from . import authority, config, loop, places, report, vocab
+from . import authority, config, loop, places, record, report, vocab, words
 
 LEASE_SECONDS = loop.LEASE_SECONDS
 TERMINAL = ("completed", "partial", "failed", "cancelled")
@@ -154,6 +154,9 @@ def settle(db, task, services, result: loop.Result) -> dict:
             except state.LostLease:
                 pass
         return state.task(db, task_id)
+    ref = (task.get("checkpoint") or {}).get(RECONCILE)
+    if result.reconciled is None and isinstance(ref, dict):     # K10: ended before the place could be read back
+        result.reconciled = {"task": ref.get("task"), "operation": ref.get("operation"), "found": "not_read"}
     status = vocab.TASK_STATUS_OF[result.outcome]
     if result.outcome == "exhausted" and not result.goal_passed:
         status = "failed"
@@ -162,7 +165,8 @@ def settle(db, task, services, result: loop.Result) -> dict:
                        performed=result.performed, undo=result.undo, checked=result.checked,
                        unchecked=result.unchecked, not_checked=result.not_checked, not_found=result.not_found,
                        place=result.place, other_changes=result.other_changes,
-                       place_unchecked=result.place_unchecked,
+                       place_unchecked=result.place_unchecked, operations=result.operations,
+                       place_compared=result.place_compared, reconciled=result.reconciled,
                        reflex=result.skill is not None, skill=result.skill)
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
     usage = {"usage": result.usage} if result.usage is not None else {}
@@ -197,6 +201,7 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
                                 verb="act", target="; ".join(meant) if meant else task["objective"], reason=refusal)
         return settle(db, task, services, loop.Result("refused", reason=refusal, question=pending))
     env = places.environment(grant, services.db_path)
+    resubmitted(db, task, env, now, services.holder)        # K10: an earlier cut-off request for the same thing is read back first
     word = _hold_place(db, task, services, env, now)
     if word == "lost_lease":
         return state.task(db, task_id)
@@ -238,4 +243,128 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
     return settle(db, task, services, result)
 
 
-__all__ = ["END_EVENTS", "LEASE_SECONDS", "TERMINAL", "executed_on", "run", "settle"]
+# ---- K10 (spec-v1 C6, N5): reconcile, then continue --------------------------------------------------------------------
+# An action cut off midway (AMENDMENTS D3: a step committed `performing` at a lasting risk and never resolved) ends its
+# task `failed` (`interrupted_action`) with one question that names the step's operation and its place. Nothing starts
+# again by itself. The owner's confirmation of that question (instance/executive.resolve, `confirm=True`) is
+# `continue_interrupted`: ONE continuation, a new action task (parent_id = the cut-off task) whose checkpoint and
+# 'submitted' event carry RECONCILE {"task", "episode", "step", "operation", "plan"}. Its run (nervous/loop.py
+# `Loop.reconcile`) first reads the place back, under a full authority check at that moment, and finds the earlier
+# operation already done, not done or partly done (or cannot tell); only what is missing is then done, through the
+# ordinary loop. A second delivery of the confirmation finds the same continuation. A new request with the same
+# objective in the same place, while such a task has no continuation, is read back first in the same way
+# (`resubmitted`), and its report says so.
+RECONCILE = "reconcile"
+
+
+def cut_off(db, task_id: str) -> dict | None:
+    """The step of an action task that was cut off midway (its episode ended `interrupted_action`, the step still
+    `performing` at a lasting risk), with "episode"; None when there is none."""
+    for ep in record.episodes(db, task_id=task_id, limit=1000):
+        if ep["reason"] != "interrupted_action":
+            continue
+        for step in record.steps(db, ep["id"]):
+            if step["result"] == "performing" and authority.rank(step["risk"]) >= authority.rank("persistent"):
+                return dict(step, episode=ep["id"])
+    return None
+
+
+def continuation(db, task_id: str) -> str | None:
+    """The id of the continuation made for the cut-off task `task_id` (its 'submitted' event names it), or None."""
+    row = db.execute("SELECT t.id FROM web_tasks t JOIN web_events e ON e.task_id=t.id AND e.kind='submitted' WHERE "
+                     "t.mode='act' AND json_extract(e.detail, '$.reconcile.task')=? ORDER BY e.id LIMIT 1",
+                     (task_id,)).fetchone()
+    return row[0] if row else None
+
+
+def _reference(db, task: dict, step: dict) -> dict:
+    """What a continuation reads back: the cut-off step, its operation in words, the cut-off task's plan."""
+    held = task.get("checkpoint") or {}
+    return {"task": task["id"], "episode": step["episode"], "step": step["n"],
+            "operation": words.operation_words(step) or "acted", "plan": held.get("plan_body")}
+
+
+def interrupted_question(db, current: dict) -> str | None:
+    """The cut-off task an action question (scope `web:action:<task id>`) belongs to, or None when the question is
+    another one (a grant question, a skill's question)."""
+    scope = current.get("scope") or ""
+    if not scope.startswith("web:action:"):
+        return None
+    task_id = scope[len("web:action:"):]
+    row = db.execute("SELECT status FROM web_tasks WHERE id=? AND mode='act'", (task_id,)).fetchone()
+    if row is None or row[0] != "failed" or cut_off(db, task_id) is None:
+        return None
+    return task_id
+
+
+def answered(db, current: dict):
+    """True when the owner's confirmation made a continuation, False when declined, None otherwise (executive.resolve
+    reads it for an identical answer delivered again)."""
+    task_id = interrupted_question(db, current)
+    if task_id is None:
+        return None
+    if continuation(db, task_id) is not None:
+        return True
+    row = db.execute("SELECT 1 FROM web_events WHERE task_id=? AND kind='decision' AND "
+                     "json_extract(detail, '$.continue')='declined'", (task_id,)).fetchone()
+    return False if row else None
+
+
+def continue_interrupted(db, current: dict, confirm: bool, now: float, *, insert) -> dict:
+    """The owner's answer to a cut-off action's question (see above). Caller owns the transaction (executive.resolve
+    through knowledge.apply_review, or orchestrator.requeue) and gives `insert` (orchestrator.insert: this module never
+    imports the research side). confirm=True: the one continuation (made now, or the one already made); False:
+    recorded, nothing else."""
+    task_id = interrupted_question(db, current)
+    if task_id is None:
+        raise ValidationError(f"Question {current.get('id')} is not about an action cut off midway")
+    if not confirm:
+        state.log_event(db, task_id, "decision", {"continue": "declined"}, now)
+        return {"kind": "action", "id": task_id, "continuation": None}
+    existing = continuation(db, task_id)
+    if existing is not None:
+        return {"kind": "action", "id": task_id, "continuation": existing, "created": False}
+    task = state.task(db, task_id)
+    held = task.get("checkpoint") or {}
+    ref = _reference(db, task, cut_off(db, task_id))
+    action = {"ceiling": held.get("ceiling", "observe"), "ceiling_reason": held.get("ceiling_reason", "cue")}
+    prepared = {"objective": task["objective"], "mode": "act", "proposed": False, "origin": task["origin"],
+                "family": task["family"], "parent": task_id, "budget": task["budget"],
+                "initial": dict(action, **{RECONCILE: ref}), "disclosure_authorized": False, "clamped": None,
+                "action": dict(action, **{RECONCILE: {k: ref[k] for k in ("task", "episode", "step")}})}
+    child = insert(db, prepared, now)
+    state.log_event(db, task_id, "decision", {"continue": "confirmed", "continuation": child}, now)
+    store.bump_state_version(db)
+    return {"kind": "action", "id": task_id, "continuation": child, "created": True}
+
+
+def resubmitted(db, task: dict, env, now: float, holder: str) -> None:
+    """A new action task whose objective is that of an earlier task cut off midway in the same place, with no
+    continuation yet: its checkpoint gets the earlier task's RECONCILE reference, so its run reads the place back
+    first and its report says so (never a blind repeat of an uncertain effect)."""
+    held = task.get("checkpoint") or {}
+    if held.get(RECONCILE) or held.get("episode"):
+        return
+    same = " ".join(task["objective"].split())
+    for other_id, objective, checkpoint in db.execute(
+            "SELECT id, objective, checkpoint FROM web_tasks WHERE mode='act' AND status='failed' AND id<>? AND "
+            "created_at<=? ORDER BY created_at DESC, rowid DESC LIMIT 50", (task["id"], task["created_at"])):
+        if " ".join(objective.split()) != same or (state.loads(checkpoint, None) or {}).get("grant") != env.grant_id:
+            continue
+        step = cut_off(db, other_id)
+        if step is None or continuation(db, other_id) is not None:
+            continue
+        ref = _reference(db, state.task(db, other_id), step)
+        try:
+            with store.write(db):
+                state.update_task(db, task["id"], now, holder=holder, checkpoint=dict(held, **{RECONCILE: ref}))
+                state.log_event(db, task["id"], "decision", {"phase": "perceive", "reconcile": other_id,
+                                                             "resubmitted": True}, now)
+        except state.LostLease:
+            return                          # the place check that follows finds the lease gone
+        task["checkpoint"] = dict(held, **{RECONCILE: ref})
+        return
+
+
+__all__ = ["END_EVENTS", "LEASE_SECONDS", "RECONCILE", "TERMINAL", "answered", "continuation", "continue_interrupted",
+           "cut_off", "executed_on", "interrupted_question", "resubmitted", "run", "settle"]

@@ -47,9 +47,7 @@ _ID = re.compile(r"(ne|nk)_[0-9a-f]{32}")
 
 # One plain phrase per reason word: the one table (nervous/words.py), also read by report.py
 REASON_WORDS = words.REASON_WORDS
-OUTCOME_WORDS = {"verified": "done and checked", "unverified": "done but not checked", "failed": "not done",
-                 "refused": "refused, nothing was done", "cancelled": "stopped as you asked",
-                 "exhausted": "stopped before finishing"}
+OUTCOME_WORDS = words.OUTCOME_WORDS              # v1 N2: one table with `nsf nervous status`
 CHANNEL_WORDS = {"independent": "checked another way", "same_channel": "checked in the same place the action used",
                  "none": "not checked"}
 RUNG_WORDS = {"retry_same": "tried once more", "switch_level": "tried another level",
@@ -80,6 +78,7 @@ SKILL_NONE = "No skill was made from this episode."
 QUESTION_OPEN = "Question QUESTION is open for you (since WHEN)."
 QUESTION_DONE = "Question QUESTION was answered at WHEN."
 QUESTION_NONE = "No question was opened."
+REPORT = "The task's report says: TEXT"                  # v1 N2: the history says what the report says
 NO_EPISODE = "No episode is recorded for this task."
 NO_TASK = "No action task yet: nothing to explain."
 NO_SKILLS = "This file was made before skills existed: it holds no skill to explain."
@@ -91,7 +90,7 @@ TEMPLATES = (TASK, EPISODE, REFLEX, FIRST_LOOK, FIRST_LOOK_GONE, STEP, STEP_REFU
              UNEXPECTED, NEXT, OUTCOME, RUNNING, LEARNED, LEARNED_LINE, LEARNED_NONE, LEARNED_EMPTY, SKILL_FROM,
              SKILL_NONE,
              QUESTION_OPEN, QUESTION_DONE, QUESTION_NONE, NO_EPISODE, NO_TASK, NO_SKILLS, SKILL_ELSEWHERE, CHECKED,
-             NOT_CHECKED)
+             NOT_CHECKED, REPORT)
 
 
 class Unknown(LookupError):
@@ -116,12 +115,16 @@ def _held(step) -> str:
     return f"{failed} of {k} did not hold" if k else "the check failed"
 
 
-def step_sentence(step) -> str:
+def step_sentence(step, *, schema: bool = False) -> str:
+    """One step in plain words; `schema` (v1 N2): a refusal of arguments that fail the tool's input schema (n1, stored
+    with the step word `value_not_in_plan`), said in its own words."""
     intention = step["intention"]
     head = (STEP.replace("NUMBER", str(step["n"])).replace("VERB", str(intention.get("verb", "act")))
             .replace("OBJECT", cut(intention.get("object", ""), 80)))
     if step["decision"] == "refused":
-        return head + STEP_REFUSED.replace("REASON", REASON_WORDS.get(step["refusal"], step["refusal"]))
+        said = words.SCHEMA_REFUSED if schema and step["refusal"] == "value_not_in_plan" else \
+            REASON_WORDS.get(step["refusal"], step["refusal"])
+        return head + STEP_REFUSED.replace("REASON", said)
     if step["result"] != "performed":
         body = (STEP_DONE.split(";")[0].replace("LEVEL", LEVEL_WORDS[step["level"]]).replace("OP", step["op"])
                 .replace("RISK", vocab.RISK_WORDS[step["risk"]]) + "; " + RESULT_WORDS[step["result"]])
@@ -167,7 +170,9 @@ def _episode_lines(db, ep) -> tuple[dict, list]:
         "DIGEST", short(ep["initial_digest"])) if first else FIRST_LOOK_GONE.replace("DIGEST", short(
             ep["initial_digest"])))
     rows = observe.steps(db, ep["id"])
-    lines += [step_sentence(s) for s in rows]
+    schema = {e["detail"].get("step") for e in observe.events(db, ep["task_id"]) if ep["task_id"]
+              and e["kind"] == "decision" and e["detail"].get("why") == "arguments"} if ep["task_id"] else set()
+    lines += [step_sentence(s, schema=s["n"] in schema) for s in rows]
     if ep["outcome"] is None:
         lines.append(RUNNING)
     claims, not_checked = _claims(db, ep["task_id"]) if ep["outcome"] is not None else (None, [])
@@ -251,6 +256,9 @@ def explain(db, ident: str | None, now: float, *, name: str | None = None) -> tu
         part, said = _episode_lines(db, ep)
         out["episodes"].append(part)
         lines += said
+    said = observe.report_text(db, row["id"]) if row is not None else None
+    if said:
+        lines.append(REPORT.replace("TEXT", said))
     if row is not None:
         asked = observe.question(db, row["id"])
         out["question"] = asked

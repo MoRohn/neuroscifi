@@ -217,7 +217,7 @@ flowchart TD
   `unknown` with a `vocab.NOT_CHECKED` word, never `pass`. `verify.evidence` gives each passed goal claim its
   evidence word (`read_back`, `composed`, `acknowledged`, `unchanged`, vocab `EVIDENCE`). The episode is `verified`
   only when at least one is `read_back` (ruling R-12, ADR-128); otherwise it ends `unverified` and the task
-  `partial`: "done, not independently checked". The goal is checked once per state, so one `verify` decision event
+  `partial`: "acted, not checked another way". The goal is checked once per state, so one `verify` decision event
   is written. `runner.settle` writes the report (`report.build`) in the research report's shape, so the console,
   Pocket and the voice bridge read it unchanged.
 - **What may be learned from** (ruling R-15, `Loop.learnable`; ADR-137): stricter than the outcome. An episode is a

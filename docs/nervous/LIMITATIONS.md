@@ -74,12 +74,12 @@ says what each lane built.
   bounds every operation. Ruling R-10 counts cues only in verb position, which lowered some negated phrasings to
   `observe`.
 - **Self-verification**: before ruling R-12, 16 of 45 change tasks were called verified on the acting channel's own
-  word while the independent checker failed them. Since R-12 such a task ends "done, not independently checked", and
+  word while the independent checker failed them. Since R-12 such a task ends "acted, not checked another way", and
   since R-18 (lane N20) the loop reads the result back itself; a goal that was already true before the action is
   `unchanged` and never makes a task verified. In N20's development runs the checker passed 3 of 78 tasks the loop
   did not call verified (missed verification), and failed none it called verified.
 - **The loop's own checks are only as wide as its readers.** A service is read back only through a tool your grant
-  declares at `observe`; without one the task ends "done, not independently checked" ([TRACES.md](TRACES.md) trace
+  declares at `observe`; without one the task ends "acted, not checked another way" ([TRACES.md](TRACES.md) trace
   2). A relation code cannot evaluate is `unknown`, never `pass`. The final check costs about 1.7 more operations a
   task (N20).
 - **Derived values** cover only closed transforms: a move's destination from the file's own name (lane N18), and the

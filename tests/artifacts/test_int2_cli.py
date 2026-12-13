@@ -5,7 +5,7 @@ import argparse
 from neuroscifi.cli import main
 
 COMMANDS = ("add", "list", "show", "facts", "export", "forget", "release", "gaps", "feedback", "relate", "adapters", "make",
-            "remake", "forms")
+            "remake", "forms", "preview", "write")
 
 
 def _artifact_parser():

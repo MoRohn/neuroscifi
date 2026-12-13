@@ -23,7 +23,10 @@ STATUS = {
     "CAN_ACT": "{Agent} can act in COUNT you allowed: PLACES.",
     "NO_GRANT": "No grant: {agent} does not act anywhere.",
     "STOPPED": "Stopped by you: nothing acts until `nsf nervous resume` (the settings were last written WHEN).",
-    "TODAY": "Today: TASKS, OPERATIONS; PASSED checked and passed, FAILED failed, REFUSED refused.",
+    "TODAY": "Today: TASKS, OPERATIONS; PASSED checked another way and passed, FAILED failed, REFUSED refused.",
+    "TODAY_SAME": " SAME of the operations passed only a check made in the same place they changed.",                           # v1 N2
+    "TODAY_CUT": " CUT cut off midway, so whether they happened is not known.",
+    "ENDED": "Action tasks that ended today: ITEMS.",
     "TODAY_NOTHING": "Today: no action task and no operation.",
     "RESULTS": "Results by level so far (recent results weigh more): LINES.",
     "RESULTS_NONE": "Results by level: nothing has acted yet.",
