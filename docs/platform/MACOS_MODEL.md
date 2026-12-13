@@ -108,6 +108,12 @@ against the tiny file's own line; X6 against the token ids Hugging Face transfor
 (`scripts/weights/render_ids.py`). The same driver (`scripts/macos_model_tiny.py`) passed L1-L5, L10 and X1-X6 against
 a Linux build of the same llama-server behind the same front on the reference machine.
 
+On GitHub's macOS runner (macos-26, run 49050559026 of `macos-model.yml`, 2026-12-13): both builds succeeded, the
+tiny file came out with the pinned sha256 (the same bytes as on Linux), its vocabulary matched `tokenizer.json`, and
+llama-server under `model.sb` on the processor, behind the front under `front.sb`, both started by launchd, passed
+L1-L11 and X1-X6; L12 failed (llama-server's `/metrics` lacks 17 of the 20 figures `nsf resources` reads; the row is
+optional for this provider). Apple's GPU was not there, so the Metal build was compiled, not run.
+
 `nsf services probe model --random-weights` asks the same of any model server; it is for a test model only.
 
 ## Removing it
