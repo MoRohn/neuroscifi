@@ -68,6 +68,23 @@ def update(db, step: dict, now: float, *, half_life_days: float = 60) -> None:
                 "updated_at": now})
 
 
+def unlearn(db, step: dict, at: float, now: float, *, half_life_days: float = 60) -> None:
+    """Take back what `update` added for one step performed at `at` (a retired skill's reflex step, spec v1 N-f): the
+    count, and the step's points as decayed to `now` (the decay is a product of factors, so this is what is left of
+    them). The latency and token means stay as they are: a running mean cannot be taken back. Caller's transaction."""
+    ds, df = POINTS[step["verdict"]]
+    factor = 0.5 ** (max(0.0, now - at) / (half_life_days * DAY)) if half_life_days > 0 else 1.0
+    for env_class in (step["env_class"], "*"):
+        key = (env_class, step["environment"], step["verb"], step["level"], step["device"])
+        found = record.route(db, key)
+        if found is None or found["n"] <= 0:
+            continue
+        row = _decayed(found, now, half_life_days)
+        record.put_route(db, key, {"s": max(0.0, row["s"] - ds * factor), "f": max(0.0, row["f"] - df * factor),
+                                   "n": row["n"] - 1, "latency_ms": row["latency_ms"], "tokens": row["tokens"],
+                                   "updated_at": now})
+
+
 def jaccard(a, b) -> float:
     left = {json.dumps(x, sort_keys=True) for x in a or ()}
     right = {json.dumps(x, sort_keys=True) for x in b or ()}

@@ -4,8 +4,7 @@ examples, as narratives or as routing figures. Two individuals live the same cou
 first three tasks induce, lets it carry a fourth task by reflex, then retires it. The next task's planning calls and
 step calls, the worked examples and narratives the model was sent on them, and the steps performed are the same in
 both (repaired: skills.retired_carried, read by experience.examples and reflection.narratives). The routing figures
-are not: the reflex's steps stay in nervous_routes (the step that moves a route is in nervous/loop.py, outside this
-lane; the patch is described in the lane's report), and the test states that difference as measured."""
+are the same too (lane n2: nervous/loop.py moves a route only for a step the model chose, never a reflex's)."""
 import json
 
 import pytest
@@ -91,13 +90,10 @@ def test_reflex_after_retirement_the_next_task_is_carried_as_if_no_skill_had_bee
     assert [r["purpose"] for r in gw_b.requests] == [r["purpose"] for r in gw_a.requests]
     assert _examples(gw_b) == _examples(gw_a), (len(_examples(gw_a)), len(_examples(gw_b)))
     assert _steps(db_b, after) == _steps(db_a, never)
-    # NOT repaired (measured): each route still counts the reflex's steps, one per verb it performed
-    extra = {}
-    for s in record.steps(db_b, carried["episode"]):
-        verb = json.loads(s["intention"])["verb"] if isinstance(s["intention"], str) else s["intention"]["verb"]
-        extra[verb] = extra.get(verb, 0) + 1
-    assert extra == {"discover": 1, "create": 1}
-    assert _routes(db_b) == [(*row[:5], row[5] + extra[row[2]]) for row in _routes(db_a)]
+    # the routing figures too (v1 lane n2): a reflex's steps never move a route, so they are the same in both
+    performed = [s for s in record.steps(db_b, carried["episode"]) if s["result"] == "performed"]
+    assert len(performed) == 2                                   # the reflex did act: a discover and a create
+    assert _routes(db_b) == _routes(db_a) and _routes(db_a)
 
 
 # ---- where an adopted skill stops being reused (spec v1 N-f b) ------------------------------------------------------
