@@ -298,7 +298,10 @@ def test_the_memory_forwarder_serves_the_sockets_its_launcher_hands_over(tmp_pat
     server.listen(4)
 
     def answer():
-        conn, _ = server.accept()
+        try:
+            conn, _ = server.accept()
+        except OSError:                                     # the test ended first (the socket was closed)
+            return
         with conn:
             conn.recv(100)
             conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok")

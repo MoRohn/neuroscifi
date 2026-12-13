@@ -348,10 +348,19 @@ def launchd_socket(name) -> list[int]:
         lib.free(ctypes.cast(fds, ctypes.c_void_p))
 
 
+def _listening(sock) -> bool:
+    """Whether a TCP socket listens. macOS has no SO_ACCEPTCONN for getsockopt (ENOPROTOOPT, seen on the runner):
+    there, the state in TCP_CONNECTION_INFO (struct tcp_connection_info, first byte tcpi_state; TCPS_LISTEN is 1).
+    OSError when it cannot be read (not a TCP socket, for one)."""
+    if sys.platform == "darwin":
+        return sock.getsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_CONNECTION_INFO", 0x106), 256)[0] == 1
+    return bool(sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN))
+
+
 def check_listening(sock, port) -> None:
     """SystemExit unless `sock` is a listening TCP socket on 127.0.0.1 or ::1 and `port`."""
     try:
-        listening = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+        listening = _listening(sock)
         address = sock.getsockname()
     except OSError as error:
         raise SystemExit(f"launch.py: the listening socket of port {port} cannot be read ({error.strerror})") from None

@@ -126,6 +126,10 @@ def _serve_handed(action):
     in a compromised program."""
     sock = socket.socket(fileno=action["fd"])
     _HELD.append(sock)
+    if sys.platform == "darwin":            # the check the programs make (front.py's _listening), under the profile
+        state = sock.getsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_CONNECTION_INFO", 0x106), 256)[0]
+        if state != 1:
+            raise OSError(f"the handed socket is not listening (tcpi_state {state})")
     print(json.dumps({"id": action["id"], "listening": True}), flush=True)
     sock.settimeout(ACCEPT_SECONDS)
     conn, _ = sock.accept()

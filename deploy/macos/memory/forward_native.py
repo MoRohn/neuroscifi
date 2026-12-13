@@ -35,6 +35,15 @@ def load_forward(code):
     return module
 
 
+def _listening(sock) -> bool:
+    """Whether a TCP socket listens. macOS has no SO_ACCEPTCONN for getsockopt (ENOPROTOOPT, seen on the runner):
+    there, the state in TCP_CONNECTION_INFO (struct tcp_connection_info, first byte tcpi_state; TCPS_LISTEN is 1).
+    OSError when it cannot be read (not a TCP socket, for one)."""
+    if sys.platform == "darwin":
+        return sock.getsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_CONNECTION_INFO", 0x106), 256)[0] == 1
+    return bool(sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN))
+
+
 def passed_sockets(values, routes) -> dict:
     """{port: socket} from --listen-fd PORT=FD, one for every port of `routes`, each a listening TCP socket on 127.0.0.1
     or ::1 and that port; SystemExit otherwise. A socket accepted from a non-blocking one is non-blocking on macOS;
@@ -49,7 +58,7 @@ def passed_sockets(values, routes) -> dict:
         except OSError as error:
             raise SystemExit(f"forward_native.py: descriptor {fd} is not a socket ({error.strerror})") from None
         try:
-            listening = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+            listening = _listening(sock)
             address = sock.getsockname()
         except OSError as error:
             raise SystemExit(f"forward_native.py: descriptor {fd} cannot be read ({error.strerror})") from None
