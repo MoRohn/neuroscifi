@@ -41,6 +41,21 @@ def test_the_pass_adopts_its_version_and_the_owner_answers_before_adaptation(db)
         assert (stored["rule"], stored["value"]) == (c["rule"], c["value"])
 
 
+def test_the_version_the_idle_pass_put_on_trial_is_adopted_with_its_counts(db):
+    from neuroscifi.foresight import learn
+    scope = fconfig.scope_key(db, "service", "records-contacts")
+    for k in range(3):
+        _resolved(db, scope, k)
+    made = learn.consolidate(db, 2000.0, budget=100)             # what the nervous idle pass does first
+    fstore.to_shadow(db, made["version"], 2000.0)
+    assert fstore.current(db, "adopted") is None
+    out = encounters.learning_pass(db, 0, "practice", "calibration")
+    assert out["version"] is None and out["adopted"] == made["version"]
+    assert fstore.current(db, "adopted") == made["version"] and fstore.current(db, "shadow") is None
+    held = fstore.assoc_rows(db, made["version"])
+    assert held and any(a["n"] > 0 for a in held)
+
+
 def test_only_foresights_arms_are_taken(tmp_path):
     with pytest.raises(encounters.EncounterError):
         encounters.run(tmp_path / "r", ["learning_off"], [0], foresight="current")

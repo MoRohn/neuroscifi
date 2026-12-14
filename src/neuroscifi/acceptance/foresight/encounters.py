@@ -412,7 +412,7 @@ LEARN_BUDGET = 10_000                  # records one learning pass may count (ev
 
 def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
     """Between blocks of a foresight arm: foresight's learning pass (learn.consolidate), its candidate moved to shadow
-    and adopted by the simulated owner; before `adaptation`, the owner's corrections (corrections()) stored as the
+    and the version on trial (this one, or the one the nervous idle pass made) adopted by the simulated owner; before `adaptation`, the owner's corrections (corrections()) stored as the
     owner's answer is (store.record_correction for the workspace's scope)."""
     from ...foresight import config as fconfig
     from ...foresight import learn
@@ -422,8 +422,10 @@ def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
     summary = {k: v for k, v in out.items() if k != "processed"}
     if out["version"] is not None:
         fstore.to_shadow(db, out["version"], now, "harness")
-        fstore.adopt(db, out["version"], now, "harness")
-        summary["adopted"] = out["version"]
+    trial = fstore.current(db, "shadow")        # the newest version on trial, whoever made it (the idle pass too)
+    if trial is not None:
+        fstore.adopt(db, trial, now, "harness")
+        summary["adopted"] = trial
     if next_block is not None:
         given = [c for c in corrections(seed) if c["before_block"] == next_block]
         summary["corrections"] = [fstore.record_correction(db, fconfig.scope_key(db, "service", c["workspace"]),
