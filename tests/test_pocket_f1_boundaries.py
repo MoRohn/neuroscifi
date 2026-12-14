@@ -65,6 +65,10 @@ def test_f1_answers_that_queue_nothing_have_their_own_hourly_limit(spark, phone)
         assert db.execute("SELECT count(*) FROM submissions").fetchone()[0] == 0    # none of the queued ten spent
     assert submit(spark, other, "Pick up where we stopped")[0] == 200            # control: another family
     assert submit(spark, other, "Zephyr compiler question", mode="quick_lookup")[0] == 201
+    later = bridge.Store(spark.server.store.path, clock=lambda: time.time() + 3601)      # an hour on: they expire
+    later.sweep()
+    with closing(bridge.connect(spark.server.store.path)) as db:
+        assert db.execute("SELECT count(*) FROM answers").fetchone()[0] == 0
 
 
 def test_f1_an_owner_marked_phone_never_follows_another_phone_familys_task(spark, phone):

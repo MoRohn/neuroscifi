@@ -27,7 +27,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 | individual | 101 | 37 | 15 | 15 | 3 | 7 | 12 | 3 | 0 | 4 | 5 | 0 |
 | artifacts | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | webcache | 5 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| pocket | 14 | 5 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pocket | 15 | 5 | 0 | 0 | 7 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | inference | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | embodiment | 6 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 | 2 |
 
@@ -180,8 +180,9 @@ The Pocket pairing file `<stem>.pocket.sqlite` (pocket/server.py): paired device
 | `family_retired` | tombstone | `pocket.server:Store.erase` | `tests/test_field.py::Field::test_removed_origin_cannot_be_replayed_by_linked_device` | Ids of episodes whose device was removed, kept while its family has another device so a linked device cannot save them again. |
 | `submissions` | expires | `pocket.server:Store.expire` | `tests/test_pocket_research.py::test_rate_limit_per_family_survives_a_restart` | Times of a family's research submissions, for the hourly limit; deleted after an hour. |
 | `refusals` | expires | `pocket.server:Store.expire` | `tests/test_pocket_research.py::test_rate_limit_per_family_survives_a_restart` | Times of a family's refused submissions; deleted after an hour. |
+| `answers` | expires | `pocket.server:Store.expire` | `tests/test_pocket_f1_boundaries.py::test_f1_answers_that_queue_nothing_have_their_own_hourly_limit` | Times of a family's answers that queued nothing (a resume card, one question back), for their own hourly limit; deleted after an hour. |
 | `outbox_requests` | expires | `pocket.server:Store.expire` | `tests/test_pocket_outbox.py::test_keys_expire_with_the_outbox_and_with_the_family`<br>`tests/test_pocket_outbox.py::test_a_forgotten_task_is_not_queued_again` | Which task a phone's request key queued (no question text), kept eight days so a retry never queues a forgotten question again: a forgotten task's id stays here until then. |
-| `own_families` | cascade | `pocket.server:Store.own`<br>`pocket.server:Store.expire` | `tests/test_pocket_following.py::test_unmarking_and_erasing_end_the_following` | Which pairing families the owner marked as their own devices (V1 P-e, `nsf pocket own`): deleted by unmarking, and once the family's last device is unpaired or erased. |
+| `own_families` | cascade | `pocket.server:Store.own`<br>`pocket.server:Store.pair`<br>`pocket.server:Store.expire` | `tests/test_pocket_following.py::test_unmarking_and_erasing_end_the_following`<br>`tests/test_pocket_f1_boundaries.py::test_f1_a_device_linked_into_a_marked_family_does_not_inherit_the_mark` | Which pairing families the owner marked as their own devices (V1 P-e, `nsf pocket own`): deleted by unmarking, when a device is linked into the family (v1 F1), and once the family's last device is unpaired or erased. |
 | `push_seen` | expires | `pocket.server:Store.expire` | `tests/test_pocket_push.py::test_forgotten_families_leave_no_push_records` | Ids of finishes already announced by a push (task ids), kept two days: a forgotten task's id stays here until then. |
 
 ## inference
