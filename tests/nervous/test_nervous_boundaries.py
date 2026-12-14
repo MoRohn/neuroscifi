@@ -28,7 +28,10 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          # individual; a write of a kept file reads the owner's files grant before it writes (authority decides)
          "acceptance/journeys/harness.py": {"record"},
          "acceptance/journeys/journey_c.py": {"consolidate", "record", "runner"},
-         "artifacts/revise.py": {"authority", "record"}}
+         "artifacts/revise.py": {"authority", "record"},
+         # v1 F3 (read only): the state card's permissions read the live grants over a task's places (authority.load,
+         # the risk words) and What changed? counts the outward steps since a task finished
+         "webcortex/resume.py": {"authority", "record", "vocab"}, "webcortex/whatchanged.py": {"record"}}
 GRANT_WRITER_IMPORTERS = {"nervous/cli.py", "setup_cli.py"}
 SETTINGS_WRITERS = {"write_row": {"nervous/cli.py", "setup_cli.py"}, "write_regulated": {"nervous/regulation.py"}}
 

@@ -14,14 +14,28 @@ Five fields, each {"value", "settled": true|false, "records": [ids it came from]
 A field the records cannot establish has value None and is named in `uncertain`; nothing is filled from wording.
 `affected` lists the earlier answers resting on a changed version (premises.affected_tasks, k1). `updates` are the
 counts of the triaged sources since the task finished (triage.counts, recomputed from the rows at answer time).
+Two more fields say the effects since the task finished (v1 F3; the brief's "I've revised the draft and left your
+edits intact. Nothing has been sent."), from records only:
+  drafts  each file the artifact pipeline wrote since (artifacts/revise.py placements, and the kind of write its
+          "exported" event records): {"path", "artifact_id", "at", "write", "revised", "owner_edits",
+          "owner_edits_kept"}; a merge kept the owner's edits and read them back; a write whose kind is not recorded
+          leaves the field unsettled; [] when nothing was written; None when the artifact store cannot be read;
+  sent    {"sent", "may_have_been_sent"}: allowed action steps since whose risk is `outward` (sent when performed; begun
+          and never acknowledged, or ended in an error, it may have been sent), and steps that cannot be undone outside
+          a folder (the record cannot tell whether they sent anything); None without the action record.
 `sentence` is composed from these fields by code."""
 from __future__ import annotations
+
+import sqlite3
 
 from ..instance import store
 from ..instance.errors import InstanceError
 from . import premises, state, triage
 
 FIELDS = ("prior_conclusion", "decisive_fact", "source", "current_recommendation", "unsettled")
+EFFECTS = ("drafts", "sent")
+REVISE_WRITE = "revise:"            # artifacts/revise.py: the kind of an "exported" event of a write (its action)
+MAX_SAID_DRAFTS = 3
 
 
 def _field(value, settled, records):
@@ -76,7 +90,57 @@ def _rests_on_forgotten(db, report) -> bool:
     return any(db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (i,)).fetchone() is None for i in made)
 
 
-def build(db, task_id, now) -> dict:
+def _drafts(db, since):
+    """The files the artifact pipeline wrote since `since` (module docstring), oldest first; None when the artifact
+    store cannot be read."""
+    from ..artifacts import store as artifacts
+    from ..artifacts.types import ArtifactError
+    try:
+        side = artifacts._sidecar(db, create=False)
+        if side is None:
+            return []
+        with side:
+            rows = side.call(lambda c: c.execute("SELECT path, artifact_id, sha256, placed_at FROM placements WHERE "
+                                                 "placed_at>? ORDER BY placed_at, path", (since,)).fetchall())
+    except (ArtifactError, InstanceError, OSError, sqlite3.Error):
+        return None
+    out = []
+    for path, artifact_id, sha, at in rows:
+        kind = db.execute("SELECT kind FROM artifact_events WHERE artifact_id=? AND action='exported' AND sha256=? "
+                          "ORDER BY id DESC LIMIT 1", (artifact_id, sha)).fetchone()
+        write = kind[0][len(REVISE_WRITE):] if kind and str(kind[0] or "").startswith(REVISE_WRITE) else None
+        out.append({"path": path, "artifact_id": artifact_id, "at": at, "write": write,
+                    "revised": None if write is None else write in ("merge", "replace"),
+                    "owner_edits": None if write is None else write in ("merge", "keep"),
+                    "owner_edits_kept": None if write is None else write in ("merge", "keep")})
+    return out
+
+
+def _sent(db, since):
+    """{"sent", "may_have_been_sent"} since `since` from the action record (module docstring); None without it."""
+    from ..nervous import record
+    if not (record.present(db, "nervous_steps") and record.present(db, "nervous_episodes")):
+        return None
+    sent = maybe = 0
+    for risk, result, environment in db.execute(
+            "SELECT s.risk, s.result, e.environment FROM nervous_steps s JOIN nervous_episodes e ON e.id = s.episode_id "
+            "WHERE s.decision='allowed' AND s.at>? AND s.risk IN ('outward','irreversible') AND s.result IN "
+            "('performed','performing','error')", (since,)):
+        if risk == "outward" and result == "performed":
+            sent += 1
+        elif risk == "outward" or environment != "files":
+            maybe += 1
+    return {"sent": sent, "may_have_been_sent": maybe}
+
+
+def build(db, task_id, now, *, family=None) -> dict:
+    """The what-changed answer of `task_id` (module docstring). `family`: the asker is that Pocket family, not marked as
+    the owner's (v1 F3, as resume.card's). The owner's drafts and sends are withheld from it, and the earlier answers
+    named are only that family's. The fields that quote knowledge (FIELDS) stay only when every item the answer rests on
+    was made by a task of that family, what its own questions produced (its reports showed them); otherwise they are
+    withheld with the earlier answers: value None, no records, named in `withheld`, never quoted in the sentence."""
+    if family is not None:
+        return _for_family(db, build(db, task_id, now), family)
     from . import knowledge
     task = state.task(db, task_id)
     report = task["result"] if isinstance(task.get("result"), dict) else {}
@@ -164,12 +228,77 @@ def build(db, task_id, now) -> dict:
     cut = triage.not_counted(db, task_id)
     if cut:
         uncertain.append("updates")
+    since = task["finished_at"] or task["created_at"]
+    drafts, sent = _drafts(db, since), _sent(db, since)
+    out["drafts"] = _field(drafts, drafts is not None and all(d["write"] is not None for d in drafts),
+                           [d["artifact_id"] for d in drafts or ()])
+    out["sent"] = _field(sent, sent is not None and not sent["may_have_been_sent"], [])
+    uncertain += [name for name in EFFECTS if not out[name]["settled"]]
+    quoted = [moving[0]["source_id"]] if moving and new is None else []
+    claimed = [r for r in out["source"]["records"] if isinstance(r, str)]
+    from_tasks = {r[0] for sid in quoted for r in db.execute("SELECT task_id FROM web_sources WHERE id=?", (sid,))} \
+        | {r[0] for cid in claimed for r in db.execute("SELECT task_id FROM web_claims WHERE id=?", (cid,))}
+    from_knowledge = {v[k] for name in FIELDS[:4] for v in [out[name]["value"] or {}]
+                      for k in ("knowledge_id", "against_knowledge_id") if isinstance(v.get(k), int)}
     result = {"task_id": task_id, **out, "uncertain": uncertain, "updates": triage.counts(db, task_id),
+              # what the answer quotes besides its own task, by id: a voice reply records it, so that forgetting any
+              # of them takes the reply (instance.governance._what_changed_on, v1 F3)
+              "rests_on": {"knowledge": sorted(from_knowledge), "tasks": sorted(from_tasks - {task_id})},
               "updates_not_counted": cut,
               "affected": [{k: a[k] for k in ("task_id", "knowledge_id", "relation", "says")} for a in affected],
-              "as_of": now}
+              "as_of": now, "withheld": []}
     result["sentence"] = sentence(result)
     return result
+
+
+def _for_family(db, result, family) -> dict:
+    """`result` as a phone of `family` not marked as the owner's reads it (build)."""
+    ids = set(result["rests_on"]["knowledge"]) | {x["changes"] for x in result["unsettled"]["value"] or ()
+                                                  if isinstance(x.get("changes"), int)}
+    if not all(db.execute("SELECT 1 FROM web_knowledge k JOIN web_tasks t ON t.id = k.task_id WHERE k.id=? AND "
+                          "t.family=?", (kid, family)).fetchone() for kid in ids):
+        return _withheld(result)
+    out = dict(result, withheld=list(EFFECTS), uncertain=[n for n in result["uncertain"] if n not in EFFECTS],
+               affected=[a for a in result["affected"] if db.execute(
+                   "SELECT 1 FROM web_tasks WHERE id=? AND family=?", (a["task_id"], family)).fetchone()])
+    for name in EFFECTS:
+        out[name] = _field(None, False, [])
+    out["sentence"] = sentence(out)
+    return out
+
+
+def _withheld(result) -> dict:
+    out = dict(result, affected=[], withheld=list(FIELDS) + ["affected"], rests_on={"knowledge": [], "tasks": []},
+               uncertain=[n for n in result["uncertain"] if n not in FIELDS])
+    for name in FIELDS + EFFECTS:
+        out[name] = _field(None, False, [])
+    out["withheld"] = list(FIELDS) + ["affected"] + list(EFFECTS)
+    out["uncertain"] = [n for n in out["uncertain"] if n not in EFFECTS]
+    out["sentence"] = sentence(out)
+    return out
+
+
+def _effects_said(r) -> list:
+    """The drafts and what was sent, in words (module docstring); nothing for a field withheld or not read."""
+    parts = []
+    drafts = (r.get("drafts") or {}).get("value") or []
+    said = {"merge": "I revised {name} and left your edits intact.", "replace": "I revised {name}; it held no edits "
+            "of yours.", "new": "I wrote {name}, a new file."}
+    shown = [d for d in drafts if d["write"] in said]
+    for d in shown[:MAX_SAID_DRAFTS]:
+        parts.append(said[d["write"]].format(name=d["path"].rstrip("/").rsplit("/", 1)[-1]))
+    if len(shown) > MAX_SAID_DRAFTS:
+        parts.append(f"{len(shown) - MAX_SAID_DRAFTS} more files were written.")
+    sent = (r.get("sent") or {}).get("value")
+    if sent is not None:
+        if not sent["sent"] and not sent["may_have_been_sent"]:
+            parts.append("Nothing has been sent.")
+        if sent["sent"]:
+            parts.append(f"{sent['sent']} thing{' was' if sent['sent'] == 1 else 's were'} sent since.")
+        if sent["may_have_been_sent"]:
+            n = sent["may_have_been_sent"]
+            parts.append(f"{n} more may have been sent: {'its' if n == 1 else 'their'} result was not recorded.")
+    return parts
 
 
 def sentence(r) -> str:
@@ -195,6 +324,9 @@ def sentence(r) -> str:
         parts.append(f"Source: {src['url']}.")
     if r["affected"]:
         parts.append(f"{len(r['affected'])} earlier answer(s) rest on the replaced version.")
+    parts += _effects_said(r)
     if r["uncertain"]:
         parts.append("Not established: " + ", ".join(n.replace("_", " ") for n in r["uncertain"]) + ".")
+    if r.get("withheld"):
+        parts.append("Withheld on this device: " + ", ".join(n.replace("_", " ") for n in r["withheld"]) + ".")
     return " ".join(parts)

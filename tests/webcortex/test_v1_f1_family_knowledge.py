@@ -3,8 +3,8 @@
 The resume card's accepted constraints are accepted knowledge rows of the task's project (the owner's knowledge), and
 the "which project" question quotes the disagreeing statements. A Pocket family that is not the owner's own (submit
 without `follows`, resume.answer with a family) gets neither: the card's constraints are withheld (named in
-`uncertain`, never an empty "none" that would claim there are no constraints) and the question asks which project
-without a statement, an item id or a project name. The owner's surfaces (no family) are unchanged: the control."""
+`uncertain`, never an empty "none" that would claim there are no constraints) and the question is not asked at all
+(v1 F3: it would say that knowledge differs by project). The owner's surfaces (no family) are unchanged: the control."""
 import json
 
 import pytest
@@ -31,12 +31,13 @@ def statements_in(out) -> list:
 
 
 def test_f1_a_family_not_the_owners_gets_the_which_project_question_without_knowledge(two_projects):
+    """v1 F3: not even the question without its statements (it said that knowledge differs by project): the request
+    goes on with no project (tests/webcortex/test_v1_f3_family_what_changed.py)."""
     db = two_projects
     out = orchestrator.submit(db, k3.ASK, T0, origin="pocket", family=FAMILY,
                               surface=projects.surface_of("pocket", FAMILY))
-    assert out["kind"] == "which_project" and "id" not in out and "Which project is this for?" in out["question"]
-    assert statements_in(out) == [] and out["knowledge_ids"] == [] and out["projects"] == []
-    assert "atlas" not in out["question"].lower()          # no project name (the asker's own words name Atlas)
+    assert out.get("kind") != "which_project" and "id" in out and out.get("project") is None
+    assert statements_in(out) == []
     owner = orchestrator.submit(db, k3.ASK, T0, surface="console")                       # control: the owner
     assert statements_in(owner) and set(owner["projects"]) == {"atlas", "atlas2"}
     followed = orchestrator.submit(db, k3.ASK, T0, origin="pocket", family=FAMILY, follows=True,

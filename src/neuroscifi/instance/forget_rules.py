@@ -791,7 +791,11 @@ INDIVIDUAL = {
         "the line it answers and, when declined, its \"Not done\" and the \"no\", under the same rule. A forget of "
         "knowledge (with research, or on its own) takes its line from each reply to \"what have you learned since\" "
         "that lists it (detail.knowledge; before that: the line exactly as the bridge renders the item) and the "
-        "spoken example when it is that item's, and the reply when no item is left. The rest of the conversation "
+        "spoken example when it is that item's, and the reply when no item is left. A reply to \"What changed?\" "
+        "records what it quotes besides its own task (detail.changed: the knowledge items and the tasks whose sources "
+        "or claims it read, such as a monitor's) and goes whole with any of them, in the forget of the research or "
+        "the knowledge, the repair sweep and every replay (governance._what_changed_on; v1 F3). The rest of the "
+        "conversation "
         "stays; a kept reply that answered a removed line, or carried out or declined a removed prompt, loses that "
         "link, and the hub never writes a link to a prompt the conversation does not hold, so no segment names one "
         "that does not exist; the result counts the segments removed or rewritten (transcript_lines_removed). An "
@@ -815,6 +819,7 @@ INDIVIDUAL = {
             "instance.governance:_forget_task_transcript", "instance.governance:_task_exchange",
             "instance.governance:_forget_quotes", "instance.governance:_quoted_question",
             "instance.governance:_earlier_asks", "instance.governance:_forget_learned",
+            "instance.governance:_what_changed_on", "instance.governance:_changed_held",
             "instance.governance:_delete_segments", "instance.governance:_rests",
             "instance.governance:repair_transcripts", "instance.governance:repair_if_owed",
             "instance.governance:owe_repair", "instance.governance:links_held", "voice.hub:VoiceHub._forget_memory",
@@ -828,6 +833,9 @@ INDIVIDUAL = {
               _VOICE_LEARNED, _VOICE_LIVE, _VOICE_LIVE_ASKS, _VOICE_NO_DANGLING, _VOICE_LINK_KEPT,
               _VOICE_CLARIFY_SHARED, _VOICE_ASKS_LEGACY, _VOICE_POLL_WAITS, _VOICE_POLL_EVENT, _VOICE_CURSOR,
               _VOICE_RACE, _VOICE_RACE_LEARNED, _VOICE_REPAIR, _REPAIR_IDLE, _REPAIR_OWED, _REPAIR_LINKS,
+              "tests/voice/test_v1_f3_what_changed_forget.py::test_f3_the_what_changed_reply_goes_with_what_it_quoted",
+              "tests/voice/test_v1_f3_what_changed_forget.py::"
+              "test_f3_the_repair_sweep_takes_a_what_changed_reply_whose_source_task_is_gone",
               _VOICE_CONV_MEMORY, _VOICE_CONV_SPEECH, _VOICE_CONV_WAITING, _VOICE_TWO_FORGETS, _VOICE_MOVES_DROPPED,
               _REPAIR_MARK)),
     "voice_capture": Rule(

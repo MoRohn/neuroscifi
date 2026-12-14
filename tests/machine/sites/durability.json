@@ -9,6 +9,9 @@
   "neuroscifi.acceptance.cognition.sleep_bench:_mark_opened": {
    "call:os.fsync": 1
   },
+  "neuroscifi.acceptance.journeys.__main__:<module>": {
+   "path:/tmp/": 1
+  },
   "neuroscifi.acceptance.mcs.seal:_append": {
    "call:os.fsync": 2
   },
@@ -16,6 +19,9 @@
    "call:os.fsync": 1
   },
   "neuroscifi.archive:convert": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.artifacts.revise:write": {
    "call:os.fsync": 1
   },
   "neuroscifi.artifacts.store:export": {

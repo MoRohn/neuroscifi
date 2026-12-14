@@ -197,6 +197,10 @@ def test_pocket_follows_the_owners_console_task_read_only_once_marked_as_the_own
     expect(page.locator("#researchmsg")).to_have_text(re.compile(rf"^Where you stopped: “{re.escape(HERON)}” \(queued\)\."))
     expect(page.locator("#researchask .ask-context")).to_have_text("No project")   # beside its card too
     expect(page.locator("#researchask .ask-actions button")).to_have_count(0)    # no action of the owner's here
+    expect(page.locator("#researchask .ask-details")).to_contain_text("This phone cannot act.")   # v1 F3 permissions
+    # the card, one part longer since v1 F3, now covers this phone's page up to the header (the foot grows over the
+    # page by design and scrolls inside itself): the person folds it before opening the report behind it
+    page.locator("#researchask .ask-toggle").click()
     page.get_by_role("button", name="Open: " + HERON).click()
     expect(page.locator("#researchview h3")).to_have_text(HERON)
     expect(page.locator("#researchview .rfollowed")).to_have_text(

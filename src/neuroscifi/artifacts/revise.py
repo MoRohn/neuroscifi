@@ -19,8 +19,9 @@ is never read as evidence and never written into the folder beside the file.
   up to a persistent write or more: brief 7B; the check is here, in code) and every input and the destination still
   have the preview's digests; otherwise refused in plain words (no grant), or with what changed and a new preview.
   The bytes go to a temporary file in the same folder (one name per destination, so a file left by a write cut off
-  is removed by the next write; one write at a time per folder, _folder_lock, so never a live one), are synced, then replace the destination at once (os.replace): no other file of
-  the folder changes. Then the file is read back by a separate open of the path (never the bytes in memory): its
+  is removed by the next write; one write at a time per folder, _folder, so never a live one), are synced, then
+  replace the destination at once (os.replace): no other file of the folder changes. The folder is opened once and
+  never through a link, and every step goes through that one descriptor (v1 F3). Then the file is read back by a separate open of the path (never the bytes in memory): its
   digest must be the result's, and every owner edit kept must be in it. A write interrupted after the replace (the
   placement not recorded) is found on the next `write`: the destination then holds exactly the preview's result, so
   it is read back and recorded, never written twice.
@@ -81,15 +82,26 @@ def _partial(path: Path) -> Path:
 
 
 @contextmanager
-def _folder_lock(folder: Path):
-    """An exclusive advisory lock on the folder itself (flock of the directory: no file is added), held by a write
-    from removing a temporary file left by a cut-off write to its replace, so two writes at once, from two processes
-    or two threads, never remove each other's temporary file; the second then finds the first's result. Released when
-    the write ends, also when its process dies."""
-    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+def _folder(folder: Path):
+    """The folder opened once, one component at a time from the root and never through a link (O_NOFOLLOW at every
+    step, v1 F3), with an exclusive advisory lock on it (flock of the directory: no file is added). The write's create,
+    mode, replace and read-back all go through this descriptor (dir_fd), so a folder higher up swapped for a link after
+    the grant check cannot send them elsewhere; a component that is a link refuses the write. The lock is held by a
+    write from removing a temporary file left by a cut-off write to its replace, so two writes at once, from two
+    processes or two threads, never remove each other's temporary file; the second then finds the first's result.
+    Released when the write ends, also when its process dies."""
+    fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
+        for part in folder.parts[1:]:
+            try:
+                inner = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
+            except OSError as error:
+                raise WriteRefused(f"{folder} cannot be opened without following a link ({type(error).__name__}): it "
+                                   "changed since it was checked, so nothing was written", rule="not_a_file") from None
+            os.close(fd)
+            fd = inner
         fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        yield fd
     finally:
         os.close(fd)
 
@@ -98,10 +110,12 @@ def _sha(data: bytes | None) -> str | None:
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 
-def _read(path: Path) -> bytes | None:
-    """The bytes of a regular file at `path` (never through a link), or None when there is none."""
+def _read(path: Path, folder: int | None = None) -> bytes | None:
+    """The bytes of a regular file at `path` (never through a link), or None when there is none; with `folder` (a
+    descriptor of _folder) the file of that name in that folder."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fd = os.open(path.name if folder is not None else path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     dir_fd=folder)
     except FileNotFoundError:
         return None
     except OSError as error:
@@ -286,12 +300,13 @@ def write(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
         raise WriteRefused(f"no live grant lets your Neuro agent write files in {path.parent}, so nothing was "
                            f"written; to allow it: nsf nervous grant files {path.parent} --up-to persistent",
                            rule="no_grant", detail={"folder": str(path.parent)})
-    with _folder_lock(path.parent):           # one write at a time per folder: never another's temporary file
-        _partial(path).unlink(missing_ok=True)          # left by a write cut off before it replaced the destination
+    with _folder(path.parent) as folder:      # one write at a time per folder: never another's temporary file
+        temp = _partial(path).name
+        _unlink(temp, folder)               # left by a write cut off before it replaced the destination
         digests = {str(Path(os.path.abspath(p))): _sha(_read(Path(os.path.abspath(p)))) for p in inputs}
-        current = _read(path)
+        current = _read(path, folder)
         if shown["result"] is not None and _sha(current) == shown["result"] and _sha(current) != shown["destination"]:
-            return _confirmed(db, artifact_id, path, shown, now, already=True)      # an interrupted write had landed
+            return _confirmed(db, artifact_id, path, shown, now, already=True, folder=folder)   # it had landed
         changed = sorted(p for p in set(digests) | set(shown["inputs"]) if digests.get(p) != shown["inputs"].get(p))
         if _sha(current) != shown["destination"]:
             changed.append(str(path))
@@ -309,21 +324,29 @@ def write(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
             raise WriteRefused("an input is not the one this was made from; make it again first",
                                rule="stale_input", detail={"inputs": shown["stale_inputs"]})
         if shown["action"] == "same":
-            return _confirmed(db, artifact_id, path, shown, now, already=True)
+            return _confirmed(db, artifact_id, path, shown, now, already=True, folder=folder)
         data = _result_bytes(db, artifact_id, shown, current, now)
-        temp = _partial(path)
-        mode = os.stat(path).st_mode & 0o777 if current is not None else 0o600
+        mode = os.stat(path.name, dir_fd=folder, follow_symlinks=False).st_mode & 0o777 if current is not None \
+            else 0o600
         try:
-            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode,
+                         dir_fd=folder)
             with os.fdopen(fd, "wb") as out:
                 out.write(data)
                 out.flush()
+                os.fchmod(out.fileno(), mode)       # the file just made, by its descriptor: never through a link
                 os.fsync(out.fileno())
-            os.chmod(temp, mode)
-            os.replace(temp, path)
+            os.replace(temp, path.name, src_dir_fd=folder, dst_dir_fd=folder)
         finally:
-            temp.unlink(missing_ok=True)
-        return _confirmed(db, artifact_id, path, shown, now, already=False)
+            _unlink(temp, folder)
+        return _confirmed(db, artifact_id, path, shown, now, already=False, folder=folder)
+
+
+def _unlink(name: str, folder: int) -> None:
+    try:
+        os.unlink(name, dir_fd=folder)
+    except FileNotFoundError:
+        pass
 
 
 def _result_bytes(db, artifact_id: str, shown: dict, current: bytes | None, now) -> bytes:
@@ -341,16 +364,18 @@ def _result_bytes(db, artifact_id: str, shown: dict, current: bytes | None, now)
     return data
 
 
-def _confirmed(db, artifact_id: str, path: Path, shown: dict, now: float, *, already: bool) -> dict:
-    """The independent read-back (a separate open of the path), then the placement recorded."""
-    back = _read(path)
+def _confirmed(db, artifact_id: str, path: Path, shown: dict, now: float, *, already: bool, folder: int) -> dict:
+    """The independent read-back (a separate open of the file, in the folder written to), then the placement
+    recorded."""
+    back = _read(path, folder)
     text = back.decode("utf-8", errors="replace") if back is not None else ""
     if _sha(back) != shown["result"] or any(edit not in text for edit in shown["kept"]):
         raise WriteRefused("the file read back is not what was written", rule="read_back")
     _place(db, path, artifact_id, shown["result"], now)
     from ..instance import store as instance_store
     with instance_store.write(db):
-        store._event(db, artifact_id, "exported", now, sha=shown["result"], size=len(back))
+        store._event(db, artifact_id, "exported", now, sha=shown["result"], size=len(back),
+                     kind="revise:" + shown["action"])     # what kind of write: What changed? reads it (v1 F3)
     return {"status": "written", "path": str(path), "sha256": shown["result"], "action": shown["action"],
             "kept": len(shown["kept"]), "already": already}
 

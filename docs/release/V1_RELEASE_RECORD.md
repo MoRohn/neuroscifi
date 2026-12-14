@@ -97,13 +97,14 @@ One row per finding, with its regression test, the commit that landed it and wha
 | P2 | the line offers one continuation on load (`GET /api/web/resume`, Pocket `research_resume`) and shows the card when chosen; what changed through the revision form; the active project beside the line; a stopped task says what was kept and offers Continue; citations of the what-changed card open at their passage; a voice answer links to its report | `tests/console/test_console_continuity.py`, `tests/e2e/test_continuity_e2e.py`, `tests/js/continuity_check.mjs` | landed `91cafe4b`, `c5a235c4` (lane p1b, merged `6b76a19a`); "No project" stayed after a report was opened following an offer: now said only while the line shows a continuation or its card, `6e5ee4c0` (lane s1; `tests/e2e/test_continuity_e2e.py`, console and Pocket) |
 | P5 | a Pocket family marked as the owner's own (`nsf pocket own LABEL`) lists and reads all the owner's tasks and reports, read only; any action on a followed task is 403 | `tests/test_pocket_following.py` | landed `91cafe4b` (p1b) |
 | (P-d) | the calculation form on the console report with a re-ask (`POST /api/web/tasks/{id}/whatif`), read only on the owner's phones; working memory in the answer request (loopback, or a remote model only with private memory allowed); a stopped research discarded after a confirmation (`POST /api/web/tasks/{id}/discard`); a Pocket resume no longer counts toward the hourly limit | `tests/console/test_console_whatif.py`, `tests/e2e/test_calculation_e2e.py`, `tests/inference/test_inference_working_memory.py`, `tests/console/test_console_continuity.py`, `tests/test_pocket_research.py`, `tests/e2e/test_continuity_records_e2e.py` | landed `989a7095`, `69830ad3` (lane w1, merged `f4557e07`); undo is not built (only `nsf nervous trash restore`) |
-| R5 | the site walkthrough, See Neuro at work, built outward from the unchanged hero; one recorded run replayed through the product's Presence and two recorded journeys through its revision and outcome forms, marked simulated; an example on your machine on `get/` | `tests/test_site_replays.py`, `tests/e2e/test_site_e2e.py` | landed `5bcdfe7a` (lane j2, merged `66460a18`); recorded again on the repaired tree, the page's live figures brought to the 2026-12-13 run and the six screenshots taken again (lane s1) |
+| R5 | the site walkthrough, See Neuro at work, built outward from the unchanged hero; one recorded run replayed through the product's Presence and two recorded journeys through its revision and outcome forms, marked simulated; an example on your machine on `get/` | `tests/test_site_replays.py`, `tests/e2e/test_site_e2e.py` | landed `5bcdfe7a` (lane j2, merged `66460a18`); recorded again on the repaired tree, the page's live figures brought to the 2026-12-13 run and the six screenshots taken again (lane s1; again by lane f3) |
 | J1 | acceptance journeys A, B, C and the three on one individual through ordinary entry points, a seeded update generator and an answer key the product never reads | `tests/acceptance/test_v1_journeys.py` | landed `e2d9ce7b` (lane j1, merged `20acc6cd`); results in section 4 |
 | (J2) | the repairs the journeys asked for: update triage reads the period a statement is about (not the date it states), matches a held item by its claims' keys and by shared wording, needs the same values for a copy and prefers the owner's accepted item; every update a monitor's feeds listed is counted and classed; What changed takes as the prior conclusion the version triage judged against, and after a forget names it not established; a name said twice completes the question's entity; resume no longer takes an offer to review a finished research as open work; `nsf artifact write` needs a live files grant | `tests/webcortex/test_triage_repairs.py`, `tests/webcortex/test_listed_updates.py`, `tests/webcortex/test_question_entity_repeated.py`, `tests/webcortex/test_resume_review_questions.py`, `tests/artifacts/test_v1_n2_revise.py`, `tests/acceptance/test_v1_journeys.py` | landed `43fb8763` to `e2fa0b66` (lane k4, merged `a7f98150`); key, checkers and planted inputs unchanged; written against the same five seeds, and `synthesis.py` names the journey's own "Juniper shipment" in a docstring: the review checks for fitting to the journeys |
 | (D-V5, D-V8) | the one live run of the action harness and the hardware measurements, with their scripts and raw records | `docs/nervous/evidence/2026-12-13-v1rc-live/`, `docs/release/evidence/hardware/` | landed `0aa351b9` (lane m1, merged `939dc752`); results in section 4 |
 | (n3) | the named-target-absent gate counts a name only as whole words, so a part of a record's title no longer refuses a task whose target exists; every step call leaves a step or a counted, recorded refusal the model reads (registry refusals and acts no level grounds count; the identical call again ends the task); the harness records each call's outcome | `tests/nervous/test_v1_n3_live_findings.py` | landed `8ffbacd0`, `c5167882` (lane n3, merged `848eca5e`); **stand-in only**: naive stand-in family B exhausted 70 to 6, checker pass unchanged on both stand-ins ([record](../nervous/evidence/2026-12-14-v1-n3-standin/README.md)); the live effect is **not measured**; missed verification `C/017` seed 0 not repaired |
 | (f1) | the security review's findings: voice and Pocket cannot continue an interrupted action (HIGH-1); a paired phone not marked as the owner's reads no knowledge through a resume card or the which-project question, with its own hourly count (MEDIUM-1); a folder listing cut at its limit is never verified (MEDIUM-2); an owner-marked phone follows no other phone family's tasks (LOW-1); an artifact write checks its grant on the folder it writes to (LOW-2); the checkpoint message says it holds raw captures (LOW-3) | `tests/nervous/test_v1_n2_reconcile.py`, `tests/test_pocket_f1_boundaries.py`, `tests/webcortex/test_v1_f1_family_knowledge.py`, `tests/nervous/test_v1_f1_cut_listing.py`, `tests/artifacts/test_v1_f1_revise_paths.py`, `tests/instance/test_checkpoints.py` | landed `01a91439` to `8a879b39` (lane f1, merged `9faa2db4`); security re-review owed |
-| (f2) | the code review's findings: update triage matches a held fact by the words its sentences share (not one sentence template), reads a frame year as the period only for a past value clause, confirms the same value in other words or another currency format, keeps a longer distinct name apart, and keeps a period for a fact the owner stated; voice says the what-changed sentence and what is not settled, and a task's state in plain words; a question disputing a finished research's conclusion keeps it unresolved; What changed counts an earlier answer once and says when a monitor's listing was cut at 200; two writes to one file never remove each other's temporary file; an unreadable working memory is named in the report's limitations; Discard takes only a cancelled or failed research | `tests/webcortex/test_triage_general.py`, `tests/webcortex/test_v1_f2_repairs.py`, `tests/voice/test_resume_voice.py`, `tests/artifacts/test_v1_n2_revise.py`, `tests/inference/test_inference_working_memory.py`, `tests/console/test_console_continuity.py`, `tests/js/continuity_check.mjs` | landed `e9a4a490` to `d6841fbf` (lane f2, branch `v1-f2`, not merged); held-out style check of 16 sentences in other shapes about two unrelated subjects: 15 right on the first run (13 before), the miss kept as a limit; the journeys still pass on 5 seeds |
+| (f2) | the code review's findings: update triage matches a held fact by the words its sentences share (not one sentence template), reads a frame year as the period only for a past value clause, confirms the same value in other words or another currency format, keeps a longer distinct name apart, and keeps a period for a fact the owner stated; voice says the what-changed sentence and what is not settled, and a task's state in plain words; a question disputing a finished research's conclusion keeps it unresolved; What changed counts an earlier answer once and says when a monitor's listing was cut at 200; two writes to one file never remove each other's temporary file; an unreadable working memory is named in the report's limitations; Discard takes only a cancelled or failed research | `tests/webcortex/test_triage_general.py`, `tests/webcortex/test_v1_f2_repairs.py`, `tests/voice/test_resume_voice.py`, `tests/artifacts/test_v1_n2_revise.py`, `tests/inference/test_inference_working_memory.py`, `tests/console/test_console_continuity.py`, `tests/js/continuity_check.mjs` | landed `e9a4a490` to `d6841fbf` (lane f2, merged `ddf05734`); held-out style check of 16 sentences in other shapes about two unrelated subjects: 15 right on the first run (13 before), the miss kept as a limit; the journeys still pass on 5 seeds |
+| (f3) | the architecture review's findings: voice's continue never does an action again, whatever its status, and says it was an action (1); "Pocket and voice cannot start an action" corrected everywhere: a request spoken to the console's own voice can, within the grants (2, owner decision of 2026-12-14, section 5); the state card says what the task may do next, the live grants over its places with their highest risk and expiry, and whether this surface may ask for an action, on the console, Pocket, the CLI and in voice (3); What changed? says from records whether a draft was revised with the owner's edits kept and how many things were sent since (4); a phone not marked as the owner's reads no knowledge through What changed? beyond what its own questions produced, none of the owner's drafts or sends, and is not asked which project (5); voice continues the task pick up where we stopped would pick (6) and follows the console's active project (7); the security re-review's LOW findings: an artifact write opens its folder once without following a link, and a voice reply to What changed? goes when what it quoted is forgotten (8) | `tests/voice/test_v1_f3_voice_continue.py`, `tests/webcortex/test_projects_resume.py`, `tests/webcortex/test_v1_f3_family_what_changed.py`, `tests/nervous/test_v1_f3_card_permissions.py`, `tests/js/continuity_check.mjs`, `tests/artifacts/test_v1_f3_what_changed_effects.py`, `tests/artifacts/test_v1_f3_revise_folder.py`, `tests/voice/test_v1_f3_what_changed_forget.py` | landed `cde466a6`, `ed4d6c72`, `9258f73a`, `0775e0f2`, `54ae18af`, `673698ed`, `aa2c9014`, documents `7194f8f5` (lane f3, branch `v1-f3`, not merged); the journeys regenerated after it, still A 24/24, B 18/18, C 13/13, together 10/10 on five seeds; other voice commands (cancel, show the evidence) still take the conversation's newest task, not the resolver |
 | C7 | not repaired: the register's executive row now says the executive is not consulted when work is dispatched | `docs/CAPABILITIES.md` | claim corrected (this lane) |
 | N7 | not built: no command family sets a file executable | | owner decision D-V4 |
 
@@ -127,6 +128,16 @@ After the repair (`docs/nervous/evidence/2026-12-13-v1-naive-after/`), same comm
 | naive | B | 0 → 4 | 2 → 0 | 70 → 70 |
 | naive | C | 0 → 41 | 0 → 0 | 54 → 0 |
 | default | B | 60 → 67 | 0 → 0 | 14 → 8 |
+| default | C | 50 → 50 | 0 → 0 | 0 → 0 |
+
+Then lane n3 (`v1-rc` at `939dc752` against its branch, the same commands, **stand-in**;
+[record](../nervous/evidence/2026-12-14-v1-n3-standin/README.md)):
+
+| Stand-in | Family | Checker passed | Reported verified while the checker failed | Tasks that ran out of tokens |
+|---|---|---|---|---|
+| naive | B | 4 → 4 | 0 → 0 | 70 → 6 (64 now end refused repeatedly) |
+| naive | C | 41 → 41 | 0 → 0 | 0 → 0 |
+| default | B | 67 → 67 | 0 → 0 | 8 → 8 |
 | default | C | 50 → 50 | 0 → 0 | 0 → 0 |
 
 False verification stayed 0 in all four runs. A named target that does not exist: nothing moved, both seeds,
@@ -169,6 +180,7 @@ whose own What changed? sentence says "Not established: current recommendation".
 
 ### The live run (owner decision D-V5)
 
+**Measured on `a7f98150`; later repairs are proven on the stand-in only; not re-measured live** (lanes n3, f1, f2 and f3 came after it).
 One run, now spent: no second run without the owner. Lane m1, tree `a7f98150`, 2026-12-14 03:46 to 05:06 UTC
 ([evidence](../nervous/evidence/2026-12-13-v1rc-live/README.md); [every table](../nervous/evidence/2026-12-13-v1rc-live/compare.md)).
 **live**: the owner's model (`qwen3-30b-a3b-instruct-2507-fp8`) through the product's gateway, the 2026-12-11 long
@@ -240,11 +252,9 @@ JavaScript checks.
 | D-V6 | Learning: change the practice generator, the fidelity check or the keep rule | owner: measure and report only; D-R11 stands |
 | D-V7 | Nervous regulation writes live settings whenever a grant is live | open; unchanged |
 | D-V8 | Hardware measurements with the running services, read-only | owner: yes (2026-12-13); measured (lane m1, 2026-12-14) |
+| (voice) | A request spoken to the console's own voice session starts an action within the grants and their risk ceiling, with no confirmation, when the grant's origins include `voice` (the default) | owner: keep as is, fix the claim (2026-12-14); the claim "Pocket and voice cannot start an action" is corrected (lane f3). Residual risk: anyone heard by an open console microphone can start an action within the grants. Voice comes out of every grant with `nsf nervous config set origins console,cli`, or out of one by revoking it (`nsf nervous revoke ID`) and granting the place again with `--origins console,cli`. Pocket, and voice through a phone, still cannot start one |
 
-Open owner questions:
-
-- A grant whose origins include `voice` (the default) lets a voice request start a new action; lane f1 only closed
-  continuing an interrupted one.
+No open owner question beyond D-V3, D-V4 and D-V7.
 
 ## 6. Floors set before tuning
 
@@ -280,7 +290,7 @@ Open owner questions:
 2. Real-model action success is low: 51 of 344 tasks passed the checker (15 %) in the one live run of the candidate,
    no family C task was verified, missed verification rose from 0 to 2, family C ran out of tokens on 78 tasks
    (floor N-c not met live), the named-target-absent gate over-refused 10 tasks, and `C/000` is not repaired live.
-   The run is spent.
+   The run is spent. These figures were measured on `a7f98150`; later repairs are proven on the stand-in only; not re-measured live.
 3. The executive is not consulted when research or an action is dispatched (C7): the claim is corrected, the wiring
    is not built.
 4. The journeys' planted updates use one sentence template per domain, so A 24/24 shows the fixture works, not
@@ -288,7 +298,7 @@ Open owner questions:
    verb inside the subject's words, takes a lowercase modifier outside them as the same subject, reads past tense
    from a short list of forms, does not see a period said without a year or date, matches no synonyms and reads
    English only ([register](../CAPABILITIES.md), the triage row). Lane f2 recorded journey A's replay again: the older-period
-   mistake and the "2 earlier answer(s)" it showed are gone; the site's six screenshots were not retaken.
+   mistake and the "2 earlier answer(s)" it showed are gone; lane f3 recorded it again and retook the six screenshots.
 5. No undo from a page: only `nsf nervous trash restore ENTRY` in a terminal, for files.
 6. Learning: no gain shown; on practice data a candidate that only defers is judged eligible by the keep rule; the
    generator, F3 and keep-rule repairs wait for a registered amendment (D-R11, D-V6).
@@ -301,12 +311,14 @@ Open owner questions:
 11. The deployed open-webSearch honest-User-Agent check fails until it is patched again (`npm ci`, `npm run
     patch-ua`), since the User-Agent now names 1.0.
 12. Nothing on a real Mac Studio, an x86 machine, WebKit or a real phone; no independent user was observed.
+13. Anyone heard by an open console microphone can start an action within the grants whose origins include `voice`
+    (the default), with no confirmation (owner decision of 2026-12-14, section 5).
 
 ### Walkthrough
 
 The site's walkthrough, See Neuro at work (`site/`, recordings marked simulated), and the guide's
 [interface](../guide/INTERFACE.md) page show the candidate's surfaces as built. The site's recordings were made again
-on the repaired tree and its six screenshots taken again (`evidence/site/walkthrough-*.webp`, lane s1). A walkthrough
+on the repaired tree and its six screenshots taken again (`evidence/site/walkthrough-*.webp`, lane s1, then lane f3). A walkthrough
 of the repaired candidate in the product itself: Filled in by the release lead after the final runs.
 
 ### Decision

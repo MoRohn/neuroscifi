@@ -7,7 +7,7 @@
  "steps": [
   {
    "note": "asked from Pocket",
-   "now": 596,
+   "now": 635,
    "shown": {
     "pocket": {
      "id": "task-2"
@@ -142,7 +142,7 @@
   },
   {
    "note": "the worker researched it",
-   "now": 744,
+   "now": 792,
    "shown": {
     "worker": {
      "done": 0
@@ -162,7 +162,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -179,7 +179,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -213,7 +213,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -238,7 +238,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 0.7,
+     "since": 0.8,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -275,7 +275,7 @@
   },
   {
    "note": "the sourced report opened on the console",
-   "now": 746,
+   "now": 795,
    "shown": {
     "report": {
      "answer": [
@@ -334,7 +334,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -351,7 +351,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -385,7 +385,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -410,7 +410,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 0.7,
+     "since": 0.8,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -447,7 +447,7 @@
   },
   {
    "note": "one fact accepted for the project",
-   "now": 748,
+   "now": 797,
    "shown": {
     "accepted": {
      "id": 2,
@@ -469,7 +469,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -486,7 +486,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -520,7 +520,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -545,7 +545,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 0.7,
+     "since": 0.8,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -582,7 +582,7 @@
   },
   {
    "note": "the watch read the new updates",
-   "now": 1977,
+   "now": 2007,
    "shown": {
     "read": 18
    },
@@ -617,7 +617,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -731,7 +731,7 @@
   },
   {
    "note": "the follow-up answered on Pocket",
-   "now": 1993,
+   "now": 2023,
    "shown": {
     "answer": {
      "card": {
@@ -742,7 +742,7 @@
        {
         "question_id": 2,
         "resolution": "accepted",
-        "resolved_at": 0.7,
+        "resolved_at": 0.8,
         "scope": "web:knowledge:2"
        },
        {
@@ -753,22 +753,22 @@
       ],
       "evidence_versions": [
        {
-        "content_sha256": "5242a8e180293767e61c33f430c7ea1976a150447b0700f88f6b2739c6f352c4",
-        "published_at": -112320.6,
+        "content_sha256": "8936c454da198cb40862bffc2cbe7b4eca144342d0b644741dcbee215eff7a83",
+        "published_at": -112320.9,
         "retrieved_at": 0.7,
         "source_id": 3,
         "url": "http://daily-f.example/news/678647"
        },
        {
-        "content_sha256": "385ce4e521cf0d024ae9fdf004b1e1932e63c84834726869665be66f80250f1f",
-        "published_at": -108720.6,
+        "content_sha256": "9d3a8c332d999c64b996004d8a0d0c4bdcc9b803c213765a90786eb5552f13b1",
+        "published_at": -108720.9,
         "retrieved_at": 0.7,
         "source_id": 4,
         "url": "http://letter-a.example/post/9082"
        },
        {
-        "content_sha256": "290b1a26b92a2435a1233321bc190bbe610e6ae6e32695d0f0e3b2f2e94f667b",
-        "published_at": -105120.6,
+        "content_sha256": "2b04db1c612242394305032ef932231eecfed1bf41f92259960ca7c9615d3898",
+        "published_at": -105120.9,
         "retrieved_at": 0.7,
         "source_id": 5,
         "url": "http://journal-a.example/news/619819"
@@ -776,7 +776,7 @@
       ],
       "goal": {
        "asked_at": 0.6,
-       "finished_at": 0.7,
+       "finished_at": 0.8,
        "mode": "quick_lookup",
        "objective": "What are the Atlas report deadline and the Atlas review budget?",
        "project": "atlas",
@@ -798,6 +798,12 @@
        }
       ],
       "pending_approvals": [],
+      "permissions": {
+       "grants": null,
+       "may_act": false,
+       "said": "This phone cannot act.",
+       "withheld": true
+      },
       "uncertain": [
        "accepted_constraints"
       ]
@@ -824,6 +830,11 @@
         "statement": "The Atlas report deadline is 21 January 2027."
        }
       },
+      "drafts": {
+       "records": [],
+       "settled": false,
+       "value": null
+      },
       "prior_conclusion": {
        "records": [
         2
@@ -836,7 +847,20 @@
         "version": 1
        }
       },
-      "sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation.",
+      "rests_on": {
+       "knowledge": [
+        2
+       ],
+       "tasks": [
+        "task-3"
+       ]
+      },
+      "sent": {
+       "records": [],
+       "settled": false,
+       "value": null
+      },
+      "sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation. Withheld on this device: drafts, sent.",
       "source": {
        "records": [
         9,
@@ -877,7 +901,11 @@
        "distinct": 17,
        "sources": 18
       },
-      "updates_not_counted": 0
+      "updates_not_counted": 0,
+      "withheld": [
+       "drafts",
+       "sent"
+      ]
      }
     }
    },
@@ -912,7 +940,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.7,
+      "since": 0.8,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"

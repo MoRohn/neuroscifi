@@ -1988,6 +1988,9 @@ def _drop_knowledge(db, ids, now):
     _drop_counter_support(db, ids)
     reports = _scrub_report_ids(db, ids)
     lines = _forget_learned(db, ids)        # the rows are still there to read (a reply written before its links)
+    said = _what_changed_on(db, knowledge=ids) if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='voice_segments'").fetchone() else set()
+    lines += _delete_segments(db, said) if said else 0
     for part in _chunks(ids):
         marks = _in(part)
         db.execute(f"DELETE FROM web_knowledge WHERE id IN ({marks})", part)
@@ -3113,7 +3116,24 @@ def _forget_task_transcript(db, task_id, transcript=None):
     quoted, rewritten = _forget_quotes(db, task_id, objective, quoting, lists)
     doomed |= quoted
     doomed |= _earlier_asks(db, task_id, objective, asks, doomed)
+    doomed |= _what_changed_on(db, tasks={task_id})
     return (_delete_segments(db, doomed) if doomed else 0) + rewritten
+
+
+def _what_changed_on(db, *, tasks=(), knowledge=()):
+    """The ids of the voice replies to "What changed?" that quote one of `tasks` (a source or claim it read) or of
+    `knowledge` (v1 F3): each records what it rests on besides its own task (detail.changed, from whatchanged's
+    `rests_on`), and goes whole with any of them. Reads only."""
+    tasks, knowledge = set(tasks), set(knowledge)
+    out = set()
+    for seg_id, detail in db.execute("SELECT id, detail FROM voice_segments WHERE speaker='neuroscifi' AND "
+                                     "instr(detail, '\"changed\"')>0 AND json_valid(detail) AND "
+                                     "json_type(detail, '$.changed')='object'"):
+        changed = _detail(detail).get("changed") or {}
+        if tasks & set(t for t in changed.get("tasks") or () if isinstance(t, str)) or \
+                knowledge & set(k for k in changed.get("knowledge") or () if isinstance(k, int)):
+            out.add(seg_id)
+    return out
 
 
 REPAIR_KEY = "transcript_repair"    # meta: {"done": 1} while no transcript repair is owed (review 7 M2)
@@ -3164,7 +3184,8 @@ def links_held(db, session_id, task_id, detail) -> bool:
                                                (session_id, resumed)).fetchone() is None:
         return False
     listed = [k for k in detail.get("knowledge") or [] if isinstance(k, int) and not isinstance(k, bool)]
-    return all(db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (k,)).fetchone() for k in listed)
+    return all(db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (k,)).fetchone() for k in listed) and \
+        _changed_held(db, detail.get("changed"))
 
 
 def repair_transcripts(db, session_id=None):
@@ -3201,8 +3222,22 @@ def repair_transcripts(db, session_id=None):
     for task_id in sorted(tasks):
         exchange, lists = _task_exchange(db, task_id)
         doomed |= exchange | lists
+    for seg_id, detail in db.execute(           # a "What changed?" reply quoting a task or item no longer held (v1 F3)
+            f"SELECT g.id, g.detail FROM voice_segments g WHERE {where}instr(g.detail, '\"changed\"')>0 AND "
+            "json_valid(g.detail) AND json_type(g.detail, '$.changed')='object'", params).fetchall():
+        if not _changed_held(db, _detail(detail).get("changed")):
+            doomed.add(seg_id)
     count = _delete_segments(db, doomed) if doomed else 0
     return count + (_forget_learned(db, knowledge) if knowledge else 0)
+
+
+def _changed_held(db, changed) -> bool:
+    """Whether every task and knowledge item a "What changed?" reply quotes (detail.changed) is still held."""
+    changed = changed if isinstance(changed, dict) else {}
+    return all(db.execute("SELECT 1 FROM web_tasks WHERE id=?", (t,)).fetchone()
+               for t in changed.get("tasks") or () if isinstance(t, str)) and \
+        all(db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (k,)).fetchone()
+            for k in changed.get("knowledge") or () if isinstance(k, int) and not isinstance(k, bool))
 
 
 def _forget_learned(db, ids):

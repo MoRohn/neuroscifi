@@ -3343,7 +3343,8 @@ def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False)
 
     An action task is queued again only with `decides_action` (the console and the CLI: the owner's own decision,
     which answers a cut-off action's question); any other caller (voice, Pocket) -> Conflict that says where the owner
-    decides: voice and Pocket cannot start an action, nor continue one (v1 F1, security review HIGH-1).
+    decides: voice and Pocket cannot continue an action (v1 F1, security review HIGH-1; a request spoken to the
+    console's own voice may start a new one within the grants whose origins include `voice`, owner decision 2026-12-14).
 
     failed               -> the same task (same id) is queued again; the worker resumes it from its checkpoint
                             (completed stages are skipped, documents already read come from the public cache).

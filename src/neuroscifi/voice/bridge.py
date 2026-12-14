@@ -695,24 +695,27 @@ class Bridge:
                      task_id=task["id"], sources=_sources(report, cited))
 
     def _continue_research(self, db, principal, ctx, _):
+        """"Continue": the conversation's own task, else the one "pick up where we stopped" resolves to (v1 F3: the one
+        resolver, resume.choose, with its one question when two or more pieces of work are open). A research stopped
+        part way is continued from its checkpoint and a finished one asked again; an action never is, whatever its
+        status (v1 F1, F3): continuing never starts an action again."""
         from ..webcortex import orchestrator
-        task = self._last_task(db, ctx, principal)
-        if not task:
-            last = ctx.get("last_objective")
-            if last:
-                return self._submit(db, principal, ctx, last, instruction=ctx.get("last_instruction"))
+        if ctx.get("last_task_id"):
+            task = self._last_task(db, ctx, principal)
+        else:
             from ..webcortex import projects, resume     # V1 K4: the durable task table, as the other surfaces
             surface = projects.surface_of(principal.origin, principal.family)
-            answer = resume.resolve(db, "pick up where we stopped", self.clock(), origin=principal.origin,
-                                    family=principal.family, surface=surface,
-                                    project=projects.surface(db, surface)["project"])
-            if answer and answer.get("card") or answer and answer["kind"] == "which_task":
-                return _resumed(answer)
+            project = projects.surface(db, surface)["project"]
+            picked = resume.choose(db, family=principal.family, project=project, surface=surface)
+            if "ambiguous" in picked:
+                return _resumed(resume.answer(db, "resume", self.clock(), family=principal.family, project=project,
+                                              surface=surface))
+            task = self._last_task(db, {"last_task_id": picked["task_id"]}, principal) if picked["task_id"] else None
+        if not task:
             return _say("continue_research", "There is no previous investigation to continue.")
+        if task["mode"] == orchestrator.ACT:
+            return _action_not_continued(task)
         if task["status"] in ("partial", "cancelled", "failed"):
-            if task["mode"] == orchestrator.ACT:     # v1 F1: voice never continues an action (requeue refuses it too)
-                return _say("refused", "That was an action, and voice cannot continue it. Only you decide whether it "
-                                       "continues, on the console on your machine.")
             if not principal.research:
                 return _say("refused", "Research from this device is switched off.")
             refused = self._refused_change(db, principal, "research_continue", task["id"])
@@ -794,6 +797,19 @@ class Bridge:
                                                         "stops listening.")
 
 
+def _action_not_continued(task) -> Reply:
+    """What voice says when "continue" names an action (v1 F1, F3): nothing is queued, submitted or started again."""
+    if task["status"] in ("partial", "cancelled", "failed"):
+        return _say("refused", "That was an action, and voice cannot continue it. Only you decide whether it "
+                               "continues, on the console on your machine.")
+    if task["status"] == "completed":
+        line = ("That was an action, and it is finished. Continuing never does an action again; to have it done "
+                "again, ask for it in your own words.")
+    else:
+        line = "That was an action, and it is still in progress. Nothing was started again."
+    return _say("continue_research", line, task_id=task["id"])
+
+
 def _changed(wc) -> list[str]:
     """What voice says of a what-changed answer (webcortex/whatchanged.py): the server's sentence, then the parts found
     but not settled (nobody accepted them; those not established are named in the sentence already) and how many
@@ -812,7 +828,8 @@ def _changed(wc) -> list[str]:
 
 def _resumed(answer) -> Reply:
     """V1 K3, K4: a reply for submit's answers that queue nothing (a state card, a project choice, one question). The
-    card's goal (its status in plain words) and next step are said, and for "what changed" what changed (_changed);
+    card's goal (its status in plain words) and next step are said, for "what changed" what changed (_changed), then
+    what it may do next (the card's permissions);
     the task is the reply's task, whose card the console and Pocket show."""
     kind = answer.get("kind")
     if kind in ("which_task", "which_project"):
@@ -827,8 +844,14 @@ def _resumed(answer) -> Reply:
     if step.get("question_id"):
         line += f" Question {step['question_id']} is waiting for your answer."
     said = [line] + (_changed(answer["what_changed"]) if kind == "what_changed" and answer.get("what_changed") else [])
+    if (card.get("permissions") or {}).get("said"):          # v1 F3: what it may do next, the card's own words
+        said.append(card["permissions"]["said"])
     reply = Reply("continue_research", speech=said, text=" ".join(said), task_id=goal["task_id"],
                   actions=[{"kind": "context", "last_task_id": goal["task_id"],
                             "last_objective": goal["objective"][:300]}])
     reply.about.append(("task", goal["task_id"]))
+    rests = (answer.get("what_changed") or {}).get("rests_on") if kind == "what_changed" else None
+    if rests and (rests.get("knowledge") or rests.get("tasks")):      # v1 F3: it goes when any of them is forgotten
+        reply.record["changed"] = {"knowledge": list(rests.get("knowledge") or ()),
+                                   "tasks": list(rests.get("tasks") or ())}
     return reply

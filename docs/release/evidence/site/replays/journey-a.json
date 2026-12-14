@@ -171,6 +171,11 @@
       "statement": "The Atlas report deadline is 21 March 2027."
      }
     },
+    "drafts": {
+     "records": [],
+     "settled": true,
+     "value": []
+    },
     "prior_conclusion": {
      "records": [
       1
@@ -183,7 +188,23 @@
       "version": 1
      }
     },
-    "sentence": "Of 10 new sources (7 distinct), 1 change what is held and 1 confirms it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.» (not accepted yet). Source: https://post6.example/item/1. Not established: current recommendation.",
+    "rests_on": {
+     "knowledge": [
+      1
+     ],
+     "tasks": [
+      "00000000-0000-4000-8000-000000000001"
+     ]
+    },
+    "sent": {
+     "records": [],
+     "settled": true,
+     "value": {
+      "may_have_been_sent": 0,
+      "sent": 0
+     }
+    },
+    "sentence": "Of 10 new sources (7 distinct), 1 change what is held and 1 confirms it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.» (not accepted yet). Source: https://post6.example/item/1. Nothing has been sent. Not established: current recommendation.",
     "source": {
      "records": [
       1,
@@ -195,7 +216,7 @@
       "url": "https://post6.example/item/1"
      }
     },
-    "task_id": "00000000-0000-4000-8000-000000000001",
+    "task_id": "00000000-0000-4000-8000-000000000002",
     "uncertain": [
      "current_recommendation"
     ],
@@ -224,7 +245,8 @@
      "distinct": 7,
      "sources": 10
     },
-    "updates_not_counted": 0
+    "updates_not_counted": 0,
+    "withheld": []
    }
   },
   {
@@ -356,7 +378,7 @@
       "knowledge_id": 1,
       "relation": "produced",
       "says": "it found knowledge #1, which knowledge #4 replaced",
-      "task_id": "00000000-0000-4000-8000-000000000001"
+      "task_id": "00000000-0000-4000-8000-000000000002"
      }
     ],
     "as_of": 1795200006.0,
@@ -381,6 +403,11 @@
       "version": 2
      }
     },
+    "drafts": {
+     "records": [],
+     "settled": true,
+     "value": []
+    },
     "prior_conclusion": {
      "records": [
       1
@@ -393,13 +420,28 @@
       "version": 1
      }
     },
-    "sentence": "Of 10 new sources (7 distinct), 0 changes what is held and 2 confirm it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.». 1 earlier answer(s) rest on the replaced version. Not established: source.",
+    "rests_on": {
+     "knowledge": [
+      1,
+      4
+     ],
+     "tasks": []
+    },
+    "sent": {
+     "records": [],
+     "settled": true,
+     "value": {
+      "may_have_been_sent": 0,
+      "sent": 0
+     }
+    },
+    "sentence": "Of 10 new sources (7 distinct), 0 changes what is held and 2 confirm it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.». 1 earlier answer(s) rest on the replaced version. Nothing has been sent. Not established: source.",
     "source": {
      "records": [],
      "settled": false,
      "value": null
     },
-    "task_id": "00000000-0000-4000-8000-000000000001",
+    "task_id": "00000000-0000-4000-8000-000000000002",
     "uncertain": [
      "source"
     ],
@@ -421,9 +463,10 @@
      "distinct": 7,
      "sources": 10
     },
-    "updates_not_counted": 0
+    "updates_not_counted": 0,
+    "withheld": []
    }
   }
  ],
- "task_id": "00000000-0000-4000-8000-000000000001"
+ "task_id": "00000000-0000-4000-8000-000000000002"
 }

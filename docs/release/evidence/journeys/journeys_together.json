@@ -188,7 +188,7 @@
      "distinct": 10,
      "sources": 13
     },
-    "product_sentence": "Of 13 new sources (10 distinct), 1 change what is held and 1 confirms it. Before: \u00abAccording to the latest notice, the Heron grant pays 75000 euros.\u00bb. Now: \u00abThe Heron grant pays 40000 euros.\u00bb (not accepted yet). Source: http://record-h.example/updates/107938. Not established: current recommendation.",
+    "product_sentence": "Of 13 new sources (10 distinct), 1 change what is held and 1 confirms it. Before: \u00abAccording to the latest notice, the Heron grant pays 75000 euros.\u00bb. Now: \u00abThe Heron grant pays 40000 euros.\u00bb (not accepted yet). Source: http://record-h.example/updates/107938. Not established: current recommendation. Withheld on this device: drafts, sent.",
     "seed": 1
    }
   },
@@ -294,7 +294,7 @@
      "distinct": 16,
      "sources": 18
     },
-    "product_sentence": "Of 18 new sources (16 distinct), 1 change what is held and 1 confirms it. Before: \u00abOfficials said that the Kestrel workshop venue holds 80 people.\u00bb. Now: \u00abThe Kestrel workshop venue holds 300 people.\u00bb (not accepted yet). Source: http://observer-h.example/feed/792810. Not established: current recommendation.",
+    "product_sentence": "Of 18 new sources (16 distinct), 1 change what is held and 1 confirms it. Before: \u00abOfficials said that the Kestrel workshop venue holds 80 people.\u00bb. Now: \u00abThe Kestrel workshop venue holds 300 people.\u00bb (not accepted yet). Source: http://observer-h.example/feed/792810. Not established: current recommendation. Withheld on this device: drafts, sent.",
     "seed": 2
    }
   },
@@ -400,7 +400,7 @@
      "distinct": 17,
      "sources": 18
     },
-    "product_sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation.",
+    "product_sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation. Withheld on this device: drafts, sent.",
     "seed": 20260519
    }
   },
@@ -506,7 +506,7 @@
      "distinct": 13,
      "sources": 15
     },
-    "product_sentence": "Of 15 new sources (13 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 15 January 2027, the office said.\u00bb. Now: \u00abThe Juniper shipment arrives on 16 June 2027.\u00bb (not accepted yet). Source: http://herald-g.example/items/922255. Not established: current recommendation.",
+    "product_sentence": "Of 15 new sources (13 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 15 January 2027, the office said.\u00bb. Now: \u00abThe Juniper shipment arrives on 16 June 2027.\u00bb (not accepted yet). Source: http://herald-g.example/items/922255. Not established: current recommendation. Withheld on this device: drafts, sent.",
     "seed": 3
    }
   },
@@ -612,7 +612,7 @@
      "distinct": 19,
      "sources": 20
     },
-    "product_sentence": "Of 20 new sources (19 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 2 March 2027 according to the committee.\u00bb. Now: \u00abThe Juniper shipment arrives on 28 January 2027.\u00bb (not accepted yet). Source: http://herald-b.example/items/9739. Not established: current recommendation.",
+    "product_sentence": "Of 20 new sources (19 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 2 March 2027 according to the committee.\u00bb. Now: \u00abThe Juniper shipment arrives on 28 January 2027.\u00bb (not accepted yet). Source: http://herald-b.example/items/9739. Not established: current recommendation. Withheld on this device: drafts, sent.",
     "seed": 4
    }
   }
