@@ -166,16 +166,32 @@ line (`nsf approvals list|skip|ask`, `nsf resolve --skip-forward`, `skip` at `ns
 and refusals are unchanged, and continuing an interrupted action is always asked
 ([approvals](docs/guide/APPROVALS.md)).
 
-Schema migrations (the individual's database: version 33 on `main` before the candidate, 37 now; [migrations](docs/operations/MIGRATIONS.md)):
+Foresight (programme PREDICTIVE, 2026-12-14; off until you turn it on): a new package, `foresight`, records what your
+Neuro agent expected at four points of an action (after a write, before a retry, at skill matching, before finishing)
+and before each page research reads, and resolves each record once from what was later observed. While its mode is
+not off, the nervous idle pass and Sleep's step `foresight.consolidate` turn finished records into a version on trial;
+only `nsf nervous foresight adopt` puts one in use, and `rollback` returns to the one before. In mode active the fixed
+rules read the record back once after an update only the service acknowledged, hold a repeat until a reading settles
+it, skip a repeat a reading showed was not needed, and ask which view is authoritative when two views disagree; an
+adopted version may also choose which view to read first, demote a reader in one place and hold back a skill under the
+cues where it failed. Research reads a page from another origin sooner when every account read traces to one
+announcement, and the report says so: "All three accounts trace back to one announcement. Independent confirmation is
+still missing." Nothing changes a permission, how a result was checked, or a claim's label. Measured on a stand-in
+model only, with no gain shown so far ([guide](docs/guide/FORESIGHT.md), [status](docs/foresight/STATUS.md),
+[architecture](docs/foresight/ARCHITECTURE.md), ADR-147).
+
+Schema migrations (the individual's database: version 33 on `main` before the candidate, 38 now; [migrations](docs/operations/MIGRATIONS.md)):
 
 - 34: `web_task_premises`, what a finished task used and produced.
 - 35: `web_knowledge` and `web_hypotheses` rebuilt as AUTOINCREMENT tables, so a forgotten number is never given
   again.
 - 36: `web_projects`, `web_surfaces` and `web_update_classes`, for projects, resume and update triage.
 - 37: `approval_choices`, your standing choices about approvals (added, never rewritten; a restore keeps them).
+- 38: `foresight_decisions`, `foresight_refs`, `foresight_assoc`, `foresight_versions` and `foresight_corrections`,
+  foresight's records, learned associations, versions and your corrections (empty until foresight is on).
 
 New commands and routes: `nsf approvals`, `nsf resolve --skip-forward`, `nsf web whatif`, `nsf web ask --project`, `nsf explain --prediction ID` (with the cause),
-`nsf artifact preview`, `nsf artifact write`, `nsf pocket own`; on the console `GET /api/web/resume`,
+`nsf artifact preview`, `nsf artifact write`, `nsf pocket own`, `nsf nervous foresight`; on the console `GET /api/web/resume`,
 `POST /api/web/tasks/{id}/whatif`, `POST /api/web/tasks/{id}/discard`, `GET` and `POST /api/approvals`, `GET /api/artifacts/{id}/preview`; on Pocket
 `research_resume`.
 
