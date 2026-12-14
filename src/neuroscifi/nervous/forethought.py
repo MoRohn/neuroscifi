@@ -828,7 +828,9 @@ class Forethought:
                 "defer" if truth == "landed" else "retry"
         elif word in relations.OBSERVING and self.active:
             word = existing          # the check was not made (part off, nothing unread): the repeat goes on
-        acted = self.part("reflex") or checked is not None
+        if word == "ask" and self.part("reflex") and len(self.disagreeing(w)) < 2:
+            word = "defer" if truth == "landed" else existing     # no two views disagree: nothing to ask (as finish)
+        acted =self.part("reflex") or checked is not None
         decision_id = self.commit("before_retry", cues, allowed, policy, made, ms,
                                   chosen=word, executed=acted or word == existing, view=checked,
                                   final=final, step=n, write_uncertain=uncertain or contradiction,
@@ -1389,7 +1391,7 @@ def chosen_view(offered, text: str) -> str | None:
     said = _norm(text)
     if not said:
         return None
-    if said.isdigit() and 1 <= int(said) <= len(offered):
+    if said.isdecimal() and 1 <= int(said) <= len(offered):
         return offered[int(said) - 1][1]
     exact = {tool for label, tool in offered if said in (_norm(label), _norm(tool))}
     return next(iter(exact)) if len(exact) == 1 else None

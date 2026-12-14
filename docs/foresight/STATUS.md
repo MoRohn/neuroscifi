@@ -248,6 +248,15 @@ figure it is said in the row.
   pre-existing, D-P5, not changed here.
 - The research verdict label reads "supported" while the sentence says independent confirmation is missing (D-P6).
 - The research rule's origin patterns are hand-written English, tested on invented pages.
+- From the review of the repairs, not fixed: an owner's answer that names a view whose tool name has capital
+  letters is accepted but no correction is kept, and the owner is not told (they will be asked again); the pass that
+  closes decisions left open goes by the clock (one hour), so a task that runs longer, or a machine that slept, can
+  have a live decision closed, after which foresight turns itself off for that task (the task does not fail).
+- From the same review, fixed after confirmation 2's code (commit 075c30da, measured by neither round): a learned
+  choice to ask could put the views question with fewer than two views in disagreement; the facts foresight gave
+  were lost from the report when it turned itself off; an answer in digits Python cannot read as a number.
+- A learned "defer" can hold back the repeat of an update whose outcome is uncertain with no reading that shows it
+  landed. The final check still reads, so nothing is reported verified without a reading.
 - Fixed after confirmation 1, NOT in its code: a false "did not land" for writes that are not updates; the owner's
   answer matched by a part of a view's name; the announcer's own page counted as independent; the help text of
   `nsf nervous foresight mode` for `active` (it now says that the fixed rules act and the owner's correction chooses

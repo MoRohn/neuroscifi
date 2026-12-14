@@ -263,3 +263,24 @@ def test_before_finish_makes_one_more_observation_when_the_goal_state_is_unsettl
     quiet = driven(e, mode="active", parts=["reflex", "deliberation"], prepare=learned)
     (idle,) = [d for d in quiet.decisions() if d["point"] == "before_finish"]
     assert idle["chosen"] == "finish"
+
+
+def test_a_learned_ask_before_a_repeat_puts_no_views_question_unless_two_views_disagree(driven, monkeypatch):
+    # the learned route chooses `ask` before the repeat, but fewer than two views disagree (as before_finish requires):
+    # no owner question (an answer would store a correction), the repeat goes the reflex part's own way
+    monkeypatch.setattr(loops.forethought.Forethought, "settled", lambda self, w, views=None: ("unknown", False))
+    real = loops.forethought.Forethought.decide
+
+    def asks(self, point, *args, **kwargs):
+        made, ms = real(self, point, *args, **kwargs)
+        if point == "before_retry" and "ask" in args[1]:
+            made = selection.Decision(selection.Route("intuition", made.route.why), "ask", made.recommendations,
+                                      None, ("ask",), made.evaluations)
+        return made, ms
+    monkeypatch.setattr(loops.forethought.Forethought, "decide", asks)
+    e = loops.find("echo_lookalike", "set_field", "practice")
+    on = driven(e, mode="active", parts=["reflex", "intuition"], repeat=None, wrap=loops.Repeats)
+    (retry,) = [d for d in on.decisions() if d["point"] == "before_retry"]
+    assert on.questions() == [] and on.world["writes"] == 2
+    assert retry["route"] == "intuition" and retry["chosen"] == "retry"
+    assert not any(f.get("kind") == "paused" for f in on.result()["action"].get("foresight", []))

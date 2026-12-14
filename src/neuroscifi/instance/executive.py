@@ -800,7 +800,8 @@ def resolve(db, pending_id, resolution, now, *, confirm=None, skip_forward=False
             try:            # foresight never refuses the owner's answer (H1); off, the events are not even scanned
                 if foresight_config.mode(db) != "off":
                     web = forethought.answer(db, current, resolution, now)
-            except Exception:                 # noqa: BLE001
+            except Exception as exc:          # noqa: BLE001
+                log.warning("foresight could not read the owner's answer (%s); the answer stands", type(exc).__name__)
                 web = None
         if confirm is not None:
             if about_web:
