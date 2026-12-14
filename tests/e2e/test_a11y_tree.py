@@ -222,13 +222,18 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     # the ask box's announcing line (package ASK-B): #researchmsg is its visible line, not itself live
     assert_live(ax.node("document.getElementById('researchsay')"))
     watch(page, "#researchsay")
+    entity = 'p.pc-vh[aria-live="polite"]'         # the entity's own polite region (presence.mjs)
+    watch(page, entity)
     pocket_ask(page)
-    # LIVING S1: the stage line (#researchstage) is gone; the ask box thread's status region says each stage once
+    # LIVING S1: the stage line (#researchstage) is gone; each stage is said once, by one region: the entity's where it
+    # leads with the task, else the ask box thread's. Since V1 P-c Pocket reads the entity at the fast pace for 30 s
+    # after a send, so the entity, not the thread, usually leads with the task while it reads
     assert page.locator("#researchstage").count() == 0
     spark.work(background=True)
     expect(page.locator("#researchsay")).to_have_text("Completed", timeout=45_000)
-    stages = said(page, "#researchsay")
-    assert stages[-1] == "Completed" and any(s.startswith("Reading") for s in stages), stages
+    stages, led = said(page, "#researchsay"), said(page, entity)
+    reading = [s for s in stages if s.startswith("Reading")] + [s for s in led if "Reading sources (step 2 of 4)" in s]
+    assert stages[-1] == "Completed" and len(reading) == 1, (stages, led)
     assert any(s.startswith("Queued on your machine") for s in stages)
     assert len(stages) == len(set(stages)), stages     # each said once
     assert unnamed_controls(ax) == []     # the report: sources, citations, read-aloud controls

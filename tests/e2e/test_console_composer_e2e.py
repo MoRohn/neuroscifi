@@ -170,11 +170,15 @@ def test_cancel_from_the_ask_box_ends_the_task_cancelled(research, new_page):
     cancel = page.locator("#askForm").get_by_role("button", name="Cancel")
     expect(cancel).to_be_visible(timeout=10_000)
     cancel.click()
-    # LIVING S1: once the entity no longer shows this task, the thread names it ("Cancelled · “question”")
-    expect(line(page)).to_have_text(re.compile("^(Cancel requested: the run stops before its next network request.|"
-                                               "Cancelled)( · “.+”)?$"))
-    expect(line(page)).to_have_text(re.compile("^Cancelled( · “.+”)?$"), timeout=30_000)
-    expect(page.locator("#askForm").get_by_role("button", name="Run again as a new task")).to_be_visible()
+    # LIVING S1: once the entity no longer shows this task, the thread names it ("… · “question”"); V1 P-d (spec 5,
+    # brief 6): once the task the owner cancelled has stopped, the line says what was kept and offers Continue and
+    # Discard in place of the bare "Cancelled" and Run again (ask-console.mjs interrupt)
+    stopped = re.escape(f"“{SLOW}” stopped before it finished. Kept: ") + ".+" + re.escape(". Nothing restarts by itself.")
+    expect(line(page)).to_have_text(re.compile("^(Cancel requested: the run stops before its next network request."
+                                               f"( · “.+”)?|{stopped})$"))
+    expect(line(page)).to_have_text(re.compile(f"^{stopped}$"), timeout=30_000)
+    expect(page.locator("#askForm").get_by_role("button", name="Continue", exact=True)).to_be_visible()
+    expect(page.locator("#askForm").get_by_role("button", name="Discard", exact=True)).to_be_visible()
     assert page.problems == [], page.problems
 
 

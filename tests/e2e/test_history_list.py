@@ -192,6 +192,10 @@ def test_the_thread_s_task_keeps_its_status_and_cancel_and_focus_survives_a_poll
     opened(page, history)
     otters = page.locator(ITEM, has_text="sea otters")
     otters.get_by_role("button", name=re.compile("^Open research task")).click()
+    # opened: its report is drawn and its heading takes the focus (console.js openTask's last step). Since V1 P-b the
+    # line offers a continuation on load, so the foot shows before the report is opened and cannot be the signal
+    expect(page.locator("#report h3.question")).to_have_text("How do sea otters keep warm in cold water?")
+    expect(page.locator("#h-report")).to_be_focused()
     expect(page.locator("#askForm .ask-foot")).to_be_visible()                    # the thread speaks for it
     expect(otters.locator(".state")).to_have_text("Reading")                      # and the row keeps both (decision 1)
     expect(otters.get_by_role("button", name=re.compile("^Cancel research task"))).to_be_visible()
