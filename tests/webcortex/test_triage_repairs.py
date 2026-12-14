@@ -178,3 +178,25 @@ def test_after_the_owner_forgets_a_fact_the_answer_rested_on_the_answer_names_wh
     assert "prior_conclusion" in after["uncertain"] and not after["prior_conclusion"]["settled"]
     assert "Not established: prior conclusion" in after["sentence"]
     assert "Nothing the earlier answer rests on has changed" not in after["sentence"]
+
+
+def test_a_source_about_a_similarly_named_project_s_subject_is_that_project_s(individual):
+    """"Other project" means the source matches another project's knowledge better than the active one's: when the
+    subject words match both alike, the closer wording decides (the source never says "North")."""
+    db, _ = individual
+    mine, _ = held(db, ["The Kestrel North workshop venue holds 260 people.",
+                        "Officials said that the Kestrel North workshop venue holds 260 people."], "kestrel north",
+                   T0 - 3000, 1)
+    theirs, _ = held(db, ["The Kestrel workshop venue holds 80 people.",
+                          "Officials said that the Kestrel workshop venue holds 80 people."], "kestrel", T0 - 2900, 2)
+    mon = monitor(db)
+    with store.write(db):
+        stale = _source(db, mon, "wire.example", "In 2025 the Kestrel workshop venue held 200 people.", T0 - 1400)
+        rain = _source(db, mon, "rain.example", RAIN, T0 - 1300)
+        for_north = {r["source_id"]: r for r in triage.classify(db, "t-north", [stale, rain], project="kestrel north",
+                                                                topic="Kestrel North workshop", now=T0)}
+        for_kestrel = {r["source_id"]: r for r in triage.classify(db, "t-kestrel", [stale, rain], project="kestrel",
+                                                                  topic="Kestrel workshop", now=T0)}
+    assert (for_north[stale]["class"], for_north[stale]["knowledge_id"]) == ("other_project", theirs)
+    assert (for_kestrel[stale]["class"], for_kestrel[stale]["knowledge_id"]) == ("older_period", theirs)  # control
+    assert for_north[rain]["class"] == for_kestrel[rain]["class"] == "irrelevant" and mine != theirs

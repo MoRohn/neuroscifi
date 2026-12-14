@@ -33,15 +33,23 @@ _FRAME_YEAR = re.compile(r"\b(?:in|during|throughout|as\s+of)\s+(?:(?:early|mid|
                          r"(?!\s*(?:%|[-/.]\d))", re.IGNORECASE)
 
 
-def _keys(db, item) -> set:
-    """The item's key, its statement's, and those of the claims it was made from (still held)."""
+def _stems(sentence) -> frozenset:
+    from . import text
+    return frozenset(text.stem(t) for t in text.content_tokens(sentence or ""))
+
+
+def _known(db, item) -> None:
+    """The item's keys (its own, its statement's, those of the claims it was made from, still held) and the words of
+    its statement and of those claims, kept on the item for matching."""
     from . import claims
-    found = {item["key"], claims.claim_key(item["statement"])}
+    keys, said = {item["key"], claims.claim_key(item["statement"])}, [item["statement"]]
     ids = [str(c) for c in item.get("supporting") or []]
     if ids:
-        found |= {r[0] for r in db.execute(f"SELECT key FROM web_claims WHERE id IN ({','.join('?' * len(ids))})",
-                                           ids)}
-    return {k for k in found if k}
+        for key, sentence in db.execute(f"SELECT key, text FROM web_claims WHERE id IN ({','.join('?' * len(ids))})",
+                                        ids):
+            keys.add(key)
+            said.append(sentence)
+    item["keys"], item["words"] = {k for k in keys if k}, [_stems(x) for x in said]
 
 
 def _matches(claim, item) -> bool:
@@ -51,9 +59,14 @@ def _matches(claim, item) -> bool:
                for k in item["keys"])
 
 
-def _strength(claim, item) -> float:
+def _strength(claim, item) -> tuple:
+    """How closely a claim matches an item: by key (1 for the same key), then by wording (the stems it shares with the
+    closest of the item's sentences), which decides between items whose keys match alike."""
+    from . import text
     from .consolidate import _similar
-    return max(1.0 if k == claim["key"] else _similar(k, claim["key"]) for k in item["keys"])
+    words = _stems(claim["text"])
+    return (max(1.0 if k == claim["key"] else _similar(k, claim["key"]) for k in item["keys"]),
+            max(text.jaccard(words, w) for w in item["words"]))
 
 
 def _verdict(claim, item) -> str:
@@ -120,6 +133,33 @@ def _listed_words(source) -> set:
     return set(text.content_tokens(f"{source['title'] or ''} {source['metadata'].get('summary') or ''}"))
 
 
+def record_listed(db, task, now) -> int:
+    """Keep each feed item a finished monitor run listed and did not read (its checkpoint's `listed`, every item its
+    feeds offered, relevant or not) as a source of the task: kind and retrieval mode `feed`, flags.listed_only, its
+    title and summary, no claims (nothing was read). So every update the run saw is counted and classed, irrelevant
+    ones as such (spec 5.11, brief 7 A). An item already a source of the task is not added again. Caller owns the txn.
+    Returns the number added."""
+    from urllib.parse import urlsplit
+    from .extract import canonical_url, registrable_domain
+    have = {r[0] for r in db.execute("SELECT canonical_url FROM web_sources WHERE task_id=?", (task["id"],))}
+    added = 0
+    for item in (task.get("checkpoint") or {}).get("listed") or []:
+        url = str(item.get("url") or "") if isinstance(item, dict) else ""
+        canonical = canonical_url(url)
+        if not url.startswith(("http://", "https://")) or canonical in have:
+            continue
+        state.save_source(db, task["id"], {
+            "url": url, "canonical_url": canonical, "domain": registrable_domain(urlsplit(url).hostname or ""),
+            "title": str(item.get("title") or "")[:500], "kind": "feed",
+            "published_at": state.finite(item.get("published_at")), "retrieved_at": task.get("finished_at") or now,
+            "retrieval_mode": "feed", "flags": {"listed_only": True},
+            "metadata": {"summary": str(item.get("summary") or "")[:400], "feed": str(item.get("feed") or "")[:500]}},
+            now)
+        have.add(canonical)
+        added += 1
+    return added
+
+
 def classify(db, task_id, source_ids, *, project, topic, now) -> list[dict]:
     """Judge `source_ids` (web_sources ids, in that order: earliest first) for the subject of task `task_id` whose
     project is `project` and whose words are `topic`; store one row per source (replacing an earlier judgement of the
@@ -127,7 +167,7 @@ def classify(db, task_id, source_ids, *, project, topic, now) -> list[dict]:
     from . import knowledge, text
     held = knowledge.rows(db, f"status IN ({','.join('?' * len(state.LIVE_KNOWLEDGE))})", state.LIVE_KNOWLEDGE)
     for item in held:
-        item["keys"] = _keys(db, item)
+        _known(db, item)
     words = set(text.content_tokens(topic or ""))
     seen, out = [], []
     for sid in source_ids:
@@ -140,8 +180,8 @@ def classify(db, task_id, source_ids, *, project, topic, now) -> list[dict]:
         found = _claims(db, source)
         hits = [(c, i) for c in found for i in held if _matches(c, i)]
         inside = [(c, i) for c, i in hits if i["project"] is None or i["project"] == project]
-        best_in = max((_strength(c, i) for c, i in inside), default=0.0)
-        best_out = max((_strength(c, i) for c, i in hits if (c, i) not in inside), default=0.0)
+        best_in = max((_strength(c, i) for c, i in inside), default=(0.0, 0.0))
+        best_out = max((_strength(c, i) for c, i in hits if (c, i) not in inside), default=(0.0, 0.0))
         cls, against, repeat_of = None, None, None
         if hits and best_out > best_in:
             cls = "other_project"
