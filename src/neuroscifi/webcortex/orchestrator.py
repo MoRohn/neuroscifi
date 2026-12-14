@@ -432,7 +432,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
             if answer is not None:
                 return answer
         if not named and project is None and isinstance(objective, str) and objective.strip():
-            asked = projects.which_project(db, " ".join(objective.split()), now)
+            asked = projects.which_project(db, " ".join(objective.split()), now, quote=family is None or follows)
             if asked is not None:
                 return asked
     elif project is not None:

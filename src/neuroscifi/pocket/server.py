@@ -76,6 +76,8 @@ VERDICTS = ("supported", "disputed", "contested", "insufficient")
 SUBMISSIONS_PER_HOUR = 10   # per pairing family, kept in the Pocket database so a restart does not reset it
 REFUSALS_PER_HOUR = 20      # questions the private-data screen refused, per family and hour (each screen reads the
                             # individual under the submit lock); counted apart, so they never spend the task allowance
+ANSWERS_PER_HOUR = 30       # answers that queued nothing (a resume card, one question back: V1 K4), per family and
+                            # hour; counted apart as the refusals, so a read is limited without spending the ten (v1 F1)
 # Pocket's outbox (research-ui.mjs, outbox.mjs): a question written while the Spark is out of reach waits on the
 # device for up to OUTBOX_DAYS and is sent with a `request` key (a UUID v4 made on the device). A request key the
 # family already used is answered with that task (200, replayed) and counts nothing again, so a retry after a lost
@@ -131,6 +133,7 @@ class Store:
                 INSERT OR IGNORE INTO members(device,family) SELECT key,key FROM devices;
                 CREATE TABLE IF NOT EXISTS submissions(family TEXT NOT NULL, at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS refusals(family TEXT NOT NULL, at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS answers(family TEXT NOT NULL, at REAL NOT NULL);
                 -- Outbox request keys (OUTBOX_DAYS): which task a family's request key queued; no question text.
                 CREATE TABLE IF NOT EXISTS outbox_requests(family TEXT NOT NULL, request TEXT NOT NULL,
                   task TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(family, request));
@@ -202,7 +205,8 @@ class Store:
            again). None means the task is gone without having been forgotten (a restore from an older archive): the
            record goes and the key is new.
         2. The hourly limits (None when one is reached): SUBMISSIONS_PER_HOUR queued tasks, REFUSALS_PER_HOUR refusals
-           of the screen; before any scan of the individual a new key would cost.
+           of the screen, ANSWERS_PER_HOUR answers that queued nothing; before any scan of the individual a new key
+           would cost.
         3. With a key, `lost()`: the task this key queued when this database lost its record (a crash between the
            two commits); a reply it returns is returned as it is.
         4. `refuse()`: a refusal it returns (the private-data screen) is returned as it is. A retry of a key already
@@ -210,7 +214,8 @@ class Store:
            A refusal is counted toward REFUSALS_PER_HOUR.
         5. `submit()`; a result reporting `replayed` (the key found inside the individual's own transaction, by
            another process) is not counted, nor one that queued nothing (a resume card or one question back, V1 K4:
-           a read). A new key is recorded with the task `submit` returned."""
+           a read): that one counts toward ANSWERS_PER_HOUR instead. A new key is recorded with the task `submit`
+           returned."""
         with _RATE_LOCK:
             now = self.clock()
             if request is not None:
@@ -231,7 +236,9 @@ class Store:
                                     (family, now - 3600)).fetchone()[0]
                 refused = db.execute("SELECT count(*) FROM refusals WHERE family=? AND at>?",
                                      (family, now - 3600)).fetchone()[0]
-            if recent >= SUBMISSIONS_PER_HOUR or refused >= REFUSALS_PER_HOUR:
+                answered = db.execute("SELECT count(*) FROM answers WHERE family=? AND at>?",
+                                      (family, now - 3600)).fetchone()[0]
+            if recent >= SUBMISSIONS_PER_HOUR or refused >= REFUSALS_PER_HOUR or answered >= ANSWERS_PER_HOUR:
                 return None
             if request is not None and lost is not None:
                 answer = lost()
@@ -250,6 +257,8 @@ class Store:
             with closing(connect(self.path)) as db, db:
                 if queued:
                     db.execute("INSERT INTO submissions VALUES(?,?)", (family, now))
+                elif isinstance(result, dict) and "id" not in result:
+                    db.execute("INSERT INTO answers VALUES(?,?)", (family, now))
                 if request is not None and isinstance(result, dict) and result.get("id"):
                     db.execute("INSERT OR IGNORE INTO outbox_requests VALUES(?,?,?,?)",
                                (family, request, result["id"], now))
@@ -321,6 +330,7 @@ class Store:
         db.execute("DELETE FROM episodes WHERE until<=?",(now,))
         db.execute("DELETE FROM submissions WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
         db.execute("DELETE FROM refusals WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
+        db.execute("DELETE FROM answers WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
         db.execute("DELETE FROM outbox_requests WHERE at<=? OR family NOT IN (SELECT family FROM members)",
                    (now - REQUEST_DAYS * DAY,))
         db.execute("DELETE FROM own_families WHERE family NOT IN (SELECT family FROM members)")

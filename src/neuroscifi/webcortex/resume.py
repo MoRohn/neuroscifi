@@ -119,7 +119,8 @@ def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=No
     if picked["task_id"] is None:
         return {"kind": kind, "project": project, "task_id": None, "card": None,
                 "said": "There is no earlier work of yours to pick up" + (f" in project {project}." if project else ".")}
-    out = {"kind": kind, "project": project, "task_id": picked["task_id"], "card": card(db, picked["task_id"], now)}
+    out = {"kind": kind, "project": project, "task_id": picked["task_id"],
+           "card": card(db, picked["task_id"], now, knowledge=family is None)}
     if kind == "what_changed":
         from . import whatchanged
         out["what_changed"] = whatchanged.build(db, picked["task_id"], now)
@@ -155,20 +156,22 @@ def _next_step(task, open_questions, approvals):
     return None                         # running: whether its worker is alive is read live, not stored
 
 
-def card(db, task_id, now) -> dict:
-    """The state card of a task (module docstring)."""
-    from . import knowledge
+def card(db, task_id, now, *, knowledge=True) -> dict:
+    """The state card of a task (module docstring). Without `knowledge` (the asker is a Pocket family not marked as the
+    owner's: answer's `family`, v1 F1) no knowledge row is read into it: accepted_constraints is withheld, named in
+    `uncertain` (an empty list alone would say there are none)."""
+    from . import knowledge as items
     task = state.task(db, task_id)
-    uncertain = []
+    uncertain = [] if knowledge else ["accepted_constraints"]
     goal = {"task_id": task["id"], "objective": task["objective"], "mode": task["mode"], "status": task["status"],
             "project": task.get("project"), "asked_at": task["created_at"], "finished_at": task["finished_at"]}
     used = db.execute("SELECT DISTINCT knowledge_id FROM web_task_premises WHERE task_id=?", (task_id,)).fetchall()
     ids = {r[0] for r in used} | {r[0] for r in db.execute("SELECT id FROM web_knowledge WHERE task_id=?", (task_id,))}
     project = task.get("project")
     rows = db.execute(
-        f"SELECT id, statement, {knowledge.PROJECT}, provenance, version FROM web_knowledge WHERE "
+        f"SELECT id, statement, {items.PROJECT}, provenance, version FROM web_knowledge WHERE "
         f"status='accepted' AND (id IN ({','.join('?' * len(ids)) or 'NULL'}) OR CAST(id AS TEXT) IN (SELECT ref FROM web_projects WHERE "
-        "kind='knowledge' AND project=?)) ORDER BY id", (*sorted(ids), project)).fetchall()
+        "kind='knowledge' AND project=?)) ORDER BY id", (*sorted(ids), project)).fetchall() if knowledge else []
     constraints = [dict(zip(("id", "statement", "project", "provenance", "version"), r)) for r in rows]
     open_questions = _questions(db, task_id, open_=True)
     approvals = [q for q in open_questions if q["scope"].split(":")[1] in ("research", "action")]

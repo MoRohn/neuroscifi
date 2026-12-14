@@ -121,16 +121,22 @@ def _disagree(a, b) -> bool:
     return verdict != "same" or not same
 
 
-def which_project(db, objective, now) -> dict | None:
+def which_project(db, objective, now, *, quote=True) -> dict | None:
     """The one "which project" question for a request that names no project while none is active (spec 5.3): None
     unless the live items it would recall include two that disagree and belong to different projects (or one to a
-    project and one standing). Reads only."""
+    project and one standing). Reads only. Without `quote` (a Pocket family not marked as the owner's: v1 F1) the
+    question names no statement, item or project: the owner's knowledge never reaches that device."""
     from . import intent, knowledge
     items = [i for i in knowledge.query(db, objective, now)["items"] if intent.covers(i, objective)]
     pairs = [(a, b) for i, a in enumerate(items) for b in items[i + 1:]
              if a.get("project") != b.get("project") and _disagree(a, b)]
     if not pairs:
         return None
+    ask = ("Which project is this for? Ask again starting with «for project NAME:», or say «no project» to use only "
+           "what applies everywhere.")
+    if not quote:
+        return {"kind": "which_project", "objective": objective, "projects": [], "knowledge_ids": [],
+                "question": f"What I know about this differs by project. {ask}"}
     shown = list(dict.fromkeys(x["id"] for pair in pairs for x in pair))[:4]
     by_id = {i["id"]: i for i in items}
     names = sorted({by_id[k]["project"] or "" for k in shown})
@@ -138,5 +144,4 @@ def which_project(db, objective, now) -> dict | None:
                        f"«{knowledge.quote(by_id[k]['statement'])[:120]}»" for k in shown)
     return {"kind": "which_project", "objective": objective, "projects": [n or None for n in names],
             "knowledge_ids": shown,
-            "question": f"What I know about this differs by project: {listed}. Which project is this for? Ask again "
-                        "starting with «for project NAME:», or say «no project» to use only what applies everywhere."}
+            "question": f"What I know about this differs by project: {listed}. {ask}"}
