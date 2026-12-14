@@ -109,7 +109,7 @@ NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 # checkpoints: lineage; beliefs: plasticity.profiles; executive: ledger.emit), each listed here with the MCS module
 # it imports when the lane that wires it adds it. Wired: governance and checkpoints (Wave 1 lane 1-A), the executive
 # (Wave 1 lane 1-B).
-PRODUCT = ("instance", "webcortex", "resources", "sleep", "learning", "nervous")
+PRODUCT = ("instance", "webcortex", "resources", "sleep", "learning", "nervous", "foresight")
 HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
                          "instance/checkpoints.py": {"neuroscifi.mcs.lineage"},
                          "instance/executive.py": {"neuroscifi.mcs.ledger"},
@@ -123,9 +123,10 @@ SLEEP_HOOKS = {"neuroscifi.mcs.competence.registry", "neuroscifi.mcs.competence.
 SLEEP_NEVER = {"neuroscifi.mcs.status.cleanup"}
 SLEEP_MODULES = {"neuroscifi.mcs.competence", "neuroscifi.mcs.sentinel", "neuroscifi.mcs.status"}
 # The learning cycle (RECURSIVE) keeps to the same rules as sleep: these read-only hooks, from any of its files.
-READ_ONLY_PACKAGES = ("sleep", "learning", "nervous")
-# ... except these, whose hook set is empty: the nervous system imports nothing of MCS (NERVOUS SPEC 2.2 R1).
-HOOKLESS = ("nervous",)
+READ_ONLY_PACKAGES = ("sleep", "learning", "nervous", "foresight")
+# ... except these, whose hook set is empty: the nervous system imports nothing of MCS (NERVOUS SPEC 2.2 R1), nor
+# does foresight (PREDICTIVE directive 3: its tables are its own, MCS may read them from outside).
+HOOKLESS = ("nervous", "foresight")
 # Besides them, the learning cycle's estimates use MCS's own arithmetic, imported and never copied (spec RECURSIVE
 # 15.11): the 90 % Wilson interval and the forecast bins of the competence registry, and the ledger's Brier score with
 # its decomposition. Pure functions of the numbers handed in; from learning/estimate.py only (RECURSIVE R3-A1).
