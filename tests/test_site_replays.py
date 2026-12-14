@@ -205,7 +205,12 @@ def test_site_walkthrough_claims_stay_inside_what_the_release_shows(built):
     text = _visible_text(html[start:html.index('id="meet"')]) + " " + rest     # the sections between are not j2's
     assert _overclaims(text) == []
     assert "Experimental, off, no gain shown" in rest
-    assert "12 to 14 %" in rest and "stand-in models only" in rest
+    # the one live run on the candidate (docs/nervous/evidence/2026-12-13-v1rc-live/compare.md): checker passes 27 and
+    # 24 of 172 per arm, runner-verified 14 and 11 with none failing the checker; family C ran out of tokens 36 -> 78
+    assert "27 of 172 and 24 of 172" in rest and "14 to 16 %" in rest and "(0 of 14, 0 of 11)" in rest
+    assert "36 to 78" in rest and "stand-in models only" not in rest
+    status = _visible_text(html[html.index('id="action-status"'):html.index('id="evolves"')])
+    assert "14 to 16 %" in status and "12 to 14 %" not in status
     hero = _visible_text(html[html.index('id="hero"'):start])
     assert "Your Neuro agent lives on your own machine, picks up where you left off, checks its sources and acts only " \
            "where you allow it." in hero

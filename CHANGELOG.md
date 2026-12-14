@@ -70,7 +70,8 @@ Acting (lanes n0, n1, n2):
   first and does only what is missing, under a fresh authority check.
 - `nsf artifact preview` and `nsf artifact write`: something made, written into a file of yours, is revised later by
   a three-way merge that keeps your edits; an overlap refuses with both versions; a preview whose inputs changed is
-  refused.
+  refused. A write needs a live files grant of that folder up to a persistent write; without one nothing is written
+  and the refusal says why.
 - Retiring a skill takes its episodes out of the worked examples and its reflex steps back out of the routing
   figures.
 - The action harness gained a second stand-in (`--standin naive`) that takes arguments only from what the loop
@@ -107,13 +108,21 @@ Checkpoints, first use and lifecycle (lane r2):
 - Tested: an interrupted `nsf setup` run again, a 0.7.0 individual upgraded through every migration with rollback
   from the safety copy, uninstall then setup keeping memory, low disk during a checkpoint.
 
-Journeys and the website (lanes j1, j2):
+Journeys and the website (lanes j1, j2, k4, s1):
 
 - Acceptance journeys A, B and C (`python -m neuroscifi.acceptance.journeys DIR`) with a seeded generator of dated
   updates and an answer key the product never reads; five seeds each, on a stand-in model.
+- Repairs found by the journeys: update triage reads the period a statement is about, matches a held item by its
+  claims and wording, needs the same values for a copy and prefers your accepted item; every update a monitor's feeds
+  listed is counted; What changed? names the earlier conclusion it judged against; "Pick up where we stopped" no
+  longer takes an offer to review finished research as open work. After them, on a stand-in model with the answer key
+  and checkers untouched: journey A 24 of 24 checks, B 18 of 18, C 13 of 13 and the three on one individual 10 of 10,
+  on five seeds.
 - The website's walkthrough, See Neuro at work, built outward from the unchanged brain hero: one recorded run
   replayed through the product's Presence and two recorded journeys through its revision and outcome forms, marked
-  as simulated; on `get/`, an example to reproduce on your machine.
+  as simulated; on `get/`, an example to reproduce on your machine. Recorded again after the journey repairs.
+- "No project" beside the ask box goes once the line says something other than a continuation or its card (it stayed
+  after a report was opened, until the next Send).
 
 Schema migrations (the individual's database: version 33 on `main` before the candidate, 36 now; [migrations](docs/operations/MIGRATIONS.md)):
 
@@ -129,13 +138,15 @@ New commands and routes: `nsf web whatif`, `nsf web ask --project`, `nsf explain
 
 Known limitations of the candidate:
 
-- On a stand-in model, journey C met all its checks on five seeds; journeys A and B did not (A: the counts did not
-  match the answer key, the earlier conclusion and the decisive passage were not named; B: a write went ahead after
-  the folder's grant was withdrawn). Evidence before repair: [journeys](docs/release/evidence/journeys/README.md).
+- The journeys pass on a stand-in model only, after repairs written against the same five seeds; no live model has
+  run them ([journeys](docs/release/evidence/journeys/README.md)).
 - No undo from a page: files an action removed come back with `nsf nervous trash restore ENTRY` only.
 - "No project" is said only beside a continuation or a card, not at rest.
-- No learning gain is shown; real-model task success is low (12 to 14 % in the longest live run), and the action
-  repairs are measured on stand-ins only.
+- No learning gain is shown. Real-model task success is low: in the one live run of the candidate (2026-12-13, the
+  owner's model, 344 practice tasks) 27 and 24 of 172 succeeded in the two arms (14 to 16 %, against 12 to 14 % before
+  the repairs), none was reported as checked when it was not, 2 changes were made but not verified, the service tasks
+  that ran out of tokens rose from 36 to 78, and the named-target check refused 10 tasks whose target was there
+  ([release record](docs/release/V1_RELEASE_RECORD.md) section 4).
 - Nothing is verified on a real Mac Studio; the browser tests ran in Chromium, not WebKit.
 - The `pages.yml` gate, a fetch by commit from github.com and a real source release need a push and are not checked.
 

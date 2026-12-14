@@ -326,9 +326,10 @@ export function mountAsk(root, options = {}) {
     saidCopy.textContent = status.textContent;
     status.setAttribute('data-tone', why ? (draft.count && draft.count.over ? 'danger' : 'warn') : shownVm.tone);
     const footWasHidden = foot.hidden;
-    // the project shows with the line; an active one keeps the foot open on its own (no project: said with a line only)
+    // the project shows with the line; an active one keeps the foot open on its own (no project: said only with a line
+    // of the continuity, its offer or its card, and gone once the line says something else, a report opened included)
     const lined = Boolean(count.textContent || status.textContent || actions.childNodes.length || (row && !row.hidden) || !toggle.hidden);
-    context.hidden = !contextText || !(lined || contextActive);
+    context.hidden = !contextText || !(contextActive || (lined && shownVm.from === 'continuity'));
     context.textContent = contextText;
     foot.hidden = !(lined || !context.hidden);
     // the count's live region was out of the page while nothing was above the field: its first words go through the

@@ -412,6 +412,15 @@ pixel-identical before and after; at 390 px the hero is 52 px taller (the third 
 **Screenshots** (looked at): `docs/release/evidence/site/walkthrough-{1440,820,390}-{light,dark}.webp`, the hero to the
 end of `#change`, with the replay at "Writing the report" and the correction accepted.
 
+**Recorded again, 2026-12-14 (lane s1)**, after the journey repairs (k4) on `939dc752`: `python tests/site_replays.py
+--write` changed only `journey-a.json`. In the state where the updates arrive, the earlier conclusion is now named
+(it was "not established"); after the correction is accepted, triage classes 1 change, 2 confirmations and 3 copies
+(before: 0, 2 and 4), the one change being the update about a 2026 deadline, an older period before the acceptance
+(the page's folded limits say so). `permission.json` did not change. The page's live figures follow the one live run
+of the candidate (2026-12-13). Site e2e and `get/` e2e: 55 passed, and 55 with `NSF_E2E_FONT_ADJUST=0.56`. The six
+screenshots were taken again in the same states (the replay at "Writing the report", the correction accepted), with
+reduced motion, from a fresh build served under `/neuroscifi/`; their heights are unchanged (3486, 3552, 4088 px).
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site

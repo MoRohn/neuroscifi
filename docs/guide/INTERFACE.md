@@ -16,7 +16,7 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 
 **Picking up where you stopped** (*added 2026-12-13*). When the line is free, on the console and on Pocket alike, it offers one continuation from your earlier work: *Pick up where you stopped: “QUESTION” (STATUS)*, with **Pick up**. Typing or saying "Pick up where we stopped" does the same. Choosing it shows where that work stands, from your records and nothing else: the goal, accepted constraints, open questions, what is waiting for your approval, what was done and how it was checked, and the next step; whatever the records cannot establish is said to be not established. It starts nothing, needs no web access and spends no budget. Your own unfinished work comes first; when two pieces of work are equally likely, you are asked which. "What changed since we last looked?" answers through the revision form: the earlier conclusion, the fact that changed it and its source (opened at its passage, with the passage quoted), the current recommendation and what is still unsettled. A research you stopped says what it kept and offers **Continue** and **Discard** (on the console; Discard asks first, then forgets it and what it kept, as `nsf forget research` does); an action that was cut off offers **Continue: read the place back first**. Nothing restarts by itself. A voice answer links to its report.
 
-**Projects** (*added 2026-12-13*). Start a question with "for project NAME:" to keep it, and what it finds, inside that project; the project stays active for the next questions on that screen until you name another or say "no project". Inside a project your Neuro agent recalls only that project's knowledge and the knowledge that belongs to no project; when the two disagree, it asks which project you mean. The line says "Project: NAME" while one is active, and "No project" beside a continuation or a card, so the resting ask box does not change; once said beside an offered continuation, it stays when you then open a report (seen on Pocket on 2026-12-13), until you send a question.
+**Projects** (*added 2026-12-13*). Start a question with "for project NAME:" to keep it, and what it finds, inside that project; the project stays active for the next questions on that screen until you name another or say "no project". Inside a project your Neuro agent recalls only that project's knowledge and the knowledge that belongs to no project; when the two disagree, it asks which project you mean. The line says "Project: NAME" while one is active, and "No project" beside a continuation or a card, so the resting ask box does not change; it goes once the line says anything else, a report you open included (*corrected 2026-12-14*: it used to stay until you sent a question).
 
 The microphone icon:
 
@@ -67,6 +67,36 @@ Where voice is offered but cannot work here (your machine's speech recognition i
   <img src="../assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header with the words Present and ready; Refresh questions, and What your Neuro agent is doing: no research is running; the finished report of What is the latest version of the Zephyr compiler?, its answer opening with one line on how far to trust it (the evidence was not enough; 4 sources read, 3 cited) and its cautions in words, then the model-written answer with citations, Supported; at the bottom the ask box (Ask anything…, a microphone icon and Send) with the line Completed with that question, Details and Open">
 </picture>
 <br><b>Pocket on a tablet · Research.</b> A linked tablet follows the phone's questions and opens their reports, with the entity in a band above them and the same ask box at the bottom. The answer opens with how far to trust it and the cautions that change its meaning.
+</td>
+</tr>
+</table>
+
+**The candidate's new forms** (*added 2026-12-14*), each on a scratch individual whose records were written as the product writes them; the server built every answer:
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-continuation-dark.png">
+  <img src="../assets/screenshots/console-continuation-light.png" alt="Owner console, Presence: the entity under the header, half covered by the ask box, which holds the line No project, then the stopped question What is the latest Kestrel release? stopped before it finished, kept nothing it had found, and nothing restarts by itself; its card open in Details with Goal, Accepted constraints, Open questions, Waiting for your approval, What was done and Next step (continue the research from its checkpoint); the buttons Continue and Discard; at the bottom the field Ask anything…, a microphone icon and Send">
+</picture>
+<br><b>Picking up where you stopped.</b> The console offered the research that stopped part way; <b>Pick up</b> shows its card from your records: where it stands, what it kept, what comes next. Nothing restarts until you choose <b>Continue</b>.
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-whatchanged-dark.png">
+  <img src="../assets/screenshots/console-whatchanged-light.png" alt="Owner console: the ask box with the line Project: atlas and the server's sentence: of 1 new source, 1 changes what is held; before, the Atlas report deadline is 14 March 2027; now, 21 March 2027, not accepted yet; its card, then What changed through the revision form: Before, struck; What changed it, the 21 March deadline, not settled; Source, a link with the passage quoted; Now, not established from the records; Not settled yet: source 1 changes item 1, no item reflects it yet; in the field the question What changed since we last looked?">
+</picture>
+<br><b>What changed?</b> Asked in the ask box inside project atlas: the earlier conclusion struck, the source that changes it with its passage, and what is not settled, because nobody has accepted the change.
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-calculation-dark.png">
+  <img src="../assets/screenshots/console-calculation-light.png" alt="Owner console, Research: the entity beside the report, finished; the report's What if form: ships plus transit within the deadline does not hold (2027-01-16 against 2027-01-14), it held with the recorded figures and holds while transit is at most 10 days; the assumptions ships 2027-01-04, transit 12 days and deadline 2027-01-14 in editable fields; the button Ask again with these values; Result 2027-01-16; the conclusion flips at transit 10 days">
+</picture>
+<br><b>What if.</b> A calculation you kept on a report's own figures: change an assumption and ask again; your machine works it out on a copy of your records and writes nothing unless you keep it.
 </td>
 </tr>
 </table>
