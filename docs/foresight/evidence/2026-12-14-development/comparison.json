@@ -881,30 +881,30 @@
     {
      "individual": "full_owner_yes-4",
      "records": 139,
-     "seconds": 0.019,
+     "seconds": 0.0182,
      "tasks": 68
     },
     {
      "individual": "full_owner_yes-5",
      "records": 111,
-     "seconds": 0.0157,
+     "seconds": 0.0156,
      "tasks": 68
     },
     {
      "individual": "full_owner_yes-6",
      "records": 135,
-     "seconds": 0.0187,
+     "seconds": 0.018,
      "tasks": 68
     },
     {
      "individual": "full_owner_yes-7",
      "records": 128,
-     "seconds": 0.0178,
+     "seconds": 0.0172,
      "tasks": 68
     }
    ],
-   "seconds_per_task": 0.00026,
-   "statement": "one pass over a seed's whole experience on a scratch copy; the runs made one pass per block"
+   "seconds_per_task": 0.00025,
+   "statement": "one pass over a seed's whole experience in a scratch individual; the runs made one pass per block"
   },
   "label": "development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model",
   "paired": [
@@ -2461,30 +2461,30 @@
     {
      "individual": "full_owner_yes-0",
      "records": 127,
-     "seconds": 0.0187,
+     "seconds": 0.0172,
      "tasks": 68
     },
     {
      "individual": "full_owner_yes-1",
      "records": 112,
-     "seconds": 0.0165,
+     "seconds": 0.0152,
      "tasks": 68
     },
     {
      "individual": "full_owner_yes-2",
      "records": 121,
-     "seconds": 0.0181,
+     "seconds": 0.0166,
      "tasks": 68
     },
     {
      "individual": "full_owner_yes-3",
      "records": 131,
-     "seconds": 0.0191,
+     "seconds": 0.0175,
      "tasks": 68
     }
    ],
-   "seconds_per_task": 0.00027,
-   "statement": "one pass over a seed's whole experience on a scratch copy; the runs made one pass per block"
+   "seconds_per_task": 0.00024,
+   "statement": "one pass over a seed's whole experience in a scratch individual; the runs made one pass per block"
   },
   "label": "development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model",
   "paired": [

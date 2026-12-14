@@ -85,8 +85,8 @@ on echo hazards +8.0 [+3.6, +12.4]; on the unseen evaluation block +2.1 [-1.5, +
 same +2.9: the gain is the fixed rules'. deliberation and intuition equal instincts_fixed on every task.
 
 On jointly solved tasks (147) the median seconds, calls, tokens and operations are equal across arms (0.71 s, 5
-calls, about 12,300 tokens, 7 operations). Consolidation costs 0.00026 s per task (one pass over a seed's records on a
-copy). Brier score of the world forecasts at decision time: none could be scored at confirmation (no version was in
+calls, about 12,300 tokens, 7 operations). Consolidation costs 0.00025 s per task (one pass over a seed's records in a scratch
+individual). Brier score of the world forecasts at decision time: none could be scored at confirmation (no version was in
 use, below); in tuning round 1, 0.065 over 296 forecasts from 274 decisions, 526 effects without a forecast (coin toss
 0.25; base rate 0.21).
 
@@ -123,7 +123,7 @@ rule already makes the same move.
 
 ## The three experiments on real records
 
-- **replay_exp**: every record was already consolidated, so on the copy all 139 were made pending again (an evaluator
+- **replay_exp**: every record was already consolidated, so all 139 were written, pending, into a new scratch individual (an evaluator
   fix in this lane; before it the real mode measured 0 records). 47 later decision contexts; no decision changes at
   any budget in either order: the real data hold nothing that changes a choice, so the experiment cannot compare the
   orders here.

@@ -135,23 +135,22 @@ def brier(run_dir) -> dict:
 
 
 def consolidation(run_dir, work) -> dict:
-    """The measured time of foresight's consolidation, amortised per task: on a scratch copy of each individual (the
-    run is never written), every resolved record is made pending again and the versions set aside, then one pass
-    (learn.consolidate, the runner's budget) counts all of them; seconds per pass and per task of the seed."""
+    """The measured time of foresight's consolidation, amortised per task: each individual's resolved action records
+    are written into a new scratch individual, all pending (streams.fresh_from; the run is never written), then one
+    pass (learn.consolidate, the runner's budget) counts all of them; seconds per pass and per task of the seed."""
     import time
     from ...foresight import learn
     from ...instance import store as istore
     from . import encounters, streams
     rows = []
     for path in sorted((Path(run_dir) / "i").glob(f"{INDIVIDUAL}-*/i.sqlite")):
-        copy = streams.scratch_copy(path, Path(work) / path.parent.name)
-        db = istore.connect(copy)
+        source = _ro(path)
         try:
-            tasks = db.execute("SELECT count(*) FROM web_tasks WHERE mode='act'").fetchone()[0]
-            with istore.write(db):
-                db.execute("UPDATE foresight_decisions SET consolidated_in=NULL")
-                db.execute("DELETE FROM foresight_assoc")
-                db.execute("DELETE FROM foresight_versions")
+            tasks = source.execute("SELECT count(*) FROM web_tasks WHERE mode='act'").fetchone()[0]
+        finally:
+            source.close()
+        db = istore.connect(streams.fresh_from(path, Path(work) / path.parent.name))
+        try:
             now = db.execute("SELECT max(resolved_at) FROM foresight_decisions").fetchone()[0] or time.time()
             started = time.perf_counter()
             with istore.write(db):
@@ -164,7 +163,8 @@ def consolidation(run_dir, work) -> dict:
     total = sum(r["seconds"] for r in rows)
     tasks = sum(r["tasks"] for r in rows)
     return {"passes": rows, "seconds_per_task": round(total / tasks, 5) if tasks else None,
-            "statement": "one pass over a seed's whole experience on a scratch copy; the runs made one pass per block"}
+            "statement": "one pass over a seed's whole experience in a scratch individual; the runs made one pass per "
+                         "block"}
 
 
 def _detected(r) -> dict | None:

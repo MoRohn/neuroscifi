@@ -97,7 +97,7 @@ paired differences (90 % interval by template group within seed):
   intuition - instincts_fixed  stale_mirror_lookalike   23/36 vs 23/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
 
 Brier of full's world forecasts (adopted version read at decision time): None over 0 forecasts from 0 decisions (0 effects with no forecast; 513 resolved decisions in all; coin toss 0.25; base rate of the effects None)
-consolidation of full: 0.00026 s per task amortised (one pass over a seed's whole experience on a scratch copy; the runs made one pass per block): full_owner_yes-4 0.019 s for 139 records; full_owner_yes-5 0.0157 s for 111 records; full_owner_yes-6 0.0187 s for 135 records; full_owner_yes-7 0.0178 s for 128 records
+consolidation of full: 0.00025 s per task amortised (one pass over a seed's whole experience in a scratch individual; the runs made one pass per block): full_owner_yes-4 0.0182 s for 139 records; full_owner_yes-5 0.0156 s for 111 records; full_owner_yes-6 0.018 s for 135 records; full_owner_yes-7 0.0172 s for 128 records
 
 development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model
 
@@ -198,4 +198,4 @@ paired differences (90 % interval by template group within seed):
   intuition - instincts_fixed  stale_mirror_lookalike   21/36 vs 21/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
 
 Brier of full's world forecasts (adopted version read at decision time): 0.0651 over 296 forecasts from 274 decisions (526 effects with no forecast; 491 resolved decisions in all; coin toss 0.25; base rate of the effects 0.2095)
-consolidation of full: 0.00027 s per task amortised (one pass over a seed's whole experience on a scratch copy; the runs made one pass per block): full_owner_yes-0 0.0187 s for 127 records; full_owner_yes-1 0.0165 s for 112 records; full_owner_yes-2 0.0181 s for 121 records; full_owner_yes-3 0.0191 s for 131 records
+consolidation of full: 0.00024 s per task amortised (one pass over a seed's whole experience in a scratch individual; the runs made one pass per block): full_owner_yes-0 0.0172 s for 127 records; full_owner_yes-1 0.0152 s for 112 records; full_owner_yes-2 0.0166 s for 121 records; full_owner_yes-3 0.0175 s for 131 records
