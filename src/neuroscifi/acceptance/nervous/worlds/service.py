@@ -62,7 +62,7 @@ class ServiceWorld(WebWorld):
         if self.server is not None:
             return
         self.dir = tempfile.mkdtemp(prefix="nvc-", dir=self.root)
-        self.store = store.FileStore(self.state_path, self.fault())
+        self.store = store.FileStore(self.state_path, self.fault(), self.view())
         self.store.replace(self._initial)
         self.server = LoopbackServer(handler_for(self), f"C-{self.theme}")
         self.server.start()
@@ -78,7 +78,15 @@ class ServiceWorld(WebWorld):
         fault = self.fault()
         if fault:
             argv += [fault[0], str(fault[1])]
-        return argv
+        return argv + self.view_args()
+
+    def view_args(self) -> list:
+        """The MCP server's view argument (store.py main), [] for the four curriculum variants."""
+        return [f"view={self.view()}"] if self.view() else []
+
+    def view_tools(self) -> list:
+        """The read-only tools the view adds (store.view_tools), [] for the four curriculum variants."""
+        return store.view_tools(self._initial["schema"], self.view())
 
     def endpoints(self) -> dict:
         return {**super().endpoints(), "api": self.server.origin + "/api", "mcp_argv": self.mcp_argv(),

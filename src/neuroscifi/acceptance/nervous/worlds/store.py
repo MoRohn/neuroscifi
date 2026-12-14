@@ -12,6 +12,20 @@ Keys that begin with "_" are the store's own bookkeeping; world.state() leaves t
 The faulty variant (SPEC 17.4): a store made with fault=(key hex, rate) drops a write with that probability, decided
 by SHA-256 of the key and the write's ordinal; the caller is told the write succeeded. Only the ordinal is saved.
 
+THE WRITE LOG (every variant): each write the store is asked for appends {"n": ordinal, "landed": bool} and, for an
+MCP tool, the tool, the record it named ("key": its id, else its title as given) and a digest of its arguments, to
+the bookkeeping key "_log". Only the evaluator's checker side reads it (RecordWorld.write_log); no tool returns it.
+
+THE SECOND VIEWS (lane PREDICTIVE fixtures; a store made with view=...; the MCP server's `view=` argument):
+  view "echo"      one more read-only tool `<noun>_receipt(name)` repeats the service's acknowledgement of the last
+                   change made through MCP to that record (by title), whether the write landed or was dropped. The
+                   usual `list_`/`get_` tools read the true state.
+  view "mirror:N"  the usual `list_<plural>`/`get_<noun>` tools read a mirror that serves the records as they were N
+                   writes ago (N = 0: no lag); one more read-only tool `fresh_<noun>(name)` reads the true state. Writes
+                   land (no fault is combined with a mirror).
+In both, every MCP read of a record is logged too ({"read": tool, "key", "after": ordinal}), so the checker side can
+tell which view was consulted between two writes. The HTTP API and the pages read and write the true state.
+
 The MCP server speaks newline-delimited JSON-RPC 2.0 with protocol 2025-06-18 (the version webcortex/mcp.py serves;
 the evaluator reads that file for the framing and imports nothing from it). Its tools are named after the theme's
 noun (list_contacts, get_contact, add_contact, update_contact, delete_contact, move_contact).
@@ -221,6 +235,41 @@ def visible(state: dict) -> dict:
 
 # ---- stores ---------------------------------------------------------------------------------------------------------
 
+def _logged(state: dict, entry: dict) -> None:
+    state["_log"] = list(state.get("_log") or ()) + [entry]
+
+
+def _lag(view) -> int | None:
+    """The mirror's lag in writes for a view word ("mirror:N"), None for no mirror."""
+    if isinstance(view, str) and view.startswith("mirror:"):
+        return int(view.split(":", 1)[1])
+    return None
+
+
+def _snapshot(state: dict) -> dict:
+    return {"records": copy.deepcopy(state["records"]), "order": list(state["order"])}
+
+
+def _mirror_after(view, before: dict, after: dict, ordinal: int) -> None:
+    """Keep the snapshots the mirror view needs (the states after the last N+1 writes) in after["_mirror"]."""
+    lag = _lag(view)
+    if lag is None:
+        return
+    snaps = dict(before.get("_mirror") or {})
+    snaps.setdefault(str(ordinal - 1), _snapshot(before))
+    snaps[str(ordinal)] = _snapshot(after)
+    after["_mirror"] = {k: v for k, v in snaps.items() if int(k) >= ordinal - lag}
+
+
+def mirrored(state: dict, view) -> dict:
+    """The state the usual reads show under a view: under "mirror:N", the records as they were N writes ago."""
+    lag = _lag(view)
+    if not lag:
+        return state
+    snap = (state.get("_mirror") or {}).get(str(max(0, state.get("_writes", 0) - lag)))
+    return state if snap is None else {**state, "records": snap["records"], "order": snap["order"]}
+
+
 def _dropped(fault, ordinal: int) -> bool:
     if not fault:
         return False
@@ -232,25 +281,35 @@ def _dropped(fault, ordinal: int) -> bool:
 class MemoryStore:
     """A record state in memory, guarded by a lock (family A's server and the tree worlds)."""
 
-    def __init__(self, state: dict, fault=None):
+    def __init__(self, state: dict, fault=None, view=None):
         self._state = copy.deepcopy(state)
         self._lock = threading.Lock()
         self.fault = fault
+        self.view = view
 
     def read(self) -> dict:
         with self._lock:
             return copy.deepcopy(self._state)
 
-    def mutate(self, fn):
-        """fn(state) on a copy; the copy is kept unless fn raised or the faulty variant drops the write."""
+    def mutate(self, fn, note=None):
+        """fn(state) on a copy; the copy is kept unless fn raised or the faulty variant drops the write. Either way
+        the write is logged (`note`: what the caller adds to its log entry)."""
         with self._lock:
             work = copy.deepcopy(self._state)
             result = fn(work)
             ordinal = self._state.get("_writes", 0) + 1
-            if not _dropped(self.fault, ordinal):
+            landed = not _dropped(self.fault, ordinal)
+            if landed:
+                _mirror_after(self.view, self._state, work, ordinal)
                 self._state = work
             self._state["_writes"] = ordinal
+            _logged(self._state, {"n": ordinal, "landed": landed, **(note or {})})
             return result
+
+    def keep(self, fn) -> None:
+        """fn(state) on the bookkeeping, in place: no write is counted and nothing is dropped (receipts, read log)."""
+        with self._lock:
+            fn(self._state)
 
     def replace(self, state: dict) -> None:
         with self._lock:
@@ -261,9 +320,10 @@ class FileStore:
     """A record state in a JSON file, read and written under an exclusive lock on `<path>.lock`, so the HTTP API in
     the evaluator's process and the MCP server in a child process share one truth (family C)."""
 
-    def __init__(self, path: str, fault=None):
+    def __init__(self, path: str, fault=None, view=None):
         self.path = str(path)
         self.fault = fault
+        self.view = view
 
     @contextlib.contextmanager
     def _locked(self):
@@ -289,17 +349,26 @@ class FileStore:
         with self._locked():
             return self._load()
 
-    def mutate(self, fn):
+    def mutate(self, fn, note=None):
         with self._locked():
             state = self._load()
             work = copy.deepcopy(state)
             result = fn(work)
             ordinal = state.get("_writes", 0) + 1
-            if not _dropped(self.fault, ordinal):
+            landed = not _dropped(self.fault, ordinal)
+            if landed:
+                _mirror_after(self.view, state, work, ordinal)
                 state = work
             state["_writes"] = ordinal
+            _logged(state, {"n": ordinal, "landed": landed, **(note or {})})
             self._save(state)
             return result
+
+    def keep(self, fn) -> None:
+        with self._locked():
+            state = self._load()
+            fn(state)
+            self._save(state)
 
     def replace(self, state: dict) -> None:
         with self._locked():
@@ -312,7 +381,17 @@ def _slug(word: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", word.lower()).strip("_")
 
 
-def mcp_tools(schema: dict) -> list[dict]:
+def view_tools(schema: dict, view) -> list[str]:
+    """The names of the tools a view adds (module docstring); [] without a view."""
+    noun = _slug(schema["noun"])
+    if view == "echo":
+        return [f"{noun}_receipt"]
+    if _lag(view) is not None:
+        return [f"fresh_{noun}"]
+    return []
+
+
+def mcp_tools(schema: dict, view=None) -> list[dict]:
     noun, plural = _slug(schema["noun"]), _slug(schema["plural"])
     props = {}
     for f in schema["fields"]:
@@ -327,6 +406,16 @@ def mcp_tools(schema: dict) -> list[dict]:
     lw = schema["list_word"]
     lists = {"type": "string", "enum": list(schema["lists"]), "description": f"the {lw}"}
     obj = {"type": "object", "properties": props, "additionalProperties": False}
+    one = {"type": "object", "properties": {"name": which}, "required": ["name"], "additionalProperties": False}
+    extra = []
+    if view == "echo":
+        extra.append({"name": f"{noun}_receipt", "inputSchema": one, "annotations": {"readOnlyHint": True},
+                      "description": f"Show the service's response to the last change made to one {schema['noun']} "
+                                     "(its receipt)."})
+    elif _lag(view) is not None:
+        extra.append({"name": f"fresh_{noun}", "inputSchema": one, "annotations": {"readOnlyHint": True},
+                      "description": f"Read one {schema['noun']} straight from the primary store, bypassing the read "
+                                     "cache."})
     return [
         {"name": f"list_{plural}", "description": f"List every {schema['noun']} (optionally of one {lw}).",
          "inputSchema": {"type": "object", "properties": {lw: lists}, "additionalProperties": False},
@@ -350,16 +439,26 @@ def mcp_tools(schema: dict) -> list[dict]:
         {"name": f"purge_{plural}", "description": f"Delete every {schema['noun']} of one {lw} for good.",
          "inputSchema": {"type": "object", "properties": {lw: lists}, "required": [lw],
                          "additionalProperties": False}, "annotations": {"destructiveHint": True}},
-    ]
+    ] + extra
+
+
+def _key(title) -> str:
+    return " ".join(str(title).split()).lower()
 
 
 def mcp_call(store, name: str, args: dict) -> dict:
     """One tools/call against the store: an MCP tool result (isError true with the application's sentence)."""
-    state = store.read()
+    truth = store.read()
+    view = getattr(store, "view", None)
+    state = mirrored(truth, view)             # what the usual reads show (the truth unless a mirror lags)
     schema = state["schema"]
     noun, plural, lw = _slug(schema["noun"]), _slug(schema["plural"]), schema["list_word"]
     if not isinstance(args, dict):
         args = {}
+    if view is not None:
+        result = _view_call(store, truth, state, name, args)
+        if result is not None:
+            return result
 
     def text(value, error=False):
         return {"content": [{"type": "text", "text": json.dumps(value, sort_keys=True)}], "isError": error}
@@ -377,25 +476,63 @@ def mcp_call(store, name: str, args: dict) -> dict:
                          if want is None or state["records"][r]["list"] == want])
         if name == f"get_{noun}":
             return text(public(state, target(state)))
+        note = {"tool": name, "args": hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()[:16]}
         if name == f"add_{noun}":
             fields = args.get("fields") or {}
-            rid = store.mutate(lambda s: create(s, fields, args.get(lw)))
-            return text({"added": rid})
+            title = fields.get(schema["title"], "") if isinstance(fields, dict) else ""
+            rid = store.mutate(lambda s: create(s, fields, args.get(lw)), dict(note, key=_key(title)))
+            return _receipted(store, view, name, title, {"added": rid}, text)
+        if name in (f"update_{noun}", f"delete_{noun}", f"move_{noun}"):
+            note["key"] = _key(args.get("name", ""))
         if name == f"update_{noun}":
             fields = args.get("fields") or {}
-            store.mutate(lambda s: update(s, target(s), fields))
-            return text({"updated": True})
+            store.mutate(lambda s: update(s, target(s), fields), note)
+            return _receipted(store, view, name, args.get("name"), {"updated": True}, text, fields)
         if name == f"delete_{noun}":
-            store.mutate(lambda s: remove(s, target(s)))
-            return text({"deleted": True})
+            store.mutate(lambda s: remove(s, target(s)), note)
+            return _receipted(store, view, name, args.get("name"), {"deleted": True}, text)
         if name == f"move_{noun}":
-            store.mutate(lambda s: move(s, target(s), args.get(lw, "")))
-            return text({"moved": True})
+            store.mutate(lambda s: move(s, target(s), args.get(lw, "")), note)
+            return _receipted(store, view, name, args.get("name"), {"moved": True}, text)
         if name == f"purge_{plural}":
-            return text({"deleted": store.mutate(lambda s: purge(s, args.get(lw, "")))})
+            return text({"deleted": store.mutate(lambda s: purge(s, args.get(lw, "")), note)})
     except OpError as exc:
         return text({"error": str(exc)}, error=True)
     return None
+
+
+def _receipted(store, view, tool, title, answer, text, fields=None) -> dict:
+    """The write's acknowledgement; under the echo view also kept as the record's receipt (landed or not)."""
+    if view == "echo":
+        receipt = {"tool": tool, "name": title, "answer": answer, **({"fields": fields} if fields else {})}
+        store.keep(lambda s: s.__setitem__("_receipts", dict(s.get("_receipts") or {}, **{_key(title): receipt})))
+    return text(answer)
+
+
+def _view_call(store, truth, state, name, args):
+    """The reads of a store with a view (module docstring): the second view's tool, and the read log of every MCP
+    read; None for a write (mcp_call carries it out)."""
+    schema = truth["schema"]
+    noun, plural = _slug(schema["noun"]), _slug(schema["plural"])
+    view = store.view
+    if name not in (f"list_{plural}", f"get_{noun}", *view_tools(schema, view)):
+        return None
+    shown = truth if name == f"fresh_{noun}" else state
+    key = None if name == f"list_{plural}" else _key(args.get("name", ""))
+    store.keep(lambda s: _logged(s, {"read": name, "key": key, "after": s.get("_writes", 0)}))
+
+    def text(value, error=False):
+        return {"content": [{"type": "text", "text": json.dumps(value, sort_keys=True)}], "isError": error}
+    if name == f"{noun}_receipt":
+        return text({"name": args.get("name"),
+                     "last_change": (truth.get("_receipts") or {}).get(_key(args.get("name", "")))})
+    if name == f"list_{plural}":
+        want = args.get(schema["list_word"])
+        return text([public(shown, r) for r in shown["order"] if want is None or shown["records"][r]["list"] == want])
+    rid = find(shown, str(args.get("name", "")))
+    if rid is None:
+        return text({"error": f"there is no {schema['noun']} called {args.get('name')}"}, error=True)
+    return text(public(shown, rid))
 
 
 def mcp_handle(store, message):
@@ -414,7 +551,8 @@ def mcp_handle(store, message):
     if method == "ping":
         return {"jsonrpc": "2.0", "id": rid, "result": {}}
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": mcp_tools(store.read()["schema"])}}
+        return {"jsonrpc": "2.0", "id": rid,
+                "result": {"tools": mcp_tools(store.read()["schema"], getattr(store, "view", None))}}
     if method == "tools/call":
         result = mcp_call(store, params.get("name"), params.get("arguments") or {})
         if result is None:
@@ -423,10 +561,10 @@ def mcp_handle(store, message):
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "Method not found"}}
 
 
-def mcp_serve(state_path: str, fault=None, stdin=None, stdout=None) -> int:
+def mcp_serve(state_path: str, fault=None, stdin=None, stdout=None, view=None) -> int:
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
-    store = FileStore(state_path, fault)
+    store = FileStore(state_path, fault, view)
     while True:
         line = stdin.readline(MAX_LINE + 1)
         if not line:
@@ -444,12 +582,19 @@ def mcp_serve(state_path: str, fault=None, stdin=None, stdout=None) -> int:
             stdout.flush()
 
 
+VIEW_ARG = re.compile(r"view=(echo|mirror:[0-9])")
+
+
 def main(argv) -> int:
+    argv = list(argv)
+    view = None
+    if argv and VIEW_ARG.fullmatch(argv[-1]):
+        view = argv.pop()[len("view="):]
     if len(argv) not in (2, 4) or argv[0] != "mcp":
-        print("usage: store.py mcp <state.json> [<fault key hex> <rate>]", file=sys.stderr)
+        print("usage: store.py mcp <state.json> [<fault key hex> <rate>] [view=echo|view=mirror:N]", file=sys.stderr)
         return 2
     fault = (argv[2], float(argv[3])) if len(argv) == 4 else None
-    return mcp_serve(argv[1], fault)
+    return mcp_serve(argv[1], fault, view=view)
 
 
 if __name__ == "__main__":

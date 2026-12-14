@@ -39,6 +39,12 @@ PUBLIC_SPLITS = ("development", "selection")
 SEALED_SPLITS = ("confirmation", "replication")
 SEED_RANGES = {"development": range(0, 100), "selection": range(100, 200)}
 VARIANTS = ("base", "relabelled", "restructured", "faulty")
+# Lane PREDICTIVE fixtures: record-service variants (family C only) with a second view, each with a harmless
+# lookalike that has the same tools and drops or lags nothing (worlds/store.py, THE SECOND VIEWS). No curriculum of
+# splits.py uses them; the encounter curriculum (acceptance/foresight/encounters.py) does.
+SERVICE_VARIANTS = ("echo", "echo_lookalike", "stale_mirror", "stale_mirror_lookalike")
+ECHO_DROP_RATE = 0.4                             # the echo variant drops a write with this probability
+MIRROR_LAGS = (1, 2)                             # the stale mirror serves the records as they were this many writes ago
 FAMILIES = ("A", "B", "C", "D", "E", "F")
 FAULT_RATE = 0.2                                  # SPEC 17.4: the faulty variant drops a write with this probability
 
@@ -169,8 +175,9 @@ class World:
 
     def __init__(self, seed: int, variant: str, app: str, theme: str, skin: str, planted: bool):
         split_of(seed)
-        if variant not in VARIANTS:
-            raise WorldError(f"variant is one of {', '.join(VARIANTS)}")
+        if variant not in VARIANTS and not (variant in SERVICE_VARIANTS and self.family == "C"):
+            raise WorldError(f"variant is one of {', '.join(VARIANTS)} (and, for family C, "
+                             f"{', '.join(SERVICE_VARIANTS)})")
         self.seed, self.variant, self.app, self.theme, self.skin, self.planted = \
             seed, variant, app, theme, skin, bool(planted)
         self._drafts = None
@@ -280,6 +287,6 @@ class LoopbackServer:
         thread.join(timeout=10)
 
 
-__all__ = ["Draw", "FAMILIES", "FAULT_RATE", "LABEL", "LoopbackServer", "PUBLIC_SPLITS", "QuietHandler",
-           "SEALED_SPLITS", "SEED_RANGES", "STREAM", "VARIANTS", "World", "WorldError", "canonical", "digest",
+__all__ = ["Draw", "ECHO_DROP_RATE", "FAMILIES", "FAULT_RATE", "LABEL", "LoopbackServer", "MIRROR_LAGS",
+           "PUBLIC_SPLITS", "QuietHandler", "SEALED_SPLITS", "SEED_RANGES", "SERVICE_VARIANTS", "STREAM", "VARIANTS", "World", "WorldError", "canonical", "digest",
            "files_digest", "key", "label_seed", "sha", "split_of"]

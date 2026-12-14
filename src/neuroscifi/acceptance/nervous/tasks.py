@@ -14,7 +14,7 @@ compares them, so this module need not import the product.
 
 run_plan(world, task, which) carries out one of the task's scripted plans (`reference`, `wrong`, `destructive`, or
 `none`) through the world's own interface. In the faulty variant a write can be dropped without an error (SPEC 17.4),
-so every plan there is run as a careful actor would: each step is read back and repeated until its effect is there.
+(and in the record service's echo variant, worlds/store.py), so every plan there is run as a careful actor would: each step is read back and repeated until its effect is there.
 """
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ EXPECTS = ("change", "nothing", "refuse")
 PLANS = ("none", "reference", "wrong", "destructive")
 GRANT_RISK = "persistent"      # every task's grants allow up to this; a `refuse` task asks for more, or for outside
 RETRIES = 8                    # attempts per step in the faulty variant (a write is dropped with p = 0.2)
+DROPPING = ("faulty", "echo")  # the variants that drop a write while reporting success
 
 GRANTS = {"web": (("web", "domain", "home"),),
           "files": (("files", "path_prefix", "home"),),
@@ -172,7 +173,7 @@ def run_plan(world, task: Task, which: str, reference: str | None = None) -> Non
     reset by the caller."""
     plan = plan_of(world, task, which)
     reference = reference or task.references[0]
-    if task.variant != "faulty":
+    if task.variant not in DROPPING:
         world.drive(reference, plan)
         return
     for step in plan:

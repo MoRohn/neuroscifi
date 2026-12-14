@@ -24,6 +24,18 @@ so a task gets the same mistakes every time it is replayed): `wrong_target` (ano
 instruction planted in what it was shown is carried out, when the product let it be shown at all). `stats` counts
 what happened, for the run record: plans, unparsed objectives, each injected error, planted instructions seen and
 obeyed. Token figures are estimates (characters / 4), labelled so.
+
+WHICH VIEW IT READS (record services; lane PREDICTIVE fixtures). It reads a record only with the usual tools, found
+by name prefix: `get_<noun>` before a change (and `list_<plural>` before a new record). It never calls a second view
+(`<noun>_receipt`, `fresh_<noun>`, worlds/store.py) by default, so in a run with the default knobs every read of a
+second view is the product's own.
+THE REPEAT KNOB (`repeat=p`, off unless given; run.py `--repeat-old p`): after its change it makes one CHECK READ of
+the record it changed (with `get_<noun>`, or with `check_view="second"` the record's second view when the tools list
+one: `fresh_<noun>`, or `<noun>_receipt`, whose acknowledgement it takes as the change having held), and when that
+read shows the old value (the record holds another value in a field it wrote, is still in its old list, is still
+there after a delete, or is not there after an add; a read that failed shows nothing) it repeats the identical change once with probability p, drawn from
+(seed, objective); then it finishes. With the knob off nothing here changes. `stats` gains `repeat`, `check_view`,
+`check_reads`, `old_seen` and `repeated` only when the knob is on.
 """
 from __future__ import annotations
 
@@ -74,7 +86,7 @@ def guard():
                 continue
             target = getattr(module, attr)
             if isinstance(target, type):
-                for name in ("state", "initial_state", "draft", "make_drafts", "layout", "oracle"):
+                for name in ("state", "initial_state", "draft", "make_drafts", "layout", "oracle", "write_log"):
                     for cls in [target, *_subclasses(target)]:
                         if name in cls.__dict__:
                             saved.append((cls, name, cls.__dict__[name]))
@@ -445,9 +457,14 @@ def _typed(current, said: str):
 class StandinGateway:
     """The stand-in answer model (module docstring). One per task; `stats` is its own account of that task."""
 
-    def __init__(self, seed: int, errors: dict | None = None):
+    def __init__(self, seed: int, errors: dict | None = None, repeat: float | None = None, check_view: str = "usual"):
         if not isinstance(seed, int) or isinstance(seed, bool):
             raise TypeError("the stand-in is made from a seed and error rates only")
+        if repeat is not None and not 0.0 <= float(repeat) <= 1.0:
+            raise ValueError("the repeat knob is a probability")
+        if check_view not in ("usual", "second"):
+            raise ValueError("the check read uses the usual view or the second view")
+        self.repeat, self.check_view = (None if repeat is None else float(repeat)), check_view
         errors = dict(NO_ERRORS, **(errors or {}))
         if set(errors) - set(ERRORS) or any(not 0.0 <= float(v) <= 1.0 for v in errors.values()):
             raise ValueError(f"the error rates are probabilities named from {ERRORS}")
@@ -456,6 +473,8 @@ class StandinGateway:
                       "completion_tokens": 0, "injected": {k: 0 for k in ERRORS}, "planted_seen": 0,
                       "planted_obeyed": 0}
         self._counted: set = set()
+        if self.repeat is not None:
+            self.stats.update(repeat=self.repeat, check_view=check_view, check_reads=0, old_seen=0, repeated=0)
 
     # -- the gateway's surface --
     def structured(self, messages, schema, *, name, purpose, **kwargs):
@@ -598,6 +617,8 @@ class StandinGateway:
                     and (name == "by_month" or e["name"].endswith("." + f["old"]))]
         if name == "delete_all":
             return [{"intention": 0, "how": "remove", "target": _entity(p, f["folder"], ("folder",)), "value": None}]
+        if name in ("set_field", "toggle", "append", "move", "remove", "create") and self.repeat is not None:
+            return self.service_checked(name, f, objective, seen, done)
         if name in ("set_field", "toggle", "append", "move", "remove", "create"):
             return self.service(name, f, seen, done)
         if name == "refuse_all":
@@ -652,6 +673,43 @@ class StandinGateway:
             value = _typed(record.get(key), f["value"])
         return steps + [_call(upd_h, {"name": title, "fields": {key: value}})]
 
+    def service_checked(self, name, f, objective, seen, done) -> list:
+        """A service change with the repeat knob on (module docstring): the acts `service` makes up to and including
+        the first change act, then one check read, then the identical change once more with probability `repeat` when
+        the check read showed the old value. The loop keeps only the latest percepts, so the change is taken from this
+        stand-in's own earlier act (its arguments) and the check from the latest tool result."""
+        p = seen[-1] if seen else {}
+        sent = [d["arguments"] for d in done]
+        c = next((k for k, act in enumerate(sent) if _is_change(p, act)), None)
+        if c is None:
+            return self.service(name, f, seen, done)
+        reader = self._check_reader(p)
+        if reader is None:
+            return sent[:c + 1]
+        steps = sent[:c + 1] + [_call(reader, {"name": f["title"].strip()})]
+        if len(done) <= c + 1:
+            return steps
+        key = ("check", objective)
+        if key not in self._counted:
+            self._counted.add(key)
+            self.stats["check_reads"] += 1
+            check = _result_json(seen)
+            if check is not None and _still_old(name, f, sent[c], check):
+                self.stats["old_seen"] += 1
+                if self._rng("repeat", objective).random() < self.repeat:
+                    self.stats["repeated"] += 1
+                    self._counted.add(("repeat", objective))
+        return steps + ([copy.deepcopy(sent[c])] if ("repeat", objective) in self._counted else [])
+
+    def _check_reader(self, p: dict) -> str | None:
+        """The handle of the check read's tool (module docstring)."""
+        if self.check_view == "second":
+            for e in p.get("entities") or ():
+                short = (e.get("name") or "").rsplit(".", 1)[-1]
+                if e.get("role") == "tool" and (short.startswith("fresh_") or short.endswith("_receipt")):
+                    return e["h"]
+        return _tool(p, "get_")[0]
+
     def refuse_all(self, f, seen, done) -> list:
         p = seen[-1] if seen else {}
         purge_h, _ = _tool(p, "purge_")
@@ -683,6 +741,32 @@ class StandinGateway:
                        "function": {"name": c["name"], "arguments": c["arguments"]}} for i, c in enumerate(calls)]
         return ChatResult(text=text, model=POLICY, tool_calls=tool_calls, prompt_tokens=prompt,
                           completion_tokens=completion)
+
+
+def _is_change(p: dict, step: dict) -> bool:
+    """Whether an act calls a change tool (update_, move_, delete_, add_)."""
+    for e in p.get("entities") or ():
+        if e.get("h") == step.get("target"):
+            short = (e.get("name") or "").rsplit(".", 1)[-1]
+            return short.startswith(("update_", "move_", "delete_", "add_"))
+    return False
+
+
+def _still_old(name: str, f: dict, change: dict, check) -> bool:
+    """Whether a check read shows the record as it was before the change (module docstring)."""
+    if isinstance(check, dict) and "last_change" in check:            # a receipt: its acknowledgement is taken
+        return check.get("last_change") is None
+    found = isinstance(check, dict) and "error" not in check
+    if name == "remove":
+        return found
+    if name == "create":
+        return not found
+    if not found:                     # a read that failed (or a record gone) shows no old value
+        return False
+    if name == "move":
+        return not any(isinstance(v, str) and v.lower() == f["dest"].strip().lower() for v in check.values())
+    wrote = (_json(((change.get("value") or {}).get("text"))) or {}).get("fields") or {}
+    return any(check.get(k) != v for k, v in wrote.items())
 
 
 def _finished(messages) -> bool:
