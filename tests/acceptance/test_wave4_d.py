@@ -269,7 +269,9 @@ def test_the_own_answer_flag_is_shown_to_the_owner_only_and_decides_nothing():
 def test_the_caution_is_display_only_no_other_module_reads_it():
     """Only the views import webcortex/caution.py; nothing that decides (consolidation, claims, autonomy, the
     orchestrator, knowledge, MCP) does."""
-    allowed = {"console/server.py", "webcortex/cli.py", "pocket/server.py", "voice/hub.py", "voice/bridge.py"}
+    allowed = {"console/server.py", "webcortex/cli.py", "pocket/server.py", "voice/hub.py", "voice/bridge.py",
+               # PREDICTIVE's development evaluators read the caution as the owner would see it; they decide nothing
+               "acceptance/foresight/research_baseline.py", "acceptance/foresight/research_transfer.py"}
     src = ROOT / "src" / "neuroscifi"
     found = set()
     for path in src.rglob("*.py"):

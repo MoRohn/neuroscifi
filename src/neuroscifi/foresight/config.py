@@ -3,11 +3,12 @@ only here.
 
 `foresight.mode` (MODE_KEY) holds {"mode": one of MODES} as JSON, and may carry `parts`: a list of distinct words of
 PARTS, the behaviours the consumers may use (absent: all of them; the evaluator's ablation arms, ARMS). Absent, or
-anything that does not parse as that, reads `off`: foresight ships off and a damaged row fails closed. `off`: no decision record, no learned contribution;
-`observe`: records written, nothing learned is used; `shadow`: records written and the shadow version's choice
-recorded beside the product's, which does not change; `active`: the adopted version's learned contribution may change
-a choice. Only the owner's command and an evaluator on its scratch individuals call `set_mode`. A checkpoint restore
-carries the live row into the copy (forget_rules.SETTINGS, checkpoints.CARRIED_ROWS): the owner's current choice.
+anything that does not parse as that, reads `off`: foresight ships off and a damaged row fails closed. `off`: no
+decision record, no learned contribution; `observe`: records written, nothing learned is used; `shadow`: records
+written and the shadow version's choice recorded beside the product's, which does not change; `active`: the adopted
+version's learned contribution may change a choice. Only the owner's command and an evaluator on its scratch
+individuals call `set_mode`. A checkpoint restore carries the live row into the copy (forget_rules.SETTINGS,
+checkpoints.CARRIED_ROWS): the owner's current choice.
 
 `foresight.salt` (SALT_KEY) holds 32 random bytes as hex, made on first use: the per-individual key of the scope HMAC
 (AM10). It is the archive's own in a restored copy (the copy's scope keys were made with it).
