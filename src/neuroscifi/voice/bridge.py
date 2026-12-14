@@ -828,7 +828,8 @@ def _changed(wc) -> list[str]:
 
 def _resumed(answer) -> Reply:
     """V1 K3, K4: a reply for submit's answers that queue nothing (a state card, a project choice, one question). The
-    card's goal (its status in plain words) and next step are said, and for "what changed" what changed (_changed);
+    card's goal (its status in plain words) and next step are said, for "what changed" what changed (_changed), then
+    what it may do next (the card's permissions);
     the task is the reply's task, whose card the console and Pocket show."""
     kind = answer.get("kind")
     if kind in ("which_task", "which_project"):
@@ -843,6 +844,8 @@ def _resumed(answer) -> Reply:
     if step.get("question_id"):
         line += f" Question {step['question_id']} is waiting for your answer."
     said = [line] + (_changed(answer["what_changed"]) if kind == "what_changed" and answer.get("what_changed") else [])
+    if (card.get("permissions") or {}).get("said"):          # v1 F3: what it may do next, the card's own words
+        said.append(card["permissions"]["said"])
     reply = Reply("continue_research", speech=said, text=" ".join(said), task_id=goal["task_id"],
                   actions=[{"kind": "context", "last_task_id": goal["task_id"],
                             "last_objective": goal["objective"][:300]}])

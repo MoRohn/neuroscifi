@@ -12,7 +12,8 @@ an open question or approval of its own), then the task this surface last talked
 recency. Two or more unresolved tasks are one question (kind "which_task"); nothing is guessed.
 
 The state card (`card`) is structured data, each field from stored rows; a field that cannot be established from them
-is named in `uncertain`, never filled from wording. A "what changed" request returns the card and the what-changed
+is named in `uncertain`, never filled from wording. Its `permissions` (v1 F3: "what it has permission to do next") are
+the live grants covering the places the task acted in and whether the asking surface may ask for an action. A "what changed" request returns the card and the what-changed
 fields (whatchanged.build, K2) of the same task."""
 from __future__ import annotations
 
@@ -21,7 +22,9 @@ from . import state
 
 MAX_CANDIDATES = 200
 CARD_FIELDS = ("goal", "accepted_constraints", "open_questions", "evidence_versions", "decisions", "pending_approvals",
-               "completed_effects", "next_step")
+               "completed_effects", "next_step", "permissions")
+ASKERS = ("console", "cli", "voice")          # the owner surfaces that may ask for an action (nervous.intake.offer)
+MAX_SAID_GRANTS = 3
 _FOR_TASK = ("scope IN ('web:action:' || :t, 'web:research:' || :t, 'web:review:' || :t) OR "
              "scope LIKE 'web:finding:%:' || :t OR (substr(scope, 1, 14) = 'web:knowledge:' AND "
              "CAST(substr(scope, 15) AS INTEGER) IN (SELECT id FROM web_knowledge WHERE task_id = :t))")
@@ -102,7 +105,8 @@ def resolve(db, objective, now, *, origin, family=None, surface=None, project=No
     kind = intent.resume_intent(objective)
     if kind is None:
         return None
-    out = answer(db, kind, now, family=family, project=project, surface=surface, own_family=own_family)
+    out = answer(db, kind, now, family=family, project=project, surface=surface, own_family=own_family,
+                 asker=origin if origin in ASKERS else None)
     if surface is not None and out.get("task_id") is not None:
         try:                        # D-V1: the subject of this surface's follow-ups; a paused write loses only this
             from ..instance import store
@@ -114,11 +118,13 @@ def resolve(db, objective, now, *, origin, family=None, surface=None, project=No
     return out
 
 
-def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None, own_family=None) -> dict | None:
+def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None, own_family=None,
+           asker=None) -> dict | None:
     """resolve's answer without its intent and without remembering the surface's subject: the pages' offer on load or
     return (V1 P-b) reads it, and a "resume" answer writes nothing (whatchanged.build records its triage). With
     `task_id` (the person chose one of a "which_task" question's candidates) that task's card, or None
-    when it is not one of the candidates of this family and project."""
+    when it is not one of the candidates of this family and project. `asker` (an origin of ASKERS) is who asks, for the
+    card's permissions; a family or an own family is a phone; else the surface "console" or "cli" names it."""
     if task_id is not None:
         if not any(t["id"] == task_id for t in candidates(db, family=family, project=project, own_family=own_family)):
             return None
@@ -135,8 +141,12 @@ def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=No
     if picked["task_id"] is None:
         return {"kind": kind, "project": project, "task_id": None, "card": None,
                 "said": "There is no earlier work of yours to pick up" + (f" in project {project}." if project else ".")}
+    if family is not None or own_family is not None:
+        asker = "phone"
+    elif asker is None and surface in ASKERS:
+        asker = surface
     out = {"kind": kind, "project": project, "task_id": picked["task_id"],
-           "card": card(db, picked["task_id"], now, knowledge=family is None)}
+           "card": card(db, picked["task_id"], now, knowledge=family is None, asker=asker)}
     if kind == "what_changed":
         from . import whatchanged
         out["what_changed"] = whatchanged.build(db, picked["task_id"], now, knowledge=family is None)
@@ -172,10 +182,82 @@ def _next_step(task, open_questions, approvals):
     return None                         # running: whether its worker is alive is read live, not stored
 
 
-def card(db, task_id, now, *, knowledge=True) -> dict:
+def _covers(grant, place) -> bool:
+    """Whether `grant` covers `place` (device, environment, scope kind, scope value): the same place, or for a folder
+    grant a folder holding it."""
+    from ..nervous import authority
+    device, environment, kind, value = place
+    if (grant.device, grant.environment, grant.scope_kind) != (device, environment, kind):
+        return False
+    return grant.scope_value == value or (kind == "path_prefix" and authority.path_within(value, grant.scope_value))
+
+
+def _place_name(grant) -> str:
+    value = str(grant["place"])
+    return (value.rstrip("/").rsplit("/", 1)[-1] or value) if grant["environment"] == "files" else value
+
+
+def _said(perm, mode, asker) -> str:
+    """The permissions in plain words, composed from the fields (never from a model): the same words on every surface."""
+    from datetime import datetime, timezone
+    from ..nervous import vocab
+    if perm["grants"] is None:
+        parts = ["Where it may act next cannot be read from the records."]
+    elif mode != "act":
+        parts = ["It is research: it reads and acts in no place."]
+    elif not perm["grants"]:
+        parts = ["No permission is in force for the places it acted in."]
+    else:
+        parts = [f"Allowed in {_place_name(g)} up to {vocab.RISK_WORDS.get(g['risk_max'], g['risk_max'])}, "
+                 + (f"until {datetime.fromtimestamp(g['expires_at'], timezone.utc):%d %B %Y}."
+                    if g["expires_at"] else "with no end date.") for g in perm["grants"][:MAX_SAID_GRANTS]]
+        if len(perm["grants"]) > MAX_SAID_GRANTS:
+            parts.append(f"{len(perm['grants']) - MAX_SAID_GRANTS} more permissions cover its places.")
+    if asker == "phone":
+        parts.append("This phone cannot act.")
+    elif perm["may_act"] is None:
+        parts.append("Whether an action can be asked for from here is not known.")
+    else:
+        parts.append("From here an action can be asked for within your permissions." if perm["may_act"]
+                     else "No action can be asked for from here now.")
+    return " ".join(parts)
+
+
+def _permissions(db, task, now, asker) -> dict:
+    """What the task has permission to do next (brief's opening paragraph; v1 F3): the live grants that cover the
+    places it acted in (the grants its allowed steps were decided under: their device, environment and scope), each with
+    its highest risk and its expiry; research acts in no place ([]); None when an action's places are not in the
+    records. `may_act`: whether `asker` may ask for an action now (nervous.intake.offer with no family; a phone never,
+    D-N6); None when the asker is not known. A phone not marked as the owner's gets no grant detail (`withheld`)."""
+    if asker == "phone_unmarked":
+        return {"may_act": False, "grants": None, "withheld": True, "said": "This phone cannot act."}
+    from ..nervous import authority, record
+    from . import orchestrator
+    grants = []
+    if task["mode"] == "act":
+        grants = None
+        if record.present(db, "nervous_grants") and record.present(db, "nervous_steps"):
+            used = {r[0] for r in db.execute(
+                "SELECT DISTINCT s.grant_id FROM nervous_steps s JOIN nervous_episodes e ON e.id = s.episode_id "
+                "WHERE e.task_id=? AND s.grant_id IS NOT NULL", (task["id"],))}
+            every = authority.load(db, revoked=True) if used else []
+            places = {(g.device, g.environment, g.scope_kind, g.scope_value) for g in every if g.id in used}
+            if places:
+                grants = [{"grant_id": g.id, "environment": g.environment, "device": g.device, "place": g.scope_value,
+                           "risk_max": g.risk_max, "expires_at": g.expires_at, "origins": list(g.origins)}
+                          for g in every if g.live(now) and any(_covers(g, p) for p in places)]
+    may_act = False if asker == "phone" else \
+        orchestrator.actions_open(db, now, origin=asker) if asker in ASKERS else None
+    out = {"may_act": may_act, "grants": grants}
+    out["said"] = _said(out, task["mode"], asker)
+    return out
+
+
+def card(db, task_id, now, *, knowledge=True, asker=None) -> dict:
     """The state card of a task (module docstring). Without `knowledge` (the asker is a Pocket family not marked as the
     owner's: answer's `family`, v1 F1) no knowledge row is read into it: accepted_constraints is withheld, named in
-    `uncertain` (an empty list alone would say there are none)."""
+    `uncertain` (an empty list alone would say there are none), and its permissions say only that the phone cannot act
+    (v1 F3). `asker`: who asks, for the permissions (answer's)."""
     from . import knowledge as items
     task = state.task(db, task_id)
     uncertain = [] if knowledge else ["accepted_constraints"]
@@ -210,6 +292,10 @@ def card(db, task_id, now, *, knowledge=True) -> dict:
     nxt = _next_step(task, open_questions, approvals)
     if nxt is None:
         uncertain.append("next_step")
+    permissions = _permissions(db, task, now, "phone_unmarked" if not knowledge else asker)
+    if permissions["grants"] is None and not permissions.get("withheld"):
+        uncertain.append("permissions")
     return {"goal": goal, "accepted_constraints": constraints, "open_questions": open_questions,
             "evidence_versions": evidence, "decisions": decisions, "pending_approvals": approvals,
-            "completed_effects": effects, "next_step": nxt, "uncertain": uncertain, "as_of": now}
+            "completed_effects": effects, "next_step": nxt, "permissions": permissions, "uncertain": uncertain,
+            "as_of": now}

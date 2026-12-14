@@ -215,14 +215,14 @@ export const TEXT = Object.freeze({
     discarded: '“{objective}” was discarded: what it had kept is forgotten.', discardTitle: 'Discard this research?',
     discardText: '“{objective}” and what it kept are forgotten: its sources read and its findings. Nothing restarts. This cannot be undone.',
     goal: 'Goal', constraints: 'Accepted constraints', questions: 'Open questions', approvals: 'Waiting for your approval',
-    effects: 'What was done', nextStep: 'Next step', uncertain: 'Not established from the records',
+    effects: 'What was done', nextStep: 'Next step', permissions: 'What it may do next', uncertain: 'Not established from the records',
     none: 'None.', notEstablished: 'Not established from the records.', inProject: 'In project {name}.',
     effect: '{outcome}; {check}.', outcome: Object.freeze({ verified: 'done and checked', unverified: 'done, not checked',
       failed: 'failed', refused: 'refused', cancelled: 'cancelled', exhausted: 'stopped at its limit' }),
     check: Object.freeze({ independent: 'checked another way', same_channel: 'checked only by the same tool', none: 'not checked' }),
     field: Object.freeze({ goal: 'goal', accepted_constraints: 'accepted constraints', open_questions: 'open questions',
       evidence_versions: 'sources read', decisions: 'your decisions', pending_approvals: 'pending approvals',
-      completed_effects: 'what was done', next_step: 'next step' }),
+      completed_effects: 'what was done', next_step: 'next step', permissions: 'what it may do next' }),
   }),
 });
 
@@ -791,7 +791,8 @@ function draftModel(text, limits, app) {
 // what_changed, which_task, which_project, project; GET /api/web/resume and Pocket's research_resume):
 //   offer: true    on load or return: ONE continuation from the card, "Pick up" (the card is shown when chosen)
 //   a card         where the work stopped, its next step in the server's own words, and the card in Details: goal,
-//                  accepted constraints, open questions, pending approvals, completed effects, next step; a field the
+//                  accepted constraints, open questions, pending approvals, completed effects, next step, what it may
+//                  do next (the permissions' sentence); a field the
 //                  records cannot establish (card.uncertain) is said to be not established, never filled. A stopped task
 //                  says what was kept and offers to continue it (`continue`) and, for an action cut off midway, to
 //                  discard it (`discard`): both go through the owner's existing requests; nothing restarts by itself.
@@ -909,6 +910,10 @@ function continuityModel(a, app, offer, followed) {
         check: lookup(C.check, own(e, 'verification')) ?? C.check.none })))) },
     { title: C.nextStep, items: uncertain.has('next_step') || !nextStep ? notEstablished : [item(next ? next.replace(/^Next: /, '') : clean(own(nextStep, 'detail')) || C.none)] },
   ];
+  // what it has permission to do next (v1 F3): the server's own sentence from the card's permissions (the grants that
+  // cover its places, whether this surface may act; a phone not marked as the owner's reads only that it cannot act)
+  const permitted = clean(own(own(card, 'permissions'), 'said'));
+  if (permitted) sections.push({ title: C.permissions, items: [item(permitted, uncertain.has('permissions') ? 'uncertain' : 'note')] });
   const named = [...uncertain].map((n) => lookup(C.field, n)).filter(Boolean);
   if (named.length) sections.push({ title: C.uncertain, items: named.map((n) => item(n, 'uncertain')) });
   const what = kind === 'what_changed' ? clean(own(own(a, 'what_changed'), 'sentence')) : '';

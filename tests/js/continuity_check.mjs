@@ -82,6 +82,25 @@ const resume = (c) => ({ kind: 'resume', project: null, task_id: ID, card: c });
   eq(plain.thread.sections.find((s) => s.title === 'What was done').items, [{ state: 'note', text: 'None.' }], 'an empty list is None.');
 }
 
+// ---- v1 F3: what it has permission to do next, the card's permissions in the server's own sentence ------------------
+{
+  const said = 'Allowed in ledger up to lasting changes, with no end date. From here an action can be asked for within your permissions.';
+  const c = card('completed', { card: { permissions: { may_act: true, grants: [{ grant_id: 'ng_1', environment: 'files', place: '/home/x/ledger',
+    risk_max: 'persistent', expires_at: null }], said } } });
+  const sections = Object.fromEntries(A.fromContinuity(resume(c)).thread.sections.map((s) => [s.title, s.items.map((i) => [i.state, i.text])]));
+  eq(sections['What it may do next'], [['note', said]], 'the permissions, said as the server says them');
+  const phone = card('completed', { card: { permissions: { may_act: false, grants: null, withheld: true, said: 'This phone cannot act.' } } });
+  eq(A.fromContinuity(resume(phone)).thread.sections.find((s) => s.title === 'What it may do next').items,
+    [{ state: 'note', text: 'This phone cannot act.' }], 'a phone not marked as the owner\'s: only that it cannot act');
+  const unknownPlaces = card('completed', { card: { uncertain: ['permissions'], permissions: { may_act: true, grants: null,
+    said: 'Where it may act next cannot be read from the records. From here an action can be asked for within your permissions.' } } });
+  const named = Object.fromEntries(A.fromContinuity(resume(unknownPlaces)).thread.sections.map((s) => [s.title, s.items.map((i) => [i.state, i.text])]));
+  eq(named['What it may do next'][0][0], 'uncertain', 'places not in the records: said as not established');
+  eq(named['Not established from the records'], [['uncertain', 'what it may do next']], 'and named with the others');
+  // the control: a card from a server before this field draws no such section
+  eq(A.fromContinuity(resume(card('completed'))).thread.sections.some((s) => s.title === 'What it may do next'), false, 'no field, no section');
+}
+
 // ---- P-d: the interrupt line: what was kept, continue / discard (an action cut off midway: through its question) ------
 {
   const research = card('partial', { card: { evidence_versions: [{ source_id: 1 }, { source_id: 2 }, { source_id: 3 }],
