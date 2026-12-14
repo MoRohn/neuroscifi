@@ -10906,3 +10906,78 @@ tests use a fake docker and fake hosts).
 Code only (`setup_cli.py`, `setup_record.py`, `stack/services.py`, `stack/weights.py`, `stack/cli.py`,
 `start_cli.py`, `instance/store.py`): `nsf setup --without vision` leaves it out on one machine; the vision row and the weights stay
 until the owner removes them.
+
+# ADR-147 Foresight is one pure package with its own tables and a mode that ships off. R
+
+Status: accepted, 2026-12-14, on branch `predictive-learning`; not merged. Programme PREDICTIVE (the owner's
+directive of 2026-12-14; spec `.omc/autopilot/spec-predictive.md`, amendments AM1-AM13 after the critic's review).
+[Architecture](../foresight/ARCHITECTURE.md) · [registration](../foresight/PREREGISTRATION.md) ·
+[guide](../guide/FORESIGHT.md).
+
+## Context
+
+The nervous loop committed and resolved a prediction per step, but nothing read the prediction error; service steps
+passed on the service's own acknowledgement (`same_channel`); a reflex still paid the plan call; research read pages
+in a static order and counted reworded reports of one announcement as three groups. The directive asks experience to
+change what is checked first, when a shortcut is abandoned and when to ask, with one decision process, a typed
+decision record whose fields each have a producer, reader, lifetime and deletion, and learned changes that are
+versioned, reversible and adopted only by the owner. The boundaries hold: the nervous system imports nothing of MCS,
+learning or Sleep (`tests/mcs/test_boundaries.py`), and the nervous settings row and `Policy` are pinned to exact
+field sets.
+
+## Decision
+
+1. **One new package, `src/neuroscifi/foresight/`.** A pure core (`relations`, `scorer`, `estimate`, `predictor`,
+   `select`, `deliberate`, `instinct`: the standard library and NumPy only, no database, deterministic) and a store
+   side (`config`, `store`, `learn`). It imports nothing of `nervous`, `webcortex`, `mcs`, `learning`, `sleep`,
+   `acceptance`, `console`, `pocket` or `voice`; the consumers import it (`nervous/forethought.py`,
+   `nervous/foresee.py`, `webcortex/foresee.py`). `tests/foresight/test_foresight_boundaries.py` scans both rules.
+2. **Its own tables, one writer.** Migration 38 adds `foresight_decisions`, `foresight_refs`, `foresight_assoc`,
+   `foresight_versions` and `foresight_corrections`; only `foresight/store.py` (and `learn.py` through it) writes
+   them, every table has a forget rule (`instance/forget_rules.py`), and a decision record holds fixed words, numbers,
+   digests and ids only. The abstract scope `shared` holds fixed words and counts, nothing else.
+3. **A mode of its own that ships off.** `foresight.mode` is a `meta` key written only by `foresight/config.py`
+   (the owner's `nsf nervous foresight mode`, and the evaluator on its scratch individuals); absent or damaged reads
+   `off`. With the mode off no consumer runs, the idle pass and the Sleep plan are what they were, and research and
+   actions run exactly as before.
+4. **Nothing adopts itself.** Consolidation (the nervous idle pass's part `foresight`, Sleep's step
+   `foresight.consolidate`) makes a candidate version and puts it on trial; only `nsf nervous foresight adopt` puts a
+   version in use, and `rollback` returns to the one it replaced. Consumers read only the adopted version (and, in
+   mode `shadow`, the one on trial, recorded beside the product's choice without changing it).
+5. **Learned state never chooses the final check's reader and never touches evidence.** The extra observation after
+   an acknowledged write is decided by the one authority check and never rewrites `verdict.channel` or any evidence
+   word; only an owner correction, a statement outside the learned score, may name the view the final check reads,
+   in its own place only.
+
+## Alternatives rejected
+
+- **A field in the nervous settings row (or in `Policy`).** Both are pinned to exact field sets; a new field would
+  make the nervous system inert on an existing install whose row lacks it, and it would tie a cross-domain setting to
+  the action domain.
+- **Putting it under `nervous/` or `learning/`.** Research consumes it too, and the nervous system may not import
+  learning; under either, the research side would have to import across a boundary that tests forbid, or the core
+  would be duplicated.
+- **Letting learned state choose the final check's reader.** A learned estimate that picked the reader of the check
+  that decides "checked" could make an unchecked result look checked; the reader stays the product's own unless the
+  owner names one.
+- **A new search query in research.** Research reorders the candidates it already holds; a new query would change
+  what is fetched and spent, and the comparison between arms would no longer hold the reading budget equal.
+
+## Consequences
+
+With foresight off nothing runs: the loop writes no record and changes no operation, the idle pass record and the
+Sleep plan are what they were, and research reports equal the baseline
+(`tests/nervous/test_foresight_loop.py`, `tests/nervous/test_foresight_part.py`, `tests/sleep/test_foresight_step.py`,
+`tests/foresight/test_research_adapter.py`). With it on, every meaningful decision leaves one record that
+can be replayed with the learned contribution disabled (`store.replay(..., learned=False)`). The record table is not
+trimmed by age. The figures so far come from a stand-in model on development tasks (development, exploratory, not
+evidence); no live run has been made; no service skill can be learned on this tree, and transfer from acting to
+research is not shown beyond the fixed rule. Not built: storing the owner's free-text answer as a correction, an
+owner command for a part, for replaying a decision or for forgetting one place.
+
+## Rollback
+
+`nsf nervous foresight mode off` on one individual. In code: remove the consumers' calls (`nervous/loop.py`,
+`reflex.py`, `skills.py`, `consolidate.py`, `webcortex/orchestrator.py`, `caution.py`, `sleep/phases.py`); the
+tables stay empty or are left in place, since migrations are forward only. Reversed when the confirmation run or a
+live run shows harm, or when the owner decides that learned changes to choosing should live in another place.

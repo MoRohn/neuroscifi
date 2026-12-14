@@ -14,6 +14,7 @@ the README until 2026-12-11, moved here with its words unchanged.
 | [Sleep](SLEEP.md) | The night window: what it does, its budgets, its report, what is not shown |
 | [Files in, results out](FILES.md) | Project OMNIMIND: reading files, making checked results |
 | [Acting in places you allow](ACTING.md) | The nervous system: grants, the one check, the commands, the trash, what is shown |
+| [Foresight](FORESIGHT.md) | Learning from past decisions which check to make first and when to pause: off until you turn it on, its four modes, its commands, what it says, how to undo it, what does not work yet |
 | [Approvals you can skip going forward](APPROVALS.md) | Every question your Neuro agent asks before it goes ahead, skipping a type from now on, and asking it again |
 | [Privacy, security and trust](PRIVACY.md) | What leaves your machine and what never does |
 | [Archives](ARCHIVES.md) · [Reproduce the research](REPRODUCE.md) · [Testing](TESTING.md) | Packed graphs and verified archives; the deterministic analyses; the gates and their results |
