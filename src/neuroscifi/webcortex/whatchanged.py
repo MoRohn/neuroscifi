@@ -1,8 +1,10 @@
 """What changed? (V1 K2, brief section 3, spec 2 K2): a deterministic builder over stored records for one task.
 
 Five fields, each {"value", "settled": true|false, "records": [ids it came from]}:
-  prior_conclusion        the version of knowledge the task used or produced that no longer holds (else the report's
-                          lead, settled: nothing it rests on changed);
+  prior_conclusion        the version of knowledge the task used or produced that no longer holds, else the held
+                          item of the task a source changes (the version triage judged it against), else the report's
+                          lead, settled: nothing it rests on changed; unsettled when the report rests on an item the
+                          owner forgot since (its memory says it quotes a forgotten item, or an item it made is gone);
   decisive_fact           the live version that replaced it (else the first source triage judged `changes`, unsettled:
                           nobody accepted it);
   source                  that fact's address and the passage it was read in (a stored claim's text);
@@ -64,6 +66,16 @@ def _triage(db, task, now):
     return triage.rows(db, task["id"])
 
 
+def _rests_on_forgotten(db, report) -> bool:
+    """Whether the report drew on or made a knowledge item the owner forgot since (V1 K6 marks a report that used one;
+    an id the report made that is no longer held was forgotten: ids are never given again)."""
+    if (report.get("memory") or {}).get("quotes_forgotten"):
+        return True
+    made = [i for i in (report.get("consolidation") or {}).get("provisional") or []
+            if isinstance(i, int) and not isinstance(i, bool)]
+    return any(db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (i,)).fetchone() is None for i in made)
+
+
 def build(db, task_id, now) -> dict:
     from . import knowledge
     task = state.task(db, task_id)
@@ -79,20 +91,30 @@ def build(db, task_id, now) -> dict:
         if item["status"] not in state.LIVE_KNOWLEDGE:
             changed.append((item, _head(db, kid)))
     classes = _triage(db, task, now)
+    # a change to what the task rested on first: only that conclusion is revised
+    moving = sorted((r for r in classes if r["class"] == "changes"), key=lambda r: r["knowledge_id"] not in ids)
+    judged = knowledge.row(db, moving[0]["knowledge_id"]) if moving and moving[0]["knowledge_id"] in ids else None
+    forgotten = _rests_on_forgotten(db, report)
     uncertain, out = [], {}
     if changed:
         old, head = changed[0]
         out["prior_conclusion"] = _field({"knowledge_id": old["id"], "statement": old["statement"],
                                           "version": old["version"], "status": old["status"]}, True, [old["id"]])
+    elif judged is not None:
+        out["prior_conclusion"] = _field({"knowledge_id": judged["id"], "statement": judged["statement"],
+                                          "version": moving[0]["knowledge_version"], "status": judged["status"]},
+                                         True, [judged["id"]])
+        head = None
     elif report.get("summary") or report.get("answer"):
         lead = report.get("summary") or next((a.get("text") for a in report["answer"] if isinstance(a, dict)), None)
-        out["prior_conclusion"] = _field({"task_id": task_id, "statement": lead}, True, [task_id])
+        out["prior_conclusion"] = _field({"task_id": task_id, "statement": lead}, not forgotten, [task_id])
         head = None
+        if forgotten:
+            uncertain.append("prior_conclusion")
     else:
         out["prior_conclusion"], head = _field(None, False, []), None
         uncertain.append("prior_conclusion")
     new = knowledge.row(db, head) if changed and head is not None else None
-    moving = [r for r in classes if r["class"] == "changes"]
     if new is not None:
         out["decisive_fact"] = _field({"knowledge_id": new["id"], "statement": new["statement"],
                                        "version": new["version"]}, new["status"] == "accepted", [new["id"]])
@@ -111,9 +133,9 @@ def build(db, task_id, now) -> dict:
         out["decisive_fact"] = _field({"knowledge_id": changed[0][0]["id"], "status": changed[0][0]["status"],
                                        "note": changed[0][0]["note"]}, True, [changed[0][0]["id"]])
         out["source"] = _field({"by": "owner"}, True, [changed[0][0]["id"]])
-    else:
-        out["decisive_fact"] = _field(None, True, [])      # established: nothing it rests on changed
-        out["source"] = _field(None, True, [])
+    else:       # established: nothing it rests on changed (unless the owner forgot part of it)
+        out["decisive_fact"] = _field(None, not forgotten, [])
+        out["source"] = _field(None, not forgotten, [])
     if new is not None:
         out["current_recommendation"] = _field({"knowledge_id": new["id"], "statement": new["statement"]},
                                                new["status"] == "accepted", [new["id"]])

@@ -102,6 +102,7 @@ class SearchOutcome(JsonMixin):
     results: list[SearchResult]
     attempts: list[dict]              # [{provider, engine, query, ok, n, error, latency}]
     failures: list[dict]              # attempts that failed or returned nothing usable
+    listed: list[dict] = field(default_factory=list)   # feed items considered, relevant or not (`last_listed`)
 
 
 # ---- acquisition -------------------------------------------------------------------------------------------

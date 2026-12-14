@@ -154,6 +154,10 @@ RUNNERS = {
     # The cognitive benchmark (scripts/bench_cognition.py): each stages its own temporary individual and runs the real
     # entry points on it to measure them; no service, timer or product module imports this package.
     "neuroscifi.acceptance.cognition.infovalue:_Web.investigate": "benchmark: curiosity on a staged individual",
+    "neuroscifi.acceptance.journeys.harness:work": "acceptance journeys (v1): the research worker once, on a "
+        "throwaway individual with fixture hosts",
+    "neuroscifi.acceptance.journeys.harness:timer_pass": "acceptance journeys (v1): one timer pass on a throwaway "
+        "individual with fixture hosts",
     "neuroscifi.acceptance.cognition.adversarial:spent_budget_refuses_autonomy": "benchmark: a spent budget",
     "neuroscifi.acceptance.cognition.adversarial:critical_memory_stops_background_only": "benchmark: critical memory",
     "neuroscifi.acceptance.cognition.adversarial:owner_stop_holds": "benchmark: the owner's stop",

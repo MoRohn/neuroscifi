@@ -36,6 +36,8 @@ Providers may also expose:
   `accepts(query) -> bool`   the provider does not handle this query form (e.g. PyPI and a sentence); not called
   `general_web: bool`        see the empty-answer rule
   `last_attempts`            per-engine attempt dicts of the calling thread's most recent search (open-webSearch)
+  `last_listed`              every item the calling thread's most recent search considered, relevant or not (feeds):
+                             SearchOutcome.listed, one entry per address
   `engine_snapshot() / load_engine_state(engine, data) / record_engine(engine, ok, latency, error)`
   `fallback_for: str`        name of a primary provider (open-webSearch -> "searxng", ADR-034; SearXNG -> "brave"
                              when a Brave key is configured): when the primary is a candidate for the same query and
@@ -467,7 +469,7 @@ class ProviderRegistry:
         outcome 'stopped' (a NON_HEALTH_CODE: it says nothing about the provider)."""
         started = time.perf_counter()
         out = {"provider": provider.name, "results": [], "error": None, "code": None, "engine_attempts": [],
-               "polite": False}
+               "polite": False, "listed": []}
         ask = raising_gate(wanted)
         try:
             if ask is None:
@@ -486,10 +488,11 @@ class ProviderRegistry:
             out["polite"] = politeness_failure(exc)
         out["latency"] = round(time.perf_counter() - started, 4)
         out["engine_attempts"] = list(getattr(provider, "last_attempts", None) or [])
+        out["listed"] = list(getattr(provider, "last_listed", None) or [])
         return out
 
     def _round(self, pool, providers, query, limit, budget, usage, attempts, failures, lists, qi, wanted=None,
-               scope=None) -> list[dict]:
+               scope=None, listed=None) -> list[dict]:
         runnable = []
         for provider in providers:
             if self._allow(provider.name):
@@ -501,6 +504,8 @@ class ProviderRegistry:
                 failures.append(entry)
         calls = [pool.submit(self._call, p, query, limit, budget, usage, wanted, scope) for p in runnable]
         done = [f.result() for f in calls]
+        for item in (x for d in done for x in d["listed"]) if listed is not None else ():
+            listed.setdefault(item.get("url"), item)
         anyone_found = any(d["results"] for d in done)
         for provider, d in zip(runnable, done):
             general = getattr(provider, "general_web", False)
@@ -551,6 +556,7 @@ class ProviderRegistry:
         attempts: list[dict] = []
         failures: list[dict] = []
         lists: list[tuple] = []
+        listed: dict = {}
         queries = list(plan.queries)
         cap = max(0, int(budget.max_queries))
         if len(queries) > cap:
@@ -587,7 +593,7 @@ class ProviderRegistry:
                 deferred = self._deferred(providers)
                 first = [p for p in providers if p not in deferred]
                 done = self._round(pool, first, query, per_query, budget, usage, attempts, failures, lists, qi,
-                                   wanted, scope)
+                                   wanted, scope, listed)
                 tried = {p.name for p in first}
                 while deferred:          # one tier at a time: a fallback runs after its primary found nothing
                     tier = [p for p in deferred if p.fallback_for in tried]
@@ -599,7 +605,7 @@ class ProviderRegistry:
                     tried |= {p.name for p in tier}
                     if tier:
                         done += self._round(pool, tier, query, per_query, budget, usage, attempts, failures, lists,
-                                            qi, wanted, scope)
+                                            qi, wanted, scope, listed)
                 if query.kind != "web" and not any(d["results"] for d in done) and not REGISTRY_QUERY.match(query.text):
                     # fallback: specialist providers produced nothing usable -> general web providers
                     fallback = [p for p in self._candidates(Query(query.text, "web", query.since, query.site,
@@ -607,8 +613,8 @@ class ProviderRegistry:
                                                             exclude={p.name for p in providers})]
                     if fallback and stop_verdict(wanted) is None:
                         self._round(pool, fallback, query, per_query, budget, usage, attempts, failures, lists, qi,
-                                    wanted, scope)
-        return SearchOutcome(results=fuse(lists), attempts=attempts, failures=failures)
+                                    wanted, scope, listed)
+        return SearchOutcome(results=fuse(lists), attempts=attempts, failures=failures, listed=list(listed.values()))
 
 
 def fuse(lists: list[tuple]) -> list[SearchResult]:

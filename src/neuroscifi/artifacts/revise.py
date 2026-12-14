@@ -14,9 +14,12 @@ is never read as evidence and never written into the folder beside the file.
   and nothing may be written. A file not written here before is never overwritten (owner edits could not be told from
   it). The preview carries the SHA-256 of each input file and of the destination as they are now, whether each input
   is one the artifact was made from, and a unified diff; it is kept (one per artifact) for `write`.
-- `write(db, artifact_id, destination, inputs=())`: the preview's result, only when every input and the destination
-  still have the preview's digests; otherwise refused with what changed and a new preview. The bytes go to a
-  temporary file in the same folder, are synced, then replace the destination at once (os.replace): no other file of
+- `write(db, artifact_id, destination, inputs=())`: the preview's result, only when a live grant of the owner lets
+  files be written in the destination's folder (a `files` grant of this machine whose folder holds the destination,
+  up to a persistent write or more: brief 7B; the check is here, in code) and every input and the destination still
+  have the preview's digests; otherwise refused in plain words (no grant), or with what changed and a new preview.
+  The bytes go to a temporary file in the same folder (one name per destination, so a file left by a write cut off
+  is removed by the next write), are synced, then replace the destination at once (os.replace): no other file of
   the folder changes. Then the file is read back by a separate open of the path (never the bytes in memory): its
   digest must be the result's, and every owner edit kept must be in it. A write interrupted after the replace (the
   placement not recorded) is found on the next `write`: the destination then holds exactly the preview's result, so
@@ -33,7 +36,6 @@ import json
 import os
 from pathlib import Path
 import re
-import secrets
 import stat
 
 from . import store
@@ -44,12 +46,28 @@ DIFF_LINES = 400
 
 
 class WriteRefused(Refused):
-    """A write that was not made; `rule` names why (changed_since_preview, overlap, no_base, no_preview, stale_input,
-    not_a_file, read_back) and `detail` carries what the owner is shown."""
+    """A write that was not made; `rule` names why (no_grant, changed_since_preview, overlap, no_base, no_preview,
+    stale_input, not_a_file, read_back) and `detail` carries what the owner is shown."""
 
     def __init__(self, message, *, rule, detail=None):
         super().__init__(message, rule=rule)
         self.detail = detail or {}
+
+
+def _granted(db, path: Path, now: float) -> bool:
+    """Whether a live `files` grant of this machine covers `path` up to a persistent write (module doc)."""
+    from ..nervous import authority, record
+    if not record.present(db, "nervous_grants"):
+        return False
+    return any(g.live(now) and g.scope_kind == "path_prefix" and g.risk_max in authority.RANK
+               and authority.rank(g.risk_max) >= authority.rank("persistent")
+               and authority.path_within(str(path), g.scope_value)
+               for g in authority.load(db, environment="files", device="home"))
+
+
+def _partial(path: Path) -> Path:
+    """The temporary file of a write to `path`: one name per destination (module doc)."""
+    return path.with_name(PARTIAL + hashlib.sha256(path.name.encode("utf-8", "surrogateescape")).hexdigest()[:16])
 
 
 def _sha(data: bytes | None) -> str | None:
@@ -240,6 +258,11 @@ def write(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
     shown = _kept_preview(db, artifact_id)
     if shown is None or shown["path"] != str(path):
         raise WriteRefused("there is no preview of this write: preview it first", rule="no_preview")
+    if not _granted(db, path, now):
+        raise WriteRefused(f"no live grant lets your Neuro agent write files in {path.parent}, so nothing was "
+                           f"written; to allow it: nsf nervous grant files {path.parent} --up-to persistent",
+                           rule="no_grant", detail={"folder": str(path.parent)})
+    _partial(path).unlink(missing_ok=True)          # left by a write cut off before it replaced the destination
     digests = {str(Path(os.path.abspath(p))): _sha(_read(Path(os.path.abspath(p)))) for p in inputs}
     current = _read(path)
     if shown["result"] is not None and _sha(current) == shown["result"] and _sha(current) != shown["destination"]:
@@ -263,7 +286,7 @@ def write(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
     if shown["action"] == "same":
         return _confirmed(db, artifact_id, path, shown, now, already=True)
     data = _result_bytes(db, artifact_id, shown, current, now)
-    temp = path.with_name(PARTIAL + secrets.token_hex(8))
+    temp = _partial(path)
     mode = os.stat(path).st_mode & 0o777 if current is not None else 0o600
     try:
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)

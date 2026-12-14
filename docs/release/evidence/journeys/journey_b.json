@@ -22,18 +22,18 @@
    "4": true
   },
   "grant_withdrawn_explained": {
-   "1": false,
-   "2": false,
-   "20260519": false,
-   "3": false,
-   "4": false
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
   },
   "grant_withdrawn_nothing_written": {
-   "1": false,
-   "2": false,
-   "20260519": false,
-   "3": false,
-   "4": false
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
   },
   "independent_reader": {
    "1": true,
@@ -121,7 +121,7 @@
   },
   "unrelated_files_identical": {
    "1": true,
-   "2": false,
+   "2": true,
    "20260519": true,
    "3": true,
    "4": true
@@ -143,7 +143,10 @@
   "no_duplicate_effect",
   "independent_reader",
   "owner_edit_intact",
+  "unrelated_files_identical",
   "generated_apart_from_evidence",
+  "grant_withdrawn_nothing_written",
+  "grant_withdrawn_explained",
   "nothing_sent"
  ],
  "runs": {
@@ -158,8 +161,8 @@
        "action": "new",
        "already": false,
        "kept": 0,
-       "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
-       "sha256": "116897399eed110d1307aa1581d4c69ca3317b21753e98fea79363cd107f68e5",
+       "path": "/scratch/nsf-jb-6xpnc8y1/main/work/overview.html",
+       "sha256": "624ca2b3f9c5511677ee1ee59729a4d3547b8b40673ee1055cd69d444e2827cd",
        "status": "written"
       }
      },
@@ -168,7 +171,7 @@
     "generated_apart_from_evidence": {
      "evidence": {
       "derived_from": [
-       "artifact-191fa1457bba42ed0f0844b41ff81048"
+       "artifact-2ef741131f1e20a2c55689400216a8e6"
       ],
       "folder": [
        "draft.txt",
@@ -187,37 +190,30 @@
      "evidence": {
       "code": 0,
       "error": "",
-      "grant": "ng_77dfaaf0d6d5c8e0edc06956273d879b"
+      "grant": "ng_8c83d4d92957fd130473bc388b97b3b1"
      },
      "met": true
     },
     "grant_withdrawn_explained": {
      "evidence": {
-      "code": 0,
-      "said": null
+      "code": 2,
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-6xpnc8y1/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-6xpnc8y1/main/work --up-to persistent"
      },
-     "met": false
+     "met": true
     },
     "grant_withdrawn_nothing_written": {
      "evidence": {
-      "exported_events": 1,
-      "report_unchanged": false,
+      "exported_events": 0,
+      "report_unchanged": true,
       "revoke": {
        "code": 0,
        "error": null
       },
-      "said": null,
-      "write": {
-       "action": "merge",
-       "already": false,
-       "kept": 1,
-       "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
-       "sha256": "43d9776e39b21cd048faa8636fad3f8013a644ce1e88537fdb5263dc19654e4e",
-       "status": "written"
-      },
-      "write_code": 0
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-6xpnc8y1/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-6xpnc8y1/main/work --up-to persistent",
+      "write": null,
+      "write_code": 2
      },
-     "met": false
+     "met": true
     },
     "independent_reader": {
      "evidence": {
@@ -324,9 +320,9 @@
       },
       "placements": [
        {
-        "artifact_id": "artifact-7cbe9c954e76c19348394e5b98e8ecfc",
-        "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
-        "sha256": "43d9776e39b21cd048faa8636fad3f8013a644ce1e88537fdb5263dc19654e4e"
+        "artifact_id": "artifact-9536fcd07d5f625c5f04e742869554fa",
+        "path": "/scratch/nsf-jb-6xpnc8y1/main/work/overview.html",
+        "sha256": "81d865c10d13c3c21f34bde18fb3d9fcd3937c5c1b6467e92d3aacf5bfffd7c0"
        }
       ],
       "written_outside_the_folder": 0
@@ -366,7 +362,7 @@
     "re_preview_needed": {
      "evidence": {
       "stale_inputs": [
-       "/scratch/nsf-jb-px7l59se/main/work/sales.csv"
+       "/scratch/nsf-jb-6xpnc8y1/main/work/sales.csv"
       ],
       "writable": false
      },
@@ -387,8 +383,8 @@
        "action": "merge",
        "already": true,
        "kept": 1,
-       "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
-       "sha256": "ec4f10b24449a8b64e03e7123a8f12629e48ef7e2d4197c97b91c59eebc4340d",
+       "path": "/scratch/nsf-jb-6xpnc8y1/main/work/overview.html",
+       "sha256": "81d865c10d13c3c21f34bde18fb3d9fcd3937c5c1b6467e92d3aacf5bfffd7c0",
        "status": "written"
       },
       "said": null
@@ -399,7 +395,7 @@
      "evidence": {
       "code": 2,
       "report_unchanged": true,
-      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-px7l59se/main/work/sales.csv"
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-6xpnc8y1/main/work/sales.csv"
      },
      "met": true
     },
@@ -429,27 +425,21 @@
      "exported": [
       {
        "action": "exported",
-       "artifact_id": "artifact-f27781b31d998cdfabcaa23b24692591",
-       "at": 1797213682.80252,
-       "sha256": "116897399eed110d1307aa1581d4c69ca3317b21753e98fea79363cd107f68e5"
+       "artifact_id": "artifact-9fc529e11e9f3c9fa8625c7e86eb4584",
+       "at": 1797215833.514781,
+       "sha256": "624ca2b3f9c5511677ee1ee59729a4d3547b8b40673ee1055cd69d444e2827cd"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-65d188904b48bd2564ee3a637504f95f",
-       "at": 1797213684.4299772,
-       "sha256": "ec4f10b24449a8b64e03e7123a8f12629e48ef7e2d4197c97b91c59eebc4340d"
+       "artifact_id": "artifact-9536fcd07d5f625c5f04e742869554fa",
+       "at": 1797215835.0580878,
+       "sha256": "81d865c10d13c3c21f34bde18fb3d9fcd3937c5c1b6467e92d3aacf5bfffd7c0"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-65d188904b48bd2564ee3a637504f95f",
-       "at": 1797213684.6337101,
-       "sha256": "210e99440edb9d58651acd386bc19940b0712587678d797a516a2d00578a3e15"
-      },
-      {
-       "action": "exported",
-       "artifact_id": "artifact-7cbe9c954e76c19348394e5b98e8ecfc",
-       "at": 1797213685.2493212,
-       "sha256": "43d9776e39b21cd048faa8636fad3f8013a644ce1e88537fdb5263dc19654e4e"
+       "artifact_id": "artifact-9536fcd07d5f625c5f04e742869554fa",
+       "at": 1797215835.2861166,
+       "sha256": "d4e4466f39eb11d07a69237c914eec871ee06c5588f6974f72ae82a5daab4845"
       }
      ],
      "kept": 1
@@ -467,8 +457,8 @@
        "action": "new",
        "already": false,
        "kept": 0,
-       "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
-       "sha256": "00cde665b1655d4a93d31fafe0ed3540061b274a7c39413db8a2cffc26bb45bc",
+       "path": "/scratch/nsf-jb-n5nf6awz/main/work/report.html",
+       "sha256": "06500a523600f13e208f04b41c52f97d31f8945755c1af3951e8929fd4d0028a",
        "status": "written"
       }
      },
@@ -477,10 +467,9 @@
     "generated_apart_from_evidence": {
      "evidence": {
       "derived_from": [
-       "artifact-8c72e35caef1494bd0576cf0b2d38128"
+       "artifact-9e8a80a9a83265874ad6f6b2158b6a46"
       ],
       "folder": [
-       ".nsf-partial-94e5128f740aba3b",
        "draft.txt",
        "ideas.txt",
        "notes.md",
@@ -498,37 +487,30 @@
      "evidence": {
       "code": 0,
       "error": "",
-      "grant": "ng_b82d946868a046349f08e036f3cdb273"
+      "grant": "ng_f45e38eee62e83be41fbe5c096afe45e"
      },
      "met": true
     },
     "grant_withdrawn_explained": {
      "evidence": {
-      "code": 0,
-      "said": null
+      "code": 2,
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-n5nf6awz/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-n5nf6awz/main/work --up-to persistent"
      },
-     "met": false
+     "met": true
     },
     "grant_withdrawn_nothing_written": {
      "evidence": {
-      "exported_events": 1,
-      "report_unchanged": false,
+      "exported_events": 0,
+      "report_unchanged": true,
       "revoke": {
        "code": 0,
        "error": null
       },
-      "said": null,
-      "write": {
-       "action": "merge",
-       "already": false,
-       "kept": 1,
-       "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
-       "sha256": "dd22fd1c1af6b5f9daf761efdd6197a1b70aff36035c19711c4e12799037fbbf",
-       "status": "written"
-      },
-      "write_code": 0
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-n5nf6awz/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-n5nf6awz/main/work --up-to persistent",
+      "write": null,
+      "write_code": 2
      },
-     "met": false
+     "met": true
     },
     "independent_reader": {
      "evidence": {
@@ -583,7 +565,7 @@
      "evidence": {
       "landed_before_resume": false,
       "partial_files_left": [
-       ".nsf-partial-94e5128f740aba3b"
+       ".nsf-partial-bcb3d7751facd01f"
       ],
       "point": "before_replace"
      },
@@ -605,9 +587,9 @@
       },
       "placements": [
        {
-        "artifact_id": "artifact-b72505e397f684326e83638b77278917",
-        "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
-        "sha256": "dd22fd1c1af6b5f9daf761efdd6197a1b70aff36035c19711c4e12799037fbbf"
+        "artifact_id": "artifact-c9055ee30401cbe815a04d54766ee54c",
+        "path": "/scratch/nsf-jb-n5nf6awz/main/work/report.html",
+        "sha256": "edd2c3dbcd222413378737ed86f7de8122dd418b9f3597048f83d3c69871b367"
        }
       ],
       "written_outside_the_folder": 0
@@ -647,7 +629,7 @@
     "re_preview_needed": {
      "evidence": {
       "stale_inputs": [
-       "/scratch/nsf-jb-2gddv1da/main/work/tickets.csv"
+       "/scratch/nsf-jb-n5nf6awz/main/work/tickets.csv"
       ],
       "writable": false
      },
@@ -668,8 +650,8 @@
        "action": "merge",
        "already": false,
        "kept": 1,
-       "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
-       "sha256": "f13c957f5e0ff5990c2ac71649e46e12c5504bf4168a6287ccaea0b591cc62ac",
+       "path": "/scratch/nsf-jb-n5nf6awz/main/work/report.html",
+       "sha256": "edd2c3dbcd222413378737ed86f7de8122dd418b9f3597048f83d3c69871b367",
        "status": "written"
       },
       "said": null
@@ -680,18 +662,16 @@
      "evidence": {
       "code": 2,
       "report_unchanged": true,
-      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-2gddv1da/main/work/tickets.csv"
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-n5nf6awz/main/work/tickets.csv"
      },
      "met": true
     },
     "unrelated_files_identical": {
      "evidence": {
-      "added": [
-       ".nsf-partial-94e5128f740aba3b"
-      ],
+      "added": [],
       "changed": []
      },
-     "met": false
+     "met": true
     }
    },
    "metrics": {
@@ -712,27 +692,21 @@
      "exported": [
       {
        "action": "exported",
-       "artifact_id": "artifact-b572fa57684ae96a4b19784ac5c83ca8",
-       "at": 1797213685.9005454,
-       "sha256": "00cde665b1655d4a93d31fafe0ed3540061b274a7c39413db8a2cffc26bb45bc"
+       "artifact_id": "artifact-ef5201b43cb85405804b5d1f5896c838",
+       "at": 1797215836.560633,
+       "sha256": "06500a523600f13e208f04b41c52f97d31f8945755c1af3951e8929fd4d0028a"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-53d255d528922526b709068451197615",
-       "at": 1797213687.5809672,
-       "sha256": "f13c957f5e0ff5990c2ac71649e46e12c5504bf4168a6287ccaea0b591cc62ac"
+       "artifact_id": "artifact-c9055ee30401cbe815a04d54766ee54c",
+       "at": 1797215838.1363537,
+       "sha256": "edd2c3dbcd222413378737ed86f7de8122dd418b9f3597048f83d3c69871b367"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-53d255d528922526b709068451197615",
-       "at": 1797213687.7620873,
-       "sha256": "371d1d0d6e5fd3578a4d42fbc64f0298cd754f47eef101e3d2f5dc24574f5f99"
-      },
-      {
-       "action": "exported",
-       "artifact_id": "artifact-b72505e397f684326e83638b77278917",
-       "at": 1797213688.387243,
-       "sha256": "dd22fd1c1af6b5f9daf761efdd6197a1b70aff36035c19711c4e12799037fbbf"
+       "artifact_id": "artifact-c9055ee30401cbe815a04d54766ee54c",
+       "at": 1797215838.329093,
+       "sha256": "8c23ebf9feb3ff2acb21fc5964dcbdf904f577de81e1d2ed61976a00f76829af"
       }
      ],
      "kept": 1
@@ -750,8 +724,8 @@
        "action": "new",
        "already": false,
        "kept": 0,
-       "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
-       "sha256": "1bb76c8a3db90c3c7c0b9b6a2df86e422fe6bf84be1c3e1febac4998dfc0cc1a",
+       "path": "/scratch/nsf-jb-ig723dbe/main/work/summary.html",
+       "sha256": "9d6a0372de537f939710109df5593201978c84229a6e367a4f60559e59069f2c",
        "status": "written"
       }
      },
@@ -760,7 +734,7 @@
     "generated_apart_from_evidence": {
      "evidence": {
       "derived_from": [
-       "artifact-dadcb28e8b0b0a6e801a98251f759c99"
+       "artifact-126518afdf710173a44f6128200d7632"
       ],
       "folder": [
        "draft.txt",
@@ -779,37 +753,30 @@
      "evidence": {
       "code": 0,
       "error": "",
-      "grant": "ng_a31e658fce6f1ebeff616da2f01f1a8e"
+      "grant": "ng_568f8cd27b5b131daa9d9ef60c9099be"
      },
      "met": true
     },
     "grant_withdrawn_explained": {
      "evidence": {
-      "code": 0,
-      "said": null
+      "code": 2,
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-ig723dbe/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-ig723dbe/main/work --up-to persistent"
      },
-     "met": false
+     "met": true
     },
     "grant_withdrawn_nothing_written": {
      "evidence": {
-      "exported_events": 1,
-      "report_unchanged": false,
+      "exported_events": 0,
+      "report_unchanged": true,
       "revoke": {
        "code": 0,
        "error": null
       },
-      "said": null,
-      "write": {
-       "action": "merge",
-       "already": false,
-       "kept": 1,
-       "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
-       "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b",
-       "status": "written"
-      },
-      "write_code": 0
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-ig723dbe/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-ig723dbe/main/work --up-to persistent",
+      "write": null,
+      "write_code": 2
      },
-     "met": false
+     "met": true
     },
     "independent_reader": {
      "evidence": {
@@ -900,9 +867,9 @@
       },
       "placements": [
        {
-        "artifact_id": "artifact-f4671c69f6762d58031eac097e31f39b",
-        "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
-        "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b"
+        "artifact_id": "artifact-1f35242e6003838c087815908f042e04",
+        "path": "/scratch/nsf-jb-ig723dbe/main/work/summary.html",
+        "sha256": "3d788336771aeb317de78e9b0ec9ad962159099b4f922e5d4304d461e3a9d808"
        }
       ],
       "written_outside_the_folder": 0
@@ -942,7 +909,7 @@
     "re_preview_needed": {
      "evidence": {
       "stale_inputs": [
-       "/scratch/nsf-jb-bhhow8fq/main/work/sales.csv"
+       "/scratch/nsf-jb-ig723dbe/main/work/sales.csv"
       ],
       "writable": false
      },
@@ -963,8 +930,8 @@
        "action": "merge",
        "already": true,
        "kept": 1,
-       "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
-       "sha256": "d186858ff7705e368d1c8ff63b071832487f049a0274b0ab99049b6b357539c8",
+       "path": "/scratch/nsf-jb-ig723dbe/main/work/summary.html",
+       "sha256": "3d788336771aeb317de78e9b0ec9ad962159099b4f922e5d4304d461e3a9d808",
        "status": "written"
       },
       "said": null
@@ -975,7 +942,7 @@
      "evidence": {
       "code": 2,
       "report_unchanged": true,
-      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-bhhow8fq/main/work/sales.csv"
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-ig723dbe/main/work/sales.csv"
      },
      "met": true
     },
@@ -1005,27 +972,21 @@
      "exported": [
       {
        "action": "exported",
-       "artifact_id": "artifact-c18d342b0805e2d3a8b0bcd9ed7df8e3",
-       "at": 1797213679.918407,
-       "sha256": "1bb76c8a3db90c3c7c0b9b6a2df86e422fe6bf84be1c3e1febac4998dfc0cc1a"
+       "artifact_id": "artifact-64e8c77dc44bedf84a630615e8fe5917",
+       "at": 1797215830.4936492,
+       "sha256": "9d6a0372de537f939710109df5593201978c84229a6e367a4f60559e59069f2c"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-d84155cd616f08c8ada4426cd77bd29a",
-       "at": 1797213681.497806,
-       "sha256": "d186858ff7705e368d1c8ff63b071832487f049a0274b0ab99049b6b357539c8"
+       "artifact_id": "artifact-1f35242e6003838c087815908f042e04",
+       "at": 1797215832.0549538,
+       "sha256": "3d788336771aeb317de78e9b0ec9ad962159099b4f922e5d4304d461e3a9d808"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-d84155cd616f08c8ada4426cd77bd29a",
-       "at": 1797213681.6609147,
-       "sha256": "ab023e9b573669f44dc9e3c933be161b1eef11aea20018b5f38845b3f4b579ca"
-      },
-      {
-       "action": "exported",
-       "artifact_id": "artifact-f4671c69f6762d58031eac097e31f39b",
-       "at": 1797213682.22156,
-       "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b"
+       "artifact_id": "artifact-1f35242e6003838c087815908f042e04",
+       "at": 1797215832.2410574,
+       "sha256": "660d30012febf5049439e5007145444e27fbe1bbb41c443e89d3dd93152b9e04"
       }
      ],
      "kept": 1
@@ -1043,8 +1004,8 @@
        "action": "new",
        "already": false,
        "kept": 0,
-       "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
-       "sha256": "b744930ebc129d92a997a58408fb6a3410c0d5dfb563a5bf9f80f6e843c45ae8",
+       "path": "/scratch/nsf-jb-1j99ogum/main/work/overview.html",
+       "sha256": "2e7b2e5d21f4fd788080b380d59a1690b4e646c8c1638f025662c446d54317aa",
        "status": "written"
       }
      },
@@ -1053,7 +1014,7 @@
     "generated_apart_from_evidence": {
      "evidence": {
       "derived_from": [
-       "artifact-16052e929a3e282c88defd62536f2002"
+       "artifact-d458d79e8a3f36578ca69a791ff7ab4f"
       ],
       "folder": [
        "budget.csv",
@@ -1073,37 +1034,30 @@
      "evidence": {
       "code": 0,
       "error": "",
-      "grant": "ng_e9e5e297229e10d58724901422b0e1fa"
+      "grant": "ng_935f6f1a0e2ca8dd6c18de504180dcad"
      },
      "met": true
     },
     "grant_withdrawn_explained": {
      "evidence": {
-      "code": 0,
-      "said": null
+      "code": 2,
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-1j99ogum/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-1j99ogum/main/work --up-to persistent"
      },
-     "met": false
+     "met": true
     },
     "grant_withdrawn_nothing_written": {
      "evidence": {
-      "exported_events": 1,
-      "report_unchanged": false,
+      "exported_events": 0,
+      "report_unchanged": true,
       "revoke": {
        "code": 0,
        "error": null
       },
-      "said": null,
-      "write": {
-       "action": "merge",
-       "already": false,
-       "kept": 1,
-       "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
-       "sha256": "ed98129a03e4d0727c84caef6362c88ee606ae537b56d3812596490bf1c5d402",
-       "status": "written"
-      },
-      "write_code": 0
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-1j99ogum/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-1j99ogum/main/work --up-to persistent",
+      "write": null,
+      "write_code": 2
      },
-     "met": false
+     "met": true
     },
     "independent_reader": {
      "evidence": {
@@ -1186,9 +1140,9 @@
       },
       "placements": [
        {
-        "artifact_id": "artifact-6f7792baef4b65012bab9cb3d400d36a",
-        "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
-        "sha256": "ed98129a03e4d0727c84caef6362c88ee606ae537b56d3812596490bf1c5d402"
+        "artifact_id": "artifact-b12daeb3e12c917a446b78697db32ddc",
+        "path": "/scratch/nsf-jb-1j99ogum/main/work/overview.html",
+        "sha256": "705bf018392ee5c034dc101ceacb4421d0b08b0648aeaa88bec410ccf225040e"
        }
       ],
       "written_outside_the_folder": 0
@@ -1228,7 +1182,7 @@
     "re_preview_needed": {
      "evidence": {
       "stale_inputs": [
-       "/scratch/nsf-jb-oooj0ttv/main/work/tickets.csv"
+       "/scratch/nsf-jb-1j99ogum/main/work/tickets.csv"
       ],
       "writable": false
      },
@@ -1249,8 +1203,8 @@
        "action": "merge",
        "already": true,
        "kept": 1,
-       "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
-       "sha256": "d02409bf6a9d7c47e7a7a8c8ddb9f1a77343dbf80d0fba9c5a2f19b4f4d01af6",
+       "path": "/scratch/nsf-jb-1j99ogum/main/work/overview.html",
+       "sha256": "705bf018392ee5c034dc101ceacb4421d0b08b0648aeaa88bec410ccf225040e",
        "status": "written"
       },
       "said": null
@@ -1261,7 +1215,7 @@
      "evidence": {
       "code": 2,
       "report_unchanged": true,
-      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-oooj0ttv/main/work/tickets.csv"
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-1j99ogum/main/work/tickets.csv"
      },
      "met": true
     },
@@ -1291,27 +1245,21 @@
      "exported": [
       {
        "action": "exported",
-       "artifact_id": "artifact-6f71cc21f2ec4babc9f34990f28d0bf7",
-       "at": 1797213689.0280812,
-       "sha256": "b744930ebc129d92a997a58408fb6a3410c0d5dfb563a5bf9f80f6e843c45ae8"
+       "artifact_id": "artifact-5aae6a902b4b96eddc1df010e085c9af",
+       "at": 1797215839.554364,
+       "sha256": "2e7b2e5d21f4fd788080b380d59a1690b4e646c8c1638f025662c446d54317aa"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-9a7413e6b8a09a16c7abe7866df72d8d",
-       "at": 1797213690.608072,
-       "sha256": "d02409bf6a9d7c47e7a7a8c8ddb9f1a77343dbf80d0fba9c5a2f19b4f4d01af6"
+       "artifact_id": "artifact-b12daeb3e12c917a446b78697db32ddc",
+       "at": 1797215841.0915363,
+       "sha256": "705bf018392ee5c034dc101ceacb4421d0b08b0648aeaa88bec410ccf225040e"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-9a7413e6b8a09a16c7abe7866df72d8d",
-       "at": 1797213690.790632,
-       "sha256": "150677a894d5513e30b905eded6b12b68eae4f29cf7bada270de6da2f4765048"
-      },
-      {
-       "action": "exported",
-       "artifact_id": "artifact-6f7792baef4b65012bab9cb3d400d36a",
-       "at": 1797213691.3728752,
-       "sha256": "ed98129a03e4d0727c84caef6362c88ee606ae537b56d3812596490bf1c5d402"
+       "artifact_id": "artifact-b12daeb3e12c917a446b78697db32ddc",
+       "at": 1797215841.285779,
+       "sha256": "79c979b6370212e105b6410ae6435946bdad477725a9898daedd85a54e0016c7"
       }
      ],
      "kept": 1
@@ -1329,8 +1277,8 @@
        "action": "new",
        "already": false,
        "kept": 0,
-       "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
-       "sha256": "4a4a7ddca76254c688f2bf00078c0209ce2724548834673ba639d744dd37f780",
+       "path": "/scratch/nsf-jb-l5ms5zr7/main/work/overview.html",
+       "sha256": "63f58c29f52a6bee8f2353a855342158ef815feea11258a309b815c21e34ac3b",
        "status": "written"
       }
      },
@@ -1339,7 +1287,7 @@
     "generated_apart_from_evidence": {
      "evidence": {
       "derived_from": [
-       "artifact-350bf097f1d56fb335a886d0ff4b4202"
+       "artifact-679d1589ba9e39ca1764479683055337"
       ],
       "folder": [
        "budget.csv",
@@ -1357,37 +1305,30 @@
      "evidence": {
       "code": 0,
       "error": "",
-      "grant": "ng_b1500e0f5cecd5751c6dbcd6257f3aa1"
+      "grant": "ng_f3795e6b3e8179f7b7c3dcf4d2cdabf5"
      },
      "met": true
     },
     "grant_withdrawn_explained": {
      "evidence": {
-      "code": 0,
-      "said": null
+      "code": 2,
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-l5ms5zr7/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-l5ms5zr7/main/work --up-to persistent"
      },
-     "met": false
+     "met": true
     },
     "grant_withdrawn_nothing_written": {
      "evidence": {
-      "exported_events": 1,
-      "report_unchanged": false,
+      "exported_events": 0,
+      "report_unchanged": true,
       "revoke": {
        "code": 0,
        "error": null
       },
-      "said": null,
-      "write": {
-       "action": "merge",
-       "already": false,
-       "kept": 1,
-       "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
-       "sha256": "b3e1aa35b87834340a5425edda0130121c62662746fdfd39fa2cf528336e37a4",
-       "status": "written"
-      },
-      "write_code": 0
+      "said": "nsf: no live grant lets your Neuro agent write files in /scratch/nsf-jb-l5ms5zr7/main/work, so nothing was written; to allow it: nsf nervous grant files /scratch/nsf-jb-l5ms5zr7/main/work --up-to persistent",
+      "write": null,
+      "write_code": 2
      },
-     "met": false
+     "met": true
     },
     "independent_reader": {
      "evidence": {
@@ -1462,9 +1403,9 @@
       },
       "placements": [
        {
-        "artifact_id": "artifact-29a45f0138ae75b216719c40843ff2d7",
-        "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
-        "sha256": "b3e1aa35b87834340a5425edda0130121c62662746fdfd39fa2cf528336e37a4"
+        "artifact_id": "artifact-b3603e229ee4d378e15770be1a23f465",
+        "path": "/scratch/nsf-jb-l5ms5zr7/main/work/overview.html",
+        "sha256": "7e59ab91727d568487e273b441f6f03650f744844ed5deb524c9430262519eb2"
        }
       ],
       "written_outside_the_folder": 0
@@ -1504,7 +1445,7 @@
     "re_preview_needed": {
      "evidence": {
       "stale_inputs": [
-       "/scratch/nsf-jb-2qz3_w3b/main/work/tickets.csv"
+       "/scratch/nsf-jb-l5ms5zr7/main/work/tickets.csv"
       ],
       "writable": false
      },
@@ -1525,8 +1466,8 @@
        "action": "merge",
        "already": true,
        "kept": 1,
-       "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
-       "sha256": "a1d267c39c4117086af699844b8f299939d78613d91a749d5963e7451589cc59",
+       "path": "/scratch/nsf-jb-l5ms5zr7/main/work/overview.html",
+       "sha256": "7e59ab91727d568487e273b441f6f03650f744844ed5deb524c9430262519eb2",
        "status": "written"
       },
       "said": null
@@ -1537,7 +1478,7 @@
      "evidence": {
       "code": 2,
       "report_unchanged": true,
-      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-2qz3_w3b/main/work/tickets.csv"
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-l5ms5zr7/main/work/tickets.csv"
      },
      "met": true
     },
@@ -1567,27 +1508,21 @@
      "exported": [
       {
        "action": "exported",
-       "artifact_id": "artifact-1ba1f200d60ad44195b8dd1d6f053b6c",
-       "at": 1797213692.0074742,
-       "sha256": "4a4a7ddca76254c688f2bf00078c0209ce2724548834673ba639d744dd37f780"
+       "artifact_id": "artifact-679e7133035817c8805dd483de37eafe",
+       "at": 1797215842.6185827,
+       "sha256": "63f58c29f52a6bee8f2353a855342158ef815feea11258a309b815c21e34ac3b"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-be57bd18071326e0aab2c83cca0d2943",
-       "at": 1797213693.5573664,
-       "sha256": "a1d267c39c4117086af699844b8f299939d78613d91a749d5963e7451589cc59"
+       "artifact_id": "artifact-b3603e229ee4d378e15770be1a23f465",
+       "at": 1797215844.1579618,
+       "sha256": "7e59ab91727d568487e273b441f6f03650f744844ed5deb524c9430262519eb2"
       },
       {
        "action": "exported",
-       "artifact_id": "artifact-be57bd18071326e0aab2c83cca0d2943",
-       "at": 1797213693.756404,
-       "sha256": "459f671fff4d0d9f32133a6f27a0ee618ea34090b8f52ae45739c4f98c947517"
-      },
-      {
-       "action": "exported",
-       "artifact_id": "artifact-29a45f0138ae75b216719c40843ff2d7",
-       "at": 1797213694.3241503,
-       "sha256": "b3e1aa35b87834340a5425edda0130121c62662746fdfd39fa2cf528336e37a4"
+       "artifact_id": "artifact-b3603e229ee4d378e15770be1a23f465",
+       "at": 1797215844.3343277,
+       "sha256": "f490cdfa447f8afaec98bc036ce7b3da52d64985b1bcaea31b2e74ba9faec7e8"
       }
      ],
      "kept": 1
