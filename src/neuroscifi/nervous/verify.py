@@ -802,7 +802,8 @@ def other_files(first: dict, last: dict, goal, objective: str, allowed, *, cut: 
     that the goal does not name: `allowed` are the paths the caller gives the goal (nervous/loop.py: `trials._paths`,
     each named path, its folders and what each relation reads after the acts, as the skill trials compare), and
     whatever lies inside a named path itself (a folder moved or removed whole) is allowed too. `cut`: a listing was cut
-    at its limit, so only the paths both listings show are compared (one present in only one may lie past the cut)."""
+    at its limit, so only the paths both listings show are compared (one present in only one may lie past the cut);
+    finding none then proves nothing, and the caller says the place was not compared (loop.other_changes, v1 F1)."""
     allowed = set(allowed)
     named = set()
     for g in goal:

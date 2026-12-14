@@ -1682,7 +1682,8 @@ class Loop:
             if not isinstance(first, dict) or not isinstance(last, dict):
                 return [], "not_read"
             first = dict(first)
-            cut = bool(before.flags.get("truncated") or p.flags.get("truncated"))
+            # v1 F1 (review MEDIUM-2): the listing itself cut at its limit (not the percept's entity cap)
+            cut = len(first) >= pc.MAX_FILES or len(last) >= pc.MAX_FILES
             allowed = trials._paths(goal, first, self.objective)
             found = verify.other_files(first, dict(last), goal, self.objective, allowed, cut=cut)
         elif kind == "terminal":
@@ -1690,8 +1691,9 @@ class Loop:
             if self.place_before is None or now is None:
                 return [], why or "no_baseline"
             (first, cut_a), (last, cut_b) = self.place_before, now
+            cut = cut_a or cut_b
             allowed = trials._paths(goal, first, self.objective)
-            found = verify.other_files(first, last, goal, self.objective, allowed, cut=cut_a or cut_b)
+            found = verify.other_files(first, last, goal, self.objective, allowed, cut=cut)
         elif kind == "service":
             if verify.ALL not in records:
                 records, record_why = self.read_records([])
@@ -1706,6 +1708,8 @@ class Loop:
                 return [], why
         else:                               # web, desktop, phone: no listing of the place to compare (v1 N2: said so)
             return [], "no_listing"
+        if kind in ("files", "terminal") and cut and not found:
+            return [], "cut"                # v1 F1: what lies past the cut was not compared; never "nothing changed"
         shown = [self.redact(x)[:120] for x in found[:verify.OTHERS_SHOWN]]
         if len(found) > verify.OTHERS_SHOWN:
             shown.append(f"and {len(found) - verify.OTHERS_SHOWN} more")
