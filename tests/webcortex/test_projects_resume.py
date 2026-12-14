@@ -62,6 +62,27 @@ def test_two_similar_projects_with_opposite_instructions_never_leak(individual, 
     assert not any("project" in str(t).lower() for t in texts)          # the prefix reached no query or event
 
 
+def test_a_request_spoken_on_the_console_stays_in_the_consoles_project(individual, web):
+    """v1 F3: the console's voice session was a surface of its own ("voice"), so a spoken question got no project while
+    the console's line named one: it recalled only standing items and what it found became standing, recalled in
+    every project. It now follows the console's active project, as typed requests do."""
+    import time as _time
+    from neuroscifi.voice.bridge import Bridge, Principal
+    db, path = individual
+    a, _ = produced(db, DEADLINE["atlas"], "atlas", T0 - 900, 1)
+    b, _ = produced(db, DEADLINE["atlas2"], "atlas2", T0 - 800, 2)
+    voice = Principal(name="owner", owner=True, research=True, origin="voice", label="Owner console",
+                      device_prefix="console:")
+    for name, mine, other in (("Atlas", a, b), ("Atlas2", b, a)):
+        orchestrator.submit(db, f"for project {name}: What is the latest Kestrel release?", T0, surface="console")
+        said = Bridge(_time.time).handle(db, voice, {}, ASK, None)
+        task = orchestrator.get(db, said.task_id)
+        assert task["origin"] == "voice" and task["project"] == projects.name(name)
+        done = run_with(db, path, web, task, [])
+        assert done["result"]["memory"]["knowledge_ids"] == [mine]
+        assert knowledge.row(db, other)["statement"] not in json.dumps(done["result"])
+
+
 def test_an_untagged_instruction_inside_a_project_stays_in_it(individual):
     db, _ = individual
     with store.write(db):

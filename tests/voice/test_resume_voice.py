@@ -78,19 +78,20 @@ def test_an_interrupted_voice_turn_resumes_the_same_task_without_a_duplicate_or_
 
 def test_continue_in_a_new_conversation_stays_in_the_active_project(instance):
     """`_last_task` without a conversation: the newest task of the surface's active project, not of any project;
-    with no project active, the newest of all, as before (control)."""
+    with no project active, the newest of all, as before (control). The console's voice session is the console's
+    surface (v1 F3)."""
     with closing(store.connect(instance)) as db:
         atlas = orchestrator.submit(db, "for project Atlas: Zephyr compiler release notes", time.time(),
-                                    origin="voice", surface="voice")["id"]
+                                    origin="voice", surface=projects.surface_of("voice"))["id"]
         heron = orchestrator.submit(db, "for project Atlas2: Heron compiler release notes", time.time() + 1,
-                                    origin="voice", surface="voice")["id"]
+                                    origin="voice", surface=projects.surface_of("voice"))["id"]
         with store.write(db):
             db.execute("UPDATE web_tasks SET status='partial' WHERE id IN (?, ?)", (atlas, heron))
-            projects.remember(db, "voice", time.time(), project="atlas")
+            projects.remember(db, projects.surface_of("voice"), time.time(), project="atlas")
         bridge = vbridge.Bridge(time.time)
         assert bridge._last_task(db, {}, OWNER)["id"] == atlas
         with store.write(db):
-            projects.remember(db, "voice", time.time(), project=None)
+            projects.remember(db, projects.surface_of("voice"), time.time(), project=None)
         assert bridge._last_task(db, {}, OWNER)["id"] == heron
 
 

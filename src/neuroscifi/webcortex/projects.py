@@ -57,9 +57,12 @@ def parse(objective) -> dict:
 
 
 def surface_of(origin, family=None) -> str:
-    """The surface a request came from: a Pocket family's own ("pocket:<digest>"), else its origin ("console",
-    "cli", "voice")."""
-    return f"pocket:{family}" if family else str(origin or "cli")[:128]
+    """The surface a request came from: a Pocket family's own ("pocket:<digest>"), else its origin ("console", "cli").
+    The console's own voice session is the console (v1 F3): a spoken request follows the console's active project and
+    names it for the console's line, so what it finds is never standing knowledge by mistake."""
+    if family:
+        return f"pocket:{family}"
+    return "console" if origin == "voice" else str(origin or "cli")[:128]
 
 
 def surface(db, surface_name) -> dict:
