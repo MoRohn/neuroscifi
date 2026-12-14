@@ -3194,7 +3194,14 @@ async function goTo(id) {
 function mountAskBox() {
   askBox = mountConsoleAsk($('askBar'), {
     api,
-    confirmAction,
+    // the ask box goes ahead without act() (Discard, Send anyway): the note of a confirmation the owner's standing
+    // choice answered, or of the choice just made, is said here, so it never joins the next, unrelated outcome
+    async confirmAction(title, text, okLabel, type = null) {
+      const yes = await confirmAction(title, text, okLabel, type);
+      const note = takeStanding();
+      if (yes && note) announce(`${title} ${note}`, 'ok');
+      return yes;
+    },
     async webStatus() {
       webOnNoLongerNews(); if (!web.status?.config?.enabled) await loadWebStatus();   // a question is sent: not news
       return web.status;

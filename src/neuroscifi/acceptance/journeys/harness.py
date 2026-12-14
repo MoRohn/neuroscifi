@@ -57,9 +57,15 @@ def open_db(root: Path):
 
 
 def pair_phone(root: Path) -> str:
-    """A phone paired with the owner's Pocket (its credential)."""
+    """The owner's own phone: paired with the owner's Pocket (its credential) and marked as the owner's own device, as
+    `nsf pocket own LABEL` does. The journey is one person on their console and their phone; an unmarked phone reads
+    only what its own questions produced (lane f4), so it would not see what the owner's monitor read."""
     from ...pocket import server as bridge
-    return bridge.Store(pocket_path(root)).pair()
+    store = bridge.Store(pocket_path(root))
+    token = store.pair()
+    label = store.pairings()[-1][0]
+    assert store.own(label), label
+    return token
 
 
 def pocket_ask(root: Path, token: str, objective: str) -> tuple[int, dict]:

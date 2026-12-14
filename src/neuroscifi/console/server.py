@@ -203,7 +203,7 @@ def _pending(c, p, q, b):
             if asked.get(row["id"]) in shown:
                 row["caution"] = shown[asked[row["id"]]]
     for row in out:     # an open question of a type of approval offers "Skip the approval on these going forward"
-        offer = approvals.offered(c.db, approvals.type_of_question(row["scope"], row["question"])) \
+        offer = approvals.offered(c.db, approvals.type_of_question(c.db, row["id"], row["scope"])) \
             if row.get("resolved_at") is None else None
         if offer:
             row["approval"] = offer

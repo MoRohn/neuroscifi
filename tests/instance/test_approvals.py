@@ -14,7 +14,7 @@ from neuroscifi.instance.errors import ValidationError
 
 T0 = 1_800_000_000.0
 SOME = "knowledge.accept"
-OTHER = "monitor.proposal"
+OTHER = "research.proposal"
 
 
 def test_every_type_has_a_stable_id_a_plain_name_and_says_what_skipping_means():
@@ -101,7 +101,9 @@ def test_the_listing_names_every_type_with_its_state(tmp_path):
 
 def test_a_type_the_option_is_not_built_for_cannot_be_skipped(tmp_path):
     unbuilt = [t for t, k in approvals.TYPES.items() if not k.built]
-    assert unbuilt == ["action.continue"]          # an interrupted action never restarts by itself
+    # a phone's monitor proposal is never the owner's own work (v1 fix lane f4); an interrupted action never restarts
+    # by itself
+    assert unbuilt == ["monitor.proposal", "action.continue"]
     db = store.create(tmp_path / "i.sqlite", T0)
     try:
         with pytest.raises(ValidationError, match="cannot be skipped"):
@@ -213,19 +215,24 @@ def test_the_command_line_lists_skips_and_asks_again(tmp_path):
 
 
 def test_nsf_resolve_skip_forward_confirms_and_saves_and_refuses_it_with_reject(tmp_path):
-    from neuroscifi.webcortex import scheduler
+    from neuroscifi.webcortex import knowledge, scheduler
     path = tmp_path / "i.sqlite"
     with closing(store.create(path, T0)) as db:
-        first = scheduler.monitor_add(db, "numpy releases", T0, interval=7200, authorized_by="pocket:" + "ab" * 8)
-        second = scheduler.monitor_add(db, "pandas releases", T0, interval=7200, authorized_by="pocket:" + "ab" * 8)
-    bad = _nsf(path, "resolve", str(first["pending_id"]), "no", "--reject", "--skip-forward", "--db", str(path))
+        old = knowledge.assert_fact(db, "Reports for project Atlas use metric units", T0)
+        new = knowledge.assert_fact(db, "Project Atlas reports use imperial units", T0 + 1)
+        (first,) = db.execute("SELECT id FROM pending WHERE scope LIKE 'web:replaces:%'").fetchone()
+        proposed = scheduler.monitor_add(db, "numpy releases", T0, interval=7200, authorized_by="pocket:" + "ab" * 8)
+    bad = _nsf(path, "resolve", str(first), "no", "--reject", "--skip-forward", "--db", str(path))
     assert bad.returncode == 2 and "skip_forward" in bad.stderr
-    done = _nsf(path, "resolve", str(first["pending_id"]), "yes", "--skip-forward", "--db", str(path))
+    phone = _nsf(path, "resolve", str(proposed["pending_id"]), "yes", "--skip-forward", "--db", str(path))
+    assert phone.returncode != 0 and "no option" in phone.stderr                  # a phone's proposal: always asked
+    done = _nsf(path, "resolve", str(first), "yes", "--skip-forward", "--db", str(path))
     assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout)["web"] == {"kind": "monitor", "id": first["id"], "status": "active"}
+    assert json.loads(done.stdout)["web"] == {"kind": "replaces", "id": new["id"], "replaced": old["id"],
+                                              "status": "superseded"}
     with closing(store.connect(path)) as db:
-        assert approvals.skipped(db, OTHER)["surface"] == "cli"
-        assert db.execute("SELECT resolved_at FROM pending WHERE id=?", (second["pending_id"],)).fetchone() == (None,)
+        assert approvals.skipped(db, "knowledge.replace")["surface"] == "cli"
+        assert db.execute("SELECT resolved_at FROM pending WHERE id=?", (proposed["pending_id"],)).fetchone() == (None,)
 
 
 def test_the_guide_lists_every_type_as_the_registry_does():

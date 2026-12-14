@@ -1423,19 +1423,22 @@ class _Questions:
                                "AND substr(question, 1, ?) = ? LIMIT 1", (len(head), head)).fetchone():
                 self.duplicates += 1
                 continue
-            pid = self.ask(f"web:knowledge:{kid}", question, now)
+            pid = self.ask(f"web:knowledge:{kid}", question, now, approval="knowledge.accept")
             if pid is not None:
-                self.db.execute("UPDATE web_knowledge SET pending_id=? WHERE id=?", (pid, kid))
+                # the item's open question, the record that this question is its offer (approvals.type_of_question);
+                # not one the owner's standing choice already answered (it is accepted)
+                if self.db.execute("SELECT 1 FROM pending WHERE id=? AND resolved_at IS NULL", (pid,)).fetchone():
+                    self.db.execute("UPDATE web_knowledge SET pending_id=? WHERE id=?", (pid, kid))
                 asked.append(pid)
         self.offered = []
         return asked
 
-    def ask(self, scope, question, now):
+    def ask(self, scope, question, now, approval=None):
         if self.db.execute("SELECT 1 FROM pending WHERE scope=? AND resolved_at IS NULL",
                            (scope,)).fetchone() is None and self.asked >= self.cfg.max_web_questions_per_task:
             self.deferred += 1
             return None
-        pid = knowledge.ask(self.db, scope, question, now, self.cfg)
+        pid = knowledge.ask(self.db, scope, question, now, self.cfg, approval=approval, task_id=self.task_id)
         if pid is None:
             self.deferred += 1
         else:
