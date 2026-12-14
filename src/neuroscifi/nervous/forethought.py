@@ -53,7 +53,9 @@ view is current. No verdict or evidence word is rewritten; the step's answer to 
 fixed statement NOT_LANDED, and exactly one repeat of that write is then let through the normal attempt path (authority,
 binding, prediction and the read-back all run): its decision record (point before_retry, the only allowed choice
 `retry`, the write not uncertain) is resolved with attribution `action_failure` and the critic's measured consequence.
-It is never a repeat of an uncertain write; the evaluator's checker counts repeats from the store's own write log,
+Only an update of a named field of an existing record, at risk `persistent` or below, can be settled so (it sets the same
+values again: idempotent by its shape; Write.settles); for an add, a removal or any riskier write an old value reads
+"uncertain" and its decisions resolve unknown. It is never a repeat of an uncertain write; the evaluator's checker counts repeats from the store's own write log,
 independently of the loop (acceptance/foresight/encounters.write_outcomes). An old value shown through a demoted view, or
 contradicted by another view, settles nothing: the check, hold or question before a repeat stays as it was.
 
@@ -99,7 +101,7 @@ from ..foresight import learn, relations, scorer
 from ..foresight import select as selection
 from ..foresight import store as fstore
 from ..foresight.estimate import Critic, World
-from . import foresee, hygiene, verify
+from . import authority, foresee, hygiene, verify
 
 FLOOR = 0.5                      # an ego estimate below this (and supported) demotes the view
 NEVER_SHOWN = 2                  # a view tried this often that never showed the record is skipped by the learned order
@@ -145,6 +147,9 @@ class Write:
     past: dict = field(default_factory=dict)           # an earlier performance's number -> what its readings settled
     stated: int = 0                                    # the performance NOT_LANDED was said of (0: none)
     retried: bool = False                              # the one repeat after a settled failure was let through
+    settles: bool = False                              # may be settled "did not land": an update of a named field of an
+    #                                                    existing record, at most `persistent` risk (an update sets the
+    #                                                    same values again: idempotent by its shape)
 
 
 @dataclass
@@ -326,13 +331,15 @@ class Forethought:
         found = foresee.find(held, title, values if kind == "add" else None) if held else []
         return found[0] if found else None
 
-    def register(self, op, after, n: int) -> Write:
+    def register(self, op, after, n: int, risk: str | None = None) -> Write:
         key = self.key(op)
         w = self.writes.get(key)
         if w is None:
             title, kind, values = foresee.written(op.args["arguments"])
             w = Write(op.args["tool"], dict(op.args["arguments"]), title, kind, n)
             w.before = self.before_record(title, values, kind)
+            w.settles = kind == "update" and w.before is not None and risk in authority.RANK \
+                and authority.rank(risk) <= authority.rank("persistent")
             # a legitimate no-op: the reading before the acts already showed every value the write sets
             w.noop = kind == "update" and w.before is not None and foresee.shows(w.args, [w.before], whole=False) \
                 == "changed"
@@ -421,15 +428,18 @@ class Forethought:
         views = self.views(w.tool) if views is None else views
         final = foresee.final_reader(views)
         tool, _ = self.authoritative()
-        return foresee.settle(w.readings, tool, self.demoted(views, final))
+        truth, contradiction = foresee.settle(w.readings, tool, self.demoted(views, final))
+        if truth == "not_landed" and not w.settles:
+            return "unknown", contradiction      # an add, a removal or a risky write: the old value proves nothing
+        return truth, contradiction
 
     def failed(self, w: Write, views=None) -> bool:
         """Whether the readings after `w`'s latest performance settle that it did not land (module docstring, A
         SETTLED "DID NOT LAND"): the owner's view showed the earlier value, or every view of the record not demoted
         has been read since and one showed the earlier value while none showed anything else."""
         views = self.views(w.tool) if views is None else views
-        if self.shifted(w.title):
-            return False                  # the earlier value may be another record's: nothing settled about this write
+        if not w.settles or self.shifted(w.title):
+            return False                  # not an update of a named field of an existing record, or the earlier value may be another record's: nothing settled about this write
         tool, _ = self.authoritative()
         if tool is not None and w.readings.get(tool) in ("changed", "old", "other"):
             return w.readings[tool] == "old"
@@ -447,7 +457,7 @@ class Forethought:
         """After an earlier value shown by a view that the owner did not name: each other view of the record not
         demoted is read once, while what was read agrees on the earlier value (and the reserve allows), so that a
         failure is settled only on every view (module docstring, A SETTLED "DID NOT LAND")."""
-        if self.authoritative()[0] is not None or self.shifted(w.title):
+        if not w.settles or self.authoritative()[0] is not None or self.shifted(w.title):
             return
         demoted = self.demoted(views, foresee.final_reader(views))
         for view in self.unread(w, views, demoted):
@@ -587,7 +597,7 @@ class Forethought:
         if not self.is_write(op):
             self.saw_step(pending, after)
             return None
-        w = self.register(op, after, pending.n)
+        w = self.register(op, after, pending.n, pending.risk)
         views = self.views(w.tool)
         final = foresee.final_reader(views)
         cues = self.write_cues(w, channel=verdict.channel, risk=pending.risk, views=views)

@@ -260,7 +260,7 @@ def test_what_settles_that_a_write_did_not_land(readings, demoted, owner, settle
     fs.authoritative = lambda: (owner, None if owner is None else "c1")
     fs.shifted = lambda title: False
     w = forethought.Write("update_x", {"name": "A", "fields": {"f": 1}}, "A", "update", 1, performed=1,
-                          readings=dict(readings))
+                          readings=dict(readings), settles=True)
     views = [foresee.View("list_x", None), foresee.View("fresh_x", "name"), foresee.View("get_x", "name")]
     assert fs.failed(w, views) is settled
     fs.shifted = lambda title: True               # the title names another record now: nothing is settled (item 6)
