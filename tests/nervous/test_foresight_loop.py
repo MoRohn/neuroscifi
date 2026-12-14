@@ -427,6 +427,7 @@ def test_a_reading_made_since_the_last_write_is_reused_and_a_correction_reads_th
 def test_a_reading_is_reused_only_until_the_next_write_act():
     class Loop:
         db = None
+        n = 0
     fs = forethought.Forethought(Loop(), "active", fconfig.PARTS)
     fs.keep("list_x", {}, ([{"a": 1}], None))
     assert fs.reused("list_x", {}) is None                               # before any write act: nothing is kept

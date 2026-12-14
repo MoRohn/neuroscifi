@@ -141,3 +141,30 @@ def test_two_titles_that_render_alike_are_not_offered_as_two_names():
     assert got == {"a": "view 1", "b": "view 2", "c": "view 3", "d": "Ledger"}
     assert fs.said["b"] == "“view 2” (“Invoice store”)"
     assert forethought.chosen_view([[got["a"], "a"], [got["b"], "b"]], "invoice store") is None
+
+
+def test_a_reading_made_before_the_last_performed_write_is_never_reused():
+    loop = SimpleNamespace(db=None, n=3)
+    fs = forethought.Forethought(loop, "active", ("instinct",))
+    fs.changes = 1
+    fs.keep("list_x", {}, ([{"a": 1}], None))                    # read at step 3
+    assert fs.reused("list_x", {}) == ([{"a": 1}], None)         # no write since: reused
+    fs.last_write_n = 5                                           # a write act was made at step 5
+    assert fs.reused("list_x", {}) is None                       # the reading is older than it
+    loop.n = 5
+    fs.keep("list_x", {}, ([{"a": 2}], None))                    # read again at step 5, after the write
+    assert fs.reused("list_x", {}) == ([{"a": 2}], None)
+    loop.n = 6
+    assert fs.reused("list_x", {}) == ([{"a": 2}], None)
+
+
+def test_after_a_performed_write_the_step_is_the_oldest_a_kept_reading_may_be():
+    loop = SimpleNamespace(db=None, n=4)
+    fs = forethought.Forethought(loop, "active", ("instinct",))
+    fs.is_write = lambda op: True
+    pending = SimpleNamespace(op=None, effect=SimpleNamespace(result="not_performed"), n=4)
+    fs.after_write(pending, None, None)
+    assert (fs.changes, fs.last_write_n) == (0, 0)               # a refused act is no write
+    pending.effect = SimpleNamespace(result="error")
+    fs.after_write(pending, None, None)
+    assert (fs.changes, fs.last_write_n) == (1, 4)

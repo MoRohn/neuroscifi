@@ -195,7 +195,8 @@ class Forethought:
         self.revoked: set = set()
         self.last_seconds = 0.0
         self.changes = 0                 # write acts made (performed or failed): a reading is reused only until the next
-        self.held: dict = {}             # (tool, arguments) -> ((records, why), self.changes then): readings made
+        self.last_write_n = 0            # the step of the last performed write act: only a reading made at or after it is reused
+        self.held: dict = {}             # (tool, arguments) -> ((records, why), self.changes then, step then): readings made
         self.reuses = 0
         self.now_ids: dict = {}          # a title's key -> the identities the latest reading showing it showed
         self.reread_titles: set = set()
@@ -383,13 +384,13 @@ class Forethought:
     def keep(self, tool: str, arguments: dict, found: tuple) -> None:
         """Keep a reading call's (records, why) (mode active, after a write act), to be reused until the next one."""
         if self.active and self.changes and found[0] is not None:
-            self.held[(tool, foresee.canonical(arguments))] = (found, self.changes)
+            self.held[(tool, foresee.canonical(arguments))] = (found, self.changes, self.loop.n)
 
     def reused(self, tool: str, arguments: dict) -> tuple | None:
         """The (records, why) of the same reading call made since the last write act, or None (read it)."""
         got = self.held.get((tool, foresee.canonical(arguments))) if self.active and self.changes else None
-        if got is None or got[1] != self.changes:
-            return None
+        if got is None or got[1] != self.changes or got[2] < self.last_write_n:
+            return None                  # a reading made before the last performed write is never the final check's
         self.reuses += 1
         return got[0]
 
@@ -595,6 +596,7 @@ class Forethought:
         op, effect = pending.op, pending.effect
         if effect is not None and effect.result != "not_performed" and self.is_write(op):
             self.changes += 1
+            self.last_write_n = max(self.last_write_n, pending.n)
         if effect is None or effect.result != "performed":
             return None
         if not self.is_write(op):
