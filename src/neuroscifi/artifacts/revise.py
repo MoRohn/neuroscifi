@@ -350,7 +350,8 @@ def _confirmed(db, artifact_id: str, path: Path, shown: dict, now: float, *, alr
     _place(db, path, artifact_id, shown["result"], now)
     from ..instance import store as instance_store
     with instance_store.write(db):
-        store._event(db, artifact_id, "exported", now, sha=shown["result"], size=len(back))
+        store._event(db, artifact_id, "exported", now, sha=shown["result"], size=len(back),
+                     kind="revise:" + shown["action"])     # what kind of write: What changed? reads it (v1 F3)
     return {"status": "written", "path": str(path), "sha256": shown["result"], "action": shown["action"],
             "kept": len(shown["kept"]), "already": already}
 
