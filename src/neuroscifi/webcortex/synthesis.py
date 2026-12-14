@@ -1443,16 +1443,29 @@ _HOW_ATTRIBUTE = {"long": ("long", "length"), "tall": ("tall", "height", "high")
 def _entity_phrase(question: str, name: str) -> str:
     """A capitalised entity with the lower-case nouns that complete it ("Ostra" -> "Ostra marsh newt"), up to the
     next function word, verb or punctuation. The question's last word is never absorbed: in "When did the
-    Halvorsen Bridge open?" it is the verb."""
-    m = re.search(rf"(?<![\w-]){re.escape(name)}(?P<tail>(?:\s+[a-z][a-z-]*){{1,3}})(?=\s+\w)", question)
-    if not m:
+    Halvorsen Bridge open?" it is the verb. A name said more than once is completed by the words its mentions share:
+    in "the Juniper shipment arrival date and the Juniper shipment weight" the entity is "Juniper shipment", and the
+    words that differ are what is asked."""
+    completions = []
+    for m in re.finditer(rf"(?<![\w-]){re.escape(name)}(?![\w-])(?P<tail>(?:\s+[a-z][a-z-]*){{0,3}})", question):
+        tail = m.group("tail").split()
+        if not re.match(r"\s+\w", question[m.end():]):
+            tail = tail[:-1]                    # a word no other word follows (the question's last): never absorbed
+        words = []
+        for w in tail:
+            if w in T.STOPWORDS or w in _claims._AUX or _claims._VERB_CUE.match(w) or w in _HOW_ATTRIBUTE:
+                break
+            words.append(w)
+        completions.append(words)
+    if not completions:
         return name
-    words = []
-    for w in m.group("tail").split():
-        if w in T.STOPWORDS or w in _claims._AUX or _claims._VERB_CUE.match(w) or w in _HOW_ATTRIBUTE:
-            break
-        words.append(w)
-    return " ".join([name, *words])
+    shared = completions[0]
+    for words in completions[1:]:
+        n = 0
+        while n < min(len(shared), len(words)) and shared[n] == words[n]:
+            n += 1
+        shared = shared[:n]
+    return " ".join([name, *shared])
 
 
 def question_focus(question: str, assessment: dict | None) -> dict:
