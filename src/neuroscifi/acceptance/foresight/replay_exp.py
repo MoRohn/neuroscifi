@@ -167,7 +167,17 @@ def real(path, work, budgets=BUDGETS) -> dict:
         if not store.present(db):
             return {"records": 0, "probes": 0, "missing_tables": True}
         newest = db.execute("SELECT max(resolved_at) FROM foresight_decisions").fetchone()[0]
-        return measure(db, (newest or T0) + 60, budgets)
+        restarted = False
+        if not store.decisions(db, pending=True):
+            # An individual whose every record a pass has consumed (the encounter runs consolidate after every
+            # block) leaves nothing pending: on the copy only, every resolved record is made pending again and the
+            # versions are set aside, so both orders start from nothing on the individual's whole experience.
+            with instance_store.write(db):
+                db.execute("UPDATE foresight_decisions SET consolidated_in=NULL")
+                db.execute("DELETE FROM foresight_assoc")
+                db.execute("DELETE FROM foresight_versions")
+            restarted = True
+        return measure(db, (newest or T0) + 60, budgets) | {"restarted": restarted}
     finally:
         db.close()
 
@@ -228,6 +238,9 @@ def main(argv=None) -> int:
                 rows.append((case, seed, synthetic(case, seed, work, budgets)))
     print(f"Selective against uniform replay at equal budgets ({LABEL}; "
           f"{'a copy of ' + args.db if args.db else 'synthetic decision streams'})")
+    if args.db and rows[0][2].get("restarted"):
+        print("nothing was pending (every record already consolidated): on the copy every resolved record was made "
+              "pending again and the versions set aside, so both orders start from nothing")
     print("first change: records spent before any later decision differs; b=N: later decisions that differ "
           "after N records")
     print(table(rows, budgets))
