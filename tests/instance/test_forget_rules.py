@@ -182,6 +182,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     SETTINGS says a restore does is what checkpoints does: the rows it calls carried are exactly CARRIED_ROWS (and
     their families), the keys are the modules' own."""
     from neuroscifi import setup_cli
+    from neuroscifi.foresight import config as fconfig
     from neuroscifi.inference import config as iconfig
     from neuroscifi.instance import graph_migration
     from neuroscifi.voice import config as vconfig
@@ -189,7 +190,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     db, _ = instance
     keys = {wconfig.META_KEY, autonomy.META_KEY, state.FEEDS_KEY, state.RENDERS_KEY, semantic.META_KEY,
             setup_cli.MEMORY_SETUP_KEY, transcripts.HANDOFF_KEY, governance.CLEANUP_KEY, graph_migration.MARKER,
-            governance.REPAIR_KEY,
+            governance.REPAIR_KEY, fconfig.MODE_KEY, fconfig.SALT_KEY,
             "config", "birth", "voice", *(iconfig.meta_key(p) for p in iconfig.PROVIDERS)}
     assert all(_setting_of(key) for key in keys), sorted(k for k in keys if not _setting_of(k))
     assert state.SETTING_KIND == checkpoints.WEB_SETTING_KIND
@@ -201,6 +202,8 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     for provider in iconfig.PROVIDERS:
         iconfig.set_config(db, {"model": "m"}, T0, provider=provider)
     semantic.set_config(db, {"enabled": True}, T0)
+    fconfig.set_mode(db, "shadow")
+    fconfig.scope_key(db, "files", "/srv/records")                                  # writes the salt
     transcripts.request_handoff(db, device="d", label="l", principal="p", session_id="s", holder_device="h", now=T0)
     with store.write(db):
         governance.schedule_cleanup(db, T0, {"urls": ["http://a.example/x"]}, tasks=True)
