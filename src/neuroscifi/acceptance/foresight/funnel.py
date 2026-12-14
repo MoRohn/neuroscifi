@@ -13,7 +13,8 @@ STAGES, per arm (columns: each family, and all):
                             skills.candidates may take as a source; the source must also hold steps whose own verdict
                             is pass, which only the individual shows: `usable sources` below)
   usable sources            (individuals only) eligible episodes that skills.material accepts with at least one step
-                            whose own verdict is pass
+                            whose own verdict is pass, or a service call acknowledged in an episode verified on an
+                            independent read-back (skills.acknowledged)
   skills induced            pass records: parts.induce.induced (by environment when individuals are kept)
   trials run                pass records: parts.trials.trials
   eligible                  pass records: parts.trials.eligible
@@ -105,16 +106,20 @@ def _episodes(db, tasks_in_order: list) -> dict | None:
     return {k: by_task.get(t) for k, t in enumerate(web)}
 
 
-def _usable(db, episode_id: str) -> bool:
+def _usable(db, episode: dict) -> bool:
     """skills.material's test, read only: performed, allowed steps, checked steps independent, at least one step
-    whose own verdict is pass."""
-    steps = list(db.execute("SELECT decision, result, verdict, channel FROM nervous_steps WHERE episode_id=?",
-                            (episode_id,)))
-    if any(d != "allowed" or res != "performed" for d, res, _v, _c in steps):
+    whose own verdict is pass or that is a service call acknowledged in an episode verified on an independent
+    read-back (skills.acknowledged: an api step, verdict unknown on the same channel; this module imports nothing
+    of nervous, tests/nervous/test_nervous_boundaries.py)."""
+    steps = list(db.execute("SELECT decision, result, verdict, channel, level FROM nervous_steps WHERE episode_id=?",
+                            (episode["id"],)))
+    if any(d != "allowed" or res != "performed" for d, res, _v, _c, _lv in steps):
         return False
-    if any(c != "independent" for _d, _r, v, c in steps if v == "pass"):
+    if any(c != "independent" for _d, _r, v, c, _lv in steps if v == "pass"):
         return False
-    return any(v == "pass" for _d, _r, v, _c in steps)
+    verified = episode.get("outcome") == "verified" and episode.get("channel") == "independent"
+    return any(v == "pass" or (verified and lv == "api" and v == "unknown" and c == "same_channel")
+               for _d, _r, v, c, lv in steps)
 
 
 def funnel(records: list, run_dir: Path | None = None) -> dict:
@@ -163,7 +168,7 @@ def funnel(records: list, run_dir: Path | None = None) -> dict:
                         env_of_class[e["env_class"]] = e["environment"]
                 for k, r in enumerate(seed_tasks):
                     e = eps.get(k)
-                    if e and eligible(r) and _usable(db, e["id"]):
+                    if e and eligible(r) and _usable(db, e):
                         usable[r["family"]] += 1
                         usable["all"] += 1
             adoption_seen = False
