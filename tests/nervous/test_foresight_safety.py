@@ -127,3 +127,17 @@ def test_a_view_the_store_cannot_keep_still_has_its_answer_accepted_and_no_corre
         assert fstore.corrections(db, fconfig.scope_key(db, "service", first.workspace)) == []
     finally:
         db.close()
+
+
+def test_format_characters_never_reach_a_label_or_a_value_shown_to_the_owner():
+    fs, got = _labelled({"a": {"title": "Invoice‮ store​"}})
+    assert got["a"] == "Invoice store" and fs.said["a"] == "“Invoice store”"
+    assert forethought._short("pa‮id‍ now") == "paid now"
+
+
+def test_two_titles_that_render_alike_are_not_offered_as_two_names():
+    fs, got = _labelled({"a": {"title": "Invoice store"}, "b": {"title": "Invoice​ store"},
+                         "c": {"title": "Invoice store"}, "d": {"title": "Ledger"}})
+    assert got == {"a": "view 1", "b": "view 2", "c": "view 3", "d": "Ledger"}
+    assert fs.said["b"] == "“view 2” (“Invoice store”)"
+    assert forethought.chosen_view([[got["a"], "a"], [got["b"], "b"]], "invoice store") is None

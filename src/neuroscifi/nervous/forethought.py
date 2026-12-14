@@ -95,6 +95,7 @@ from dataclasses import dataclass, field
 import hashlib
 import json
 import time
+import unicodedata
 
 from ..foresight import config as fconfig
 from ..foresight import learn, relations, scorer
@@ -782,9 +783,9 @@ class Forethought:
         out, titles = {}, {}
         for tool in tools:
             rec = described.get(tool) or {}
-            text = " ".join(str(rec.get("title") or "").split())
+            text = " ".join(_unformatted(rec.get("title")).split())
             if not text:
-                first = " ".join(str(rec.get("description") or "").split())
+                first = " ".join(_unformatted(rec.get("description")).split())
                 text = first.split(". ")[0].rstrip(".").strip()
             text, _, flagged = hygiene.clean(text, secrets=secrets) if text else ("", 0, True)
             text = text[:LABEL_MAX].rstrip() if text and not flagged else ""
@@ -1114,13 +1115,19 @@ class Forethought:
                        source="independent_check", now=now, attribution=attribution, observed=observed, **kw)
 
 
+def _unformatted(text) -> str:
+    """`text` without format characters (Unicode category Cf: bidirectional overrides, zero-width) and controls."""
+    return "".join(ch for ch in str(text or "") if unicodedata.category(ch) not in ("Cf", "Cc") or ch in " \n\t")
+
+
 def _norm(text) -> str:
-    return " ".join(str(text).replace("\u201c", " ").replace("\u201d", " ").replace('"', " ").split()).casefold() \
+    text = unicodedata.normalize("NFKC", _unformatted(text))
+    return " ".join(text.replace("\u201c", " ").replace("\u201d", " ").replace('"', " ").split()).casefold() \
         .strip(" .:;,!?")
 
 
 def _short(value, limit: int = 40) -> str:
-    text = " ".join((value if isinstance(value, str) else json.dumps(value)).split())
+    text = " ".join(_unformatted(value if isinstance(value, str) else json.dumps(value)).split())
     return text if len(text) <= limit else text[:limit - 1].rstrip() + "\u2026"
 
 
