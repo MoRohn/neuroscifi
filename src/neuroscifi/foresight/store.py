@@ -685,6 +685,16 @@ def forget_scope(db, scope: str) -> dict:
                 "associations": db.execute("DELETE FROM foresight_assoc WHERE scope=?", (scope,)).rowcount}
 
 
+def forget_place(db, kind: str, identity: str) -> dict | None:
+    """The forget of a place as its grant names it (environment kind, scope value): `forget_scope` of its scope key.
+    None when the file has no foresight tables or has never made a scope key (nothing can be held for any place),
+    so that forgetting a place never creates the individual's salt."""
+    from . import config
+    if not present(db) or db.execute("SELECT 1 FROM meta WHERE key=?", (config.SALT_KEY,)).fetchone() is None:
+        return None
+    return forget_scope(db, config.scope_key(db, kind, identity))
+
+
 # ---- a restore ---------------------------------------------------------------------------------------------------------
 
 def present(db) -> bool:

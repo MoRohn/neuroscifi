@@ -1,4 +1,4 @@
-"""`nsf nervous foresight status | mode MODE | adopt VERSION | rollback | forget-correction ID` (PREDICTIVE lane learn,
+"""`nsf nervous foresight status | mode MODE | adopt VERSION | rollback | forget-correction ID | forget-place PLACE` (PREDICTIVE lane learn,
 item 2), registered by nervous/cli.py through `register(nsub, command)`.
 
 - `status`: the mode; the versions in use, on trial and made, each with its associations and the decisions it added;
@@ -12,6 +12,9 @@ item 2), registered by nervous/cli.py through `register(nsub, command)`.
 - `rollback`: the version in use is rolled back and the one it replaced is in use again (none: nothing drawn from
   decisions is used).
 - `forget-correction ID`: one of the owner's corrections is deleted.
+- `forget-place PLACE`: the place a grant names (its folder, server or domain, as `nsf nervous grants` shows it, a
+  grant in force or revoked) is forgotten: its corrections, decision records and local associations are deleted in
+  every version (foresight.store.forget_place). Revoking the place's last grant does the same (nervous/grants.py).
 
 Every sentence is a plain literal rendered by `agent_words.words`, its UPPERCASE words filled after; none claims an
 improvement. A refusal raises nervous/cli.py's `Refused` (one line, exit 2).
@@ -63,9 +66,10 @@ ROLLED_BACK = "Version ID was rolled back."
 RESTORED = "Version OLD is in use again."
 NO_EARLIER = "No earlier version is in use now: nothing drawn from decisions is used."
 DELETED = "Correction ID was deleted."
+PLACE_FORGOTTEN = "Everything foresight held for PLACE was forgotten."
 TEMPLATES = (MODE, MODE_SET, NO_VERSION, VERSION, EARLIER, TRIAL_NONE, TRIAL, FORECAST, FORECAST_NONE, ENDED, SPARSE,
              APART, CORRECTIONS_NONE, CORRECTIONS, CORRECTION, ADOPTED, UNCHECKED, REPLACED, ROLLED_BACK, RESTORED,
-             NO_EARLIER, DELETED)
+             NO_EARLIER, DELETED, PLACE_FORGOTTEN)
 PLACE_CHARS = 12                    # the characters of a place's key shown
 
 
@@ -216,6 +220,18 @@ def _cmd_forget_correction(db, args, now):
     return {"deleted": args.id}, [_fill(DELETED, ID=args.id)]
 
 
+def _cmd_forget_place(db, args, now):
+    from . import authority, record
+    _present(db)
+    named = [g for g in (authority.load(db, revoked=True) if record.present(db, "nervous_grants") else [])
+             if g.scope_value == args.place]
+    if not named:
+        raise _refused("no grant names that place")
+    for kind in sorted({g.environment for g in named}):
+        store.forget_place(db, kind, args.place)
+    return {"forgotten": args.place}, [_fill(PLACE_FORGOTTEN, PLACE=args.place)]
+
+
 def register(nsub, command) -> None:
     """The subcommands of this module (see the module docstring)."""
     f = nsub.add_parser("foresight", help="what is drawn from past decisions: its setting, its versions, your "
@@ -230,6 +246,8 @@ def register(nsub, command) -> None:
     command(fsub, "rollback", "stop using the version in use and return to the one before it", _cmd_rollback)
     q = command(fsub, "forget-correction", "delete one of your corrections", _cmd_forget_correction)
     q.add_argument("id", metavar="ID", help="the correction's id (fc_...), as status shows it")
+    q = command(fsub, "forget-place", "forget everything foresight holds for a place", _cmd_forget_place)
+    q.add_argument("place", metavar="PLACE", help="the place a grant names (its folder, server or domain)")
 
 
 __all__ = ["TEMPLATES", "register", "trial_lines"]
