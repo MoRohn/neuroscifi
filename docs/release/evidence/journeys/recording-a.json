@@ -7,7 +7,7 @@
  "steps": [
   {
    "note": "asked from Pocket",
-   "now": 613,
+   "now": 612,
    "shown": {
     "pocket": {
      "id": "task-2"
@@ -142,7 +142,7 @@
   },
   {
    "note": "the worker researched it",
-   "now": 829,
+   "now": 782,
    "shown": {
     "worker": {
      "done": 0
@@ -275,7 +275,7 @@
   },
   {
    "note": "the sourced report opened on the console",
-   "now": 831,
+   "now": 784,
    "shown": {
     "report": {
      "answer": [
@@ -447,7 +447,7 @@
   },
   {
    "note": "one fact accepted for the project",
-   "now": 833,
+   "now": 786,
    "shown": {
     "accepted": {
      "id": 2,
@@ -582,9 +582,9 @@
   },
   {
    "note": "the watch read the new updates",
-   "now": 2090,
+   "now": 1994,
    "shown": {
-    "read": 5
+    "read": 18
    },
    "state": {
     "activities": [
@@ -600,7 +600,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 2.1,
+      "since": 2.0,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -651,7 +651,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 2.1,
+      "since": 2.0,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-3"
@@ -668,7 +668,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 2.1,
+      "since": 2.0,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -694,7 +694,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 2.1,
+     "since": 2.0,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -731,7 +731,7 @@
   },
   {
    "note": "the follow-up answered on Pocket",
-   "now": 2105,
+   "now": 2008,
    "shown": {
     "answer": {
      "card": {
@@ -744,7 +744,7 @@
         "version": 1
        }
       ],
-      "as_of": 2.1,
+      "as_of": 2.0,
       "completed_effects": [],
       "decisions": [
        {
@@ -761,23 +761,23 @@
       ],
       "evidence_versions": [
        {
-        "content_sha256": "75c7c38ac541169e1c0f93293898649ca32db58ffa29cd4e8a400e31103315e0",
-        "published_at": -112320.7,
+        "content_sha256": "c0c4ad90bb1c757af9555fd878478b11b0b0fdd13bd76b6d1966511975e7d406",
+        "published_at": -112320.5,
         "retrieved_at": 0.7,
         "source_id": 3,
         "url": "http://daily-f.example/news/678647"
        },
        {
-        "content_sha256": "f8f9cb9fccf189359f326c3c9004765b83f2db66e8053539f988555a02d21b9c",
-        "published_at": -108720.7,
-        "retrieved_at": 0.8,
+        "content_sha256": "6d6cb71449e4713da708d414564511033a5e5dcdc8c35ec74001d1789b3c1d88",
+        "published_at": -108720.5,
+        "retrieved_at": 0.7,
         "source_id": 4,
         "url": "http://letter-a.example/post/9082"
        },
        {
-        "content_sha256": "ab6d2090b4eb9b3066496a6180e7decd63d0c728f775603a96465a41495106aa",
-        "published_at": -105120.7,
-        "retrieved_at": 0.8,
+        "content_sha256": "022fc928847f87d59aaccf7cfedbcfdf4e43eaec4755caf94a1a3a85263794da",
+        "published_at": -105120.5,
+        "retrieved_at": 0.7,
         "source_id": 5,
         "url": "http://journal-a.example/news/619819"
        }
@@ -813,57 +813,75 @@
      "task_id": "task-2",
      "what_changed": {
       "affected": [],
-      "as_of": 2.1,
+      "as_of": 2.0,
       "current_recommendation": {
-       "records": [
-        "task-2"
-       ],
-       "settled": true,
-       "value": {
-        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
-        "task_id": "task-2"
-       }
+       "records": [],
+       "settled": false,
+       "value": null
       },
       "decisive_fact": {
-       "records": [],
-       "settled": true,
-       "value": null
+       "records": [
+        9
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 2,
+        "source_id": 9,
+        "statement": "The Atlas report deadline is 21 January 2027."
+       }
       },
       "prior_conclusion": {
        "records": [
-        "task-2"
+        2
        ],
        "settled": true,
        "value": {
-        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
-        "task_id": "task-2"
+        "knowledge_id": 2,
+        "statement": "The Atlas report deadline is 18 June 2027.",
+        "status": "accepted",
+        "version": 1
        }
       },
-      "sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+      "sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation.",
       "source": {
-       "records": [],
-       "settled": true,
-       "value": null
+       "records": [
+        9,
+        "140e6e334d782301acb84775"
+       ],
+       "settled": false,
+       "value": {
+        "passage": "The Atlas report deadline is 21 January 2027.",
+        "url": "http://blog-e.example/notes/971097"
+       }
       },
       "task_id": "task-2",
-      "uncertain": [],
+      "uncertain": [
+       "current_recommendation"
+      ],
       "unsettled": {
-       "records": [],
-       "settled": true,
-       "value": []
+       "records": [
+        9
+       ],
+       "settled": false,
+       "value": [
+        {
+         "changes": 2,
+         "source_id": 9
+        }
+       ]
       },
       "updates": {
        "by_class": {
-        "changes": 0,
+        "changes": 1,
         "confirms": 1,
-        "irrelevant": 0,
+        "irrelevant": 13,
         "new": 0,
-        "older_period": 3,
+        "older_period": 1,
         "other_project": 1,
-        "repeat": 0
+        "repeat": 1
        },
-       "distinct": 5,
-       "sources": 5
+       "distinct": 17,
+       "sources": 18
       }
      }
     }
@@ -882,7 +900,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 2.1,
+      "since": 2.0,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -933,7 +951,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 2.1,
+      "since": 2.0,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-3"
@@ -950,7 +968,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 2.1,
+      "since": 2.0,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -976,7 +994,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 2.1,
+     "since": 2.0,
      "step": null,
      "subsystem": "executive",
      "task_id": null
