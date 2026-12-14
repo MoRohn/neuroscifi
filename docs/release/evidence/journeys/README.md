@@ -92,7 +92,7 @@ Planted updates against the key (found = became a classed source; classed right 
 
 ## A, B and C on one individual, and the sentence composed from its records
 
-`journeys_together.json`, seeds 20260519, 1, 2, 3, 4 (41 s). Met on every seed: 10 of 10.
+`journeys_together.json`, seeds 20260519, 1, 2, 3, 4 (40 s). Met on every seed: 10 of 10.
 
 | assertion | 20260519 | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
