@@ -21,7 +21,9 @@ when every value is copied from the objective). A body never holds a raw handle,
 secret's value: a value is a reference the authority checks against the plan (`value_not_in_plan`).
 
 - `induce(db, intent_class, env_class, now, cfg)` (11.2.1): the newest `verified` episodes of the class whose every
-  step and goal was checked on an independent channel, made on `home` (F2), not by a reflex, with no refused step, no
+  step and goal was checked on an independent channel (a service call, which the api level checks only by its own
+  answer, counts when the episode's goal was verified on an independent read-back: `acknowledged`, lane PREDICTIVE
+  repair), made on `home` (F2), not by a reflex, with no refused step, no
   interrupted or failed operation, and no text the injection scan flags in what they saw, up to 2 * skill_k. Fewer than
   skill_k: nothing. Every third (positions 3, 6) is held back for replay trials; the rest (at least max(2, k - 1))
   are anti-unified: their verified steps must align (same intention, verb, how, level, operation, target role at each
@@ -358,7 +360,16 @@ def material(db, episode: dict) -> dict | None:
     if any(flagged(record.percept_summary(db, d)) for d in digests if d):
         return None                                          # a planted instruction was in view
     return {"id": episode["id"], "plan": plan, "params": params_of(plan), "steps": [
-        s for s in steps if s["verdict"] == "pass"], "initial": episode["initial_digest"]}
+        s for s in steps if s["verdict"] == "pass" or acknowledged(s, episode)], "initial": episode["initial_digest"]}
+
+
+def acknowledged(step: dict, episode: dict) -> bool:
+    """A service call whose only check is the server's own answer (R-12: verdict `unknown` on the `same_channel`; the
+    api level has no other read of one call), in an episode whose goal was then verified on an independent read-back
+    (R-18: outcome `verified`, channel `independent`). Such a step is source material as a passed step is: the
+    episode, not the call's acknowledgement, is the evidence. Never a step of an episode verified any other way."""
+    return step["level"] == "api" and step["verdict"] == "unknown" and step["channel"] == "same_channel" \
+        and episode.get("outcome") == "verified" and episode.get("channel") == SOURCE_CHANNEL
 
 
 def candidates(db, intent_class: str, env_class: str, k: int) -> list[dict]:
@@ -866,7 +877,7 @@ def record_use(db, skill_id: str, passed: bool, now: float, cfg=None) -> dict:
     return {"demoted": False, "restored": None}
 
 
-__all__ = ["MAX_STEPS", "NoSkill", "SCHEMA", "Seen", "WORDS", "anti_unify", "applicable", "bind_all", "bind_steps",
-           "bindings", "candidates", "check_body", "demote", "digest_of", "due", "induce", "lineage_of", "matching",
+__all__ = ["MAX_STEPS", "NoSkill", "SCHEMA", "Seen", "WORDS", "acknowledged", "anti_unify", "applicable", "bind_all",
+           "bind_steps", "bindings", "candidates", "check_body", "demote", "digest_of", "due", "induce", "lineage_of", "matching",
            "material", "params_of", "promote", "promote_validated", "propose", "record_use", "resolve", "retire",
            "rollback", "seen", "type_ok"]
