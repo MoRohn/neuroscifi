@@ -294,7 +294,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          sparse-checkout: scripts/site
+          # scripts/site/releases.py loads build_site.py, which reads scripts/release/qualify.py
+          sparse-checkout: |
+            scripts/site
+            scripts/release
           persist-credentials: false
       - name: The deployed page answers, says what it should and serves the entity, the guided page, the installer and both downloads
         env:
