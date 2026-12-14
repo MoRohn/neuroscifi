@@ -15,8 +15,9 @@ out, within the parts (config.PARTS) the row allows:
                 from its ego estimate; a view tried at least NEVER_SHOWN times that never showed the record is skipped)
   deliberation  the bounded lookahead may route a decision (select.decide's `deliberate` route)
   reflex        before an identical repeat of a write: suppress it when a reading after the write showed the change,
-                check the state first (one reading call, through a view not read since the write) when nothing
-                settled it, pause and ask when two views disagree; and the learned exceptions of a skill veto it in
+                pause and ask when two views disagree (the check first, one reading call through a view not read since
+                the write, when nothing settled it, is the INSTINCT part's; which view follows the learned order only
+                with intuition); and the learned exceptions of a skill veto it in
                 skills.matching. An old value a view showed after the service acknowledged the write does not
                 settle it (the acknowledgement and the reading disagree) while a granted view that could still say
                 otherwise is unread, unless the ego model trusts the view in a place whose every view it knows
@@ -26,6 +27,30 @@ out, within the parts (config.PARTS) the row allows:
   correction    the owner's statement of the authoritative view of a place (store.record_correction) is read first
                 and is the final check's reader for the subjects of the goal (Loop.read_records)
 A route the parts do not allow falls back to the existing policy under the fixed priorities.
+
+WHAT LEARNED STATE CAN CHANGE (tuning round 2). Every `decision` event of phase foresight carries `learned_changed`:
+whether the executed choice word, or the view read, differs from what the same point chooses with empty estimators (no
+critic, world, ego, cue or order: `self.bare`, pure, no reading); a changed choice word also writes the decision's
+contribution (store.contribution). Routes: `existing` also names the points that truly have one legal act (a repeat
+after a settled failure, the ladder's own retry, a repeat whose target shifted: `fixed`) and a route whose part the
+row does not allow (`no_trigger`; a lookahead refused while intuition is allowed falls to intuition's learned order).
+  COUNTERFACTUAL CREDIT (part of `close`, modes shadow and active; no extra operation). When two or more views read the
+  record after one performance of a write, each view the decision did not choose is an observation of what choosing it
+  first would have shown: one record of that view's choice word (point after_write, the decision's cues and allowed
+  choices, route `existing`, why `no_trigger`, the event says `counterfactual` and not executed), resolved by whether
+  its reading agreed with what the readings settled (supported; contradicted with `observation_error`; unknown with a
+  missing outcome when it showed nothing), source `internal_readback`, the settled effects, and NO measured
+  consequence: the critic counts it missing, so an untried option is never labelled failed and never gets a cost it did
+  not incur; the ego, world and order estimates learn the alternative view.
+  EXPLORING (config `explore`, 0 by default, set only by an evaluator arm or the owner). With rate r, at the after-write
+  decisions a fixed hash of (scope, task, point, step) selects (a uniform number below r), the next view in the fixed
+  order that the choice did not pick is read first instead: an authorized observe-risk reading through
+  Loop.call_reader, never a write, inside the reserve. The decision event says `explored`; it is not a learned change.
+  THE ACQUIRED WARNING (part intuition; shadow records it): at after_write and before a repeat, a cue word whose learned
+  cue association (store.estimators `cue`) is supported, does not abstain and is at or above one half raises attention:
+  the discriminating check becomes the policy even where the fixed priorities would not recommend it (a write whose step
+  verdict passed). A word learned harmless raises nothing. It recommends a check; it never changes a grant, a verdict
+  or an evidence word. The event carries `warning`, the cue words that fired.
 
 THE TARGET'S IDENTITY (tuning round 1, item 6). Every reading keeps, for each record title the task's goal and writes
 name, the identities of the records it shows with that title (foresee.identities: their `id`). When the latest reading
@@ -102,6 +127,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import struct
 import time
 import unicodedata
 
@@ -156,6 +182,7 @@ class Write:
     echoes: set = field(default_factory=set)           # views whose reading repeated the write's own answer
     order: list = field(default_factory=list)          # view tools in the order they read
     past: dict = field(default_factory=dict)           # an earlier performance's number -> what its readings settled
+    pastreads: dict = field(default_factory=dict)      # an earlier performance's number -> the readings made after it
     stated: int = 0                                    # the performance NOT_LANDED was said of (0: none)
     retried: bool = False                              # the one repeat after a settled failure was let through
     settles: bool = False                              # may be settled "did not land": an update of a named field of an
@@ -178,6 +205,7 @@ class Open:
     truth_then: str | None = None
     settled_failure: bool = False      # a retry let through after a settled "did not land"
     shifted: bool = False              # a repeat whose target's identity shifted
+    ctx: dict | None = None            # after_write: what the counterfactual records of the other views repeat
 
 
 class Forethought:
@@ -185,11 +213,14 @@ class Forethought:
 
     @classmethod
     def of(cls, loop):
-        mode, parts = fconfig.settings(loop.db)
-        return None if mode == "off" else cls(loop, mode, parts)
+        mode, parts, explore = fconfig.settings_explore(loop.db)
+        return None if mode == "off" else cls(loop, mode, parts, explore)
 
-    def __init__(self, loop, mode: str, parts):
+    def __init__(self, loop, mode: str, parts, explore: float = 0.0):
         self.loop, self.db, self.mode, self.parts = loop, loop.db, mode, frozenset(parts)
+        self.explore = explore                  # config: the try-the-alternative rate (0: never)
+        self.bare = None                        # the decision with nothing learned, beside the last one (`decide`)
+        self.deferred: dict = {}                # a skill row id -> the learned decision that holds it back (`veto`)
         self.active = mode == "active"
         self._scope = None
         self._est = None
@@ -327,7 +358,7 @@ class Forethought:
             return named
         demoted = self.demoted(readable, final)
         prior = 0.5
-        if self.learned():
+        if self.uses("intuition"):           # the learned order is intuition's; deliberation's word is honoured below
             ranked = [v for v in self.ranked(readable, final, prior, cues) if v.tool not in demoted]
             if word == "other_view":
                 ranked = [v for v in ranked if v != final]
@@ -337,8 +368,33 @@ class Forethought:
                  if v.tool not in demoted and v.tool not in self.never]
         if word == "other_view":
             order = [v for v in order if v != final] or order
+        elif word == "fresh_read" and final is not None and final in order:
+            return final                     # the word is the final reader, read again
         fresh = [v for v in order if v.tool not in w.readings]
         return (fresh or order or [None])[0]
+
+    def explores(self, point: str, step: int) -> bool:
+        """Whether the bounded try-the-alternative rate fires at (this scope, task, `point`, `step`): the first 8 bytes
+        of SHA-256 over them as a uniform number below the rate. Deterministic, never random; rate 0 never fires."""
+        if not self.active or self.explore <= 0:
+            return False
+        digest = hashlib.sha256(f"{self.scope}|{self.loop.task_id}|{point}|{step}".encode()).digest()
+        return struct.unpack(">Q", digest[:8])[0] / 2.0 ** 64 < self.explore
+
+    def warned(self, cues) -> tuple:
+        """The cue words whose learned association says they preceded a costly outcome in this scope (part intuition,
+        supported, not abstaining): attention is raised and the discriminating check recommended (module docstring)."""
+        if not self.uses("intuition") or self.mode == "observe":
+            return ()
+        return self.est.cue.fired(cues, self.now())
+
+    def unlearned_pick(self, w, views, final, word, cues):
+        """`pick` with nothing learned (empty estimators): pure, it makes no reading."""
+        kept, self._est = self.est, fstore.empty()
+        try:
+            return self.pick(w, views, final, word, cues)
+        finally:
+            self._est = kept
 
     # -- the writes and the readings --
     def is_write(self, op) -> bool:
@@ -370,6 +426,7 @@ class Forethought:
         else:
             # a repeat: what was read before it is about the earlier performance, whose decisions resolve by it
             w.past[w.performed] = self.settled(w)
+            w.pastreads[w.performed] = dict(w.readings)
             w.readings, w.order, w.values = {}, [], {}
         w.performed += 1
         found, _ = verify.answer_records(after, op.args["tool"]) if after is not None else (None, None)
@@ -546,27 +603,44 @@ class Forethought:
 
     # -- the decision --
     def decide(self, point: str, cues, allowed, existing: str, *, write_uncertain=False, candidates_disagree=False,
-               reflex_applies=False, reflex_state="none"):
+               reflex_applies=False, reflex_state="none", plain=None, fixed=False):
         """(select.Decision, ms) with the scope's estimators when learned state may route, empty ones otherwise; a
-        route the parts do not allow stands back to the existing policy (module docstring)."""
+        route the parts do not allow stands back to the existing policy (module docstring). `plain`: the existing
+        policy without the learned warning (default `existing`); `self.bare` is set to what the same point chooses with
+        nothing learned (empty estimators, `plain`): the unlearned replay learned_changed is measured against. `fixed`:
+        the point has one legal act (a repeat after a settled failure, the ladder's own retry): route `existing`."""
         started = time.monotonic()
         left, reserve = self.budget()
+        kw = dict(now=self.now(), budget_remaining=left, verify_reserve=reserve, candidates_disagree=candidates_disagree,
+                  write_uncertain=write_uncertain, reflex_applies=reflex_applies, reflex_state=reflex_state)
+        plain = existing if plain is None else plain
+        if fixed or len(allowed) == 1:
+            made = selection.Decision(selection.Route("existing", ("no_trigger",)), existing, (), None, (), 0)
+            self.bare = made
+            return made, (time.monotonic() - started) * 1000.0
         learned = self.learned()
         est = self.est if learned else fstore.empty()
-        made = selection.decide(point, cues, tuple(allowed), existing, world=est.world, critic=est.critic,
-                                now=self.now(), budget_remaining=left, verify_reserve=reserve,
-                                candidates_disagree=candidates_disagree, write_uncertain=write_uncertain,
-                                reflex_applies=reflex_applies, reflex_state=reflex_state)
+        made = selection.decide(point, cues, tuple(allowed), existing, world=est.world, critic=est.critic, **kw)
+        bare = None
         if self.mode != "observe" and ((made.route.kind == "intuition" and "intuition" not in self.parts)
-                            or (made.route.kind == "deliberate" and "deliberation" not in self.parts)):
-            bare = selection.decide(point, cues, tuple(allowed), existing, world=World(), critic=Critic(),
-                                    now=self.now(), budget_remaining=left, verify_reserve=reserve,
-                                    candidates_disagree=candidates_disagree, write_uncertain=write_uncertain,
-                                    reflex_applies=reflex_applies, reflex_state=reflex_state)
-            # the route that decided is the existing policy under the fixed priorities, not the part that was refused
-            # (`no_trigger`: the schema pins the why words, and the part's refusal is the parts row itself)
-            made = selection.Decision(selection.Route("existing", ("no_trigger",)), bare.choice, bare.recommendations,
-                                      None, bare.intuition_order, made.evaluations + bare.evaluations)
+                                       or (made.route.kind == "deliberate" and "deliberation" not in self.parts)):
+            bare = selection.decide(point, cues, tuple(allowed), existing, world=World(), critic=Critic(), **kw)
+            if made.route.kind == "deliberate" and "intuition" in self.parts and made.intuition_order:
+                # deliberation is not allowed but intuition is: its order decides (a significant consequence is only a
+                # trigger for the lookahead; the learned order is intuition's own part)
+                made = selection.Decision(selection.Route("intuition", made.route.why), made.intuition_order[0],
+                                          made.recommendations, None, made.intuition_order,
+                                          made.evaluations + bare.evaluations)
+            else:
+                # the route that decided is the existing policy under the fixed priorities, not the part that was
+                # refused (`no_trigger`: the schema pins the why words, and the part's refusal is the parts row itself)
+                made = selection.Decision(selection.Route("existing", ("no_trigger",)), bare.choice,
+                                          bare.recommendations, None, bare.intuition_order,
+                                          made.evaluations + bare.evaluations)
+        if est.version is None and plain == existing:
+            self.bare = made
+        else:
+            self.bare = selection.decide(point, cues, tuple(allowed), plain, world=World(), critic=Critic(), **kw)
         return made, (time.monotonic() - started) * 1000.0
 
     def instinct(self, point, cues, allowed, *, write_uncertain=False) -> str | None:
@@ -578,7 +652,12 @@ class Forethought:
         return next((r.choice for r in recs if r.kind in ("check", "ask")), None)
 
     def commit(self, point, cues, allowed, existing, made, ms, *, chosen, executed, observations=(), view=None,
-               final=None, step=0, subgoal=None, write_uncertain=False, candidates_disagree=False) -> str:
+               final=None, step=0, subgoal=None, write_uncertain=False, candidates_disagree=False, changed=None,
+               marks=None) -> str:
+        """Commit the decision record and write its `decision` event. `changed`: whether the executed choice (or the
+        view read) differs from the unlearned replay (default: whether `made.choice` differs from `self.bare`, what
+        the same point chooses with empty estimators); written as `learned_changed` in the event, and, when the choice
+        word differs, as the decision's contribution. `marks`: more fields of the event (`warning`, `explored`)."""
         loop = self.loop
         left, reserve = self.budget()
         est = self.est if self.learned() else fstore.empty()
@@ -599,14 +678,16 @@ class Forethought:
             policy_version=est.version, evidence=list(est.assoc[:32]) if est.version else [],
             goal_digest=loop.objective_digest, subgoal_digest=subgoal,
             observations=[o for o in observations if o], refs=refs, **extra)
-        if est.version is not None and made.route.kind in ("intuition", "deliberate"):
-            unlearned = fstore.replay(self.db, decision_id, learned=False)["choice"]
-            if unlearned != made.choice:
-                fstore.contribution(self.db, decision_id, version=est.version, assoc=list(est.assoc[:32]),
-                                    mode="product" if self.active else "shadow", unlearned=unlearned)
+        unlearned = self.bare.choice if self.bare is not None else made.choice
+        if changed is None:
+            changed = unlearned != made.choice
+        if est.version is not None and changed and unlearned != chosen:
+            fstore.contribution(self.db, decision_id, version=est.version, assoc=list(est.assoc[:32]),
+                                mode="product" if self.active else "shadow", unlearned=unlearned)
         loop.event("decision", {"phase": "foresight", "point": point, "decision": decision_id,
                                 "route": made.route.kind, "chosen": chosen, "executed": executed,
-                                "ms": round(ms, 3), "reads": made.evaluations})
+                                "ms": round(ms, 3), "reads": made.evaluations, "learned_changed": bool(changed),
+                                **(marks or {})})
         return decision_id
 
     # -- point 1: after a performed write --
@@ -630,27 +711,52 @@ class Forethought:
         allowed = ["defer"] + (["fresh_read"] if final is not None and (final.lister or w.title) else []) + \
             (["other_view"] if any(v != final and (v.lister or w.title) for v in views) else [])
         existing = "defer"
-        policy = existing
-        if self.uses("instinct"):
-            policy = self.instinct("after_write", cues, allowed) or existing
-        made, ms = self.decide("after_write", cues, allowed, policy)
+        shown = [t for t, r in w.readings.items() if r in ("changed", "old", "other")]
+        uncertain = verdict.channel == "same_channel" and not shown       # acknowledged only, nothing has shown the record
+        disagree = self.settled(w, views)[1]                             # two views of the record disagree
+        plain = self.instinct("after_write", cues, allowed, write_uncertain=uncertain) or existing \
+            if self.uses("instinct") else existing
+        warning = self.warned(cues)
+        policy = next((c for c in relations.OBSERVING if c in allowed), plain) if warning and plain == existing \
+            else plain                                                    # the acquired warning raises attention
+        made, ms = self.decide("after_write", cues, allowed, policy, write_uncertain=uncertain,
+                               candidates_disagree=disagree, plain=plain)
         word = made.choice if self.mode != "observe" else existing
         left, reserve = self.budget()
         view = None
         if word in relations.OBSERVING and left - 1 >= reserve:
             view = self.pick(w, views, final, word, cues)
+        explored = False
+        if view is not None and self.explores("after_write", pending.n):          # the bounded try-the-alternative rate
+            other = next((v for v in foresee.instinct_order(views, final) if v != view and v.tool not in w.readings
+                          and (v.lister or w.title)), None)
+            if other is not None:
+                view, explored = other, True
         if view is not None:
             word = foresee.choice_word(view, final)
         elif word in relations.OBSERVING:
             word = existing
+        bare_word = self.bare.choice if self.bare is not None else made.choice
+        bare_view = self.unlearned_pick(w, views, final, bare_word, cues) \
+            if bare_word in relations.OBSERVING and left - 1 >= reserve and self.mode != "observe" else None
+        bare_final = foresee.choice_word(bare_view, final) if bare_view is not None else \
+            existing if bare_word in relations.OBSERVING else bare_word
+        changed = not explored and (word != bare_final or (view.tool if view else None) !=
+                                    (bare_view.tool if bare_view else None))
         executed = self.active and view is not None
         subgoal = hashlib.sha256(foresee.canonical(pending.intention.record()).encode()).hexdigest()
+        marks = {"warning": list(warning)} if warning else {}
+        if explored:
+            marks["explored"] = True
         decision_id = self.commit("after_write", cues, allowed, policy, made, ms, chosen=word,
                                   executed=executed or word == existing, view=view, final=final, step=pending.n,
-                                  subgoal=subgoal,
-                                  observations=[pending.before.digest, after.digest if after is not None else None])
+                                  subgoal=subgoal, write_uncertain=uncertain, candidates_disagree=disagree,
+                                  observations=[pending.before.digest, after.digest if after is not None else None],
+                                  changed=changed, marks=marks)
         record = Open(decision_id, "after_write", word, executed or word == existing, self.key(op),
-                      view.tool if view is not None else None, performed_at=w.performed)
+                      view.tool if view is not None else None, performed_at=w.performed,
+                      ctx={"cues": cues, "allowed": tuple(allowed), "existing": policy, "step": pending.n,
+                           "subgoal": subgoal, "uncertain": uncertain, "disagree": disagree})
         self.open.append(record)
         if not executed:
             return None
@@ -694,18 +800,22 @@ class Forethought:
             observing = ["fresh_read"] if final is not None and final.tool not in w.readings else ["other_view"]
         allowed = ["retry", "defer", "ask"] + observing
         existing = "retry"
-        policy = existing
-        reflexes = self.uses("reflex")
-        if reflexes:
-            policy = "ask" if contradiction and self.authoritative()[0] is None else \
-                "defer" if truth == "landed" else (observing[0] if uncertain and observing else "retry")
+        reflexes, checks = self.uses("reflex"), self.uses("instinct")
+        plain = existing
+        if reflexes:                 # the reflexes: suppress a repeat the readings show landed, ask on disagreeing views
+            plain = "ask" if contradiction and self.authoritative()[0] is None else \
+                "defer" if truth == "landed" else existing
+        if plain == existing and checks and uncertain and observing:
+            plain = observing[0]     # the fixed priority (preserve_work): check before repeating an uncertain write
+        warning = self.warned(cues)
+        policy = observing[0] if warning and plain == existing and observing and (checks or reflexes) else plain
         made, ms = self.decide("before_retry", cues, allowed, policy, write_uncertain=uncertain or contradiction,
-                               candidates_disagree=contradiction)
+                               candidates_disagree=contradiction, plain=plain)
         word = made.choice if self.mode != "observe" else existing
-        if reflexes:
+        if reflexes or checks:
             word = policy if made.route.kind == "existing" or made.choice not in allowed else made.choice
         checked = None
-        if self.part("reflex") and word in relations.OBSERVING:
+        if self.part("instinct") and word in relations.OBSERVING:
             view = self.pick(w, [v for v in views if v.tool not in w.readings], final, word, cues)
             if view is not None:
                 checked = view
@@ -713,14 +823,18 @@ class Forethought:
                 reading = self.read(view, w, CHECKING)              # after a write only the service acknowledged
                 self.facts.append({"kind": "checked", "view": view.tool, "shows": reading, "noop": w.noop})
                 truth, contradiction = self.settled(w, views)
+        if self.part("reflex") and (word in relations.OBSERVING or checked is not None):
             word = "ask" if contradiction and self.authoritative()[0] is None else \
                 "defer" if truth == "landed" else "retry"
+        elif word in relations.OBSERVING and self.active:
+            word = existing          # the check was not made (part off, nothing unread): the repeat goes on
+        acted = self.part("reflex") or checked is not None
         decision_id = self.commit("before_retry", cues, allowed, policy, made, ms,
-                                  chosen=word, executed=self.part("reflex") or word == existing, view=checked,
-                                  final=final,
-                                  step=n, write_uncertain=uncertain or contradiction,
-                                  candidates_disagree=contradiction)
-        executed = self.part("reflex") or word == existing
+                                  chosen=word, executed=acted or word == existing, view=checked,
+                                  final=final, step=n, write_uncertain=uncertain or contradiction,
+                                  candidates_disagree=contradiction,
+                                  marks={"warning": list(warning)} if warning else None)
+        executed = acted or word == existing
         self.open.append(Open(decision_id, "before_retry", word, executed, self.key(op),
                               checked.tool if checked is not None else None, performed_at=w.performed,
                               truth_then=truth))
@@ -741,7 +855,7 @@ class Forethought:
         no retry after a settled failure), the record is read again, and the repeat goes the normal attempt path."""
         cues = self.write_cues(w, channel="same_channel", risk=None, views=views)
         allowed = ("retry", "defer", "ask")
-        made, ms = self.decide("before_retry", cues, allowed, "retry")
+        made, ms = self.decide("before_retry", cues, allowed, "retry", fixed=True)
         self.reread(w.title, w)
         decision_id = self.commit("before_retry", cues, allowed, "retry", made, ms, chosen="retry", executed=True,
                                   step=n)
@@ -750,10 +864,11 @@ class Forethought:
 
     def retry_after_failure(self, w: Write, op, n: int, views) -> None:
         """The one repeat of a write the loop said did not land (module docstring): recorded before it runs, with
-        `retry` the only allowed choice and the write not uncertain; the attempt path then runs it as any other."""
+        `retry` the only allowed choice (a point with one legal act: route `existing`) and the write not uncertain; the
+        attempt path then runs it as any other."""
         w.retried = True
         cues = self.write_cues(w, channel="same_channel", risk=None, views=views)
-        made, ms = self.decide("before_retry", cues, ("retry",), "retry")
+        made, ms = self.decide("before_retry", cues, ("retry",), "retry", fixed=True)
         decision_id = self.commit("before_retry", cues, ("retry",), "retry", made, ms, chosen="retry", executed=True,
                                   step=n)
         self.open.append(Open(decision_id, "before_retry", "retry", True, self.key(op), performed_at=w.performed,
@@ -786,7 +901,7 @@ class Forethought:
         """The ladder's retry_same rung is about to run: the decision is recorded (its behaviour is the repeat check
         `before_write` makes when the rung's attempt grounds the same write)."""
         cues = foresee.cues(risk=pending.risk)
-        made, ms = self.decide("before_retry", cues, ("retry", "defer"), "retry")
+        made, ms = self.decide("before_retry", cues, ("retry", "defer"), "retry", fixed=True)
         word = "retry"
         decision_id = self.commit("before_retry", cues, ("retry", "defer"), "retry", made, ms, chosen=word,
                                   executed=True, step=pending.n)
@@ -864,23 +979,56 @@ class Forethought:
 
     # -- point 4: before finish --
     def before_finish(self) -> None:
-        """The final check is about to read the goal: the decision record (the final check is the product's own; only
-        an owner correction changes its reader, `final_view`)."""
+        """The final check is about to read the goal: the decision (module docstring, point 4). Allowed: finish, ask,
+        and one observing choice while the goal's state is unsettled (a performed write whose truth is unknown or
+        contradicted) and the reserve allows. It acts on what `decide` chose: an observing choice is one reading
+        (part instinct) of the unsettled write's record through `pick`, before the final check reads; `ask` (part
+        reflex, views that disagree, no owner correction) is the views question; `finish`, or a choice the parts do not
+        allow, changes nothing. The final check runs in every case; only an owner correction changes its reader."""
         writes = [w for w in self.writes.values() if w.performed]
         views = self.views()
         final = foresee.final_reader(views)
         tool, _ = self.authoritative()
         reader = next((v for v in views if v.tool == tool), final)
-        uncertain = any(self.settled(w, views)[0] == "unknown" for w in writes)
-        contradiction = any(self.settled(w, views)[1] for w in writes)
+        settled = {id(w): self.settled(w, views) for w in writes}
+        unsettled = [w for w in writes if settled[id(w)][0] == "unknown" or settled[id(w)][1]]
+        uncertain = any(settled[id(w)][0] == "unknown" for w in writes)
+        contradiction = any(settled[id(w)][1] for w in writes)
         cues = foresee.cues(acknowledged=bool(writes) and uncertain, independent=any(
             r in ("changed", "old", "other") for w in writes for r in w.readings.values()),
             contradiction=contradiction)
-        allowed = ("finish", "ask")
-        made, ms = self.decide("before_finish", cues, allowed, "finish", candidates_disagree=contradiction)
-        decision_id = self.commit("before_finish", cues, allowed, "finish", made, ms, chosen="finish", executed=True,
-                                  view=reader, final=final, step=self.loop.n, candidates_disagree=contradiction)
-        self.open.append(Open(decision_id, "before_finish", "finish", True, view=reader.tool if reader else None))
+        left, reserve = self.budget()
+        target = next((w for w in unsettled if self.unread(w, views, self.demoted(views, final))), None)
+        allowed = ["finish", "ask"] + (["fresh_read"] if target is not None and final is not None
+                                       and final.tool not in target.readings and left - 1 >= reserve else []) + \
+            (["other_view"] if target is not None and left - 1 >= reserve and any(
+                v != final and v.tool not in target.readings and (v.lister or target.title) for v in views) else [])
+        made, ms = self.decide("before_finish", cues, tuple(allowed), "finish", write_uncertain=uncertain,
+                               candidates_disagree=contradiction)
+        word = made.choice if self.mode != "observe" else "finish"
+        view, quiz = None, None
+        if word in relations.OBSERVING and target is not None and self.part("instinct"):
+            view = self.pick(target, views, final, word, cues)
+        elif word == "ask" and self.part("reflex") and tool is None and not self.loop.asked:
+            quiz = next((w for w in unsettled if len(self.disagreeing(w)) > 1), None)
+        if view is not None:
+            word = foresee.choice_word(view, final)
+        executed = view is not None or quiz is not None or word == "finish" or (word in ("ask", *relations.OBSERVING)
+                                                                           and self.active)
+        if self.active and view is None and quiz is None:
+            word = "finish"                  # the choice was not made (part off, nothing to ask or read): it finishes
+        changed = made.choice != (self.bare.choice if self.bare is not None else made.choice)
+        decision_id = self.commit("before_finish", cues, tuple(allowed), "finish", made, ms, chosen=word,
+                                  executed=executed, view=view or reader, final=final, step=self.loop.n,
+                                  write_uncertain=uncertain, candidates_disagree=contradiction, changed=changed)
+        self.open.append(Open(decision_id, "before_finish", word, executed, view=reader.tool if reader else None))
+        if view is not None:
+            self.facts.append({"kind": "checking", "view": view.tool})
+            reading = self.read(view, target, CHECKING)
+            self.facts.append({"kind": "checked", "view": view.tool, "shows": reading, "noop": target.noop})
+        elif quiz is not None:
+            self.ask_views(quiz)
+            self.facts.append({"kind": "paused", "views": self.disagreeing(quiz)})
 
     def final_view(self):
         """The view an owner correction names as authoritative for this place (part correction), when it is granted
@@ -913,7 +1061,7 @@ class Forethought:
         vetoed. The record is read again (`reread`) when this builds the veto, never inside it: skills.matching
         makes no reading call."""
         cues = self.match_cues()
-        self.vetoed = []
+        self.vetoed, self.deferred = [], {}
         if self.part("instinct") and "identity_shifted" in cues:
             for title in self.titles():             # the readings are made here, before skills.matching runs the veto
                 if self.shifted(title):
@@ -923,14 +1071,30 @@ class Forethought:
             shifted = self.uses("instinct") and "identity_shifted" in cues
             learned = self.uses("reflex") and (row["id"] in self.revoked or learn.exception_applies(
                 learn.skill_exceptions(self.db, self.scope, row["id"], which="adopted"), cues))
-            if (shifted or learned) and row["id"] not in self.vetoed:
+            held = None if shifted or learned else self.learned_defer(row, cues)
+            if (shifted or learned or held is not None) and row["id"] not in self.vetoed:
                 self.vetoed.append(row["id"])
                 if shifted:
                     self.revoked.add(row["id"])          # revoked for this context: control stays with the loop
+            if held is not None and self.part("intuition") | self.part("deliberation"):
+                return True                              # a learned `defer` holds the skill back (mode active)
             if shifted and self.part("instinct"):
                 return True
             return learned and self.part("reflex")
         return vetoed
+
+    def learned_defer(self, row, cues):
+        """The learned decision that holds skill `row` back at matching, or None: select.decide over (use_reflex,
+        defer) with the scope's estimators and no approved-reflex rule, pure (no reading, so skills.matching stays
+        free of side effects), kept in `self.deferred` for the record `skill_match` writes. Only a route of the learned
+        parts (intuition, deliberate) that chooses `defer` counts."""
+        if not self.learned() or self.mode == "observe" or self.est.version is None:
+            return None
+        made, _ = self.decide("skill_match", cues, ("use_reflex", "defer"), "use_reflex")
+        if made.route.kind in ("intuition", "deliberate") and made.choice == "defer":
+            self.deferred[row["id"]] = made
+            return made
+        return None
 
     def skill_match(self, skill_id: str | None) -> None:
         """Record the decision at skill matching: `use_reflex` for the skill the loop runs, `defer` when the veto
@@ -948,19 +1112,24 @@ class Forethought:
             chosen = "defer"
         executed = skill_id is not None if chosen == "use_reflex" else self.part("reflex")
         state = "none" if held is None else "revoked" if held in self.revoked else "learned_exception"
-        made, ms = self.decide("skill_match", cues, ("use_reflex", "defer"), "use_reflex", reflex_applies=True,
+        learned = self.deferred.get(held)
+        made, ms = self.decide("skill_match", cues, ("use_reflex", "defer"), "use_reflex", reflex_applies=learned is None,
                                reflex_state=state)
+        if learned is not None:                       # the learned decision that held the skill back is the record
+            made = learned
+            chosen, executed = "defer", self.part("intuition") or self.part("deliberation")
         decision_id = fstore.commit(
             self.db, domain="action", scope=self.scope, point="skill_match", cues=cues,
             allowed=("use_reflex", "defer"), chosen=chosen, existing="use_reflex", now=self.now(),
             mode=RECORD_MODES[self.mode], budget_remaining=self.budget()[0], verify_reserve=self.budget()[1],
-            reflex_applies=True, reflex_state=state, route=made.route.kind, why=made.route.why, horizon=1,
+            reflex_applies=learned is None, reflex_state=state, route=made.route.kind, why=made.route.why, horizon=1,
             skill=skill_id or held,
             goal_digest=self.loop.objective_digest,
             refs=[("task", self.loop.task_id)] + ([("episode", self.loop.episode_id)] if self.loop.episode_id else []))
+        changed = learned is not None or made.choice != (self.bare.choice if self.bare is not None else made.choice)
         self.loop.event("decision", {"phase": "foresight", "point": "skill_match", "decision": decision_id,
                                      "route": made.route.kind, "chosen": chosen, "executed": executed,
-                                     "ms": round(ms, 3), "reads": made.evaluations})
+                                     "ms": round(ms, 3), "reads": made.evaluations, "learned_changed": changed})
         self.open.append(Open(decision_id, "skill_match", chosen, executed))
 
     def proposal(self) -> None:
@@ -982,7 +1151,8 @@ class Forethought:
             refs=[("task", self.loop.task_id)] + ([("episode", self.loop.episode_id)] if self.loop.episode_id else []))
         self.loop.event("decision", {"phase": "foresight", "point": "skill_match", "decision": decision_id,
                                      "route": made.route.kind, "chosen": chosen, "executed": False,
-                                     "ms": round(ms, 3), "reads": made.evaluations, "proposal": True})
+                                     "ms": round(ms, 3), "reads": made.evaluations, "proposal": True,
+                                     "learned_changed": False})
         self.open.append(Open(decision_id, "skill_match", chosen, False))
 
     def skill_surprise(self, skill_id: str) -> None:
@@ -1080,6 +1250,7 @@ class Forethought:
             return
         if d.point == "after_write" and d.view is not None:
             self.resolve_observation(d, w, truth, observed, kw, now)
+            self.counterfactuals(d, w, truth, observed, views, final, now)
         elif d.point == "after_write":
             self.resolve_outcome(d, truth, observed, kw, now)
         elif d.point == "before_retry" and w is not None:
@@ -1093,6 +1264,39 @@ class Forethought:
                            observed=[] if goal_pass else ["goal_unresolved"], **kw)
         else:
             fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
+
+    def counterfactuals(self, d, w, truth, observed, views, final, now) -> None:
+        """Counterfactual credit without an extra operation (module docstring, COUNTERFACTUAL CREDIT): for every other
+        view that read the record after the same performance of the write, one record of the choice of that view,
+        resolved by whether its reading agreed with what the readings settled, with the settled effects and no measured
+        consequence (the critic counts it missing: an option never taken is never labelled failed and never gets a
+        cost it did not incur). The decision event says `counterfactual` and not executed; modes shadow and active."""
+        if self.mode == "observe" or w is None or d.ctx is None or truth == "unknown":
+            return
+        readings = w.pastreads.get(d.performed_at) if d.performed_at in w.past else w.readings
+        by_tool = {v.tool: v for v in views}
+        for tool, reading in (readings or {}).items():
+            view = by_tool.get(tool)
+            if view is None or tool == d.view or reading is None:
+                continue
+            word = foresee.choice_word(view, final)
+            if word == d.chosen or word not in d.ctx["allowed"]:
+                continue                    # the same choice word as the one made: nothing to tell apart
+            cf = fstore.commit(
+                self.db, domain="action", scope=self.scope, point="after_write", cues=d.ctx["cues"],
+                allowed=d.ctx["allowed"], chosen=word, existing=d.ctx["existing"], now=self.now(),
+                mode=RECORD_MODES[self.mode], step=d.ctx["step"], budget_remaining=self.budget()[0],
+                verify_reserve=self.budget()[1], write_uncertain=d.ctx["uncertain"],
+                candidates_disagree=d.ctx["disagree"], route="existing", why=("no_trigger",), horizon=1,
+                expected=("target_changed",), goal_digest=self.loop.objective_digest, subgoal_digest=d.ctx["subgoal"],
+                refs=[("task", self.loop.task_id)] + ([("episode", self.loop.episode_id)] if self.loop.episode_id else []),
+                channel=word, env_class=foresee.view_class(self.scope, tool))
+            self.loop.event("decision", {"phase": "foresight", "point": "after_write", "decision": cf,
+                                         "route": "existing", "chosen": word, "executed": False, "ms": 0.0,
+                                         "reads": 0, "counterfactual": True, "learned_changed": False})
+            self.src = "internal_readback"
+            self.resolve_observation(Open(cf, "after_write", word, False, d.write, tool, reading), w, truth, observed,
+                                     {}, now)
 
     @staticmethod
     def attribution(truth: str) -> str:

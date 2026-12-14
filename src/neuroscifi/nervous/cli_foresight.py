@@ -168,7 +168,7 @@ def _cmd_status(db, args, now):
 def _cmd_mode(db, args, now):
     _present(db)
     try:
-        config.set_mode(db, args.mode)
+        config.set_mode(db, args.mode, explore=args.explore)
     except ValidationError as error:
         raise _refused(error) from None
     return {"mode": args.mode}, [_fill(MODE_SET, MODE=MODES[args.mode])]
@@ -242,6 +242,8 @@ def register(nsub, command) -> None:
             _cmd_status)
     q = command(fsub, "mode", "set foresight off, observing, in shadow or active", _cmd_mode)
     q.add_argument("mode", choices=config.MODES)
+    q.add_argument("--explore", type=float, default=0.0,
+                   help=f"share of after-write decisions that read the other view first (0 to {config.EXPLORE_MAX})")
     q = command(fsub, "adopt", "put the version on trial in use", _cmd_adopt)
     q.add_argument("version", metavar="VERSION", help="the version's id (fv_...), as status shows it")
     command(fsub, "rollback", "stop using the version in use and return to the one before it", _cmd_rollback)

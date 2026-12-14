@@ -36,7 +36,7 @@ are the caller's; nothing here reads a clock.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import math
@@ -47,7 +47,7 @@ from ..instance import schema, store
 from ..instance.errors import Conflict, NotFound, ValidationError
 from . import relations
 from . import select as selection
-from .estimate import HALF_LIFE_DAYS, Cell, Critic, Ego, World, merge
+from .estimate import HALF_LIFE_DAYS, Cell, Critic, CueWarning, Ego, World, merge
 
 PREFIXES = schema.FORESIGHT_ID_PREFIXES
 TABLES = schema.FORESIGHT_TABLES
@@ -422,13 +422,14 @@ def put_assoc(db, version: str, scope: str, kind: str, key: str, cell: Cell, *, 
 
 @dataclass
 class Estimators:
-    """The three estimators of one scope (its local associations merged with the shared ones), the version they
-    were read from (None: nothing learned) and the association ids read."""
+    """The estimators of one scope (world, critic, ego and the cue warning; its local associations merged with the
+    shared ones), the version they were read from (None: nothing learned) and the association ids read."""
     world: World
     critic: Critic
     ego: Ego
     version: str | None
     assoc: tuple
+    cue: CueWarning = field(default_factory=CueWarning)
 
 
 def empty() -> Estimators:
@@ -447,10 +448,11 @@ def estimators(db, scope: str, *, version: str | None = None, which: str = "adop
         if row is None:
             return empty()
         version = row[0]
-    out = Estimators(World(half_life_days), Critic(half_life_days), Ego(half_life_days), version, ())
+    out = Estimators(World(half_life_days), Critic(half_life_days), Ego(half_life_days), version, (),
+                     CueWarning(half_life_days))
     cells, ids = {}, []
     for row in db.execute(f"SELECT {', '.join(ASSOC_COLUMNS)} FROM foresight_assoc WHERE version=? AND state='active' "
-                          "AND scope IN (?, ?) AND kind IN ('world','critic','ego') ORDER BY id",
+                          "AND scope IN (?, ?) AND kind IN ('world','critic','ego','cue') ORDER BY id",
                           (version, scope, relations.SHARED_SCOPE)):
         a = _assoc(row)
         ids.append(a["id"])

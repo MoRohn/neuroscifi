@@ -345,6 +345,31 @@ class Ego(_Estimator):
         return self._read(self.key(env_class, channel), now, binary_estimate)
 
 
+class CueWarning(_Estimator):
+    """The acquired warning (PREDICTIVE A1): P(the later cost was above COSTLY | one cue word present), per word of
+    relations.CUE_WORDS, from the cue associations learn._count writes. It only recommends attention (a check)."""
+    kind = "cue"
+
+    @staticmethod
+    def key(word: str) -> str:
+        relations.check_word(word, relations.CUE_WORDS, "cue word")
+        return relations.key(word)
+
+    def estimate(self, word: str, now: float) -> Estimate | None:
+        return self._read(self.key(word), now, binary_estimate)
+
+    def fired(self, cues, now: float, threshold: float = 0.5) -> tuple:
+        """The words of `cues` whose estimate is supported (not abstaining) and at or above `threshold`: a cue set
+        learned to precede a costly outcome. A word learned harmless (supported, below it) or without support adds
+        nothing."""
+        out = []
+        for word in cues.words:
+            e = self.estimate(word, now)
+            if e is not None and not e.abstained and e.forecast >= threshold:
+                out.append(word)
+        return tuple(out)
+
+
 # ---- evaluation -------------------------------------------------------------------------------------------------------
 
 @dataclass(frozen=True)

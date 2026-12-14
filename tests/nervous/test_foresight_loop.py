@@ -60,8 +60,14 @@ class Run:
         return [(s["n"], s["op"], s["args"].get("tool"), s["decision"], s["result"], s["verdict"], s["channel"])
                 for s in record.steps(self.db, ep["id"])]
 
+    def counterfactuals(self):
+        """The ids of the counterfactual records (what the task's decision events call so)."""
+        return {e["decision"] for e in self.events("foresight") if e.get("counterfactual")}
+
     def decisions(self):
-        return fstore.decisions(self.db)
+        """The task's decision records, without the counterfactual ones (`counterfactuals`)."""
+        skip = self.counterfactuals()
+        return [d for d in fstore.decisions(self.db) if d["id"] not in skip]
 
     def events(self, phase):
         return [json.loads(d) for (d,) in self.db.execute(
@@ -465,7 +471,9 @@ def test_replay_without_learned_state_gives_the_unlearned_choice(driven):
                                                                            last_at=_now()))])
     on = driven(e, mode="active", prepare=learned)
     first = [d for d in on.decisions() if d["point"] == "after_write"][0]
-    assert first["route"] == "intuition" and first["chosen"] == "other_view"
+    # an acknowledged-only write is uncertain, so its consequences are significant: the lookahead decides (the critic's
+    # own estimates price the options: other_view 0.03 + 0.14 against fresh_read 0.03 + 0.9)
+    assert first["route"] == "deliberate" and first["chosen"] == "other_view"
     assert first["contribution"]["unlearned"] == "fresh_read" and first["contribution"]["mode"] == "product"
     assert fstore.replay(on.db, first["id"], learned=False)["choice"] == "fresh_read"
     assert fstore.replay(on.db, first["id"], learned=True)["choice"] == "other_view"
@@ -534,14 +542,15 @@ def test_a_route_whose_part_is_not_allowed_is_recorded_as_the_existing_policy_wi
     # the cells make intuition's choice other_view's opposite: fresh_read is cheaper (0.1 + 1/10 against 0.9)
     full = driven(e, mode="active", prepare=learned)
     first = [d for d in full.decisions() if d["point"] == "after_write"][0]
-    assert first["route"] == "intuition" and first["chosen"] == "fresh_read"
-    # deliberation without intuition: the learned order may not decide, so the route that decided is `existing`
-    # (the schema pins the why words: `no_trigger`), the choice is the unlearned one, and no contribution is stored
+    assert first["route"] == "deliberate" and first["chosen"] == "fresh_read"
+    # intuition without deliberation: the lookahead is refused, intuition's learned order decides instead
+    order = driven(e, mode="active", parts=["instinct", "intuition"], prepare=learned)
+    two = [d for d in order.decisions() if d["point"] == "after_write"][0]
+    assert two["route"] == "intuition" and two["chosen"] == "fresh_read"
+    # deliberation without intuition: the lookahead decides
     part = driven(e, mode="active", parts=["instinct", "deliberation"], prepare=learned)
     one = [d for d in part.decisions() if d["point"] == "after_write"][0]
-    assert (one["route"], tuple(one["why"])) == ("existing", ("no_trigger",))
-    assert one["contribution"] is None
-    assert one["chosen"] == fstore.replay(part.db, one["id"], learned=False)["choice"]
+    assert one["route"] == "deliberate" and one["chosen"] == "fresh_read"
 
 
 def _ranking_stub(ego, world):
