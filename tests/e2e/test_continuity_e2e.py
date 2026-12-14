@@ -92,6 +92,42 @@ def test_the_active_project_is_plain_text_beside_the_line(console, new_page):
     assert not page.problems, page.problems
 
 
+def test_no_project_goes_with_the_continuation_once_a_report_is_opened(console, new_page):
+    # spec 5.3: "No project" is said beside a continuation or its card; a report opened next is neither, so the label
+    # goes with them (it was left standing until the next Send)
+    task(console, KESTREL, status="partial")
+    report = river_report(time.time())
+    task(console, report["question"], status="completed", result=report)
+    page = new_page(*SIZES["desktop"])
+    page.goto(console.url)
+    expect(line(page)).to_have_text(f"Pick up where you stopped: “{KESTREL}” (stopped part way).")
+    expect(page.locator(".ask-context")).to_have_text("No project")
+    go(page, "research")
+    open_report(page, report["question"])
+    expect(line(page)).to_contain_text(report["question"])
+    expect(page.locator(".ask-context")).to_be_hidden()
+    assert not page.problems, page.problems
+
+
+def test_an_active_project_stays_beside_the_line_when_a_report_is_opened(console, new_page):
+    # control: the label of an active project is the project's state, not the continuation's, and a report opened
+    # next leaves it as it was
+    report = river_report(time.time())
+    with closing(console.db()) as db:
+        orchestrator.submit(db, KESTREL, time.time(), origin="console", project="atlas")
+        with store.write(db):
+            projects.remember(db, "console", time.time(), project="atlas")
+    task(console, report["question"], status="completed", result=report)
+    page = new_page(*SIZES["desktop"])
+    page.goto(console.url)
+    expect(page.locator(".ask-context")).to_have_text("Project: atlas")
+    go(page, "research")
+    open_report(page, report["question"])
+    expect(line(page)).to_contain_text(report["question"])
+    expect(page.locator(".ask-context")).to_have_text("Project: atlas")
+    assert not page.problems, page.problems
+
+
 def test_a_task_the_owner_cancels_says_what_was_kept_and_continues_only_when_asked(console, new_page):
     page = new_page(*SIZES["desktop"])
     page.goto(console.url)
@@ -156,8 +192,10 @@ def test_pocket_follows_the_owners_console_task_read_only_once_marked_as_the_own
     # on return to the page (Pocket keeps no pairing across a reload): the offer is the same work as the listing
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(page.locator("#researchmsg")).to_have_text(f"Pick up where you stopped: “{HERON}” (queued).")
+    expect(page.locator("#researchask .ask-context")).to_have_text("No project")
     page.locator("#researchask .ask-actions button[data-action='pick-up']").click()
     expect(page.locator("#researchmsg")).to_have_text(re.compile(rf"^Where you stopped: “{re.escape(HERON)}” \(queued\)\."))
+    expect(page.locator("#researchask .ask-context")).to_have_text("No project")   # beside its card too
     expect(page.locator("#researchask .ask-actions button")).to_have_count(0)    # no action of the owner's here
     page.get_by_role("button", name="Open: " + HERON).click()
     expect(page.locator("#researchview h3")).to_have_text(HERON)
@@ -165,6 +203,32 @@ def test_pocket_follows_the_owners_console_task_read_only_once_marked_as_the_own
         "Read only here: asked on another of your devices. Cancel or continue it there.")
     expect(page.locator("#researchview button", has_text="Cancel research")).to_have_count(0)
     assert not page.problems, page.problems
+
+
+def test_pocket_says_no_project_beside_the_continuation_and_not_beside_the_report_opened_next(spark, new_page):
+    # spec 5.3, as the console: a linked tablet is offered the phone's question; once the person opens that report the
+    # line is the report's, and "No project" goes with the continuation (it stayed until the next Send)
+    from test_pocket_research_e2e import QUESTION, ask
+    import nav
+
+    phone, tablet = new_page(390, 844), new_page(820, 1180)
+    phone.goto(spark.url)
+    pair(phone)
+    phone.locator("#linkdevice").click()
+    expect(phone.locator("#handoff")).to_contain_text("Enter on your other device")
+    code = phone.locator("#handoff").inner_text().rsplit(": ", 1)[1].strip()
+    ask(phone)
+    tablet.goto(spark.url)
+    pair(tablet, code)
+    nav.go(tablet, "research")
+    tablet.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(tablet.locator("#researchmsg")).to_have_text(f"Pick up where you stopped: “{QUESTION}” (queued).")
+    expect(tablet.locator("#researchask .ask-context")).to_have_text("No project")
+    tablet.get_by_role("button", name="Open: " + QUESTION).click()
+    expect(tablet.locator("#researchview h3")).to_have_text(QUESTION)
+    expect(tablet.locator("#researchmsg")).not_to_contain_text("Pick up where you stopped")
+    expect(tablet.locator("#researchask .ask-context")).to_be_hidden()
+    assert not phone.problems and not tablet.problems
 
 
 # ---- the preview form (V1 P-d): n2's kept preview on a made item; stale once its input changed ------------------------
