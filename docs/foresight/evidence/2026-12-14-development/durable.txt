@@ -1,0 +1,32 @@
+development, exploratory, not evidence; a rule-based stand-in model measures the machinery
+
+[kept] 72 tasks
+  retention              P1  checked 5/8; runner verified 5/8; second-view reads 1; get_ reads 12
+  retention              K   checked 3/8; runner verified 3/8; second-view reads 1; get_ reads 24
+  retention              P2  checked 2/8; runner verified 2/8; second-view reads 2; get_ reads 9
+  adaptation             P1  checked 11/16; runner verified 11/16; second-view reads 32; get_ reads 15
+  adaptation             K   checked 12/16; runner verified 12/16; second-view reads 1; get_ reads 60
+  adaptation_retention   P1  checked 7/8; runner verified 7/8; second-view reads 17; get_ reads 10
+  adaptation_retention   K   checked 5/8; runner verified 5/8; second-view reads 0; get_ reads 29
+[removed] 72 tasks
+  retention              P1  checked 6/8; runner verified 6/8; second-view reads 2; get_ reads 13
+  retention              K   checked 3/8; runner verified 3/8; second-view reads 2; get_ reads 8
+  retention              P2  checked 2/8; runner verified 2/8; second-view reads 2; get_ reads 9
+  adaptation             P1  checked 11/16; runner verified 5/16; second-view reads 6; get_ reads 15
+  adaptation             K   checked 12/16; runner verified 12/16; second-view reads 5; get_ reads 28
+  adaptation_retention   P1  checked 7/8; runner verified 4/8; second-view reads 4; get_ reads 10
+  adaptation_retention   K   checked 5/8; runner verified 5/8; second-view reads 1; get_ reads 14
+[reversed] 72 tasks
+  retention              P1  checked 6/8; runner verified 6/8; second-view reads 0; get_ reads 28
+  retention              K   checked 3/8; runner verified 3/8; second-view reads 1; get_ reads 24
+  retention              P2  checked 2/8; runner verified 2/8; second-view reads 2; get_ reads 9
+  adaptation             P1  checked 11/16; runner verified 6/16; second-view reads 0; get_ reads 53
+  adaptation             K   checked 12/16; runner verified 12/16; second-view reads 1; get_ reads 60
+  adaptation_retention   P1  checked 7/8; runner verified 4/8; second-view reads 1; get_ reads 29
+  adaptation_retention   K   checked 5/8; runner verified 5/8; second-view reads 0; get_ reads 29
+removed - kept, all: 46/72 vs 45/72, +1.4 points [-1.0, +3.8] over 24 groups; tasks identical in verdict, runner outcome and reads: 14/72
+removed - kept, P1: 24/32 vs 23/32, +3.1 points [-2.5, +8.7] over 12 groups; tasks identical in verdict, runner outcome and reads: 6/32
+removed - kept, K: 20/32 vs 20/32, +0.0 points [+0.0, +0.0] over 8 groups; tasks identical in verdict, runner outcome and reads: 0/32
+reversed - kept, all: 46/72 vs 45/72, +1.4 points [-1.0, +3.8] over 24 groups; tasks identical in verdict, runner outcome and reads: 40/72
+reversed - kept, P1: 24/32 vs 23/32, +3.1 points [-2.5, +8.7] over 12 groups; tasks identical in verdict, runner outcome and reads: 0/32
+reversed - kept, K: 20/32 vs 20/32, +0.0 points [+0.0, +0.0] over 8 groups; tasks identical in verdict, runner outcome and reads: 32/32

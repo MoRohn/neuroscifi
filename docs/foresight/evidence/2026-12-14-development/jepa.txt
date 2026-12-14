@@ -1,0 +1,6 @@
+Joint-embedding prediction on decision episodes: one level, an EMA target encoder, separate step and subgoal targets. This is not H-JEPA: no learned hierarchy consumes lower-level representations (development, exploratory, not evidence; a copy of /tmp/claude-1000/s/272056370151/scratchpad/eval/cd/full4.sqlite)
+rows: 129 observed steps; train 104, held out 25 (by template group)
+target   std per dimension                    eff. rank  collapsed  1-R2    error    shuffled  ratio  probe on z  probe cues  probe cues+action
+step     0.432 0.303 0.234 0.348 0.262 0.156  3.60       no         0.3283  0.02998  0.08292   2.766  0.0901      0.1889      0.1889
+subgoal  0.066 0.103 0.218 0.033 0.232 0.090  1.00       yes        0.2919  0.00612  0.01120   1.829  0.0866      0.1889      0.1889
+std: of the target representation per dimension; eff. rank of at most 6; error: mean squared distance to the target representation, with the true actions and with the actions permuted among rows (ratio above 1: the prediction uses the action); probes: Brier score of a logistic probe for the goal still unresolved after the step (lower is closer)

@@ -77,8 +77,8 @@ while `foresight.mode` is not `off`; the owner turns it on with `nsf nervous for
 Fixed, learned, exercised (the confirmation run of 2026-12-14, [status](STATUS.md)): the boxes Instincts,
 Executive selection and Investigate uncertainty, and foresight's first reflexes, are FIXED rules; they and the owner's
 correction are what changed behaviour in the measured runs. Intuition, Predictive deliberation, the ego model's
-demotion, the skill veto, the shared association and Learning and sleep consolidation are LEARNED: they ran (versions
-were made and adopted, estimates read) but no learned estimate changed a choice (every decision's `contribution` is
+demotion, the skill veto, the shared association and Learning and sleep consolidation are LEARNED: in tuning round 1
+versions were adopted and read, at the confirmation none was in use, and no learned estimate changed a choice (every decision's `contribution` is
 empty, the route `deliberate` was never taken), so they are built and NEVER EXERCISED in a way that mattered. The
 `cue` associations (acquired warnings) have no consumer.
 

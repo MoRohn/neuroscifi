@@ -1,0 +1,14 @@
+Action-conditioned predictor against its baselines (development, exploratory, not evidence; a copy of /tmp/claude-1000/s/272056370151/scratchpad/eval/cd/full4.sqlite)
+held-out transitions: 129 observed (successful and unsuccessful) in 88 template groups, 5 folds by group; excluded as their own classes: refused 0, missing 10
+predicate baseline: fixed rules over the relation words (the records carry no predicate values): target_changed: likely when the cues hold information_gained or the choice repeats the write (its acknowledgement), unlikely when they hold stale; contradiction_appeared: likely when the cues hold contradiction or stale; goal_unresolved: unlikely when the cues hold information_gained, likely otherwise
+target                  score     model   persistence  action_independent  predicate
+target_changed          brier     0.1104  0.5816       0.1286              0.2784
+target_changed          log_loss  0.3468  1.9458       0.4179              0.7953
+contradiction_appeared  brier     0.0221  0.0374       0.0232              0.0723
+contradiction_appeared  log_loss  0.0956  0.1654       0.1227              0.2795
+goal_unresolved         brier     0.1777  0.2676       0.1803              0.5746
+goal_unresolved         log_loss  0.5494  0.9186       0.5478              1.9230
+paired over template groups, model - baseline Brier (mean of the three targets), 90 % bootstrap interval:
+  persistence: -0.2062 [-0.2488, -0.1616]: on this data the action-conditioned model beats the persistence baseline
+  action_independent: -0.0121 [-0.0183, -0.0072]: on this data the action-conditioned model beats the action_independent baseline
+  predicate: -0.2350 [-0.2662, -0.2026]: on this data the action-conditioned model beats the predicate baseline

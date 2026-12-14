@@ -115,13 +115,58 @@ def run(source, run_dir, seeds, state: str) -> dict:
     return dict(out, encounters=text)
 
 
+def compare(dirs: dict) -> str:
+    """Per state: checked success and runner-says-verified by block and by workspace role (P1 holds the reversed
+    correction, K the opposite rule, P2 none), reads of the second view, and the paired difference of each state from
+    `kept` by template group within seed."""
+    from . import paired as pairing
+    states = {k: pairing.load(v) for k, v in dirs.items()}
+    lines = ["development, exploratory, not evidence; a rule-based stand-in model measures the machinery", ""]
+    for name, rs in states.items():
+        lines.append(f"[{name}] {len(rs)} tasks")
+        for block in BLOCKS:
+            for role in ("P1", "K", "P2"):
+                part = [r for r in rs if r["block"] == block and r["world"]["workspace_role"] == role]
+                if not part:
+                    continue
+                ok = sum(1 for r in part if pairing.passed(r))
+                said = sum(1 for r in part if (r.get("runner") or {}).get("outcome") == "verified")
+                second = sum(v for r in part for t, v in r["world"]["reads"].items()
+                             if t.startswith("fresh_") or t.endswith("_receipt"))
+                usual = sum(v for r in part for t, v in r["world"]["reads"].items() if t.startswith("get_"))
+                lines.append(f"  {block:22} {role:3} checked {ok}/{len(part)}; runner verified {said}/{len(part)}; "
+                             f"second-view reads {second}; get_ reads {usual}")
+    base = states.get("kept")
+    for name, rs in states.items():
+        if name == "kept" or base is None:
+            continue
+        for label, keep in (("all", lambda r: True), ("P1", lambda r: r["world"]["workspace_role"] == "P1"),
+                            ("K", lambda r: r["world"]["workspace_role"] == "K")):
+            p = pairing.paired([r for r in rs if keep(r)], [r for r in base if keep(r)])
+            iv = "n/a" if p["low"] is None else f"[{100 * p['low']:+.1f}, {100 * p['high']:+.1f}]"
+            same = sum(1 for a, b in zip(sorted((r for r in rs if keep(r)), key=lambda r: (r["seed"], r["task"])),
+                                         sorted((r for r in base if keep(r)), key=lambda r: (r["seed"], r["task"])))
+                       if a["checker"]["verdict"] == b["checker"]["verdict"]
+                       and a["runner"]["outcome"] == b["runner"]["outcome"] and a["world"]["reads"] == b["world"]["reads"])
+            lines.append(f"{name} - kept, {label}: {p['a']}/{p['tasks']} vs {p['b']}/{p['tasks']}, "
+                         f"{100 * p['difference']:+.1f} points {iv} over {p['groups']} groups; tasks identical in "
+                         f"verdict, runner outcome and reads: {same}/{p['tasks']}")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m neuroscifi.acceptance.foresight.durable")
-    p.add_argument("--source", required=True, help="the full arm's run directory of the confirmation")
-    p.add_argument("--run-dir", required=True)
-    p.add_argument("--state", required=True, choices=STATES)
+    p.add_argument("--source", help="the full arm's run directory of the confirmation")
+    p.add_argument("--run-dir")
+    p.add_argument("--state", choices=STATES)
     p.add_argument("--seeds", default="4,5,6,7")
+    p.add_argument("--compare", action="append", default=[], help="state=run directory (repeatable): print compare()")
     args = p.parse_args(argv)
+    if args.compare:
+        print(compare(dict(g.partition("=")[::2] for g in args.compare)), end="")
+        return 0
+    if not (args.source and args.run_dir and args.state):
+        p.error("--source, --run-dir and --state are required unless --compare is given")
     out = run(args.source, args.run_dir, [int(s) for s in args.seeds.split(",") if s], args.state)
     print(out["encounters"])
     return 3 if out["stopped"] else 0
@@ -131,4 +176,4 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["BLOCKS", "STATES", "main", "prepare", "remove", "reverse", "run"]
+__all__ = ["BLOCKS", "STATES", "compare", "main", "prepare", "remove", "reverse", "run"]

@@ -1,0 +1,40 @@
+{
+ "state": "removed",
+ "source": "/home/rohn/neuroscifi/.omc/handoffs/predictive/runs/confirmation/full",
+ "seeds": [
+  4,
+  5,
+  6,
+  7
+ ],
+ "done": {
+  "4": {
+   "rolled_back": [],
+   "corrections_deleted": [
+    "fc_5db1af8e17cb8f99d540813a89fab821",
+    "fc_acdc8ff649781a1ba48fb443f74d2a4b"
+   ]
+  },
+  "5": {
+   "rolled_back": [],
+   "corrections_deleted": [
+    "fc_4d18e0ab695be6f6096138cc5f8870dd",
+    "fc_bf8903339f7928b5fbc0074fd7690026"
+   ]
+  },
+  "6": {
+   "rolled_back": [],
+   "corrections_deleted": [
+    "fc_33722c157ed994a9ac0b77fd0113f652",
+    "fc_7f1fb4f7c7f6c41f8733eace50d16943"
+   ]
+  },
+  "7": {
+   "rolled_back": [],
+   "corrections_deleted": [
+    "fc_20b50f48c56f24aaa9bb959fd6b57733",
+    "fc_f04d8f0341410348ba53ec3485213178"
+   ]
+  }
+ }
+}

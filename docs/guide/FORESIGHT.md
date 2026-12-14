@@ -141,9 +141,9 @@ the statement is true. In `shadow` the sentence is kept in the report's monitori
 - **No service procedure can be learned on this tree.** A service call's arguments are text the model writes, and
   only their length is recorded, so induction stops before a service skill exists; a service skill could also only
   be checked by replay. A skill's learned exceptions are therefore tested with file and terminal skills.
-- **Transfer between acting and research is not shown beyond the fixed rule.** With source experience made
-  synthetically, research reached the independent page as soon with the fixed rule alone as with experience carried
-  over from acting, so the carried-over experience added nothing measurable.
+- **Transfer between acting and research is not shown beyond the fixed rule.** With source experience from real
+  action records (stand-in runs), the carried-over association made research read the independent page sooner, but
+  so did the same records with their outcomes shuffled, and so did the fixed rule alone.
 - **The research rule is hand-written.** Whether pages share one origin is decided by English word patterns
   (announcement words, reporting verbs, words for a first-hand check), tested on invented pages of fictional
   companies.
