@@ -905,6 +905,7 @@ class _Run:
         self.deferred = []                # events noted inside a fetch, written after it (flush_deferred)
         self.depth_stopped = self.escalated = None      # ADR-054: adaptive_depth / verification_escalation outcomes
         self.depth_seen = []                            # (claims of each page read, verified, contradictions)
+        self.foresee = None                             # PREDICTIVE: the research adapter (foresee.py), mode on only
         from .. import background         # background work the owner's quiet stops (ADR-050)
         self.held_when_quiet = background.held_task(db, self.id, self.origin)
 
@@ -1422,6 +1423,8 @@ class _Run:
         docs = [d for d in self.checkpoint.get("documents", []) if d["canonical_url"] != doc.canonical_url]
         self.save(documents=docs + [entry])
         self.documents.append(doc)
+        if self.foresee is not None:
+            self.foresee.after_read(doc)
         return sid
 
     def acquire(self, url, purpose="page"):
@@ -1728,6 +1731,8 @@ class _Run:
                 done.pop(entry["canonical_url"])
                 continue
             self.record(doc, provider=entry.get("provider"), api=entry["api"], search_date=entry.get("search_date"))
+        from . import foresee
+        self.foresee = foresee.open(self)           # None while the individual's foresight mode is off
         if self.is_done("reading"):
             return
         crawl = (self.checkpoint.get("context") or {}).get("crawl")
@@ -2164,27 +2169,37 @@ class _Run:
             self.record(doc, provider="crawl", api=False)
 
     # ---- monitoring (ADR-054) -----------------------------------------------------------------------------------
-    def depth_stop(self, doc) -> bool:
-        """adaptive_depth: after a page is read, count the statements that have MIN_GROUPS independent sources and
-        the contradictions among the pages read so far (the claims module's own extraction, clustering and
-        grouping, on copies: nothing is stored). True (stop reading) once DEPTH_MIN_PAGES pages were read, at least
-        one statement is verified and the last DEPTH_PATIENCE pages changed neither count. It only shortens the
-        reading inside the budget; what is read is evaluated exactly as before."""
-        from . import claims, monitoring
+    def page_claims(self, doc) -> list:
+        """The claims of one page read, by the claims module's own extraction ([] for a page that does not extract:
+        evaluate() decides about it). Copies: nothing is stored."""
         try:
-            found = self.extract_claims(doc, self.by_salience())
+            return list(self.extract_claims(doc, self.by_salience()))
         except Exception:      # an untrusted page that does not extract adds nothing here; evaluate() decides
-            found = []
-        everything = [c for page in self.depth_seen for c in page[0]] + list(found)
-        from . import emitted
+            return []
+
+    def scored(self, everything) -> list:
+        """`everything` (claims of the pages read so far) with origins stamped by the run's settings, clustered and
+        scored as evaluate() would (on copies: nothing is stored). depth_stop and the research foresight adapter
+        (foresee.py) read the pages read so far through it."""
+        from . import claims, emitted
         origins = claims.stamp_origins(everything, self.documents,
                                        attribution=self.cfg.attribution_independence,
                                        grouping=self.cfg.origin_grouping,
                                        derivation=self.cfg.source_derivation,
                                        echo=emitted.derivation_hook(self.db, everything, self.cfg))
         freshness = (self.checkpoint.get("assessment") or {}).get("freshness_class") or "stable"
-        scored = [claims.score(c, now=self.clock(), freshness_class=freshness, ttl_overrides=self.ttl_overrides(),
-                               origins=origins) for c in claims.cluster(everything)]
+        return [claims.score(c, now=self.clock(), freshness_class=freshness, ttl_overrides=self.ttl_overrides(),
+                             origins=origins) for c in claims.cluster(everything)]
+
+    def depth_stop(self, doc) -> bool:
+        """adaptive_depth: after a page is read, count the statements that have MIN_GROUPS independent sources and
+        the contradictions among the pages read so far (the claims module's own extraction, clustering and
+        grouping, on copies: nothing is stored). True (stop reading) once DEPTH_MIN_PAGES pages were read, at least
+        one statement is verified and the last DEPTH_PATIENCE pages changed neither count. It only shortens the
+        reading inside the budget; what is read is evaluated exactly as before."""
+        from . import monitoring
+        found = self.page_claims(doc)
+        scored = self.scored([c for page in self.depth_seen for c in page[0]] + list(found))
         counts = (monitoring.verified_count(scored), sum(len(c.contradicting) for c in scored))
         self.depth_seen.append((found, counts))
         history = [c for _, c in self.depth_seen]

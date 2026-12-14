@@ -122,8 +122,9 @@ def _measure_case(db, services, clock, case, n) -> dict:
                            "decision": (report.get("monitoring") or {}).get("decision")}}
 
 
-def measure() -> list[dict]:
-    """One measurement per case of corpus_announcements.CASES, in one scratch instance, offline."""
+def measure(foresight_mode: str | None = None, parts=None) -> list[dict]:
+    """One measurement per case of corpus_announcements.CASES, in one scratch instance, offline. `foresight_mode`
+    (None: the row absent, as shipped) and `parts` set the scratch individual's foresight mode."""
     web = A.build_web().start()
     web.server.handle_error = lambda request, client_address: None
     try:
@@ -132,6 +133,9 @@ def measure() -> list[dict]:
             db = store.create(path, C.T0, note="research baseline (offline, fictional corpus)")
             try:
                 state.set_config(db, {"enabled": True, "min_domain_interval": 0.0}, C.T0)
+                if foresight_mode is not None:
+                    from ...foresight import config as foresight_config
+                    foresight_config.set_mode(db, foresight_mode, parts)
                 clock = _Clock(C.T0)
                 services = svc_mod.build(db, path, fixture=web, providers=[CorpusProvider(A.search_results())],
                                          clock=clock, sleep=lambda seconds: None)

@@ -1,0 +1,282 @@
+"""The research side of foresight (PREDICTIVE spec 1.3 item 8, AM6, AM7): what the pages read so far say about
+where a statement comes from, as relation words of foresight.relations.
+
+Nothing here changes what counts as a source: claims.py's grouping, the verification state, the verdict and every
+evidence rule stay as they are. This is a separate signal computed beside them, on copies of the pages' claims
+(orchestrator._Run.page_claims / scored, the pipeline adaptive_depth reads while reading). It runs only when the
+individual's foresight mode (foresight.config) is not `off`; with the mode off nothing here is called.
+
+THE STATEMENT. Of the clusters the claims of the pages read so far form, the one supported by the most distinct pages
+(ties: more independent groups, then the statement's text) is the statement under question. Its supporting pages are
+the pages of its agreeing claims.
+
+THE DOMAIN RULE (one page that supports the statement; sentences split at . ! ?):
+- An OBSERVING sentence names a first-hand act of checking (tested, measured, counted, surveyed, inspected,
+  photographed, recorded, weighed, timed, sampled, audited, "on site", "we/I <checked>", "our lab/test/samples/
+  photographer/reporter/survey"), has no attributing form (below) and no negation (not, no, never, without, nor,
+  cannot, n't), and shares at least SHARED_TERMS terms with the statement (a term: a lowercase word of four or more
+  characters, or one holding a digit, that is not a stop word).
+- An ATTRIBUTING sentence repeats someone's announcement: it has an announcement word (announce*, unveil*, launch*,
+  introduc*, release, press release, statement, according to, spokesperson) or a reporting verb (said, says, told,
+  added, wrote, states, claims, expects, describes, promises, made) whose subject is "the company/firm/maker/
+  manufacturer" or a capitalised name (the announcing PARTY: its first word not a common sentence opening, lowercased,
+  is the party's key).
+- The page is `observed` (it rests on its own observation) when it has an observing sentence, whatever else it
+  quotes: a report that quotes a release AND adds its own measurement is independent. Otherwise it is `own` (the
+  announcing party's own page) when its host's name contains a party key named on a page read; otherwise `derived`
+  when it has an attributing sentence or quotes (in double quotes, 20 characters or more) a sentence another page
+  read also carries; otherwise `unattributed`.
+
+THE CUES (relations words, for the statement):
+- `common_origin`: at least two supporting pages are `own` or `derived`, they name at most one party, and no
+  supporting page is `unattributed` (every supporting page either attributes the statement to the one announcement,
+  is the announcer's page, or rests on its own observation);
+- `independent_observation`: at least one supporting page is `observed`;
+- `contradiction`: the statement's cluster holds a contradiction pair;
+- `stale`: the newest dated supporting claim is older than the question's freshness class allows
+  (temporal.is_stale; an undated statement is not called stale).
+relations.cues derives `redundant_confirmation` (common_origin without independent_observation).
+
+`accounts` is the number of `derived` supporting pages (the announcer's own page is the origin, not an account) and
+`independent` the number of `observed` ones: the numbers the sentence states.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import re
+
+from ..foresight import config as fconfig
+from ..foresight import relations
+
+SHARED_TERMS = 2
+MIN_QUOTE = 20
+
+_SENTENCE = re.compile(r"(?<=[.!?])[\"”']?\s+")
+_TERM = re.compile(r"[a-z0-9][a-z0-9-]*")
+_STOP = frozenset((
+    "that this with from which have been were their there about into after before than they them each what when "
+    "where while will would could should does said says also only just over under more most some such very true "
+    "your ours ourselves itself").split())
+_ATTRIBUTING = re.compile(
+    r"\b(?:announc(?:e|es|ed|ing|ement|ements)|unveil(?:s|ed|ing)?|launch(?:es|ed|ing)?|introduc(?:es|ed|ing)"
+    r"|press release|release|statement|according to|spokes(?:man|woman|person)"
+    r"|(?:company|firm|maker|manufacturer)(?:'s)? (?:says|said|told|added|wrote|writes|states|stated|claims|claimed"
+    r"|expects|expected|describes|described|promises|promised)"
+    r"|(?:says|said|told|added|wrote|states|stated|claims|claimed)(?: [a-z]+){0,2} (?:the )?(?:company|firm|maker"
+    r"|manufacturer))\b", re.IGNORECASE)
+_NAME = r"([A-Z][A-Za-z0-9&-]*(?: [A-Z][A-Za-z0-9&-]*){0,3})"
+_REPORTING = (r"(?:said|says|announced|announces|unveiled|unveils|launched|launches|introduced|introduces|added|told"
+              r"|wrote|writes|states|stated|made|expects|promises)")
+_NAMED = re.compile(_NAME + r" (?:today |this week |also )?" + _REPORTING + r"\b")
+_ACCORDING = re.compile(r"\baccording to (?:the |a |an )?(?:announcement |statement |release |press release )?"
+                        r"(?:by |from |of )?" + _NAME)
+_OBSERVING = re.compile(
+    r"\b(?:tested|measured|counted|surveyed|surveyor|inspected|photographed|recorded|weighed|timed|sampled|audited"
+    r"|on site|our (?:own )?(?:test|tests|measurement|measurements|samples|lab|laboratory|photographer|reporter"
+    r"|survey)|we (?:tested|measured|counted|weighed|timed|crossed|walked|checked|inspected|sampled)"
+    r"|i (?:tested|measured|counted|weighed|timed|checked))\b", re.IGNORECASE)
+_NEGATION = re.compile(r"\b(?:not|no|never|without|nor|cannot)\b|n't\b", re.IGNORECASE)
+_QUOTE = re.compile(r"[\"“]([^\"“”]{%d,400})[\"”]" % MIN_QUOTE)
+_OPENINGS = frozenset(("The", "A", "An", "In", "On", "At", "It", "Its", "This", "That", "These", "Those", "We", "I",
+                       "Our", "He", "She", "They", "But", "And", "As", "When", "While", "Also", "Customers", "Pricing",
+                       "Deliveries", "No", "New", "Each", "Twelve", "One", "Two", "Three", "Four", "Five", "Six"))
+PAGE_CLASSES = ("observed", "own", "derived", "unattributed")
+
+
+def terms(text: str) -> set:
+    """The terms of a text: lowercase words of four or more characters, or holding a digit, minus stop words."""
+    return {w for w in _TERM.findall((text or "").lower()) if (len(w) >= 4 or any(ch.isdigit() for ch in w))
+            and w not in _STOP}
+
+
+def sentences(text: str) -> list:
+    return [s.strip() for s in _SENTENCE.split(text or "") if s.strip()]
+
+
+def _party(name: str) -> str | None:
+    words = name.split()
+    while words and words[0] in _OPENINGS:
+        words = words[1:]
+    if not words:
+        return None
+    key = re.sub(r"[^a-z0-9]", "", words[0].lower())
+    return key if len(key) >= 3 else None
+
+
+def parties(text: str) -> set:
+    """The keys of the parties a text names as the speaker of a report or the source of an announcement."""
+    found = set()
+    for pattern in (_NAMED, _ACCORDING):
+        for m in pattern.finditer(text or ""):
+            key = _party(m.group(1))
+            if key:
+                found.add(key)
+    return found
+
+
+def attributing(sentence: str) -> bool:
+    """Whether a sentence repeats someone's announcement (module docstring)."""
+    return bool(_ATTRIBUTING.search(sentence) or _NAMED.search(sentence) or _ACCORDING.search(sentence))
+
+
+def observing(sentence: str, statement_terms: set) -> bool:
+    """Whether a sentence names a first-hand check of the statement (module docstring)."""
+    return bool(_OBSERVING.search(sentence)) and not attributing(sentence) and not _NEGATION.search(sentence) \
+        and len(terms(sentence) & statement_terms) >= SHARED_TERMS
+
+
+def _normal(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).split())
+
+
+def host_label(host: str) -> str:
+    """The host's name without dots, hyphens or its last label ("kaldersystems" of www.kaldersystems.example)."""
+    labels = [x for x in (host or "").lower().split(".") if x and x != "www"]
+    return re.sub(r"[^a-z0-9]", "", "".join(labels[:-1] if len(labels) > 1 else labels))
+
+
+def classify(text: str, host: str, statement_terms: set, party_keys, others=()) -> str:
+    """The class of one supporting page (PAGE_CLASSES, module docstring). `party_keys`: the parties named on the pages
+    read; `others`: the normalised texts of the other pages read (a quote one of them carries is shared)."""
+    said = sentences(text)
+    if any(observing(s, statement_terms) for s in said):
+        return "observed"
+    label = host_label(host)
+    if any(k in label for k in party_keys):
+        return "own"
+    if any(attributing(s) for s in said):
+        return "derived"
+    quotes = [_normal(q) for q in _QUOTE.findall(text or "")]
+    if any(q and len(q) >= MIN_QUOTE and q in other for q in quotes for other in others):
+        return "derived"
+    return "unattributed"
+
+
+@dataclass(frozen=True)
+class Situation:
+    """What the pages read so far say about the statement: the cues, the class of each supporting page (url -> class,
+    in reading order), the parties named, how many accounts are derived and how many pages rest on their own
+    observation."""
+    cues: relations.Cues = relations.Cues()
+    classes: dict = field(default_factory=dict)
+    parties: frozenset = frozenset()
+    accounts: int = 0
+    independent: int = 0
+    statement: str = ""
+
+
+def statement(scored):
+    """The cluster supported by the most distinct pages (module docstring), or None."""
+    def pages(c):
+        agree = set(c.supporting)
+        return {x.source_url for x in c.claims if x.id in agree}
+    ranked = [c for c in scored if pages(c)]
+    if not ranked:
+        return None
+    return sorted(ranked, key=lambda c: (-len(pages(c)), -c.independent_sources, c.statement))[0]
+
+
+def situation(pages, scored, *, stale=None) -> Situation:
+    """The situation of `pages` ([(Document, claims)] read so far, in reading order) given their claims clustered and
+    scored (`scored`). `stale(newest_dated_time) -> bool` says whether the statement is out of date (None: never)."""
+    st = statement(scored)
+    if st is None:
+        return Situation()
+    agree = set(st.supporting)
+    supporting = {x.source_url for x in st.claims if x.id in agree}
+    statement_terms = terms(st.statement)
+    docs = []
+    for doc, _ in pages:
+        keys = {doc.canonical_url, doc.final_url, doc.url}
+        if keys & supporting:
+            docs.append(doc)
+    texts = {id(d): _normal(d.text) for d, _ in pages}
+    named = set()
+    for d in docs:
+        named |= parties(d.text)
+    classes, named_by_origin = {}, set()
+    for d in docs:
+        others = [t for k, t in texts.items() if k != id(d)]
+        kind = classify(d.text, d.domain or _host(d.url), statement_terms, named, others)
+        classes[d.canonical_url or d.url] = kind
+        if kind in ("own", "derived"):
+            named_by_origin |= parties(d.text)
+    kinds = list(classes.values())
+    origin = sum(k in ("own", "derived") for k in kinds)
+    words = []
+    if origin >= 2 and len(named_by_origin) <= 1 and "unattributed" not in kinds:
+        words.append("common_origin")
+    if "observed" in kinds:
+        words.append("independent_observation")
+    if st.contradicting:
+        words.append("contradiction")
+    dated = [x.published_at for x in st.claims if x.id in agree and x.published_at is not None]
+    if stale is not None and dated and stale(max(dated)):
+        words.append("stale")
+    return Situation(relations.cues(*words), classes, frozenset(named_by_origin), kinds.count("derived"),
+                     kinds.count("observed"), st.statement)
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlsplit
+    return (urlsplit(url or "").hostname or "").lower()
+
+
+# ---- the adapter a research run holds ---------------------------------------------------------------------------------
+
+class Adapter:
+    """One research run's view of foresight: the pages read so far and their situation. Opened by `open(run)` when
+    the individual's foresight mode is not off."""
+
+    def __init__(self, run, mode: str, parts: frozenset):
+        self.run, self.mode, self.parts = run, mode, parts
+        self.broken = None                    # the error's type name once the adapter failed: it does nothing more
+        self.pages = []                       # [(Document, claims)] in reading order
+        self.situation = Situation()
+        for doc in list(run.documents):       # a resumed run's pages read before the interruption
+            self._add(doc)
+        self._update()
+
+    def _failed(self, exc) -> None:
+        """Any defect of the adapter switches it off for the rest of the run (research goes on as with the mode off);
+        the run's events record the error's type, best effort."""
+        self.broken = type(exc).__name__
+        try:
+            self.run.event("error", {"stage": "foresight", "error": self.broken}, "reading")
+        except Exception:     # noqa: BLE001 - a lost lease is seen by the run's own next write
+            pass
+
+    def _add(self, doc):
+        self.pages.append((doc, self.run.page_claims(doc)))
+
+    def _update(self):
+        from . import temporal
+        assessment = self.run.checkpoint.get("assessment") or {}
+        freshness = assessment.get("freshness_class") or "stable"
+        now = self.run.clock()
+
+        def stale(newest):
+            return temporal.is_stale(newest, freshness, now, ttl_overrides=self.run.ttl_overrides())[0]
+        everything = [c for _, found in self.pages for c in found]
+        self.situation = situation(self.pages, self.run.scored(everything) if everything else [], stale=stale)
+
+    def after_read(self, doc) -> None:
+        """A page was recorded: its claims join the pages read and the situation is computed again."""
+        if self.broken:
+            return
+        try:
+            self._add(doc)
+            self._update()
+        except Exception as exc:   # noqa: BLE001 - foresight never costs the task a page
+            self._failed(exc)
+
+
+def open(run):    # noqa: A001 - the adapter's one entry point, read as foresee.open(run)
+    """The run's adapter, or None when the individual's foresight mode is off (or the mode cannot be read: off)."""
+    try:
+        mode = fconfig.mode(run.db)
+        if mode == "off":
+            return None
+        return Adapter(run, mode, fconfig.parts(run.db))
+    except Exception:          # noqa: BLE001 - foresight never costs a research task anything: it stays off
+        return None
