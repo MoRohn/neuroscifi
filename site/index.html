@@ -135,6 +135,7 @@
       <ul>
         <li>The correction: ten dated updates were planted in a controlled source set (one correction and its copies, one confirmation, a near match for another project, an older period, a new item and unrelated news). Each was classed by the product's update triage; the What changed? answer was built from stored records, never from wording.</li>
         <li>The permission: a folder granted with <code>nsf nervous grant</code>, a rename asked in the console, the action loop with its file level and an independent read-back; then the grant withdrawn with <code>nsf nervous revoke</code> while the same action runs.</li>
+        <li>After the correction is accepted, the triage classes the update about a 2026 deadline as a change to the new deadline, where before it was an older period. That is a mistake of the product, shown as recorded.</li>
         <li>The model was a stand-in in both, and the clock fixed. Ids are renumbered and the scratch folder is written as <code>~/workspace</code>; nothing else is changed. A live run of these journeys is not shown here.</li>
         <li>The recordings: <a href="{{REPLAY_JOURNEY_A}}">the correction</a> and <a href="{{REPLAY_PERMISSION}}">the permission</a> as JSON, from <a href="https://github.com/MoRohn/neuroscifi/blob/main/tests/site_replays.py">the recorder</a>; the forms: <a href="https://github.com/MoRohn/neuroscifi/blob/main/src/neuroscifi/presence/web/answer-frame.mjs">answer-frame.mjs</a>.</li>
       </ul>
@@ -232,7 +233,7 @@
       </li>
     </ol>
   </div>
-  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> In the longest run, on the DGX&nbsp;Spark with the owner's own local model, 344 practice tasks: 12 to 14&nbsp;% succeeded, and not one was reported as checked when it was not. Learning from those runs has not yet shown a gain. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/STATUS.md">Read the measurements</a>.</p>
+  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> In the latest live run, on the DGX&nbsp;Spark with the owner's own local model, 344 practice tasks: 14 to 16&nbsp;% succeeded, and not one was reported as checked when it was not. Learning from those runs has not yet shown a gain. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/evidence/2026-12-13-v1rc-live/README.md">Read the measurements</a>.</p>
 </section>
 
 <!-- 4. Intelligence that evolves -->
@@ -309,8 +310,8 @@
         <p class="tag tag-on">On, once you allow a place</p>
         <p>It acts only in a place you granted, up to the risk you allowed, and one command stops everything. It calls a result checked only when it was read back another&nbsp;way.</p>
         <details class="tech"><summary>Technical path and measured limits</summary><ul>
-          <li>In the longest live run with the owner's own model, 344 practice tasks: 24 of 172 and 21 of 172 succeeded in the two arms (12 to 14&nbsp;%), and none was reported as checked when it was not (0 of 15, 0 of 11).</li>
-          <li>The release candidate's repairs of the action loop were measured with stand-in models only, not the live model (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/release/V1_RELEASE_RECORD.md">release record</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/STATUS.md">nervous system status</a>).</li>
+          <li>In one live run of the release candidate with the owner's own model (2026-12-13), 344 practice tasks: 27 of 172 and 24 of 172 succeeded in the two arms (14 to 16&nbsp;%), and none was reported as checked when it was not (0 of 14, 0 of 11). Before its repairs the same tasks gave 24 and 21 of 172 (12 to 14&nbsp;%); one run on each side cannot tell a difference this small from chance.</li>
+          <li>Live, the repairs fell short of what they did with stand-in models: the service tasks that ran out of their token budget rose from 36 to 78, and a new check refused 10 tasks whose target was there, because it looked for part of the target's name (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/release/V1_RELEASE_RECORD.md">release record</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/evidence/2026-12-13-v1rc-live/README.md">the live run</a>).</li>
           <li>Pocket and voice cannot start an action.</li>
         </ul></details>
       </div>
