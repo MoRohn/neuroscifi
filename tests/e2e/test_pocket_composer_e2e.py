@@ -260,7 +260,11 @@ COUNT_CAPTURES = """() => { window.__captures = 0;
     md.getUserMedia = function (c) { window.__captures += 1; return real.call(this, c); }; }"""
 # the test's Spark has no voice address: it also answers what the client sends of the engine's fake microphone (silence
 # in Chromium; a tone in Playwright's WebKit, which the client hears as speech and uploads: two 404s before this line)
-ALLOWED = """() => { const c = window.__nsfVoice.client;
+# Written once the panel's first reading of the voice services has landed (voice-ui.mjs refreshStatus, on mount):
+# a reading that lands later sets voiceIn and voiceOut back to what the services say, and the tap then opens the
+# voice page instead of capturing (red ci 49319423785, B6: on the slower runner the reading came after this)
+ALLOWED = """async () => { const c = window.__nsfVoice.client, health = document.querySelector('.nsfv-health');
+    while (health && health.textContent.startsWith('Checking')) await new Promise((ok) => setTimeout(ok, 20));
     c.t.post = async (op) => (op === 'capture' ? { granted: true } : {});
     c.t.audio = async () => ({});
     Object.assign(c, { session: 'ask-b', mode: 'voice_text', consented: true, consentedHere: true, voiceIn: true,
@@ -467,10 +471,20 @@ def test_nothing_focused_is_hidden_under_the_ask_box_with_its_state_line(spark, 
         except PlaywrightTimeoutError:
             hidden.append(page.evaluate(COVERED) or "covered for 250 ms")
     assert hidden == [], hidden
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    last = page.evaluate("""() => { const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
-        && e.getBoundingClientRect().height > 0); return Math.max(...kids.map(e => e.getBoundingClientRect().bottom)); }""")
-    assert last <= page.locator("#researchform").bounding_box()["y"] + 0.5, last
+    # the same contract as above, for the page's end: once the page has settled, with a deadline. The task goes on
+    # while the Tabs are pressed (a card or a report can still arrive and make the page longer), and the bottom scroll
+    # padding follows the box a frame later, so one scroll and one reading taken at once lost that race on the slower
+    # CI runner (828 against 581, run 49314925792); a page whose end stays under the box still fails here
+    end = """() => { window.scrollTo(0, document.documentElement.scrollHeight);
+        const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
+            && e.getBoundingClientRect().height > 0);
+        return [Math.max(...kids.map(e => e.getBoundingClientRect().bottom)),
+                document.getElementById('researchform').getBoundingClientRect().y]; }"""
+    try:
+        page.wait_for_function(f"() => {{ const [last, top] = ({end})(); return last <= top + 0.5; }}", timeout=3000)
+    except PlaywrightTimeoutError:
+        last, top = page.evaluate(end)
+        assert last <= top + 0.5, (last, top)
     assert page.problems == [], page.problems
 
 
