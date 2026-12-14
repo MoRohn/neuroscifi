@@ -18,7 +18,7 @@ choose is called at AM8's four action decision points only (relations.ACTION_POI
 own, the caller's flags carry what differs between points.
 
 `decide(...)` composes the fixed priorities (instinct.py), choose, intuition (the allowed choice with the lowest
-supported critic estimate) and deliberation (deliberate.py, seeded in intuition's order) into one choice. The fixed
+supported critic estimate at this decision point) and deliberation (deliberate.py, seeded in intuition's order) into one choice. The fixed
 priorities always apply, learned state or not: an inhibited choice is never chosen, and when the existing policy's
 choice is inhibited the first instinct recommendation's choice stands in for it (when the priorities leave no allowed
 choice at all, the existing choice is returned on route `existing`, `reserve_endangered`: the existing loop's own
@@ -129,7 +129,7 @@ def decide(point: str, cues: relations.Cues, allowed, existing: str, *, world, c
     estimates = {}
     for c in permitted:
         reads += 1
-        estimates[c] = critic.estimate(cues, c, now)
+        estimates[c] = critic.estimate(point, cues, c, now)
     supported = sorted((e.forecast, relations.CHOICES.index(c), c) for c, e in estimates.items()
                        if e is not None and not e.abstained)
     order = tuple(c for _, _, c in supported)
@@ -157,7 +157,7 @@ def decide(point: str, cues: relations.Cues, allowed, existing: str, *, world, c
     elif route.kind == "intuition":
         choice = order[0]
     elif route.kind == "deliberate":
-        plan = deliberation.deliberate(cues, permitted, world=world, critic=critic, now=now, seed_order=order)
+        plan = deliberation.deliberate(point, cues, permitted, world=world, critic=critic, now=now, seed_order=order)
         reads += plan.evaluations
         choice = plan.best
     elif existing in permitted:

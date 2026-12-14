@@ -489,7 +489,8 @@ def main(argv=None) -> int:
     p.add_argument("--repeat-old", type=float, default=REPEAT_P)
     p.add_argument("--check-view", choices=("usual", "second"), default="usual")
     p.add_argument("--foresight", default=None, help="a foresight arm (instincts_fixed, deliberation, intuition, "
-                   "full): the individuals run with that mode and parts, with a learning pass between blocks")
+                   "fixed_all, full): the individuals run with that mode and parts, with a learning pass between "
+                   "blocks")
     p.add_argument("--no-retry-not-landed", action="store_true", dest="no_retry",
                    help="the stand-in ignores the loop's statement that a write did not land (on by default here)")
     p.add_argument("--digest", action="store_true", help="print the curriculum digest of the seeds and stop")

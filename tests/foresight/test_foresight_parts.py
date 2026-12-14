@@ -39,6 +39,8 @@ def test_the_arms():
     assert config.ARMS["deliberation"] == ("active", ("instinct", "deliberation"))
     assert config.ARMS["intuition"] == ("active", ("instinct", "intuition"))
     assert config.ARMS["full"] == ("active", config.PARTS)
+    # every fixed part and nothing learned: full minus fixed_all isolates what the learned state adds
+    assert config.ARMS["fixed_all"] == ("active", ("instinct", "reflex", "correction"))
 
 
 def test_set_arm(db):
@@ -46,5 +48,8 @@ def test_set_arm(db):
     assert config.settings(db) == ("active", ("instinct",))
     config.set_arm(db, "full")
     assert config.settings(db) == ("active", config.PARTS)
+    config.set_arm(db, "fixed_all")
+    assert config.settings(db) == ("active", ("instinct", "reflex", "correction"))
+    assert config.parts(db) == ("instinct", "reflex", "correction")
     with pytest.raises(ValidationError):
         config.set_arm(db, "current")

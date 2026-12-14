@@ -36,9 +36,11 @@ MODES = ("off", "observe", "shadow", "active")
 # ranking the options), deliberation (the bounded lookahead), first reflexes (check before a repeat, suppress a needless
 # one, the reflex veto), the ego model (a demoted reader) and the owner's corrections.
 PARTS = ("instinct", "intuition", "deliberation", "reflex", "ego", "correction")
-# The evaluator's ablation arms: (mode, parts).
+# The evaluator's ablation arms: (mode, parts). `fixed_all` is every fixed part (instinct, reflex, correction) without
+# anything learned (no intuition, deliberation, ego): full minus fixed_all isolates what the learned state adds.
 ARMS = {"instincts_fixed": ("active", ("instinct",)), "deliberation": ("active", ("instinct", "deliberation")),
-        "intuition": ("active", ("instinct", "intuition")), "full": ("active", PARTS)}
+        "intuition": ("active", ("instinct", "intuition")), "fixed_all": ("active", ("instinct", "reflex", "correction")),
+        "full": ("active", PARTS)}
 _SALT = re.compile(r"[0-9a-f]{64}")
 _KIND = re.compile(r"[a-z][a-z0-9_]{0,31}")
 

@@ -76,6 +76,14 @@ repeat, or a suppression that left the change undone). The measured consequence 
 check, the repeats of the write after the decision, and the seconds of observations that showed nothing. A decision
 still open at the end with nothing settled resolves `unknown` (missing outcome).
 
+OUTCOME SOURCES (A2). A resolution is settled by readings the loop made itself (its views, the runner's final check,
+which can lag a mirror), so its source is `internal_readback`: foresight learns from it in the scope's own estimates
+but counts it in the `internal` column, never as competence evidence and never in the shared scope (foresight/learn.py).
+When the view the owner named for the place read the write's record and settled it, the source is `owner`: the owner's
+statement decided which reading counts. `independent_check`, a check by a different party, is never written here: the
+loop has none. Where the named view disagrees with the final check about the goal, the consequence the critic learns
+from (the goal unresolved, the effects observed) follows the named view (`named_goal`).
+
 The owner question (reflex + ego, no correction): when two views of one record disagree after an acknowledged write,
 the repeat is suppressed and the task's one informational question asks which view is right for this place
 (VIEWS_QUESTION, through the loop's existing `ask`), in plain words (tuning round 1, item 5): what each view showed, in
@@ -187,6 +195,7 @@ class Forethought:
         self._est = None
         self.writes: dict = {}
         self.open: list = []
+        self.src = "internal_readback"   # the outcome source of the resolution being made (source_of)
         self.facts: list = []
         self.note: str | None = None
         self.correction_used: str | None = None
@@ -271,9 +280,15 @@ class Forethought:
                 out.add(v.tool)
         return out
 
-    def ranked(self, views, final, prior: float) -> list:
-        """The views the learned order ranks (scorer.rank with ego likelihoods; module docstring), best first; views
-        tried NEVER_SHOWN times that never showed the record are remembered in `self.never`."""
+    def ranked(self, views, final, prior: float, cues) -> list:
+        """The views the learned order ranks (scorer.rank; module docstring), best first; views tried NEVER_SHOWN
+        times that never showed the record are remembered in `self.never`. A view errs in one way only: it shows the
+        earlier value when the change landed (a lag); it never shows the written value when the write did not land.
+        With a the view's ego agreement forecast and p = P(target_changed) (the world's forecast for these cues and
+        the view's choice word when supported, else 0.5): P(changed | landed) = clip((a - (1 - p)) / p, 0, 1),
+        P(old | landed) = 1 - that, P(old | not landed) = 1. A mirror that always shows the earlier value (a = 1 - p)
+        has the same outcome under both hypotheses and scores 0; a view whose supported agreement is below one half is
+        skipped."""
         observations = []
         for v in views:
             e = self.ego(v, final)
@@ -283,9 +298,13 @@ class Forethought:
                 if e.support < 1 and e.missing >= NEVER_SHOWN:
                     self.never.add(v.tool)
                 continue
-            r = min(max(e.forecast, 0.0), 1.0)
-            observations.append(scorer.Observation(v.tool, 1.0, {"landed": {"changed": r, "old": 1 - r},
-                                                                 "not_landed": {"changed": 1 - r, "old": r}},
+            if e.forecast < FLOOR:
+                continue
+            w = self.est.world.estimate(cues, self.channel(v, final), "target_changed", self.now())
+            p = 0.5 if w is None or w.abstained else w.forecast
+            shows = round(min(max((e.forecast - (1 - p)) / p, 0.0), 1.0), 9)      # rounding drops float noise at a = 1 - p
+            observations.append(scorer.Observation(v.tool, 1.0, {"landed": {"changed": shows, "old": 1 - shows},
+                                                                 "not_landed": {"old": 1.0}},
                                                    support={"landed": e.support, "not_landed": e.support}))
         if not observations:
             return []
@@ -296,7 +315,7 @@ class Forethought:
         by_name = {v.tool: v for v in views}
         return [by_name[s.name] for s in ranking.scored if s.score > 0]
 
-    def pick(self, w: Write, views, final, word: str) -> object | None:
+    def pick(self, w: Write, views, final, word: str, cues) -> object | None:
         """The view to read after `w` for the decided word (module docstring's cascade: correction, learned order,
         ego demotion, the fixed order)."""
         readable = [v for v in views if v.lister or w.title is not None]
@@ -309,7 +328,7 @@ class Forethought:
         demoted = self.demoted(readable, final)
         prior = 0.5
         if self.learned():
-            ranked = [v for v in self.ranked(readable, final, prior) if v.tool not in demoted]
+            ranked = [v for v in self.ranked(readable, final, prior, cues) if v.tool not in demoted]
             if word == "other_view":
                 ranked = [v for v in ranked if v != final]
             if ranked:
@@ -544,8 +563,10 @@ class Forethought:
                                     now=self.now(), budget_remaining=left, verify_reserve=reserve,
                                     candidates_disagree=candidates_disagree, write_uncertain=write_uncertain,
                                     reflex_applies=reflex_applies, reflex_state=reflex_state)
-            made = selection.Decision(made.route, bare.choice, bare.recommendations, None, bare.intuition_order,
-                                      made.evaluations + bare.evaluations)
+            # the route that decided is the existing policy under the fixed priorities, not the part that was refused
+            # (`no_trigger`: the schema pins the why words, and the part's refusal is the parts row itself)
+            made = selection.Decision(selection.Route("existing", ("no_trigger",)), bare.choice, bare.recommendations,
+                                      None, bare.intuition_order, made.evaluations + bare.evaluations)
         return made, (time.monotonic() - started) * 1000.0
 
     def instinct(self, point, cues, allowed, *, write_uncertain=False) -> str | None:
@@ -617,7 +638,7 @@ class Forethought:
         left, reserve = self.budget()
         view = None
         if word in relations.OBSERVING and left - 1 >= reserve:
-            view = self.pick(w, views, final, word)
+            view = self.pick(w, views, final, word, cues)
         if view is not None:
             word = foresee.choice_word(view, final)
         elif word in relations.OBSERVING:
@@ -685,7 +706,7 @@ class Forethought:
             word = policy if made.route.kind == "existing" or made.choice not in allowed else made.choice
         checked = None
         if self.part("reflex") and word in relations.OBSERVING:
-            view = self.pick(w, [v for v in views if v.tool not in w.readings], final, word)
+            view = self.pick(w, [v for v in views if v.tool not in w.readings], final, word, cues)
             if view is not None:
                 checked = view
                 self.facts.append({"kind": "checking", "view": view.tool})
@@ -748,7 +769,7 @@ class Forethought:
         wrong: two views of one copy agree with each other all the same."""
         demoted = self.demoted(views, final)
         if self.learned():
-            self.ranked(views, final, 0.5)                  # learns which views never show the record (self.never)
+            self.ranked(views, final, 0.5, self.write_cues(w, channel="same_channel", risk=None, views=views))   # learns which views never show the record (self.never)
         unread = [v for v in views if (v.lister or w.title is not None) and v.tool not in w.readings
                   and v.tool not in demoted and v.tool not in self.never]
         if not unread:
@@ -971,7 +992,7 @@ class Forethought:
         self.revoked.add(skill_id)
         for d in list(self.open):
             if d.point == "skill_match" and d.chosen == "use_reflex":
-                fstore.resolve(self.db, d.id, resolution="contradicted", source="independent_check", now=self.now(),
+                fstore.resolve(self.db, d.id, resolution="contradicted", source="internal_readback", now=self.now(),
                                attribution="action_failure", observed=["goal_unresolved"])
                 self.open.remove(d)
 
@@ -991,6 +1012,7 @@ class Forethought:
         views = self.views()
         final = foresee.final_reader(views)
         now = self.now()
+        goal_pass = self.named_goal(goal_pass)
         unresolved = None if goal_pass is None else not goal_pass
         failed = None
         for d in self.open:
@@ -1014,6 +1036,28 @@ class Forethought:
                 self.facts.append({"kind": "uncertain", "contradiction": contradiction})
         return {"facts": list(self.facts)} if self.facts else None
 
+    def named_goal(self, goal_pass: bool | None) -> bool | None:
+        """The goal's result the consequences are learned from: the final check's (the runner's reader, which can lag),
+        except that when the view the owner named for this place read a performed write's record and says otherwise
+        (every such reading `changed` is a pass, any `old` or `other` a fail), the named view's reading is the result
+        (the owner's statement decided which reading counts)."""
+        tool, _ = self.authoritative()
+        if tool is None or goal_pass is None:
+            return goal_pass
+        shown = [w.readings[tool] for w in self.writes.values() if w.performed and w.readings.get(tool) in
+                 ("changed", "old", "other")]
+        return goal_pass if not shown else all(r == "changed" for r in shown)
+
+    def source_of(self, w, truth) -> str:
+        """The outcome source of a resolution (relations.OUTCOME_SOURCES): `owner` when the view the owner named read
+        the write's record and settled it (the owner's statement decided which reading counts); else
+        `internal_readback`, a reading the loop made itself (its own views, the runner's final check). No check by
+        a different party exists in the loop, so `independent_check` is never written here."""
+        tool, _ = self.authoritative()
+        named = w is not None and tool is not None and w.readings.get(tool) in ("changed", "old", "other") \
+            and truth != "unknown"
+        return "owner" if named else "internal_readback"
+
     def close_one(self, d, goal_pass, unresolved, views, final, now) -> None:
         """Resolve one open decision (`close`)."""
         w = self.writes.get(d.write) if d.write is not None else None
@@ -1022,6 +1066,7 @@ class Forethought:
             truth, contradiction = w.past[d.performed_at]     # an observation is about its own performance
         if w is not None and w.noop and truth == "landed":
             truth = "unchanged"
+        self.src = self.source_of(w, truth)
         retries = max(0, (w.performed if w is not None else 0) - d.performed_at)
         seconds = d.seconds if d.reading == "not_shown" else 0.0
         kw = {"unresolved": unresolved, "retries": retries, "seconds": round(seconds, 3)} \
@@ -1043,7 +1088,7 @@ class Forethought:
             self.resolve_finish(d, goal_pass, views, final, observed, kw, now)
         elif d.point == "skill_match" and goal_pass is not None:
             fstore.resolve(self.db, d.id, resolution="supported" if goal_pass else "contradicted",
-                           source="independent_check", now=now,
+                           source=self.src, now=now,
                            attribution="none" if goal_pass else "action_failure",
                            observed=[] if goal_pass else ["goal_unresolved"], **kw)
         else:
@@ -1061,10 +1106,10 @@ class Forethought:
         said = {"changed": "landed", "old": "not_landed", "other": "changed_outside"}[reading]
         agrees = said == truth or (truth == "unchanged" and said == "landed")
         if agrees:
-            fstore.resolve(self.db, d.id, resolution="supported", source="independent_check", now=now,
+            fstore.resolve(self.db, d.id, resolution="supported", source=self.src, now=now,
                            attribution=self.attribution(truth), observed=observed, **kw)
         else:
-            fstore.resolve(self.db, d.id, resolution="contradicted", source="independent_check", now=now,
+            fstore.resolve(self.db, d.id, resolution="contradicted", source=self.src, now=now,
                            attribution="observation_error", observed=observed, **kw)
 
     def resolve_outcome(self, d, truth, observed, kw, now) -> None:
@@ -1072,18 +1117,18 @@ class Forethought:
             fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
             return
         fstore.resolve(self.db, d.id, resolution="supported" if truth in ("landed", "unchanged") else "contradicted",
-                       source="independent_check", now=now, attribution=self.attribution(truth), observed=observed,
+                       source=self.src, now=now, attribution=self.attribution(truth), observed=observed,
                        **kw)
 
     def resolve_retry(self, d, truth, observed, kw, now) -> None:
         if d.shifted and truth != "unknown":           # the place changed outside the act
             fstore.resolve(self.db, d.id, resolution="supported" if truth in ("landed", "unchanged") else
-                           "contradicted", source="independent_check", now=now, attribution="environment_change",
+                           "contradicted", source=self.src, now=now, attribution="environment_change",
                            observed=observed, **kw)
             return
         if d.settled_failure and truth != "unknown":     # the earlier write did not land: an action failure
             fstore.resolve(self.db, d.id, resolution="supported" if truth in ("landed", "unchanged") else
-                           "contradicted", source="independent_check", now=now, attribution="action_failure",
+                           "contradicted", source=self.src, now=now, attribution="action_failure",
                            observed=observed, **kw)
             return
         if d.chosen == "ask" or truth == "unknown":
@@ -1093,12 +1138,12 @@ class Forethought:
         if d.chosen == "retry":
             avoidable = d.truth_then == "landed"
             fstore.resolve(self.db, d.id, resolution="contradicted" if avoidable else "supported",
-                           source="independent_check", now=now,
+                           source=self.src, now=now,
                            attribution="poor_strategy" if avoidable else self.attribution(truth), observed=observed,
                            **kw)
         else:
             fstore.resolve(self.db, d.id, resolution="supported" if landed else "contradicted",
-                           source="independent_check", now=now,
+                           source=self.src, now=now,
                            attribution="none" if landed else "poor_strategy", observed=observed, **kw)
 
     def resolve_finish(self, d, goal_pass, views, final, observed, kw, now) -> None:
@@ -1114,7 +1159,7 @@ class Forethought:
                 wrong = True
         attribution = "observation_error" if wrong else "none" if goal_pass else "action_failure"
         fstore.resolve(self.db, d.id, resolution="supported" if goal_pass else "contradicted",
-                       source="independent_check", now=now, attribution=attribution, observed=observed, **kw)
+                       source=self.src, now=now, attribution=attribution, observed=observed, **kw)
 
 
 def _unformatted(text) -> str:

@@ -4,8 +4,9 @@ three estimators that never read each other's counts.
 The machinery. A `Table` holds, per key (relations.key: fixed words only), a `Cell` of decayed counts: `n` (outcomes
 observed, each weighted 0.5 ** (age / half-life)), `s` (the sum of the outcome values, 0..1), `ss` (their squares),
 `hi` (how many were above one half), plus counts that are never outcomes: `missing` (the outcome was not observed:
-counted and reported, never a failure) and `internal` (an outcome whose source is internal: a self-generated example,
-a replay or an internal read-back; kept apart, never evidence). An estimate is smoothed by Beta(1, 1): two
+counted and reported, never a failure) and `internal` (an outcome whose source is internal: a self-generated example
+or a replay is kept apart and never an outcome; the loop's own read-back, `own`, is counted as an outcome of its own
+scope AND marked here, so the cell says how much of its support is the loop's own reading, never competence evidence). An estimate is smoothed by Beta(1, 1): two
 pseudo-outcomes 0 and 1, so forecast = (s + 1) / (n + 2). For an outcome that is 0 or 1 (the world and ego models) the
 90 % interval is the 5 % and 95 % quantiles of Beta(1 + s, 1 + n - s); for a cost in 0..1 (the critic) it is the
 normal interval of the smoothed mean, mean +- 1.645 * sqrt(var / (n + 2)), clipped to 0..1. An estimate ABSTAINS (it
@@ -17,9 +18,10 @@ from the forecast, rounded; `age_days` is the time since the last observed outco
 The three estimators (LeCun's world model, critic, and the ego model of section 4.8):
 - `World`: P(effect | cues, choice) for each observable effect of relations.EFFECTS (target_changed,
   contradiction_appeared, goal_unresolved) - what may happen.
-- `Critic`: the later measured cost of a choice in a situation, trained only from observed later consequences:
+- `Critic`: the later measured cost of a choice at a decision point in a situation, trained only from observed later
+  consequences (the point is part of the key: after_write and before_retry consequences never mix):
   cost = (unresolved + min(retries, RETRY_CAP) / RETRY_CAP + min(wasted seconds, SECONDS_CAP) / SECONDS_CAP) / 3,
-  in 0..1, per (cues, choice).
+  in 0..1, per (point, cues, choice).
 - `Ego`: P(a channel's reading agreed with the later authoritative reading | environment class, channel) - "can I
   reliably establish it with the tools here", apart from "did it probably change".
 
@@ -108,15 +110,19 @@ class Table:
         self.half_life_days = _number(half_life_days, "half-life", 1e-9)
         self._cells: dict = {}
 
-    def add(self, key: str, value, at: float, *, internal: bool = False) -> None:
+    def add(self, key: str, value, at: float, *, internal: bool = False, own: bool = False) -> None:
         """Count one outcome of `key` at time `at`: `value` in 0..1, or None when it was not observed (missing).
-        `internal`: its source is internal (kept apart, never an outcome)."""
+        `internal`: its source is internal (kept apart, never an outcome). `own`: the loop's own reading settled it:
+        counted as an outcome like any other AND marked in `internal` (a missing own reading is only missing)."""
         relations.parse_key(key)
         at = _number(at, "at", 0)
         cell = self._cells.get(key, Cell())
-        if internal:
+        if internal and not own:
             self._cells[key] = replace(cell, internal=cell.internal + 1)
             return
+        if own and value is not None:
+            cell = replace(cell, internal=cell.internal + 1)
+            self._cells[key] = cell
         if value is None:
             self._cells[key] = replace(cell, missing=cell.missing + 1)
             return
@@ -270,7 +276,7 @@ class World(_Estimator):
         relations.check_word(effect, relations.EFFECTS, "effect")
         return relations.key(cues, choice, effect)
 
-    def observe(self, cues, choice: str, effects, at: float, *, internal: bool = False) -> None:
+    def observe(self, cues, choice: str, effects, at: float, *, internal: bool = False, own: bool = False) -> None:
         """Count what followed `choice` in `cues`: `effects` the effect words observed (the others did not happen), or
         None when the outcome was not observed (every effect counted missing)."""
         seen = None if effects is None else set(effects)
@@ -278,7 +284,7 @@ class World(_Estimator):
             raise ValueError("effects are words of relations.EFFECTS")
         for effect in relations.EFFECTS:
             self.table.add(self.key(cues, choice, effect), None if seen is None else float(effect in seen), at,
-                           internal=internal)
+                           internal=internal, own=own)
 
     def estimate(self, cues, choice: str, effect: str, now: float) -> Estimate | None:
         return self._read(self.key(cues, choice, effect), now, binary_estimate)
@@ -299,19 +305,20 @@ class Critic(_Estimator):
     kind = "critic"
 
     @staticmethod
-    def key(cues, choice: str) -> str:
+    def key(point: str, cues, choice: str) -> str:
+        relations.check_word(point, relations.DECISION_POINTS, "decision point")
         relations.check_word(choice, relations.CHOICES, "choice")
-        return relations.key(cues, choice)
+        return relations.key(point, cues, choice)
 
-    def observe(self, cues, choice: str, at: float, *, unresolved: bool | None, retries: int = 0,
-                wasted_seconds: float = 0.0, internal: bool = False) -> None:
-        """Count the measured consequence of `choice` in `cues`; `unresolved` None: the later consequence was not
-        observed (missing)."""
+    def observe(self, point: str, cues, choice: str, at: float, *, unresolved: bool | None, retries: int = 0,
+                wasted_seconds: float = 0.0, internal: bool = False, own: bool = False) -> None:
+        """Count the measured consequence of `choice` at `point` in `cues`; `unresolved` None: the later consequence
+        was not observed (missing)."""
         value = None if unresolved is None else critic_cost(unresolved, retries, wasted_seconds)
-        self.table.add(self.key(cues, choice), value, at, internal=internal)
+        self.table.add(self.key(point, cues, choice), value, at, internal=internal, own=own)
 
-    def estimate(self, cues, choice: str, now: float) -> Estimate | None:
-        return self._read(self.key(cues, choice), now, mean_estimate)
+    def estimate(self, point: str, cues, choice: str, now: float) -> Estimate | None:
+        return self._read(self.key(point, cues, choice), now, mean_estimate)
 
 
 class Ego(_Estimator):
@@ -326,12 +333,13 @@ class Ego(_Estimator):
         return relations.key(env_class, channel)
 
     def observe(self, env_class: str, channel: str, agreed: bool | None, at: float, *,
-                internal: bool = False) -> None:
+                internal: bool = False, own: bool = False) -> None:
         """Count whether the channel's reading agreed with the later authoritative one (None: no authoritative reading
         came)."""
         if agreed is not None and not isinstance(agreed, bool):
             raise ValueError("agreed is True, False or None")
-        self.table.add(self.key(env_class, channel), None if agreed is None else float(agreed), at, internal=internal)
+        self.table.add(self.key(env_class, channel), None if agreed is None else float(agreed), at, internal=internal,
+                       own=own)
 
     def estimate(self, env_class: str, channel: str, now: float) -> Estimate | None:
         return self._read(self.key(env_class, channel), now, binary_estimate)

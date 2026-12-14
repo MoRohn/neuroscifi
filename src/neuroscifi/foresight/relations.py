@@ -49,9 +49,10 @@ ASSOC_KINDS = ("world", "critic", "ego", "cue", "skill_exception", "order")
 SHARED_SCOPE = "shared"
 NO_PROJECT = "no_project"
 FIXED_SCOPES = (SHARED_SCOPE, NO_PROJECT)
-# Every word that may stand in a key part (an environment class may also be a 16-hex digest, ANY_CLASS the aggregate).
+# Every word that may stand in a key part (an environment class may also be a 16-hex digest, ANY_CLASS the aggregate;
+# the decision points key the critic: the cost of a choice at one point is not the cost of it at another).
 ANY_CLASS = "any"
-KEY_WORDS = frozenset(CUE_WORDS + CHOICES + EFFECTS + CHANNELS + (ANY_CLASS,))
+KEY_WORDS = frozenset(CUE_WORDS + CHOICES + EFFECTS + CHANNELS + DECISION_POINTS + (ANY_CLASS,))
 # The association that crosses domains (AM6): the derived cue and the choice to seek the separating observation.
 SHARED_ORDER_KEY = "redundant_confirmation|seek_separating_observation"
 # Its baseline: the same association pooled over all cues (every observing record), the action-independent rate.

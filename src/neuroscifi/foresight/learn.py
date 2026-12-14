@@ -8,29 +8,41 @@ in one of two orders, so the two can be compared under the same budget:
 - `priority`: highest first by
       priority(r) = w(r) * min(1, |v - m| / ((n + 3) * (margin + MARGIN_EPS))) * (k + 1) / (N + K)
   the estimated decision change times the likelihood of meeting the situation again. v is the record's measured
-  later cost (estimate.critic_cost); m and n are the parent's critic forecast and support for (cues, chosen) in the
-  record's scope (m = 0.5, n = 0 when the parent has none), so |v - m| / (n + 3) is how far one more outcome moves the
+  later cost (estimate.critic_cost); m and n are the parent's critic forecast and support for (point, cues, chosen) in
+  the record's scope (m = 0.5, n = 0 when the parent has none), so |v - m| / (n + 3) is how far one more outcome moves the
   smoothed estimate (surprises move it most); margin is the distance from m to the nearest critic forecast of
   another allowed choice in the same cues, an untried or abstaining one counted at deliberate.UNKNOWN_COST (0.5) as
   deliberation counts it (1 when no other choice is allowed: nothing can change), so a near-miss, an estimate close
   to changing the decision, scores high; k is how many pending records share the record's (scope, cues) situation, N the pending
   records and K the distinct situations (recurrence). w = REPLAY_WEIGHT (2) for a successful exception (a decision
   taken under a learned reflex exception that was supported) and for a regression case (an outcome at least SURPRISE,
-  0.5, from the parent's supported forecast: a previously reliable estimate failing), else 1. A record with an
-  internal outcome source or no observed consequence has priority 0: it cannot be external evidence for a decision.
+  0.5, from the parent's supported forecast: a previously reliable estimate failing), else 1. A record
+  with a replay or self-generated source, or no observed consequence, has priority 0; the loop's own read-back
+  (`internal_readback`) is usable for the scope's local estimates and has a priority like any other.
 - `uniform`: a fixed pseudo-random order (the SHA-256 of the record's id), blind to content.
 
 Each processed record updates only the keys it touches, in its scope (the `shared` scope gets only fixed-word keys
 of SHARED_KINDS): `world` (each effect observed or not, unless the result was missing or attributed to an
-observation error: then counted missing), `critic` (the measured cost; missing when not observed), `ego` (when the
+observation error: then counted missing), `critic` (the measured cost at the record's decision point: the key is (point, cues, choice), so after_write and
+before_retry consequences never mix; missing when not observed), `ego` (when the
 record names a channel and an environment class: the channel agreed unless the attribution is `observation_error`;
 an unknown resolution is missing), `cue` (for each cue word: was the later cost above COSTLY, also in `shared`),
 `order` (an observing choice: did it settle the question; in `shared` the association of AM6,
 relations.SHARED_ORDER_KEY, for records whose cues hold `redundant_confirmation`, and the choice word alone,
 relations.SHARED_POOLED_KEY, for every observing record: the rate of observing pooled over all cues, which a
 learned cue preference must beat, with 90 % intervals apart, before webcortex/foresee.learned moves a candidate).
-Counts decay by the half-life as they are added (estimate.Table). A record whose outcome source is internal (self-generated, a replay, an internal
-read-back) is counted only in the keys' separate `internal` count, never as an outcome.
+Counts decay by the half-life as they are added (estimate.Table).
+
+Outcome sources. An external source (the owner, a checker, an authoritative or independent reading) is competence
+evidence: counted in the scope and, for the kinds that cross, in `shared`. The loop's own read-back
+(`internal_readback`: the readings the loop itself made, its views and the runner's final check, which can lag) is
+counted as an outcome in its OWN scope's keys, so the scope's local estimates can use it, and marked in each key's
+`internal` count; it is never counted in the `shared` scope (no competence evidence crosses scopes) and the summary
+reports it in `internal`, not `counted`. A replay or self-generated example is counted only in the keys' `internal`
+count, never as an outcome. `_external` is the competence rule, `_local` what local estimates may use. The critic keys
+carry the decision point: the adopted version built before the point was added holds keys without it, which nothing
+reads and which decay; the next consolidation passes rebuild the critic from new records (and the owner adopts the
+version they make).
 
 Contradiction. A key whose estimate was supported before the pass and receives an outcome at least
 CONTRADICTION_GAP (0.8) from that forecast (an outcome it gave at most a one-in-five chance) counts a contradiction;
@@ -95,6 +107,11 @@ def _external(record):
     return record["outcome_source"] in relations.EXTERNAL_SOURCES
 
 
+def _local(record):
+    """Usable for the scope's own estimates: external evidence or the loop's own read-back."""
+    return _external(record) or record["outcome_source"] == "internal_readback"
+
+
 class _Parent:
     """The parent version's critic estimates, read per scope once."""
 
@@ -125,11 +142,11 @@ def _spread(estimate):
 def priority(record, parent_critic, recurrence: float, now: float) -> float:
     """The priority of one record (module docstring); `recurrence` = (k + 1) / (N + K)."""
     v = _cost(record)
-    if v is None or not _external(record):
+    if v is None or not _local(record):
         return 0.0
-    e = parent_critic.estimate(record["cues"], record["chosen"], now)
+    e = parent_critic.estimate(record["point"], record["cues"], record["chosen"], now)
     m, n = (0.5, 0.0) if e is None else (e.forecast, e.support)
-    others = [parent_critic.estimate(record["cues"], c, now) for c in record["allowed"] if c != record["chosen"]]
+    others = [parent_critic.estimate(record["point"], record["cues"], c, now) for c in record["allowed"] if c != record["chosen"]]
     others = [UNKNOWN_COST if o is None or o.abstained else o.forecast for o in others]
     margin = min(abs(m - o) for o in others) if others else 1.0
     change = min(1.0, abs(v - m) / ((n + 3) * (margin + MARGIN_EPS)))
@@ -167,9 +184,10 @@ class _Work:
                 self.rows[(scope, kind, key)] = [0, "active", None]
         return self.rows[(scope, kind, key)]
 
-    def add(self, scope, kind, key, value, at, *, internal=False, binary=True):
-        """Count one outcome; an external outcome far from the key's supported forecast as it stood before this pass
-        counts a contradiction (module docstring)."""
+    def add(self, scope, kind, key, value, at, *, internal=False, own=False, binary=True):
+        """Count one outcome; an outcome (external or the loop's own, not a replay's) far from the key's supported
+        forecast as it stood before this pass counts a contradiction (module docstring). `own`: the loop's own
+        read-back (estimate.Table.add)."""
         mark = self._load(scope, kind, key, at, binary)
         if mark[1] == "retired":
             return
@@ -177,7 +195,7 @@ class _Work:
             mark[0] = mark[0] + 1 if abs(value - mark[2]) >= CONTRADICTION_GAP else 0
             if mark[0] >= CONTRADICTION_LIMIT:
                 mark[1] = "retired"
-        self._table(scope, kind).add(key, value, at, internal=internal)
+        self._table(scope, kind).add(key, value, at, internal=internal, own=own)
 
     def write(self):
         retired = 0
@@ -189,29 +207,35 @@ class _Work:
 
 
 def _count(work, record, at):
-    """Update the keys one record touches (module docstring)."""
-    internal = record["outcome_source"] in relations.INTERNAL_SOURCES      # a missing result is counted missing
+    """Update the keys one record touches (module docstring). The loop's own read-back counts in its own scope only."""
+    source = record["outcome_source"]
+    own = source == "internal_readback"
+    internal = source in relations.INTERNAL_SOURCES and not own     # a missing result is counted missing
     scope, cues, chosen = record["scope"], record["cues"], record["chosen"]
     trusted = record["observed"] is not None and record["attribution"] != "observation_error"
+    where_shared = () if own else (relations.SHARED_SCOPE,)         # no competence evidence crosses scopes
     for effect in relations.EFFECTS:
         value = float(effect in record["observed"]) if trusted else None
-        work.add(scope, "world", relations.key(cues, chosen, effect), value, at, internal=internal)
+        work.add(scope, "world", relations.key(cues, chosen, effect), value, at, internal=internal, own=own)
     cost = _cost(record)
-    work.add(scope, "critic", relations.key(cues, chosen), cost, at, internal=internal, binary=False)
+    work.add(scope, "critic", relations.key(record["point"], cues, chosen), cost, at, internal=internal, own=own,
+             binary=False)
     context = record["context"]
     if "channel" in context and "env_class" in context:
         agreed = None if record["resolution"] == "unknown" else float(record["attribution"] != "observation_error")
-        work.add(scope, "ego", relations.key(context["env_class"], context["channel"]), agreed, at, internal=internal)
+        work.add(scope, "ego", relations.key(context["env_class"], context["channel"]), agreed, at,
+                 internal=internal, own=own)
     if cost is not None:
         for word in cues.words:
-            for where in (scope, relations.SHARED_SCOPE):
-                work.add(where, "cue", relations.key(word), float(cost > COSTLY), at, internal=internal)
+            for where in (scope, *where_shared):
+                work.add(where, "cue", relations.key(word), float(cost > COSTLY), at, internal=internal, own=own)
     if chosen in relations.OBSERVING:
         settled = None if record["resolution"] == "unknown" else float(record["resolution"] == "supported")
-        work.add(scope, "order", relations.key(cues, chosen), settled, at, internal=internal)
-        work.add(relations.SHARED_SCOPE, "order", relations.SHARED_POOLED_KEY, settled, at, internal=internal)
-        if "redundant_confirmation" in cues:
-            work.add(relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY, settled, at, internal=internal)
+        work.add(scope, "order", relations.key(cues, chosen), settled, at, internal=internal, own=own)
+        for where in where_shared:
+            work.add(where, "order", relations.SHARED_POOLED_KEY, settled, at, internal=internal)
+            if "redundant_confirmation" in cues:
+                work.add(where, "order", relations.SHARED_ORDER_KEY, settled, at, internal=internal)
 
 
 def _exceptions(db, version, scopes_skills):
@@ -219,7 +243,7 @@ def _exceptions(db, version, scopes_skills):
     written = 0
     for scope, skill in sorted(scopes_skills):
         outcomes = [d for d in store.decisions(db, scope=scope, resolved=True)
-                    if d["context"].get("skill") == skill and d["chosen"] == "use_reflex" and _external(d)
+                    if d["context"].get("skill") == skill and d["chosen"] == "use_reflex" and _local(d)
                     and d["resolution"] in ("supported", "contradicted")]
         failures = [set(d["cues"].words) for d in outcomes if d["resolution"] == "contradicted"]
         successes = [set(d["cues"].words) for d in outcomes if d["resolution"] == "supported"]
@@ -259,7 +283,7 @@ def consolidate(db, now: float, *, budget: int, order: str = "priority",
         noise, live = [], []
         for r in pending:
             critic = parent.critic(r["scope"])
-            (noise if _noise(critic.estimate(r["cues"], r["chosen"], now)) else live).append(r)
+            (noise if _noise(critic.estimate(r["point"], r["cues"], r["chosen"], now)) else live).append(r)
         if order == "priority":
             situations = {}
             for r in live:
@@ -285,7 +309,7 @@ def consolidate(db, now: float, *, budget: int, order: str = "priority",
                 summary["missing"] += 1
             else:
                 summary["counted"] += 1
-            if r["point"] == "skill_match" and r["context"].get("skill") and _external(r):
+            if r["point"] == "skill_match" and r["context"].get("skill") and _local(r):
                 skills.add((r["scope"], r["context"]["skill"]))
         summary["keys"], summary["retired"] = work.write()
         summary["exceptions"] = _exceptions(db, candidate, skills)
@@ -402,12 +426,14 @@ def _ended():
 def shadow_report(db, version_id: str, *, half_life_days: float = HALF_LIFE_DAYS) -> dict:
     """What version `version_id` would have done on the resolved decisions that did not build it (records consumed by
     neither it nor an ancestor: later ones, and those beyond a pass's budget), against what was chosen and how it
-    ended. Per decision with an external outcome: its world forecasts of the chosen option's effects against the
+    ended. Per decision with a local outcome (external or the loop's own read-back): its world forecasts of the chosen option's effects against the
     effects observed (Brier score; an abstaining or absent estimate counts in `no_forecast`, never as a forecast);
     for the four action decision points, select.decide re-run on the stored inputs with this version's associations
     (route `existing`: it gives no choice of its own, `abstained`; else `same` or `changed`), and for each of `same`
-    and `changed` how the choice actually made ended (resolution counts, mean measured cost). Decisions with internal
-    or missing outcomes are counted apart. With no out-of-sample decision every figure is None and `warnings` says
+    and `changed` how the choice actually made ended (resolution counts, mean measured cost). Decisions whose
+    outcome came from the loop's own read-back are out-of-sample like external ones (they are what a scope's local
+    estimates learn from); those with replay or self-generated outcomes (`internal`) or missing ones are counted
+    apart. With no out-of-sample decision every figure is None and `warnings` says
     `no_out_of_sample`: no figure stands for a candidate nothing has checked."""
     held = store.version(db, store.check_id(version_id, "version"))
     if held is None:
@@ -421,10 +447,10 @@ def shadow_report(db, version_id: str, *, half_life_days: float = HALF_LIFE_DAYS
     for d in store.decisions(db, resolved=True):
         if d["consolidated_in"] in built:
             continue
-        if d["outcome_source"] in relations.INTERNAL_SOURCES:
+        if d["outcome_source"] in relations.INTERNAL_SOURCES and d["outcome_source"] != "internal_readback":
             out["internal"] += 1
             continue
-        if not _external(d):
+        if not _local(d):
             out["missing"] += 1
             continue
         out["out_of_sample"] += 1
