@@ -189,15 +189,23 @@ def test_console_cancel_is_next_to_the_field_and_each_stage_is_said_once(researc
     details_by_keyboard(page, "#askForm")
     cancel.focus()
     page.keyboard.press("Enter")
-    expect(page.locator("#askForm .ask-details-item[data-mark='finished']")).to_have_text("Cancelled (finished)", timeout=30_000)
+    # V1 P-d (spec 5, brief 6): once the task the owner cancelled has stopped, the line says what was kept (in place of
+    # the bare "Cancelled") and Details holds its card, whose goal carries the status word
+    ending = "“Where does the okapi live?” stopped before it finished."
+    expect(page.locator("#askStatus")).to_have_text(re.compile("^" + re.escape(ending + " Kept: ") + ".+" +
+                                                               re.escape(". Nothing restarts by itself.") + "$"),
+                                                    timeout=30_000)
+    expect(page.locator("#askForm .ask-details-item", has_text=re.compile("^cancelled$"))).to_have_count(1)
     expect(page.locator("#askForm [data-action='dismiss']")).to_have_count(0)      # no Dismiss (fix round, M4)
     page.wait_for_timeout(2500)
     heard = page.evaluate("window.heard")
     print("S1 heard:", heard)
     # each stage once: one region says Reading (the entity where it leads with this task, else the thread), and the
-    # ending is said by the thread alone (#researchLive leaves the focus task to it)
+    # ending is said by the thread alone, once (#researchLive leaves the focus task to it), and no region says it a
+    # second time as the bare "Cancelled"
     assert len(regions_saying(heard, "Reading", step=2)) == 1, heard
-    assert regions_saying(heard, "Cancelled") == ["thread"], heard
+    assert [who for who, t in heard if t.startswith(ending)] == ["thread"], heard
+    assert regions_saying(heard, "Cancelled") == [], heard
     thread = [t for who, t in heard if who == "thread"]
     assert len(thread) == len(set(thread)), heard          # the thread never says the same thing twice
     assert not page.problems, page.problems
