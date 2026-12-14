@@ -1,0 +1,638 @@
+{
+ "standard_ask": [
+  {
+   "seconds": 1.022,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "standard install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/model.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "the search engine runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "model",
+      "detail": "the local model runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "memory",
+      "detail": "memory by meaning runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "voice",
+      "detail": "voice runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "qwen3-30b-a3b-instruct-2507-fp8 answered in 0.4 s",
+      "fix": null,
+      "latency_ms": 440.7,
+      "model": "qwen3-30b-a3b-instruct-2507-fp8",
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/model.sqlite",
+    "example": null,
+    "exit": 3,
+    "first_answer": "Hi there! I'm so happy to see you! \ud83d\ude0a",
+    "profile": "full",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  }
+ ],
+ "standard_no_ask": [
+  {
+   "seconds": 0.499,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "standard install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/model.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "the search engine runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "model",
+      "detail": "the local model runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "memory",
+      "detail": "memory by meaning runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "voice",
+      "detail": "voice runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "the model qwen3-30b-a3b-instruct-2507-fp8 answers at http://127.0.0.1:8811/v1 (not asked: --no-ask)",
+      "fix": null,
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/model.sqlite",
+    "example": null,
+    "exit": 3,
+    "first_answer": null,
+    "profile": "full",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  },
+  {
+   "seconds": 0.491,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "standard install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/model.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "the search engine runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "model",
+      "detail": "the local model runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "memory",
+      "detail": "memory by meaning runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "voice",
+      "detail": "voice runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "the model qwen3-30b-a3b-instruct-2507-fp8 answers at http://127.0.0.1:8811/v1 (not asked: --no-ask)",
+      "fix": null,
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/model.sqlite",
+    "example": null,
+    "exit": 3,
+    "first_answer": null,
+    "profile": "full",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  },
+  {
+   "seconds": 0.536,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "standard install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/model.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "the search engine runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "model",
+      "detail": "the local model runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "memory",
+      "detail": "memory by meaning runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "voice",
+      "detail": "voice runs and answers",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "the model qwen3-30b-a3b-instruct-2507-fp8 answers at http://127.0.0.1:8811/v1 (not asked: --no-ask)",
+      "fix": null,
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/model.sqlite",
+    "example": null,
+    "exit": 3,
+    "first_answer": null,
+    "profile": "full",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  }
+ ],
+ "core_example": [
+  {
+   "seconds": 0.58,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "core install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/core.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "not part of the core install (nsf setup --with search adds the search engine)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "model",
+      "detail": "not part of the core install (nsf setup --with model adds the local model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "memory",
+      "detail": "not part of the core install (nsf setup --with memory adds memory by meaning)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "voice",
+      "detail": "not part of the core install (nsf setup --with voice adds voice)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "no model is configured, so your Neuro agent answers extractively (from your own records and the sources found) until one is (nsf llm config --url URL)",
+      "extractive": true,
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "example",
+      "detail": "a sample task ran offline on a separate example individual, removed afterwards",
+      "fix": null,
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/core.sqlite",
+    "example": {
+     "answer": "3.3 mm on an average day over 7 days; the most in one day was 12 mm.",
+     "evidence": [
+      "the example file example-rainfall.csv (59 bytes, sha256 5d7d2d0b5953\u2026), kept by the artifact store and read back with its hash checked",
+      "read as a csv table: the bytes are text (valid UTF-8); 8 lines with the same 2 comma-separated fields; the file name ends in .csv, which agrees",
+      "the column rain_mm: 7 values, 0 missing; mean 3.286 and largest 12 (min, max, mean and population standard deviation over the finite values)"
+     ],
+     "label": "example",
+     "question": "How much rain fell on an average day of this example week, and what was the most in one day?",
+     "removed": true
+    },
+    "exit": 3,
+    "first_answer": null,
+    "profile": "core",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  },
+  {
+   "seconds": 0.59,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "core install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/core.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "not part of the core install (nsf setup --with search adds the search engine)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "model",
+      "detail": "not part of the core install (nsf setup --with model adds the local model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "memory",
+      "detail": "not part of the core install (nsf setup --with memory adds memory by meaning)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "voice",
+      "detail": "not part of the core install (nsf setup --with voice adds voice)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "no model is configured, so your Neuro agent answers extractively (from your own records and the sources found) until one is (nsf llm config --url URL)",
+      "extractive": true,
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "example",
+      "detail": "a sample task ran offline on a separate example individual, removed afterwards",
+      "fix": null,
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/core.sqlite",
+    "example": {
+     "answer": "3.3 mm on an average day over 7 days; the most in one day was 12 mm.",
+     "evidence": [
+      "the example file example-rainfall.csv (59 bytes, sha256 5d7d2d0b5953\u2026), kept by the artifact store and read back with its hash checked",
+      "read as a csv table: the bytes are text (valid UTF-8); 8 lines with the same 2 comma-separated fields; the file name ends in .csv, which agrees",
+      "the column rain_mm: 7 values, 0 missing; mean 3.286 and largest 12 (min, max, mean and population standard deviation over the finite values)"
+     ],
+     "label": "example",
+     "question": "How much rain fell on an average day of this example week, and what was the most in one day?",
+     "removed": true
+    },
+    "exit": 3,
+    "first_answer": null,
+    "profile": "core",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  },
+  {
+   "seconds": 0.551,
+   "exit": 3,
+   "report": {
+    "checks": [
+     {
+      "check": "setup",
+      "detail": "core install, set up by nsf setup",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "individual",
+      "detail": "/tmp/claude-1000/m1/hw/s/core.sqlite opens and is kept safe",
+      "fix": null,
+      "note": null,
+      "status": "ready"
+     },
+     {
+      "check": "console",
+      "detail": "the owner console can start (port 8766 is free)",
+      "fix": null,
+      "status": "ready"
+     },
+     {
+      "check": "pocket",
+      "detail": "Pocket is not set up",
+      "fix": "nsf setup",
+      "status": "needs attention"
+     },
+     {
+      "check": "search",
+      "detail": "not part of the core install (nsf setup --with search adds the search engine)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "model",
+      "detail": "not part of the core install (nsf setup --with model adds the local model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "memory",
+      "detail": "not part of the core install (nsf setup --with memory adds memory by meaning)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "voice",
+      "detail": "not part of the core install (nsf setup --with voice adds voice)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "vision",
+      "detail": "not installed by this setup (nsf setup --with vision adds the vision model)",
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "first answer",
+      "detail": "no model is configured, so your Neuro agent answers extractively (from your own records and the sources found) until one is (nsf llm config --url URL)",
+      "extractive": true,
+      "fix": null,
+      "status": "left out"
+     },
+     {
+      "check": "example",
+      "detail": "a sample task ran offline on a separate example individual, removed afterwards",
+      "fix": null,
+      "status": "ready"
+     }
+    ],
+    "db": "/tmp/claude-1000/m1/hw/s/core.sqlite",
+    "example": {
+     "answer": "3.3 mm on an average day over 7 days; the most in one day was 12 mm.",
+     "evidence": [
+      "the example file example-rainfall.csv (59 bytes, sha256 5d7d2d0b5953\u2026), kept by the artifact store and read back with its hash checked",
+      "read as a csv table: the bytes are text (valid UTF-8); 8 lines with the same 2 comma-separated fields; the file name ends in .csv, which agrees",
+      "the column rain_mm: 7 values, 0 missing; mean 3.286 and largest 12 (min, max, mean and population standard deviation over the finite values)"
+     ],
+     "label": "example",
+     "question": "How much rain fell on an average day of this example week, and what was the most in one day?",
+     "removed": true
+    },
+    "exit": 3,
+    "first_answer": null,
+    "profile": "core",
+    "ready": true,
+    "record": "/tmp/claude-1000/m1/hw/h/c/neuroscifi/setup.json",
+    "status": "needs attention"
+   }
+  }
+ ],
+ "model_calls_server": 1.0,
+ "standard_ask_seconds": {
+  "n": 1,
+  "min": 1.022,
+  "p50": 1.022,
+  "p90": 1.022,
+  "max": 1.022,
+  "mean": 1.022
+ },
+ "standard_no_ask_seconds": {
+  "n": 3,
+  "min": 0.491,
+  "p50": 0.499,
+  "p90": 0.536,
+  "max": 0.536,
+  "mean": 0.5087
+ },
+ "core_example_seconds": {
+  "n": 3,
+  "min": 0.551,
+  "p50": 0.58,
+  "p90": 0.59,
+  "max": 0.59,
+  "mean": 0.5737
+ },
+ "cli_start_seconds": {
+  "n": 5,
+  "min": 0.2701,
+  "p50": 0.288,
+  "p90": 0.2896,
+  "max": 0.2896,
+  "mean": 0.2828
+ },
+ "_section": {
+  "name": "check",
+  "started_utc": "2026-12-14T05:07:34Z",
+  "seconds": 5.76
+ }
+}

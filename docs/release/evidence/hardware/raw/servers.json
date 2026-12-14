@@ -1,0 +1,506 @@
+{
+ "console_cold_start_s": 0.27,
+ "pocket_cold_start_s": 0.294,
+ "note_cold_start": "both processes were started together; each figure is from its own Popen to its first HTTP 200 on /",
+ "resume": {
+  "calls": [
+   {
+    "ms": 26.45,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 19.89,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 24.75,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 30.3,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 26.27,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 29.42,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 20.17,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 24.21,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 19.97,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 31.33,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 30.02,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 36.22,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 25.12,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 32.23,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 18.31,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 28.82,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 25.52,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 21.8,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 26.65,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   },
+   {
+    "ms": 17.45,
+    "status": 200,
+    "kind": "resume",
+    "goal": {
+     "task_id": "6e476189-fff3-471b-acdf-ed1e985e66e9",
+     "objective": "Count the lines that contain kiwi in stock.txt and write the number into sum.txt, in kitchen or in archive",
+     "mode": "act",
+     "status": "failed",
+     "project": null,
+     "asked_at": 1797220270.23967,
+     "finished_at": 1797220270.243918
+    }
+   }
+  ],
+  "ms": {
+   "n": 20,
+   "min": 17.45,
+   "p50": 25.895,
+   "p90": 31.33,
+   "max": 36.22,
+   "mean": 25.745
+  },
+  "kinds": [
+   "resume"
+  ],
+  "tasks_added": 0
+ },
+ "console_pages": [
+  {
+   "load": 121.9,
+   "ready_visible_ms": 372.5,
+   "ttfb": 1.8,
+   "response_end": 2.2,
+   "dom_content_loaded": 117.1,
+   "fcp": 72,
+   "transfer": 60065
+  },
+  {
+   "load": 115.9,
+   "ready_visible_ms": 259.7,
+   "ttfb": 2.4,
+   "response_end": 3.1,
+   "dom_content_loaded": 111.9,
+   "fcp": 40,
+   "transfer": 60065
+  },
+  {
+   "load": 109.1,
+   "ready_visible_ms": 227.0,
+   "ttfb": 1.5,
+   "response_end": 1.9,
+   "dom_content_loaded": 105.6,
+   "fcp": 60,
+   "transfer": 60065
+  },
+  {
+   "load": 216.8,
+   "ready_visible_ms": 314.0,
+   "ttfb": 3.1,
+   "response_end": 4.9,
+   "dom_content_loaded": 206.8,
+   "fcp": 64,
+   "transfer": 60065
+  },
+  {
+   "load": 166.8,
+   "ready_visible_ms": 254.6,
+   "ttfb": 1.8,
+   "response_end": 2.4,
+   "dom_content_loaded": 159.5,
+   "fcp": 64,
+   "transfer": 60065
+  },
+  {
+   "load": 114.5,
+   "ready_visible_ms": 204.3,
+   "ttfb": 3.7,
+   "response_end": 5.4,
+   "dom_content_loaded": 109.1,
+   "fcp": 60,
+   "transfer": 60065
+  }
+ ],
+ "pocket_pages": [
+  {
+   "load": 96.9,
+   "ready_visible_ms": 129.0,
+   "ttfb": 1.6,
+   "response_end": 1.9,
+   "dom_content_loaded": 92.6,
+   "fcp": 36,
+   "transfer": 28977
+  },
+  {
+   "load": 103.1,
+   "ready_visible_ms": 147.8,
+   "ttfb": 1.6,
+   "response_end": 2,
+   "dom_content_loaded": 99.9,
+   "fcp": 60,
+   "transfer": 28977
+  },
+  {
+   "load": 90.9,
+   "ready_visible_ms": 129.9,
+   "ttfb": 1.7,
+   "response_end": 2.2,
+   "dom_content_loaded": 87.9,
+   "fcp": 40,
+   "transfer": 28977
+  },
+  {
+   "load": 111.8,
+   "ready_visible_ms": 141.0,
+   "ttfb": 2,
+   "response_end": 2.2,
+   "dom_content_loaded": 109,
+   "fcp": 40,
+   "transfer": 28977
+  },
+  {
+   "load": 164.9,
+   "ready_visible_ms": 225.9,
+   "ttfb": 1.7,
+   "response_end": 2,
+   "dom_content_loaded": 160.6,
+   "fcp": 72,
+   "transfer": 28977
+  },
+  {
+   "load": 116.2,
+   "ready_visible_ms": 155.4,
+   "ttfb": 2.7,
+   "response_end": 4.1,
+   "dom_content_loaded": 112,
+   "fcp": 56,
+   "transfer": 28977
+  }
+ ],
+ "console_pages_summary": {
+  "ready_visible_ms": {
+   "n": 6,
+   "min": 204.3,
+   "p50": 257.15,
+   "p90": 314.0,
+   "max": 372.5,
+   "mean": 272.0167
+  },
+  "fcp": {
+   "n": 6,
+   "min": 40,
+   "p50": 62.0,
+   "p90": 64,
+   "max": 72,
+   "mean": 60.0
+  },
+  "dom_content_loaded": {
+   "n": 6,
+   "min": 105.6,
+   "p50": 114.5,
+   "p90": 159.5,
+   "max": 206.8,
+   "mean": 135.0
+  },
+  "load": {
+   "n": 6,
+   "min": 109.1,
+   "p50": 118.9,
+   "p90": 166.8,
+   "max": 216.8,
+   "mean": 140.8333
+  }
+ },
+ "pocket_pages_summary": {
+  "ready_visible_ms": {
+   "n": 6,
+   "min": 129.0,
+   "p50": 144.4,
+   "p90": 155.4,
+   "max": 225.9,
+   "mean": 154.8333
+  },
+  "fcp": {
+   "n": 6,
+   "min": 36,
+   "p50": 48.0,
+   "p90": 60,
+   "max": 72,
+   "mean": 50.6667
+  },
+  "dom_content_loaded": {
+   "n": 6,
+   "min": 87.9,
+   "p50": 104.45,
+   "p90": 112,
+   "max": 160.6,
+   "mean": 110.3333
+  },
+  "load": {
+   "n": 6,
+   "min": 90.9,
+   "p50": 107.45,
+   "p90": 116.2,
+   "max": 164.9,
+   "mean": 113.9667
+  }
+ },
+ "memory_after_loads": {
+  "console": {
+   "pids": [
+    2154348
+   ],
+   "rss_kib": 140840,
+   "pss_kib": 121550
+  },
+  "pocket": {
+   "pids": [
+    2154349
+   ],
+   "rss_kib": 102484,
+   "pss_kib": 83182
+  }
+ },
+ "stderr_tail": {
+  "console": "",
+  "pocket": ""
+ },
+ "_section": {
+  "name": "servers",
+  "started_utc": "2026-12-14T05:07:43Z",
+  "seconds": 10.03
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "journey_c": {
+  "seconds": 1.12,
+  "met": 13,
+  "checks": 13
+ },
+ "sizes": {
+  "model.sqlite": 1904640,
+  "core.sqlite": 1904640,
+  "individual.sqlite": 2011136
+ },
+ "_section": {
+  "name": "prepare",
+  "started_utc": "2026-12-14T03:51:09Z",
+  "seconds": 1.5
+ }
+}

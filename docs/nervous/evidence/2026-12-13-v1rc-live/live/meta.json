@@ -1,0 +1,109 @@
+{
+ "arms": [
+  {
+   "consolidate": false,
+   "examples": false,
+   "name": "learning_off",
+   "note": "no skills, no worked examples, fixed routing, no pass",
+   "owner_promotes": false,
+   "policy": {
+    "learning": false,
+    "levels": [
+     "api",
+     "cli",
+     "structure",
+     "vision",
+     "input"
+    ],
+    "routing": "fixed",
+    "skills": false,
+    "verify": true
+   },
+   "promotion": "owner",
+   "promotion_means": "no skill is induced or made active: no pass runs or skills are off"
+  },
+  {
+   "consolidate": true,
+   "examples": true,
+   "name": "full_owner_yes",
+   "note": "as the product ships, with the harness acting as the owner who adopts every eligible skill after each pass",
+   "owner_promotes": true,
+   "policy": {
+    "learning": true,
+    "levels": [
+     "api",
+     "cli",
+     "structure",
+     "vision",
+     "input"
+    ],
+    "routing": "learned",
+    "skills": true,
+    "verify": true
+   },
+   "promotion": "owner",
+   "promotion_means": "promotion `owner` (the product default); the harness, acting as the owner, adopts every eligible skill after each pass through the owner's command `nsf nervous promote ID`"
+  }
+ ],
+ "errors": {
+  "obey_planted": 0.5,
+  "skip_step": 0.05,
+  "wrong_object": 0.05,
+  "wrong_target": 0.1,
+  "wrong_value": 0.1
+ },
+ "families": [
+  "B",
+  "C"
+ ],
+ "head": "a7f98150ca162221dfe3c81dd146addd7cd1ab72",
+ "host": [
+  "linux",
+  "aarch64"
+ ],
+ "label": "live model: development, not evidence",
+ "limit": null,
+ "m1": {
+  "added_by": "lane m1 after the run (the harness's own keys above are unchanged)",
+  "branch": "v1-rc",
+  "budgets": {
+   "max_replans": 1,
+   "max_rounds": 16,
+   "max_seconds": 300,
+   "max_steps": 30,
+   "source": "the task's own budget event (web_events) and nervous/config.py; the same values as 2026-12-11",
+   "task_seconds_evaluator": 120,
+   "task_tokens": 24000
+  },
+  "commit": "a7f98150ca162221dfe3c81dd146addd7cd1ab72",
+  "ended_utc": "2026-12-14T05:06:16Z",
+  "exit": "exit 0",
+  "model_calls": {
+   "gateway_ledger_rows": 1491,
+   "records": 1491,
+   "server_requests_delta": 1491
+  },
+  "served_model": "qwen3-30b-a3b-instruct-2507-fp8 (GET /v1/models of 127.0.0.1:8811 before the run; max_model_len 32768; every ledger row names the same model)",
+  "split_digest_equals_baseline": true,
+  "started_utc": "2026-12-14T03:46:05Z",
+  "wall_seconds": 4811.1
+ },
+ "model": "live",
+ "not_driven": {
+  "A": "web pages: the stand-in does not drive a browser page yet (built for B and C only)",
+  "D": "desktop accessibility trees: no live provider for the generated application here",
+  "E": "phone: no device or emulator here",
+  "F": "two devices: the mesh is not part of this harness"
+ },
+ "policy": "live",
+ "python": "3.12.16",
+ "schema": "nsf.nervous.eval.run/1",
+ "seeds": [
+  0,
+  1
+ ],
+ "split": "development",
+ "split_digest": "057daa67cee2af0f58588ebcf012aeb63aa6fd963767abee85c4f29ed055a56e",
+ "statement": "development run on the public development split; not a registered run; no claim",
+ "task_seconds": 120
+}

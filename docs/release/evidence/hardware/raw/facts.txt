@@ -1,0 +1,48 @@
+## date (UTC)
+2026-12-14T05:07:30Z
+## uname -srvmo
+Linux 7.3.0-3.1-omarchy #1 SMP PREEMPT_DYNAMIC Thu, 05 Nov 2026 02:23:05 +0000 aarch64 GNU/Linux
+## /etc/os-release
+NAME="Omarchy"
+PRETTY_NAME="Omarchy"
+ID=omarchy
+## lscpu
+Architecture:                            aarch64
+CPU(s):                                  20
+Vendor ID:                               ARM
+Model name:                              Cortex-X925
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+Socket(s):                               1
+CPU(s) scaling MHz:                      39%
+CPU max MHz:                             3900.0000
+Model name:                              Cortex-A725
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+Socket(s):                               1
+CPU(s) scaling MHz:                      22%
+CPU max MHz:                             2808.0000
+## /proc/meminfo
+MemTotal:       127848684 kB
+MemAvailable:   43065868 kB
+SwapTotal:      127848444 kB
+SwapFree:       109396152 kB
+## nvidia-smi
+name, driver_version, memory.total [MiB], temperature.gpu, power.draw [W], utilization.gpu [%]
+NVIDIA GB10, 615.78.08, [N/A], 51, 14.55 W, 5 %
+## df -h (the scratch filesystem and the worktree's)
+tmpfs              61G  7.7G   54G  13% /tmp
+/dev/mapper/root  3.8T  365G  3.4T  10% /home
+## docker (the product's running containers: name, image, status)
+neuroscifi-memory-ports	48c0a41e8268	Up 2 days
+neuroscifi-memory	48c0a41e8268	Up 2 days (healthy)
+neuroscifi-vllm	48c0a41e8268	Up 2 weeks (healthy)
+neuroscifi-voice-tts	neuroscifi-voice-tts:0.7.0	Up 2 weeks (healthy)
+neuroscifi-voice-asr	neuroscifi-voice-asr:0.7.0	Up 2 weeks (healthy)
+neuroscifi-searxng	fc1d81d7e9d0	Up 2 weeks (healthy)
+## the model server's model list (the key file is read by Python, never printed)
+qwen3-30b-a3b-instruct-2507-fp8 max_model_len 32768
+## python
+Python 3.12.16
+## tree
+a7f98150ca162221dfe3c81dd146addd7cd1ab72
