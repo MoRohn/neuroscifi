@@ -246,8 +246,15 @@ def _permissions(db, task, now, asker) -> dict:
                 grants = [{"grant_id": g.id, "environment": g.environment, "device": g.device, "place": g.scope_value,
                            "risk_max": g.risk_max, "expires_at": g.expires_at, "origins": list(g.origins)}
                           for g in every if g.live(now) and any(_covers(g, p) for p in places)]
-    may_act = False if asker == "phone" else \
-        orchestrator.actions_open(db, now, origin=asker) if asker in ASKERS else None
+    may_act = None                  # each owner surface written out: an origin passed on is read as a launch site
+    if asker == "phone":
+        may_act = False
+    elif asker == "console":
+        may_act = orchestrator.actions_open(db, now, origin="console")
+    elif asker == "cli":
+        may_act = orchestrator.actions_open(db, now, origin="cli")
+    elif asker == "voice":
+        may_act = orchestrator.actions_open(db, now, origin="voice")
     out = {"may_act": may_act, "grants": grants}
     out["said"] = _said(out, task["mode"], asker)
     return out
