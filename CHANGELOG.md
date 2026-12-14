@@ -17,6 +17,128 @@ the Presence entity and the one ask box on every device, and observability and g
 health checks). Getting it gained the guided page Get NeuroSF, the downloads for Linux and the Mac beta, the
 one-command installer and `nsf check`, and removal. Each of these has its status, and its limits, in the register.
 
+### The v1.0 release candidate (branch `v1-rc`, 2026-12-13)
+
+The release candidate's work, lane by lane; findings, repairs and their tests are in the
+[release record](docs/release/V1_RELEASE_RECORD.md), and the capability register says what each is worth today. No
+release date and no version change: the tag is the owner's decision (D-V3).
+
+Coming back to work (lanes k1, k2, k3, p1b, w1):
+
+- **Projects.** "for project NAME: …" in the ask box (or `nsf web ask --project NAME`) keeps a question and what it
+  makes inside that project; the prefix is removed before anything reaches a provider; recall inside a project reads
+  only its items and the standing ones; when they disagree, one "which project" question. The console and Pocket show
+  "Project: NAME" beside the line while one is active.
+- **Pick up where we stopped.** The console's line and Pocket offer one continuation on load; choosing it, or saying
+  or typing "Pick up where we stopped", answers with where the work stands from the task records (goal, accepted
+  constraints, open questions, approvals, what was done, next step; what the records cannot establish is named). It
+  queues nothing and needs no web access. Voice reaches the same resolver.
+- **What changed since we last looked?** The earlier conclusion, the decisive fact, its source and passage, the
+  current recommendation and what is unsettled, each marked settled or not, drawn through the revision form.
+- **Corrections reach what was built on them.** A finished task records the knowledge it used and produced; an
+  owner's change marks dependent knowledge and hypotheses and lists the earlier answers that used the fact; one change
+  asks one question, naming the item it replaces; a plain-words assertion on the subject of one of your items asks
+  whether it replaces it. Knowledge and hypothesis numbers are never given again after a forget, also after a restore;
+  forgetting removes a report's links to the item and says which report text remains.
+- **Update triage.** New dated sources against a project are classed (other project, older period, repeat, changes a
+  held fact, confirms one, new, irrelevant), with counts recomputed from stored rows. A claim's event date prefers a
+  date other than the document's publication day.
+- **What if, with exact arithmetic.** `nsf web whatif TASK` computes on a task's figures (fractions, dates, units)
+  with a calculation and conclusion you state, and gives the other result and the value at which the conclusion
+  flips; nothing is written unless `--keep`, and then only as an imagined record. The console shows a kept one under
+  the report, editable and asked again; your own phones show it read only.
+- **A failed prediction names its cause** (retrieval, interpretation, planning, execution, verification, change in
+  the world, or undetermined), shown by `nsf explain --prediction ID`.
+- **Working memory in the answer request.** A turn's goal, constraints, contradictions, open work, decisions,
+  evidence and history are assembled from the records and cut to a token limit in a fixed order, never from another
+  project, and sent to a model on loopback (or a remote one only where private memory may leave) as context, never
+  evidence.
+- **Discard.** A research that stopped before it finished can be discarded from the console's line after a
+  confirmation (the same forget as `nsf forget research`).
+
+Acting (lanes n0, n1, n2):
+
+- Each service tool's input schema reaches the model; arguments that do not fit are refused with the validator's
+  lines and counted, and an identical repeat ends the task; older answers drop their percept and a change is not
+  started without room for the final read-back.
+- A target your request names that the place does not show ends the task: "NAME" was not found in PLACE; nothing was
+  changed. A change binds only to an exact or unambiguous match.
+- "Done and checked" only when nothing else in a files or terminal place changed. A report lists what was done,
+  whether the rest of the place was compared, and the undo that exists; the daily summary, the activity history and
+  Presence count only checks made another way.
+- An action cut off midway asks one question naming the operation and its place; confirming it reads the place back
+  first and does only what is missing, under a fresh authority check.
+- `nsf artifact preview` and `nsf artifact write`: something made, written into a file of yours, is revised later by
+  a three-way merge that keeps your edits; an overlap refuses with both versions; a preview whose inputs changed is
+  refused.
+- Retiring a skill takes its episodes out of the worked examples and its reflex steps back out of the routing
+  figures.
+- The action harness gained a second stand-in (`--standin naive`) that takes arguments only from what the loop
+  shows, frozen before the repairs, with its baseline.
+
+Presence, console and Pocket (lanes p1a, p1b, w1):
+
+- Answer forms read from a report's structure: revision, dispute and outcome; on the console also What if (a kept
+  calculation) and What writing it would do (a kept preview). A malformed field gives the plain report.
+- Presence readings carry a rising number, so a late one is dropped; Pocket looks more often for 30 seconds after a
+  send.
+- A stopped research says what it kept and offers Continue and Discard; an interrupted action offers Continue, read
+  back first. A voice answer links to its report. Sleep's card shows the wake report's four headings.
+- `nsf pocket own LABEL [--off]`: a paired family marked as your own follows all your tasks and reports, read only
+  (no cancel of a console task, no action).
+- A Pocket "pick up" no longer counts toward the family's 10 questions an hour.
+
+Learning and Sleep (lane l1):
+
+- A rollback leaves no residue: the candidate's open requests are closed and the restored parent has its own words.
+- Unnecessary deferral is reported in search and test records and in the comparison harness, without changing any
+  keep result.
+- Sleep's learning stage takes the stop signal between variants.
+- The wake report is grouped under four headings in `nsf sleep report`: reviewed, changed, needs your approval, still
+  uncertain.
+- The learning demo says what it shows on this tree and exits 0 only for that.
+
+Checkpoints, first use and lifecycle (lane r2):
+
+- A checkpoint holds the kept result files and the action captures under the same hash, and a restore replays every
+  forget over them; Pocket's private database and certificate key are left out, said in words.
+- Without a model, `nsf check` runs one offline example on a separate temporary individual and removes it; the
+  installer and the setup plan say what runs here, what may leave, what is optional and what works at once.
+- Tested: an interrupted `nsf setup` run again, a 0.7.0 individual upgraded through every migration with rollback
+  from the safety copy, uninstall then setup keeping memory, low disk during a checkpoint.
+
+Journeys and the website (lanes j1, j2):
+
+- Acceptance journeys A, B and C (`python -m neuroscifi.acceptance.journeys DIR`) with a seeded generator of dated
+  updates and an answer key the product never reads; five seeds each, on a stand-in model.
+- The website's walkthrough, See Neuro at work, built outward from the unchanged brain hero: one recorded run
+  replayed through the product's Presence and two recorded journeys through its revision and outcome forms, marked
+  as simulated; on `get/`, an example to reproduce on your machine.
+
+Schema migrations (the individual's database: version 33 on `main` before the candidate, 36 now; [migrations](docs/operations/MIGRATIONS.md)):
+
+- 34: `web_task_premises`, what a finished task used and produced.
+- 35: `web_knowledge` and `web_hypotheses` rebuilt as AUTOINCREMENT tables, so a forgotten number is never given
+  again.
+- 36: `web_projects`, `web_surfaces` and `web_update_classes`, for projects, resume and update triage.
+
+New commands and routes: `nsf web whatif`, `nsf web ask --project`, `nsf explain --prediction ID` (with the cause),
+`nsf artifact preview`, `nsf artifact write`, `nsf pocket own`; on the console `GET /api/web/resume`,
+`POST /api/web/tasks/{id}/whatif`, `POST /api/web/tasks/{id}/discard`, `GET /api/artifacts/{id}/preview`; on Pocket
+`research_resume`.
+
+Known limitations of the candidate:
+
+- On a stand-in model, journey C met all its checks on five seeds; journeys A and B did not (A: the counts did not
+  match the answer key, the earlier conclusion and the decisive passage were not named; B: a write went ahead after
+  the folder's grant was withdrawn). Evidence before repair: [journeys](docs/release/evidence/journeys/README.md).
+- No undo from a page: files an action removed come back with `nsf nervous trash restore ENTRY` only.
+- "No project" is said only beside a continuation or a card, not at rest.
+- No learning gain is shown; real-model task success is low (12 to 14 % in the longest live run), and the action
+  repairs are measured on stand-ins only.
+- Nothing is verified on a real Mac Studio; the browser tests ran in Chromium, not WebKit.
+- The `pages.yml` gate, a fetch by commit from github.com and a real source release need a push and are not checked.
+
 The release binding and the version:
 
 - `release/QUALIFIED.json` names the qualified commit and the sha256 of its source archive; it holds nulls until the

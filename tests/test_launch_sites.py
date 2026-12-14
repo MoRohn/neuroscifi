@@ -349,6 +349,12 @@ SITES = {
     ("neuroscifi.acceptance.nervous.run:time_limit", "timer"):
         (2, "owner", "NERVOUS development run (lane N12): one task's time limit, set and cleared around that task"),
     ("neuroscifi.acceptance.scenarios:_host", "process"): (1, "owner", "`nsf acceptance`: host facts, once"),
+    ("neuroscifi.acceptance.journeys.harness:in_new_process", "process"):
+        (1, "owner", "`nsf acceptance`: one journey step in a fresh interpreter, waited for"),
+    ("neuroscifi.acceptance.journeys.journey_b:run", "process"):
+        (1, "owner", "`nsf acceptance` journey B: resumes its interrupted write through the CLI, once, waited for"),
+    ("neuroscifi.setup_record:app_identity", "process"):
+        (1, "owner", "`nsf setup`/`nsf check`: asks git for the checkout's head once, read only"),
     ("neuroscifi.acceptance.scenarios:_subprocess_json", "process"):
         (1, "owner", "`nsf acceptance`: one scenario in a child process"),
     ("neuroscifi.acceptance.scenarios:_loaded_loop", "process"):

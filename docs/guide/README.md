@@ -9,8 +9,8 @@ the README until 2026-12-11, moved here with its words unchanged.
 | [Requirements](REQUIREMENTS.md) | The reference machines, the standard and core installs, memory, disk and network figures, Python extras |
 | [Included services](SERVICES.md) | The search engine, the Brave key, the local model, memory by meaning, voice, research on its own, system services |
 | [A persistent instance](INSTANCE.md) | Running one individual for a long time, and upgrading one you already have |
-| [The interface](INTERFACE.md) | The shell, the ask box, the line that follows a question, answers in the form that fits, the microphone, how the kind of research is chosen |
-| [Pocket](POCKET.md) · [Web Cortex](WEB_CORTEX.md) | The phone interface; governed web research |
+| [The interface](INTERFACE.md) | The shell, the ask box, the line that follows a question, answers in the form that fits (revision, dispute, outcome, what if), picking up where you stopped, projects, the microphone, how the kind of research is chosen |
+| [Pocket](POCKET.md) · [Web Cortex](WEB_CORTEX.md) | The phone interface, and your own phones following your work; governed web research |
 | [Sleep](SLEEP.md) | The night window: what it does, its budgets, its report, what is not shown |
 | [Files in, results out](FILES.md) | Project OMNIMIND: reading files, making checked results |
 | [Acting in places you allow](ACTING.md) | The nervous system: grants, the one check, the commands, the trash, what is shown |
