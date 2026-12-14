@@ -1162,8 +1162,11 @@ def answer(db, current: dict, text: str, now: float) -> dict | None:
     view = chosen_view(offered, text)
     if view is None:
         return {"correction": None, "view": None}
-    return {"correction": fstore.record_correction(db, offer["scope"], "authoritative_view", view, now),
-            "view": view}
+    try:
+        correction = fstore.record_correction(db, offer["scope"], "authoritative_view", view, now)
+    except fstore.ValidationError:      # a tool name may hold capitals; the stored word may not: the answer stands, no
+        correction = None               # correction is kept
+    return {"correction": correction, "view": view}
 
 
 def facts_of(result) -> list:

@@ -106,3 +106,24 @@ def test_the_question_numbers_its_choices():
     text = fs.views_details(w, [("a", "changed"), ("b", "old")], labels, values=False)
     assert text.endswith("Which one is right for this place? Answer 1 or 2: 1 for “Invoice store”, "
                          "2 for “view 2” (“ab”).")
+
+
+def test_a_view_the_store_cannot_keep_still_has_its_answer_accepted_and_no_correction_made(tmp_path):
+    from test_foresight_failsafe import _asked          # the encounter with the owner's question pending
+    from neuroscifi.foresight import config as fconfig
+    from neuroscifi.foresight import store as fstore
+    from neuroscifi.instance import executive
+    db, qid, first = _asked(tmp_path)
+    try:
+        rows = db.execute("SELECT id, detail FROM web_events WHERE kind='decision'").fetchall()
+        (row, detail), = [(i, d) for i, d in rows if forethought.QUESTION_PHASE in d]
+        upper = detail.replace("fresh_", "Fresh_")         # a tool name may hold capitals; a stored word may not
+        assert upper != detail
+        db.execute("UPDATE web_events SET detail=? WHERE id=?", (upper, row))
+        db.commit()
+        out = executive.resolve(db, qid, "1", 2e9)
+        assert out["resolved_at"] is not None
+        assert out["web"]["correction"] is None and out["web"]["view"].startswith("Fresh_")
+        assert fstore.corrections(db, fconfig.scope_key(db, "service", first.workspace)) == []
+    finally:
+        db.close()
