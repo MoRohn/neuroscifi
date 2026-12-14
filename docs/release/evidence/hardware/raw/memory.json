@@ -1,0 +1,328 @@
+{
+ "meminfo_kib": {
+  "MemTotal": 127848684,
+  "MemAvailable": 42037072,
+  "Cached": 31854440,
+  "SwapTotal": 127848444,
+  "SwapFree": 109509476
+ },
+ "containers": [
+  {
+   "BlockIO": "770kB / 0B",
+   "CPUPerc": "0.00%",
+   "Container": "neuroscifi-memory-ports",
+   "ID": "dd19046bbd53",
+   "MemPerc": "4.46%",
+   "MemUsage": "11.41MiB / 256MiB",
+   "Name": "neuroscifi-memory-ports",
+   "NetIO": "13.2kB / 48.9kB",
+   "PIDs": "1"
+  },
+  {
+   "BlockIO": "1.8GB / 259MB",
+   "CPUPerc": "0.58%",
+   "Container": "neuroscifi-memory",
+   "ID": "ccee519b20fa",
+   "MemPerc": "19.51%",
+   "MemUsage": "1.56GiB / 8GiB",
+   "Name": "neuroscifi-memory",
+   "NetIO": "0B / 0B",
+   "PIDs": "47"
+  },
+  {
+   "BlockIO": "66GB / 3.59GB",
+   "CPUPerc": "1.72%",
+   "Container": "neuroscifi-vllm",
+   "ID": "fee169cc81b4",
+   "MemPerc": "45.24%",
+   "MemUsage": "43.43GiB / 96GiB",
+   "Name": "neuroscifi-vllm",
+   "NetIO": "68.8MB / 10.8MB",
+   "PIDs": "117"
+  },
+  {
+   "BlockIO": "3.16GB / 2.72GB",
+   "CPUPerc": "0.22%",
+   "Container": "neuroscifi-voice-tts",
+   "ID": "24a9a07d8666",
+   "MemPerc": "7.80%",
+   "MemUsage": "639.4MiB / 8GiB",
+   "Name": "neuroscifi-voice-tts",
+   "NetIO": "2.59MB / 146MB",
+   "PIDs": "30"
+  },
+  {
+   "BlockIO": "5.34GB / 3GB",
+   "CPUPerc": "2.65%",
+   "Container": "neuroscifi-voice-asr",
+   "ID": "6708ad253c9c",
+   "MemPerc": "22.65%",
+   "MemUsage": "4.529GiB / 20GiB",
+   "Name": "neuroscifi-voice-asr",
+   "NetIO": "61.2MB / 2.98MB",
+   "PIDs": "115"
+  },
+  {
+   "BlockIO": "619MB / 0B",
+   "CPUPerc": "0.83%",
+   "Container": "neuroscifi-searxng",
+   "ID": "f68b2a254be6",
+   "MemPerc": "17.48%",
+   "MemUsage": "134.3MiB / 768MiB",
+   "Name": "neuroscifi-searxng",
+   "NetIO": "2.65MB / 1.38MB",
+   "PIDs": "8"
+  }
+ ],
+ "resources_status": {
+  "audio_active": false,
+  "containers": [
+   {
+    "cpu_percent": 0.35,
+    "memory_bytes": 1675037245,
+    "memory_limit_bytes": 8589934592,
+    "name": "neuroscifi-memory"
+   },
+   {
+    "cpu_percent": 0.0,
+    "memory_bytes": 11964252,
+    "memory_limit_bytes": 268435456,
+    "name": "neuroscifi-memory-ports"
+   },
+   {
+    "cpu_percent": 0.17,
+    "memory_bytes": 140823756,
+    "memory_limit_bytes": 805306368,
+    "name": "neuroscifi-searxng"
+   },
+   {
+    "cpu_percent": 2.57,
+    "memory_bytes": 46632607416,
+    "memory_limit_bytes": 103079215104,
+    "name": "neuroscifi-vllm"
+   },
+   {
+    "cpu_percent": 1.69,
+    "memory_bytes": 4862976720,
+    "memory_limit_bytes": 21474836480,
+    "name": "neuroscifi-voice-asr"
+   },
+   {
+    "cpu_percent": 0.13,
+    "memory_bytes": 670459494,
+    "memory_limit_bytes": 8589934592,
+    "name": "neuroscifi-voice-tts"
+   }
+  ],
+  "gpu": {
+   "available": true,
+   "compute_apps": [
+    {
+     "memory_bytes": 1564475392,
+     "name": "python3",
+     "pid": 17303
+    },
+    {
+     "memory_bytes": 4357881856,
+     "name": "VLLM::EngineCore",
+     "pid": 20274
+    },
+    {
+     "memory_bytes": 46487568384,
+     "name": "VLLM::EngineCore",
+     "pid": 20550
+    },
+    {
+     "memory_bytes": 2930769920,
+     "name": "python3",
+     "pid": 3552493
+    },
+    {
+     "memory_bytes": 152043520,
+     "name": "/usr/lib/chromium/chromium",
+     "pid": 3496076
+    }
+   ],
+   "memory_readable": false,
+   "memory_total_bytes": null,
+   "memory_used_bytes": null,
+   "power_draw_w": 15.08,
+   "temperature_c": 52.0,
+   "throttle": {
+    "active_mask": "0x0000000000000400",
+    "hw_slowdown": false,
+    "hw_thermal_slowdown": false,
+    "sw_power_cap": false,
+    "sw_thermal_slowdown": false,
+    "thermal": false
+   },
+   "utilization_percent": 5.0
+  },
+  "inference": {
+   "available": true,
+   "interval": {
+    "available": false,
+    "reason": "no earlier reading in this process (an interval appears from the second reading, at least 15 s later)"
+   },
+   "kv_cache_usage": 0.0,
+   "models": [
+    "qwen3-30b-a3b-instruct-2507-fp8"
+   ],
+   "requests_running": 0.0,
+   "requests_waiting": 0.0,
+   "server_started_at": 1795953666.04,
+   "since_start": {
+    "finished_by_reason": {
+     "abort": 0.0,
+     "error": 0.0,
+     "length": 16.0,
+     "repetition": 0.0,
+     "stop": 4821.0
+    },
+    "generation_tokens": 457574.0,
+    "mean_seconds": {
+     "decode": 2.0513,
+     "first_token": 0.2446,
+     "prefill": 0.2052,
+     "queue": 0.0012,
+     "request": 2.2956
+    },
+    "preemptions": 0.0,
+    "prefix_cache_hit_share": 0.8367,
+    "prompt_tokens": 11619665.0,
+    "requests_finished": 4837.0
+   },
+   "url": "http://127.0.0.1:8811/metrics"
+  },
+  "level": "ok",
+  "load": {
+   "available": true,
+   "avg1": 2.13,
+   "avg15": 1.95,
+   "avg5": 1.81,
+   "cpus": 20
+  },
+  "measured_at": 1797224879.1560612,
+  "memory": {
+   "available_bytes": 43130736640,
+   "psi": {
+    "full_avg10": 0.0,
+    "some_avg10": 0.0
+   },
+   "swap_free_bytes": 112138084352,
+   "swap_total_bytes": 130916806656,
+   "total_bytes": 130917052416
+  },
+  "policy": {
+   "background_model_slots": 2,
+   "background_research": {
+    "allowed": true,
+    "reason": null
+   },
+   "browser_rendering": {
+    "allowed": true,
+    "reason": null
+   },
+   "idle_unload": {
+    "automatic": false,
+    "critical_share": 0.25,
+    "events": [],
+    "how": "nsf resources idle --set vllm=30m --set asr=15m --set tts=15m --set embed=15m --set rerank=15m; an open voice session holds off unloading while used within voice_quiet_s (--set voice=30m, or voice=off: while it is open); nsf resources tick (neuroscifi-idle.timer); nsf resources unload|load SERVICE",
+    "services": {
+     "asr": {
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": true,
+      "reload_estimate_s": 17.2,
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": 15,
+      "timeout_s": null
+     },
+     "embed": {
+      "effective_timeout_s": null,
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": true,
+      "reload_estimate_s": 20.0,
+      "shared_with": [
+       "rerank"
+      ],
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": 15,
+      "timeout_s": null
+     },
+     "rerank": {
+      "effective_timeout_s": null,
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": true,
+      "reload_estimate_s": 20.0,
+      "shared_with": [
+       "embed"
+      ],
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": 15,
+      "timeout_s": null
+     },
+     "searxng": {
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": true,
+      "reload_estimate_s": null,
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": null,
+      "timeout_s": null
+     },
+     "tts": {
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": true,
+      "reload_estimate_s": 5.2,
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": 15,
+      "timeout_s": null
+     },
+     "vision": {
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": false,
+      "reload_estimate_s": 155.0,
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": 10,
+      "timeout_s": null
+     },
+     "vllm": {
+      "idle_s": null,
+      "last_used_at": null,
+      "loaded": true,
+      "reload_estimate_s": 32.5,
+      "state": null,
+      "state_by": null,
+      "suggested_minutes": 30,
+      "timeout_s": null
+     }
+    },
+    "voice_quiet_s": 1800.0
+   }
+  },
+  "reasons": [],
+  "thresholds": {
+   "critical_below_bytes": 7855023144,
+   "elevated_below_bytes": 19637557862,
+   "gpu_critical_share": 0.97,
+   "gpu_elevated_share": 0.9
+  }
+ },
+ "resources_status_seconds": 2.176,
+ "_section": {
+  "name": "memory",
+  "started_utc": "2026-12-14T05:07:56Z",
+  "seconds": 4.34
+ }
+}

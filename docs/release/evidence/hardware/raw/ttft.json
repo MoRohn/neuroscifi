@@ -1,0 +1,159 @@
+{
+ "calls": [
+  {
+   "question": "What is the capital of France?",
+   "first_token_ms": 150.1,
+   "latency_ms": 303.1,
+   "wall_first_delta_ms": 150.7,
+   "wall_ms": 305.5,
+   "prompt_tokens": 26,
+   "completion_tokens": 8,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "The capital of France is Paris."
+  },
+  {
+   "question": "Name one primary colour.",
+   "first_token_ms": 135.7,
+   "latency_ms": 178.6,
+   "wall_first_delta_ms": 136.1,
+   "wall_ms": 181.9,
+   "prompt_tokens": 24,
+   "completion_tokens": 3,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "Red."
+  },
+  {
+   "question": "How many days are in a week?",
+   "first_token_ms": 139.8,
+   "latency_ms": 333.4,
+   "wall_first_delta_ms": 140.5,
+   "wall_ms": 336.9,
+   "prompt_tokens": 27,
+   "completion_tokens": 10,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "There are 7 days in a week."
+  },
+  {
+   "question": "What do bees make?",
+   "first_token_ms": 140.6,
+   "latency_ms": 248.5,
+   "wall_first_delta_ms": 141.3,
+   "wall_ms": 252.2,
+   "prompt_tokens": 24,
+   "completion_tokens": 6,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "Bees make honey."
+  },
+  {
+   "question": "Which planet is called the red planet?",
+   "first_token_ms": 184.6,
+   "latency_ms": 363.0,
+   "wall_first_delta_ms": 185.4,
+   "wall_ms": 366.9,
+   "prompt_tokens": 27,
+   "completion_tokens": 9,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "Mars is called the red planet."
+  },
+  {
+   "question": "What is two plus three?",
+   "first_token_ms": 142.5,
+   "latency_ms": 272.5,
+   "wall_first_delta_ms": 143.3,
+   "wall_ms": 276.5,
+   "prompt_tokens": 25,
+   "completion_tokens": 7,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "Two plus three is five."
+  },
+  {
+   "question": "Name a fruit that is yellow.",
+   "first_token_ms": 138.8,
+   "latency_ms": 298.0,
+   "wall_first_delta_ms": 139.5,
+   "wall_ms": 301.8,
+   "prompt_tokens": 26,
+   "completion_tokens": 8,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "A banana is a yellow fruit."
+  },
+  {
+   "question": "What is frozen water called?",
+   "first_token_ms": 226.7,
+   "latency_ms": 357.3,
+   "wall_first_delta_ms": 227.6,
+   "wall_ms": 361.4,
+   "prompt_tokens": 25,
+   "completion_tokens": 7,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "Frozen water is called ice."
+  },
+  {
+   "question": "Which animal says moo?",
+   "first_token_ms": 177.9,
+   "latency_ms": 291.3,
+   "wall_first_delta_ms": 178.7,
+   "wall_ms": 295.2,
+   "prompt_tokens": 24,
+   "completion_tokens": 6,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "A cow says moo."
+  },
+  {
+   "question": "What colour is a clear daytime sky?",
+   "first_token_ms": 143.7,
+   "latency_ms": 297.3,
+   "wall_first_delta_ms": 144.5,
+   "wall_ms": 301.2,
+   "prompt_tokens": 27,
+   "completion_tokens": 8,
+   "cached_tokens": 0,
+   "model": "qwen3-30b-a3b-instruct-2507-fp8",
+   "finish": "stop",
+   "text": "A clear daytime sky is blue."
+  }
+ ],
+ "first_token_ms": {
+  "n": 10,
+  "min": 135.7,
+  "p50": 143.1,
+  "p90": 184.6,
+  "max": 226.7,
+  "mean": 158.04
+ },
+ "total_ms": {
+  "n": 10,
+  "min": 178.6,
+  "p50": 297.65,
+  "p90": 357.3,
+  "max": 363.0,
+  "mean": 294.3
+ },
+ "model_calls": {
+  "ledger_rows": 10,
+  "server_requests": 10.0
+ },
+ "_section": {
+  "name": "ttft",
+  "started_utc": "2026-12-14T05:07:31Z",
+  "seconds": 3.16
+ }
+}

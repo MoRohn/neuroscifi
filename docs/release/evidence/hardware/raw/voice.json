@@ -1,0 +1,251 @@
+{
+ "runs": [
+  {
+   "seconds": 1.466,
+   "exit": 0,
+   "answer": {
+    "asr": {
+     "engine": "whisper-large-v3-turbo (vLLM)",
+     "kind": "asr",
+     "latency_ms": 11.3,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "model": "whisper-large-v3-turbo",
+     "probe_latency_ms": 508.0,
+     "reason": null,
+     "state": "ready",
+     "url": "http://127.0.0.1:18431"
+    },
+    "duplex": {
+     "authoritative": false,
+     "engine": "PersonaPlex-7B (experimental)",
+     "kind": "duplex",
+     "latency_ms": null,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "reason": "experimental engine; off unless the owner enables it",
+     "state": "disabled",
+     "url": "http://127.0.0.1:18998"
+    },
+    "ready": true,
+    "round_trip": {
+     "asr_ms": 215.3,
+     "audio_seconds": 5.12,
+     "ok": true,
+     "sentence": "Microphone capture is now off, and no raw audio will be stored on this device.",
+     "transcript": "Microphone capture is now off, and no raw audio will be stored on this device.",
+     "tts_ms": 116.5,
+     "wer": 0.0
+    },
+    "tts": {
+     "device": "cuda",
+     "engine": "Kokoro-82M",
+     "kind": "tts",
+     "latency_ms": 4.6,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "probe_latency_ms": 272.0,
+     "reason": null,
+     "rtf": 0.0149,
+     "state": "ready",
+     "url": "http://127.0.0.1:18432"
+    }
+   },
+   "err": null
+  },
+  {
+   "seconds": 0.81,
+   "exit": 0,
+   "answer": {
+    "asr": {
+     "engine": "whisper-large-v3-turbo (vLLM)",
+     "kind": "asr",
+     "latency_ms": 11.1,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "model": "whisper-large-v3-turbo",
+     "probe_latency_ms": 118.3,
+     "reason": null,
+     "state": "ready",
+     "url": "http://127.0.0.1:18431"
+    },
+    "duplex": {
+     "authoritative": false,
+     "engine": "PersonaPlex-7B (experimental)",
+     "kind": "duplex",
+     "latency_ms": null,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "reason": "experimental engine; off unless the owner enables it",
+     "state": "disabled",
+     "url": "http://127.0.0.1:18998"
+    },
+    "ready": true,
+    "round_trip": {
+     "asr_ms": 200.6,
+     "audio_seconds": 5.12,
+     "ok": true,
+     "sentence": "Microphone capture is now off, and no raw audio will be stored on this device.",
+     "transcript": "Microphone capture is now off, and no raw audio will be stored on this device.",
+     "tts_ms": 95.4,
+     "wer": 0.0
+    },
+    "tts": {
+     "device": "cuda",
+     "engine": "Kokoro-82M",
+     "kind": "tts",
+     "latency_ms": 5.2,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "probe_latency_ms": 57.5,
+     "reason": null,
+     "rtf": 0.015,
+     "state": "ready",
+     "url": "http://127.0.0.1:18432"
+    }
+   },
+   "err": null
+  },
+  {
+   "seconds": 0.809,
+   "exit": 0,
+   "answer": {
+    "asr": {
+     "engine": "whisper-large-v3-turbo (vLLM)",
+     "kind": "asr",
+     "latency_ms": 13.8,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "model": "whisper-large-v3-turbo",
+     "probe_latency_ms": 125.7,
+     "reason": null,
+     "state": "ready",
+     "url": "http://127.0.0.1:18431"
+    },
+    "duplex": {
+     "authoritative": false,
+     "engine": "PersonaPlex-7B (experimental)",
+     "kind": "duplex",
+     "latency_ms": null,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "reason": "experimental engine; off unless the owner enables it",
+     "state": "disabled",
+     "url": "http://127.0.0.1:18998"
+    },
+    "ready": true,
+    "round_trip": {
+     "asr_ms": 209.4,
+     "audio_seconds": 5.12,
+     "ok": true,
+     "sentence": "Microphone capture is now off, and no raw audio will be stored on this device.",
+     "transcript": "Microphone capture is now off, and no raw audio will be stored on this device.",
+     "tts_ms": 96.4,
+     "wer": 0.0
+    },
+    "tts": {
+     "device": "cuda",
+     "engine": "Kokoro-82M",
+     "kind": "tts",
+     "latency_ms": 3.1,
+     "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+     },
+     "probe_latency_ms": 34.8,
+     "reason": null,
+     "rtf": 0.015,
+     "state": "ready",
+     "url": "http://127.0.0.1:18432"
+    }
+   },
+   "err": null
+  }
+ ],
+ "tts_ms": {
+  "n": 3,
+  "min": 95.4,
+  "p50": 96.4,
+  "p90": 116.5,
+  "max": 116.5,
+  "mean": 102.7667
+ },
+ "asr_ms": {
+  "n": 3,
+  "min": 200.6,
+  "p50": 209.4,
+  "p90": 215.3,
+  "max": 215.3,
+  "mean": 208.4333
+ },
+ "voice_requests": {
+  "tts": 3,
+  "asr": 3
+ },
+ "_section": {
+  "name": "voice",
+  "started_utc": "2026-12-14T05:07:53Z",
+  "seconds": 3.09
+ }
+}

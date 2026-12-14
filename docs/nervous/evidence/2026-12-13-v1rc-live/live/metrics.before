@@ -1,0 +1,7 @@
+vllm:prompt_tokens_total{engine="0",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 7.219431e+06
+vllm:generation_tokens_total{engine="0",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 272783.0
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 3322.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 13.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="qwen3-30b-a3b-instruct-2507-fp8"} 0.0

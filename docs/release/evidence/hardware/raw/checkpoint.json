@@ -1,0 +1,408 @@
+{
+ "individual_bytes": 2011136,
+ "archives": [
+  "checkpoint-20261214T050740Z-23.nsfa",
+  "checkpoint-20261214T050740Z-24.nsfa",
+  "checkpoint-20261214T050740Z-25.nsfa",
+  "checkpoint-20261214T050741Z-26.nsfa",
+  "checkpoint-20261214T050741Z-27.nsfa"
+ ],
+ "archive_bytes": 542820,
+ "list": [
+  {
+   "bytes": 108340,
+   "created_at": 1797224860.312694,
+   "id": 1,
+   "max_evidence_seq": 0,
+   "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050740Z-23.nsfa",
+   "policy": "cold",
+   "sha256": "d2b04695c9b4e68c182dbb80dfcdfcda9e03433528a078bc176cb86ccc48f0f6",
+   "state_version": 23,
+   "status": "valid",
+   "verified_at": null
+  },
+  {
+   "bytes": 108504,
+   "created_at": 1797224860.6396813,
+   "id": 2,
+   "max_evidence_seq": 0,
+   "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050740Z-24.nsfa",
+   "policy": "cold",
+   "sha256": "153104a36076a99411dbcdee3f9b061307f12979b6657a8894156c3443a99e1a",
+   "state_version": 24,
+   "status": "valid",
+   "verified_at": null
+  },
+  {
+   "bytes": 108584,
+   "created_at": 1797224860.967479,
+   "id": 3,
+   "max_evidence_seq": 0,
+   "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050740Z-25.nsfa",
+   "policy": "cold",
+   "sha256": "ce969aedd0eaf6acba8351161ac7d705af6bde83e32a62534b5ee19aa7336493",
+   "state_version": 25,
+   "status": "valid",
+   "verified_at": null
+  },
+  {
+   "bytes": 108660,
+   "created_at": 1797224861.2855358,
+   "id": 4,
+   "max_evidence_seq": 0,
+   "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050741Z-26.nsfa",
+   "policy": "cold",
+   "sha256": "2219e2637112adaa60a7ba7ad95d773d8176562bdc4acd12cf9ff620c480fe39",
+   "state_version": 26,
+   "status": "valid",
+   "verified_at": null
+  },
+  {
+   "bytes": 108732,
+   "created_at": 1797224861.6052635,
+   "id": 5,
+   "max_evidence_seq": 0,
+   "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050741Z-27.nsfa",
+   "policy": "cold",
+   "sha256": "8a3fe0065c6aee6517ebf7164854ead7699571cd1c205a31246bf412ee486085",
+   "state_version": 27,
+   "status": "valid",
+   "verified_at": null
+  }
+ ],
+ "create": [
+  {
+   "seconds": 0.332,
+   "answer": {
+    "bytes": 108340,
+    "created_at": 1797224860.312694,
+    "holds": {
+     "artifact_bytes": 0,
+     "artifacts": 0,
+     "capture_bytes": 0,
+     "captures": 0,
+     "database_bytes": 2011136
+    },
+    "id": 1,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050740Z-23.nsfa",
+    "policy": "cold",
+    "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "sha256": "d2b04695c9b4e68c182dbb80dfcdfcda9e03433528a078bc176cb86ccc48f0f6",
+    "state_version": 23,
+    "status": "valid",
+    "verified_at": null
+   }
+  },
+  {
+   "seconds": 0.328,
+   "answer": {
+    "bytes": 108504,
+    "created_at": 1797224860.6396813,
+    "holds": {
+     "artifact_bytes": 0,
+     "artifacts": 0,
+     "capture_bytes": 0,
+     "captures": 0,
+     "database_bytes": 2011136
+    },
+    "id": 2,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050740Z-24.nsfa",
+    "policy": "cold",
+    "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "sha256": "153104a36076a99411dbcdee3f9b061307f12979b6657a8894156c3443a99e1a",
+    "state_version": 24,
+    "status": "valid",
+    "verified_at": null
+   }
+  },
+  {
+   "seconds": 0.336,
+   "answer": {
+    "bytes": 108584,
+    "created_at": 1797224860.967479,
+    "holds": {
+     "artifact_bytes": 0,
+     "artifacts": 0,
+     "capture_bytes": 0,
+     "captures": 0,
+     "database_bytes": 2011136
+    },
+    "id": 3,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050740Z-25.nsfa",
+    "policy": "cold",
+    "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "sha256": "ce969aedd0eaf6acba8351161ac7d705af6bde83e32a62534b5ee19aa7336493",
+    "state_version": 25,
+    "status": "valid",
+    "verified_at": null
+   }
+  },
+  {
+   "seconds": 0.303,
+   "answer": {
+    "bytes": 108660,
+    "created_at": 1797224861.2855358,
+    "holds": {
+     "artifact_bytes": 0,
+     "artifacts": 0,
+     "capture_bytes": 0,
+     "captures": 0,
+     "database_bytes": 2011136
+    },
+    "id": 4,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050741Z-26.nsfa",
+    "policy": "cold",
+    "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "sha256": "2219e2637112adaa60a7ba7ad95d773d8176562bdc4acd12cf9ff620c480fe39",
+    "state_version": 26,
+    "status": "valid",
+    "verified_at": null
+   }
+  },
+  {
+   "seconds": 0.336,
+   "answer": {
+    "bytes": 108732,
+    "created_at": 1797224861.6052635,
+    "holds": {
+     "artifact_bytes": 0,
+     "artifacts": 0,
+     "capture_bytes": 0,
+     "captures": 0,
+     "database_bytes": 2011136
+    },
+    "id": 5,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/m1/hw/s/cp-archives/checkpoint-20261214T050741Z-27.nsfa",
+    "policy": "cold",
+    "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "sha256": "8a3fe0065c6aee6517ebf7164854ead7699571cd1c205a31246bf412ee486085",
+    "state_version": 27,
+    "status": "valid",
+    "verified_at": null
+   }
+  }
+ ],
+ "restore": [
+  {
+   "seconds": 0.329,
+   "exit": 0,
+   "answer": {
+    "checkpoint": 1,
+    "consolidated_removed": 0,
+    "datasets_blanked": 0,
+    "derived_rows_scrubbed": 0,
+    "epoch_rows_removed": 0,
+    "evidence_consolidated": 0,
+    "evidence_removed": 0,
+    "graph_effects_removed": 0,
+    "graphs_invalidated": [],
+    "imagined_removed": 0,
+    "nervous_carried": {
+     "nervous_grants_carried": 2,
+     "nervous_skills_carried": 1,
+     "nervous_usage_carried": 1
+    },
+    "node_revocations_applied": 0,
+    "not_in_checkpoint": "Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "path": "/tmp/claude-1000/m1/hw/s/cp-restored-0.sqlite",
+    "scope_changes_removed": 0,
+    "settings_carried": {},
+    "settings_warnings": [],
+    "streams_removed": 0,
+    "tombstones_applied": 0,
+    "voice_audio_removed": 0,
+    "voice_sessions_removed": 0,
+    "web_forgotten_applied": 0,
+    "web_removed": {
+     "knowledge": 0,
+     "sources": 0,
+     "tasks": 0
+    }
+   },
+   "err": null,
+   "restored_bytes": 2011136
+  },
+  {
+   "seconds": 0.281,
+   "exit": 0,
+   "answer": {
+    "checkpoint": 2,
+    "consolidated_removed": 0,
+    "datasets_blanked": 0,
+    "derived_rows_scrubbed": 0,
+    "epoch_rows_removed": 0,
+    "evidence_consolidated": 0,
+    "evidence_removed": 0,
+    "graph_effects_removed": 0,
+    "graphs_invalidated": [],
+    "imagined_removed": 0,
+    "nervous_carried": {
+     "nervous_grants_carried": 2,
+     "nervous_skills_carried": 1,
+     "nervous_usage_carried": 1
+    },
+    "node_revocations_applied": 0,
+    "not_in_checkpoint": "Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "path": "/tmp/claude-1000/m1/hw/s/cp-restored-1.sqlite",
+    "scope_changes_removed": 0,
+    "settings_carried": {},
+    "settings_warnings": [],
+    "streams_removed": 0,
+    "tombstones_applied": 0,
+    "voice_audio_removed": 0,
+    "voice_sessions_removed": 0,
+    "web_forgotten_applied": 0,
+    "web_removed": {
+     "knowledge": 0,
+     "sources": 0,
+     "tasks": 0
+    }
+   },
+   "err": null,
+   "restored_bytes": 2011136
+  },
+  {
+   "seconds": 0.305,
+   "exit": 0,
+   "answer": {
+    "checkpoint": 3,
+    "consolidated_removed": 0,
+    "datasets_blanked": 0,
+    "derived_rows_scrubbed": 0,
+    "epoch_rows_removed": 0,
+    "evidence_consolidated": 0,
+    "evidence_removed": 0,
+    "graph_effects_removed": 0,
+    "graphs_invalidated": [],
+    "imagined_removed": 0,
+    "nervous_carried": {
+     "nervous_grants_carried": 2,
+     "nervous_skills_carried": 1,
+     "nervous_usage_carried": 1
+    },
+    "node_revocations_applied": 0,
+    "not_in_checkpoint": "Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "path": "/tmp/claude-1000/m1/hw/s/cp-restored-2.sqlite",
+    "scope_changes_removed": 0,
+    "settings_carried": {},
+    "settings_warnings": [],
+    "streams_removed": 0,
+    "tombstones_applied": 0,
+    "voice_audio_removed": 0,
+    "voice_sessions_removed": 0,
+    "web_forgotten_applied": 0,
+    "web_removed": {
+     "knowledge": 0,
+     "sources": 0,
+     "tasks": 0
+    }
+   },
+   "err": null,
+   "restored_bytes": 2011136
+  },
+  {
+   "seconds": 0.342,
+   "exit": 0,
+   "answer": {
+    "checkpoint": 4,
+    "consolidated_removed": 0,
+    "datasets_blanked": 0,
+    "derived_rows_scrubbed": 0,
+    "epoch_rows_removed": 0,
+    "evidence_consolidated": 0,
+    "evidence_removed": 0,
+    "graph_effects_removed": 0,
+    "graphs_invalidated": [],
+    "imagined_removed": 0,
+    "nervous_carried": {
+     "nervous_grants_carried": 2,
+     "nervous_skills_carried": 1,
+     "nervous_usage_carried": 1
+    },
+    "node_revocations_applied": 0,
+    "not_in_checkpoint": "Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "path": "/tmp/claude-1000/m1/hw/s/cp-restored-3.sqlite",
+    "scope_changes_removed": 0,
+    "settings_carried": {},
+    "settings_warnings": [],
+    "streams_removed": 0,
+    "tombstones_applied": 0,
+    "voice_audio_removed": 0,
+    "voice_sessions_removed": 0,
+    "web_forgotten_applied": 0,
+    "web_removed": {
+     "knowledge": 0,
+     "sources": 0,
+     "tasks": 0
+    }
+   },
+   "err": null,
+   "restored_bytes": 2011136
+  },
+  {
+   "seconds": 0.303,
+   "exit": 0,
+   "answer": {
+    "checkpoint": 5,
+    "consolidated_removed": 0,
+    "datasets_blanked": 0,
+    "derived_rows_scrubbed": 0,
+    "epoch_rows_removed": 0,
+    "evidence_consolidated": 0,
+    "evidence_removed": 0,
+    "graph_effects_removed": 0,
+    "graphs_invalidated": [],
+    "imagined_removed": 0,
+    "nervous_carried": {
+     "nervous_grants_carried": 2,
+     "nervous_skills_carried": 1,
+     "nervous_usage_carried": 1
+    },
+    "node_revocations_applied": 0,
+    "not_in_checkpoint": "Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "path": "/tmp/claude-1000/m1/hw/s/cp-restored-4.sqlite",
+    "scope_changes_removed": 0,
+    "settings_carried": {},
+    "settings_warnings": [],
+    "streams_removed": 0,
+    "tombstones_applied": 0,
+    "voice_audio_removed": 0,
+    "voice_sessions_removed": 0,
+    "web_forgotten_applied": 0,
+    "web_removed": {
+     "knowledge": 0,
+     "sources": 0,
+     "tasks": 0
+    }
+   },
+   "err": null,
+   "restored_bytes": 2011136
+  }
+ ],
+ "create_seconds": {
+  "n": 5,
+  "min": 0.303,
+  "p50": 0.332,
+  "p90": 0.336,
+  "max": 0.336,
+  "mean": 0.327
+ },
+ "restore_seconds": {
+  "n": 5,
+  "min": 0.281,
+  "p50": 0.305,
+  "p90": 0.342,
+  "max": 0.342,
+  "mean": 0.312
+ },
+ "_section": {
+  "name": "checkpoint",
+  "started_utc": "2026-12-14T05:07:40Z",
+  "seconds": 3.5
+ }
+}
