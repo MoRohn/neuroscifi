@@ -298,9 +298,11 @@ def test_b3_without_the_cache_the_untargeted_step_is_refused(world, monkeypatch)
     monkeypatch.setattr(loop.actioncache.ActionCache, "replay", lambda *a, **k: None)
     _task_id, gateway, out = _cached_run(db, path, w)
     answers = [json.loads(m["content"]) for m in _step_requests(gateway)[-1]["messages"] if m["role"] == "tool"]
+    # v1 N3: the refusal counts, and the same untargeted act sent again ends the task
     assert [a.get("reason") for a in answers if a.get("reason")] == \
-        ["no single control matches at any available level"] * 2
+        ["no single control matches at any available level"]
     assert len(w.ops) == 1 and out["status"] != "completed"
+    assert out["result"]["action"]["reason"] == "refused_repeatedly"
 
 
 def _agreement_loop(db, task_id, structure):
