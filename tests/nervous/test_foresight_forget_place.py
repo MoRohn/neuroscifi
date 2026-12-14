@@ -1,8 +1,8 @@
-"""A place leaves with its grant (PREDICTIVE H2): revoking the grants of a place, or `nsf nervous foresight
-forget-place PLACE`, deletes that place's foresight corrections, decision records and local associations, the callers of
-foresight.store.forget_scope in the product (store.forget_place); another place keeps its own, and a place another
-grant in force still names is kept. A file without foresight tables, or whose individual never made a scope key, is
-untouched (no salt is made by a revoke)."""
+"""The owner forgets a place (PREDICTIVE H2): `nsf nervous foresight forget-place PLACE` deletes that place's foresight
+corrections, decision records and local associations in every version, the product's caller of
+foresight.store.forget_scope (through store.forget_place); another place keeps its own. A revoke does not forget a
+place (the evaluator's harness revokes after every task, and a place granted again keeps what was learned). A file
+without foresight tables is untouched."""
 from pathlib import Path
 import json
 import sys
@@ -55,34 +55,25 @@ def _consolidated(db):
     learn.consolidation_pass(db, T0 + 5000)
 
 
-def test_revoking_a_grant_forgets_its_place_and_only_its_place(individual):
-    db, _ = individual
-    gone, a = _place(db, "example.org")
+def test_forget_place_deletes_decisions_corrections_and_associations_of_that_place_only(individual, capsys):
+    db, path = individual
+    _, a = _place(db, "example.org")
     _, b = _place(db, "other.example")
     _consolidated(db)
     assert _held(db, a)[:2] == (10, 1) and _held(db, a)[2] > 0 and _held(db, b)[:2] == (10, 1)
     keep = _held(db, b)
-    grants.revoke(db, gone, NOW, by="owner_cli")
+    code = nsf.main(["nervous", "foresight", "forget-place", "example.org", "--db", str(path), "--json"])
+    assert code == 0 and json.loads(capsys.readouterr().out) == {"forgotten": "example.org"}
     assert _held(db, a) == (0, 0, 0)                      # decisions, corrections and associations of the place
     assert _held(db, b) == keep                           # another place keeps its own
 
 
-def test_revoke_all_forgets_every_place_revoked_and_a_place_another_live_grant_names_stays(individual):
+def test_revoking_a_grant_does_not_forget_its_place(individual):
     db, _ = individual
-    first, a = _place(db, "example.org")
-    _, b = _place(db, "other.example")
-    grants.grant(db, SPEC | {"scope_value": "example.org"}, T0 + 1, by="owner_cli")   # a second grant, same place
-    grants.revoke(db, first, NOW, by="owner_cli")
-    assert _held(db, a)[:2] == (10, 1)                    # a grant in force still names it
-    assert grants.revoke_all(db, NOW + 1, by="owner_cli") == 2
-    assert _held(db, a) == (0, 0, 0) and _held(db, b) == (0, 0, 0)
-
-
-def test_a_revoke_makes_no_scope_key_where_foresight_never_ran(individual):
-    db, _ = individual
-    gid = grants.grant(db, SPEC | {"scope_value": "example.org"}, T0, by="owner_cli")
+    gid, a = _place(db, "example.org")
     grants.revoke(db, gid, NOW, by="owner_cli")
-    assert db.execute("SELECT count(*) FROM meta WHERE key LIKE 'foresight.%'").fetchone()[0] == 0
+    assert _held(db, a)[:2] == (10, 1)
+    assert grants.revoke_all(db, NOW + 1, by="owner_cli") == 0
 
 
 def test_a_file_without_foresight_tables_is_revoked_as_before(individual):
@@ -96,14 +87,13 @@ def test_a_file_without_foresight_tables_is_revoked_as_before(individual):
     assert store.forget_place(db, "web", "example.org") is None
 
 
-def test_forget_place_command_forgets_a_place_a_grant_names_in_force_or_revoked(individual, capsys):
+def test_forget_place_takes_a_place_a_revoked_grant_named_and_refuses_one_no_grant_named(individual, capsys):
     db, path = individual
     gid, a = _place(db, "example.org")
-    other, b = _place(db, "other.example")
-    code = nsf.main(["nervous", "foresight", "forget-place", "example.org", "--db", str(path), "--json"])
-    assert code == 0 and json.loads(capsys.readouterr().out) == {"forgotten": "example.org"}
-    assert _held(db, a) == (0, 0, 0) and _held(db, b)[:2] == (10, 1)
-    assert store.forget_place(db, "web", "other.example")["decisions"] == 10         # the same call the grants make
+    grants.revoke(db, gid, NOW, by="owner_cli")
+    code = nsf.main(["nervous", "foresight", "forget-place", "example.org", "--db", str(path)])
+    assert code == 0 and "Everything foresight held for example.org was forgotten." in capsys.readouterr().out
+    assert _held(db, a) == (0, 0, 0)
     code = nsf.main(["nervous", "foresight", "forget-place", "nowhere.example", "--db", str(path)])
     assert code == 2 and "no grant names that place" in capsys.readouterr().err
-    assert gid != other
+    assert store.forget_place(db, "web", "example.org") == {"corrections": 0, "decisions": 0, "associations": 0}

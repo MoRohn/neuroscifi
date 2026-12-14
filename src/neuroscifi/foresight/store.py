@@ -709,7 +709,8 @@ def forget_scope(db, scope: str) -> dict:
 
 
 def forget_place(db, kind: str, identity: str) -> dict | None:
-    """The forget of a place as its grant names it (environment kind, scope value): `forget_scope` of its scope key.
+    """The forget of a place as its grant names it (environment kind, scope value), called by the owner's command
+    `nsf nervous foresight forget-place`: `forget_scope` of its scope key.
     None when the file has no foresight tables or has never made a scope key (nothing can be held for any place),
     so that forgetting a place never creates the individual's salt."""
     from . import config

@@ -14,7 +14,8 @@ item 2), registered by nervous/cli.py through `register(nsub, command)`.
 - `forget-correction ID`: one of the owner's corrections is deleted.
 - `forget-place PLACE`: the place a grant names (its folder, server or domain, as `nsf nervous grants` shows it, a
   grant in force or revoked) is forgotten: its corrections, decision records and local associations are deleted in
-  every version (foresight.store.forget_place). Revoking the place's last grant does the same (nervous/grants.py).
+  every version (foresight.store.forget_place). Revoking a grant does not forget its place: the evaluator's harness
+  revokes its grants after every task, and a place granted again keeps what was learned for it.
 
 Every sentence is a plain literal rendered by `agent_words.words`, its UPPERCASE words filled after; none claims an
 improvement. A refusal raises nervous/cli.py's `Refused` (one line, exit 2).
