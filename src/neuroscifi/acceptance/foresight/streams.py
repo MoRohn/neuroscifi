@@ -1,4 +1,4 @@
-"""Decision streams for the PREDICTIVE experiments (replay_exp): seeded synthetic records written
+"""Decision streams for the PREDICTIVE experiments (replay_exp, predictor_exp, jepa): seeded synthetic records written
 through foresight's store, or a real individual's records read from a scratch copy of its file. Development only.
 
 The synthetic generator follows tests/foresight/synthetic.py (which nothing under src/ may import): a `Situation` is
@@ -126,3 +126,105 @@ def scratch_copy(path, folder) -> Path:
         source.close()
     return target
 
+
+# ---- episodes (predictor_exp, jepa) -----------------------------------------------------------------------------------
+#
+# A synthetic episode is a short sequence of decisions after an acknowledged write, in one of three worlds (KINDS):
+# `fine` (the write happened: a fresh read shows it), `echo` (the write was dropped while acknowledged: a read shows the
+# old value, a retry succeeds half the time) and `stale` (the usual read lags: it shows the old value; the other view
+# shows the truth). Each step's choice is drawn from ACTIONS by a seeded behaviour policy; what follows depends on the
+# world and the choice. The cues of the next step are the relation words of what was seen; the observed effects are
+# the three relational targets; a `finish` ends the episode (at most MAX_STEPS steps). A TEMPLATES template fixes the
+# world and one cue that does not matter (`reversible` or not), and is the group of the held-out splits: its digest
+# stands in the subgoal digest of every record of its episodes (`template_of` reads it back); each episode's digest is
+# its goal digest. Refused steps (the act not performed) and missing results occur at small seeded rates, marked as
+# streams.record does.
+
+KINDS = ("fine", "echo", "stale")
+ACTIONS = ("fresh_read", "other_view", "retry", "finish")
+MAX_STEPS = 5
+TEMPLATES = 24
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def template_digest(template: int) -> str:
+    return _digest(f"template:{template}")
+
+
+def _step(kind, choice, state, rng):
+    """(next cue words, observed effects, goal resolved) of one step in a world (comment above)."""
+    if choice == "finish":
+        return set(), set() if state["done"] else {"goal_unresolved"}, state["done"]
+    if choice == "retry":
+        if kind == "echo" and not state["done"] and rng.random() < 0.5:
+            state["written"] = True
+        return {"acknowledged_only"}, {"goal_unresolved"} if not state["done"] else set(), state["done"]
+    shows_truth = choice == "other_view" or (kind != "stale" and choice == "fresh_read")
+    changed = kind != "echo" or state["written"]
+    if shows_truth and changed:
+        state["done"] = True
+        return {"information_gained", "independent_observation"}, {"target_changed"}, True
+    if shows_truth:
+        return {"contradiction"}, {"contradiction_appeared", "goal_unresolved"}, False
+    return {"stale", "contradiction"}, {"contradiction_appeared", "goal_unresolved"}, False
+
+
+def episodes(seed: int, n: int, *, scope_key: str, start: float = T0, refused: float = 0.04,
+             missing: float = 0.04) -> list:
+    """n synthetic episodes (comment above) as lists of streams.record dicts (commit and resolve halves)."""
+    rng = random.Random(f"episodes:{seed}")
+    out, at = [], start
+    for e in range(n):
+        template = rng.randrange(TEMPLATES)
+        kind = KINDS[template % len(KINDS)]
+        extra = {"reversible"} if template % 2 else set()
+        state = {"done": False, "written": False}
+        words = {"acknowledged_only"} | ({"stale"} if kind == "stale" else set()) | extra
+        goal, sub = _digest(f"episode:{seed}:{e}"), template_digest(template)
+        steps = []
+        for t in range(MAX_STEPS):
+            choice = rng.choice(ACTIONS if t else ACTIONS[:3])
+            cue_set = relations.cues(*words)
+            status = "refused" if rng.random() < refused else "missing" if rng.random() < missing else "observed"
+            if status == "refused":
+                nxt, effects, done = set(words), {"goal_unresolved"}, state["done"]
+            else:
+                nxt, effects, done = _step(kind, choice, state, rng)
+            s = Situation(cue_set, choice, allowed=ACTIONS, status=status,
+                          context={"goal_digest": goal, "subgoal_digest": sub, "step": t})
+            steps.append(record(s, scope_key=scope_key, at=at, unresolved=not done,
+                                observed=tuple(sorted(effects))))
+            at += 60.0
+            if status != "refused" and choice == "finish":
+                break
+            words = (nxt | extra) if status != "refused" else words
+        out.append(steps)
+    return out
+
+
+def template_of(d: dict) -> str:
+    """The held-out group of a decision record: its subgoal digest (the synthetic template), else its goal digest,
+    else its own id."""
+    return d.get("subgoal_digest") or d.get("goal_digest") or d["id"]
+
+
+def read_episodes(db) -> list:
+    """The resolved decision records of `db` grouped by goal digest (else each alone), each group in step and commit
+    order: [[record, ...], ...]. Records with an internal outcome source are left out (never external evidence)."""
+    groups: dict = {}
+    for d in store.decisions(db, resolved=True):
+        if d["outcome_source"] in relations.INTERNAL_SOURCES:
+            continue
+        groups.setdefault(d["goal_digest"] or d["id"], []).append(d)
+    return [sorted(g, key=lambda d: (d["step"], d["committed_at"], d["id"])) for g in groups.values()]
+
+
+def status_of(d: dict) -> str:
+    """observed, refused or missing: the reading of a record's resolution these experiments use (refused: nothing
+    observed and the attribution `action_failure`, the act not performed; missing: nothing observed otherwise)."""
+    if d["observed"] is not None and d["attribution"] != "observation_error":
+        return "observed"
+    return "refused" if d["attribution"] == "action_failure" else "missing"
