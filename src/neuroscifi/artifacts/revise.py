@@ -65,6 +65,14 @@ def _granted(db, path: Path, now: float) -> bool:
                for g in authority.load(db, environment="files", device="home"))
 
 
+def _destination(destination) -> Path:
+    """The destination with its folder resolved once (links followed), its last name kept: the one path the grant is
+    checked on, the preview kept for and the write made to (v1 F1). A last name that is a link is refused where it is
+    read (_read: never through a link)."""
+    given = Path(os.path.abspath(destination))
+    return Path(os.path.realpath(given.parent)) / given.name
+
+
 def _partial(path: Path) -> Path:
     """The temporary file of a write to `path`: one name per destination (module doc)."""
     return path.with_name(PARTIAL + hashlib.sha256(path.name.encode("utf-8", "surrogateescape")).hexdigest()[:16])
@@ -202,7 +210,7 @@ def preview(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
     record = store.get(db, artifact_id)
     if record.origin != "made":
         raise WriteRefused("only something the system made is written this way", rule="not_made")
-    path = Path(os.path.abspath(destination))
+    path = _destination(destination)
     if not path.parent.is_dir():
         raise WriteRefused("the destination's folder does not exist", rule="not_a_file")
     new = store.read_bytes(db, artifact_id, now=now)
@@ -254,7 +262,7 @@ def write(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
     """Write the kept preview's result (module doc). Returns {"status": "written", "path", "sha256", "action",
     "kept", "already"}; WriteRefused otherwise (a changed input or destination carries a new preview)."""
     now = store._now(now)
-    path = Path(os.path.abspath(destination))
+    path = _destination(destination)
     shown = _kept_preview(db, artifact_id)
     if shown is None or shown["path"] != str(path):
         raise WriteRefused("there is no preview of this write: preview it first", rule="no_preview")
