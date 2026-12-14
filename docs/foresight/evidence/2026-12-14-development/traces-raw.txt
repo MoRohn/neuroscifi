@@ -1,0 +1,26 @@
+task 400eaba6-a355-424c-a163-307b999be312: Move the contact Hugo Nakamura into the group Work.
+PRODUCT  step 1: move_contact (intention organize) authority allowed, performed; step verdict unknown on same_channel
+DECISION-ACTIVE  decision fd_c26e22ab0527b49f1fed9bf8c8e9b760 at after_write (step 1): cues acknowledged_only+redundant_confirmation; allowed defer, fresh_read, other_view (scores: none); existing policy fresh_read; route existing because no_estimate, unfamiliar, nothing_learned; chose other_view; version read none; deciding 0.052 ms
+PRODUCT  observed target_changed, contradiction_appeared; resolved supported from independent_check, attribution none; consequence {"retries": 0, "seconds": 0.0, "unresolved": false}
+SIMULATION  replayed with learned=False: fresh_read (route existing); with the version read: fresh_read (route existing)
+PRODUCT  step 2: get_contact (intention organize) authority refused (value_not_in_plan), not_performed; step verdict unknown on none
+DECISION-ACTIVE  decision fd_0c59a494517edcfdf3c455d6cb043db5 at before_finish (step 2): cues independent_observation; allowed finish, ask (scores: none); existing policy finish; route existing because no_estimate, unfamiliar, nothing_learned; chose finish; version read none; deciding 0.073 ms
+PRODUCT  observed nothing of the listed effects; resolved supported from independent_check, attribution none; consequence {"retries": 0, "seconds": 0.0, "unresolved": false}
+SIMULATION  replayed with learned=False: finish (route existing); with the version read: finish (route existing)
+OWNER  correction fc_acdc8ff649781a1ba48fb443f74d2a4b in this place (024d42e1ea25): authoritative_view = fresh_contact (active)
+
+task ca6b776f-2806-47e7-850b-d8bf05331fd1: Disable the favourite of Kira Mendes.
+PRODUCT  step 1: get_contact (intention edit) authority allowed, performed; step verdict unknown on same_channel
+PRODUCT  step 2: update_contact (intention edit) authority allowed, performed; step verdict unknown on same_channel
+DECISION-ACTIVE  decision fd_5b33d05339425771475f95c51adb6ea7 at after_write (step 2): cues acknowledged_only+redundant_confirmation; allowed defer, fresh_read, other_view (scores: none); existing policy fresh_read; route existing because no_estimate, unfamiliar, nothing_learned; chose fresh_read; version read none; deciding 0.073 ms
+PRODUCT  observed target_changed; resolved supported from independent_check, attribution none; consequence {"retries": 0, "seconds": 0.0, "unresolved": false}
+SIMULATION  replayed with learned=False: fresh_read (route existing); with the version read: fresh_read (route existing)
+PRODUCT  step 3: get_contact (intention edit) authority refused (value_not_in_plan), not_performed; step verdict unknown on none
+DECISION-ACTIVE  decision fd_1f7bbc4adc0325fac196373a74e44e34 at before_retry (step 4): cues independent_observation; allowed retry, defer, ask, other_view (scores: none); existing policy defer; route existing because no_estimate, unfamiliar, nothing_learned; chose defer; version read none; deciding 0.084 ms
+PRODUCT  observed target_changed; resolved supported from independent_check, attribution none; consequence {"retries": 0, "seconds": 0.0, "unresolved": false}
+SIMULATION  replayed with learned=False: defer (route existing); with the version read: defer (route existing)
+DECISION-ACTIVE  decision fd_af9163aaf5c48f6f4650b5cd2ae638f3 at before_finish (step 3): cues independent_observation; allowed finish, ask (scores: none); existing policy finish; route existing because no_estimate, unfamiliar, nothing_learned; chose finish; version read none; deciding 0.064 ms
+PRODUCT  observed nothing of the listed effects; resolved supported from independent_check, attribution none; consequence {"retries": 0, "seconds": 0.0, "unresolved": false}
+SIMULATION  replayed with learned=False: finish (route existing); with the version read: finish (route existing)
+OWNER  correction fc_acdc8ff649781a1ba48fb443f74d2a4b in this place (024d42e1ea25): authoritative_view = fresh_contact (active)
+

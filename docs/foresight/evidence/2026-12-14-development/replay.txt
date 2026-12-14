@@ -1,0 +1,6 @@
+Selective against uniform replay at equal budgets (development, exploratory, not evidence; a copy of /tmp/claude-1000/s/272056370151/scratchpad/eval/cd/full4.sqlite)
+nothing was pending (every record already consolidated): its resolved action records were written into a new scratch individual, all pending, so both orders start from nothing
+first change: records spent before any later decision differs; b=N: later decisions that differ after N records
+case  seed  records  probes  order     first change  b=1  b=2  b=4  b=8  b=16  b=32  b=64  b=128  b=256
+db    -     139      47      priority  -             0    0    0    0    0     0     0     0      0
+db    -     139      47      uniform   -             0    0    0    0    0     0     0     0      0

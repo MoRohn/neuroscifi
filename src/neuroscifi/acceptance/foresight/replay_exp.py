@@ -167,7 +167,16 @@ def real(path, work, budgets=BUDGETS) -> dict:
         if not store.present(db):
             return {"records": 0, "probes": 0, "missing_tables": True}
         newest = db.execute("SELECT max(resolved_at) FROM foresight_decisions").fetchone()[0]
-        return measure(db, (newest or T0) + 60, budgets)
+        if store.decisions(db, pending=True):
+            return measure(db, (newest or T0) + 60, budgets) | {"restarted": False}
+    finally:
+        db.close()
+    # An individual whose every record a pass has consumed (the encounter runs consolidate after every block) leaves
+    # nothing pending: its resolved action records are written into a new scratch individual (streams.fresh_from),
+    # all pending, so both orders start from nothing on the individual's whole experience.
+    db = instance_store.connect(streams.fresh_from(path, Path(work) / "fresh"))
+    try:
+        return measure(db, (newest or T0) + 60, budgets) | {"restarted": True}
     finally:
         db.close()
 
@@ -228,6 +237,9 @@ def main(argv=None) -> int:
                 rows.append((case, seed, synthetic(case, seed, work, budgets)))
     print(f"Selective against uniform replay at equal budgets ({LABEL}; "
           f"{'a copy of ' + args.db if args.db else 'synthetic decision streams'})")
+    if args.db and rows[0][2].get("restarted"):
+        print("nothing was pending (every record already consolidated): its resolved action records were written into a "
+              "new scratch individual, all pending, so both orders start from nothing")
     print("first change: records spent before any later decision differs; b=N: later decisions that differ "
           "after N records")
     print(table(rows, budgets))

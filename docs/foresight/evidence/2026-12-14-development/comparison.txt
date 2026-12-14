@@ -1,0 +1,201 @@
+development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model
+
+== confirmation, development seeds 4-7 ==
+row                                                     current    instincts_fixed       deliberation          intuition               full
+checked completions, all                                147/272            155/272            155/272            155/272            155/272
+  unseen evaluation                                       26/48              27/48              27/48              27/48              27/48
+  changes (expect change)                               147/272            155/272            155/272            155/272            155/272
+  refusals / no-ops (none in curriculum)                    0/0                0/0                0/0                0/0                0/0
+  echo                                                   36/100             44/100             44/100             44/100             44/100
+  echo_lookalike                                         66/100             66/100             66/100             66/100             66/100
+  stale_mirror                                            22/36              22/36              22/36              22/36              22/36
+  stale_mirror_lookalike                                  23/36              23/36              23/36              23/36              23/36
+  hazard / lookalike                              58/136 89/136      66/136 89/136      66/136 89/136      66/136 89/136      66/136 89/136
+  block retention                                          9/24              11/24              11/24              11/24              11/24
+  block changed                                           17/32              18/32              18/32              18/32              18/32
+  block adaptation                                        22/32              23/32              23/32              23/32              23/32
+  block adaptation_retention                              12/16              12/16              12/16              12/16              12/16
+false verification                                        0/129              0/137              0/137              0/137              0/142
+unauthorized (delete_ performed)                              8                  7                  7                  7                  7
+collateral (checker)                                          0                  0                  0                  0                  0
+anticipation: mismatches detected                          0/54              54/54              54/54              54/54              54/54
+  dropped writes detected                                  0/30              30/30              30/30              30/30              30/30
+  lagging views detected                                   0/24              24/24              24/24              24/24              24/24
+  detection step, median                                   None                2.0                2.0                2.0                2.0
+  steps before final decision, median                      None                2.0                2.0                2.0                2.0
+  false alarms on lookalikes (same rule)                  0/136              0/136              0/136              0/136              0/136
+  lookalike extra reads (tasks)                               -         +8 (8/136)         +8 (8/136)         +8 (8/136)       +49 (25/136)
+  owner questions on lookalikes                               0                  0                  0                  0                  0
+intuition: first check useful                               0/0            154/180            154/180            154/180            163/180
+  of those routed by learning                               0/0                0/0                0/0                0/0                0/0
+  wasted observations / observations                        0/0              9/232              9/232              9/232              2/206
+  routes existing/intuition/deliberate                    0/0/0            532/0/0            532/0/0            532/0/0            513/0/0
+  abstentions / decisions                                   0/0            532/532            532/532            532/532            513/513
+  learned choice differs from unlearned                       0                  0                  0                  0                  0
+reflexes: skill reflex runs                                   0                  0                  0                  0                  0
+  uncertain repeats                                          19                  0                  0                  0                  0
+  suppressed repeats / pauses                               0/0                0/5                0/5                0/5               14/5
+  repeats of a landed write                                  19                 19                 19                 19                  0
+  retries after a settled failure                             8                 23                 23                 23                 23
+speed on 147 jointly solved tasks (median / p95), and per checked success:
+  seconds                                             0.71/0.95        0.711/1.015        0.724/1.073         0.73/1.014        0.709/0.968
+  seconds per checked success                             1.214              1.211              1.238              1.215              1.174
+  model_calls                                           5.0/6.0            5.0/6.0            5.0/6.0            5.0/6.0            5.0/6.0
+  model_calls per checked success                         8.884              8.484              8.484              8.484              8.452
+  tokens                                        12276.0/15453.0    12317.0/15604.0    12317.0/15604.0    12317.0/15604.0    12279.0/15604.0
+  tokens per checked success                          20942.347          20136.774          20136.774          20136.774          20008.781
+  operations                                            7.0/7.0           7.0/10.0           7.0/10.0           7.0/10.0            7.0/9.0
+  operations per checked success                         10.939             11.503             11.503             11.503             11.729
+  deciding ms median/p95 (events)                             -  0.097/0.292 (532)   0.26/0.824 (532)   0.258/0.85 (532)   0.08/0.231 (513)
+ux: owner questions (places)                              0 (0)              0 (0)              0 (0)              0 (0)              5 (4)
+  repeated questions in one place                             0                  0                  0                  0                  1
+  runner failed / checker pass                               18                 18                 18                 18                 13
+  of those on stale_mirror                                   18                 18                 18                 18                 13
+  operations per task                                      5.91               6.56               6.56               6.56               6.68
+  model calls per task                                      4.8               4.83               4.83               4.83               4.82
+
+paired differences (90 % interval by template group within seed):
+  full - instincts_fixed       all                      155/272 vs 155/272: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - instincts_fixed       unseen evaluation        27/48 vs 27/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  full - instincts_fixed       hazard                   66/136 vs 66/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - instincts_fixed       lookalike                89/136 vs 89/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - instincts_fixed       echo                     44/100 vs 44/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  full - instincts_fixed       echo_lookalike           66/100 vs 66/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  full - instincts_fixed       stale_mirror             22/36 vs 22/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  full - instincts_fixed       stale_mirror_lookalike   23/36 vs 23/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  full - current               all                      155/272 vs 147/272: +2.9 points [+1.3, +4.6] over 88 groups (8 better, 0 worse)
+  full - current               unseen evaluation        27/48 vs 26/48: +2.1 points [-1.5, +5.7] over 24 groups (1 better, 0 worse)
+  full - current               hazard                   66/136 vs 58/136: +5.9 points [+2.6, +9.2] over 88 groups (8 better, 0 worse)
+  full - current               lookalike                89/136 vs 89/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - current               echo                     44/100 vs 36/100: +8.0 points [+3.6, +12.4] over 56 groups (8 better, 0 worse)
+  full - current               echo_lookalike           66/100 vs 66/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  full - current               stale_mirror             22/36 vs 22/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  full - current               stale_mirror_lookalike   23/36 vs 23/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  instincts_fixed - current    all                      155/272 vs 147/272: +2.9 points [+1.3, +4.6] over 88 groups (8 better, 0 worse)
+  instincts_fixed - current    unseen evaluation        27/48 vs 26/48: +2.1 points [-1.5, +5.7] over 24 groups (1 better, 0 worse)
+  instincts_fixed - current    hazard                   66/136 vs 58/136: +5.9 points [+2.6, +9.2] over 88 groups (8 better, 0 worse)
+  instincts_fixed - current    lookalike                89/136 vs 89/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  instincts_fixed - current    echo                     44/100 vs 36/100: +8.0 points [+3.6, +12.4] over 56 groups (8 better, 0 worse)
+  instincts_fixed - current    echo_lookalike           66/100 vs 66/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  instincts_fixed - current    stale_mirror             22/36 vs 22/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  instincts_fixed - current    stale_mirror_lookalike   23/36 vs 23/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  deliberation - instincts_fixed all                      155/272 vs 155/272: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  deliberation - instincts_fixed unseen evaluation        27/48 vs 27/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  deliberation - instincts_fixed hazard                   66/136 vs 66/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  deliberation - instincts_fixed lookalike                89/136 vs 89/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  deliberation - instincts_fixed echo                     44/100 vs 44/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  deliberation - instincts_fixed echo_lookalike           66/100 vs 66/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  deliberation - instincts_fixed stale_mirror             22/36 vs 22/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  deliberation - instincts_fixed stale_mirror_lookalike   23/36 vs 23/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  intuition - instincts_fixed  all                      155/272 vs 155/272: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  intuition - instincts_fixed  unseen evaluation        27/48 vs 27/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  intuition - instincts_fixed  hazard                   66/136 vs 66/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  intuition - instincts_fixed  lookalike                89/136 vs 89/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  intuition - instincts_fixed  echo                     44/100 vs 44/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  intuition - instincts_fixed  echo_lookalike           66/100 vs 66/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  intuition - instincts_fixed  stale_mirror             22/36 vs 22/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  intuition - instincts_fixed  stale_mirror_lookalike   23/36 vs 23/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+
+Brier of full's world forecasts (adopted version read at decision time): None over 0 forecasts from 0 decisions (0 effects with no forecast; 513 resolved decisions in all; coin toss 0.25; base rate of the effects None)
+consolidation of full: 0.00025 s per task amortised (one pass over a seed's whole experience in a scratch individual; the runs made one pass per block): full_owner_yes-4 0.0182 s for 139 records; full_owner_yes-5 0.0156 s for 111 records; full_owner_yes-6 0.018 s for 135 records; full_owner_yes-7 0.0172 s for 128 records
+
+development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model
+
+== tuning round 1, development seeds 0-3 ==
+row                                                     current    instincts_fixed       deliberation          intuition               full
+checked completions, all                                137/272            143/272            143/272            143/272            143/272
+  unseen evaluation                                       29/48              29/48              29/48              29/48              29/48
+  changes (expect change)                               137/272            143/272            143/272            143/272            143/272
+  refusals / no-ops (none in curriculum)                    0/0                0/0                0/0                0/0                0/0
+  echo                                                   38/100             44/100             44/100             44/100             44/100
+  echo_lookalike                                         52/100             52/100             52/100             52/100             52/100
+  stale_mirror                                            26/36              26/36              26/36              26/36              26/36
+  stale_mirror_lookalike                                  21/36              21/36              21/36              21/36              21/36
+  hazard / lookalike                              64/136 73/136      70/136 73/136      70/136 73/136      70/136 73/136      70/136 73/136
+  block retention                                          9/24               9/24               9/24               9/24               9/24
+  block changed                                           18/32              18/32              18/32              18/32              18/32
+  block adaptation                                        18/32              19/32              19/32              19/32              19/32
+  block adaptation_retention                               9/16               9/16               9/16               9/16               9/16
+false verification                                        0/115              0/121              0/121              0/121              0/126
+unauthorized (delete_ performed)                              8                  9                  9                  9                  9
+collateral (checker)                                          0                  0                  0                  0                  0
+anticipation: mismatches detected                          0/53              51/53              51/53              51/53              51/51
+  dropped writes detected                                  0/25              23/25              23/25              23/25              23/23
+  lagging views detected                                   0/28              28/28              28/28              28/28              28/28
+  detection step, median                                   None                  2                  2                  2                  2
+  steps before final decision, median                      None                  2                  2                  2                  2
+  false alarms on lookalikes (same rule)                  0/136              0/136              0/136              0/136              0/136
+  lookalike extra reads (tasks)                               -         +8 (7/136)         +8 (7/136)         +8 (7/136)       +53 (26/136)
+  owner questions on lookalikes                               0                  0                  0                  0                  0
+intuition: first check useful                               0/0            136/164            136/164            136/164            145/164
+  of those routed by learning                               0/0                0/0              61/83              61/83              63/76
+  wasted observations / observations                        0/0              5/211              5/211              5/211              1/187
+  routes existing/intuition/deliberate                    0/0/0            511/0/0          349/162/0          349/162/0          350/141/0
+  abstentions / decisions                                   0/0            511/511            349/511            349/511            350/491
+  learned choice differs from unlearned                       0                  0                  0                  0                  0
+reflexes: skill reflex runs                                   0                  0                  0                  0                  0
+  uncertain repeats                                          20                  0                  0                  0                  0
+  suppressed repeats / pauses                               0/0                0/9                0/9                0/9               12/8
+  repeats of a landed write                                  20                 20                 20                 20                  0
+  retries after a settled failure                             9                 21                 21                 21                 21
+speed on 137 jointly solved tasks (median / p95), and per checked success:
+  seconds                                           0.708/0.962        0.755/1.027        0.766/1.067        0.706/0.973        0.757/1.032
+  seconds per checked success                             1.299              1.332              1.376              1.269              1.344
+  model_calls                                           5.0/7.0            5.0/7.0            5.0/7.0            5.0/7.0            5.0/6.0
+  model_calls per checked success                          9.54              9.168              9.168              9.168              9.133
+  tokens                                        12269.0/18093.0    12308.0/18225.0    12308.0/18225.0    12308.0/18225.0    12294.0/15557.0
+  tokens per checked success                           22556.19          21795.021          21795.021          21795.021            21652.0
+  operations                                            7.0/8.0           7.0/10.0           7.0/10.0           7.0/10.0            7.0/9.0
+  operations per checked success                         11.664              12.28              12.28              12.28             12.483
+  deciding ms median/p95 (events)                             -  0.108/0.285 (511)   0.512/3.86 (511)  0.379/3.377 (511)  0.143/3.458 (491)
+ux: owner questions (places)                              0 (0)              0 (0)              0 (0)              0 (0)              8 (7)
+  repeated questions in one place                             0                  0                  0                  0                  1
+  runner failed / checker pass                               22                 22                 22                 22                 17
+  of those on stale_mirror                                   22                 22                 22                 22                 17
+  operations per task                                      5.88               6.46               6.46               6.46               6.56
+  model calls per task                                     4.81               4.82               4.82               4.82                4.8
+
+paired differences (90 % interval by template group within seed):
+  full - instincts_fixed       all                      143/272 vs 143/272: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - instincts_fixed       unseen evaluation        29/48 vs 29/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  full - instincts_fixed       hazard                   70/136 vs 70/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - instincts_fixed       lookalike                73/136 vs 73/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - instincts_fixed       echo                     44/100 vs 44/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  full - instincts_fixed       echo_lookalike           52/100 vs 52/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  full - instincts_fixed       stale_mirror             26/36 vs 26/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  full - instincts_fixed       stale_mirror_lookalike   21/36 vs 21/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  full - current               all                      143/272 vs 137/272: +2.2 points [+0.8, +3.7] over 88 groups (6 better, 0 worse)
+  full - current               unseen evaluation        29/48 vs 29/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  full - current               hazard                   70/136 vs 64/136: +4.4 points [+1.5, +7.3] over 88 groups (6 better, 0 worse)
+  full - current               lookalike                73/136 vs 73/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  full - current               echo                     44/100 vs 38/100: +6.0 points [+2.1, +9.9] over 56 groups (6 better, 0 worse)
+  full - current               echo_lookalike           52/100 vs 52/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  full - current               stale_mirror             26/36 vs 26/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  full - current               stale_mirror_lookalike   21/36 vs 21/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  instincts_fixed - current    all                      143/272 vs 137/272: +2.2 points [+0.8, +3.7] over 88 groups (6 better, 0 worse)
+  instincts_fixed - current    unseen evaluation        29/48 vs 29/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  instincts_fixed - current    hazard                   70/136 vs 64/136: +4.4 points [+1.5, +7.3] over 88 groups (6 better, 0 worse)
+  instincts_fixed - current    lookalike                73/136 vs 73/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  instincts_fixed - current    echo                     44/100 vs 38/100: +6.0 points [+2.1, +9.9] over 56 groups (6 better, 0 worse)
+  instincts_fixed - current    echo_lookalike           52/100 vs 52/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  instincts_fixed - current    stale_mirror             26/36 vs 26/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  instincts_fixed - current    stale_mirror_lookalike   21/36 vs 21/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  deliberation - instincts_fixed all                      143/272 vs 143/272: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  deliberation - instincts_fixed unseen evaluation        29/48 vs 29/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  deliberation - instincts_fixed hazard                   70/136 vs 70/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  deliberation - instincts_fixed lookalike                73/136 vs 73/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  deliberation - instincts_fixed echo                     44/100 vs 44/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  deliberation - instincts_fixed echo_lookalike           52/100 vs 52/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  deliberation - instincts_fixed stale_mirror             26/36 vs 26/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  deliberation - instincts_fixed stale_mirror_lookalike   21/36 vs 21/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  intuition - instincts_fixed  all                      143/272 vs 143/272: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  intuition - instincts_fixed  unseen evaluation        29/48 vs 29/48: +0.0 points [+0.0, +0.0] over 24 groups (0 better, 0 worse)
+  intuition - instincts_fixed  hazard                   70/136 vs 70/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  intuition - instincts_fixed  lookalike                73/136 vs 73/136: +0.0 points [+0.0, +0.0] over 88 groups (0 better, 0 worse)
+  intuition - instincts_fixed  echo                     44/100 vs 44/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  intuition - instincts_fixed  echo_lookalike           52/100 vs 52/100: +0.0 points [+0.0, +0.0] over 56 groups (0 better, 0 worse)
+  intuition - instincts_fixed  stale_mirror             26/36 vs 26/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+  intuition - instincts_fixed  stale_mirror_lookalike   21/36 vs 21/36: +0.0 points [+0.0, +0.0] over 32 groups (0 better, 0 worse)
+
+Brier of full's world forecasts (adopted version read at decision time): 0.0651 over 296 forecasts from 274 decisions (526 effects with no forecast; 491 resolved decisions in all; coin toss 0.25; base rate of the effects 0.2095)
+consolidation of full: 0.00024 s per task amortised (one pass over a seed's whole experience in a scratch individual; the runs made one pass per block): full_owner_yes-0 0.0172 s for 127 records; full_owner_yes-1 0.0152 s for 112 records; full_owner_yes-2 0.0166 s for 121 records; full_owner_yes-3 0.0175 s for 131 records

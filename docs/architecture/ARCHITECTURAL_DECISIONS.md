@@ -10909,7 +10909,7 @@ until the owner removes them.
 
 # ADR-147 Foresight is one pure package with its own tables and a mode that ships off. R
 
-Status: accepted, 2026-12-14, on branch `predictive-learning`; not merged. Programme PREDICTIVE (the owner's
+Status: accepted, 2026-12-14 (branch `predictive-learning`). Programme PREDICTIVE (the owner's
 directive of 2026-12-14; spec `.omc/autopilot/spec-predictive.md`, amendments AM1-AM13 after the critic's review).
 [Architecture](../foresight/ARCHITECTURE.md) · [registration](../foresight/PREREGISTRATION.md) ·
 [guide](../guide/FORESIGHT.md).
@@ -10938,8 +10938,8 @@ field sets.
    digests and ids only. The abstract scope `shared` holds fixed words and counts, nothing else.
 3. **A mode of its own that ships off.** `foresight.mode` is a `meta` key written only by `foresight/config.py`
    (the owner's `nsf nervous foresight mode`, and the evaluator on its scratch individuals); absent or damaged reads
-   `off`. With the mode off no consumer runs, the idle pass and the Sleep plan are what they were, and research and
-   actions run exactly as before.
+   `off`. With the mode off no consumer runs, and the idle pass and the Sleep plan are what they were; research and
+   actions run as before apart from the changes made alongside that do not depend on the mode (Consequences).
 4. **Nothing adopts itself.** Consolidation (the nervous idle pass's part `foresight`, Sleep's step
    `foresight.consolidate`) makes a candidate version and puts it on trial; only `nsf nervous foresight adopt` puts a
    version in use, and `rollback` returns to the one it replaced. Consumers read only the adopted version (and, in
@@ -10947,7 +10947,11 @@ field sets.
 5. **Learned state never chooses the final check's reader and never touches evidence.** The extra observation after
    an acknowledged write is decided by the one authority check and never rewrites `verdict.channel` or any evidence
    word; only an owner correction, a statement outside the learned score, may name the view the final check reads,
-   in its own place only.
+   in its own place only. The owner's answer to the two-views question reaches foresight through the product's
+   answer path: `instance/executive.py` (resolving the `web:action:` question) calls `nervous/forethought.py`, which
+   stores it with `foresight/store.record_correction` when it names exactly one offered view. That a correction may
+   choose the final check's reader is the owner's open decision D-P1: implemented (mode `active` only), not yet
+   answered.
 
 ## Alternatives rejected
 
@@ -10972,8 +10976,18 @@ Sleep plan are what they were, and research reports equal the baseline
 can be replayed with the learned contribution disabled (`store.replay(..., learned=False)`). The record table is not
 trimmed by age. The figures so far come from a stand-in model on development tasks (development, exploratory, not
 evidence); no live run has been made; no service skill can be learned on this tree, and transfer from acting to
-research is not shown beyond the fixed rule. Not built: storing the owner's free-text answer as a correction, an
-owner command for a part, for replaying a decision or for forgetting one place.
+research is not shown beyond the fixed rule. In the measured runs no learned contribution changed a choice (every
+decision's `contribution` is empty; the route `deliberate` was never taken): the gains measured came from the fixed
+rules and the owner's correction ([status](../foresight/STATUS.md)). Not built: an owner command for a part, for
+replaying a decision or for forgetting one place.
+
+Changes made alongside that do not depend on the mode, so "with the mode off actions run exactly as before" is not
+exact: `nervous/skills.acknowledged` counts a service step as skill source material when the episode's goal was
+independently verified (it widens what induction may read; no service skill becomes eligible because of it); the
+MCP level keeps the tools' titles (used to name the views in the owner question); `webcortex/orchestrator.depth_stop`
+was refactored into `page_claims` and `scored` with the same behaviour; migration 38 adds the foresight tables and
+their triggers to every individual. The base families B and C of the nervous evaluator give the same table with the
+mode off (89/172 in both arms).
 
 ## Rollback
 
