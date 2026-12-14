@@ -1,8 +1,9 @@
 """Foresight's setting and scope keys (PREDICTIVE AM1, AM10): the two `meta` rows foresight owns, read and written
 only here.
 
-`foresight.mode` (MODE_KEY) holds {"mode": one of MODES} as JSON. Absent, or anything that does not parse as that,
-reads `off`: foresight ships off and a damaged row fails closed. `off`: no decision record, no learned contribution;
+`foresight.mode` (MODE_KEY) holds {"mode": one of MODES} as JSON, and may carry `parts`: a list of distinct words of
+PARTS, the behaviours the consumers may use (absent: all of them; the evaluator's ablation arms, ARMS). Absent, or
+anything that does not parse as that, reads `off`: foresight ships off and a damaged row fails closed. `off`: no decision record, no learned contribution;
 `observe`: records written, nothing learned is used; `shadow`: records written and the shadow version's choice
 recorded beside the product's, which does not change; `active`: the adopted version's learned contribution may change
 a choice. Only the owner's command and an evaluator on its scratch individuals call `set_mode`. A checkpoint restore
@@ -30,6 +31,13 @@ from . import relations
 MODE_KEY = "foresight.mode"
 SALT_KEY = "foresight.salt"
 MODES = ("off", "observe", "shadow", "active")
+# The behaviours a consumer may use (PREDICTIVE brief action 10): the fixed priorities, learned intuition (estimates
+# ranking the options), deliberation (the bounded lookahead), first reflexes (check before a repeat, suppress a needless
+# one, the reflex veto), the ego model (a demoted reader) and the owner's corrections.
+PARTS = ("instinct", "intuition", "deliberation", "reflex", "ego", "correction")
+# The evaluator's ablation arms: (mode, parts).
+ARMS = {"instincts_fixed": ("active", ("instinct",)), "deliberation": ("active", ("instinct", "deliberation")),
+        "intuition": ("active", ("instinct", "intuition")), "full": ("active", PARTS)}
 _SALT = re.compile(r"[0-9a-f]{64}")
 _KIND = re.compile(r"[a-z][a-z0-9_]{0,31}")
 
@@ -39,15 +47,32 @@ def _meta(db, key):
     return None if row is None else row[0]
 
 
-def parse_mode(text) -> str:
-    """The mode a stored row reads as: `off` for no row or a row that is not {"mode": <a word of MODES>}."""
+def _parsed(text):
+    """(mode, parts) a stored row reads as; ("off", all parts) for no row or a damaged one."""
     try:
         value = json.loads(text) if isinstance(text, str) else None
     except ValueError:
-        return "off"
-    if isinstance(value, dict) and set(value) == {"mode"} and value["mode"] in MODES:
-        return value["mode"]
-    return "off"
+        return "off", PARTS
+    if not isinstance(value, dict) or not set(value) <= {"mode", "parts"} or value.get("mode") not in MODES:
+        return "off", PARTS
+    if "parts" not in value:
+        return value["mode"], PARTS
+    parts = value["parts"]
+    if not isinstance(parts, list) or not all(isinstance(p, str) for p in parts) or len(set(parts)) != len(parts) \
+            or not set(parts) <= set(PARTS):
+        return "off", PARTS
+    return value["mode"], tuple(p for p in PARTS if p in parts)
+
+
+def parse_mode(text) -> str:
+    """The mode a stored row reads as: `off` for no row or a row that is not {"mode": <a word of MODES>} with, at
+    most, `parts` (distinct words of PARTS)."""
+    return _parsed(text)[0]
+
+
+def parse_parts(text) -> tuple:
+    """The parts a stored row allows (all of PARTS when it names none, or when the row is absent or damaged)."""
+    return _parsed(text)[1]
 
 
 def mode(db) -> str:
@@ -55,14 +80,38 @@ def mode(db) -> str:
     return parse_mode(_meta(db, MODE_KEY))
 
 
-def set_mode(db, value: str) -> None:
-    """Set the mode (one of MODES) in the caller's transaction, or a write of its own."""
+def parts(db) -> tuple:
+    """The behaviours the individual's consumers may use (PARTS order)."""
+    return parse_parts(_meta(db, MODE_KEY))
+
+
+def settings(db) -> tuple:
+    """(mode, parts) from one read of the row."""
+    return _parsed(_meta(db, MODE_KEY))
+
+
+def set_mode(db, value: str, parts=None) -> None:
+    """Set the mode (one of MODES) and, when given, the parts (distinct words of PARTS; None: all of them) in the
+    caller's transaction, or a write of its own."""
     from .store import transaction
     if value not in MODES:
         raise ValidationError(f"the foresight mode is one of {', '.join(MODES)}")
+    body = {"mode": value}
+    if parts is not None:
+        parts = list(parts)
+        if not all(isinstance(p, str) for p in parts) or len(set(parts)) != len(parts) or not set(parts) <= set(PARTS):
+            raise ValidationError(f"the foresight parts are distinct words of {', '.join(PARTS)}")
+        body["parts"] = [p for p in PARTS if p in parts]
     with transaction(db):
         db.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                   (MODE_KEY, json.dumps({"mode": value})))
+                   (MODE_KEY, json.dumps(body)))
+
+
+def set_arm(db, arm: str) -> None:
+    """The evaluator's ablation arm (ARMS) on its scratch individual."""
+    if arm not in ARMS:
+        raise ValidationError(f"the foresight arms are {', '.join(ARMS)}")
+    set_mode(db, *ARMS[arm])
 
 
 def salt(db) -> bytes:
