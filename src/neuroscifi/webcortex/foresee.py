@@ -488,13 +488,14 @@ class Adapter:
         the candidates moved or that would have been."""
         s, learned = self.situation, self.learned
         found = learned and learned["estimate"]
-        return {"mode": self.mode, "cues": list(s.cues.words), "accounts": s.accounts, "independent": s.independent,
-                "pages": len(self.pages), "decisions": self.decisions, "reordered": list(self.reorders),
-                "would_reorder": list(self.would),
+        out = {"mode": self.mode, "cues": list(s.cues.words), "accounts": s.accounts, "independent": s.independent,
+               "pages": len(self.pages), "decisions": self.decisions, "reordered": list(self.reorders),
+               "would_reorder": list(self.would),
                 "estimate": None if not found else {
                     "forecast": round(found.forecast, 4), "support": round(found.support, 3),
                     "interval": [round(found.interval90[0], 4), round(found.interval90[1], 4)],
                     "abstain": list(found.abstain_reasons), "supported": learned["supported"]}}
+        return out | {"text": sentence(out)}
 
     def report(self, report: dict) -> None:
         """Write the entry into report["monitoring"] (modes shadow and active; observe writes only the records)."""
@@ -574,6 +575,56 @@ class Adapter:
             self._resolve_missing()
         except Exception as exc:   # noqa: BLE001 - foresight never costs the task anything
             self._failed(exc)
+
+
+# ---- the sentence -----------------------------------------------------------------------------------------------------
+
+_NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+
+def _number(n: int) -> str:
+    return _NUMBERS[n] if 0 <= n < len(_NUMBERS) else str(n)
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def sentence(entry) -> str | None:
+    """What the owner is told, from the record (a report's `foresight` entry) only, or None: when the supporting
+    pages trace to one announcement (common_origin) and at least one account derived from it was read. N is the
+    number of derived accounts read (the announcer's own page is the origin, not an account). Nothing is said about
+    whether the statement is true, only what was checked and what is still missing."""
+    if not isinstance(entry, dict) or "common_origin" not in (entry.get("cues") or ()):
+        return None
+    accounts, independent = entry.get("accounts"), entry.get("independent")
+    if not isinstance(accounts, int) or not isinstance(independent, int) or accounts < 1 or independent < 0:
+        return None
+    if independent == 0:
+        lead = "The one account traces" if accounts == 1 else f"All {_number(accounts)} accounts trace"
+        return f"{lead} back to one announcement. Independent confirmation is still missing."
+    lead = "One account traces" if accounts == 1 else f"{_cap(_number(accounts))} accounts trace"
+    found = "One independent source confirms it." if independent == 1 else \
+        f"{_cap(_number(independent))} independent sources confirm it."
+    return f"{lead} back to one announcement. {found}"
+
+
+def brief(entry) -> str | None:
+    """The one short spoken sentence: only while independent confirmation is missing."""
+    text = sentence(entry)
+    if text is None or entry.get("independent"):
+        return None
+    return "Careful: these accounts all trace back to one announcement."
+
+
+def caution(report) -> dict | None:
+    """The sentence where cautions are shown (caution.for_report), for a report written in mode active: {"text",
+    "brief"}, rebuilt from the report's own record; None otherwise (mode shadow keeps it in the monitoring entry)."""
+    entry = ((report or {}).get("monitoring") or {}).get("foresight") if isinstance(report, dict) else None
+    if not isinstance(entry, dict) or entry.get("mode") != "active":
+        return None
+    text = sentence(entry)
+    return None if text is None else {"text": text, "brief": brief(entry)}
 
 
 def open(run):    # noqa: A001 - the adapter's one entry point, read as foresee.open(run)

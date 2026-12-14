@@ -6,6 +6,8 @@ confidence, answer, knowledge item, question, budget or research step depends on
 computed when a view is drawn, from facts the records already hold, and only the views import it (console, CLI,
 Pocket, voice; tests/acceptance/test_wave4_d.py checks that no other module does). Today's rule for what counts as a
 source is not changed; it is read (claims.independence_groups over the statement's supporting claims, as stored).
+A report written with the individual's foresight mode active also carries, in its monitoring record, where its
+supporting accounts come from (webcortex/foresee.py); for_report adds that sentence to the verdict's caution.
 
 The facts, per statement:
   pages      the distinct pages whose claims support it
@@ -196,10 +198,22 @@ def for_report(db, task_id, report: dict, *, own_check: bool = True) -> dict:
         every = {r["id"]: r for rows in [*statements, verdict_rows] if rows for r in rows[:MAX_CLAIMS]}
         own = _Own(db, [state.claim_from_row(r) for r in every.values()]) if every else None
     detail = _detail(db)
+    verdict = None if verdict_rows is None else view(db, verdict_rows, own_check=own_check, own=own, detail=detail)
     return {"answer": [None if rows is None else view(db, rows, own_check=own_check, own=own, detail=detail)
                        for rows in statements],
-            "verdict": None if verdict_rows is None else view(db, verdict_rows, own_check=own_check, own=own,
-                                                              detail=detail)}
+            "verdict": _with_foresight(verdict, report)}
+
+
+def _with_foresight(verdict, report):
+    """PREDICTIVE (foresee.caution): in a report written with the foresight mode active, the sentence about where
+    the supporting accounts come from joins the verdict's caution (built from the report's own record)."""
+    from . import foresee
+    said = foresee.caution(report)
+    if said is None:
+        return verdict
+    held = verdict or {}
+    text = f"{held['text']} {said['text']}" if held.get("text") else said["text"]
+    return held | {"text": text, "brief": held.get("brief") or said["brief"], "foresight": said["text"]}
 
 
 def _contested_sides(db, asked) -> dict:

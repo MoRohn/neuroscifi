@@ -477,3 +477,63 @@ def test_a_resumed_task_reads_in_the_order_its_reorder_saved(tmp_path, monkeypat
         assert done["result"]["monitoring"]["foresight"]["reordered"][0]["moved"] == lab
     finally:
         bench.close()
+
+
+# ---- the sentence (item 4) ------------------------------------------------------------------------------------------
+
+MISSING = "All three accounts trace back to one announcement. Independent confirmation is still missing."
+CONFIRMED = "Three accounts trace back to one announcement. One independent source confirms it."
+
+
+@pytest.mark.parametrize("cues, accounts, independent, text", [
+    (["common_origin", "redundant_confirmation"], 3, 0, MISSING),
+    (["common_origin", "independent_observation"], 3, 1, CONFIRMED),
+    (["common_origin", "independent_observation"], 2, 2,
+     "Two accounts trace back to one announcement. Two independent sources confirm it."),
+    (["common_origin", "redundant_confirmation"], 1, 0,
+     "The one account traces back to one announcement. Independent confirmation is still missing."),
+    (["common_origin", "redundant_confirmation"], 12, 0,
+     "All 12 accounts trace back to one announcement. Independent confirmation is still missing."),
+    (["independent_observation"], 0, 3, None),
+    (["common_origin", "redundant_confirmation"], 0, 0, None),
+    (["redundant_confirmation"], "3", 0, None),
+])
+def test_the_sentence_says_what_the_record_holds(cues, accounts, independent, text):
+    entry = {"cues": cues, "accounts": accounts, "independent": independent}
+    assert foresee.sentence(entry) == text
+    assert foresee.brief(entry) == (None if text is None or independent else
+                                    "Careful: these accounts all trace back to one announcement.")
+
+
+def test_active_shows_the_sentence_where_cautions_are_shown_and_leaves_every_label(baseline_runs):
+    rows = {r["case"]: r for r in R.measure("active", ["instinct"])}
+    assert rows["announcement-only"]["caution"] == {"detail_off": MISSING, "detail_on": MISSING}
+    assert rows["announcement-plus-independent"]["caution"] == {"detail_off": CONFIRMED, "detail_on": CONFIRMED}
+    assert rows["independent-three"]["caution"] == {"detail_off": None, "detail_on": None}
+    # the verdict label is the existing rules' word in every case: "supported" beside "still missing"
+    assert {r["verdict"]["label"] for r in rows.values()} == {"supported"}
+    assert rows["announcement-plus-independent"]["pages_read_before_independent"] == 2
+
+
+def test_shadow_keeps_the_sentence_in_the_monitoring_record_only(tmp_path):
+    from neuroscifi.webcortex import caution
+    bench = Bench(tmp_path, "shadow", ["instinct"])
+    try:
+        done, _ = bench.run(A.CASES[0])
+        assert done["result"]["monitoring"]["foresight"]["text"] == MISSING
+        assert caution.for_report(bench.db, done["id"], done["result"], own_check=False)["verdict"] is None
+        fconfig.set_mode(bench.db, "active", ["instinct"])       # a later mode does not rewrite an old report's view
+        assert caution.for_report(bench.db, done["id"], done["result"], own_check=False)["verdict"] is None
+    finally:
+        bench.close()
+
+
+def test_the_sentence_joins_an_existing_caution():
+    from neuroscifi.webcortex import caution
+    report = {"monitoring": {"foresight": {"mode": "active", "cues": ["common_origin", "redundant_confirmation"],
+                                           "accounts": 3, "independent": 0}}}
+    held = {"text": "Only one source says this.", "brief": "Careful: only one source says this.", "pages": 1}
+    joined = caution._with_foresight(held, report)
+    assert joined["text"] == f"Only one source says this. {MISSING}" and joined["brief"] == held["brief"]
+    assert joined["pages"] == 1 and caution._with_foresight(None, report)["text"] == MISSING
+    assert caution._with_foresight(held, {"monitoring": {}}) is held
