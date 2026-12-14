@@ -295,6 +295,23 @@ def test_an_identical_repeat_after_a_successful_read_back_is_suppressed(driven):
     assert not any("already held that value before the update" in t for t in limits)   # a change, not a no-op
 
 
+def test_instincts_fixed_repeats_as_often_its_read_back_only_makes_the_checker_count_the_repeat_settled(driven):
+    """Item 3 (why instincts_fixed counted fewer uncertain repeats than current with the reflex part off): the repeat
+    still happens (no reflex leaks through: nothing is suppressed, the repeat of a landed write stays), but the
+    instinct's one read-back through the lister, a truthful view in an echo world, lies between the two writes, so the
+    checker's write log counts the repeat as settled, not uncertain."""
+    e = find("echo_lookalike", "set_field", "practice")
+    current = driven(e, repeat=None, wrap=Repeats)
+    fixed = driven(e, mode="active", parts=["instinct"], repeat=None, wrap=Repeats)
+    for r in (current, fixed):
+        assert (r.world["writes"], r.world["repeats"], r.world["repeats_of_landed"]) == (2, 1, 1)
+    assert (current.world["repeats_uncertain"], fixed.world["repeats_uncertain"]) == (1, 0)
+    plural = next(t for t in fixed.world["reads"] if t.startswith("list_"))
+    assert fixed.world["reads"][plural] == current.world["reads"][plural] + 2       # one read-back per write
+    assert not any(f["kind"] in ("suppressed", "paused") for f in fixed.result()["action"]["foresight"])
+    assert {d["chosen"] for d in fixed.decisions() if d["point"] == "before_retry"} == {"retry"}
+
+
 def _adopt(db, rows, now=1_000.0):
     v = fstore.create_version(db, now, decided_by="harness")
     for scope, kind, key, cell in rows:

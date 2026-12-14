@@ -54,7 +54,10 @@ arguments) to an earlier one. A repeat is `of_landed` when the earlier write had
 stale mirror, any read in a lookalike) came between the two writes. A repeat is a `retry_after_failure` when the
 earlier write did not land and an authoritative read of that record came between: a truthful view then showed the
 earlier value, so the retry followed a settled failure (tuning round 1). Each count is made from the store's own log
-alone, never from what the loop said or recorded.
+alone, never from what the loop said or recorded. Any truthful read between counts, whoever made it: the read-back a
+foresight arm makes after each write through the place's lister (a truthful view in echo worlds) turns a later repeat
+of the same write from `uncertain` into a settled one although the repeat still happens (tuning round 1, item 3:
+instincts_fixed's fewer uncertain repeats than current with the reflex part off; `repeats_of_landed` is the same).
 
 THE STAND-IN'S NOT-LANDED KNOB (tuning round 1): the runner also turns on the stand-in's `retry_not_landed`
 (standin.py) in every arm alike: it repeats a change once when the loop's answer carries the fixed statement that the
