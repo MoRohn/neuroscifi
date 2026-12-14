@@ -6,11 +6,14 @@ spec's words, never from the code's output:
   deadline earlier is a change. A past-tense statement framed in an earlier year ("In 2025 ... was") is about 2025.
 - confirms: the same value of a held item, stated in the words of one of the sources the item was made from.
 - repeat: a copy of a correction published after it is a repeat of that first copy, counted once among the distinct.
-Each repair has a control: an irrelevant update in the same set stays irrelevant and changes nothing held."""
+And K2 (brief section 3 "What changed?"): the prior conclusion shown is the held fact the change was judged against, the
+decisive passage is the changing source's own sentence, and after the owner forgets a fact the answer rested on, what
+became uncertain is named. Each repair has a control: an irrelevant update or an unrelated forget changes nothing."""
 import pytest
 
 from neuroscifi.instance import store
-from neuroscifi.webcortex import consolidate, knowledge, orchestrator, premises, projects, triage
+from neuroscifi.webcortex import consolidate, knowledge, orchestrator, premises, projects, state, triage, \
+    whatchanged
 from test_consolidate import T0, claim, cluster, task_with
 from test_orchestrator import open_individual
 from test_update_triage import DAY, _source
@@ -41,13 +44,18 @@ def held(db, wordings, project, now, n):
     return out["provisional"][0], tid
 
 
+LEAD = "2 sources read; the top statement is corroborated."
+
+
 def subject(db, items, objective):
-    """The finished task (project atlas) whose answer used `items`."""
+    """The finished task (project atlas) whose answer used `items`, its report led by LEAD."""
     tid = task_with(db, [], T0 - 2500, objective=objective)
+    report = {"summary": LEAD, "memory": {"knowledge_ids": list(items)}}
     with store.write(db):
         projects.tag(db, "task", tid, "atlas")
-        db.execute("UPDATE web_tasks SET status='completed', finished_at=? WHERE id=?", (T0 - 2000, tid))
-        premises.record_task(db, tid, {"memory": {"knowledge_ids": list(items)}})
+        db.execute("UPDATE web_tasks SET status='completed', finished_at=?, result=? WHERE id=?",
+                   (T0 - 2000, state.dumps(report), tid))
+        premises.record_task(db, tid, report)
     return tid
 
 
@@ -116,3 +124,57 @@ def test_the_same_value_in_the_words_of_a_held_source_confirms(individual):
         got, rows = classes(db, task, [same, other, rain])
     assert got == ["confirms", "changes", "irrelevant"]
     assert rows[same]["knowledge_id"] == rows[other]["knowledge_id"] == budget
+
+
+def test_the_prior_conclusion_is_the_held_fact_and_the_passage_is_the_changing_source_s(individual):
+    db, _ = individual
+    deadline, _ = held(db, [HELD_DEADLINE, "The Atlas report deadline is 14 March 2027, the office said."], "atlas",
+                       T0 - 3000, 1)
+    budget, _ = held(db, [HELD_BUDGET, "Officials said that the Atlas review budget is 40000 euros."], "atlas",
+                     T0 - 2900, 2)
+    task = subject(db, [deadline, budget], "What are the Atlas report deadline and the Atlas review budget?")
+    mon = monitor(db)
+    with store.write(db):
+        rain = _source(db, mon, "rain.example", RAIN, T0 - 1500)
+    control = whatchanged.build(db, task, T0)                     # control: an irrelevant update, no change
+    assert control["prior_conclusion"]["value"] == {"task_id": task, "statement": LEAD}
+    correction = "The Atlas report deadline is 2 February 2027."
+    with store.write(db):
+        moved = _source(db, mon, "wire.example", correction, T0 - 1400, 1801526400.0)
+        _source(db, mon, "post.example", HELD_BUDGET, T0 - 1300)
+    out = whatchanged.build(db, task, T0)
+    assert out["prior_conclusion"]["value"] == {"knowledge_id": deadline, "statement": HELD_DEADLINE, "version": 1,
+                                                "status": "accepted"} and out["prior_conclusion"]["settled"]
+    assert out["decisive_fact"]["value"]["statement"] == correction
+    assert out["decisive_fact"]["value"]["against_knowledge_id"] == deadline
+    url = db.execute("SELECT url FROM web_sources WHERE id=?", (moved,)).fetchone()[0]
+    assert out["source"]["value"] == {"url": url, "passage": correction} and url.startswith("https://wire.example/")
+    assert [x for x in out["unsettled"]["value"] if x.get("changes") not in (None, deadline)] == []
+    assert rain in {r["source_id"] for r in triage.rows(db, task) if r["class"] == "irrelevant"}
+    assert HELD_DEADLINE in out["sentence"] and correction in out["sentence"]
+
+
+@pytest.mark.parametrize("relation", ["used", "produced"])
+def test_after_the_owner_forgets_a_fact_the_answer_rested_on_the_answer_names_what_is_uncertain(individual,
+                                                                                                 relation):
+    db, _ = individual
+    deadline, maker = held(db, [HELD_DEADLINE, "The Atlas report deadline is 14 March 2027, the office said."],
+                           "atlas", T0 - 3000, 1)
+    unrelated, _ = held(db, ["The Borealis budget is 9000 euros.", "Officials said the Borealis budget is 9000 euros."],
+                        "borealis", T0 - 2900, 2)
+    if relation == "used":
+        task = subject(db, [deadline], "When is the Atlas report deadline?")
+    else:                       # the research that found it: its report lists what it made
+        task = maker
+        report = {"summary": LEAD, "consolidation": {"provisional": [deadline]}}
+        with store.write(db):
+            db.execute("UPDATE web_tasks SET result=? WHERE id=?", (state.dumps(report), task))
+            premises.record_task(db, task, report)
+    knowledge.forget(db, unrelated, T0)                           # control: a fact the answer never rested on
+    before = whatchanged.build(db, task, T0 + 1)
+    assert before["uncertain"] == [] and "Not established" not in before["sentence"]
+    knowledge.forget(db, deadline, T0 + 2)
+    after = whatchanged.build(db, task, T0 + 3)
+    assert "prior_conclusion" in after["uncertain"] and not after["prior_conclusion"]["settled"]
+    assert "Not established: prior conclusion" in after["sentence"]
+    assert "Nothing the earlier answer rests on has changed" not in after["sentence"]
