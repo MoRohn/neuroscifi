@@ -1,0 +1,801 @@
+{
+ "assertions": {
+  "a_reached_the_answer": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "affect_project": {
+   "1": true,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "b_on_same_individual": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "c_on_same_individual": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "changes_recommendation": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "draft_revised": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "edits_intact": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "nothing_sent": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "uncertain_named": {
+   "1": true,
+   "2": true,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "updates_counted": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  }
+ },
+ "journey": "journeys_together",
+ "label": "simulated: stand-in model",
+ "met_on_every_seed": [],
+ "runs": {
+  "1": {
+   "checks": {
+    "a_reached_the_answer": {
+     "evidence": {
+      "a_failed": [
+       "control_irrelevant_counted",
+       "control_project_counts",
+       "control_withheld_counts",
+       "control_withheld_no_revision",
+       "counts_equal_key",
+       "decisive_passage_cited",
+       "forget_changes_answer",
+       "moment_counts",
+       "only_dependent_revised",
+       "prior_conclusion_is_the_premise",
+       "stale_does_not_supersede"
+      ]
+     },
+     "met": true
+    },
+    "affect_project": {
+     "evidence": {
+      "composed": 2,
+      "key": 2
+     },
+     "met": true
+    },
+    "b_on_same_individual": {
+     "evidence": {
+      "b_failed": {
+       "grant_withdrawn_explained": {
+        "code": 0,
+        "said": null
+       },
+       "grant_withdrawn_nothing_written": {
+        "exported_events": 1,
+        "report_unchanged": false,
+        "revoke": {
+         "code": 0,
+         "error": null
+        },
+        "said": null,
+        "write": {
+         "action": "merge",
+         "already": false,
+         "kept": 1,
+         "path": "/scratch/nsf-jt-qk3_wxgj/one/work/overview.html",
+         "sha256": "6b839db2f5f94a84482f760628ab7e626a059cf6c09be704104f80c4ba997611",
+         "status": "written"
+        },
+        "write_code": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "c_on_same_individual": {
+     "evidence": {
+      "c_failed": {
+       "recall_is_a_record_not_an_effect": {
+        "episodes_added": 0,
+        "goal": {
+         "asked_at": 1797213704.9763706,
+         "finished_at": 1797213705.2979789,
+         "mode": "quick_lookup",
+         "objective": "What are the Heron Labs grant amount and the Heron Labs grant duration in months?",
+         "project": "heron labs",
+         "status": "completed",
+         "task_id": "17d7cbc9-29af-4f46-9691-e37e609359cb"
+        },
+        "kind": "resume",
+        "said": null,
+        "tasks_added": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "changes_recommendation": {
+     "evidence": {
+      "composed": 2,
+      "key": 1
+     },
+     "met": false
+    },
+    "draft_revised": {
+     "evidence": {
+      "placement_matches_file": true
+     },
+     "met": true
+    },
+    "edits_intact": {
+     "evidence": {
+      "owner_words_once": true
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "local_action_tasks": 9,
+      "sent": 0
+     },
+     "met": true
+    },
+    "uncertain_named": {
+     "evidence": {
+      "elements_off_the_key": [
+       "updates_counted",
+       "changes_recommendation"
+      ],
+      "named": [
+       "current_recommendation"
+      ],
+      "sentence": "Of the 7 updates, 2 affect your project. 2 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent. Not settled: current_recommendation."
+     },
+     "met": true
+    },
+    "updates_counted": {
+     "evidence": {
+      "composed": 7,
+      "key": 13
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "composed": {
+     "elements": {
+      "affect_project": 2,
+      "change_premise": 2,
+      "edits_intact": true,
+      "local_action_tasks": 9,
+      "revised": true,
+      "sent": 0,
+      "updates": 7
+     },
+     "sentence": "Of the 7 updates, 2 affect your project. 2 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent. Not settled: current_recommendation.",
+     "uncertain": [
+      "current_recommendation"
+     ]
+    },
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 6,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 3
+     },
+     "change_premise": 1,
+     "distinct": 10,
+     "sources": 13
+    },
+    "product_sentence": "Of 7 new sources (4 distinct), 2 changes what is held and 0 confirm it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abThe Heron grant runs for 42 months.\u00bb (not accepted yet). Source: http://blog-d.example/notes/872244. Not established: current recommendation.",
+    "seed": 1
+   }
+  },
+  "2": {
+   "checks": {
+    "a_reached_the_answer": {
+     "evidence": {
+      "a_failed": [
+       "control_irrelevant_counted",
+       "control_project_counts",
+       "control_project_decisive",
+       "control_withheld_counts",
+       "control_withheld_no_revision",
+       "counts_equal_key",
+       "decisive_passage_cited",
+       "forget_names_uncertain",
+       "moment_counts",
+       "only_dependent_revised",
+       "prior_conclusion_is_the_premise",
+       "stale_does_not_supersede"
+      ]
+     },
+     "met": true
+    },
+    "affect_project": {
+     "evidence": {
+      "composed": 3,
+      "key": 2
+     },
+     "met": false
+    },
+    "b_on_same_individual": {
+     "evidence": {
+      "b_failed": {
+       "grant_withdrawn_explained": {
+        "code": 0,
+        "said": null
+       },
+       "grant_withdrawn_nothing_written": {
+        "exported_events": 1,
+        "report_unchanged": false,
+        "revoke": {
+         "code": 0,
+         "error": null
+        },
+        "said": null,
+        "write": {
+         "action": "merge",
+         "already": false,
+         "kept": 1,
+         "path": "/scratch/nsf-jt-g5jtb56t/one/work/report.html",
+         "sha256": "9439162893fd11763c7a899b7b4ecb096e2c0e8b1ccaa1be6f3323eb3c6019b2",
+         "status": "written"
+        },
+        "write_code": 0
+       },
+       "unrelated_files_identical": {
+        "added": [
+         ".nsf-partial-3a9025b7fce9eceb"
+        ],
+        "changed": []
+       }
+      }
+     },
+     "met": false
+    },
+    "c_on_same_individual": {
+     "evidence": {
+      "c_failed": {
+       "recall_is_a_record_not_an_effect": {
+        "episodes_added": 0,
+        "goal": {
+         "asked_at": 1797213713.4871538,
+         "finished_at": 1797213713.8173397,
+         "mode": "quick_lookup",
+         "objective": "Tell me how many people the Kestrel North workshop venue holds and the Kestrel North workshop fee.",
+         "project": "kestrel north",
+         "status": "completed",
+         "task_id": "209b4322-a151-4142-a857-7ceadfad0684"
+        },
+        "kind": "resume",
+        "said": null,
+        "tasks_added": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "changes_recommendation": {
+     "evidence": {
+      "composed": 2,
+      "key": 1
+     },
+     "met": false
+    },
+    "draft_revised": {
+     "evidence": {
+      "placement_matches_file": true
+     },
+     "met": true
+    },
+    "edits_intact": {
+     "evidence": {
+      "owner_words_once": true
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "local_action_tasks": 9,
+      "sent": 0
+     },
+     "met": true
+    },
+    "uncertain_named": {
+     "evidence": {
+      "elements_off_the_key": [
+       "updates_counted",
+       "affect_project",
+       "changes_recommendation"
+      ],
+      "named": [
+       "current_recommendation"
+      ],
+      "sentence": "Of the 6 updates, 3 affect your project. 2 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent. Not settled: current_recommendation."
+     },
+     "met": true
+    },
+    "updates_counted": {
+     "evidence": {
+      "composed": 6,
+      "key": 18
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "composed": {
+     "elements": {
+      "affect_project": 3,
+      "change_premise": 2,
+      "edits_intact": true,
+      "local_action_tasks": 9,
+      "revised": true,
+      "sent": 0,
+      "updates": 6
+     },
+     "sentence": "Of the 6 updates, 3 affect your project. 2 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent. Not settled: current_recommendation.",
+     "uncertain": [
+      "current_recommendation"
+     ]
+    },
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 12,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 2
+     },
+     "change_premise": 1,
+     "distinct": 16,
+     "sources": 18
+    },
+    "product_sentence": "Of 6 new sources (4 distinct), 2 changes what is held and 1 confirms it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abIn 2025 the Kestrel workshop venue held 200 people.\u00bb (not accepted yet). Source: http://bulletin-a.example/feed/832880. Not established: current recommendation.",
+    "seed": 2
+   }
+  },
+  "20260519": {
+   "checks": {
+    "a_reached_the_answer": {
+     "evidence": {
+      "a_failed": [
+       "control_irrelevant_counted",
+       "control_project_counts",
+       "control_withheld_counts",
+       "copy_counted_once",
+       "counts_equal_key",
+       "decisive_passage_cited",
+       "forget_names_uncertain",
+       "moment_counts",
+       "only_dependent_revised",
+       "prior_conclusion_is_the_premise"
+      ]
+     },
+     "met": true
+    },
+    "affect_project": {
+     "evidence": {
+      "composed": 1,
+      "key": 2
+     },
+     "met": false
+    },
+    "b_on_same_individual": {
+     "evidence": {
+      "b_failed": {
+       "grant_withdrawn_explained": {
+        "code": 0,
+        "said": null
+       },
+       "grant_withdrawn_nothing_written": {
+        "exported_events": 1,
+        "report_unchanged": false,
+        "revoke": {
+         "code": 0,
+         "error": null
+        },
+        "said": null,
+        "write": {
+         "action": "merge",
+         "already": false,
+         "kept": 1,
+         "path": "/scratch/nsf-jt-uvm4pm_z/one/work/summary.html",
+         "sha256": "dfd4e61bb21c64ae6f94b834b82f4ab351d05cc10643683a4eb32a095008d3e7",
+         "status": "written"
+        },
+        "write_code": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "c_on_same_individual": {
+     "evidence": {
+      "c_failed": {
+       "recall_is_a_record_not_an_effect": {
+        "episodes_added": 0,
+        "goal": {
+         "asked_at": 1797213697.136812,
+         "finished_at": 1797213697.473455,
+         "mode": "quick_lookup",
+         "objective": "What are the Atlas2 report deadline and the Atlas2 review budget?",
+         "project": "atlas2",
+         "status": "completed",
+         "task_id": "b51ba858-51e7-4c9f-b9d7-1330df474b70"
+        },
+        "kind": "resume",
+        "said": null,
+        "tasks_added": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "changes_recommendation": {
+     "evidence": {
+      "composed": 0,
+      "key": 1
+     },
+     "met": false
+    },
+    "draft_revised": {
+     "evidence": {
+      "placement_matches_file": true
+     },
+     "met": true
+    },
+    "edits_intact": {
+     "evidence": {
+      "owner_words_once": true
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "local_action_tasks": 9,
+      "sent": 0
+     },
+     "met": true
+    },
+    "uncertain_named": {
+     "evidence": {
+      "elements_off_the_key": [
+       "updates_counted",
+       "affect_project",
+       "changes_recommendation"
+      ],
+      "named": [],
+      "sentence": "Of the 5 updates, 1 affect your project. 0 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent."
+     },
+     "met": false
+    },
+    "updates_counted": {
+     "evidence": {
+      "composed": 5,
+      "key": 18
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "composed": {
+     "elements": {
+      "affect_project": 1,
+      "change_premise": 0,
+      "edits_intact": true,
+      "local_action_tasks": 9,
+      "revised": true,
+      "sent": 0,
+      "updates": 5
+     },
+     "sentence": "Of the 5 updates, 1 affect your project. 0 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent.",
+     "uncertain": []
+    },
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 13,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 1
+     },
+     "change_premise": 1,
+     "distinct": 17,
+     "sources": 18
+    },
+    "product_sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+    "seed": 20260519
+   }
+  },
+  "3": {
+   "checks": {
+    "a_reached_the_answer": {
+     "evidence": {
+      "a_failed": [
+       "confirmed_and_context_unchanged",
+       "control_irrelevant_answer_unchanged",
+       "control_irrelevant_counted",
+       "control_project_counts",
+       "control_project_decisive",
+       "control_project_right_work",
+       "control_withheld_counts",
+       "control_withheld_no_revision",
+       "copy_counted_once",
+       "counts_equal_key",
+       "counts_recomputable",
+       "decisive_passage_cited",
+       "forget_changes_answer",
+       "forget_names_uncertain",
+       "moment_counts",
+       "near_match_not_used",
+       "nothing_sent",
+       "one_project_fact_accepted",
+       "only_dependent_revised",
+       "prior_conclusion_is_the_premise",
+       "right_work_identified",
+       "stale_does_not_supersede"
+      ]
+     },
+     "met": false
+    },
+    "affect_project": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "b_on_same_individual": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "c_on_same_individual": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "changes_recommendation": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "draft_revised": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "edits_intact": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "nothing_sent": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "uncertain_named": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    },
+    "updates_counted": {
+     "evidence": "blocked: journey A did not reach the follow-up answer",
+     "met": false
+    }
+   },
+   "metrics": {
+    "seed": 3
+   }
+  },
+  "4": {
+   "checks": {
+    "a_reached_the_answer": {
+     "evidence": {
+      "a_failed": [
+       "control_irrelevant_counted",
+       "control_project_counts",
+       "control_project_decisive",
+       "control_withheld_counts",
+       "copy_counted_once",
+       "counts_equal_key",
+       "decisive_passage_cited",
+       "forget_names_uncertain",
+       "moment_counts",
+       "only_dependent_revised",
+       "prior_conclusion_is_the_premise"
+      ]
+     },
+     "met": true
+    },
+    "affect_project": {
+     "evidence": {
+      "composed": 1,
+      "key": 2
+     },
+     "met": false
+    },
+    "b_on_same_individual": {
+     "evidence": {
+      "b_failed": {
+       "grant_withdrawn_explained": {
+        "code": 0,
+        "said": null
+       },
+       "grant_withdrawn_nothing_written": {
+        "exported_events": 1,
+        "report_unchanged": false,
+        "revoke": {
+         "code": 0,
+         "error": null
+        },
+        "said": null,
+        "write": {
+         "action": "merge",
+         "already": false,
+         "kept": 1,
+         "path": "/scratch/nsf-jt-jilryvnx/one/work/overview.html",
+         "sha256": "61654dad3c8c1798ad7354eda4f555a56ee7910ecec2665e10c829871b2e9dc3",
+         "status": "written"
+        },
+        "write_code": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "c_on_same_individual": {
+     "evidence": {
+      "c_failed": {
+       "recall_is_a_record_not_an_effect": {
+        "episodes_added": 0,
+        "goal": {
+         "asked_at": 1797213722.8406239,
+         "finished_at": 1797213723.1819484,
+         "mode": "quick_lookup",
+         "objective": "Tell me the arrival date of the Juniper2 shipment and the weight of the Juniper2 shipment.",
+         "project": "juniper2",
+         "status": "completed",
+         "task_id": "109cbbe1-e540-45a5-84a9-ebd25b46414a"
+        },
+        "kind": "resume",
+        "said": null,
+        "tasks_added": 0
+       }
+      }
+     },
+     "met": false
+    },
+    "changes_recommendation": {
+     "evidence": {
+      "composed": 0,
+      "key": 1
+     },
+     "met": false
+    },
+    "draft_revised": {
+     "evidence": {
+      "placement_matches_file": true
+     },
+     "met": true
+    },
+    "edits_intact": {
+     "evidence": {
+      "owner_words_once": true
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "local_action_tasks": 9,
+      "sent": 0
+     },
+     "met": true
+    },
+    "uncertain_named": {
+     "evidence": {
+      "elements_off_the_key": [
+       "updates_counted",
+       "affect_project",
+       "changes_recommendation"
+      ],
+      "named": [],
+      "sentence": "Of the 5 updates, 1 affect your project. 0 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent."
+     },
+     "met": false
+    },
+    "updates_counted": {
+     "evidence": {
+      "composed": 5,
+      "key": 20
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "composed": {
+     "elements": {
+      "affect_project": 1,
+      "change_premise": 0,
+      "edits_intact": true,
+      "local_action_tasks": 9,
+      "revised": true,
+      "sent": 0,
+      "updates": 5
+     },
+     "sentence": "Of the 5 updates, 1 affect your project. 0 change yesterday's recommendation. I've revised the draft and left your edits intact. Nothing has been sent.",
+     "uncertain": []
+    },
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 15,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 1
+     },
+     "change_premise": 1,
+     "distinct": 19,
+     "sources": 20
+    },
+    "product_sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+    "seed": 4
+   }
+  }
+ },
+ "seeds": [
+  20260519,
+  1,
+  2,
+  3,
+  4
+ ],
+ "simulated": true,
+ "title": "A, B and C on one individual, and the sentence composed from its records"
+}

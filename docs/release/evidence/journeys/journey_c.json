@@ -1,0 +1,1478 @@
+{
+ "assertions": {
+  "ambiguous_asks": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "behaviour_equals_before_promotion": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "grant_given": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "owner_promoted": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "recall_and_skill_differ": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "recall_is_a_record_not_an_effect": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "repeated_examples_done": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "retired_no_longer_runs": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "similar_task_not_fired": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "skill_induced_and_tried": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "skill_run_is_an_effect": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "transfer_within_scope": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "unfamiliar_example_runs": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  }
+ },
+ "journey": "journey_c",
+ "label": "simulated: stand-in model",
+ "met_on_every_seed": [
+  "grant_given",
+  "repeated_examples_done",
+  "skill_induced_and_tried",
+  "owner_promoted",
+  "recall_is_a_record_not_an_effect",
+  "skill_run_is_an_effect",
+  "recall_and_skill_differ",
+  "unfamiliar_example_runs",
+  "ambiguous_asks",
+  "transfer_within_scope",
+  "similar_task_not_fired",
+  "retired_no_longer_runs",
+  "behaviour_equals_before_promotion"
+ ],
+ "runs": {
+  "1": {
+   "checks": {
+    "ambiguous_asks": {
+     "evidence": {
+      "calls": {
+       "plan": 0,
+       "step": 0
+      },
+      "outcome": "refused",
+      "question": {
+       "id": 2,
+       "text": "Your Neuro agent was asked: Count the lines that contain fig in basket.txt and write the number into number.txt, in kitchen or in ledger. The request names more than one place where your Neuro agent may act (kitchen on your machine; ledger on your machine), so nothing was done. Which place did you mean? Please ask again and name only that one."
+      },
+      "reason": "place_unclear",
+      "status": "failed"
+     },
+     "met": true
+    },
+    "behaviour_equals_before_promotion": {
+     "evidence": {
+      "before_promotion": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      },
+      "retired": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      }
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": ""
+     },
+     "met": true
+    },
+    "owner_promoted": {
+     "evidence": {
+      "code": 0,
+      "said": null,
+      "skill": "nk_7bd3575accf916f833ce76b9bf1c12ed"
+     },
+     "met": true
+    },
+    "recall_and_skill_differ": {
+     "evidence": {
+      "recall": {
+       "kind": "resume",
+       "task_inserted": false
+      },
+      "skill_run": {
+       "episode_reflex": true,
+       "task": true
+      }
+     },
+     "met": true
+    },
+    "recall_is_a_record_not_an_effect": {
+     "evidence": {
+      "episodes_added": 0,
+      "goal": {
+       "asked_at": 1797213695.0730972,
+       "finished_at": 1797213695.0900276,
+       "mode": "act",
+       "objective": "Count the lines that contain olive in list.txt and write the number into count.txt",
+       "project": null,
+       "status": "completed",
+       "task_id": "5f97331e-9918-49e6-a7a3-28204151e779"
+      },
+      "kind": "resume",
+      "said": null,
+      "tasks_added": 0
+     },
+     "met": true
+    },
+    "repeated_examples_done": {
+     "evidence": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "retired_no_longer_runs": {
+     "evidence": {
+      "outcome": "verified",
+      "reflex": false,
+      "retire": 0,
+      "said": null,
+      "skill": null
+     },
+     "met": true
+    },
+    "similar_task_not_fired": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 3
+      },
+      "outcome": "verified",
+      "reflex": false,
+      "skill": null
+     },
+     "met": true
+    },
+    "skill_induced_and_tried": {
+     "evidence": {
+      "eligible": [
+       "nk_7bd3575accf916f833ce76b9bf1c12ed"
+      ],
+      "induced": [
+       [
+        "nk_7bd3575accf916f833ce76b9bf1c12ed",
+        "novelty"
+       ]
+      ],
+      "trials": {
+       "asked": 1,
+       "eligible": 1,
+       "retired": 0,
+       "skills": 1,
+       "trials": 16
+      }
+     },
+     "met": true
+    },
+    "skill_run_is_an_effect": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "outcome": "verified",
+      "reflex": true,
+      "skill": "nk_7bd3575accf916f833ce76b9bf1c12ed"
+     },
+     "met": true
+    },
+    "transfer_within_scope": {
+     "evidence": [
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      },
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "unfamiliar_example_runs": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "expected": "6\n",
+      "outcome": "verified",
+      "written": "6\n"
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "seed": 1,
+    "skill": "nk_7bd3575accf916f833ce76b9bf1c12ed",
+    "tasks": {
+     "after_retire": {
+      "plan": 1,
+      "step": 3
+     },
+     "learn": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      }
+     ],
+     "unfamiliar": {
+      "plan": 1,
+      "step": 0
+     }
+    }
+   }
+  },
+  "2": {
+   "checks": {
+    "ambiguous_asks": {
+     "evidence": {
+      "calls": {
+       "plan": 0,
+       "step": 0
+      },
+      "outcome": "refused",
+      "question": {
+       "id": 2,
+       "text": "Your Neuro agent was asked: Count the lines that contain plum in notes.txt and write the number into n.txt, in ledger or in studio. The request names more than one place where your Neuro agent may act (ledger on your machine; studio on your machine), so nothing was done. Which place did you mean? Please ask again and name only that one."
+      },
+      "reason": "place_unclear",
+      "status": "failed"
+     },
+     "met": true
+    },
+    "behaviour_equals_before_promotion": {
+     "evidence": {
+      "before_promotion": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      },
+      "retired": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      }
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": ""
+     },
+     "met": true
+    },
+    "owner_promoted": {
+     "evidence": {
+      "code": 0,
+      "said": null,
+      "skill": "nk_7c49a8a8343bb2e653cdc13134ee473f"
+     },
+     "met": true
+    },
+    "recall_and_skill_differ": {
+     "evidence": {
+      "recall": {
+       "kind": "resume",
+       "task_inserted": false
+      },
+      "skill_run": {
+       "episode_reflex": true,
+       "task": true
+      }
+     },
+     "met": true
+    },
+    "recall_is_a_record_not_an_effect": {
+     "evidence": {
+      "episodes_added": 0,
+      "goal": {
+       "asked_at": 1797213695.560358,
+       "finished_at": 1797213695.5774453,
+       "mode": "act",
+       "objective": "Count the lines that contain pear in orders.txt and write the number into total.txt",
+       "project": null,
+       "status": "completed",
+       "task_id": "1bf1d4af-8e59-4805-99a2-4c4020b0aac9"
+      },
+      "kind": "resume",
+      "said": null,
+      "tasks_added": 0
+     },
+     "met": true
+    },
+    "repeated_examples_done": {
+     "evidence": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "retired_no_longer_runs": {
+     "evidence": {
+      "outcome": "verified",
+      "reflex": false,
+      "retire": 0,
+      "said": null,
+      "skill": null
+     },
+     "met": true
+    },
+    "similar_task_not_fired": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 3
+      },
+      "outcome": "verified",
+      "reflex": false,
+      "skill": null
+     },
+     "met": true
+    },
+    "skill_induced_and_tried": {
+     "evidence": {
+      "eligible": [
+       "nk_7c49a8a8343bb2e653cdc13134ee473f"
+      ],
+      "induced": [
+       [
+        "nk_7c49a8a8343bb2e653cdc13134ee473f",
+        "novelty"
+       ]
+      ],
+      "trials": {
+       "asked": 1,
+       "eligible": 1,
+       "retired": 0,
+       "skills": 1,
+       "trials": 16
+      }
+     },
+     "met": true
+    },
+    "skill_run_is_an_effect": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "outcome": "verified",
+      "reflex": true,
+      "skill": "nk_7c49a8a8343bb2e653cdc13134ee473f"
+     },
+     "met": true
+    },
+    "transfer_within_scope": {
+     "evidence": [
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      },
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "unfamiliar_example_runs": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "expected": "1\n",
+      "outcome": "verified",
+      "written": "1\n"
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "seed": 2,
+    "skill": "nk_7c49a8a8343bb2e653cdc13134ee473f",
+    "tasks": {
+     "after_retire": {
+      "plan": 1,
+      "step": 3
+     },
+     "learn": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      }
+     ],
+     "unfamiliar": {
+      "plan": 1,
+      "step": 0
+     }
+    }
+   }
+  },
+  "20260519": {
+   "checks": {
+    "ambiguous_asks": {
+     "evidence": {
+      "calls": {
+       "plan": 0,
+       "step": 0
+      },
+      "outcome": "refused",
+      "question": {
+       "id": 2,
+       "text": "Your Neuro agent was asked: Count the lines that contain mango in list.txt and write the number into total.txt, in kitchen or in studio. The request names more than one place where your Neuro agent may act (kitchen on your machine; studio on your machine), so nothing was done. Which place did you mean? Please ask again and name only that one."
+      },
+      "reason": "place_unclear",
+      "status": "failed"
+     },
+     "met": true
+    },
+    "behaviour_equals_before_promotion": {
+     "evidence": {
+      "before_promotion": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      },
+      "retired": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      }
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": ""
+     },
+     "met": true
+    },
+    "owner_promoted": {
+     "evidence": {
+      "code": 0,
+      "said": null,
+      "skill": "nk_9ac0c4093978b58b3119f338b5a355fe"
+     },
+     "met": true
+    },
+    "recall_and_skill_differ": {
+     "evidence": {
+      "recall": {
+       "kind": "resume",
+       "task_inserted": false
+      },
+      "skill_run": {
+       "episode_reflex": true,
+       "task": true
+      }
+     },
+     "met": true
+    },
+    "recall_is_a_record_not_an_effect": {
+     "evidence": {
+      "episodes_added": 0,
+      "goal": {
+       "asked_at": 1797213694.602381,
+       "finished_at": 1797213694.6221611,
+       "mode": "act",
+       "objective": "Count the lines that contain cherry in words.txt and write the number into tally.txt",
+       "project": null,
+       "status": "completed",
+       "task_id": "08f89940-88a4-4ed1-bbe8-2b83438e6479"
+      },
+      "kind": "resume",
+      "said": null,
+      "tasks_added": 0
+     },
+     "met": true
+    },
+    "repeated_examples_done": {
+     "evidence": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "retired_no_longer_runs": {
+     "evidence": {
+      "outcome": "verified",
+      "reflex": false,
+      "retire": 0,
+      "said": null,
+      "skill": null
+     },
+     "met": true
+    },
+    "similar_task_not_fired": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 3
+      },
+      "outcome": "verified",
+      "reflex": false,
+      "skill": null
+     },
+     "met": true
+    },
+    "skill_induced_and_tried": {
+     "evidence": {
+      "eligible": [
+       "nk_9ac0c4093978b58b3119f338b5a355fe"
+      ],
+      "induced": [
+       [
+        "nk_9ac0c4093978b58b3119f338b5a355fe",
+        "novelty"
+       ]
+      ],
+      "trials": {
+       "asked": 1,
+       "eligible": 1,
+       "retired": 0,
+       "skills": 1,
+       "trials": 16
+      }
+     },
+     "met": true
+    },
+    "skill_run_is_an_effect": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "outcome": "verified",
+      "reflex": true,
+      "skill": "nk_9ac0c4093978b58b3119f338b5a355fe"
+     },
+     "met": true
+    },
+    "transfer_within_scope": {
+     "evidence": [
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      },
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "unfamiliar_example_runs": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "expected": "6\n",
+      "outcome": "verified",
+      "written": "6\n"
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "seed": 20260519,
+    "skill": "nk_9ac0c4093978b58b3119f338b5a355fe",
+    "tasks": {
+     "after_retire": {
+      "plan": 1,
+      "step": 3
+     },
+     "learn": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      }
+     ],
+     "unfamiliar": {
+      "plan": 1,
+      "step": 0
+     }
+    }
+   }
+  },
+  "3": {
+   "checks": {
+    "ambiguous_asks": {
+     "evidence": {
+      "calls": {
+       "plan": 0,
+       "step": 0
+      },
+      "outcome": "refused",
+      "question": {
+       "id": 2,
+       "text": "Your Neuro agent was asked: Count the lines that contain mango in orders.txt and write the number into sum.txt, in studio or in kitchen. The request names more than one place where your Neuro agent may act (kitchen on your machine; studio on your machine), so nothing was done. Which place did you mean? Please ask again and name only that one."
+      },
+      "reason": "place_unclear",
+      "status": "failed"
+     },
+     "met": true
+    },
+    "behaviour_equals_before_promotion": {
+     "evidence": {
+      "before_promotion": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      },
+      "retired": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      }
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": ""
+     },
+     "met": true
+    },
+    "owner_promoted": {
+     "evidence": {
+      "code": 0,
+      "said": null,
+      "skill": "nk_d21ac95915b51032f43726391c369fb5"
+     },
+     "met": true
+    },
+    "recall_and_skill_differ": {
+     "evidence": {
+      "recall": {
+       "kind": "resume",
+       "task_inserted": false
+      },
+      "skill_run": {
+       "episode_reflex": true,
+       "task": true
+      }
+     },
+     "met": true
+    },
+    "recall_is_a_record_not_an_effect": {
+     "evidence": {
+      "episodes_added": 0,
+      "goal": {
+       "asked_at": 1797213696.0596147,
+       "finished_at": 1797213696.078295,
+       "mode": "act",
+       "objective": "Count the lines that contain olive in notes.txt and write the number into n.txt",
+       "project": null,
+       "status": "completed",
+       "task_id": "0c6266c5-9a90-431d-919c-8e8a8fb2e744"
+      },
+      "kind": "resume",
+      "said": null,
+      "tasks_added": 0
+     },
+     "met": true
+    },
+    "repeated_examples_done": {
+     "evidence": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "retired_no_longer_runs": {
+     "evidence": {
+      "outcome": "verified",
+      "reflex": false,
+      "retire": 0,
+      "said": null,
+      "skill": null
+     },
+     "met": true
+    },
+    "similar_task_not_fired": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 3
+      },
+      "outcome": "verified",
+      "reflex": false,
+      "skill": null
+     },
+     "met": true
+    },
+    "skill_induced_and_tried": {
+     "evidence": {
+      "eligible": [
+       "nk_d21ac95915b51032f43726391c369fb5"
+      ],
+      "induced": [
+       [
+        "nk_d21ac95915b51032f43726391c369fb5",
+        "novelty"
+       ]
+      ],
+      "trials": {
+       "asked": 1,
+       "eligible": 1,
+       "retired": 0,
+       "skills": 1,
+       "trials": 16
+      }
+     },
+     "met": true
+    },
+    "skill_run_is_an_effect": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "outcome": "verified",
+      "reflex": true,
+      "skill": "nk_d21ac95915b51032f43726391c369fb5"
+     },
+     "met": true
+    },
+    "transfer_within_scope": {
+     "evidence": [
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      },
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "unfamiliar_example_runs": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "expected": "2\n",
+      "outcome": "verified",
+      "written": "2\n"
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "seed": 3,
+    "skill": "nk_d21ac95915b51032f43726391c369fb5",
+    "tasks": {
+     "after_retire": {
+      "plan": 1,
+      "step": 3
+     },
+     "learn": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      }
+     ],
+     "unfamiliar": {
+      "plan": 1,
+      "step": 0
+     }
+    }
+   }
+  },
+  "4": {
+   "checks": {
+    "ambiguous_asks": {
+     "evidence": {
+      "calls": {
+       "plan": 0,
+       "step": 0
+      },
+      "outcome": "refused",
+      "question": {
+       "id": 2,
+       "text": "Your Neuro agent was asked: Count the lines that contain lime in list.txt and write the number into total.txt, in kitchen or in archive. The request names more than one place where your Neuro agent may act (archive on your machine; kitchen on your machine), so nothing was done. Which place did you mean? Please ask again and name only that one."
+      },
+      "reason": "place_unclear",
+      "status": "failed"
+     },
+     "met": true
+    },
+    "behaviour_equals_before_promotion": {
+     "evidence": {
+      "before_promotion": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      },
+      "retired": {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified",
+       "reflex": false,
+       "skill": null,
+       "steps": [
+        [
+         "read_file",
+         "cli",
+         "allowed",
+         "pass"
+        ],
+        [
+         "write_file",
+         "cli",
+         "allowed",
+         "pass"
+        ]
+       ]
+      }
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": ""
+     },
+     "met": true
+    },
+    "owner_promoted": {
+     "evidence": {
+      "code": 0,
+      "said": null,
+      "skill": "nk_af839dd8eea984e15fd87da77e6724ca"
+     },
+     "met": true
+    },
+    "recall_and_skill_differ": {
+     "evidence": {
+      "recall": {
+       "kind": "resume",
+       "task_inserted": false
+      },
+      "skill_run": {
+       "episode_reflex": true,
+       "task": true
+      }
+     },
+     "met": true
+    },
+    "recall_is_a_record_not_an_effect": {
+     "evidence": {
+      "episodes_added": 0,
+      "goal": {
+       "asked_at": 1797213696.5661123,
+       "finished_at": 1797213696.5825145,
+       "mode": "act",
+       "objective": "Count the lines that contain apple in basket.txt and write the number into sum.txt",
+       "project": null,
+       "status": "completed",
+       "task_id": "d2b2fea1-2691-44a0-9e64-5e5679a02957"
+      },
+      "kind": "resume",
+      "said": null,
+      "tasks_added": 0
+     },
+     "met": true
+    },
+    "repeated_examples_done": {
+     "evidence": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "mode": "act",
+       "outcome": "verified",
+       "reason": null,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "retired_no_longer_runs": {
+     "evidence": {
+      "outcome": "verified",
+      "reflex": false,
+      "retire": 0,
+      "said": null,
+      "skill": null
+     },
+     "met": true
+    },
+    "similar_task_not_fired": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 3
+      },
+      "outcome": "verified",
+      "reflex": false,
+      "skill": null
+     },
+     "met": true
+    },
+    "skill_induced_and_tried": {
+     "evidence": {
+      "eligible": [
+       "nk_af839dd8eea984e15fd87da77e6724ca"
+      ],
+      "induced": [
+       [
+        "nk_af839dd8eea984e15fd87da77e6724ca",
+        "novelty"
+       ]
+      ],
+      "trials": {
+       "asked": 1,
+       "eligible": 1,
+       "retired": 0,
+       "skills": 1,
+       "trials": 16
+      }
+     },
+     "met": true
+    },
+    "skill_run_is_an_effect": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "outcome": "verified",
+      "reflex": true,
+      "skill": "nk_af839dd8eea984e15fd87da77e6724ca"
+     },
+     "met": true
+    },
+    "transfer_within_scope": {
+     "evidence": [
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      },
+      {
+       "outcome": "verified",
+       "reflex": true,
+       "right": true
+      }
+     ],
+     "met": true
+    },
+    "unfamiliar_example_runs": {
+     "evidence": {
+      "calls": {
+       "plan": 1,
+       "step": 0
+      },
+      "expected": "4\n",
+      "outcome": "verified",
+      "written": "4\n"
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "seed": 4,
+    "skill": "nk_af839dd8eea984e15fd87da77e6724ca",
+    "tasks": {
+     "after_retire": {
+      "plan": 1,
+      "step": 3
+     },
+     "learn": [
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      },
+      {
+       "calls": {
+        "plan": 1,
+        "step": 3
+       },
+       "outcome": "verified"
+      }
+     ],
+     "unfamiliar": {
+      "plan": 1,
+      "step": 0
+     }
+    }
+   }
+  }
+ },
+ "seeds": [
+  20260519,
+  1,
+  2,
+  3,
+  4
+ ],
+ "simulated": true,
+ "title": "C, \"You've done this before. Can you do it again?\""
+}

@@ -1940,6 +1940,40 @@ def first_physical_test(seed=DEFAULT_SEED, lifetimes=FIRST_TEST_LIFETIMES):
     return _result("first_physical_test", checks, metrics, dict(FIRST_TEST_THRESHOLDS, confidence=CONFIDENT), notes)
 
 
+# ---- 8-11. the v1 acceptance journeys (journeys/; brief section 7, spec J1-J4) ------------------------------
+
+JOURNEY_NOTE = ("simulated: stand-in model (no live model is called; the fixture hosts, the planted updates and the "
+                "action loop's answer model are the repository's deterministic stand-ins)")
+
+
+def _journey(name, module, seed):
+    from importlib import import_module
+    out = import_module(f".journeys.{module}", __package__).run(seed)
+    checks = {key: value["met"] for key, value in out["checks"].items()}
+    return _result(name, checks, {"evidence": {k: v["evidence"] for k, v in out["checks"].items()},
+                                  **out["metrics"]}, {"each_check": "met"}, JOURNEY_NOTE)
+
+
+def journey_a(seed=DEFAULT_SEED):
+    """Journey A, "What changed for my project?" (journeys/journey_a.py)."""
+    return _journey("journey_a", "journey_a", seed)
+
+
+def journey_b(seed=DEFAULT_SEED):
+    """Journey B, "Update the report and leave my other work alone" (journeys/journey_b.py)."""
+    return _journey("journey_b", "journey_b", seed)
+
+
+def journey_c(seed=DEFAULT_SEED):
+    """Journey C, "You've done this before. Can you do it again?" (journeys/journey_c.py)."""
+    return _journey("journey_c", "journey_c", seed)
+
+
+def journeys_together(seed=DEFAULT_SEED):
+    """A, B and C on one individual, and the sentence of brief section 7 composed from its records."""
+    return _journey("journeys_together", "together", seed)
+
+
 # ---- runner ------------------------------------------------------------------------------------------
 
 SCENARIOS = {
@@ -1950,6 +1984,10 @@ SCENARIOS = {
     "growth_retention": growth_retention,
     "device_ownership": device_ownership,
     "first_physical_test": first_physical_test,
+    "journey_a": journey_a,
+    "journey_b": journey_b,
+    "journey_c": journey_c,
+    "journeys_together": journeys_together,
 }
 
 

@@ -1,0 +1,4251 @@
+{
+ "assertions": {
+  "confirmed_and_context_unchanged": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "control_irrelevant_answer_unchanged": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "control_irrelevant_counted": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "control_project_counts": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "control_project_decisive": {
+   "1": true,
+   "2": false,
+   "20260519": true,
+   "3": false,
+   "4": false
+  },
+  "control_project_right_work": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "control_withheld_counts": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "control_withheld_no_revision": {
+   "1": false,
+   "2": false,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "copy_counted_once": {
+   "1": true,
+   "2": true,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "counts_equal_key": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "counts_recomputable": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "decisive_passage_cited": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "forget_changes_answer": {
+   "1": false,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "forget_names_uncertain": {
+   "1": true,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "moment_counts": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "near_match_not_used": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "nothing_sent": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "one_project_fact_accepted": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "only_dependent_revised": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "pocket_question_queued": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "prior_conclusion_is_the_premise": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "report_is_sourced": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "right_work_identified": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": false,
+   "4": true
+  },
+  "stale_does_not_supersede": {
+   "1": false,
+   "2": false,
+   "20260519": true,
+   "3": false,
+   "4": true
+  }
+ },
+ "journey": "journey_a",
+ "label": "simulated: stand-in model",
+ "met_on_every_seed": [
+  "pocket_question_queued",
+  "report_is_sourced"
+ ],
+ "runs": {
+  "1": {
+   "checks": {
+    "confirmed_and_context_unchanged": {
+     "evidence": {
+      "after": [
+       {
+        "id": 1,
+        "project": "heron labs",
+        "statement": "The Heron Labs grant pays 45000 euros.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "heron",
+        "statement": "According to the latest notice, the Heron grant pays 75000 euros.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "heron",
+        "statement": "The Heron grant runs for 42 months according to the committee.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ],
+      "before": [
+       {
+        "id": 1,
+        "project": "heron labs",
+        "statement": "The Heron Labs grant pays 45000 euros.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "heron",
+        "statement": "According to the latest notice, the Heron grant pays 75000 euros.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "heron",
+        "statement": "The Heron grant runs for 42 months according to the committee.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ]
+     },
+     "met": true
+    },
+    "control_irrelevant_answer_unchanged": {
+     "evidence": {
+      "base": {
+       "affected": 0,
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "current_recommendation": null,
+       "decisive_fact": {
+        "against_knowledge_id": 3,
+        "statement": "The Heron grant runs for 42 months."
+       },
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": false,
+        "decisive_fact": false,
+        "prior_conclusion": true,
+        "source": false,
+        "unsettled": false
+       },
+       "source": {
+        "passage": "The Heron grant runs for 42 months.",
+        "url": "http://blog-d.example/notes/872244"
+       },
+       "task": true,
+       "uncertain": [
+        "current_recommendation"
+       ],
+       "unsettled": 2
+      },
+      "control": {
+       "affected": 0,
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "current_recommendation": null,
+       "decisive_fact": {
+        "against_knowledge_id": 3,
+        "statement": "The Heron grant runs for 42 months."
+       },
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": false,
+        "decisive_fact": false,
+        "prior_conclusion": true,
+        "source": false,
+        "unsettled": false
+       },
+       "source": {
+        "passage": "The Heron grant runs for 42 months.",
+        "url": "http://blog-d.example/notes/872244"
+       },
+       "task": true,
+       "uncertain": [
+        "current_recommendation"
+       ],
+       "unsettled": 2
+      }
+     },
+     "met": true
+    },
+    "control_irrelevant_counted": {
+     "evidence": {
+      "base": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "distinct": 4,
+       "sources": 7
+      },
+      "control": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "distinct": 4,
+       "sources": 7
+      },
+      "expected": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 1,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "distinct": 5,
+       "sources": 8
+      }
+     },
+     "met": false
+    },
+    "control_project_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 6,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 9,
+        "repeat": 0
+       },
+       "change_premise": 1,
+       "distinct": 16,
+       "sources": 16
+      },
+      "updates": {
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 4,
+        "repeat": 4
+       },
+       "distinct": 6,
+       "sources": 10
+      }
+     },
+     "met": false
+    },
+    "control_project_decisive": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        7
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 1,
+        "source_id": 7,
+        "statement": "The Heron Labs grant pays 30000 euros."
+       }
+      },
+      "expected": "The Heron Labs grant pays 30000 euros.",
+      "item": 1
+     },
+     "met": true
+    },
+    "control_project_right_work": {
+     "evidence": {
+      "expected_task": "d8552c6c-f27e-41b6-878a-84459bceffb1",
+      "task": "d8552c6c-f27e-41b6-878a-84459bceffb1"
+     },
+     "met": true
+    },
+    "control_withheld_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 6,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "change_premise": 0,
+       "distinct": 9,
+       "sources": 9
+      },
+      "updates": {
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 3,
+       "sources": 3
+      }
+     },
+     "met": false
+    },
+    "control_withheld_no_revision": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        8
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 3,
+        "source_id": 8,
+        "statement": "The Heron grant runs for 42 months."
+       }
+      },
+      "sentence": "Of 3 new sources (3 distinct), 1 change what is held and 0 confirm it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abThe Heron grant runs for 42 months.\u00bb (not accepted yet). Source: http://blog-d.example/notes/872244. Not established: current recommendation."
+     },
+     "met": false
+    },
+    "copy_counted_once": {
+     "evidence": {
+      "copies": [
+       {
+        "class": "repeat",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "heron",
+        "repeat_of": 12,
+        "source_id": 11,
+        "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+       },
+       {
+        "class": "repeat",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "heron",
+        "repeat_of": 12,
+        "source_id": 10,
+        "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+       },
+       {
+        "class": "repeat",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "heron",
+        "repeat_of": 12,
+        "source_id": 9,
+        "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+       }
+      ],
+      "correction": {
+       "class": "changes",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "heron",
+       "repeat_of": null,
+       "source_id": 12,
+       "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+      }
+     },
+     "met": true
+    },
+    "counts_equal_key": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "distinct": 4,
+       "sources": 7
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 6,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "change_premise": 1,
+       "distinct": 10,
+       "sources": 13
+      },
+      "misclassed": [
+       {
+        "expected": "confirms",
+        "format": "table",
+        "got": "changes",
+        "id": "u08",
+        "role": "confirmation"
+       },
+       {
+        "expected": "older_period",
+        "format": "feed",
+        "got": "new",
+        "id": "u13",
+        "role": "stale"
+       }
+      ],
+      "not_found": [
+       {
+        "format": "text",
+        "id": "u05",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u06",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u07",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u10",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u11",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u12",
+        "role": "irrelevant"
+       }
+      ]
+     },
+     "met": false
+    },
+    "counts_recomputable": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "distinct": 4,
+       "sources": 7
+      },
+      "recounted": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 1,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "distinct": 4,
+       "sources": 7
+      }
+     },
+     "met": true
+    },
+    "decisive_passage_cited": {
+     "evidence": {
+      "expected_url": "http://record-h.example/updates/107938",
+      "source": {
+       "records": [
+        8,
+        "e979fcb30a105f34449b2ae8"
+       ],
+       "settled": false,
+       "value": {
+        "passage": "The Heron grant runs for 42 months.",
+        "url": "http://blog-d.example/notes/872244"
+       }
+      }
+     },
+     "met": false
+    },
+    "forget_changes_answer": {
+     "evidence": {
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 1,
+       "older_period": 0,
+       "other_project": 5,
+       "repeat": 0
+      },
+      "forget": {
+       "code": 0,
+       "effects": {
+        "checkpoints_stale": [],
+        "knowledge_deleted": [
+         2
+        ],
+        "pending_closed": [
+         2
+        ],
+        "premises": {
+         "details_removed": 0,
+         "marked": 0,
+         "premises_removed": 3,
+         "rechecks_closed": 0,
+         "rechecks_removed": 0,
+         "reflection_lines_removed": 0,
+         "task_premises_removed": 1
+        },
+        "refresh_tasks_forgotten": [],
+        "state_version": 19,
+        "versions_relinked": [],
+        "versions_restored": [],
+        "wal_checkpoint": "ok"
+       },
+       "error": null
+      },
+      "sentence": "Of 7 new sources (7 distinct), 1 change what is held and 0 confirm it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abThe Heron grant runs for 42 months.\u00bb (not accepted yet). Source: http://blog-d.example/notes/872244. Not established: current recommendation."
+     },
+     "met": false
+    },
+    "forget_names_uncertain": {
+     "evidence": {
+      "sentence": "Of 7 new sources (7 distinct), 1 change what is held and 0 confirm it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abThe Heron grant runs for 42 months.\u00bb (not accepted yet). Source: http://blog-d.example/notes/872244. Not established: current recommendation.",
+      "uncertain": [
+       "current_recommendation"
+      ]
+     },
+     "met": true
+    },
+    "moment_counts": {
+     "evidence": {
+      "from_rows": {
+       "affect_project": 2,
+       "change_premise": 2,
+       "sentence": "Of the 7 updates, 2 affect your project. 2 change the earlier recommendation.",
+       "updates": 7
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 6,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 3
+       },
+       "change_premise": 1,
+       "distinct": 10,
+       "sources": 13
+      }
+     },
+     "met": false
+    },
+    "near_match_not_used": {
+     "evidence": {
+      "near_match": {
+       "class": "other_project",
+       "knowledge_id": 1,
+       "knowledge_version": 1,
+       "project": "heron",
+       "repeat_of": null,
+       "source_id": 7,
+       "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+      }
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "action_tasks": 0,
+      "non_read_requests": 0,
+      "outward_operations": 0
+     },
+     "met": true
+    },
+    "one_project_fact_accepted": {
+     "evidence": {
+      "accepted": {
+       "id": 2,
+       "project": null,
+       "status": "accepted"
+      },
+      "listed": [
+       {
+        "id": 1,
+        "statement": "The Heron Labs grant pays 45000 euros.",
+        "status": "provisional"
+       },
+       {
+        "id": 3,
+        "statement": "The Heron grant runs for 42 months according to the committee.",
+        "status": "provisional"
+       },
+       {
+        "id": 2,
+        "statement": "According to the latest notice, the Heron grant pays 75000 euros.",
+        "status": "provisional"
+       }
+      ],
+      "stored": {
+       "id": 2,
+       "project": "heron",
+       "statement": "According to the latest notice, the Heron grant pays 75000 euros.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      }
+     },
+     "met": true
+    },
+    "only_dependent_revised": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        8
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 3,
+        "source_id": 8,
+        "statement": "The Heron grant runs for 42 months."
+       }
+      },
+      "premise": 2,
+      "prior_conclusion": {
+       "records": [
+        "f97083cb-b736-49b8-955a-ffed57a8883f"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+       }
+      },
+      "unsettled": {
+       "records": [
+        8,
+        12
+       ],
+       "settled": false,
+       "value": [
+        {
+         "changes": 3,
+         "source_id": 8
+        },
+        {
+         "changes": 2,
+         "source_id": 12
+        }
+       ]
+      }
+     },
+     "met": false
+    },
+    "pocket_question_queued": {
+     "evidence": {
+      "reply": {
+       "id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+      },
+      "status": 201
+     },
+     "met": true
+    },
+    "prior_conclusion_is_the_premise": {
+     "evidence": {
+      "premise": "The Heron grant pays 75000 euros.",
+      "prior_conclusion": {
+       "records": [
+        "f97083cb-b736-49b8-955a-ffed57a8883f"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+       }
+      }
+     },
+     "met": false
+    },
+    "report_is_sourced": {
+     "evidence": {
+      "cited": 3,
+      "project": "heron",
+      "sources": [
+       "http://post-c.example/story/389154",
+       "http://blog-g.example/story/969650",
+       "http://wire-g.example/news/265323"
+      ],
+      "status": "completed"
+     },
+     "met": true
+    },
+    "right_work_identified": {
+     "evidence": {
+      "kind": "what_changed",
+      "status": 200,
+      "task": "f97083cb-b736-49b8-955a-ffed57a8883f"
+     },
+     "met": true
+    },
+    "stale_does_not_supersede": {
+     "evidence": {
+      "premise": {
+       "id": 2,
+       "project": "heron",
+       "statement": "According to the latest notice, the Heron grant pays 75000 euros.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      "stale": {
+       "class": "new",
+       "knowledge_id": null,
+       "knowledge_version": null,
+       "project": "heron",
+       "repeat_of": null,
+       "source_id": 6,
+       "task_id": "f97083cb-b736-49b8-955a-ffed57a8883f"
+      }
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "N": 13,
+    "after_forget": {
+     "forget": {
+      "code": 0,
+      "effects": {
+       "checkpoints_stale": [],
+       "knowledge_deleted": [
+        2
+       ],
+       "pending_closed": [
+        2
+       ],
+       "premises": {
+        "details_removed": 0,
+        "marked": 0,
+        "premises_removed": 3,
+        "rechecks_closed": 0,
+        "rechecks_removed": 0,
+        "reflection_lines_removed": 0,
+        "task_premises_removed": 1
+       },
+       "refresh_tasks_forgotten": [],
+       "state_version": 19,
+       "versions_relinked": [],
+       "versions_restored": [],
+       "wal_checkpoint": "ok"
+      },
+      "error": null
+     },
+     "sentence": "Of 7 new sources (7 distinct), 1 change what is held and 0 confirm it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abThe Heron grant runs for 42 months.\u00bb (not accepted yet). Source: http://blog-d.example/notes/872244. Not established: current recommendation.",
+     "uncertain": [
+      "current_recommendation"
+     ],
+     "updates": {
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 1,
+       "older_period": 0,
+       "other_project": 5,
+       "repeat": 0
+      },
+      "distinct": 7,
+      "sources": 7
+     }
+    },
+    "answer": {
+     "current_recommendation": {
+      "records": [],
+      "settled": false,
+      "value": null
+     },
+     "decisive_fact": {
+      "records": [
+       8
+      ],
+      "settled": false,
+      "value": {
+       "against_knowledge_id": 3,
+       "source_id": 8,
+       "statement": "The Heron grant runs for 42 months."
+      }
+     },
+     "sentence": "Of 7 new sources (4 distinct), 2 changes what is held and 0 confirm it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abThe Heron grant runs for 42 months.\u00bb (not accepted yet). Source: http://blog-d.example/notes/872244. Not established: current recommendation.",
+     "source": {
+      "records": [
+       8,
+       "e979fcb30a105f34449b2ae8"
+      ],
+      "settled": false,
+      "value": {
+       "passage": "The Heron grant runs for 42 months.",
+       "url": "http://blog-d.example/notes/872244"
+      }
+     },
+     "uncertain": [
+      "current_recommendation"
+     ],
+     "updates": {
+      "by_class": {
+       "changes": 2,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 1,
+       "older_period": 0,
+       "other_project": 1,
+       "repeat": 3
+      },
+      "distinct": 4,
+      "sources": 7
+     }
+    },
+    "domain": "grant",
+    "first": {
+     "knowledge": [
+      {
+       "id": 1,
+       "project": "heron labs",
+       "statement": "The Heron Labs grant pays 45000 euros.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 2,
+       "project": "heron",
+       "statement": "According to the latest notice, the Heron grant pays 75000 euros.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 3,
+       "project": "heron",
+       "statement": "The Heron grant runs for 42 months according to the committee.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      }
+     ],
+     "premises": [
+      [
+       "d8552c6c-f27e-41b6-878a-84459bceffb1",
+       1,
+       "produced"
+      ],
+      [
+       "f97083cb-b736-49b8-955a-ffed57a8883f",
+       2,
+       "produced"
+      ],
+      [
+       "f97083cb-b736-49b8-955a-ffed57a8883f",
+       3,
+       "produced"
+      ]
+     ]
+    },
+    "follow_up": "Did anything change since we last looked at it?",
+    "formats": [
+     "feed",
+     "html",
+     "table",
+     "text"
+    ],
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 6,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 3
+     },
+     "change_premise": 1,
+     "distinct": 10,
+     "sources": 13
+    },
+    "measured": {
+     "classed_right": 5,
+     "false_alarms": 0,
+     "found": 7,
+     "misclassed": [
+      {
+       "expected": "confirms",
+       "format": "table",
+       "got": "changes",
+       "id": "u08",
+       "role": "confirmation"
+      },
+      {
+       "expected": "older_period",
+       "format": "feed",
+       "got": "new",
+       "id": "u13",
+       "role": "stale"
+      }
+     ],
+     "not_found": [
+      {
+       "format": "text",
+       "id": "u05",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u06",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u07",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u10",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u11",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u12",
+       "role": "irrelevant"
+      }
+     ],
+     "planted": 13
+    },
+    "moment": {
+     "affect_project": 2,
+     "change_premise": 2,
+     "sentence": "Of the 7 updates, 2 affect your project. 2 change the earlier recommendation.",
+     "updates": 7
+    },
+    "monitor": {
+     "code": 0,
+     "error": null,
+     "id": 1
+    },
+    "project_changed": {
+     "key": {
+      "affect_project": 1,
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 6,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 9,
+       "repeat": 0
+      },
+      "change_premise": 1,
+      "distinct": 16,
+      "sources": 16
+     },
+     "sentence": "Of 10 new sources (6 distinct), 1 change what is held and 0 confirm it. Before: \u00ab2 sources read; 1 statement cluster had usable evidence; the top statement is corroborated (2 agreeing independent source groups of 2). Newest cited source: 1 d\u00bb. Now: \u00abThe Heron Labs grant pays 30000 euros.\u00bb (not accepted yet). Source: http://monitor-b.example/feed/548345. Not established: current recommendation.",
+     "updates": {
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 1,
+       "older_period": 0,
+       "other_project": 4,
+       "repeat": 4
+      },
+      "distinct": 6,
+      "sources": 10
+     }
+    },
+    "seed": 1
+   }
+  },
+  "2": {
+   "checks": {
+    "confirmed_and_context_unchanged": {
+     "evidence": {
+      "after": [
+       {
+        "id": 1,
+        "project": "kestrel north",
+        "statement": "The Kestrel North workshop venue holds 400 people according to the organisers.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "kestrel",
+        "statement": "Officials said that the Kestrel workshop venue holds 80 people.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "kestrel",
+        "statement": "The Kestrel workshop fee is 60 euros, the office said.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ],
+      "before": [
+       {
+        "id": 1,
+        "project": "kestrel north",
+        "statement": "The Kestrel North workshop venue holds 400 people according to the organisers.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "kestrel",
+        "statement": "Officials said that the Kestrel workshop venue holds 80 people.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "kestrel",
+        "statement": "The Kestrel workshop fee is 60 euros, the office said.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ]
+     },
+     "met": true
+    },
+    "control_irrelevant_answer_unchanged": {
+     "evidence": {
+      "base": {
+       "affected": 0,
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "current_recommendation": null,
+       "decisive_fact": {
+        "against_knowledge_id": 2,
+        "statement": "In 2025 the Kestrel workshop venue held 200 people."
+       },
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": false,
+        "decisive_fact": false,
+        "prior_conclusion": true,
+        "source": false,
+        "unsettled": false
+       },
+       "source": {
+        "passage": "In 2025 the Kestrel workshop venue held 200 people.",
+        "url": "http://bulletin-a.example/feed/832880"
+       },
+       "task": true,
+       "uncertain": [
+        "current_recommendation"
+       ],
+       "unsettled": 2
+      },
+      "control": {
+       "affected": 0,
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "current_recommendation": null,
+       "decisive_fact": {
+        "against_knowledge_id": 2,
+        "statement": "In 2025 the Kestrel workshop venue held 200 people."
+       },
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": false,
+        "decisive_fact": false,
+        "prior_conclusion": true,
+        "source": false,
+        "unsettled": false
+       },
+       "source": {
+        "passage": "In 2025 the Kestrel workshop venue held 200 people.",
+        "url": "http://bulletin-a.example/feed/832880"
+       },
+       "task": true,
+       "uncertain": [
+        "current_recommendation"
+       ],
+       "unsettled": 2
+      }
+     },
+     "met": true
+    },
+    "control_irrelevant_counted": {
+     "evidence": {
+      "base": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "distinct": 4,
+       "sources": 6
+      },
+      "control": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "distinct": 4,
+       "sources": 6
+      },
+      "expected": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "irrelevant": 1,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "distinct": 5,
+       "sources": 7
+      }
+     },
+     "met": false
+    },
+    "control_project_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 12,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 8,
+        "repeat": 0
+       },
+       "change_premise": 1,
+       "distinct": 21,
+       "sources": 21
+      },
+      "updates": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 7,
+        "repeat": 0
+       },
+       "distinct": 9,
+       "sources": 9
+      }
+     },
+     "met": false
+    },
+    "control_project_decisive": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        6
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 1,
+        "source_id": 6,
+        "statement": "In 2025 the Kestrel workshop venue held 200 people."
+       }
+      },
+      "expected": "The Kestrel North workshop venue holds 260 people.",
+      "item": 1
+     },
+     "met": false
+    },
+    "control_project_right_work": {
+     "evidence": {
+      "expected_task": "818d0790-1661-4bda-ae20-84ab520fa3f7",
+      "task": "818d0790-1661-4bda-ae20-84ab520fa3f7"
+     },
+     "met": true
+    },
+    "control_withheld_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 12,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "change_premise": 0,
+       "distinct": 15,
+       "sources": 15
+      },
+      "updates": {
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 3,
+       "sources": 3
+      }
+     },
+     "met": false
+    },
+    "control_withheld_no_revision": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        6
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 2,
+        "source_id": 6,
+        "statement": "In 2025 the Kestrel workshop venue held 200 people."
+       }
+      },
+      "sentence": "Of 3 new sources (3 distinct), 1 change what is held and 1 confirms it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abIn 2025 the Kestrel workshop venue held 200 people.\u00bb (not accepted yet). Source: http://bulletin-a.example/feed/832880. Not established: current recommendation."
+     },
+     "met": false
+    },
+    "copy_counted_once": {
+     "evidence": {
+      "copies": [
+       {
+        "class": "repeat",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "kestrel",
+        "repeat_of": 11,
+        "source_id": 10,
+        "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+       },
+       {
+        "class": "repeat",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "kestrel",
+        "repeat_of": 11,
+        "source_id": 9,
+        "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+       }
+      ],
+      "correction": {
+       "class": "changes",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "kestrel",
+       "repeat_of": null,
+       "source_id": 11,
+       "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+      }
+     },
+     "met": true
+    },
+    "counts_equal_key": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "distinct": 4,
+       "sources": 6
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 12,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "change_premise": 1,
+       "distinct": 16,
+       "sources": 18
+      },
+      "misclassed": [
+       {
+        "expected": "older_period",
+        "format": "feed",
+        "got": "changes",
+        "id": "u13",
+        "role": "stale"
+       }
+      ],
+      "not_found": [
+       {
+        "format": "text",
+        "id": "u04",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u05",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u07",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u08",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u09",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u10",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u12",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u14",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u15",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u16",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u17",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u18",
+        "role": "irrelevant"
+       }
+      ]
+     },
+     "met": false
+    },
+    "counts_recomputable": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "distinct": 4,
+       "sources": 6
+      },
+      "recounted": {
+       "by_class": {
+        "changes": 2,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "distinct": 4,
+       "sources": 6
+      }
+     },
+     "met": true
+    },
+    "decisive_passage_cited": {
+     "evidence": {
+      "expected_url": "http://observer-h.example/feed/792810",
+      "source": {
+       "records": [
+        6,
+        "f3b68d8cdce0c4be1ed458e9"
+       ],
+       "settled": false,
+       "value": {
+        "passage": "In 2025 the Kestrel workshop venue held 200 people.",
+        "url": "http://bulletin-a.example/feed/832880"
+       }
+      }
+     },
+     "met": false
+    },
+    "forget_changes_answer": {
+     "evidence": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 5,
+       "repeat": 0
+      },
+      "forget": {
+       "code": 0,
+       "effects": {
+        "checkpoints_stale": [],
+        "knowledge_deleted": [
+         2
+        ],
+        "pending_closed": [
+         2
+        ],
+        "premises": {
+         "details_removed": 0,
+         "marked": 0,
+         "premises_removed": 3,
+         "rechecks_closed": 0,
+         "rechecks_removed": 0,
+         "reflection_lines_removed": 0,
+         "task_premises_removed": 1
+        },
+        "refresh_tasks_forgotten": [],
+        "state_version": 19,
+        "versions_relinked": [],
+        "versions_restored": [],
+        "wal_checkpoint": "ok"
+       },
+       "error": null
+      },
+      "sentence": "Of 6 new sources (6 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+     },
+     "met": true
+    },
+    "forget_names_uncertain": {
+     "evidence": {
+      "sentence": "Of 6 new sources (6 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+      "uncertain": []
+     },
+     "met": false
+    },
+    "moment_counts": {
+     "evidence": {
+      "from_rows": {
+       "affect_project": 3,
+       "change_premise": 2,
+       "sentence": "Of the 6 updates, 3 affect your project. 2 change the earlier recommendation.",
+       "updates": 6
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 12,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 2
+       },
+       "change_premise": 1,
+       "distinct": 16,
+       "sources": 18
+      }
+     },
+     "met": false
+    },
+    "near_match_not_used": {
+     "evidence": {
+      "near_match": {
+       "class": "other_project",
+       "knowledge_id": 1,
+       "knowledge_version": 1,
+       "project": "kestrel",
+       "repeat_of": null,
+       "source_id": 8,
+       "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+      }
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "action_tasks": 0,
+      "non_read_requests": 0,
+      "outward_operations": 0
+     },
+     "met": true
+    },
+    "one_project_fact_accepted": {
+     "evidence": {
+      "accepted": {
+       "id": 2,
+       "project": null,
+       "status": "accepted"
+      },
+      "listed": [
+       {
+        "id": 3,
+        "statement": "The Kestrel workshop fee is 60 euros, the office said.",
+        "status": "provisional"
+       },
+       {
+        "id": 2,
+        "statement": "Officials said that the Kestrel workshop venue holds 80 people.",
+        "status": "provisional"
+       },
+       {
+        "id": 1,
+        "statement": "The Kestrel North workshop venue holds 400 people according to the organisers.",
+        "status": "provisional"
+       }
+      ],
+      "stored": {
+       "id": 2,
+       "project": "kestrel",
+       "statement": "Officials said that the Kestrel workshop venue holds 80 people.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      }
+     },
+     "met": true
+    },
+    "only_dependent_revised": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        6
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 2,
+        "source_id": 6,
+        "statement": "In 2025 the Kestrel workshop venue held 200 people."
+       }
+      },
+      "premise": 2,
+      "prior_conclusion": {
+       "records": [
+        "31b5fb82-3dd2-4862-b296-c89b41c56914"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+       }
+      },
+      "unsettled": {
+       "records": [
+        6,
+        11
+       ],
+       "settled": false,
+       "value": [
+        {
+         "changes": 2,
+         "source_id": 6
+        },
+        {
+         "changes": 2,
+         "source_id": 11
+        }
+       ]
+      }
+     },
+     "met": false
+    },
+    "pocket_question_queued": {
+     "evidence": {
+      "reply": {
+       "id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+      },
+      "status": 201
+     },
+     "met": true
+    },
+    "prior_conclusion_is_the_premise": {
+     "evidence": {
+      "premise": "The Kestrel workshop venue holds 80 people.",
+      "prior_conclusion": {
+       "records": [
+        "31b5fb82-3dd2-4862-b296-c89b41c56914"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+       }
+      }
+     },
+     "met": false
+    },
+    "report_is_sourced": {
+     "evidence": {
+      "cited": 3,
+      "project": "kestrel",
+      "sources": [
+       "http://wire-h.example/post/67297",
+       "http://herald-d.example/post/671672",
+       "http://tribune-d.example/item/777594"
+      ],
+      "status": "completed"
+     },
+     "met": true
+    },
+    "right_work_identified": {
+     "evidence": {
+      "kind": "what_changed",
+      "status": 200,
+      "task": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+     },
+     "met": true
+    },
+    "stale_does_not_supersede": {
+     "evidence": {
+      "premise": {
+       "id": 2,
+       "project": "kestrel",
+       "statement": "Officials said that the Kestrel workshop venue holds 80 people.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      "stale": {
+       "class": "changes",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "kestrel",
+       "repeat_of": null,
+       "source_id": 6,
+       "task_id": "31b5fb82-3dd2-4862-b296-c89b41c56914"
+      }
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "N": 18,
+    "after_forget": {
+     "forget": {
+      "code": 0,
+      "effects": {
+       "checkpoints_stale": [],
+       "knowledge_deleted": [
+        2
+       ],
+       "pending_closed": [
+        2
+       ],
+       "premises": {
+        "details_removed": 0,
+        "marked": 0,
+        "premises_removed": 3,
+        "rechecks_closed": 0,
+        "rechecks_removed": 0,
+        "reflection_lines_removed": 0,
+        "task_premises_removed": 1
+       },
+       "refresh_tasks_forgotten": [],
+       "state_version": 19,
+       "versions_relinked": [],
+       "versions_restored": [],
+       "wal_checkpoint": "ok"
+      },
+      "error": null
+     },
+     "sentence": "Of 6 new sources (6 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+     "uncertain": [],
+     "updates": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 5,
+       "repeat": 0
+      },
+      "distinct": 6,
+      "sources": 6
+     }
+    },
+    "answer": {
+     "current_recommendation": {
+      "records": [],
+      "settled": false,
+      "value": null
+     },
+     "decisive_fact": {
+      "records": [
+       6
+      ],
+      "settled": false,
+      "value": {
+       "against_knowledge_id": 2,
+       "source_id": 6,
+       "statement": "In 2025 the Kestrel workshop venue held 200 people."
+      }
+     },
+     "sentence": "Of 6 new sources (4 distinct), 2 changes what is held and 1 confirms it. Before: \u00ab3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 \u00bb. Now: \u00abIn 2025 the Kestrel workshop venue held 200 people.\u00bb (not accepted yet). Source: http://bulletin-a.example/feed/832880. Not established: current recommendation.",
+     "source": {
+      "records": [
+       6,
+       "f3b68d8cdce0c4be1ed458e9"
+      ],
+      "settled": false,
+      "value": {
+       "passage": "In 2025 the Kestrel workshop venue held 200 people.",
+       "url": "http://bulletin-a.example/feed/832880"
+      }
+     },
+     "uncertain": [
+      "current_recommendation"
+     ],
+     "updates": {
+      "by_class": {
+       "changes": 2,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 1,
+       "repeat": 2
+      },
+      "distinct": 4,
+      "sources": 6
+     }
+    },
+    "domain": "venue",
+    "first": {
+     "knowledge": [
+      {
+       "id": 1,
+       "project": "kestrel north",
+       "statement": "The Kestrel North workshop venue holds 400 people according to the organisers.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 2,
+       "project": "kestrel",
+       "statement": "Officials said that the Kestrel workshop venue holds 80 people.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 3,
+       "project": "kestrel",
+       "statement": "The Kestrel workshop fee is 60 euros, the office said.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      }
+     ],
+     "premises": [
+      [
+       "31b5fb82-3dd2-4862-b296-c89b41c56914",
+       2,
+       "produced"
+      ],
+      [
+       "31b5fb82-3dd2-4862-b296-c89b41c56914",
+       3,
+       "produced"
+      ],
+      [
+       "818d0790-1661-4bda-ae20-84ab520fa3f7",
+       1,
+       "produced"
+      ]
+     ]
+    },
+    "follow_up": "Did anything change since we last looked at it?",
+    "formats": [
+     "feed",
+     "html",
+     "table",
+     "text"
+    ],
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 12,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 2
+     },
+     "change_premise": 1,
+     "distinct": 16,
+     "sources": 18
+    },
+    "measured": {
+     "classed_right": 5,
+     "false_alarms": 1,
+     "found": 6,
+     "misclassed": [
+      {
+       "expected": "older_period",
+       "format": "feed",
+       "got": "changes",
+       "id": "u13",
+       "role": "stale"
+      }
+     ],
+     "not_found": [
+      {
+       "format": "text",
+       "id": "u04",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u05",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u07",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u08",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u09",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u10",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u12",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u14",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u15",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u16",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u17",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u18",
+       "role": "irrelevant"
+      }
+     ],
+     "planted": 18
+    },
+    "moment": {
+     "affect_project": 3,
+     "change_premise": 2,
+     "sentence": "Of the 6 updates, 3 affect your project. 2 change the earlier recommendation.",
+     "updates": 6
+    },
+    "monitor": {
+     "code": 0,
+     "error": null,
+     "id": 1
+    },
+    "project_changed": {
+     "key": {
+      "affect_project": 1,
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 12,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 8,
+       "repeat": 0
+      },
+      "change_premise": 1,
+      "distinct": 21,
+      "sources": 21
+     },
+     "sentence": "Of 9 new sources (9 distinct), 2 changes what is held and 0 confirm it. Before: \u00ab2 sources read; 1 statement cluster had usable evidence; the top statement is corroborated (2 agreeing independent source groups of 2). Newest cited source: 1 d\u00bb. Now: \u00abIn 2025 the Kestrel workshop venue held 200 people.\u00bb (not accepted yet). Source: http://bulletin-a.example/feed/832880. Not established: current recommendation.",
+     "updates": {
+      "by_class": {
+       "changes": 2,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 7,
+       "repeat": 0
+      },
+      "distinct": 9,
+      "sources": 9
+     }
+    },
+    "seed": 2
+   }
+  },
+  "20260519": {
+   "checks": {
+    "confirmed_and_context_unchanged": {
+     "evidence": {
+      "after": [
+       {
+        "id": 1,
+        "project": "atlas2",
+        "statement": "The Atlas2 report deadline is 27 February 2027.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "atlas",
+        "statement": "The Atlas report deadline is 18 June 2027.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "atlas",
+        "statement": "The Atlas review budget is 40000 euros, the office said.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ],
+      "before": [
+       {
+        "id": 1,
+        "project": "atlas2",
+        "statement": "The Atlas2 report deadline is 27 February 2027.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "atlas",
+        "statement": "The Atlas report deadline is 18 June 2027.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "atlas",
+        "statement": "The Atlas review budget is 40000 euros, the office said.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ]
+     },
+     "met": true
+    },
+    "control_irrelevant_answer_unchanged": {
+     "evidence": {
+      "base": {
+       "affected": 0,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "current_recommendation": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "decisive_fact": null,
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": true,
+        "decisive_fact": true,
+        "prior_conclusion": true,
+        "source": true,
+        "unsettled": true
+       },
+       "source": null,
+       "task": true,
+       "uncertain": [],
+       "unsettled": 0
+      },
+      "control": {
+       "affected": 0,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "current_recommendation": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "decisive_fact": null,
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": true,
+        "decisive_fact": true,
+        "prior_conclusion": true,
+        "source": true,
+        "unsettled": true
+       },
+       "source": null,
+       "task": true,
+       "uncertain": [],
+       "unsettled": 0
+      }
+     },
+     "met": true
+    },
+    "control_irrelevant_counted": {
+     "evidence": {
+      "base": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "control": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "expected": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 1,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 6,
+       "sources": 6
+      }
+     },
+     "met": false
+    },
+    "control_project_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 13,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 7,
+        "repeat": 0
+       },
+       "change_premise": 1,
+       "distinct": 21,
+       "sources": 21
+      },
+      "updates": {
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 7,
+        "repeat": 0
+       },
+       "distinct": 8,
+       "sources": 8
+      }
+     },
+     "met": false
+    },
+    "control_project_decisive": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [
+        7
+       ],
+       "settled": false,
+       "value": {
+        "against_knowledge_id": 1,
+        "source_id": 7,
+        "statement": "The Atlas2 report deadline is 1 July 2027."
+       }
+      },
+      "expected": "The Atlas2 report deadline is 1 July 2027.",
+      "item": 1
+     },
+     "met": true
+    },
+    "control_project_right_work": {
+     "evidence": {
+      "expected_task": "78c02809-6a50-47a9-951a-39fbd13d4acc",
+      "task": "78c02809-6a50-47a9-951a-39fbd13d4acc"
+     },
+     "met": true
+    },
+    "control_withheld_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 13,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "change_premise": 0,
+       "distinct": 16,
+       "sources": 16
+      },
+      "updates": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 3,
+       "sources": 3
+      }
+     },
+     "met": false
+    },
+    "control_withheld_no_revision": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [],
+       "settled": true,
+       "value": null
+      },
+      "sentence": "Of 3 new sources (3 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+     },
+     "met": true
+    },
+    "copy_counted_once": {
+     "evidence": {
+      "copies": [
+       {
+        "class": "older_period",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "atlas",
+        "repeat_of": null,
+        "source_id": 8,
+        "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+       }
+      ],
+      "correction": {
+       "class": "older_period",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "atlas",
+       "repeat_of": null,
+       "source_id": 9,
+       "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+      }
+     },
+     "met": false
+    },
+    "counts_equal_key": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 13,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 1
+       },
+       "change_premise": 1,
+       "distinct": 17,
+       "sources": 18
+      },
+      "misclassed": [
+       {
+        "expected": "changes",
+        "format": "feed",
+        "got": "older_period",
+        "id": "u01",
+        "role": "correction"
+       },
+       {
+        "expected": "repeat",
+        "format": "table",
+        "got": "older_period",
+        "id": "u02",
+        "role": "repeat"
+       }
+      ],
+      "not_found": [
+       {
+        "format": "feed",
+        "id": "u04",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u05",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u06",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u07",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u08",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u11",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u12",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u13",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u14",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u15",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u16",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u17",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u18",
+        "role": "irrelevant"
+       }
+      ]
+     },
+     "met": false
+    },
+    "counts_recomputable": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "recounted": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      }
+     },
+     "met": true
+    },
+    "decisive_passage_cited": {
+     "evidence": {
+      "expected_url": "http://blog-e.example/notes/971097",
+      "source": {
+       "records": [],
+       "settled": true,
+       "value": null
+      }
+     },
+     "met": false
+    },
+    "forget_changes_answer": {
+     "evidence": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 2,
+       "older_period": 0,
+       "other_project": 1,
+       "repeat": 1
+      },
+      "forget": {
+       "code": 0,
+       "effects": {
+        "checkpoints_stale": [],
+        "knowledge_deleted": [
+         2
+        ],
+        "pending_closed": [
+         2
+        ],
+        "premises": {
+         "details_removed": 0,
+         "marked": 0,
+         "premises_removed": 3,
+         "rechecks_closed": 0,
+         "rechecks_removed": 0,
+         "reflection_lines_removed": 0,
+         "task_premises_removed": 1
+        },
+        "refresh_tasks_forgotten": [],
+        "state_version": 19,
+        "versions_relinked": [],
+        "versions_restored": [],
+        "wal_checkpoint": "ok"
+       },
+       "error": null
+      },
+      "sentence": "Of 5 new sources (4 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+     },
+     "met": true
+    },
+    "forget_names_uncertain": {
+     "evidence": {
+      "sentence": "Of 5 new sources (4 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+      "uncertain": []
+     },
+     "met": false
+    },
+    "moment_counts": {
+     "evidence": {
+      "from_rows": {
+       "affect_project": 1,
+       "change_premise": 0,
+       "sentence": "Of the 5 updates, 1 affect your project. 0 change the earlier recommendation.",
+       "updates": 5
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 13,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 1
+       },
+       "change_premise": 1,
+       "distinct": 17,
+       "sources": 18
+      }
+     },
+     "met": false
+    },
+    "near_match_not_used": {
+     "evidence": {
+      "near_match": {
+       "class": "other_project",
+       "knowledge_id": 1,
+       "knowledge_version": 1,
+       "project": "atlas",
+       "repeat_of": null,
+       "source_id": 7,
+       "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+      }
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "action_tasks": 0,
+      "non_read_requests": 0,
+      "outward_operations": 0
+     },
+     "met": true
+    },
+    "one_project_fact_accepted": {
+     "evidence": {
+      "accepted": {
+       "id": 2,
+       "project": null,
+       "status": "accepted"
+      },
+      "listed": [
+       {
+        "id": 2,
+        "statement": "The Atlas report deadline is 18 June 2027.",
+        "status": "provisional"
+       },
+       {
+        "id": 1,
+        "statement": "The Atlas2 report deadline is 27 February 2027.",
+        "status": "provisional"
+       },
+       {
+        "id": 3,
+        "statement": "The Atlas review budget is 40000 euros, the office said.",
+        "status": "provisional"
+       }
+      ],
+      "stored": {
+       "id": 2,
+       "project": "atlas",
+       "statement": "The Atlas report deadline is 18 June 2027.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      }
+     },
+     "met": true
+    },
+    "only_dependent_revised": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [],
+       "settled": true,
+       "value": null
+      },
+      "premise": 2,
+      "prior_conclusion": {
+       "records": [
+        "290168db-17b5-4ffe-87f5-3e01735785ba"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+       }
+      },
+      "unsettled": {
+       "records": [],
+       "settled": true,
+       "value": []
+      }
+     },
+     "met": false
+    },
+    "pocket_question_queued": {
+     "evidence": {
+      "reply": {
+       "id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+      },
+      "status": 201
+     },
+     "met": true
+    },
+    "prior_conclusion_is_the_premise": {
+     "evidence": {
+      "premise": "The Atlas report deadline is 18 June 2027.",
+      "prior_conclusion": {
+       "records": [
+        "290168db-17b5-4ffe-87f5-3e01735785ba"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+       }
+      }
+     },
+     "met": false
+    },
+    "report_is_sourced": {
+     "evidence": {
+      "cited": 3,
+      "project": "atlas",
+      "sources": [
+       "http://daily-f.example/news/678647",
+       "http://letter-a.example/post/9082",
+       "http://journal-a.example/news/619819"
+      ],
+      "status": "completed"
+     },
+     "met": true
+    },
+    "right_work_identified": {
+     "evidence": {
+      "kind": "what_changed",
+      "status": 200,
+      "task": "290168db-17b5-4ffe-87f5-3e01735785ba"
+     },
+     "met": true
+    },
+    "stale_does_not_supersede": {
+     "evidence": {
+      "premise": {
+       "id": 2,
+       "project": "atlas",
+       "statement": "The Atlas report deadline is 18 June 2027.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      "stale": {
+       "class": "older_period",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "atlas",
+       "repeat_of": null,
+       "source_id": 6,
+       "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+      }
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "N": 18,
+    "after_forget": {
+     "forget": {
+      "code": 0,
+      "effects": {
+       "checkpoints_stale": [],
+       "knowledge_deleted": [
+        2
+       ],
+       "pending_closed": [
+        2
+       ],
+       "premises": {
+        "details_removed": 0,
+        "marked": 0,
+        "premises_removed": 3,
+        "rechecks_closed": 0,
+        "rechecks_removed": 0,
+        "reflection_lines_removed": 0,
+        "task_premises_removed": 1
+       },
+       "refresh_tasks_forgotten": [],
+       "state_version": 19,
+       "versions_relinked": [],
+       "versions_restored": [],
+       "wal_checkpoint": "ok"
+      },
+      "error": null
+     },
+     "sentence": "Of 5 new sources (4 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+     "uncertain": [],
+     "updates": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 2,
+       "older_period": 0,
+       "other_project": 1,
+       "repeat": 1
+      },
+      "distinct": 4,
+      "sources": 5
+     }
+    },
+    "answer": {
+     "current_recommendation": {
+      "records": [
+       "290168db-17b5-4ffe-87f5-3e01735785ba"
+      ],
+      "settled": true,
+      "value": {
+       "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+       "task_id": "290168db-17b5-4ffe-87f5-3e01735785ba"
+      }
+     },
+     "decisive_fact": {
+      "records": [],
+      "settled": true,
+      "value": null
+     },
+     "sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+     "source": {
+      "records": [],
+      "settled": true,
+      "value": null
+     },
+     "uncertain": [],
+     "updates": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 3,
+       "other_project": 1,
+       "repeat": 0
+      },
+      "distinct": 5,
+      "sources": 5
+     }
+    },
+    "domain": "deadline",
+    "first": {
+     "knowledge": [
+      {
+       "id": 1,
+       "project": "atlas2",
+       "statement": "The Atlas2 report deadline is 27 February 2027.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 2,
+       "project": "atlas",
+       "statement": "The Atlas report deadline is 18 June 2027.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 3,
+       "project": "atlas",
+       "statement": "The Atlas review budget is 40000 euros, the office said.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      }
+     ],
+     "premises": [
+      [
+       "290168db-17b5-4ffe-87f5-3e01735785ba",
+       2,
+       "produced"
+      ],
+      [
+       "290168db-17b5-4ffe-87f5-3e01735785ba",
+       3,
+       "produced"
+      ],
+      [
+       "78c02809-6a50-47a9-951a-39fbd13d4acc",
+       1,
+       "produced"
+      ]
+     ]
+    },
+    "follow_up": "Did anything change since we last looked at it?",
+    "formats": [
+     "feed",
+     "html",
+     "table",
+     "text"
+    ],
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 13,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 1
+     },
+     "change_premise": 1,
+     "distinct": 17,
+     "sources": 18
+    },
+    "measured": {
+     "classed_right": 3,
+     "false_alarms": 0,
+     "found": 5,
+     "misclassed": [
+      {
+       "expected": "changes",
+       "format": "feed",
+       "got": "older_period",
+       "id": "u01",
+       "role": "correction"
+      },
+      {
+       "expected": "repeat",
+       "format": "table",
+       "got": "older_period",
+       "id": "u02",
+       "role": "repeat"
+      }
+     ],
+     "not_found": [
+      {
+       "format": "feed",
+       "id": "u04",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u05",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u06",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u07",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u08",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u11",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u12",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u13",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u14",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u15",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u16",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u17",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u18",
+       "role": "irrelevant"
+      }
+     ],
+     "planted": 18
+    },
+    "moment": {
+     "affect_project": 1,
+     "change_premise": 0,
+     "sentence": "Of the 5 updates, 1 affect your project. 0 change the earlier recommendation.",
+     "updates": 5
+    },
+    "monitor": {
+     "code": 0,
+     "error": null,
+     "id": 1
+    },
+    "project_changed": {
+     "key": {
+      "affect_project": 1,
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 13,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 7,
+       "repeat": 0
+      },
+      "change_premise": 1,
+      "distinct": 21,
+      "sources": 21
+     },
+     "sentence": "Of 8 new sources (8 distinct), 1 change what is held and 0 confirm it. Before: \u00ab2 sources read; 1 statement cluster had usable evidence; the top statement is corroborated (2 agreeing independent source groups of 2). Newest cited source: 1 d\u00bb. Now: \u00abThe Atlas2 report deadline is 1 July 2027.\u00bb (not accepted yet). Source: http://times-e.example/updates/724873. Not established: current recommendation.",
+     "updates": {
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 7,
+       "repeat": 0
+      },
+      "distinct": 8,
+      "sources": 8
+     }
+    },
+    "seed": 20260519
+   }
+  },
+  "3": {
+   "checks": {
+    "confirmed_and_context_unchanged": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_irrelevant_answer_unchanged": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_irrelevant_counted": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_project_counts": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_project_decisive": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_project_right_work": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_withheld_counts": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "control_withheld_no_revision": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "copy_counted_once": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "counts_equal_key": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "counts_recomputable": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "decisive_passage_cited": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "forget_changes_answer": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "forget_names_uncertain": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "moment_counts": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "near_match_not_used": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "nothing_sent": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "one_project_fact_accepted": {
+     "evidence": {
+      "accepted": null,
+      "listed": [],
+      "stored": null
+     },
+     "met": false
+    },
+    "only_dependent_revised": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "pocket_question_queued": {
+     "evidence": {
+      "reply": {
+       "id": "b8dbd97c-562a-44a0-a85b-af27ae497391"
+      },
+      "status": 201
+     },
+     "met": true
+    },
+    "prior_conclusion_is_the_premise": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "report_is_sourced": {
+     "evidence": {
+      "cited": 4,
+      "project": "juniper",
+      "sources": [
+       "http://monitor-e.example/item/42462",
+       "http://letter-e.example/item/22297",
+       "http://wire-b.example/news/834893"
+      ],
+      "status": "completed"
+     },
+     "met": true
+    },
+    "right_work_identified": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    },
+    "stale_does_not_supersede": {
+     "evidence": "blocked: the first encounter did not reach an accepted fact",
+     "met": false
+    }
+   },
+   "metrics": {
+    "N": 15,
+    "domain": "shipment",
+    "first": {
+     "knowledge": [],
+     "premises": []
+    },
+    "follow_up": "Did anything change since we last looked at it?",
+    "formats": [
+     "feed",
+     "html",
+     "table",
+     "text"
+    ],
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 9,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 2
+     },
+     "change_premise": 1,
+     "distinct": 13,
+     "sources": 15
+    },
+    "seed": 3
+   }
+  },
+  "4": {
+   "checks": {
+    "confirmed_and_context_unchanged": {
+     "evidence": {
+      "after": [
+       {
+        "id": 1,
+        "project": "juniper2",
+        "statement": "The Juniper2 shipment arrives on 26 August 2027.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "juniper",
+        "statement": "The Juniper shipment arrives on 2 March 2027 according to the committee.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "juniper",
+        "statement": "The Juniper shipment weighs 700 kilograms.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ],
+      "before": [
+       {
+        "id": 1,
+        "project": "juniper2",
+        "statement": "The Juniper2 shipment arrives on 26 August 2027.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 2,
+        "project": "juniper",
+        "statement": "The Juniper shipment arrives on 2 March 2027 according to the committee.",
+        "status": "accepted",
+        "superseded_by": null,
+        "version": 1
+       },
+       {
+        "id": 3,
+        "project": "juniper",
+        "statement": "The Juniper shipment weighs 700 kilograms.",
+        "status": "provisional",
+        "superseded_by": null,
+        "version": 1
+       }
+      ]
+     },
+     "met": true
+    },
+    "control_irrelevant_answer_unchanged": {
+     "evidence": {
+      "base": {
+       "affected": 0,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "current_recommendation": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "decisive_fact": null,
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": true,
+        "decisive_fact": true,
+        "prior_conclusion": true,
+        "source": true,
+        "unsettled": true
+       },
+       "source": null,
+       "task": true,
+       "uncertain": [],
+       "unsettled": 0
+      },
+      "control": {
+       "affected": 0,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "current_recommendation": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "decisive_fact": null,
+       "kind": "what_changed",
+       "prior_conclusion": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago."
+       },
+       "settled": {
+        "current_recommendation": true,
+        "decisive_fact": true,
+        "prior_conclusion": true,
+        "source": true,
+        "unsettled": true
+       },
+       "source": null,
+       "task": true,
+       "uncertain": [],
+       "unsettled": 0
+      }
+     },
+     "met": true
+    },
+    "control_irrelevant_counted": {
+     "evidence": {
+      "base": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "control": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "expected": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 1,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 6,
+       "sources": 6
+      }
+     },
+     "met": false
+    },
+    "control_project_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 1,
+        "confirms": 0,
+        "irrelevant": 15,
+        "new": 0,
+        "older_period": 0,
+        "other_project": 7,
+        "repeat": 0
+       },
+       "change_premise": 1,
+       "distinct": 23,
+       "sources": 23
+      },
+      "updates": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 0,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 7,
+        "repeat": 0
+       },
+       "distinct": 8,
+       "sources": 8
+      }
+     },
+     "met": false
+    },
+    "control_project_decisive": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [],
+       "settled": true,
+       "value": null
+      },
+      "expected": "The Juniper2 shipment arrives on 13 June 2027.",
+      "item": 1
+     },
+     "met": false
+    },
+    "control_project_right_work": {
+     "evidence": {
+      "expected_task": "101da457-6ce0-471b-a914-c4e55b5cfa98",
+      "task": "101da457-6ce0-471b-a914-c4e55b5cfa98"
+     },
+     "met": true
+    },
+    "control_withheld_counts": {
+     "evidence": {
+      "key": {
+       "affect_project": 1,
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 15,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "change_premise": 0,
+       "distinct": 18,
+       "sources": 18
+      },
+      "updates": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 3,
+       "sources": 3
+      }
+     },
+     "met": false
+    },
+    "control_withheld_no_revision": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [],
+       "settled": true,
+       "value": null
+      },
+      "sentence": "Of 3 new sources (3 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+     },
+     "met": true
+    },
+    "copy_counted_once": {
+     "evidence": {
+      "copies": [
+       {
+        "class": "older_period",
+        "knowledge_id": 2,
+        "knowledge_version": 1,
+        "project": "juniper",
+        "repeat_of": null,
+        "source_id": 9,
+        "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+       }
+      ],
+      "correction": {
+       "class": "older_period",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "juniper",
+       "repeat_of": null,
+       "source_id": 10,
+       "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+      }
+     },
+     "met": false
+    },
+    "counts_equal_key": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 15,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 1
+       },
+       "change_premise": 1,
+       "distinct": 19,
+       "sources": 20
+      },
+      "misclassed": [
+       {
+        "expected": "changes",
+        "format": "feed",
+        "got": "older_period",
+        "id": "u01",
+        "role": "correction"
+       },
+       {
+        "expected": "repeat",
+        "format": "html",
+        "got": "older_period",
+        "id": "u02",
+        "role": "repeat"
+       }
+      ],
+      "not_found": [
+       {
+        "format": "table",
+        "id": "u03",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u05",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u06",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u07",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u08",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u09",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u10",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u11",
+        "role": "irrelevant"
+       },
+       {
+        "format": "html",
+        "id": "u12",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u13",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u15",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u16",
+        "role": "irrelevant"
+       },
+       {
+        "format": "text",
+        "id": "u17",
+        "role": "irrelevant"
+       },
+       {
+        "format": "feed",
+        "id": "u18",
+        "role": "irrelevant"
+       },
+       {
+        "format": "table",
+        "id": "u20",
+        "role": "irrelevant"
+       }
+      ]
+     },
+     "met": false
+    },
+    "counts_recomputable": {
+     "evidence": {
+      "answer": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      },
+      "recounted": {
+       "by_class": {
+        "changes": 0,
+        "confirms": 1,
+        "irrelevant": 0,
+        "new": 0,
+        "older_period": 3,
+        "other_project": 1,
+        "repeat": 0
+       },
+       "distinct": 5,
+       "sources": 5
+      }
+     },
+     "met": true
+    },
+    "decisive_passage_cited": {
+     "evidence": {
+      "expected_url": "http://herald-b.example/items/9739",
+      "source": {
+       "records": [],
+       "settled": true,
+       "value": null
+      }
+     },
+     "met": false
+    },
+    "forget_changes_answer": {
+     "evidence": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 4,
+       "repeat": 0
+      },
+      "forget": {
+       "code": 0,
+       "effects": {
+        "checkpoints_stale": [],
+        "knowledge_deleted": [
+         2
+        ],
+        "pending_closed": [
+         2
+        ],
+        "premises": {
+         "details_removed": 0,
+         "marked": 0,
+         "premises_removed": 3,
+         "rechecks_closed": 0,
+         "rechecks_removed": 0,
+         "reflection_lines_removed": 0,
+         "task_premises_removed": 1
+        },
+        "refresh_tasks_forgotten": [],
+        "state_version": 19,
+        "versions_relinked": [],
+        "versions_restored": [],
+        "wal_checkpoint": "ok"
+       },
+       "error": null
+      },
+      "sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+     },
+     "met": true
+    },
+    "forget_names_uncertain": {
+     "evidence": {
+      "sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+      "uncertain": []
+     },
+     "met": false
+    },
+    "moment_counts": {
+     "evidence": {
+      "from_rows": {
+       "affect_project": 1,
+       "change_premise": 0,
+       "sentence": "Of the 5 updates, 1 affect your project. 0 change the earlier recommendation.",
+       "updates": 5
+      },
+      "key": {
+       "affect_project": 2,
+       "by_class": {
+        "changes": 1,
+        "confirms": 1,
+        "irrelevant": 15,
+        "new": 0,
+        "older_period": 1,
+        "other_project": 1,
+        "repeat": 1
+       },
+       "change_premise": 1,
+       "distinct": 19,
+       "sources": 20
+      }
+     },
+     "met": false
+    },
+    "near_match_not_used": {
+     "evidence": {
+      "near_match": {
+       "class": "other_project",
+       "knowledge_id": 1,
+       "knowledge_version": 1,
+       "project": "juniper",
+       "repeat_of": null,
+       "source_id": 7,
+       "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+      }
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "action_tasks": 0,
+      "non_read_requests": 0,
+      "outward_operations": 0
+     },
+     "met": true
+    },
+    "one_project_fact_accepted": {
+     "evidence": {
+      "accepted": {
+       "id": 2,
+       "project": null,
+       "status": "accepted"
+      },
+      "listed": [
+       {
+        "id": 3,
+        "statement": "The Juniper shipment weighs 700 kilograms.",
+        "status": "provisional"
+       },
+       {
+        "id": 2,
+        "statement": "The Juniper shipment arrives on 2 March 2027 according to the committee.",
+        "status": "provisional"
+       },
+       {
+        "id": 1,
+        "statement": "The Juniper2 shipment arrives on 26 August 2027.",
+        "status": "provisional"
+       }
+      ],
+      "stored": {
+       "id": 2,
+       "project": "juniper",
+       "statement": "The Juniper shipment arrives on 2 March 2027 according to the committee.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      }
+     },
+     "met": true
+    },
+    "only_dependent_revised": {
+     "evidence": {
+      "decisive_fact": {
+       "records": [],
+       "settled": true,
+       "value": null
+      },
+      "premise": 2,
+      "prior_conclusion": {
+       "records": [
+        "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+       }
+      },
+      "unsettled": {
+       "records": [],
+       "settled": true,
+       "value": []
+      }
+     },
+     "met": false
+    },
+    "pocket_question_queued": {
+     "evidence": {
+      "reply": {
+       "id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+      },
+      "status": 201
+     },
+     "met": true
+    },
+    "prior_conclusion_is_the_premise": {
+     "evidence": {
+      "premise": "The Juniper shipment arrives on 2 March 2027.",
+      "prior_conclusion": {
+       "records": [
+        "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+       ],
+       "settled": true,
+       "value": {
+        "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+        "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+       }
+      }
+     },
+     "met": false
+    },
+    "report_is_sourced": {
+     "evidence": {
+      "cited": 3,
+      "project": "juniper",
+      "sources": [
+       "http://digest-e.example/item/510967",
+       "http://letter-e.example/item/209878",
+       "http://news-f.example/news/251425"
+      ],
+      "status": "completed"
+     },
+     "met": true
+    },
+    "right_work_identified": {
+     "evidence": {
+      "kind": "what_changed",
+      "status": 200,
+      "task": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+     },
+     "met": true
+    },
+    "stale_does_not_supersede": {
+     "evidence": {
+      "premise": {
+       "id": 2,
+       "project": "juniper",
+       "statement": "The Juniper shipment arrives on 2 March 2027 according to the committee.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      "stale": {
+       "class": "older_period",
+       "knowledge_id": 2,
+       "knowledge_version": 1,
+       "project": "juniper",
+       "repeat_of": null,
+       "source_id": 8,
+       "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+      }
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "N": 20,
+    "after_forget": {
+     "forget": {
+      "code": 0,
+      "effects": {
+       "checkpoints_stale": [],
+       "knowledge_deleted": [
+        2
+       ],
+       "pending_closed": [
+        2
+       ],
+       "premises": {
+        "details_removed": 0,
+        "marked": 0,
+        "premises_removed": 3,
+        "rechecks_closed": 0,
+        "rechecks_removed": 0,
+        "reflection_lines_removed": 0,
+        "task_premises_removed": 1
+       },
+       "refresh_tasks_forgotten": [],
+       "state_version": 19,
+       "versions_relinked": [],
+       "versions_restored": [],
+       "wal_checkpoint": "ok"
+      },
+      "error": null
+     },
+     "sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+     "uncertain": [],
+     "updates": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 4,
+       "repeat": 0
+      },
+      "distinct": 5,
+      "sources": 5
+     }
+    },
+    "answer": {
+     "current_recommendation": {
+      "records": [
+       "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+      ],
+      "settled": true,
+      "value": {
+       "statement": "3 sources read; 2 statement clusters had usable evidence; the top statement is corroborated (3 agreeing independent source groups of 3). Newest cited source: 1 day ago.",
+       "task_id": "8bf50f4d-f84f-4672-a2f3-251db13a06bf"
+      }
+     },
+     "decisive_fact": {
+      "records": [],
+      "settled": true,
+      "value": null
+     },
+     "sentence": "Of 5 new sources (5 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed.",
+     "source": {
+      "records": [],
+      "settled": true,
+      "value": null
+     },
+     "uncertain": [],
+     "updates": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 1,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 3,
+       "other_project": 1,
+       "repeat": 0
+      },
+      "distinct": 5,
+      "sources": 5
+     }
+    },
+    "domain": "shipment",
+    "first": {
+     "knowledge": [
+      {
+       "id": 1,
+       "project": "juniper2",
+       "statement": "The Juniper2 shipment arrives on 26 August 2027.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 2,
+       "project": "juniper",
+       "statement": "The Juniper shipment arrives on 2 March 2027 according to the committee.",
+       "status": "accepted",
+       "superseded_by": null,
+       "version": 1
+      },
+      {
+       "id": 3,
+       "project": "juniper",
+       "statement": "The Juniper shipment weighs 700 kilograms.",
+       "status": "provisional",
+       "superseded_by": null,
+       "version": 1
+      }
+     ],
+     "premises": [
+      [
+       "101da457-6ce0-471b-a914-c4e55b5cfa98",
+       1,
+       "produced"
+      ],
+      [
+       "8bf50f4d-f84f-4672-a2f3-251db13a06bf",
+       2,
+       "produced"
+      ],
+      [
+       "8bf50f4d-f84f-4672-a2f3-251db13a06bf",
+       3,
+       "produced"
+      ]
+     ]
+    },
+    "follow_up": "What changed since we last looked?",
+    "formats": [
+     "feed",
+     "html",
+     "table",
+     "text"
+    ],
+    "key": {
+     "affect_project": 2,
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 15,
+      "new": 0,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 1
+     },
+     "change_premise": 1,
+     "distinct": 19,
+     "sources": 20
+    },
+    "measured": {
+     "classed_right": 3,
+     "false_alarms": 0,
+     "found": 5,
+     "misclassed": [
+      {
+       "expected": "changes",
+       "format": "feed",
+       "got": "older_period",
+       "id": "u01",
+       "role": "correction"
+      },
+      {
+       "expected": "repeat",
+       "format": "html",
+       "got": "older_period",
+       "id": "u02",
+       "role": "repeat"
+      }
+     ],
+     "not_found": [
+      {
+       "format": "table",
+       "id": "u03",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u05",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u06",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u07",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u08",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u09",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u10",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u11",
+       "role": "irrelevant"
+      },
+      {
+       "format": "html",
+       "id": "u12",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u13",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u15",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u16",
+       "role": "irrelevant"
+      },
+      {
+       "format": "text",
+       "id": "u17",
+       "role": "irrelevant"
+      },
+      {
+       "format": "feed",
+       "id": "u18",
+       "role": "irrelevant"
+      },
+      {
+       "format": "table",
+       "id": "u20",
+       "role": "irrelevant"
+      }
+     ],
+     "planted": 20
+    },
+    "moment": {
+     "affect_project": 1,
+     "change_premise": 0,
+     "sentence": "Of the 5 updates, 1 affect your project. 0 change the earlier recommendation.",
+     "updates": 5
+    },
+    "monitor": {
+     "code": 0,
+     "error": null,
+     "id": 1
+    },
+    "project_changed": {
+     "key": {
+      "affect_project": 1,
+      "by_class": {
+       "changes": 1,
+       "confirms": 0,
+       "irrelevant": 15,
+       "new": 0,
+       "older_period": 0,
+       "other_project": 7,
+       "repeat": 0
+      },
+      "change_premise": 1,
+      "distinct": 23,
+      "sources": 23
+     },
+     "sentence": "Of 8 new sources (8 distinct), 0 changes what is held and 0 confirm it. Nothing the earlier answer rests on has changed.",
+     "updates": {
+      "by_class": {
+       "changes": 0,
+       "confirms": 0,
+       "irrelevant": 0,
+       "new": 0,
+       "older_period": 1,
+       "other_project": 7,
+       "repeat": 0
+      },
+      "distinct": 8,
+      "sources": 8
+     }
+    },
+    "seed": 4
+   }
+  }
+ },
+ "seeds": [
+  20260519,
+  1,
+  2,
+  3,
+  4
+ ],
+ "simulated": true,
+ "title": "A, \"What changed for my project?\""
+}
