@@ -401,7 +401,8 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
 # like the autonomy ledger), and the counters, schema version and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
-                "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous")
+                "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous",
+                "foresight.mode")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -444,7 +445,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "semantic_setup": "record of what setup wrote to the memory settings",
               "sleep": "sleep settings (schedule and switches)",
               "learning": "learning settings (mode, budget and limits)",
-              "nervous": "action settings (the stop switch, caps and limits)"}
+              "nervous": "action settings (the stop switch, caps and limits)",
+              "foresight.mode": "foresight mode"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -1001,6 +1003,11 @@ def _nervous_record():
     return record
 
 
+def _foresight_store():
+    from ..foresight import store as foresight          # lazy, as the other records
+    return foresight
+
+
 def _read_forgets(db, now, wanted=None):
     from ..webcortex.signing import FRESH_SECONDS
     settings, warnings = _live_settings(db)
@@ -1047,6 +1054,9 @@ def _read_forgets(db, now, wanted=None):
         # The nervous grants, their usage (and devices) the live file holds: the copy holds exactly these, so a restore
         # never brings back a revoked grant or refunds a spent budget (nervous/record.carry; None: no nervous tables).
         "nervous": _nervous_record().held(db),
+        # The owner's foresight corrections and the versions' states the live file holds: the copy gets them verbatim,
+        # so a deleted correction or a rollback is never undone (foresight/store.carry; None: no foresight tables).
+        "foresight": _foresight_store().held(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1348,6 +1358,9 @@ def _replay(copy, forgets, now):
     nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
     # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
     nervous_carried.update(_nervous_record().empty_mesh(copy))
+    # And foresight's corrections and version states (schema 37): the live file's (the replayed forgets' triggers
+    # took the decision records they reach).
+    foresight_carried = _foresight_store().carry(forgets.get("foresight") if forgets else None, copy)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1372,6 +1385,7 @@ def _replay(copy, forgets, now):
             **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {}),
             **({"learning_removed": learning_removed} if learning_removed else {}),
             **({"nervous_carried": nervous_carried} if nervous_carried else {}),
+            **({"foresight_carried": foresight_carried} if foresight_carried else {}),
             **({"archived_removed": archived_removed} if any(archived_removed.values()) else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 

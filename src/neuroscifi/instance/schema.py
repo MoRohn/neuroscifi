@@ -2829,6 +2829,283 @@ _MIGRATION_36 = f"""
       BEGIN DELETE FROM web_update_classes WHERE knowledge_id = OLD.id; END
     """
 
+# ---- version 37 (PREDICTIVE core: foresight's decision record, associations, versions and corrections) ------------
+# foresight/store.py and foresight/learn.py write these tables and nothing else does (the triggers below are the
+# forget's cascade). Every word is written out as foresight/relations.py (and select.py) hold it
+# (tests/foresight/test_foresight_store.py keeps them equal). Instants are seconds since the epoch (REAL).
+# - foresight_decisions: one typed decision record. The columns before `committed_at` are written once, before the
+#   result is observed, and never rewritten; the resolution columns are written once (resolved once); `contribution`
+#   and `consolidated_in` once each (consolidated_in may go back to NULL when the candidate that consumed the record is
+#   retired unadopted, so its evidence is not lost). JSON values hold numbers, fixed words, digests and ids only.
+# - foresight_refs: what a decision derives from (a task, an episode, a source); a reference names only what this
+#   individual holds, and a forgotten task, episode or source takes the decisions naming it (triggers), live and in a
+#   replayed copy.
+# - foresight_assoc: learned associations as numbers per (version, scope, kind, key); the `shared` scope holds only
+#   keys of fixed words (no digit: no digest, no id) of the kinds that may cross domains.
+# - foresight_versions: candidate -> shadow -> adopted; one adopted and one shadow at most; `replaced` is the adopted
+#   version an adoption superseded (a rollback restores it).
+# - foresight_corrections: the owner's corrections, scope-local, one active per (scope, rule).
+FORESIGHT_VERSION = 37
+FORESIGHT_TABLES = ("foresight_decisions", "foresight_refs", "foresight_assoc", "foresight_versions",
+                    "foresight_corrections")
+FORESIGHT_ID_PREFIXES = {"decision": "fd_", "assoc": "fa_", "version": "fv_", "correction": "fc_"}
+FORESIGHT_CUE_WORDS = ("acknowledged_only", "common_origin", "contradiction", "identity_shifted",
+                       "independent_observation", "information_gained", "redundant_confirmation", "reversible",
+                       "stale")                                                   # relations.CUE_WORDS
+FORESIGHT_CHOICES = ("ask", "defer", "finish", "fresh_read", "other_view", "repeat_acknowledgement", "retry",
+                     "seek_separating_observation", "use_reflex")                 # relations.CHOICES
+FORESIGHT_EFFECTS = ("target_changed", "contradiction_appeared", "goal_unresolved")   # relations.EFFECTS
+FORESIGHT_RESOLUTIONS = ("supported", "contradicted", "unknown")                 # relations.RESOLUTIONS
+FORESIGHT_ATTRIBUTIONS = ("observation_error", "action_failure", "poor_strategy", "environment_change",
+                          "none")                                                 # relations.ATTRIBUTIONS
+FORESIGHT_SOURCES = ("authoritative_read", "checker", "independent_check", "owner", "internal_readback", "replay",
+                     "self_generated", "missing")                                 # relations.OUTCOME_SOURCES
+FORESIGHT_POINTS = ("after_write", "before_retry", "skill_match", "before_finish",
+                    "reading_order")                                              # relations.DECISION_POINTS
+FORESIGHT_DOMAINS = ("action", "research")                                       # relations.DOMAINS
+FORESIGHT_ROUTES = ("reflex", "intuition", "deliberate", "existing")             # relations.ROUTES
+FORESIGHT_ASSOC_KINDS = ("world", "critic", "ego", "cue", "skill_exception", "order")    # relations.ASSOC_KINDS
+FORESIGHT_SHARED_KINDS = ("world", "critic", "cue", "order")                     # learn.SHARED_KINDS
+FORESIGHT_FIXED_SCOPES = ("shared", "no_project")                                # relations.FIXED_SCOPES
+FORESIGHT_VERSION_STATES = ("candidate", "shadow", "adopted", "superseded", "rolled_back",
+                            "retired")                                            # store.VERSION_STATES
+FORESIGHT_VERSION_MOVES = (("candidate", "shadow"), ("shadow", "adopted"), ("adopted", "superseded"),
+                           ("adopted", "rolled_back"), ("superseded", "adopted"), ("candidate", "retired"),
+                           ("shadow", "retired"), ("superseded", "retired"),
+                           ("rolled_back", "retired"))                            # store.VERSION_MOVES
+FORESIGHT_DECIDERS = ("consolidation", "owner", "harness")                       # store.DECIDERS
+FORESIGHT_REF_KINDS = ("task", "episode", "source")                              # store.REF_KINDS
+FORESIGHT_MODES = ("observe", "shadow", "active")                                # config.MODES without `off`
+FORESIGHT_CORRECTION_RULES = ("authoritative_view",)                             # store.CORRECTION_RULES
+# Every word a foresight JSON value may hold, as a key or a value (store.JSON_WORDS).
+FORESIGHT_JSON_WORDS = tuple(sorted(set(
+    FORESIGHT_CUE_WORDS + FORESIGHT_CHOICES + FORESIGHT_EFFECTS + FORESIGHT_ROUTES
+    + ("fresh_read", "independent", "other_view", "owner", "same_channel", "any")          # relations.CHANNELS, ANY
+    + ("none", "learned_exception", "revoked")                                              # select.REFLEX_STATES
+    + ("approved_reflex_applies", "candidates_disagree", "deliberable", "intuition_abstained", "intuition_supported",
+       "no_estimate", "no_trigger", "nothing_learned", "reflex_exception", "reflex_revoked", "reserve_endangered",
+       "significant_consequence", "unfamiliar")                                             # select.WHY
+    + ("existing", "reflex_applies", "reflex_state", "write_uncertain", "budget_remaining", "verify_reserve",
+       "age_seconds", "uncertainty", "channel", "env_class", "skill")                        # store.CONTEXT_KEYS
+    + ("unresolved", "retries", "seconds")                                                   # store.CONSEQUENCE_KEYS
+    + ("version", "assoc", "mode", "unlearned", "product", "shadow")                         # store.CONTRIBUTION_KEYS
+    + ("records", "counted", "internal", "missing", "noise", "keys", "retired", "exceptions", "budget", "spent",
+       "order", "priority", "uniform"))))                                                    # learn.SUMMARY_KEYS
+_FORESIGHT_JSON_MAX = 8192
+_FDIGEST64 = "[0-9a-f]" * 64
+_FUUID = "-".join("[0-9a-f]" * n for n in (8, 4, 4, 4, 12))
+
+
+def _fid(column, kind):
+    return _id4(column, FORESIGHT_ID_PREFIXES[kind])
+
+
+def _fref(atom):
+    """SQL: the text `atom` is a reference a foresight JSON value may hold: a 16- or 64-hex digest, an id of foresight
+    or of the nervous episodes and skills, or `source:<id>`."""
+    ids = " OR ".join(f"{atom} GLOB '{p}{'[0-9a-f]' * 32}'" for p in (*FORESIGHT_ID_PREFIXES.values(), "ne_", "nk_"))
+    return (f"((length({atom}) IN (16, 64) AND {atom} NOT GLOB '*[^0-9a-f]*') OR {ids} "
+            f"OR ({atom} GLOB 'source:[1-9]*' AND substr({atom}, 8) NOT GLOB '*[^0-9]*' AND length({atom}) <= 26))")
+
+
+def _fjson_bad(expr):
+    """SQL: the JSON text `expr` (NULL: nothing to check) is not as json() writes it, is longer than
+    _FORESIGHT_JSON_MAX bytes, or holds a null, a key or a text that is neither a word of FORESIGHT_JSON_WORDS nor
+    (a text) a reference (_fref), a number beyond +-1e9, or a key written twice."""
+    value = f"(CASE WHEN json_valid({expr}) THEN {expr} END)"
+    words = _words(FORESIGHT_JSON_WORDS)
+    return (f"({expr} IS NOT NULL AND ({value} IS NULL OR {expr} != json({expr}) "
+            f"OR length(CAST({expr} AS BLOB)) > {_FORESIGHT_JSON_MAX} OR instr(CAST({expr} AS BLOB), x'00') > 0 "
+            f"OR EXISTS (SELECT 1 FROM json_tree({value}) t WHERE t.type = 'null' "
+            f"OR (t.type = 'text' AND t.atom NOT IN ({words}) AND NOT {_fref('t.atom')}) "
+            f"OR (typeof(t.key) = 'text' AND t.key NOT IN ({words})) "
+            f"OR (t.type IN ('integer','real') AND NOT (t.atom BETWEEN -1e9 AND 1e9))) OR {_w1_twice(expr)}))")
+
+
+def _fjson_kind(column, kind, null=False):
+    test = f"{_txt(column)} AND json_valid({column}) AND json_type({column}) = '{kind}'"
+    return f"({column} IS NULL OR ({test}))" if null else f"({test})"
+
+
+def _fscope(column):
+    return (f"({_txt(column)} AND ({column} IN ({_words(FORESIGHT_FIXED_SCOPES)}) "
+            f"OR {column} GLOB '{_FDIGEST64}'))")
+
+
+def _fwords(column):
+    """SQL: `column` is a cue text (relations.Cues.text: words joined by `+`, or `none`)."""
+    return f"({_txt(column)} AND length({column}) BETWEEN 1 AND 512 AND {column} NOT GLOB '*[^a-z_+]*')"
+
+
+_FDECISION_FIXED = ("id", "domain", "scope", "point", "step", "goal_digest", "subgoal_digest", "observations", "cues",
+                    "allowed", "scores", "context", "route", "why", "chosen", "horizon", "expected",
+                    "estimated_cost", "policy_version", "evidence", "mode", "committed_at")
+_FDECISION_RESOLUTION = ("resolution", "outcome_source", "attribution", "observed", "consequence", "resolved_at")
+_FDECISION_JSON = ("observations", "allowed", "scores", "context", "why", "expected", "evidence", "observed",
+                   "consequence", "contribution")
+_MIGRATION_37 = f"""
+    CREATE TABLE IF NOT EXISTS foresight_decisions(
+      id TEXT PRIMARY KEY CHECK({_fid("id", "decision")}),
+      domain TEXT NOT NULL CHECK({_lcheck_words("domain", FORESIGHT_DOMAINS)}),
+      scope TEXT NOT NULL CHECK({_fscope("scope")} AND scope != 'shared'),
+      point TEXT NOT NULL CHECK({_lcheck_words("point", FORESIGHT_POINTS)}),
+      step INTEGER NOT NULL CHECK({_lcount("step")}),
+      goal_digest TEXT CHECK(goal_digest IS NULL OR goal_digest GLOB '{_FDIGEST64}'),
+      subgoal_digest TEXT CHECK(subgoal_digest IS NULL OR subgoal_digest GLOB '{_FDIGEST64}'),
+      observations TEXT NOT NULL DEFAULT '[]' CHECK({_fjson_kind("observations", "array")}),
+      cues TEXT NOT NULL CHECK({_fwords("cues")}),
+      allowed TEXT NOT NULL CHECK({_fjson_kind("allowed", "array")} AND json_array_length(allowed) >= 1),
+      scores TEXT NOT NULL DEFAULT '{{}}' CHECK({_fjson_kind("scores", "object")}),
+      context TEXT NOT NULL DEFAULT '{{}}' CHECK({_fjson_kind("context", "object")}),
+      route TEXT CHECK({_lcheck_words("route", FORESIGHT_ROUTES, null=True)}),
+      why TEXT NOT NULL DEFAULT '[]' CHECK({_fjson_kind("why", "array")}),
+      chosen TEXT NOT NULL CHECK({_lcheck_words("chosen", FORESIGHT_CHOICES)}),
+      horizon INTEGER NOT NULL CHECK(typeof(horizon) = 'integer' AND horizon BETWEEN 1 AND 1000),
+      expected TEXT NOT NULL DEFAULT '[]' CHECK({_fjson_kind("expected", "array")}),
+      estimated_cost REAL CHECK({_lprobability("estimated_cost", null=True)}),
+      policy_version TEXT CHECK(policy_version IS NULL OR ({_fid("policy_version", "version")})),
+      evidence TEXT NOT NULL DEFAULT '[]' CHECK({_fjson_kind("evidence", "array")}),
+      mode TEXT NOT NULL CHECK({_lcheck_words("mode", FORESIGHT_MODES)}),
+      committed_at REAL NOT NULL CHECK({_instant("committed_at")}),
+      resolution TEXT CHECK({_lcheck_words("resolution", FORESIGHT_RESOLUTIONS, null=True)}),
+      outcome_source TEXT CHECK({_lcheck_words("outcome_source", FORESIGHT_SOURCES, null=True)}),
+      attribution TEXT CHECK({_lcheck_words("attribution", FORESIGHT_ATTRIBUTIONS, null=True)}),
+      observed TEXT CHECK({_fjson_kind("observed", "array", null=True)}),
+      consequence TEXT CHECK({_fjson_kind("consequence", "object", null=True)}),
+      resolved_at REAL CHECK({_instant("resolved_at", null=True)}),
+      contribution TEXT CHECK({_fjson_kind("contribution", "object", null=True)}),
+      consolidated_in TEXT CHECK(consolidated_in IS NULL OR ({_fid("consolidated_in", "version")})),
+      CHECK((resolution IS NULL) = (resolved_at IS NULL) AND (resolution IS NULL) = (outcome_source IS NULL)
+        AND (resolution IS NULL) = (attribution IS NULL)),
+      CHECK(resolution IS NOT NULL OR (observed IS NULL AND consequence IS NULL)),
+      CHECK(outcome_source IS NOT 'missing' OR (resolution = 'unknown' AND observed IS NULL)),
+      CHECK(resolved_at IS NULL OR resolved_at >= committed_at),
+      CHECK(consolidated_in IS NULL OR resolution IS NOT NULL));
+    CREATE INDEX IF NOT EXISTS foresight_decisions_scope ON foresight_decisions(scope, committed_at);
+    CREATE INDEX IF NOT EXISTS foresight_decisions_pending ON foresight_decisions(consolidated_in, resolved_at);
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_never_replaced BEFORE INSERT ON foresight_decisions
+      WHEN EXISTS (SELECT 1 FROM foresight_decisions WHERE id = NEW.id) OR {_rowid_taken("foresight_decisions")}
+      {_lrefuse("a decision record is never written twice")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_words_i BEFORE INSERT ON foresight_decisions
+      WHEN {" OR ".join(_fjson_bad(f"NEW.{c}") for c in _FDECISION_JSON)}
+      {_lrefuse("a decision record holds numbers, fixed words, digests and ids only")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_words_u BEFORE UPDATE ON foresight_decisions
+      WHEN {" OR ".join(_fjson_bad(f"NEW.{c}") for c in _FDECISION_JSON)}
+      {_lrefuse("a decision record holds numbers, fixed words, digests and ids only")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_fixed BEFORE UPDATE ON foresight_decisions
+      WHEN {" OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in (*_FDECISION_FIXED, "rowid"))}
+      {_lrefuse("a decision is committed before its result is observed and never rewritten")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_resolved_once BEFORE UPDATE ON foresight_decisions
+      WHEN OLD.resolved_at IS NOT NULL AND ({" OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in _FDECISION_RESOLUTION)})
+      {_lrefuse("a decision is resolved once")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_contribution_once BEFORE UPDATE OF contribution
+      ON foresight_decisions WHEN OLD.contribution IS NOT NULL AND NEW.contribution IS NOT OLD.contribution
+      {_lrefuse("a decision's contribution is written once")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_consolidated_once BEFORE UPDATE OF consolidated_in
+      ON foresight_decisions WHEN OLD.consolidated_in IS NOT NULL AND NEW.consolidated_in IS NOT NULL
+      AND NEW.consolidated_in IS NOT OLD.consolidated_in
+      {_lrefuse("a decision is consolidated into one version")};
+    CREATE TABLE IF NOT EXISTS foresight_refs(
+      decision_id TEXT NOT NULL CHECK({_fid("decision_id", "decision")}),
+      kind TEXT NOT NULL CHECK({_lcheck_words("kind", FORESIGHT_REF_KINDS)}),
+      ref TEXT NOT NULL CHECK({_txt("ref")} AND (
+        (kind = 'task' AND length(ref) = 36 AND ref GLOB '{_FUUID}')
+        OR (kind = 'episode' AND ref GLOB 'ne_{'[0-9a-f]' * 32}' AND length(ref) = 35)
+        OR (kind = 'source' AND ref GLOB '[1-9]*' AND ref NOT GLOB '*[^0-9]*' AND length(ref) <= 19))),
+      PRIMARY KEY(decision_id, kind, ref));
+    CREATE INDEX IF NOT EXISTS foresight_refs_ref ON foresight_refs(kind, ref);
+    CREATE TRIGGER IF NOT EXISTS foresight_refs_name_what_is_held BEFORE INSERT ON foresight_refs
+      WHEN NOT EXISTS (SELECT 1 FROM foresight_decisions WHERE id = NEW.decision_id)
+        OR (NEW.kind = 'task' AND NOT EXISTS (SELECT 1 FROM web_tasks WHERE id = NEW.ref))
+        OR (NEW.kind = 'episode' AND NOT EXISTS (SELECT 1 FROM nervous_episodes WHERE id = NEW.ref))
+        OR (NEW.kind = 'source' AND NOT EXISTS (SELECT 1 FROM web_sources WHERE id = CAST(NEW.ref AS INTEGER)))
+      {_lrefuse("a decision reference names only what this individual holds")};
+    CREATE TRIGGER IF NOT EXISTS foresight_refs_fixed BEFORE UPDATE ON foresight_refs
+      {_lrefuse("a decision reference is never rewritten")};
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_cascade AFTER DELETE ON foresight_decisions
+      BEGIN DELETE FROM foresight_refs WHERE decision_id = OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_follow_task AFTER DELETE ON web_tasks
+      BEGIN DELETE FROM foresight_decisions WHERE id IN
+        (SELECT decision_id FROM foresight_refs WHERE kind = 'task' AND ref = OLD.id); END;
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_follow_episode AFTER DELETE ON nervous_episodes
+      BEGIN DELETE FROM foresight_decisions WHERE id IN
+        (SELECT decision_id FROM foresight_refs WHERE kind = 'episode' AND ref = OLD.id); END;
+    CREATE TRIGGER IF NOT EXISTS foresight_decisions_follow_source AFTER DELETE ON web_sources
+      BEGIN DELETE FROM foresight_decisions WHERE id IN
+        (SELECT decision_id FROM foresight_refs WHERE kind = 'source' AND ref = CAST(OLD.id AS TEXT)); END;
+    CREATE TABLE IF NOT EXISTS foresight_versions(
+      id TEXT PRIMARY KEY CHECK({_fid("id", "version")}),
+      parent TEXT CHECK(parent IS NULL OR ({_fid("parent", "version")})),
+      replaced TEXT CHECK(replaced IS NULL OR ({_fid("replaced", "version")})),
+      generation INTEGER NOT NULL CHECK({_lcount("generation")}),
+      state TEXT NOT NULL CHECK({_lcheck_words("state", FORESIGHT_VERSION_STATES)}),
+      decided_by TEXT NOT NULL CHECK({_lcheck_words("decided_by", FORESIGHT_DECIDERS)}),
+      created_at REAL NOT NULL CHECK({_instant("created_at")}),
+      decided_at REAL NOT NULL CHECK({_instant("decided_at")} AND decided_at >= created_at),
+      summary TEXT NOT NULL DEFAULT '{{}}' CHECK({_fjson_kind("summary", "object")}),
+      CHECK(parent IS NOT id AND replaced IS NOT id));
+    CREATE UNIQUE INDEX IF NOT EXISTS foresight_versions_one_adopted ON foresight_versions((1))
+      WHERE state = 'adopted';
+    CREATE UNIQUE INDEX IF NOT EXISTS foresight_versions_one_shadow ON foresight_versions((1))
+      WHERE state = 'shadow';
+    CREATE TRIGGER IF NOT EXISTS foresight_versions_never_replaced BEFORE INSERT ON foresight_versions
+      WHEN EXISTS (SELECT 1 FROM foresight_versions WHERE id = NEW.id) OR {_rowid_taken("foresight_versions")}
+        OR (NEW.parent IS NOT NULL AND NOT EXISTS (SELECT 1 FROM foresight_versions WHERE id = NEW.parent))
+        OR {_fjson_bad("NEW.summary")}
+      {_lrefuse("a version is written once, after its parent, with numbers and fixed words")};
+    {_ltransition("foresight_versions", "state", FORESIGHT_VERSION_MOVES, "a foresight version")};
+    CREATE TRIGGER IF NOT EXISTS foresight_versions_fixed BEFORE UPDATE ON foresight_versions
+      WHEN {" OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in ("id", "parent", "generation", "created_at", "rowid"))}
+        OR NEW.decided_at < OLD.decided_at OR (OLD.replaced IS NOT NULL AND NEW.replaced IS NOT OLD.replaced)
+        OR {_fjson_bad("NEW.summary")}
+      {_lrefuse("a version's lineage is never rewritten")};
+    CREATE TABLE IF NOT EXISTS foresight_assoc(
+      id TEXT PRIMARY KEY CHECK({_fid("id", "assoc")}),
+      version TEXT NOT NULL CHECK({_fid("version", "version")}),
+      scope TEXT NOT NULL CHECK({_fscope("scope")}),
+      kind TEXT NOT NULL CHECK({_lcheck_words("kind", FORESIGHT_ASSOC_KINDS)}),
+      key TEXT NOT NULL CHECK({_txt("key")} AND length(key) BETWEEN 1 AND 600
+        AND key NOT GLOB '*[^a-z0-9_+|]*'),
+      n REAL NOT NULL CHECK(typeof(n) IN ('real','integer') AND n >= 0),
+      s REAL NOT NULL CHECK(typeof(s) IN ('real','integer') AND s >= 0),
+      ss REAL NOT NULL CHECK(typeof(ss) IN ('real','integer') AND ss >= 0),
+      hi REAL NOT NULL CHECK(typeof(hi) IN ('real','integer') AND hi >= 0),
+      missing INTEGER NOT NULL CHECK({_lcount("missing")}),
+      internal INTEGER NOT NULL CHECK({_lcount("internal")}),
+      contradictions INTEGER NOT NULL CHECK({_lcount("contradictions")}),
+      at REAL CHECK({_instant("at", null=True)}),
+      last_at REAL CHECK({_instant("last_at", null=True)}),
+      state TEXT NOT NULL CHECK(state IN ('active','retired')),
+      UNIQUE(version, scope, kind, key),
+      CHECK(scope != 'shared' OR (kind IN ({_words(FORESIGHT_SHARED_KINDS)})
+        AND key NOT GLOB '*[^a-z_+|]*')));
+    CREATE TRIGGER IF NOT EXISTS foresight_assoc_version_held BEFORE INSERT ON foresight_assoc
+      WHEN NOT EXISTS (SELECT 1 FROM foresight_versions WHERE id = NEW.version AND state != 'retired')
+      {_lrefuse("an association belongs to a version this individual holds")};
+    CREATE TABLE IF NOT EXISTS foresight_corrections(
+      id TEXT PRIMARY KEY CHECK({_fid("id", "correction")}),
+      scope TEXT NOT NULL CHECK({_fscope("scope")} AND scope != 'shared'),
+      rule TEXT NOT NULL CHECK({_lcheck_words("rule", FORESIGHT_CORRECTION_RULES)}),
+      value TEXT NOT NULL CHECK({_txt("value")} AND length(value) BETWEEN 1 AND 64
+        AND value NOT GLOB '*[^a-z0-9_.:-]*'),
+      at REAL NOT NULL CHECK({_instant("at")}),
+      support INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("support")}),
+      contradiction INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("contradiction")}),
+      state TEXT NOT NULL CHECK(state IN ('active','withdrawn')),
+      withdrawn_at REAL CHECK({_instant("withdrawn_at", null=True)}),
+      CHECK((state = 'withdrawn') = (withdrawn_at IS NOT NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS foresight_corrections_one_active ON foresight_corrections(scope, rule)
+      WHERE state = 'active';
+    CREATE TRIGGER IF NOT EXISTS foresight_corrections_never_replaced BEFORE INSERT ON foresight_corrections
+      WHEN EXISTS (SELECT 1 FROM foresight_corrections WHERE id = NEW.id) OR {_rowid_taken("foresight_corrections")}
+      {_lrefuse("a correction is never written twice")};
+    CREATE TRIGGER IF NOT EXISTS foresight_corrections_fixed BEFORE UPDATE ON foresight_corrections
+      WHEN {" OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in ("id", "scope", "rule", "value", "at", "rowid"))}
+        OR NEW.support < OLD.support OR NEW.contradiction < OLD.contradiction
+        OR (OLD.state = 'withdrawn' AND NEW.state IS NOT 'withdrawn')
+      {_lrefuse("a correction's statement is never rewritten and its counts never go down")}
+    """
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3903,6 +4180,8 @@ MIGRATIONS = [
     _MIGRATION_35,
     # ---- version 36 (V1 K3, K4, K7: projects; the active project and last subject per surface; triage) -----------
     _MIGRATION_36,
+    # ---- version 37 (PREDICTIVE core: foresight's decisions, references, associations, versions, corrections) -----
+    _MIGRATION_37,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
