@@ -112,3 +112,37 @@ def test_the_kept_preview_of_writing_an_artifact_is_read_with_what_changed_since
     assert status == 404                                                    # no such artifact
     status, _ = idle.get(f"/api/artifacts/{aid}/preview?x=1")
     assert status == 400
+
+
+# ---- discard (V1 P-d): an interrupted research is discarded through the forget the owner already has ----------------
+
+def test_a_stopped_research_is_discarded_by_forgetting_it_and_nothing_starts(idle):  # noqa: F811
+    """spec 5.5 P-d: "on interrupt the line states what was kept and offers continue / discard". Discard is the owner's
+    forget of that research (governance.forget_research: the task with what it kept); nothing is queued or restarted."""
+    enable(idle)
+    stopped = asked(idle, "What is the latest Kestrel release?")
+    other = asked(idle, "What is the latest Heron release?")
+    assert idle.ok("POST", f"/api/web/tasks/{stopped['id']}/cancel", {})["status"] == "cancelled"
+    out = idle.ok("POST", f"/api/web/tasks/{stopped['id']}/discard", {})
+    assert out["status"] == "forgotten"
+    assert idle.get(f"/api/web/tasks/{stopped['id']}")[0] == 404
+    assert rows(idle, "SELECT id, status FROM web_tasks") == [(other["id"], "queued")]   # the other one untouched
+    assert rows(idle, "SELECT count(*) FROM deletion_log WHERE target_kind='research' AND target_id=?", stopped["id"]) == [(1,)]
+
+
+def test_only_a_stopped_research_can_be_discarded(idle):  # noqa: F811
+    enable(idle)
+    running = asked(idle, "What is the latest Kestrel release?")
+    status, out = idle.post(f"/api/web/tasks/{running['id']}/discard", {})
+    assert status == 409 and "stopped" in out["error"]                     # cancel it first: it is not stopped
+    db = store.open_existing(idle.path)
+    try:
+        from neuroscifi.webcortex import state as wstate
+        with store.write(db):
+            wstate.update_task(db, running["id"], T0 + 20, status="completed", stage=None, finished_at=T0 + 20)
+    finally:
+        db.close()
+    assert idle.post(f"/api/web/tasks/{running['id']}/discard", {})[0] == 409    # a finished one: forget it as such
+    assert idle.post(f"/api/web/tasks/{MISSING}/discard", {})[0] == 404
+    assert idle.post(f"/api/web/tasks/{running['id']}/discard", {"x": 1})[0] == 400
+    assert rows(idle, "SELECT count(*) FROM web_tasks") == [(1,)]

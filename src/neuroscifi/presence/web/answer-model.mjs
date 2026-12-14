@@ -1684,12 +1684,13 @@ export function calculation(c) {
   try {
     const rows = get(c, 'assumptions');
     if (!Array.isArray(rows) || !rows.length || rows.length > 40 || typeof get(c, 'flips') !== 'boolean') return null;
-    const assumptions = rows.map((a) => ({ name: said(get(a, 'name'), 200), value: shown(get(a, 'value')), unit: said(get(a, 'unit'), 40),
+    const unitOf = (u) => (said(u, 40) === 'date' ? '' : said(u, 40));   // a date's own kind, not a unit to show
+    const assumptions = rows.map((a) => ({ name: said(get(a, 'name'), 200), value: shown(get(a, 'value')), unit: unitOf(get(a, 'unit')),
       records: Array.isArray(get(a, 'records')) ? a.records.filter((r) => typeof r === 'string' || int(r, 1) !== null).map(String) : [] }));
     if (assumptions.some((a) => !a.name || !a.value)) return null;
     const r = get(c, 'result');
     if (!isObj(r) || !shown(r.value)) return null;
-    const unit = (u) => (said(u, 40) ? put(W.unit, { unit: said(u, 40) }) : '');
+    const unit = (u) => (unitOf(u) ? put(W.unit, { unit: unitOf(u) }) : '');
     const t = get(c, 'threshold');
     const uncertain = Array.isArray(get(c, 'uncertain')) ? c.uncertain.map((x) => said(x, 200)).filter(Boolean) : [];
     return Object.freeze({ form: 'calculation', taskId: said(get(c, 'task_id'), 64), lead: said(get(c, 'conclusion')),

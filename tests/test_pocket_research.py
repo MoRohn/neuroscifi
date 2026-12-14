@@ -289,6 +289,20 @@ def test_request_rules(spark, devices):
         assert orchestrator.listing(db) == [], "nothing was queued by a rejected request"
 
 
+def test_a_resume_answer_is_a_read_and_spends_nothing_of_the_hourly_limit(spark, devices):
+    """V1 K4 (spec 5.4: resume "inserts no task, needs no web access and spends no budget"): "Pick up where we
+    stopped" answers with a state card and queues nothing, so it is not one of the family's queued questions."""
+    a, _, _ = devices
+    for _ in range(bridge.SUBMISSIONS_PER_HOUR + 2):
+        status, card = submit(spark, a, "Pick up where we stopped")
+        assert status == 200 and card["kind"] == "resume" and "id" not in card
+    with closing(bridge.connect(spark.server.store.path)) as db:
+        assert db.execute("SELECT count(*) FROM submissions").fetchone()[0] == 0
+    assert submit(spark, a, "Zephyr compiler question 1", mode="quick_lookup")[0] == 201     # the ten are whole
+    with closing(bridge.connect(spark.server.store.path)) as db:
+        assert db.execute("SELECT count(*) FROM submissions").fetchone()[0] == 1          # a queued one counts
+
+
 def test_rate_limit_per_family_survives_a_restart(spark, devices):
     """UAT S-02: the hourly limit is per pairing family (a linked device does not get its own ten) and is kept in
     the Pocket database, so restarting the bridge does not reset it."""

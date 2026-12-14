@@ -1388,6 +1388,11 @@ POCKET = {
         by=("pocket.server:Store.expire",),
         test=("tests/test_pocket_outbox.py::test_keys_expire_with_the_outbox_and_with_the_family",
               "tests/test_pocket_outbox.py::test_a_forgotten_task_is_not_queued_again")),
+    "own_families": Rule(
+        "cascade", "Which pairing families the owner marked as their own devices (V1 P-e, `nsf pocket own`): deleted "
+        "by unmarking, and once the family's last device is unpaired or erased.",
+        by=("pocket.server:Store.own", "pocket.server:Store.expire"),
+        test=("tests/test_pocket_following.py::test_unmarking_and_erasing_end_the_following",)),
     "push_seen": Rule(
         "expires", "Ids of finishes already announced by a push (task ids), kept two days: a forgotten task's id "
         "stays here until then.",

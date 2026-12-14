@@ -212,6 +212,8 @@ export const TEXT = Object.freeze({
       synthesizing: 'running', acting: 'running', completed: 'finished', partial: 'stopped part way', failed: 'stopped',
       cancelled: 'cancelled' }),
     project: 'Project: {name}', noProject: 'No project',
+    discarded: '“{objective}” was discarded: what it had kept is forgotten.', discardTitle: 'Discard this research?',
+    discardText: '“{objective}” and what it kept are forgotten: its sources read and its findings. Nothing restarts. This cannot be undone.',
     goal: 'Goal', constraints: 'Accepted constraints', questions: 'Open questions', approvals: 'Waiting for your approval',
     effects: 'What was done', nextStep: 'Next step', uncertain: 'Not established from the records',
     none: 'None.', notEstablished: 'Not established from the records.', inProject: 'In project {name}.',
@@ -807,6 +809,12 @@ export function projectLine(project) {
   return name ? fill(C.project, { name: short(name, 60) }) : C.noProject;
 }
 
+// The console's confirmation before an interrupted research is discarded (ask-console.mjs: the owner's forget of it,
+// POST /api/web/tasks/<id>/discard): the page's dialog shows these words (confirmAction(title, text, okLabel))
+export function discardConfirm(objective) {
+  return Object.freeze({ title: C.discardTitle, text: fill(C.discardText, { objective: short(clean(objective), 200) }), ok: C.discard });
+}
+
 export function fromContinuity(answer, options = {}) {
   const app = appOf(options);
   try {
@@ -820,6 +828,10 @@ export function fromContinuity(answer, options = {}) {
 function continuityModel(a, app, offer, followed) {
   const kind = own(a, 'kind');
   const say = (state, line, extra = {}) => model(state, { from: 'continuity', line, ...extra });
+  if (kind === 'discarded') {      // the page's own sentence once the server discarded it (ask-console.mjs)
+    const objective = short(clean(own(a, 'objective')), 90);
+    return objective ? say('completed', fill(C.discarded, { objective })) : unknown('submit', TEXT.both.unknown);
+  }
   if (kind === 'which_task') {
     const question = clean(own(a, 'question'));
     const candidates = listOf(own(a, 'candidates')).filter((t) => typeof own(t, 'id') === 'string' && clean(own(t, 'objective')));
@@ -871,7 +883,8 @@ function continuityModel(a, app, offer, followed) {
     const step = own(nextStep, 'step');
     const cutOff = own(goal, 'mode') === 'act' && question && /^web:action:/.test(String(own(question, 'scope'))) && String(own(question, 'scope')).slice(11) === id;
     // continue: the research from its checkpoint (the existing requeue), or an action cut off midway through its
-    // question (a continuation that reads the place back first); discard: that question answered no (recorded only)
+    // question (a continuation that reads the place back first); discard: that question answered no (recorded only),
+    // or, for research on the console, the owner's forget of it and what it kept (POST /api/web/tasks/<id>/discard)
     // none for a task followed read only, asked on another of the owner's surfaces (V1 P-e)
     if (!followed && cutOff && app === 'console') {
       actions.push(act(app, 'continue', { label: C.continueAction, task: id, question: own(question, 'id') }));
@@ -879,6 +892,7 @@ function continuityModel(a, app, offer, followed) {
     } else if (!followed && step === 'continue' && own(nextStep, 'recoverable') === true) {
       actions.push(act(app, 'continue', { label: C.continue, task: id }));
     }
+    if (!followed && !cutOff && app === 'console' && own(goal, 'mode') !== 'act') actions.push(act(app, 'discard', { label: C.discard, task: id }));
   }
   const item = (text, state = 'note') => ({ state, text });
   const notEstablished = [item(C.notEstablished, 'uncertain')];

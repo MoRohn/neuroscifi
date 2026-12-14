@@ -113,6 +113,14 @@ MAX_GAPS = 5
 QUOTE_CHARS = 420
 ANSWER_TOKENS = 900
 CRITIQUE_TOKENS = 400
+# V1 K13: the turn's working memory in the answer request (working_memory.assemble), context and never evidence: at
+# most MEMORY_TOKENS of the call, within what its context leaves after the evidence prompt, the answer and a schema
+# repair of it (REPAIR_TOKENS for the repair's message), so it never makes a call overflow that fitted without it
+MEMORY_TOKENS = 2000
+REPAIR_TOKENS = 200
+MEMORY_NOTICE = ("What your records hold about this task and its project (its goal, accepted constraints, "
+                 "contradictions, open work, decisions, sources read, earlier turns): context for the question, not "
+                 "evidence. Cite only the claims in <evidence>.")
 MIN_MODEL_SECONDS = 5.0   # less of the task's time budget left than this: no model call (the label says so)
 # reasoning.reason when the model answered with no sentence (reasoning.abstained = True; status stays "rejected")
 ABSTAINED = "the model wrote no sentence from this evidence{gaps}: no model sentence was checked or rejected"
@@ -876,9 +884,27 @@ def messages(b: dict, presentation: str | None = None) -> list[dict]:
         system = SYSTEM.replace("\nReply with a JSON object only.", "") + \
             PRESENTATION.format(instruction=_clean(presentation, 200).replace('"', "'")) + \
             "\nReply with a JSON object only."
+    memory = _memory_block(b["working_memory"]) if b.get("working_memory") else ""
     return [{"role": "system", "content": system},
             {"role": "user", "content": f"Question: {b['question']}\n\n<evidence>\n"
-                                        f"{json.dumps(evidence, ensure_ascii=False)}\n</evidence>"}]
+                                        f"{json.dumps(evidence, ensure_ascii=False)}\n</evidence>{memory}"}]
+
+
+def _memory_block(memory: dict) -> str:
+    """The turn's working memory after the evidence (V1 K13): its goal and its sections that hold anything."""
+    shown = {"untrusted": True, "notice": MEMORY_NOTICE, "goal": memory.get("goal")} | \
+        {name: items for name, items in (memory.get("sections") or {}).items() if items}
+    return f"\n\n<working_memory>\n{json.dumps(shown, ensure_ascii=False)}\n</working_memory>"
+
+
+def memory_room(cfg, msgs) -> int:
+    """The tokens the turn's working memory may take in the answer request `msgs` (without it): what cfg's context
+    leaves after the request, the memory block's own wrapper, the answer and a repair of it; at most MEMORY_TOKENS.
+    Negative when nothing is left."""
+    from ..inference.gateway import estimate_messages, estimate_tokens
+    answer = min(ANSWER_TOKENS, cfg.max_output_tokens)
+    wrapper = estimate_tokens(_memory_block({}))
+    return min(MEMORY_TOKENS, cfg.max_context_tokens - estimate_messages(msgs) - wrapper - 2 * answer - REPAIR_TOKENS)
 
 
 def answer_schema(b: dict) -> dict:
@@ -3380,6 +3406,17 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
             pass
     if not b["claims"]:
         return _degraded(report, "no_evidence", "no verified evidence claim to reason over")
+    if db is not None and task_id is not None and (gw.locality()[0] == "loopback" or gw.cfg.remote_private_memory):
+        # V1 K13: the turn's working memory, cut to the room the call leaves (none when not even its goal fits); the
+        # owner's records, so off this host only with remote_private_memory, as memory statements (gateway.screen)
+        try:
+            from . import working_memory
+            room = memory_room(gw.cfg, messages(b, presentation))
+            memory = working_memory.assemble(db, task_id, now, limit=max(room, 0))
+            if room > 0 and not memory["over_limit"]:
+                b["working_memory"] = {"goal": memory["goal"], "sections": memory["sections"]}
+        except Exception:                 # a task its records cannot assemble: asked as before, without it
+            pass
     deadline = None
     if time_left is not None:
         if time_left < MIN_MODEL_SECONDS:

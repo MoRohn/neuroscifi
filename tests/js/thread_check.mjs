@@ -157,7 +157,7 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
     isActive: (t) => !['completed', 'failed', 'partial', 'cancelled'].includes(t.status), liveBadge: () => null,
     modeLabel: () => 'Quick lookup', originLabel: () => 'Asked here', workerMissing: () => false,
     queuedHint: () => null, errorBlock: () => null, reportActions: () => null, empty: (x) => x, reportBody: () => [],
-    usageBlock: () => null, evidenceBlock: () => null };
+    usageBlock: () => null, evidenceBlock: () => null, calculationBlock: () => null };
   const renderReport = new Function(...Object.keys(stubs).filter((k) => k !== 'askBox'), 'box',
     `let askBox = box;\n${fn('badge')}\n${fn('taskLabel', HISTORY)}\n${fn('taskTone', HISTORY)}\n${fn('renderReport')}\nreturn renderReport;`);
   const report = (t, speaking) => renderReport(...Object.entries(stubs).filter(([k]) => k !== 'askBox').map(([, v]) => v),

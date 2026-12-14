@@ -3,7 +3,7 @@
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
-import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer } from './presence/answer-frame.mjs'; import { passageLink } from './presence/answer-model.mjs';
+import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer, drawCalculation } from './presence/answer-frame.mjs'; import { passageLink } from './presence/answer-model.mjs';
 import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
@@ -1895,9 +1895,9 @@ function renderReport(t) {
   ];
   if (!r) {
     return [...head, empty(isActive(t) ? 'The report appears when the run finishes.'
-      : 'This task ended without a report.')];
+      : 'This task ended without a report.'), calculationBlock(t)];
   }
-  return [...head, ...reportBody(r, t), usageBlock(t), evidenceBlock(t)];
+  return [...head, ...reportBody(r, t), calculationBlock(t), usageBlock(t), evidenceBlock(t)];
 }
 
 // Live / From cache from the sources actually read (cited first), never from a run that read nothing.
@@ -3612,3 +3612,35 @@ addEventListener('hashchange', () => {
   const el = id && !id.includes('=') ? document.getElementById(id) : null;
   if (el && !el.closest('.view')?.hidden) setTimeout(() => { if (document.activeElement === document.body) focusCard(id); });
 });
+
+// V1 K11, P-d: the calculation the owner kept for this task (`nsf web whatif TASK ... --keep`: imagined, never
+// evidence), with its assumptions editable. The server asks again with the edited values and answers with a new
+// calculation computed on a copy of the records (nothing written); Keep stores that one as imagined. The page never
+// calculates. Defined here at the end so that no line above it moves.
+const CALC_WORDS = Object.freeze({
+  asked: 'Asked again on a copy of your records: nothing was written.',
+  keep: 'Keep as imagined', kept: 'Kept as imagined: a simulation, never evidence. Your knowledge is unchanged.' });
+function calculationBlock(t) {
+  if (!t.calculation) return null;
+  const holder = h('section', { class: 'calculation', id: 'calculation', 'aria-live': 'polite' });
+  let last = null;
+  const ask = async (assumptions, keep = false) => {
+    try {
+      const out = await api('POST', `/api/web/tasks/${encodeURIComponent(t.id)}/whatif`, { assumptions, ...(keep ? { keep } : {}) });
+      draw(out.calculation, keep ? CALC_WORDS.kept : CALC_WORDS.asked, keep ? null : assumptions);
+    } catch (error) {
+      draw(last ?? t.calculation, '', null, errorText(error));
+    }
+  };
+  const draw = (c, note = '', again = null, error = '') => {
+    last = c;
+    const form = drawCalculation(c, { h, recalc: (a) => ask(a) });
+    holder.replaceChildren(form ?? empty('This calculation cannot be shown.'),
+      note ? h('p', { class: 'msg ok', id: 'calculationNote', text: note }) : null,
+      error ? h('p', { class: 'msg error', id: 'calculationNote', text: error }) : null,
+      again ? h('div', { class: 'buttons' }, h('button', { type: 'button', id: 'calculationKeep', text: CALC_WORDS.keep,
+        onclick: () => ask(again, true) })) : null);
+  };
+  draw(t.calculation);
+  return holder;
+}

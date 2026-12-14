@@ -10,8 +10,9 @@ import time
 
 import pytest
 
+from neuroscifi.instance import store
 from neuroscifi.pocket import server as bridge
-from neuroscifi.webcortex import orchestrator
+from neuroscifi.webcortex import knowledge, orchestrator, whatif
 from test_pocket_research import QUESTION, Spark, submit
 
 CONSOLE_ASK = "What is the latest Heron release?"
@@ -136,3 +137,34 @@ def test_the_owner_marks_a_device_from_the_command_line(spark, phones, capsys):
     assert not spark.server.store.is_own(spark.server.store.family(mine))
     with pytest.raises(SystemExit):
         bridge.main(["--db", str(spark.server.store.path), "--own", "no-such-device"])
+
+
+# ---- the calculation (V1 K11, P-d): read only, and only on the owner's own devices ------------------------------------
+
+def kept_calculation(spark, task_id, name):
+    """The owner's kept calculation on the task (shipped 4 January 2027, 12 days in transit instead of the recorded 9).
+    `name`: a word that keeps each task's facts apart (no digits: a figure is read from the sentence)."""
+    with spark.owner() as db:
+        ids = [knowledge.assert_fact(db, s, time.time())["id"] for s in (
+            f"The {name} report ships on 4 January 2027.", f"The {name} courier needs 9 days.")]
+        with store.write(db):
+            db.executemany("INSERT INTO web_task_premises(task_id, knowledge_id, relation) VALUES(?,?,'used')",
+                           [(task_id, i) for i in ids])
+        return whatif.calculate(db, task_id, figures={"ships": f"k:{ids[0]}", "transit": f"k:{ids[1]}"},
+                                result="ships + transit", change={"transit": "12 days"}, keep=True,
+                                now=time.time())["calculation"]
+
+
+def test_the_owners_own_device_reads_the_kept_calculation_and_cannot_ask_again(spark, phones):
+    mine, other, console = phones
+    own_task = submit(spark, mine, QUESTION)[1]["id"]
+    on_console, on_phone = kept_calculation(spark, console, "Atlas"), kept_calculation(spark, own_task, "Borealis")
+    assert on_console["result"] == {"value": "2027-01-16", "unit": "date"}     # 4 January + 12 days
+    # not marked: the family's own task reads as before, without the owner's calculation
+    assert "calculation" not in spark.req("research_get", {"id": own_task}, mine)[1]
+    mark(spark, mine)
+    assert spark.req("research_get", {"id": console}, mine)[1]["calculation"] == on_console
+    assert spark.req("research_get", {"id": own_task}, mine)[1]["calculation"] == on_phone
+    # Pocket has no request to ask again or to keep: the form is read only there
+    assert spark.req("research_whatif", {"id": console, "assumptions": []}, mine)[0] == 404
+    assert "calculation" not in spark.req("research_get", {"id": console}, other)[1]   # 404: not the other's

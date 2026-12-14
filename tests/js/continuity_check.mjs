@@ -82,13 +82,20 @@ const resume = (c) => ({ kind: 'resume', project: null, task_id: ID, card: c });
   eq(plain.thread.sections.find((s) => s.title === 'What was done').items, [{ state: 'note', text: 'None.' }], 'an empty list is None.');
 }
 
-// ---- P-d: the interrupt line: what was kept, continue (and discard for an action cut off midway) -------------------
+// ---- P-d: the interrupt line: what was kept, continue / discard (an action cut off midway: through its question) ------
 {
   const research = card('partial', { card: { evidence_versions: [{ source_id: 1 }, { source_id: 2 }, { source_id: 3 }],
     next_step: { step: 'continue', detail: 'continue the research from its checkpoint (requeue)', recoverable: true } } });
   const vm = A.fromContinuity(resume(research));
   eq(vm.line, '“What is the latest Kestrel release?” stopped before it finished. Kept: 3 sources read. Nothing restarts by itself.', 'what was kept');
-  eq(vm.thread.actions.map((a) => [a.action, a.label, a.task]), [['continue', 'Continue', ID]], 'continue only: research has no discard request');
+  eq(vm.thread.actions.map((a) => [a.action, a.label, a.task, a.question]), [['continue', 'Continue', ID, undefined], ['discard', 'Discard', ID, undefined]],
+    'research: continue / discard (POST /api/web/tasks/<id>/discard, the owner\'s forget of it)');
+  eq(A.discardConfirm('What is the latest Kestrel release?'), { title: 'Discard this research?',
+    text: '“What is the latest Kestrel release?” and what it kept are forgotten: its sources read and its findings. Nothing restarts. This cannot be undone.',
+    ok: 'Discard' }, 'the owner confirms what is forgotten');
+  eq(A.fromContinuity({ kind: 'discarded', objective: 'What is the latest Kestrel release?' }).line,
+    '“What is the latest Kestrel release?” was discarded: what it had kept is forgotten.', 'said once discarded');
+  eq(A.fromContinuity({ kind: 'discarded' }).line, A.fromContinuity(null).line, 'not the shape: the unknown line');
   const cut = card('failed', { goal: { mode: 'act' }, card: {
     open_questions: [{ id: 12, scope: `web:action:${ID}`, question: 'A step was cut off midway. Continue?', resolution: null, resolved_at: null }],
     completed_effects: [{ episode_id: 'e1', outcome: 'unverified', verification: 'none', steps: 3, finished_at: 5 }],
@@ -101,7 +108,8 @@ const resume = (c) => ({ kind: 'resume', project: null, task_id: ID, card: c });
   // P-e: a card of a task Pocket follows read only offers no action, the same words otherwise; the control: its own
   eq(A.fromContinuity({ ...resume(research), followed: true }, { app: 'pocket' }).thread.actions, [], 'a followed task: no Continue');
   eq(A.fromContinuity({ ...resume(research), followed: true }, { app: 'pocket' }).line, vm.line, 'the same line');
-  eq(A.fromContinuity(resume(research), { app: 'pocket' }).thread.actions.map((a) => a.action), ['continue'], 'its own: Continue');
+  eq(A.fromContinuity(resume(research), { app: 'pocket' }).thread.actions.map((a) => a.action), ['continue'], 'its own: Continue, never Discard (a forget is the owner\'s)');
+  eq(A.fromContinuity(resume(card('completed'))).thread.actions, [], 'a finished task: nothing to continue or discard');
   eq(act.thread.sections.find((s) => s.title === 'What was done').items, [{ state: 'note', text: 'done, not checked; not checked.' }], 'effects in words');
 }
 
@@ -172,6 +180,15 @@ const WC = { task_id: ID, prior_conclusion: F({ knowledge_id: 4, statement: 'Kes
   eq(asked, [[{ name: 'Tank volume', value: '1200', unit: 'L' }, { name: 'Daily use', value: '90', unit: 'L/day' }]], 'an edit re-asks the server with the values');
   eq(text(all(node, (e) => e.attrs.class === 'answerresult')[0]), 'Result: 14.1 days', 'the result shown is the server\'s, unchanged by the edit');
   eq(calculation({ ...CALC, flips: 'no' }), null, 'not the shape: no form');
+  // read only (Pocket: no request asks again there): the values cannot be edited and there is nothing to press
+  const still = drawCalculation(CALC, { h });
+  eq(all(still, (e) => e.tag === 'input').map((i) => i.attrs.readonly), ['', ''], 'read only without a request');
+  eq(all(still, (e) => e.tag === 'button').length, 0, 'no button to ask again');
+  eq(all(node, (e) => e.tag === 'input').map((i) => i.attrs.readonly), [undefined, undefined], 'editable where it can be asked again');
+  // a date is a kind, not a unit: "2027-01-16", never "2027-01-16 date" (webcortex/whatif.py show())
+  const dated = calculation({ ...CALC, assumptions: [{ name: 'ships', value: '2027-01-04', unit: 'date', records: [3] }],
+    result: { value: '2027-01-16', unit: 'date' }, threshold: { name: 'transit', value: '10', unit: 'days' } });
+  eq([dated.assumptions[0].unit, dated.result, dated.threshold], ['', '2027-01-16', 'The conclusion flips at transit 10 days.'], 'a date shows no unit');
 }
 
 // ---- the preview form: a stale preview says so -----------------------------------------------------------------------

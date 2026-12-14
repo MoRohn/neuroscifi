@@ -27,7 +27,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 | individual | 101 | 37 | 15 | 15 | 3 | 7 | 12 | 3 | 0 | 4 | 5 | 0 |
 | artifacts | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | webcache | 5 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| pocket | 13 | 4 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pocket | 14 | 5 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | inference | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | embodiment | 6 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 | 2 |
 
@@ -181,6 +181,7 @@ The Pocket pairing file `<stem>.pocket.sqlite` (pocket/server.py): paired device
 | `submissions` | expires | `pocket.server:Store.expire` | `tests/test_pocket_research.py::test_rate_limit_per_family_survives_a_restart` | Times of a family's research submissions, for the hourly limit; deleted after an hour. |
 | `refusals` | expires | `pocket.server:Store.expire` | `tests/test_pocket_research.py::test_rate_limit_per_family_survives_a_restart` | Times of a family's refused submissions; deleted after an hour. |
 | `outbox_requests` | expires | `pocket.server:Store.expire` | `tests/test_pocket_outbox.py::test_keys_expire_with_the_outbox_and_with_the_family`<br>`tests/test_pocket_outbox.py::test_a_forgotten_task_is_not_queued_again` | Which task a phone's request key queued (no question text), kept eight days so a retry never queues a forgotten question again: a forgotten task's id stays here until then. |
+| `own_families` | cascade | `pocket.server:Store.own`<br>`pocket.server:Store.expire` | `tests/test_pocket_following.py::test_unmarking_and_erasing_end_the_following` | Which pairing families the owner marked as their own devices (V1 P-e, `nsf pocket own`): deleted by unmarking, and once the family's last device is unpaired or erased. |
 | `push_seen` | expires | `pocket.server:Store.expire` | `tests/test_pocket_push.py::test_forgotten_families_leave_no_push_records` | Ids of finishes already announced by a push (task ids), kept two days: a forgotten task's id stays here until then. |
 
 ## inference
