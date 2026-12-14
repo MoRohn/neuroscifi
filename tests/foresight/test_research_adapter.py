@@ -537,3 +537,13 @@ def test_the_sentence_joins_an_existing_caution():
     assert joined["text"] == f"Only one source says this. {MISSING}" and joined["brief"] == held["brief"]
     assert joined["pages"] == 1 and caution._with_foresight(None, report)["text"] == MISSING
     assert caution._with_foresight(held, {"monitoring": {}}) is held
+
+
+def test_shadow_with_a_supported_estimate_records_the_learned_move_and_changes_nothing(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "shadow", ["intuition"], prepare=learned_support())
+    assert strip(runs) == strip(baseline_runs)
+    wanted = runs["announcement-plus-independent"]["entry"]["would_reorder"]
+    assert wanted and {w["by"] for w in wanted} == {"learned"}
+    marked = [d for d in runs["decisions"] if d["domain"] == "research" and d["contribution"]]
+    assert marked and all(d["contribution"]["mode"] == "shadow" and d["chosen"] == d["context"]["existing"]
+                          for d in marked)
