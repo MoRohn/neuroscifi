@@ -198,6 +198,20 @@ READBACK_SECONDS = 20
 TOKEN_MARGIN = 1.25
 READBACK_WHY = "the final read-back needs what is left of the budget"
 CUT_OFF = " (cut off midway: whether this happened is not known)"           # v1 N2: a step left `performing` (D3)
+# v1 N3 (the live run of 2026-12-13): every step call leaves a `call` event (`answered`) whose words are these, never
+# the model's text: the tool (the step registry's own three, `skill` for a skill's, `other` for a name not offered),
+# its status, and why it was refused: the registry's own refusals by their reason's start, a scoped refusal by its
+# word, a hook's by the loop's refusal word
+CALL_TOOLS = ("observe", "act", "finish")
+REGISTRY_WORDS = (("not on the allow-list", "not_offered"), ("permission", "not_offered"),
+                  ("arguments are not JSON", "not_json"), ("arguments must be", "not_object"),
+                  ("invalid arguments", "arguments"))
+OUTSIDE = "outside the grant: "                  # inference.tools: a scoped check's refusal (channels.authority_check)
+NOT_OFFERED = (" The tools of this step are observe, act and finish (and the skills offered). A service's tool is "
+               "called through act: how call, the tool's handle as target, its arguments as one JSON object written "
+               "inside value.text.")
+NO_CONTROL = "no single control matches at any available level"
+NO_CONTROL_SERVICE = " (a service's tool is used with how call and the tool's handle as target)"
 FAILED_WORDS = ("grant_revoked", "ladder_exhausted", "same_failure_twice", "no_plan", "no_level", "environment_lost",
                 "model_unavailable", "interrupted_action", "settings_unreadable")
 SCOPE_ENVIRONMENT = {"path_prefix": "files", "command_family": "terminal", "domain": "web", "http_host": "service",
@@ -933,14 +947,49 @@ class Loop:
         # R-19: a derived content's target is the SOURCE it is computed from (only read, by a decided read), not the
         # entity the intention's object names (the file written, from the plan's `path`): it is not rebound
         content = isinstance(value, dict) and derived.parse_content(value.get("derived")) is not None
-        return self.attempt(it, arguments["how"], target if content else self.bind(it.i, target, arguments["how"]),
-                            value, expect, ladder=set(), exclude=set())
+        answer = self.attempt(it, arguments["how"], target if content else self.bind(it.i, target, arguments["how"]),
+                              value, expect, ladder=set(), exclude=set())
+        if answer.pop("ungrounded", False):     # v1 N3: an act no level grounds is a refusal as any other
+            self.refused_before("how_not_in_verb", "no_control")
+            self.again({"i": it.i, "how": arguments["how"], "target": target, "value": value})
+        return answer
 
     def after(self, decision: dict, outcome: dict, ctx) -> dict | None:
         if decision["name"] != "act" or self.pending is None:
             return None
         pending, self.pending = self.pending, None
         return self.conclude(pending)
+
+    def answered(self, outcome: dict, ctx) -> str | None:
+        """v1 lane N3 (the live run of 2026-12-13: in C/000 six step calls left no step and no refusal): every step
+        call leaves a `call` decision event in closed words (CALL_TOOLS); a call the registry itself refused (a tool
+        not offered, arguments not a JSON object or not of the tool's schema) is a refusal as any other: counted
+        toward refusals in a row, the identical call again ends the task, and the model reads the registry's reason
+        (with the tools of this step when it named another). Returns that reason, or None."""
+        name, status, reason = outcome.get("name"), outcome["status"], outcome.get("reason") or ""
+        said = why = None
+        if status == "error":
+            why = "error"
+        elif status == "refused" and "prediction" in outcome:          # `before` refused it, and counted it
+            why = self.refused_word
+        elif status == "refused" and reason.startswith(OUTSIDE):       # channels.authority_check counted it
+            why = reason[len(OUTSIDE):]
+        elif status == "refused":
+            why = next((w for start, w in REGISTRY_WORDS if reason.startswith(start)), "arguments")
+            self.refused_before("verb_not_in_plan" if why == "not_offered" else "value_not_in_plan", why)
+            self.schema_refused = why != "not_offered"
+            self.again({"call": name, "arguments": outcome.get("arguments")})
+            said = reason + (NOT_OFFERED if why == "not_offered" else "")
+        tool = name if name in CALL_TOOLS else "other" if why == "not_offered" else "skill"
+        self.event("decision", {"phase": "call", "tool": tool, "status": status, "why": why})
+        return said
+
+    def again(self, call: dict) -> None:
+        """v1 N3: a refused call sent again unchanged ends the task (`refused_repeatedly`), as n1's schema refusal."""
+        key = _canonical(call)
+        if key in self.invalid_acts:
+            self.word = "refused_repeatedly"
+        self.invalid_acts.add(key)
 
     def observe(self) -> dict:
         p = self.perceive()
@@ -1066,7 +1115,8 @@ class Loop:
                         return self.refused_place(it, how, *outside)
                     if invalid is not None:
                         return self.refused_arguments(it, how, target, value, invalid)
-                    return {"refused": "no single control matches at any available level"}
+                    return {"refused": NO_CONTROL + (NO_CONTROL_SERVICE if self.env.kind == "service" else ""),
+                            "ungrounded": True}
                 level, device = choice[0], choice[1]
                 tried.add((level, device))
                 try:
@@ -1554,6 +1604,7 @@ class Loop:
                 call = pending.call
                 answer = self.attempt(pending.intention, call["how"], call["target"], call["value"], call["expect"],
                                       ladder=ladder, exclude=exclude)
+                answer.pop("ungrounded", None)      # a rung's own try is not the model's call (v1 N3)
             if self.pending is not None:
                 inner, self.pending = self.pending, None
                 if rung == "retry_same":            # the levels left out of the retry were not tried
@@ -1896,7 +1947,10 @@ class Loop:
         intention's `path` when it also has a `to` (a move), or a record relation's title, each only when the request
         says it (a path's last part, a title whole). Files: absent when neither that path nor, for a bare name, a path
         ending in it is in the first look's whole listing (a cut listing proves nothing). Services: absent when the
-        reading before the acts shows no record with that title (none is looked for when an intention creates)."""
+        reading before the acts shows no record with that title (none is looked for when an intention creates).
+        v1 lane N3 (the live run of 2026-12-13 refused ten change tasks whose record exists): "says it" is as whole
+        words, and a name is not absent when a name of the place that the request also says holds it as whole words
+        (`_within_said`): the request names that one and the plan named a part of it ("Pack" for "Notebook pack")."""
         if self.plan is None or not self.s.policy.verify:
             return None
         said = " ".join(self.objective.split()).casefold()
@@ -1904,12 +1958,15 @@ class Loop:
         if self.env.kind == "service":
             if any(it.verb == "create" for it in self.intentions.values()):
                 return None
+            listed = (self.baseline.records.get(verify.ALL) or []) if self.baseline is not None else []
+            names = [v for r in listed if isinstance(r, dict) for v in r.values() if isinstance(v, str)]
             for g in goal:
                 title = g.get("record") if g["p"] in pr.RECORD_RELATIONS else None
-                if not isinstance(title, str) or not title.strip() or " ".join(title.split()).casefold() not in said:
+                if not isinstance(title, str) or not title.strip() \
+                        or not intent._whole_word(" ".join(title.split()), said):
                     continue
                 found, why = verify.found_records(self.baseline, title)
-                if why is None and found == []:
+                if why is None and found == [] and not _within_said(title, said, names):
                     return title
             return None
         listing = self.listing()
@@ -1932,11 +1989,11 @@ class Loop:
             path = posixpath.normpath(name.strip())
             if path in (".", "") or path.startswith("../") or path == "..":
                 continue
-            last = path.rsplit("/", 1)[-1].casefold()
-            if last not in said:
+            if not intent._whole_word(path.rsplit("/", 1)[-1], said):
                 continue
             want = path.casefold()
-            if want in have or ("/" not in want and any(k.endswith("/" + want) for k in have)):
+            if want in have or ("/" not in want and any(k.endswith("/" + want) for k in have)) \
+                    or _within_said(want, said, have | {k.rsplit("/", 1)[-1] for k in have}):
                 continue
             return name
         return None
@@ -2232,6 +2289,14 @@ def close(providers: dict, env, task_id: str) -> None:
     if env.kind == "web":
         from .levels import structure_web
         structure_web.close_task(task_id)
+
+
+def _within_said(name: str, said: str, names) -> bool:
+    """v1 N3 (spec-v1 N-d): whether a name of the place that the request says as whole words holds `name` as whole
+    words: the request names that one, and the plan named a part of it."""
+    name = " ".join(name.split())
+    return any(n.strip() and intent._whole_word(name, n) and intent._whole_word(" ".join(n.split()), said)
+               for n in names)
 
 
 def _target_text(op) -> str:

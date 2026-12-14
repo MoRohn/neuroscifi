@@ -20,7 +20,9 @@ A registry may also hold scoped grants and hooks, for a caller that acts in a pl
 - `hooks` (`before(decision, ctx)` and `after(decision, outcome, ctx)`): `before` runs after an allowed decision and
   may refuse the call (`{"refused": word}`: the handler does not run); `after` runs on every executed or error
   outcome. Their answers are the outcome's `prediction` and `verification` (the tool message carries the
-  verification too). Without hooks an outcome is exactly the old dict.
+  verification too). Without hooks an outcome is exactly the old dict. An optional third hook, `answered(outcome,
+  ctx)` (v1 lane N3), is told every outcome, refused ones included, before it goes back; for a refused one its answer,
+  when not None, is the reason the model reads.
 - `stop()` is asked before every round and before every call; a word ends the loop at once.
 - `latest` (v1 lane N1, spec-v1 N-c: a prompt that stops growing): the name of a key of a result or verification
   (an action task's `percept`) that only the NEWEST answer holding one keeps; every older answer is sent again
@@ -115,6 +117,15 @@ class ToolRegistry:
         return out | {"allowed": True, "arguments": args}
 
     def execute(self, call: dict, ctx) -> dict:
+        outcome = self._execute(call, ctx)
+        answered = getattr(self.hooks, "answered", None)
+        if answered is not None:
+            reason = answered(outcome, ctx)
+            if reason is not None and outcome["status"] == "refused":
+                outcome["reason"] = str(reason)
+        return outcome
+
+    def _execute(self, call: dict, ctx) -> dict:
         decision = self.decide(call, ctx)
         if not decision["allowed"]:
             return decision | {"status": "refused"}

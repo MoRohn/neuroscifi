@@ -23,7 +23,12 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          # N12: the evaluator's arms (the Policy values, the examples switch, the pass between blocks) and its run
          # harness (the runner with the arm's Policy, the episode read back, F3's propose and trials)
          "acceptance/nervous/arms.py": {"policy", "experience", "consolidate", "skills", "trials"},
-         "acceptance/nervous/run.py": {"environments", "record", "runner", "skills", "trials"}}
+         "acceptance/nervous/run.py": {"environments", "record", "runner", "skills", "trials"},
+         # v1 journeys (measurement only): they read the action records and drive one staged action on a throwaway
+         # individual; a write of a kept file reads the owner's files grant before it writes (authority decides)
+         "acceptance/journeys/harness.py": {"record"},
+         "acceptance/journeys/journey_c.py": {"consolidate", "record", "runner"},
+         "artifacts/revise.py": {"authority", "record"}}
 GRANT_WRITER_IMPORTERS = {"nervous/cli.py", "setup_cli.py"}
 SETTINGS_WRITERS = {"write_row": {"nervous/cli.py", "setup_cli.py"}, "write_regulated": {"nervous/regulation.py"}}
 

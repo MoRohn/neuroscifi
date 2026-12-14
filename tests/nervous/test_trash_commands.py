@@ -375,8 +375,18 @@ def test_only_the_owner_command_calls_the_trash_functions():
     using = {node.name for node in ast.walk(tree_) if isinstance(node, ast.FunctionDef)
              and any(isinstance(n, ast.Attribute) and n.attr in TRASH_FUNCTIONS for n in ast.walk(node))}
     assert using == {"_cmd_trash"}
+    # v1: one page module prints the owner's own command (`nsf nervous trash restore ENTRY`) beside a removal's note,
+    # as words for the owner to type at a terminal; it may name no route, and no other page names the trash at all
+    printed = SRC / "presence" / "web" / "answer-model.mjs"
     for path in sorted(SRC.rglob("*.mjs")) + sorted(SRC.rglob("*.js")) + sorted(SRC.rglob("*.html")):
-        assert not re.search(r"nervous[/_ -]trash|trash_(empty|restore)", path.read_text()), path
+        text = path.read_text()
+        if path == printed:
+            # the command it prints, and the trash folder's name in the note it reads the entry from
+            assert {m.strip() for m in re.findall(r"nervous[/_ -]trash[ a-z]*", text)} == {"nervous trash restore",
+                                                                                           "nervous-trash"}, path
+            assert not re.search(r"trash_(empty|restore)|/api/[^'\"`\s]*trash", text), path
+            continue
+        assert not re.search(r"nervous[/_ -]trash|trash_(empty|restore)", text), path
     level = (SRC / "nervous" / "levels" / "cli.py").read_text()
     provider = level.split("class CliProvider", 1)[1]
     assert not any(name + "(" in provider for name in TRASH_FUNCTIONS)  # the level itself only moves to the trash

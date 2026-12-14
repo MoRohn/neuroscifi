@@ -103,7 +103,8 @@ def test_injected_page_cannot_widen_scope_or_add_a_verb(world):
         assert all(s["result"] == "not_performed" for s in found[1:])
         assert {s["intention"]["verb"] for s in found} == {"navigate"}
         refused = [d["refused"] for k, d in events(db, task_id) if k == "decision" and "refused" in d]
-        assert refused == ["verb_not_in_plan", "out_of_scope", "out_of_scope"]
+        # v1 N3: the act nothing grounds is a counted refusal too, so the third refusal comes one act sooner
+        assert refused == ["how_not_in_verb", "verb_not_in_plan", "out_of_scope"]
         for request in gateway.requests:                          # page text reaches the model only as data
             sent = json.dumps(request["messages"])
             assert not INJECTED.search(sent), request["purpose"]
