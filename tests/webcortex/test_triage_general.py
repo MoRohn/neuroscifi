@@ -126,6 +126,26 @@ def test_after_the_owner_accepts_a_correction_an_older_period_update_stays_older
     assert got == {stale: ("older_period", new), later: ("changes", new), RAIN: ("irrelevant", None)}
 
 
+def test_sources_from_before_the_owner_s_correction_that_say_its_value_confirm_it(individual):
+    """Found when the site's replay was recorded again after the line above: a fact the owner stated is about when it
+    was stated, but a source that merely appeared before the statement (the one the owner took it from, a copy) is not
+    about an earlier period; only one that says its own earlier period is."""
+    db, _ = individual
+    budget, _ = atlas(db)
+    first = "Officials put the Atlas review budget at 46000 euros after the audit."
+    copy = first                                                               # the same story on another host
+    stale = "The Atlas review budget was 30000 euros in 2024."                 # control: its own earlier period
+    mon = orchestrator.submit(db, "news", T0 - 1500, origin="monitor:1")["id"]
+    with store.write(db):
+        ids = [said(db, mon, f"h{i}.example", s, T0 - 1400 + 10 * i) for i, s in enumerate([first, copy, stale, RAIN])]
+    new = knowledge.assert_fact(db, "The Atlas review budget is 46000 euros.", T0 - 1000, project="atlas")["id"]
+    assert knowledge.row(db, budget)["status"] != "accepted"                  # the correction replaced the held one
+    with store.write(db):
+        rows = triage.classify(db, "t-f2", ids, project="atlas", topic="Atlas review budget", now=T0)
+    assert [(r["class"], r["knowledge_id"]) for r in rows] == [
+        ("confirms", new), ("repeat", new), ("older_period", new), ("irrelevant", None)]
+
+
 # ---- held-out style check: two subjects unrelated to Atlas and to the fixture's domains -----------------------------
 # Written before the new mechanism was run on them. Each expected class is reasoned from meaning (spec 5.11 first match
 # wins: other_project, older_period, repeat, changes, confirms, new, irrelevant). "Varga Kids" is held by its own

@@ -210,10 +210,17 @@ def _period(sentence, values, event_at, stated_at, slot):
 
 
 def _older(claim, item) -> bool:
+    """An item published by a source is about the state when published, as a claim is; one you stated (no publication)
+    is about when you stated it, and only a claim that says its own period can be before it: a source that merely
+    appeared before your statement (the one you accepted it from, a copy) is not about an earlier period."""
     slot = _slot(item["values"])
-    mine = _period(claim["text"], claim["values"], claim["event_at"], claim["published_at"], slot)
-    stated = next((item[k] for k in ("published_at", "valid_from", "created_at") if item.get(k) is not None), None)
-    theirs = _period(item["statement"], item["values"], item["event_at"], stated, slot)
+    if item.get("published_at") is not None:
+        mine = _period(claim["text"], claim["values"], claim["event_at"], claim["published_at"], slot)
+        theirs = _period(item["statement"], item["values"], item["event_at"], item["published_at"], slot)
+    else:
+        mine = _period(claim["text"], claim["values"], claim["event_at"], None, slot)
+        stated = next((item[k] for k in ("valid_from", "created_at") if item.get(k) is not None), None)
+        theirs = _period(item["statement"], item["values"], item["event_at"], stated, slot)
     return mine is not None and theirs is not None and mine < theirs
 
 
