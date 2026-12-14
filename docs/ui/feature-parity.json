@@ -8005,7 +8005,7 @@
         "view": null,
         "section": "locked",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3292
+        "line": 3299
       },
       "label": "Unlock with the link nsf console prints",
       "capability": "Open the console from the link nsf console prints: the key after #token= unlocks the page, is kept in memory only and is removed from the address bar at once.",
@@ -8258,7 +8258,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3208
+        "line": 3215
       },
       "label": "Research this on the web now",
       "capability": "From a stored-history answer, research the same topic on the public web with one button.",
@@ -12960,7 +12960,7 @@
         "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3348,
+        "line": 3355,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -13134,7 +13134,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3431,
+        "line": 3438,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13925,7 +13925,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3515,
+        "line": 3522,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -14453,7 +14453,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3414
+        "line": 3421
       },
       "label": "Phone codes expired",
       "capability": "Told, after the codes renewed themselves 6 times, that they expired and how to get new ones.",
@@ -14481,7 +14481,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3411
+        "line": 3418
       },
       "label": "Phone codes replaced",
       "capability": "Told that newer codes were made elsewhere and how to use this page again.",
@@ -16333,7 +16333,7 @@
         "view": "presence",
         "section": "askBar",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3470
+        "line": 3477
       },
       "capability": "Ask a research question from Presence in the same ask box as Research (one field, the microphone and Send); it runs where you are, its outcome is said on the box's one line, and Open shows its task under Research.",
       "target": {
