@@ -95,18 +95,18 @@ Each row is one dimension of the same individual, checked against the code; the 
 
 | Dimension | Status | What your Neuro agent does |
 |---|---|---|
-| **Cognition** | On | One executive decides whether to act, observe, ask, test or defer, and says why. Your own model picks the kind of research a typed question needs; hypotheses carry testable predictions; what-if runs on a private copy. |
-| **Memory and knowledge** | On | One SQLite file holds beliefs, evidence, knowledge, skills and history. Claims are verified across independent sources; knowledge enters only when you accept it; memory by meaning finds a fact from a paraphrase; forgetting cascades and stays forgotten. |
+| **Cognition** | On | An executive weighs whether to act, observe, ask, test or defer, and says why (`nsf decide`; research and actions are dispatched without it). Your own model picks the kind of research a typed question needs; hypotheses carry testable predictions, and a failed one names its cause; what-if runs on a private copy, with exact arithmetic on a task's own figures. |
+| **Memory and knowledge** | On | One SQLite file holds beliefs, evidence, knowledge, skills and history. Claims are verified across independent sources; knowledge enters only when you accept it; memory by meaning finds a fact from a paraphrase; forgetting cascades and stays forgotten. Projects keep work apart ("for project X: …"); "Pick up where we stopped" answers from your records with where the work stands, and "What changed?" with the earlier conclusion, the fact that changed and its source; a correction marks what was built on it. |
 | **Discovery** | On | It researches on its own under a daily cap, choosing what to look into by expected information gain, through a self-hosted search engine and structured scholarly and software sources. [Web Cortex](docs/guide/WEB_CORTEX.md) |
 | **The nervous system** | When allowed | Thought reaching the world: it perceives a place you granted, plans, acts, observes and verifies, with a recovery ladder when a step fails, one check on every action and one command that stops them all. [Acting in places you allow](docs/guide/ACTING.md) |
 | **Perception and interaction** | When allowed | Folders and six closed command families in a sandbox, a headless browser of its own, MCP servers and HTTP services, Android apps; a local vision model for web and phone screens (in the standard install, started only when a step needs it); speech in and out (on in the standard install); files read in a guarded process and results made in the form that fits. |
 | **Procedural intelligence** | When allowed | Several verified episodes of a task become a skill, tried in trials and promoted by you; a promoted skill runs without a model call. |
-| **The entity and its devices** | On | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push), and voice; signed research nodes that can hand work off. |
+| **The entity and its devices** | On | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push; your own phones can follow your console's work, read only), and voice; signed research nodes that can hand work off. |
 | **Trust and observability** | On | An evidence guard on every answer, decision and action traces, provenance on what it keeps, a token ledger without prompt text, `nsf doctor`, loopback services and sandboxed units. [Privacy and trust](docs/guide/PRIVACY.md) |
 | **Learning that has to prove itself** | Experimental | [Sleep](docs/guide/SLEEP.md) in a night window you choose, a recursive learning cycle that diagnoses its own failures, and the [Metaplastic Cognitive System](docs/mcs/README.md) that would tune how much each reading moves a belief: built and kept off. Sleep and the learning cycle were measured against criteria set beforehand; MCS's registered look has not been run. None has shown a gain yet. |
 | **Distributed embodiment** | Groundwork | A signed device mesh that delegates single operations and syncs skills down to devices runs today within one machine; desktop applications (accessibility tree, keyboard) are recorded-tree groundwork. |
 
-**Measured, plainly.** In the longest live run of the nervous system with the owner's own model (344 practice tasks on the DGX Spark), 12 to 14 % of tasks succeeded, none was reported as checked when it was not, and learning from experience made no measurable difference ([status](docs/nervous/STATUS.md)). Not built: a name you choose for your agent, dedicated hardware nodes, collective learning, the entity gliding between its places.
+**Measured, plainly.** In the longest live run of the nervous system with the owner's own model (344 practice tasks on the DGX Spark), 12 to 14 % of tasks succeeded, none was reported as checked when it was not, and learning from experience made no measurable difference ([status](docs/nervous/STATUS.md)). The repairs of the 1.0 release candidate were measured with stand-in models only, and its acceptance journeys were run on a stand-in model: one met every check, two did not before repair ([release record](docs/release/V1_RELEASE_RECORD.md)). Not built: undo from a page (files an action removed come back with `nsf nervous trash restore`), a name you choose for your agent, dedicated hardware nodes, collective learning, the entity gliding between its places.
 
 ## Get started
 
@@ -171,8 +171,8 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **18,414 tests** collected on 2026-12-11; CI runs them as jobs side by side on every push |
-| Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **825 tests** collected on 2026-12-11 |
+| Quality gate (`bash scripts/check.sh`) | **19,630 tests** collected on 2026-12-13 (the 1.0 release candidate); CI runs them as jobs side by side on every push |
+| Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |
 | Acceptance scenarios | 7 of 7 |

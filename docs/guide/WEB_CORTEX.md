@@ -8,6 +8,10 @@ On in the standard install: `nsf setup` turns web access on, with Pocket researc
 nsf web ask "What is the capital of Australia?"  # cited report: sources, dates, verification state, contradictions
 nsf web deps                                     # installed versions vs newer releases and advisories; installs nothing
 nsf web mcp                                      # read-mostly MCP tool server over stdio
+nsf web ask --project atlas "Is the launch still in May?"   # kept inside the project atlas (or start with "for project atlas:")
+nsf web ask "Pick up where we stopped"           # where your last work stands, from your records; queues nothing
+nsf web whatif TASK --figure NAME=k:ID --result EXPR --holds 'OP EXPR' --change NAME=VALUE
+                                                 # exact arithmetic on a task's figures: the other result, where it flips
 ```
 
 Pages are read four at a time, with identical outcomes to one at a time; a cancel, web-off or deny is honoured before every request of every kind, and unused read-ahead traffic has a small allowance of its own (`nsf web config --set read_ahead=1` reads one page at a time). Read the [architecture](../web-cortex/ARCHITECTURE.md), [claim verification](../knowledge/CLAIM_VERIFICATION.md), the [security model](../web-cortex/SECURITY_MODEL.md) and the [measured results](../web-cortex/TEST_RESULTS.md).

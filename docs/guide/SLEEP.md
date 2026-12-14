@@ -25,7 +25,7 @@ Sleep gives your Neuro agent a night of its own. Inside a window you choose (by 
 - **The switch** turns sleep on. It asks you to confirm, and says the next window and the budget first.
 - **Sleep now** starts a cycle at once. Sleep must be on, and it states the budget and asks first.
 - **Wake** ends the open cycle; its report is written at the next pass. **Pause**, **Resume** and **Cancel the cycle** are beside it when they apply. A cancelled cycle writes no report, and its research tasks are cancelled.
-- **The last report** opens with three plain lines: what it looked over, what it researched, and whether anything needs you. The whole report is behind one disclosure.
+- **The last report** opens with three plain lines: what it looked over, what it researched, and whether anything needs you. The whole report is behind one disclosure, which opens (*since 2026-12-13*) with the four headings `nsf sleep report` prints: what was reviewed, what changed, what needs your approval, and what is still uncertain; a heading with nothing under it is left out.
 - **Under the report:** the agenda, the candidate policies with their results, and the history of cycles. A window that passed with no cycle while sleep was on shows as missed.
 - **Schedule, intensity and budget** sets the window for each day, the intensity and the longest cycle.
 

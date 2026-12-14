@@ -13,11 +13,14 @@ nsf artifact make visitors.csv -r "compare visitors by month"    # the form that
 nsf artifact list                                        # what is kept, each with its ID
 nsf artifact relate ID ID --question "how many rows?"    # two kept files compared by measurement; shown, never stored
 nsf artifact forget ID                                   # gone, with everything made from it
+nsf artifact preview ID PATH                             # what writing a made result into a file of yours would do
+nsf artifact write ID PATH                               # write it as previewed; refused if anything changed since
 ```
 
 - **Take in a file.** It is identified by its content, decoded within limits in a guarded child process (66 readers: tables, documents, trees, code, notebooks, archives, SQLite, lossless images, uncompressed sound, MIDI, meshes, maps, arrays) and kept beside the individual. Compressed images, compressed audio and video are identified and their structure reported; their content is not decoded, and no model sees or hears.
 - **Make a result.** The form is decided first and the reason is kept. An independent reader of the made bytes checks every result before it is kept, and whatever the system makes is never evidence and can never be cited in a claim.
 - **Relate two files.** What one file measures is compared with what the other states. The answer is shown and never stored.
+- **Write a result into your folder, and revise it later** (*added 2026-12-13*). `nsf artifact preview` says what writing would do; when a file was written there before, the new result is merged with the edits you made since (by line, and by tag in made HTML or SVG): your edits are kept, and where they overlap the new result nothing is written and both versions are shown. `nsf artifact write` writes only while the inputs and the file are as the preview found them (else it refuses and asks for a new preview), changes no other file, and reads the file back. It is your own command: it does not ask the nervous system's grants. The console shows a kept preview under the made result.
 - **Hand over only files you trust.** Reading stays in a guarded child process with hard limits, nothing is ever fetched or run, and a file that points outside itself, or carries a macro or script, is read with a plain note. An attack on the reader is meant to refuse the whole file, but that is not yet reliable: of 72 unseen hostile files, 70 were refused and 2 were answered (the table below). That holds for a file handed over in the console and for `nsf artifact add` alike: both go through the same intake.
 
 <table>

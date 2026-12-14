@@ -46,7 +46,7 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf checkpoint create\|list\|verify\|restore\|rebuild\|prune\|rewrite` | Verified lossless archives of the individual with its kept files and action captures (Pocket's private database and certificate key are left out on purpose: after a restore on a new machine, pair your phones again); `create` says its size and what it holds; a restore never resurrects forgotten ids, files or captures |
 | `nsf graph simulate\|learn\|evaluate\|promote\|recall\|lesion\|rollback` | Graphs through the immutable-rule gate |
 | `nsf console` | Owner web console on loopback |
-| `nsf pocket serve\|invite\|list-pairings\|erase-pairing\|tls` | Pocket bridge, pairing and the private CA |
+| `nsf pocket serve\|invite\|list-pairings\|erase-pairing\|own\|tls` | Pocket bridge, pairing and the private CA; `own LABEL [--off]` marks a paired family as your own phones, which follow all your tasks read only |
 | `nsf web …` | Web Cortex: `config`, `ask`, `tasks`, `whatif` (exact arithmetic on a task's figures, the value at which its conclusion flips; writes nothing unless `--keep`, then only as imagined), `predictions` (a failed one names its cause: `nsf explain --prediction ID`), `status`, `searxng`, `provider`, `autonomy`, `node`, `work`, `memory`, `deps`, `mcp` and more |
 | `nsf knowledge …` | `evolution`, `changes`, `hypotheses`, `calibration`, `graph`, `learning`, `assert`, `rechecks`, `reflect`, `reflections`, `strategy`, `ledger`, `compete` |
 | `nsf self` / `nsf internal-state` | The self-description record; the internal-state record and its history |
