@@ -278,7 +278,10 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
                            tokens=naive.TOKENS_ARE if isinstance(gateway, naive.NaiveGateway) else standin.TOKENS_ARE)
            if isinstance(gateway, standin.StandinGateway) else None}
     if observe is not None:
-        out["world"] = seen
+        # the curriculum's record also counts the owner questions the task opened (its `web:action:` pending rows)
+        asked = db.execute("SELECT COUNT(*) FROM pending WHERE scope=?", (f"web:action:{task_id}",)).fetchone()[0] \
+            if task_id is not None else 0
+        out["world"] = dict(seen, owner_questions=int(asked)) if isinstance(seen, dict) else seen
     return out
 
 
