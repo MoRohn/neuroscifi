@@ -419,7 +419,7 @@ def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: st
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m neuroscifi.acceptance.foresight.encounters",
                                 description="the PREDICTIVE encounter curriculum (stand-in model; development only)")
-    p.add_argument("--run-dir", required=True)
+    p.add_argument("--run-dir")
     p.add_argument("--arms", default="learning_off,full_owner_yes")
     p.add_argument("--seeds", default="0")
     p.add_argument("--repeat-old", type=float, default=REPEAT_P)
@@ -431,6 +431,8 @@ def main(argv=None) -> int:
     if args.digest:
         print(digest(seeds))
         return 0
+    if not args.run_dir:
+        p.error("--run-dir is required unless --digest is given")
     out = run(args.run_dir, [a for a in args.arms.split(",") if a], seeds, repeat=args.repeat_old,
               check_view=args.check_view, verbose=args.verbose)
     print(out["encounters"])

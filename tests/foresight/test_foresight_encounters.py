@@ -52,13 +52,16 @@ def test_the_encounters_and_the_corrections_tell_the_story():
     assert k and all(e.task.variant == "echo" and "get_item" in e.authoritative for e in k)
 
 
-def test_tasks_are_the_nervous_evaluators_tasks_and_the_digest_is_stable():
+def test_tasks_are_the_nervous_evaluators_tasks_and_the_digest_is_stable(capsys):
     block = encounters.tasks_for(1, "evaluation")
     assert block and all(isinstance(t, tasks.Task) for t in block)
     assert all(t.split == "development" and t.family == "C" and t.checker == "service" for t in block)
     assert len({t.id for s in encounters.CURRICULUM_SEEDS for t in encounters.curriculum(s)}) == 68 * 8
     assert encounters.digest(range(4)) == DIGEST_0_3
     assert encounters.digest([0]) != encounters.digest([1])
+    assert encounters.main(["--digest", "--seeds", "0,1,2,3"]) == 0 and capsys.readouterr().out.strip() == DIGEST_0_3
+    with pytest.raises(SystemExit):
+        encounters.main(["--seeds", "0"])
 
 
 def test_the_write_outcomes_are_pure_and_count_only_mcp_writes():
