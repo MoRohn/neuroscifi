@@ -667,8 +667,10 @@ def due(db, cfg=None) -> list[tuple[str, str]]:
 
 # ---- applicability ---------------------------------------------------------------------------------------------------
 
-def matching(db, environment: str, percept, plan: dict, *, states=("active",)) -> list[tuple[dict, dict, dict]]:
-    """(row, body, bindings) of every skill in `states` that applies (11.2.2): best `lower` first."""
+def matching(db, environment: str, percept, plan: dict, *, states=("active",), veto=None) -> list[tuple[dict, dict, dict]]:
+    """(row, body, bindings) of every skill in `states` that applies (11.2.2): best `lower` first. PREDICTIVE: `veto`,
+    when given (nervous/forethought.py), is read after the `pre` check: a skill whose row it holds is not applicable
+    (a learned exception of the skill holds in the current cues)."""
     verbs = [it.get("verb") for it in plan.get("intentions") or ()]
     out = []
     for row in record.skills(db, state=states, environment=environment, env_class=percept.env_class):
@@ -689,6 +691,8 @@ def matching(db, environment: str, percept, plan: dict, *, states=("active",)) -
         except pr.PredicateError:
             continue
         if any(verify.evaluate(p, None, percept) != "pass" for p in pre):
+            continue
+        if veto is not None and veto(row):
             continue
         # N22: a relation of the plan's goal is what the owner asked the result to be (a count, a sorted list, a
         # setting): a skill applies only when its post states each one, bound alike; one class of verbs and roles
@@ -712,9 +716,9 @@ def _literal(pred) -> str | None:
         return None
 
 
-def applicable(db, environment: str, percept, plan: dict):
+def applicable(db, environment: str, percept, plan: dict, *, veto=None):
     """The active skill a reflex runs for this task, as (row, body, bindings), or None."""
-    found = matching(db, environment, percept, plan)
+    found = matching(db, environment, percept, plan, veto=veto)
     return found[0] if found else None
 
 
