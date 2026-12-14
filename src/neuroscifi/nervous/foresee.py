@@ -34,7 +34,8 @@ tool HAS shown the record after the write: foresight's relation word means an ob
 "a reader exists" every service write would lose `redundant_confirmation`, the word the domains share),
 `contradiction` (two views of one record disagree), `stale` (a view showed the pre-write value after an acknowledged
 write, or the view's ego estimate is below the floor), `common_origin` (a view whose reading only repeats the
-acknowledgement), `identity_shifted` (the target a plan bound is not the one acted on), `reversible` (the operation's
+acknowledgement), `identity_shifted` (the target a plan bound is not the one acted on: `identities` of the title in
+the reading before the acts against the latest reading that showed it, `shifted`), `reversible` (the operation's
 risk is at most reversible). relations.cues derives `redundant_confirmation`.
 """
 from __future__ import annotations
@@ -206,6 +207,20 @@ def shown_values(args: dict, records) -> dict:
     return {k: holding[0][k] for k in values if k in holding[0] and _plain(holding[0][k])} if holding else {}
 
 
+def identities(records, title: str | None) -> tuple:
+    """The identities of the records a reading shows with `title`, sorted: each one's plain `id` value ("" for a
+    record without one, so only their number can tell)."""
+    if title is None:
+        return ()
+    return tuple(sorted(str(r["id"]) if _plain(r.get("id")) else "" for r in find(records, title)))
+
+
+def shifted(before: tuple, now: tuple) -> bool:
+    """`identity_shifted`: the records a title names now are not the ones it named in the reading before the acts
+    (another record, or two records now)."""
+    return bool(before) and bool(now) and (len(now) > 1 or now != before)
+
+
 def echoes(value, answer) -> bool:
     """Whether a reading's JSON holds the write's own answer (`answer`, a JSON object) somewhere inside it: a view that
     repeats the acknowledgement."""
@@ -254,5 +269,5 @@ def cues(*, acknowledged: bool = False, independent: bool = False, contradiction
 
 
 __all__ = ["READINGS", "TITLE_ARG", "TRUTHS", "View", "arguments_of", "canonical", "choice_word", "cues", "echoes",
-           "final_reader", "find", "instinct_order", "record_shaped", "settle", "shown_values", "shows", "view_class",
-           "views", "written"]
+           "final_reader", "find", "identities", "instinct_order", "record_shaped", "settle", "shifted", "shown_values",
+           "shows", "view_class", "views", "written"]

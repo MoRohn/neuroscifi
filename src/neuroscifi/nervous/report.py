@@ -115,6 +115,8 @@ FORESIGHT = {
     "noop": "The record already held that value before the update: nothing was changed.",
     "not_landed": "The update did not land: the record still showed the earlier value.",
     "retried": "{Agent} made the update once more because it did not land.",
+    "identity_shifted": "The record the request names was not the one read before the work began, so {agent} read it "
+                        "again before acting.",
     "suppressed": "The record already held the value after the update, so {agent} did not repeat it.",
     "paused": "The two views disagree. {Agent} paused before repeating the update.",
     "uncertain": "Whether the update took effect is still uncertain: no view read showed the record.",
@@ -167,7 +169,7 @@ def foresight_words(facts, name: str | None = None) -> list:
         out.append(agent_words.words(FORESIGHT["checked"], name).replace("SHOWS", SHOWS_WORDS[f["shows"]])
                    .replace("VIEW", str(f.get("view") or "a view")[:80]))
     kinds = [f.get("kind") for f in facts]
-    for kind in ("noop", "not_landed", "retried", "suppressed", "paused"):
+    for kind in ("identity_shifted", "noop", "not_landed", "retried", "suppressed", "paused"):
         if kind in kinds:
             out.append(agent_words.words(FORESIGHT[kind], name))
     uncertain = [f for f in facts if f.get("kind") == "uncertain"]

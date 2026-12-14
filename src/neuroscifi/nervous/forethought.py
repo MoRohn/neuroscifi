@@ -27,6 +27,14 @@ out, within the parts (config.PARTS) the row allows:
                 and is the final check's reader for the subjects of the goal (Loop.read_records)
 A route the parts do not allow falls back to the existing policy under the fixed priorities.
 
+THE TARGET'S IDENTITY (tuning round 1, item 6). Every reading keeps, for each record title the task's goal and writes
+name, the identities of the records it shows with that title (foresee.identities: their `id`). When the latest reading
+that showed a title shows another record than the reading before the acts did, or two records (`shifted`), the cue
+`identity_shifted` is raised at every decision point; in mode active (part instinct) the shortcut is inhibited (no
+suppression of a repeat, no retry after a settled failure, no skill: skills.matching's veto revokes it for this
+context) and the record is read again before acting (one reading call, once a title: `reread`); the repeat then goes
+the normal attempt path, its decision resolved with attribution `environment_change`.
+
 FEWER READINGS (tuning round 1, item 4; mode active). A reading call made since the last write act (foresight's own,
 or the final check's) is kept and reused when the same call (tool and arguments) would be made again before another
 write act (`keep`, `reused`; Loop.read_call): the final check then reads only what no reading since the last write
@@ -108,7 +116,9 @@ VIEW_SHOWS = {"changed": "shows the change", "old": "still shows the earlier val
 LABEL_MAX = 80
 QUESTION_PHASE = "question"
 CHECKING = "the service accepted the update; checking whether the record changed"
-FACT_KINDS = ("checking", "checked", "not_landed", "retried", "suppressed", "paused", "noop", "uncertain")
+REREAD = "read the record again before acting"
+FACT_KINDS = ("checking", "checked", "identity_shifted", "not_landed", "retried", "suppressed", "paused", "noop",
+              "uncertain")
 
 
 @dataclass
@@ -146,6 +156,7 @@ class Open:
     seconds: float = 0.0
     truth_then: str | None = None
     settled_failure: bool = False      # a retry let through after a settled "did not land"
+    shifted: bool = False              # a repeat whose target's identity shifted
 
 
 class Forethought:
@@ -173,6 +184,8 @@ class Forethought:
         self.changes = 0                 # write acts made (performed or failed): a reading is reused only until the next
         self.held: dict = {}             # (tool, arguments) -> ((records, why), self.changes then): readings made
         self.reuses = 0
+        self.now_ids: dict = {}          # a title's key -> the identities the latest reading showing it showed
+        self.reread_titles: set = set()
 
     # -- what foresight reads --
     def part(self, name: str) -> bool:
@@ -333,6 +346,10 @@ class Forethought:
         records it returned: each earlier write it shows something of keeps it."""
         if records is None:
             return
+        for title in self.titles():
+            found = foresee.identities(records, title)
+            if found:
+                self.now_ids[verify.record_key(title)] = found
         for w in self.writes.values():
             if w.performed == 0 or tool == w.tool:
                 continue
@@ -372,7 +389,7 @@ class Forethought:
         args = op.args.get("arguments") or {}
         self.saw(tool, records, whole=not args or records == [], raw=after.facts.get("result") if after else None)
 
-    def read(self, view, w: Write) -> str:
+    def read(self, view, w: Write, purpose: str = CHECKING) -> str:
         """One reading call through `view` (Loop.call_reader: decided by authority at observe, charged as an
         operation); the loop's latest percept is put back after it, so the step's answer stays the write's."""
         loop = self.loop
@@ -380,7 +397,7 @@ class Forethought:
         args = {} if view.lister else {view.arg: w.title}
         started = time.monotonic()
         try:
-            with loop.track("verifying", CHECKING):      # the activity shown while it reads (an existing state)
+            with loop.track("verifying", purpose):       # the activity shown while it reads (an existing state)
                 records, why = loop.call_reader(view.tool, args)
             self.keep(view.tool, args, (records, why))
             raw = loop.percept.facts.get("result") if loop.percept is not None else None
@@ -404,6 +421,8 @@ class Forethought:
         SETTLED "DID NOT LAND"): the owner's view showed the earlier value, or a view not demoted did and no reading of
         another view not demoted shows anything else."""
         views = self.views(w.tool) if views is None else views
+        if self.shifted(w.title):
+            return False                  # the earlier value may be another record's: nothing settled about this write
         tool, _ = self.authoritative()
         if tool is not None and w.readings.get(tool) in ("changed", "old", "other"):
             return w.readings[tool] == "old"
@@ -411,6 +430,47 @@ class Forethought:
         truth, contradiction = foresee.settle(w.readings, None, demoted)
         return truth == "not_landed" and not contradiction and \
             any(r == "old" and t not in demoted for t, r in w.readings.items())
+
+    # -- the target's identity (module docstring, THE TARGET'S IDENTITY) --
+    def titles(self) -> set:
+        """The record titles this task's goal and writes name."""
+        goal = (self.loop.plan or {}).get("goal") or [] if isinstance(getattr(self.loop, "plan", None), dict) else []
+        out = {g["record"] for g in goal if isinstance(g, dict) and isinstance(g.get("record"), str)}
+        return out | {w.title for w in self.writes.values() if w.title is not None}
+
+    def shifted(self, title: str | None) -> bool:
+        """Whether the records `title` names in the latest reading that showed it are not the ones the reading before
+        the acts showed (foresee.shifted)."""
+        held = self.loop.baseline.records if title is not None and self.loop.baseline is not None else {}
+        before = foresee.identities(held.get(verify.ALL), title) or \
+            foresee.identities(held.get(verify.record_key(title)), title) if held else ()
+        return foresee.shifted(before, self.now_ids.get(verify.record_key(title), ())) if title is not None else False
+
+    def reread(self, title: str, w: Write | None = None) -> None:
+        """The reading before acting on a target whose identity shifted (once a title): through the final check's
+        reader when it is a lister, else the one-record view of the fixed order (one reading call)."""
+        if title in self.reread_titles:
+            return
+        self.reread_titles.add(title)
+        views = [v for v in self.views(w.tool if w is not None else None) if v.lister or title]
+        final = foresee.final_reader(views)
+        order = foresee.instinct_order(views, final)
+        if not order or self.budget()[0] - 1 < self.budget()[1]:
+            return
+        view = order[0]
+        self.facts.append({"kind": "identity_shifted", "view": view.tool})
+        if w is not None:
+            self.read(view, w, REREAD)
+            return
+        args = {} if view.lister else {view.arg: title}
+        held = (self.loop.percept, self.loop.level, dict(self.loop.seen))
+        try:
+            with self.loop.track("verifying", REREAD):
+                records, why = self.loop.call_reader(view.tool, args)
+        finally:
+            self.loop.percept, self.loop.level, self.loop.seen = held
+        self.keep(view.tool, args, (records, why))
+        self.saw(view.tool, records, whole=view.lister or records == [])
 
     def write_cues(self, w: Write, *, channel: str, risk: str | None, views=None) -> relations.Cues:
         views = self.views(w.tool) if views is None else views
@@ -421,7 +481,7 @@ class Forethought:
         return foresee.cues(acknowledged=channel == "same_channel", independent=bool(shown),
                             contradiction=contradiction,
                             stale="old" in w.readings.values() or bool(demoted & set(w.readings)),
-                            common_origin=bool(w.echoes), risk=risk)
+                            common_origin=bool(w.echoes), identity_shifted=self.shifted(w.title), risk=risk)
 
     # -- the decision --
     def decide(self, point: str, cues, allowed, existing: str, *, write_uncertain=False, candidates_disagree=False,
@@ -553,6 +613,9 @@ class Forethought:
             return None
         views = self.views(w.tool)
         final = foresee.final_reader(views)
+        if self.part("instinct") and self.shifted(w.title):
+            self.identity_check(w, op, n, views)
+            return None
         if w.stated == w.performed and not w.retried and self.failed(w, views):
             self.retry_after_failure(w, op, n, views)
             return None
@@ -605,6 +668,18 @@ class Forethought:
             self.facts.append({"kind": "suppressed", "view": next((t for t in w.order
                                                                    if w.readings.get(t) == "changed"), None)})
         return {"suppressed": self.note}
+
+    def identity_check(self, w: Write, op, n: int, views) -> None:
+        """Before repeating a write whose target's identity shifted (module docstring): no shortcut (no suppression,
+        no retry after a settled failure), the record is read again, and the repeat goes the normal attempt path."""
+        cues = self.write_cues(w, channel="same_channel", risk=None, views=views)
+        allowed = ("retry", "defer", "ask")
+        made, ms = self.decide("before_retry", cues, allowed, "retry")
+        self.reread(w.title, w)
+        decision_id = self.commit("before_retry", cues, allowed, "retry", made, ms, chosen="retry", executed=True,
+                                  step=n)
+        self.open.append(Open(decision_id, "before_retry", "retry", True, self.key(op), performed_at=w.performed,
+                              shifted=True))
 
     def retry_after_failure(self, w: Write, op, n: int, views) -> None:
         """The one repeat of a write the loop said did not land (module docstring): recorded before it runs, with
@@ -745,23 +820,32 @@ class Forethought:
         final = foresee.final_reader(views)
         contradiction = any(self.settled(w, views)[1] for w in self.writes.values())
         stale = final is not None and final.tool in self.demoted(views, final)
-        return foresee.cues(contradiction=contradiction, stale=stale)
+        return foresee.cues(contradiction=contradiction, stale=stale,
+                            identity_shifted=any(self.shifted(t) for t in self.titles()))
 
     def veto(self):
         """The veto skills.matching reads (part reflex): a skill is not applicable when the cues at matching hold one
-        of its learned exceptions in this scope (adopted version only), or when it surprised this episode already. In
-        mode shadow the would-be veto is recorded (`vetoed`) and nothing is vetoed."""
+        of its learned exceptions in this scope (adopted version only), or when it surprised this episode already;
+        (part instinct) nor when the target's identity shifted (`identity_shifted`: the skill is revoked for this
+        context and the record read again). In mode shadow the would-be veto is recorded (`vetoed`) and nothing is
+        vetoed."""
         cues = self.match_cues()
         self.vetoed = []
 
         def vetoed(row) -> bool:
-            if not self.uses("reflex"):
-                return False
-            hit = row["id"] in self.revoked or learn.exception_applies(
-                learn.skill_exceptions(self.db, self.scope, row["id"], which="adopted"), cues)
-            if hit and row["id"] not in self.vetoed:
+            shifted = self.uses("instinct") and "identity_shifted" in cues
+            learned = self.uses("reflex") and (row["id"] in self.revoked or learn.exception_applies(
+                learn.skill_exceptions(self.db, self.scope, row["id"], which="adopted"), cues))
+            if (shifted or learned) and row["id"] not in self.vetoed:
                 self.vetoed.append(row["id"])
-            return hit and self.part("reflex")
+                if shifted:
+                    self.revoked.add(row["id"])          # revoked for this context: control stays with the loop
+            if shifted and self.part("instinct"):
+                for title in self.titles():
+                    if self.shifted(title):
+                        self.reread(title)
+                return True
+            return learned and self.part("reflex")
         return vetoed
 
     def skill_match(self, skill_id: str | None) -> None:
@@ -919,6 +1003,11 @@ class Forethought:
                        **kw)
 
     def resolve_retry(self, d, truth, observed, kw, now) -> None:
+        if d.shifted and truth != "unknown":           # the place changed outside the act
+            fstore.resolve(self.db, d.id, resolution="supported" if truth in ("landed", "unchanged") else
+                           "contradicted", source="independent_check", now=now, attribution="environment_change",
+                           observed=observed, **kw)
+            return
         if d.settled_failure and truth != "unknown":     # the earlier write did not land: an action failure
             fstore.resolve(self.db, d.id, resolution="supported" if truth in ("landed", "unchanged") else
                            "contradicted", source="independent_check", now=now, attribution="action_failure",
@@ -1017,4 +1106,4 @@ def facts_of(result) -> list:
 
 
 __all__ = ["CHECKED_WORDS", "CHECKING", "FACT_KINDS", "FLOOR", "Forethought", "NEVER_SHOWN", "NOT_LANDED", "PAUSED",
-           "QUESTION_PHASE", "RESERVE", "SUPPRESSED", "VIEWS_QUESTION", "Write", "answer", "chosen_view", "facts_of"]
+           "QUESTION_PHASE", "REREAD", "RESERVE", "SUPPRESSED", "VIEWS_QUESTION", "Write", "answer", "chosen_view", "facts_of"]

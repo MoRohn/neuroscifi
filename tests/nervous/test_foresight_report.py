@@ -21,6 +21,9 @@ def test_each_fact_has_its_sentence():
     assert report.foresight_words([{"kind": "not_landed", "view": "list_contacts"}, {"kind": "retried"}], "Ada") == [
         "The update did not land: the record still showed the earlier value.",
         "Ada made the update once more because it did not land."]
+    assert report.foresight_words([{"kind": "identity_shifted", "view": "list_contacts"}]) == [
+        "The record the request names was not the one read before the work began, so your Neuro agent read it again "
+        "before acting."]
     assert report.foresight_words([{"kind": "noop"}]) == [
         "The record already held that value before the update: nothing was changed."]
     assert report.foresight_words([{"kind": "uncertain", "contradiction": False}]) == [report.FORESIGHT["uncertain"]]
