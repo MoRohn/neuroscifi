@@ -39,6 +39,12 @@ cancel of the Sleep cycle):
   routes    the routing statistics decayed by retention_half_life_days (a row untouched for ROUTE_DECAY_AGE or more:
             s and f halve per half-life, the row's updated_at is now; SPEC 12.1's own decay base)
   regulate  `regulation.step` (SPEC 13)
+  foresight only while the individual's foresight mode is observe, shadow or active (PREDICTIVE; off, the default:
+            the part is not run and leaves no trace in the record, so the pass is what it was): foresight's
+            consolidation (`foresight.learn.consolidation_pass`) turns at most PASS_RECORDS resolved decision records,
+            highest priority first and stopped by the pass's budget between records, into a candidate version, drops
+            the skill exceptions of skills that can no longer be used (`live_skills`), and moves the candidate to
+            shadow; it never adopts (only `nsf nervous foresight adopt` does). Its counts join the pass record
 
 The pass writes ONE record: a `decision` event with no task (the existing event log; no new table) whose detail is
 {"nervous": {...}}: where it ran, the cycle and sub-step under Sleep, how long, each part's counts, what was skipped
@@ -143,6 +149,22 @@ def present(db, now: float | None = None) -> bool:
 active = present
 
 
+def foresight_on(db) -> bool:
+    """Whether the part `foresight` runs: the individual's foresight mode is not `off` (absent reads off)."""
+    from ..foresight import config as foresight_config
+    return foresight_config.mode(db) != "off"
+
+
+def live_skills(db) -> list | None:
+    """The ids of the skills that may still be used (not retired or rolled back, their steps held): foresight drops the
+    exceptions of every other skill. None when the file has no skills table."""
+    if not record.present(db, "nervous_skills"):
+        return None
+    terminal = ",".join("?" * len(vocab.SKILL_TERMINAL))
+    return [i for (i,) in db.execute(f"SELECT id FROM nervous_skills WHERE state NOT IN ({terminal}) AND body IS NOT "
+                                     "NULL ORDER BY id", vocab.SKILL_TERMINAL)]
+
+
 def exploring(db, now: float | None = None) -> bool:
     """The `when` of `nervous.explore` (SPEC 14.1): `present`, and night_operations above 0."""
     return present(db, now) and config.load(db).config.night_operations > 0
@@ -215,6 +237,8 @@ class _Pass:
     def run(self, parts) -> dict:
         self.parts = tuple(parts)
         for part in parts:
+            if part == "foresight" and not foresight_on(self.db):
+                continue                              # off: no trace at all, the record is what it was
             if self.budget.over():
                 self.rec["skipped"][part] = self.budget.why
                 continue
@@ -455,6 +479,15 @@ class _Pass:
             self.note("policies", out["change"]["policy"])
         return counts
 
+    # (h) foresight
+    def _foresight(self) -> dict:
+        from ..foresight import learn as foresight_learn
+        out = foresight_learn.consolidation_pass(self.db, self.now, live_skills=live_skills(self.db),
+                                                 stop=self.budget.over)
+        if out["stopped"]:
+            self.rec["skipped"]["foresight"] = self.budget.why
+        return {k: out[k] for k in foresight_learn.PASS_KEYS}
+
 
 # ---- what is due -----------------------------------------------------------------------------------------------------
 
@@ -662,5 +695,6 @@ def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=tim
 
 __all__ = ["BACKGROUND_ACTIVITY", "BACKGROUND_COUNTER", "BACKGROUND_EVERY", "BACKGROUND_SECONDS", "Budget",
            "DECAY_HALF_LIVES", "INDUCE_CLASSES", "INSUFFICIENT_NIGHTS", "PARTS", "PASS_PARTS", "QUESTION",
-           "STEP_PARTS", "TRIAL_SECONDS", "active", "acting", "background_pass", "due", "exploring", "last_pass",
-           "present", "review", "run_pass", "sleep_probe", "sleep_step", "stalled_nights", "validated", "why_not"]
+           "STEP_PARTS", "TRIAL_SECONDS", "active", "acting", "background_pass", "due", "exploring", "foresight_on",
+           "last_pass", "live_skills", "present", "review", "run_pass", "sleep_probe", "sleep_step", "stalled_nights",
+           "validated", "why_not"]

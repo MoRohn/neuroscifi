@@ -47,13 +47,19 @@ Contrast (skill boundaries). For each skill whose `use_reflex` decisions in a sc
 supported and EXCEPTION_MIN contradicted outcomes from external sources, the cue words present in every failure and
 in no success form a `skill_exception` association (key: the skill's digest and those cues; counts: failures among
 all). Outcomes independent of the cues leave that set empty, and nothing is written.
+
+Where it runs (`consolidation_pass`, only while foresight.mode is not off): the part `foresight` of the nervous idle
+pass (nervous/consolidate.py) and Sleep's sub-step `foresight.consolidate` (sleep/phases.py, body `sleep_step`, probe
+`sleep_probe`). A pass counts at most PASS_RECORDS records in priority order, stops between records when its caller's
+stop check holds, drops the exceptions of skills no longer usable (`drop_skill_exceptions`: a forget through a dependent
+artifact), and moves its candidate to shadow. It never adopts.
 """
 from __future__ import annotations
 
 import hashlib
 import math
 
-from . import relations, store
+from . import config, relations, store
 from .deliberate import UNKNOWN_COST
 from .estimate import HALF_LIFE_DAYS, Z90, Cell, Table, binary_estimate, critic_cost, mean_estimate
 
@@ -224,10 +230,12 @@ def _exceptions(db, version, scopes_skills):
 
 
 def consolidate(db, now: float, *, budget: int, order: str = "priority",
-                half_life_days: float = HALF_LIFE_DAYS) -> dict:
+                half_life_days: float = HALF_LIFE_DAYS, stop=None) -> dict:
     """Make a candidate version from the pending resolved records (module docstring). Returns the summary
-    (SUMMARY_KEYS), the candidate's id (`version`, None when nothing was pending) and the ids processed in order
-    (`processed`)."""
+    (SUMMARY_KEYS), the candidate's id (`version`, None when nothing was pending), the ids processed in order
+    (`processed`) and whether `stop` ended it early (`stopped`). `stop()` (the caller's time bound and stop check) is
+    asked before the candidate is made and before each record is counted; once it holds, the records not yet counted
+    stay pending for the next pass (they are within the budget's top records, counted in time order)."""
     relations.check_word(order, ORDERS, "order")
     if isinstance(budget, bool) or not isinstance(budget, int) or budget < 0:
         raise ValueError("budget is a whole number of records >= 0")
@@ -235,7 +243,9 @@ def consolidate(db, now: float, *, budget: int, order: str = "priority",
         pending = store.decisions(db, pending=True)
         summary = dict.fromkeys(SUMMARY_KEYS, 0) | {"records": len(pending), "budget": budget, "order": order}
         if not pending:
-            return summary | {"version": None, "processed": []}
+            return summary | {"version": None, "processed": [], "stopped": False}
+        if stop is not None and stop():
+            return summary | {"version": None, "processed": [], "stopped": True}
         parent = _Parent(db, store.newest(db), half_life_days)
         candidate = store.create_version(db, now)
         noise, live = [], []
@@ -254,8 +264,12 @@ def consolidate(db, now: float, *, budget: int, order: str = "priority",
             ranked = sorted(live, key=_uniform)
         chosen = ranked[:budget]
         work = _Work(db, candidate, half_life_days)
-        skills = set()
+        skills, done, stopped = set(), [], False
         for r in sorted(chosen, key=lambda r: (r["resolved_at"], r["id"])):     # counted in time order (decay)
+            if stop is not None and stop():
+                stopped = True
+                break
+            done.append(r)
             _count(work, r, r["resolved_at"])
             if r["outcome_source"] in relations.INTERNAL_SOURCES:
                 summary["internal"] += 1
@@ -267,10 +281,12 @@ def consolidate(db, now: float, *, budget: int, order: str = "priority",
                 skills.add((r["scope"], r["context"]["skill"]))
         summary["keys"], summary["retired"] = work.write()
         summary["exceptions"] = _exceptions(db, candidate, skills)
-        summary["noise"], summary["spent"] = len(noise), len(chosen)
-        store.mark_consolidated(db, [r["id"] for r in chosen + noise], candidate)
+        summary["noise"], summary["spent"] = len(noise), len(done)
+        store.mark_consolidated(db, [r["id"] for r in done + noise], candidate)
         store.set_summary(db, candidate, summary)
-    return summary | {"version": candidate, "processed": [r["id"] for r in ranked[:budget]]}
+    counted = {r["id"] for r in done}
+    return summary | {"version": candidate, "processed": [r["id"] for r in chosen if r["id"] in counted],
+                      "stopped": stopped}
 
 
 def skill_exceptions(db, scope: str, skill_id: str, *, version: str | None = None, which: str = "adopted") -> tuple:
@@ -292,3 +308,56 @@ def skill_exceptions(db, scope: str, skill_id: str, *, version: str | None = Non
 def exception_applies(exceptions, cues: relations.Cues) -> bool:
     """Whether `cues` hold every word of one of `exceptions` (the veto's check: pure)."""
     return any(set(e.words) <= set(cues.words) for e in exceptions)
+
+
+# ---- the consolidation pass (the nervous idle pass's part `foresight` and Sleep's `foresight.consolidate`) -----------
+
+PASS_RECORDS = 500                 # records one pass counts at most
+PASS_KEYS = ("records", "spent", "made", "shadow", "retired", "exceptions", "dropped")
+
+
+def consolidation_pass(db, now: float, *, live_skills=None, budget: int = PASS_RECORDS, stop=None) -> dict:
+    """One bounded consolidation: only while `foresight.mode` is observe, shadow or active (off: nothing is read or
+    written, `ran` False). In one transaction: the pending records become a candidate (`consolidate`, priority order,
+    at most `budget` records, `stop` asked before each), the skill_exception associations of skills not among
+    `live_skills` go from every version (`drop_skill_exceptions`; None: the caller cannot tell, nothing is dropped),
+    and the candidate moves to shadow (the shadow version before it is retired). Nothing is adopted here: only the
+    owner's command adopts. Returns the counts of PASS_KEYS, `ran`, `stopped` and the shadow version's id
+    (`version`, None when nothing was made)."""
+    out = dict.fromkeys(PASS_KEYS, 0) | {"ran": False, "stopped": False, "version": None}
+    if not store.present(db) or config.mode(db) == "off":
+        return out
+    with store.transaction(db):
+        found = consolidate(db, now, budget=budget, order="priority", stop=stop)
+        if live_skills is not None:
+            out["dropped"] = drop_skill_exceptions(db, live_skills)
+        if found["version"] is not None:
+            store.to_shadow(db, found["version"], now, "consolidation")
+            out |= {"made": 1, "shadow": 1, "version": found["version"]}
+    return out | {"ran": True, "stopped": found["stopped"], "records": found["records"], "spent": found["spent"],
+                  "retired": found["retired"], "exceptions": found["exceptions"]}
+
+
+def drop_skill_exceptions(db, live_skills) -> int:
+    """Forgetting through a dependent artifact (directive 5.4): a skill_exception names a skill, so when that skill can
+    no longer be used (retired, rolled back, its steps cleared when a task it came from was forgotten, or gone) its
+    exceptions go from every version. `live_skills`: the ids of the skills that may still be used. Returns how many
+    associations went."""
+    return store.drop_skill_exceptions(db, {store.skill_key(s) for s in live_skills})
+
+
+def sleep_step(db, now: float, *, live_skills=None, stop=None, budget: int = PASS_RECORDS) -> dict:
+    """The body of Sleep's `foresight.consolidate` (sleep/phases.py): one consolidation_pass; Sleep's result {"n":
+    records counted, "made": versions made}, or {"skipped": "gate_closed"} when the mode was switched off meanwhile."""
+    out = consolidation_pass(db, now, live_skills=live_skills, budget=budget, stop=stop)
+    if not out["ran"]:
+        return {"skipped": "gate_closed"}
+    return {"n": out["spent"], "made": out["made"]}
+
+
+def sleep_probe(db, since: float) -> dict | None:
+    """The probe of `foresight.consolidate`: Sleep's result when a pass made a version at or after `since` (the cycle's
+    opening), else None (nothing made: running the step again only finds what is pending)."""
+    held = store.made_since(db, since)
+    return None if held is None else {"n": int(held["summary"].get("spent", 0)), "made": 1}
+

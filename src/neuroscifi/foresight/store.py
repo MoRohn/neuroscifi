@@ -20,7 +20,9 @@ associations copied); `to_shadow`, `adopt` (shadow -> adopted; the adopted one b
 `replaced`), `rollback` (the adopted one rolled back, the version it replaced adopted again), `retire` (its
 associations deleted; a candidate or shadow retired before any child took its counts releases its records for the
 next consolidation). Consumers read only the adopted version (`estimators(..., which="adopted")`), and in mode shadow
-also the shadow one. Associations (foresight_assoc; numbers and fixed words) are written only into a candidate.
+also the shadow one. Associations (foresight_assoc; numbers and fixed words) are written only into a candidate;
+`drop_skill_exceptions` deletes, from every version, the skill exceptions of skills that can no longer be used (a
+forget through a dependent artifact, like `forget_scope`).
 
 Corrections (foresight_corrections; the owner's statements, scope-local): `record_correction`, `corrections(scope)`,
 `count_correction` (later support and contradiction), `delete_correction` (the owner's command) and `forget_scope`
@@ -468,6 +470,18 @@ def replay(db, decision_id: str, learned: bool = False) -> dict:
             "evaluations": made.evaluations}
 
 
+def drop_skill_exceptions(db, keep) -> int:
+    """Delete, from every version, the skill_exception associations whose skill digest (skill_key) is not in `keep`
+    (learn.drop_skill_exceptions: forgetting through a dependent artifact). Returns how many went."""
+    keep = set(keep)
+    with transaction(db):
+        gone = [i for i, key in db.execute("SELECT id, key FROM foresight_assoc WHERE kind='skill_exception'")
+                if key.split("|", 1)[0] not in keep]
+        for assoc_id in gone:
+            db.execute("DELETE FROM foresight_assoc WHERE id=?", (assoc_id,))
+    return len(gone)
+
+
 # ---- versions ---------------------------------------------------------------------------------------------------------
 
 _VERSION_COLUMNS = ("id", "parent", "replaced", "generation", "state", "decided_by", "created_at", "decided_at",
@@ -500,6 +514,14 @@ def newest(db) -> str | None:
     row = db.execute("SELECT id FROM foresight_versions WHERE state IN ('candidate','shadow','adopted') "
                      "ORDER BY generation DESC, created_at DESC, id LIMIT 1").fetchone()
     return None if row is None else row[0]
+
+
+def made_since(db, since: float) -> dict | None:
+    """The newest version a consolidation pass or the owner's lineage made at or after `since` (not the evaluator's
+    `harness` versions), or None (learn.sleep_probe)."""
+    row = db.execute("SELECT id FROM foresight_versions WHERE created_at >= ? AND decided_by != 'harness' "
+                     "ORDER BY generation DESC, created_at DESC, id LIMIT 1", (_number(since, "since", 0),)).fetchone()
+    return None if row is None else version(db, row[0])
 
 
 def create_version(db, now: float, *, decided_by: str = "consolidation", parent: str | None = None) -> str:

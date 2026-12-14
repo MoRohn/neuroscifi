@@ -27,6 +27,12 @@ The plan (phase, step word, kind):
                  nervous.induce         only while an action grant is live: the nervous record's sweep and caps,
                    (probed)             the routes' decay, and skills induced from verified episodes (NERVOUS SPEC
                                         14.1, AMENDMENTS F1); the probe is the sub-step's own pass record
+                 foresight.consolidate  only while the individual's foresight mode is not off (absent reads off;
+                   (probed)             PREDICTIVE): foresight's consolidation (foresight/learn.py sleep_step) turns
+                                        the resolved decision records into a candidate version and moves it to shadow,
+                                        within FORESIGHT_SECONDS and learn.PASS_RECORDS records; the skill exceptions
+                                        of skills no longer usable go; nothing is adopted. The probe: a version made
+                                        since the cycle opened (learn.sleep_probe)
   C discover     gate (pure)            web access on, a fresh worker heartbeat (`no_worker`), the growth bound
                  recheck.1-3 (probed)   only while the owner's idle_recheck is on: recheck.select (the owner's
                                         recheck_order) and recheck.submit(request=ctx.tag), each sized to what the
@@ -93,6 +99,7 @@ from pathlib import Path
 import json
 import math
 import sqlite3
+import time
 
 from ..instance import store
 from ..learning import cycle as learning
@@ -116,6 +123,7 @@ DEFICIENCIES = (
 )
 UNAVAILABLE = (OSError, ConnectionError, TimeoutError)
 MAX_REFS = report.MAX_REFS
+FORESIGHT_SECONDS = 120.0  # foresight.consolidate's time (a probed step, well inside the lease's 600 s)
 
 
 class _Forgotten(Exception):
@@ -1237,6 +1245,38 @@ def _nervous_probe(ctx) -> dict | None:
     return consolidate.sleep_probe(ctx.db, ctx.cycle["id"], ctx.step.step)
 
 
+def _foresight_on(db) -> bool:
+    """`when` of foresight.consolidate (PREDICTIVE): the individual's foresight mode is observe, shadow or active."""
+    from ..foresight import config as foresight_config
+
+    return foresight_config.mode(db) != "off"
+
+
+def _foresight(ctx) -> dict:
+    """foresight.consolidate (foresight/learn.py sleep_step), bounded by FORESIGHT_SECONDS and ended between records as
+    soon as the owner's activity (foreground.active) or a cancel of the cycle is seen. The skills still usable are the
+    nervous record's (consolidate.live_skills), so the exceptions of the others go."""
+    from ..foresight import learn as foresight_learn
+    from ..nervous import consolidate
+    from . import foreground
+
+    deadline = time.monotonic() + FORESIGHT_SECONDS
+
+    def stop() -> bool:
+        if time.monotonic() >= deadline:
+            return True
+        asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+
+    return foresight_learn.sleep_step(ctx.db, ctx.now, live_skills=consolidate.live_skills(ctx.db), stop=stop)
+
+
+def _foresight_probe(ctx) -> dict | None:
+    from ..foresight import learn as foresight_learn
+
+    return foresight_learn.sleep_probe(ctx.db, ctx.cycle["opened_at"])
+
+
 def _policies(ctx) -> dict:
     """Phase E's shipped verdicts and the neutral improvement line, read at closing (pure, cheap, no task), so they
     are in every wake report, a window that ends during harvest included (S1C_REVIEW L3)."""
@@ -1455,6 +1495,9 @@ register(Step("discover", "nervous.explore", "probed", _nervous, probe=_nervous_
 register(Step("validate", "nervous.regress", "probed", _nervous, probe=_nervous_probe, local=False,
               when=_nervous_active))
 register(Step("validate", "nervous.regulate", "own", _nervous, when=_nervous_active))
+# PREDICTIVE: foresight's consolidation, in the plan only while the foresight mode is not off (absent reads off)
+register(Step("consolidate", "foresight.consolidate", "probed", _foresight, probe=_foresight_probe, local=False,
+              when=_foresight_on))
 register(Step("close", "outcomes", "own", _outcomes))
 register(Step("close", "validate.records", "pure", _validate_records))
 register(Step("close", "validate.mcs", "pure", _validate_mcs, local=False))
