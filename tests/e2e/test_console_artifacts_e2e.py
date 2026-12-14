@@ -203,7 +203,9 @@ def test_under_the_real_policy_nothing_is_refused_and_no_markup_is_written(conso
     for which in ("chart", "document", "model", "sound", "week", "picture"):
         show(page, console, which)
     expect(page.locator("#artifactPane img.art-raster")).to_be_visible()
-    page.wait_for_function("document.querySelector('#artifactPane img.art-raster').complete")
+    # not wait_for_function with an expression: when the picture is not complete at the first look, Playwright polls
+    # inside the page by evaluating the string, which this test's real policy refuses (EvalError, ci run 49343735750)
+    expect(page.locator("#artifactPane img.art-raster")).to_have_js_property("complete", True)
     assert page.evaluate("document.querySelector('#artifactPane img.art-raster').naturalWidth") == 24
     assert violations == [] and page.problems == []
     # the explorable runtime is unmounted when the owner leaves the view
