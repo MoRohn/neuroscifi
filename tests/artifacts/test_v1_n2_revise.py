@@ -289,7 +289,7 @@ def test_ng_a_temporary_file_left_by_a_write_cut_off_is_removed_by_the_next_writ
             raise Cut()
         return real(src, dst, *a, **k)
     monkeypatch.setattr(revise.os, "replace", cut)
-    monkeypatch.setattr(revise.Path, "unlink", lambda self, missing_ok=False: None)   # the process died: no cleanup
+    monkeypatch.setattr(revise, "_unlink", lambda name, folder: None)   # the process died: no cleanup
     with pytest.raises(Cut):
         revise.write(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 12)
     monkeypatch.undo()
