@@ -138,18 +138,26 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator("#askvoice button")).to_have_accessible_name("Talk")
     expect(page.locator("#dictate, #askmorebtn, .ask-more")).to_have_count(0)
     expect(page.locator("#researchsubmit")).to_be_disabled()
-    # LIVING S1: the stage is the ask box thread's; its status region (#researchsay) says each change
-    page.evaluate("""() => { window.stages = []; const s = document.getElementById('researchsay');
-        new MutationObserver(() => { if (window.stages.at(-1) !== s.textContent) window.stages.push(s.textContent); })
-        .observe(s, {subtree: true, childList: true, characterData: true}); }""")
+    # LIVING S1: the stage is the ask box thread's; its status region (#researchsay) says each change, except a running
+    # stage of the task the entity leads with, which the entity's own live region says (ask.mjs entitySays, fix round
+    # M3). Since V1 P-c Pocket polls Presence fast after a send, so the entity usually leads by the time reading starts:
+    # both regions are heard, in the order they speak
+    page.evaluate("""() => { window.stages = []; window.said = [];
+        const watch = (s, who) => new MutationObserver(() => { const t = s.textContent;
+            if (who === 'box' && window.stages.at(-1) !== t) window.stages.push(t);
+            if (t && window.said.at(-1)?.[1] !== t) window.said.push([who, t]); })
+          .observe(s, {subtree: true, childList: true, characterData: true});
+        watch(document.getElementById('researchsay'), 'box');
+        watch(document.querySelector('.nsf-presence > p.pc-vh[aria-live="polite"]'), 'entity'); }""")
     ask(page)
     expect(page.locator("#researchmsg")).to_contain_text("Queued")
     slow_spark.work(background=True)
     expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=45_000)
     expect(page.locator("#researchsay")).to_have_text("Completed")
-    stages = page.evaluate("window.stages")
-    assert any(s.startswith("Reading") for s in stages), stages
-    assert stages[-1] == "Completed" and stages.index(next(s for s in stages if s.startswith("Reading"))) < len(stages) - 1
+    stages, said = page.evaluate("window.stages"), page.evaluate("window.said")
+    assert stages[-1] == "Completed", stages
+    reading = next((i for i, (_, t) in enumerate(said) if t.startswith("Reading")), None)
+    assert reading is not None and reading < said.index(["box", "Completed"]), said
     # The report: quoted answer with [n] citations, dated sources with Live badges, http(s) links only.
     quote = page.locator("#researchview blockquote").first
     expect(quote).to_contain_text("4.2.0")
@@ -177,7 +185,8 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     assert all(re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", s["request"])
                for s in submitted), "the question's outbox key (a UUID v4 made on the device) and nothing else"
     assert {route for route, _ in sent if route.startswith("research_")} == {   # session: who drives it (status)
-        "research_list", "research_submit", "research_get", "research_session"}
+        "research_list", "research_submit", "research_get", "research_session",
+        "research_resume"}          # V1 P-b: the one continuation offered on load (a read; it starts nothing)
     assert all(json.loads(raw)["action"] == "status" for route, raw in sent if route == "research_session")
     # Offline: cold reopen from the service worker, unlock the vault, read the saved finding.
     page.context.set_offline(True)
