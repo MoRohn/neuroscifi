@@ -270,7 +270,31 @@ class Adapter:
     source `independent_check`: the page read, an external observation); observed effects `goal_unresolved` (no
     independent page supports the statement yet) and `contradiction_appeared`; the consequence is the goal left
     unresolved. A chosen candidate that was not read by the next decision point, or by the end of reading, resolves
-    unknown with the outcome missing."""
+    unknown with the outcome missing.
+
+    THE REORDER. The trigger: the cues hold `redundant_confirmation` (common_origin without independent_observation),
+    the next candidate is not a SEEK one and a later unread candidate is. Then the fixed rule of the part `instinct`
+    ("prefer a candidate from another origin when all support shares one origin") wants the first such candidate
+    moved to the front, with no learned support; without that part, the part `intuition` wants it only when the
+    learned estimate supports it (`estimate()`); when the estimate abstains the static order stands. Mode `active`
+    moves it (the order of the other candidates kept; no new search), saves the new order in the task's checkpoint
+    (a resumed task reads in that order: `resumed`) and read() drops whatever was fetched ahead; the decision's
+    chosen word is SEEK, its existing word the static next one, and when the learned estimate made the change its
+    contribution names the version and associations read. Mode `shadow` records the would-be move (and, when the
+    estimate would make it, a contribution in mode shadow) and changes nothing. `report(report)` writes the
+    `foresight` entry of report["monitoring"] in modes shadow and active: the cues, the accounts and independent
+    pages, the moves made or wanted, the decisions and the estimate.
+
+    THE ESTIMATE (`estimate()`, read once when the run opens the adapter). From the adopted version (mode active; in
+    mode shadow the shadow version, else the adopted one; mode observe reads nothing learned), the `order`
+    association of relations.SHARED_ORDER_KEY in the `shared` scope: how often choosing the observation that
+    separates the explanations settled a redundant confirmation, in every domain and scope. learn.py counts each
+    such research record of this scope into that shared row as well as into the scope's own rows, so the two are
+    not added (that would count this scope's records twice): the local rows (this scope's `order` associations whose
+    cues hold redundant_confirmation and whose choice is SEEK, merged) stand in only when the shared row is absent.
+    The counts are decayed to now and read as estimate.binary_estimate; it SUPPORTS the move when it does not
+    abstain (support of at least five outcomes and a 90 % interval no wider than 0.5) and its forecast is above one
+    half (the separating observation settled the question more often than not)."""
 
     def __init__(self, run, mode: str, parts: frozenset):
         self.run, self.mode, self.parts = run, mode, parts
@@ -279,10 +303,12 @@ class Adapter:
         self.situation = Situation()
         self.pending = None                   # (decision id, canonical URL of the chosen candidate, its word, cues)
         self.decisions = 0
+        self.reorders, self.would = [], []    # the moves made (active) and wanted (shadow)
         self.scope = fconfig.research_scope(run.db, run.project)
         for doc in list(run.documents):       # a resumed run's pages read before the interruption
             self._add(doc)
         self._update()
+        self.learned = self.estimate()
 
     def _failed(self, exc) -> None:
         """Any defect of the adapter switches it off for the rest of the run (research goes on as with the mode off);
@@ -306,6 +332,35 @@ class Adapter:
             return temporal.is_stale(newest, freshness, now, ttl_overrides=self.run.ttl_overrides())[0]
         everything = [c for _, found in self.pages for c in found]
         self.situation = situation(self.pages, self.run.scored(everything) if everything else [], stale=stale)
+
+    def estimate(self) -> dict | None:
+        """The learned estimate for moving a candidate from another origin forward (class docstring): {"version",
+        "assoc", "estimate" (an estimate.Estimate, None when nothing is held), "supported"}; None when nothing learned
+        is read (mode observe, the part `intuition` off, or no version)."""
+        from functools import reduce
+        from ..foresight import store as fstore
+        from ..foresight.estimate import Table, binary_estimate, merge
+        if self.mode not in ("shadow", "active") or "intuition" not in self.parts:
+            return None
+        db = self.run.db
+        version = fstore.current(db, "adopted") if self.mode == "active" else (
+            fstore.current(db, "shadow") or fstore.current(db, "adopted"))
+        if version is None:
+            return None
+        shared = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY)
+        rows = [shared] if shared is not None and shared["state"] == "active" else []
+        if not rows:
+            for a in fstore.assoc_rows(db, version, scope=self.scope, kind="order"):
+                cues, choice = relations.parse_key(a["key"])
+                if choice == SEEK and "redundant_confirmation" in cues:
+                    rows.append(a)
+        if not rows:
+            return {"version": version, "assoc": (), "estimate": None, "supported": False}
+        table, now = Table(), self.run.clock()
+        table.load(relations.SHARED_ORDER_KEY, reduce(merge, [fstore.cell_of(a) for a in rows]))
+        found = binary_estimate(table.cell(relations.SHARED_ORDER_KEY, now), now)
+        return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found,
+                "supported": not found.abstained and found.forecast > 0.5}
 
     # ---- what is read -----------------------------------------------------------------------------------------------
     def _sources(self) -> dict:
@@ -352,16 +407,107 @@ class Adapter:
             unread = self._words(picked, i, read)
             if not unread or unread[0][0] != i:
                 return False
-            existing = chosen = unread[0][2]
-            self._commit(unread, existing, chosen)
-            return False
+            return self._decide(picked, i, unread)
         except state.LostLease:
             raise
         except Exception as exc:  # noqa: BLE001 - foresight never costs the task its reading
             self._failed(exc)
             return False
 
-    def _commit(self, unread, existing, chosen, *, scores=None, route=None, why=(), version=None, evidence=()):
+    def _decide(self, picked, i, unread) -> bool:
+        from ..foresight import store as fstore
+        existing = chosen = unread[0][2]
+        target = next(((j, key) for j, key, w in unread[1:] if w == SEEK), None)
+        trigger = "redundant_confirmation" in self.situation.cues and existing != SEEK and target is not None
+        instinct = "instinct" in self.parts
+        learned = self.learned
+        by_learning = bool(learned and learned["supported"]) and not instinct
+        want = trigger and (instinct or by_learning)
+        allowed = {w for _, _, w in unread}
+        scores, route, why, version, evidence = None, None, (), None, ()
+        if learned is not None:
+            found = learned["estimate"]
+            version, evidence = learned["version"], learned["assoc"]
+            why = ("no_estimate",) if found is None else (
+                ("intuition_abstained",) if found.abstained else ("intuition_supported",))
+            route = "intuition" if want and by_learning else "existing"
+            if found is not None and SEEK in allowed:
+                scores = {SEEK: found.forecast}
+        moved = want and self.mode == "active"
+        if moved:
+            chosen = SEEK
+        decision_id = self._commit(unread, existing, chosen, chosen_key=target[1] if moved else unread[0][1],
+                                   scores=scores, route=route, why=why, version=version, evidence=evidence)
+        if not want:
+            return False
+        r = picked[target[0]][0]
+        record = {"after_pages": len(self.pages), "moved": r.url, "by": "learned" if by_learning else "instinct"}
+        if by_learning:
+            fstore.contribution(self.run.db, decision_id, version=version, assoc=evidence,
+                                mode="product" if moved else "shadow", unlearned=existing)
+        if not moved:
+            self.would.append(record)
+            return False
+        picked.insert(i, picked.pop(target[0]))
+        self.reorders.append(record)
+        self._save_order(picked)
+        return True
+
+    def _save_order(self, picked) -> None:
+        """The task's checkpoint keeps the order read() now follows, so a resumed task reads in it (`resumed`)."""
+        from .extract import canonical_url
+        order = []
+        for r, _ in picked:
+            try:
+                order.append(canonical_url(r.url))
+            except Exception:     # noqa: BLE001 - select() dropped these already
+                continue
+        self.run.save(selected=[{"url": r.url, "provider": r.provider, "api": api} for r, api in picked],
+                      foresight={"order": order, "reorders": list(self.reorders)})
+
+    def resumed(self, picked) -> list:
+        """`picked` (select's static order) in the order a reorder of this task saved before it was interrupted, mode
+        active only; the static order otherwise."""
+        from .extract import canonical_url
+        held = self.run.checkpoint.get("foresight") if self.mode == "active" and not self.broken else None
+        if not isinstance(held, dict) or not isinstance(held.get("order"), list):
+            return picked
+        rank = {k: n for n, k in enumerate(held["order"]) if isinstance(k, str)}
+        self.reorders = [x for x in held.get("reorders") or () if isinstance(x, dict)]
+
+        def place(item):
+            n, (r, _) = item
+            try:
+                return (rank.get(canonical_url(r.url), len(rank)), n)
+            except Exception:     # noqa: BLE001 - kept where it stood
+                return (len(rank), n)
+        return [x for _, x in sorted(enumerate(picked), key=place)]
+
+    def entry(self) -> dict:
+        """The `foresight` entry of report["monitoring"] (class docstring): numbers and fixed words, and the URLs of
+        the candidates moved or that would have been."""
+        s, learned = self.situation, self.learned
+        found = learned and learned["estimate"]
+        return {"mode": self.mode, "cues": list(s.cues.words), "accounts": s.accounts, "independent": s.independent,
+                "pages": len(self.pages), "decisions": self.decisions, "reordered": list(self.reorders),
+                "would_reorder": list(self.would),
+                "estimate": None if not found else {
+                    "forecast": round(found.forecast, 4), "support": round(found.support, 3),
+                    "interval": [round(found.interval90[0], 4), round(found.interval90[1], 4)],
+                    "abstain": list(found.abstain_reasons), "supported": learned["supported"]}}
+
+    def report(self, report: dict) -> None:
+        """Write the entry into report["monitoring"] (modes shadow and active; observe writes only the records)."""
+        if self.broken or self.mode not in ("shadow", "active") or not isinstance(report, dict):
+            return
+        try:
+            held = report.get("monitoring") if isinstance(report.get("monitoring"), dict) else {}
+            report["monitoring"] = {**held, "foresight": self.entry()}
+        except Exception as exc:   # noqa: BLE001 - foresight never costs the owner the answer
+            self._failed(exc)
+
+    def _commit(self, unread, existing, chosen, *, chosen_key, scores=None, route=None, why=(), version=None,
+                evidence=()):
         import hashlib
         from ..foresight import store as fstore
         run, s = self.run, self.situation
@@ -382,7 +528,6 @@ class Adapter:
             observations=[f"source:{sid}" for sid in read_ids] + [_digest16(key) for _, key, _ in unread],
             refs=[("task", str(run.id))] + [("source", str(sid)) for sid in read_ids])
         self.decisions += 1
-        chosen_key = next(key for _, key, w in unread if w == chosen) if chosen != existing else unread[0][1]
         self.pending = (decision_id, chosen_key, chosen, s.cues)
         return decision_id
 

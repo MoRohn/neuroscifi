@@ -1741,6 +1741,8 @@ class _Run:
             self.done("reading")
             return
         picked = self.select(assessment)
+        if self.foresee is not None:
+            picked = self.foresee.resumed(picked)     # the order a foresight reorder saved before an interruption
         self.save(selected=[{"url": r.url, "provider": r.provider, "api": api} for r, api in picked])
         api_cap = max(0, self.budget.max_pages - self.web_reserve(picked))
         deferred = []
@@ -2911,6 +2913,8 @@ def _execute(db, task_id, services, *, resume):
     if report is not None and status in ("completed", "partial") and (run.cfg.answer_monitoring or
                                                                       run.cfg.selective_answering):
         _monitor(run, report)
+    if report is not None and status in ("completed", "partial") and run.foresee is not None:
+        run.foresee.report(report)        # PREDICTIVE: report["monitoring"]["foresight"], modes shadow and active
     run.usage.seconds = round(run.elapsed(), 3)
     emission = _emission(db, task_id, report, status, now)     # ADR-067: read before the file is locked
     try:

@@ -206,9 +206,10 @@ class Bench:
         from neuroscifi.instance import store
         from neuroscifi.webcortex import services as svc_mod, state
         from neuroscifi.webcortex.providers.corpus import CorpusProvider
+        Path(tmp_path).mkdir(parents=True, exist_ok=True)
+        self.path = Path(tmp_path) / "research.sqlite"
         self.web = A.build_web().start()
         self.web.server.handle_error = lambda request, client_address: None
-        self.path = Path(tmp_path) / "research.sqlite"
         self.db = store.create(self.path, C.T0, note="research foresight test")
         state.set_config(self.db, {"enabled": True, "min_domain_interval": 0.0}, C.T0)
         if mode is not None:
@@ -314,3 +315,165 @@ def test_a_forgotten_task_takes_its_decisions(observed):
     with store.write(bench.db):
         bench.db.execute("DELETE FROM web_tasks WHERE id=?", (done["id"],))
     assert len(fstore.decisions(bench.db)) == before - 4
+
+
+# ---- shadow and active (item 3) ---------------------------------------------------------------------------------------
+
+def run_all(tmp_path, mode=None, parts=None, *, prepare=None, read_ahead=None):
+    bench = Bench(tmp_path, mode, parts)
+    try:
+        if read_ahead is not None:
+            from neuroscifi.webcortex import state
+            state.set_config(bench.db, {"read_ahead": read_ahead}, C.T0)
+        if prepare is not None:
+            prepare(bench.db)
+        out = {}
+        for case in A.CASES:
+            done, read = bench.run(case)
+            out[case["id"]] = {"read": read, "label": done["result"]["verdict"]["label"],
+                               "sources": [s["url"] for s in done["result"]["sources"]],
+                               "pages": done["usage"]["pages"],
+                               "entry": (done["result"].get("monitoring") or {}).get("foresight"), "id": done["id"],
+                               "prefetch_unused": done["usage"].get("prefetch_unused_requests", 0)}
+        from neuroscifi.foresight import store as fstore
+        out["decisions"] = fstore.decisions(bench.db)
+        out["refs"] = {d["id"]: fstore.refs(bench.db, d["id"]) for d in out["decisions"]}
+        return out
+    finally:
+        bench.close()
+
+
+def learned_support(n=10, p_unresolved=0.1, seed=0):
+    """A prepare step: action-side records (tests/foresight/synthetic.py) where choosing the separating observation
+    after a bare acknowledgement settled the question, consolidated and adopted (the harness decides)."""
+    import synthetic
+    from neuroscifi.foresight import learn, relations, store as fstore
+
+    def prepare(db):
+        situation = synthetic.Situation(relations.cues("acknowledged_only"), "other_view", p_unresolved=p_unresolved)
+        synthetic.write(db, synthetic.stream(seed, n, [situation], scope=synthetic.scope("action"),
+                                             start=C.T0 - 30 * 86400))
+        made = learn.consolidate(db, C.T0, budget=1000)
+        fstore.to_shadow(db, made["version"], C.T0, by="harness")
+        fstore.adopt(db, made["version"], C.T0, by="harness")
+    return prepare
+
+
+@pytest.fixture(scope="module")
+def baseline_runs(tmp_path_factory):
+    return run_all(tmp_path_factory.mktemp("off"))
+
+
+def strip(runs):
+    return {k: {x: v[x] for x in ("read", "label", "sources", "pages")} for k, v in runs.items() if k in
+            {c["id"] for c in A.CASES}}
+
+
+def test_shadow_changes_no_order_and_records_the_would_be_move(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "shadow", ["instinct"])
+    assert strip(runs) == strip(baseline_runs)
+    plus = runs["announcement-plus-independent"]["entry"]
+    assert plus["reordered"] == [] and plus["would_reorder"][0] == {
+        "after_pages": 2, "by": "instinct", "moved": A.BY_ID["R09"]["url"]}
+    assert runs["independent-three"]["entry"]["would_reorder"] == []
+    assert runs["announcement-only"]["entry"]["would_reorder"] == []      # nothing from another origin to move
+    assert all(d["chosen"] == d["context"]["existing"] for d in runs["decisions"])
+    assert baseline_runs["announcement-plus-independent"]["entry"] is None
+
+
+def test_active_with_the_fixed_rule_reads_the_lab_record_third_and_leaves_the_rest(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "active", ["instinct"])
+    assert runs["announcement-plus-independent"]["read"] == ["R05", "R06", "R09", "R08", "R07"]
+    for case in A.CASES:
+        assert runs[case["id"]]["label"] == baseline_runs[case["id"]]["label"] == "supported"
+        assert sorted(runs[case["id"]]["sources"]) == sorted(baseline_runs[case["id"]]["sources"])
+    assert runs["announcement-only"]["read"] == baseline_runs["announcement-only"]["read"]
+    assert runs["independent-three"]["read"] == baseline_runs["independent-three"]["read"]
+    assert runs["independent-three"]["entry"]["reordered"] == []                   # no unnecessary interruption
+    moved = [d for d in runs["decisions"] if d["chosen"] != d["context"]["existing"]]
+    assert len(moved) == 1 and moved[0]["chosen"] == "seek_separating_observation"
+    assert moved[0]["contribution"] is None and moved[0]["resolution"] == "supported"   # the fixed rule, nothing learned
+
+
+def test_active_without_learned_support_keeps_the_static_order(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "active", ["intuition"])
+    assert strip(runs) == strip(baseline_runs)
+    assert runs["announcement-plus-independent"]["entry"]["estimate"] is None
+
+
+def test_active_with_too_little_learned_support_abstains_and_keeps_the_order(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "active", ["intuition"], prepare=learned_support(n=3))
+    assert strip(runs) == strip(baseline_runs)
+    found = runs["announcement-plus-independent"]["entry"]["estimate"]
+    assert found["abstain"] == ["thin_support", "wide_interval"] and not found["supported"]
+
+
+def test_active_with_supported_learned_estimate_moves_the_lab_record_and_names_what_changed_it(tmp_path):
+    from neuroscifi.foresight import relations
+    runs = run_all(tmp_path, "active", ["intuition"], prepare=learned_support())
+    assert runs["announcement-plus-independent"]["read"] == ["R05", "R06", "R09", "R08", "R07"]
+    assert runs["independent-three"]["entry"]["reordered"] == []
+    entry = runs["announcement-plus-independent"]["entry"]
+    assert entry["reordered"][0]["by"] == "learned" and entry["estimate"]["supported"]
+    moved = [d for d in runs["decisions"] if d["chosen"] != d["context"]["existing"] and d["domain"] == "research"]
+    assert len(moved) == 1 and moved[0]["route"] == "intuition" and moved[0]["why"] == ["intuition_supported"]
+    c = moved[0]["contribution"]
+    assert c["mode"] == "product" and c["unlearned"] == "repeat_acknowledgement" and c["version"] == moved[0][
+        "policy_version"] and c["assoc"] == moved[0]["evidence"]
+    assert moved[0]["scores"]["seek_separating_observation"] > 0.5
+    assert relations.SHARED_SCOPE not in {d["scope"] for d in runs["decisions"]}
+
+
+def test_a_supported_estimate_against_seeking_keeps_the_order(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "active", ["intuition"], prepare=learned_support(n=12, p_unresolved=0.9))
+    assert strip(runs) == strip(baseline_runs)
+    found = runs["announcement-plus-independent"]["entry"]["estimate"]
+    assert found["abstain"] == [] and found["forecast"] < 0.5 and not found["supported"]
+
+
+def test_read_ahead_and_one_page_at_a_time_read_the_same_after_a_reorder(tmp_path):
+    one = run_all(tmp_path / "one", "active", ["instinct"], read_ahead=1)
+    four = run_all(tmp_path / "four", "active", ["instinct"], read_ahead=4)
+    assert strip(one) == strip(four)
+    assert one["announcement-plus-independent"]["read"][2] == "R09"
+
+
+def test_a_resumed_task_reads_in_the_order_its_reorder_saved(tmp_path, monkeypatch):
+    from neuroscifi.webcortex import orchestrator, services as svc_mod, state
+    from neuroscifi.webcortex.providers.corpus import CorpusProvider
+
+    class Crash(BaseException):
+        """The worker process dying (nothing in the run catches a BaseException)."""
+
+    bench = Bench(tmp_path, "active", ["instinct"])
+    original = orchestrator._Run.record
+    lab = A.BY_ID["R09"]["url"]
+
+    def record(run, doc, **kwargs):
+        if doc.url == lab:
+            raise Crash()
+        return original(run, doc, **kwargs)
+    try:
+        case = A.CASES[1]
+        monkeypatch.setattr(orchestrator._Run, "record", record)
+        task = orchestrator.submit(bench.db, case["question"], C.T0 + 60, origin="bench")
+        with pytest.raises(Crash):
+            orchestrator.run(bench.db, task["id"], bench.services)
+        mid = state.task(bench.db, task["id"])
+        assert mid["status"] == "reading" and len(mid["checkpoint"]["documents"]) == 2
+        order = mid["checkpoint"]["foresight"]["order"]
+        assert order.index(lab) == 2 < order.index(A.BY_ID["R08"]["url"])  # the saved order: the lab record next
+        monkeypatch.setattr(orchestrator._Run, "record", original)
+        # the fixed rule switched off before the resume: only the saved order can put the lab record first
+        fconfig.set_mode(bench.db, "active", [])
+        later = svc_mod.build(bench.db, bench.path, fixture=bench.web,
+                              providers=[CorpusProvider(A.search_results())], clock=lambda: C.T0 + 120,
+                              sleep=lambda seconds: None)
+        with R._Watch() as watch:
+            done = orchestrator.resume(bench.db, task["id"], later)
+        assert done["status"] == "completed", done["error"]
+        resumed = [R._origin_of(u) for u in watch.read]
+        assert resumed[:2] == ["R05", "R06"] and resumed[2:] == ["R09", "R08", "R07"]
+        assert done["result"]["monitoring"]["foresight"]["reordered"][0]["moved"] == lab
+    finally:
+        bench.close()
