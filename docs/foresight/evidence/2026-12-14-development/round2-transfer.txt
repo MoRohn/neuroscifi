@@ -1,0 +1,38 @@
+Research transfer (development, exploratory, not evidence); source experience: real action records of /tmp/claude-1000/s/272056370151/scratchpad/r2/tr/full0.sqlite (174)
+
+arm                case                           before indep. pages sentence  true label        reorders
+current            announcement-only                          -     4       no    no supported           0
+current            announcement-plus-independent              4     5       no    no supported           0
+current            independent-three                          0     3       no     - supported           0
+instinct           announcement-only                          -     4      yes   yes supported           0
+instinct           announcement-plus-independent              2     5      yes   yes supported           1
+instinct           independent-three                          0     3       no     - supported           0
+learned-local      announcement-only                          -     4      yes   yes supported           0
+learned-local      announcement-plus-independent              4     5      yes   yes supported           0
+learned-local      independent-three                          0     3       no     - supported           0
+transfer-present   announcement-only                          -     4      yes   yes supported           0
+transfer-present   announcement-plus-independent              4     5      yes   yes supported           0
+transfer-present   independent-three                          0     3       no     - supported           0
+transfer-removed   announcement-only                          -     4      yes   yes supported           0
+transfer-removed   announcement-plus-independent              4     5      yes   yes supported           0
+transfer-removed   independent-three                          0     3       no     - supported           0
+transfer-shuffled  announcement-only                          -     4      yes   yes supported           0
+transfer-shuffled  announcement-plus-independent              4     5      yes   yes supported           0
+transfer-shuffled  independent-three                          0     3       no     - supported           0
+
+current            estimate read: none (nothing learned is read)
+instinct           estimate read: none (nothing learned is read)
+learned-local      estimate read: forecast 0.75, support 6.0, interval [0.4793, 0.9466], abstains no, supports the move: no
+                   practice tasks until the estimate supports the move: - of 6
+transfer-present   estimate read: forecast 0.9, support 8.0, interval [0.7169, 0.9943], abstains no, supports the move: no
+                   source records: 174; shared rows: [('cue', 'acknowledged_only', 9.0, 0.0), ('cue', 'contradiction', 3.0, 0.0), ('cue', 'independent_observation', 4.0, 0.0), ('cue', 'redundant_confirmation', 9.0, 0.0), ('cue', 'stale', 4.0, 0.0), ('order', 'redundant_confirmation|seek_separating_observation', 8.0, 8.0), ('order', 'seek_separating_observation', 8.0, 8.0)]
+transfer-removed   estimate read: nothing held for the move
+                   source records: 174; shared rows: [('cue', 'acknowledged_only', 9.0, 0.0), ('cue', 'contradiction', 3.0, 0.0), ('cue', 'independent_observation', 4.0, 0.0), ('cue', 'redundant_confirmation', 9.0, 0.0), ('cue', 'stale', 4.0, 0.0), ('order', 'redundant_confirmation|seek_separating_observation', 8.0, 8.0), ('order', 'seek_separating_observation', 8.0, 8.0)]; after removal: []
+transfer-shuffled  estimate read: forecast 0.8, support 3.0, interval [0.4729, 0.9873], abstains ['thin_support', 'wide_interval'], supports the move: no
+                   source records: 174; shared rows: [('cue', 'acknowledged_only', 5.0, 0.0), ('cue', 'contradiction', 1.0, 0.0), ('cue', 'independent_observation', 4.0, 0.0), ('cue', 'redundant_confirmation', 5.0, 0.0), ('cue', 'stale', 2.0, 0.0), ('order', 'redundant_confirmation|seek_separating_observation', 3.0, 3.0), ('order', 'seek_separating_observation', 3.0, 3.0)]
+
+present_before_removed: no
+present_before_shuffled: no
+control_unchanged: yes
+fixed_rule_alone_same_benefit: yes
+transfer_shown: no

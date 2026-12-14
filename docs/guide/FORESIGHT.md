@@ -7,8 +7,9 @@ Foresight is built to let your Neuro agent learn from its own past decisions whi
 familiar shortcut has stopped being safe, and when to stop and ask you. Before each such decision it writes down what
 it expects; once the result is known it marks that expectation as right, wrong or unknown. Only after you adopt what it
 drew from those records can that change which check it makes first or when it pauses, never what it is allowed to do.
-In every run measured so far (a stand-in model on development tasks), nothing it learned has changed a choice: what
-changed its behaviour were its fixed rules and your corrections.
+In the runs measured so far (a stand-in model on development tasks), what it learned changed only which view it read
+first after an update, and never whether a task succeeded: what changed outcomes were its fixed rules and your
+corrections.
 
 ## It ships off
 
@@ -24,11 +25,7 @@ independently; tool titles are kept; the database gains foresight's tables): ADR
 | `off` (the default) | No decision is recorded and nothing drawn from decisions is used. |
 | `observe` | Decisions are recorded; nothing drawn from them is used. |
 | `shadow` | Decisions are recorded and the version on trial notes what it would have chosen; that changes nothing. |
-| `active` | The fixed rules act, your corrections apply, and the version in use may change which check is made first or when to pause. Permissions and the words a check gives its result never change. |
-
-The command itself still describes `active` as "permissions, checks and their results never change". That is not
-exact: in `active`, your correction of a place chooses which view the final check reads there, and an update that the
-readings show did not land is made once more.
+| `active` | The fixed rules act, your correction of a place chooses which view the final check reads there, and the version in use may change which view is read first or when to pause. An update the readings show did not land is made once more. Permissions and the words a check gives its result never change. |
 
 In `active` with no version in use yet, only the fixed rules (and your corrections) apply: after an update that only the service
 acknowledged, read the record back once; never repeat an update whose outcome is uncertain before a reading can
@@ -131,6 +128,9 @@ the statement is true. In `shadow` the sentence is kept in the report's monitori
   and nothing drawn from decisions is used). A restore of a checkpoint never undoes a rollback.
 - `nsf nervous foresight mode off` (nothing recorded or used) or `observe` (recorded, nothing used).
 - `nsf nervous foresight forget-correction ID`: one correction goes; a restore never brings it back.
+- `nsf nervous foresight forget-place PLACE`: everything foresight holds for one place (as its grant names it: a
+  folder, a server or a domain) goes: its decision records, your corrections there and what was learned there.
+  Revoking a grant alone does not forget the place.
 - Forgetting a task, an action episode or a source (`nsf forget`) takes the decision records that name it.
 
 ## What is known not to work yet
@@ -141,24 +141,29 @@ the statement is true. In `shadow` the sentence is kept in the report's monitori
 - **No service procedure can be learned on this tree.** A service call's arguments are text the model writes, and
   only their length is recorded, so induction stops before a service skill exists; a service skill could also only
   be checked by replay. A skill's learned exceptions are therefore tested with file and terminal skills.
-- **Transfer between acting and research is not shown beyond the fixed rule.** With source experience from real
-  action records (stand-in runs), the carried-over association made research read the independent page sooner, but
-  so did the same records with their outcomes shuffled, and so did the fixed rule alone.
+- **Transfer between acting and research is not shown.** Before the repairs, the association carried over from real
+  action records made research read the independent page sooner, but so did the same records with their outcomes
+  shuffled, and so did the fixed rule alone. Since the repairs, shuffled outcomes no longer move anything, but neither
+  do the true ones: your Neuro agent's own read-backs no longer count as shared evidence, and what is left is too
+  thin to beat the rate known without the cue.
 - **The research rule is hand-written.** Whether pages share one origin is decided by English word patterns
   (announcement words, reporting verbs, words for a first-hand check), tested on invented pages of fictional
   companies.
 - **The claim label and the new sentence can disagree.** When every account traces back to one announcement, the
   claim's label still reads "supported" while the new sentence says independent confirmation is still missing.
-- **Nothing learned has changed a choice yet.** In every measured run, the decisions taken through learned estimates
-  chose exactly what the fixed rule would have chosen (0 decisions where the learned choice differed), so the learned
-  parts have not been shown to do anything. A repair is under way; until it is measured, do not expect `active` to
-  behave differently from the fixed rules plus your corrections.
-- **`active` is not recommended yet.** Reviews found defects that are being fixed (an update that was not an edit
-  could be called "not landed"; your answer was matched by a part of a view's name). Leave foresight `off` or use
-  `observe` until the status page says otherwise.
+- **What it learns has not made a task succeed.** Before the repairs of 2026-12-14 nothing learned changed a choice.
+  Since then, in a second look on fresh tasks, learning changed which view was read first in 27 decisions of 272
+  tasks; the tasks that succeeded were the same as with the fixed rules alone (144 of 272), the extra readings cost
+  about 1 % more operations, and the lookahead (`deliberation`) lost one task. In `active`, expect the fixed rules
+  plus your corrections; expect nothing more from a version you adopt.
+- **The registered comparison measured older code.** The reviews' defects (an update that was not an edit could be
+  called "not landed"; your answer was matched by a part of a view's name) were fixed after it; the second look
+  measured the fixed code.
 - **The fixed rules cost readings.** With them, an action task made about 6.5 operations instead of 5.9 on the
   stand-in model.
 - **Some controls have no command.** Turning off one learned part (`instinct`, `intuition`, `deliberation`, `reflex`,
-  `ego`, `correction`), replaying one decision without what was learned, and forgetting everything foresight holds
-  about one place exist as code the evaluator and the tests use, not as owner commands.
+  `ego`, `correction`) and replaying one decision without what was learned exist as code the evaluator and the tests
+  use, not as owner commands. `nsf nervous foresight mode active --explore RATE` (0 to 0.25, 0 by default) makes that
+  share of after-update decisions read the other view first so the order can be learned; it was 0 in every measured
+  run.
 - **Records are not removed by age.** A decision record stays until what it names is forgotten.

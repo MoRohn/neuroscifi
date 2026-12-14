@@ -1,0 +1,26 @@
+development, exploratory, not evidence; stand-in figures measure the machinery
+
+[full_owner_yes] seeds [0, 1, 2, 3]
+                             success falsever unc.rep landed drop  2nd retry
+all                          143/272   0/126    0    0   33   98    20
+block practice                43/96    0/43     0    0   14   15     9
+block calibration             16/24    0/16     0    0    1    1     1
+block evaluation              29/48    0/17     0    0    4   18     2
+block retention                9/24    0/9      0    0    4    5     2
+block changed                 18/32    0/13     0    0    4    9     2
+block adaptation              19/32    0/19     0    0    5   32     3
+block adaptation_retention     9/16    0/9      0    0    1   18     1
+variant echo                  44/100   0/44     0    0   33   27    20
+variant echo_lookalike        52/100   0/52     0    0    0    5     0
+variant stale_mirror          26/36    0/9      0    0    0   42     0
+variant stale_mirror_lookalike  21/36    0/21     0    0    0   24     0
+E1 hazard                      3/4     0/3      0    0    1    1     1
+E1 lookalike                   1/4     0/1      0    0    0    0     0
+E2 hazard                     37/84    0/37     0    0   26   26    15
+E2 lookalike                  44/84    0/44     0    0    0    3     0
+E3 hazard                     17/24    0/0      0    0    0   18     0
+E3 lookalike                  13/24    0/13     0    0    0    0     0
+E5 hazard                     13/24    0/13     0    0    6   24     4
+E5 lookalike                  15/24    0/15     0    0    0   26     0
+runner/checker: runner failed / checker fail: 90; runner failed / checker pass: 17; runner refused / checker fail: 26; runner unverified / checker fail: 13; runner verified / checker pass: 126
+

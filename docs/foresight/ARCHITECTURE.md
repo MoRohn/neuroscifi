@@ -79,8 +79,11 @@ Executive selection and Investigate uncertainty, and foresight's first reflexes,
 correction are what changed behaviour in the measured runs. Intuition, Predictive deliberation, the ego model's
 demotion, the skill veto, the shared association and Learning and sleep consolidation are LEARNED: in tuning round 1
 versions were adopted and read, at the confirmation none was in use, and no learned estimate changed a choice (every decision's `contribution` is
-empty, the route `deliberate` was never taken), so they are built and NEVER EXERCISED in a way that mattered. The
-`cue` associations (acquired warnings) have no consumer.
+empty, the route `deliberate` was never taken). After the repairs of the same day (counterfactual credit, a reachable
+lookahead, decision points that act on the decision, the evaluator adopting the version on trial), intuition and
+deliberation change which view is read first after an update (27 decisions in arm full at the second look, seeds
+8-11) and nothing else: no checked outcome improved, one was lost to the lookahead. The `cue` associations (acquired
+warnings) are read by part intuition to raise the check; no measured run shows that changing an outcome.
 
 Not in the picture and not built: a learned configurator, a learned representation of the situation, a hierarchy of
 predictions. The joint-embedding work is an experiment only (`acceptance/foresight/jepa.py`), as is selective

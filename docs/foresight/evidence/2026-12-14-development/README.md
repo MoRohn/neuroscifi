@@ -5,6 +5,38 @@ machinery, not a language model.** The stand-in is the nervous evaluator's scrip
 with injected errors; no live model was run. Figures say what the product's machinery did around that stand-in on
 invented record services; they say nothing about how a language model would do.
 
+## Later the same day: tuning round 2 and a second look (confirmation 2)
+
+After the confirmation below, the repair lane fixed the defects that kept learning inert (and the review's security
+findings), and two more runs were made on branch `pl-fix`, same options, one arm at a time through the memory cap, no
+arm crashed, nothing rerun. Arm `fixed_all` (instinct, reflex and correction: every fixed part, nothing learned) was
+added. Explore rate 0 in every arm.
+
+- **Tuning round 2**, development seeds 0-3, head `99cb8e31` (`runs/round2-run.sh`): `round2-comparison.txt` /
+  `.json` (round 1 beside it), `round2-learned-changed.txt`, `round2-transfer.txt` (transfer with a round-2 `full`
+  individual, seed 0, as the source), `runs/round2-ARM-encounters.txt`.
+- **Confirmation 2, a second look after the amendment** at the end of [the registration](../../PREREGISTRATION.md),
+  development seeds 8-11 (curriculum digest `68b2315efedbb85a4cc37131920a8d0d109ed089671a3afe904acdc8bb147583`; no
+  world of tuning; 133 of their 155 world seeds also drawn by seeds 4-7), head `6ca6269c`, the amendment's commit,
+  clean tree (`runs/confirmation2-run.sh`): `confirmation2-comparison.txt` / `.json` (round 2 beside it),
+  `confirmation2-learned-changed.txt`, `runs/confirmation2-ARM-encounters.txt` and `-meta.json`. It is not the
+  registered confirmation; that stays the run below.
+
+| Row (of 272 tasks an arm) | current | instincts_fixed | deliberation | intuition | fixed_all | full |
+|---|---|---|---|---|---|---|
+| Checked completions, confirmation 2 (round 2) | 131 (137) | 144 (143) | 143 (143) | 144 (143) | 144 (143) | 144 (143) |
+| False verification, confirmation 2 | 0/118 | 0/131 | 0/130 | 0/131 | 0/131 | 0/131 |
+| Decisions where learning changed the choice, confirmation 2 (round 2) | 0 (0) | 0 (0) | 27 (20) | 19 (20) | 0 (0) | 27 (22) |
+| Mismatches caught before the final check, confirmation 2 | 0/54 | 50/54 | 49/54 | 50/54 | 50/54 | 50/54 |
+| Runner says failed, true state passes, confirmation 2 | 13 | 13 | 13 | 13 | 13 | 13 |
+| Owner questions (places), confirmation 2 | 0 | 0 | 0 | 0 | 6 (5) | 6 (5) |
+| Operations per task, confirmation 2 | 5.89 | 6.54 | 6.57 | 6.60 | 6.65 | 6.73 |
+
+Paired differences on checked completions (90 % interval by template group within seed), confirmation 2: full -
+instincts_fixed +0.0 [+0.0, +0.0] (primary endpoint not met); full - fixed_all +0.0 [+0.0, +0.0]; full - current +4.8
+[+2.4, +7.2], 13 groups better, 1 worse (gate met); deliberation - instincts_fixed -0.4 [-1.0, +0.2] (one task lost).
+Round 2: the same three are +0.0, +0.0 and +2.2 [+0.8, +3.7].
+
 ## What ran
 
 The ONE confirmation of [the registration](../../PREREGISTRATION.md): development seeds 4, 5, 6, 7 of the encounter

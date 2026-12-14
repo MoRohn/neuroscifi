@@ -180,6 +180,17 @@ still missing." Nothing changes a permission, how a result was checked, or a cla
 model only, with no gain shown so far ([guide](docs/guide/FORESIGHT.md), [status](docs/foresight/STATUS.md),
 [architecture](docs/foresight/ARCHITECTURE.md), ADR-147).
 
+Foresight repairs (2026-12-14, after its registered comparison): what is learned can now change a choice (other views
+read after one update count as evidence for reading them first, with no cost charged to them; the lookahead is
+reachable; every decision point acts on its decision), and the evaluator puts the learned version in use. In a second
+look on fresh tasks learning changed which view is read first in 27 decisions and no task's success (144 of 272 with
+or without it). An error inside foresight no longer fails a task (foresight turns off for the rest of that task); "did
+not land" is said only for an update of a named field; your answer to the views question must name a view exactly;
+the announcer's own page never counts as independent; decisions left open are resolved unknown; a rollback retires the
+versions built on the one rolled back. New: `nsf nervous foresight forget-place PLACE` (everything foresight holds for
+one place) and `nsf nervous foresight mode active --explore RATE` (0 by default); the help text of `active` now says
+what it does.
+
 Schema migrations (the individual's database: version 33 on `main` before the candidate, 38 now; [migrations](docs/operations/MIGRATIONS.md)):
 
 - 34: `web_task_premises`, what a finished task used and produced.

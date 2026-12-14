@@ -1,0 +1,13 @@
+Tuning round 2 (development seeds 0-3, head 99cb8e31): the tasks on which a decision event says learned_changed
+(the executed choice word, or the view read, differs from what the same point chooses with nothing learned;
+counterfactual records excluded; no explored reading in any arm, the rate is 0).
+development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model
+
+arm           tasks  checked pass (arm / reference)  operations (arm / reference)  runner failed, checker pass  choices changed (choice word, resolution)
+deliberation     15                          13 / 13                     126 / 125                        3 / 3  other_view: 10 supported, 10 unknown
+intuition        17                          16 / 16                     142 / 123                        4 / 4  other_view: 14 supported, 6 contradicted
+full             21                          18 / 18                     166 / 146                        5 / 5  other_view: 16 supported, 5 contradicted, 1 unknown
+
+reference: instincts_fixed for deliberation and intuition, fixed_all for full, on the same tasks (seed, task).
+Every changed choice is at the after-write decision: the learned order reads the other view first. No changed choice
+at before_retry, before_finish or skill matching. No task's checked outcome changed.
