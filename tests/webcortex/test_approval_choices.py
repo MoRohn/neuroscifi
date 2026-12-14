@@ -3,14 +3,16 @@ instance/approvals.py): for each type of approval asked there, the first ask off
 forward"; choosing it (console or command line) answers that ask as approved and saves the choice; the next ask of the
 type is not asked: it is answered as approved through the same path, and its record says "allowed by your standing
 choice"; a question of another type is still asked; asking again ("ask each time") takes effect at the next ask; a
-phone or voice cannot save the choice; and the step's own refusals still hold."""
+phone or voice cannot save the choice; and the step's own refusals still hold. A standing choice answers only for
+the owner's own work (research asked on the console here; tests/webcortex/test_v1_f4_standing_choice_origins.py has the
+other origins), and a monitor a phone proposes is always asked."""
 import pytest
 
 from neuroscifi.instance import approvals, executive, store
 from neuroscifi.instance.errors import Conflict, ValidationError
 from neuroscifi.webcortex import curiosity, knowledge, predictions, scheduler, state
 from test_consolidate import DAY, T0, consolidated, open_db, two_sources
-from test_curiosity import accepted
+from test_curiosity import accepted, pair
 
 ALLOWED = "allowed by your standing choice"
 
@@ -30,8 +32,8 @@ def _row(db, pid):
 
 
 def _offer(db, pid):
-    scope, question = db.execute("SELECT scope, question FROM pending WHERE id=?", (pid,)).fetchone()
-    return approvals.offered(db, approvals.type_of_question(scope, question))
+    (scope,) = db.execute("SELECT scope FROM pending WHERE id=?", (pid,)).fetchone()
+    return approvals.offered(db, approvals.type_of_question(db, pid, scope))
 
 
 # ---- knowledge.accept ---------------------------------------------------------------------------------------------
@@ -39,7 +41,7 @@ def _candidate(db, n, now):
     key = f"plover{n} latest version"
     _, out = consolidated(db, [two_sources(text=f"Plover{n} 2.{n}.0 is the latest plover{n} release.", key=key,
                                            hosts=(f"a{n}.example", f"b{n}.example"))], now,
-                          objective=f"What is the latest plover{n} release?")
+                          objective=f"What is the latest plover{n} release?", origin="console")
     kid = out["provisional"][0]
     (pid, question), = [r for r in _open(db, f"web:knowledge:{kid}")]
     return kid, pid, question
@@ -56,7 +58,7 @@ def test_accept_as_knowledge_offers_the_option_saves_it_and_the_next_offer_is_ac
     assert approvals.skipped(db, "knowledge.accept")["surface"] == "console"
     second, out = consolidated(db, [two_sources(text="Plover2 2.2.0 is the latest plover2 release.",
                                                 key="plover2 latest version", hosts=("a2.example", "b2.example"))],
-                               T0 + 2, objective="What is the latest plover2 release?")
+                               T0 + 2, objective="What is the latest plover2 release?", origin="console")
     kid2 = out["provisional"][0]
     assert _open(db, f"web:knowledge:{kid2}") == []                                   # not asked
     item = knowledge.row(db, kid2)
@@ -69,6 +71,14 @@ def test_accept_as_knowledge_offers_the_option_saves_it_and_the_next_offer_is_ac
 
 
 # ---- knowledge.keep -----------------------------------------------------------------------------------------------
+def _owners(db, key, text, hosts, now):
+    """An item of the owner's own research (asked on the console), accepted by the owner."""
+    _, out = consolidated(db, [pair(key, text, hosts, now - DAY)], now, objective=f"What is the latest {key} release?",
+                          origin="console")
+    knowledge.review(db, out["provisional"][0], True, now)
+    return out["provisional"][0]
+
+
 def _failed_prediction(db, kid, now):
     pred = predictions.record(db, kid, "still holds at the next refresh", now, now)
     predictions.check(db, pred["id"], {"consolidation": {"contested": [{"knowledge_id": kid, "reason": "x"}]}}, now)
@@ -76,16 +86,16 @@ def _failed_prediction(db, kid, now):
 
 
 def test_keep_it_as_knowledge_offers_the_option_and_the_next_dispute_keeps_it_marked(db):
-    first = accepted(db, "zlib latest version", "zlib 1.3.1 is the latest zlib release.", ("a.example", "b.example"),
-                     T0)
+    first = _owners(db, "zlib latest version", "zlib 1.3.1 is the latest zlib release.", ("a.example", "b.example"),
+                    T0)
     (pid, question), = _failed_prediction(db, first, T0 + 1)
     assert question.endswith("Keep it as knowledge?") and _offer(db, pid)["type"] == "knowledge.keep"
     assert approvals.offered(db, "knowledge.accept") is not None
     executive.resolve(db, pid, "keep it", T0 + 2, confirm=True, skip_forward=True, surface="cli")
     assert approvals.skipped(db, "knowledge.keep")["surface"] == "cli"
     assert approvals.skipped(db, "knowledge.accept") is None                      # the other type is still asked
-    second = accepted(db, "brotli latest version", "brotli 1.1.0 is the latest brotli release.",
-                      ("c.example", "d.example"), T0 + 3)
+    second = _owners(db, "brotli latest version", "brotli 1.1.0 is the latest brotli release.",
+                     ("c.example", "d.example"), T0 + 3)
     assert _failed_prediction(db, second, T0 + 4) == []                            # not asked: kept
     assert knowledge.row(db, second)["status"] == "accepted"
     (resolution,) = db.execute("SELECT resolution FROM pending WHERE scope=? AND question LIKE 'Prediction failed%'",
@@ -119,18 +129,16 @@ def test_replace_offers_the_option_that_says_it_cannot_be_undone_and_the_next_re
 
 
 # ---- monitor.proposal ---------------------------------------------------------------------------------------------
-def test_a_phones_monitor_proposal_offers_the_option_and_the_next_one_starts_marked(db):
+def test_a_phones_monitor_proposal_has_no_option_and_is_always_asked(db):
     phone = "pocket:" + "ab" * 8
     first = scheduler.monitor_add(db, "numpy releases", T0, interval=7200, authorized_by=phone)
-    assert first["status"] == "proposed" and _offer(db, first["pending_id"])["type"] == "monitor.proposal"
-    executive.resolve(db, first["pending_id"], "ok", T0 + 1, confirm=True, skip_forward=True, surface="console")
+    assert first["status"] == "proposed" and _offer(db, first["pending_id"]) is None
+    with pytest.raises(ValidationError, match="no option"):
+        executive.resolve(db, first["pending_id"], "ok", T0 + 1, confirm=True, skip_forward=True, surface="console")
+    assert _row(db, first["pending_id"]) == (None, None) and approvals.skipped(db, "monitor.proposal") is None
+    executive.resolve(db, first["pending_id"], "ok", T0 + 1, confirm=True)         # the owner answers it, as always
     second = scheduler.monitor_add(db, "pandas releases", T0 + 2, interval=7200, authorized_by=phone)
-    assert second["status"] == "active" and second["next_run_at"] == T0 + 2
-    assert _row(db, second["pending_id"]) == (T0 + 2, "allowed by your standing choice (start a monitor a phone "
-                                                     "proposes)")
-    approvals.choose(db, "monitor.proposal", False, "console", T0 + 3)
-    third = scheduler.monitor_add(db, "scipy releases", T0 + 4, interval=7200, authorized_by=phone)
-    assert third["status"] == "proposed" and _row(db, third["pending_id"]) == (None, None)
+    assert second["status"] == "proposed" and _row(db, second["pending_id"]) == (None, None)
 
 
 # ---- research.proposal --------------------------------------------------------------------------------------------

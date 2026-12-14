@@ -360,9 +360,11 @@ def feedback(db, subject, *, limit=5) -> list[dict]:
 MAX_QUESTION = 2000
 
 
-def open_question(db, scope, question, now) -> int:
+def open_question(db, scope, question, now, *, approval=None, task_id=None) -> int:
     """Open the web question of `scope`, or add `question` as an update to the one already open (one open question
-    per subject). Caller owns the transaction."""
+    per subject). `approval`: the type of approval the opener asks (instance/approvals.TYPES) when its scope alone does
+    not say it (consolidate's offer of a candidate: knowledge.accept); `task_id`: the task whose result opens it.
+    Caller owns the transaction."""
     found = db.execute("SELECT id, question FROM pending WHERE scope=? AND resolved_at IS NULL ORDER BY id LIMIT 1",
                        (scope,)).fetchone()
     if found:
@@ -373,18 +375,19 @@ def open_question(db, scope, question, now) -> int:
     pid = db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(NULL,'ask',?,?,?)",
                      (scope, question, now)).lastrowid
     projects.tag(db, "pending", pid, projects.of_scope(db, scope))
-    _standing_choice(db, pid, scope, question, now)
+    _standing_choice(db, pid, scope, question, now, approval, task_id)
     return pid
 
 
-def _standing_choice(db, pid, scope, question, now):
+def _standing_choice(db, pid, scope, question, now, type_id=None, task_id=None):
     """The owner chose to skip this type of question (instance/approvals.py): answer it as approved now, through the
     same apply_review the owner's confirmation takes, and close it marked approvals.ALLOWED, so the question and what
-    it decided are recorded as they would be for the owner's answer. A refusal of the step itself (the allowance spent,
-    the subject no longer open) leaves the question open for the owner, as asked. Caller owns the transaction."""
+    it decided are recorded as they would be for the owner's answer. Only for the owner's own work (_owners_own); any
+    other question is asked. A refusal of the step itself (the allowance spent, the subject no longer open) leaves the
+    question open for the owner, as asked. Caller owns the transaction."""
     from ..instance import approvals
-    type_id = approvals.type_of_question(scope, question)
-    if type_id is None or approvals.skipped(db, type_id) is None:
+    type_id = type_id or approvals.type_of_question(db, pid, scope)
+    if type_id is None or approvals.skipped(db, type_id) is None or not _owners_own(db, scope, task_id):
         return
     current = {"id": pid, "epoch": None, "kind": "ask", "scope": scope, "question": question, "created_at": now}
     db.execute("SAVEPOINT standing_choice")
@@ -397,6 +400,31 @@ def _standing_choice(db, pid, scope, question, now):
     db.execute("RELEASE standing_choice")
     db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?",
                (now, approvals.allowed_note(type_id), pid))
+
+
+def _owners_own(db, scope, task_id) -> bool:
+    """Whether a standing choice may answer the question of `scope` in the owner's place (review of 2026-12-14): only
+    for the owner's own work, as the supersession rule decides it (consolidate.rule_may_decide: research asked on the
+    console or the command line, and refreshes). A knowledge question rests on the task that produced the item (an
+    item the owner stated has none) and on `task_id`, the task whose result opened it; both must be the owner's. A
+    monitor proposal is the owner's only when the owner authorised the monitor (a phone's never is). A replacement is
+    the owner's own statement (`nsf web assert`), and a research proposal is curiosity's own, the one the type is for:
+    what that research concludes is asked as any curiosity task's."""
+    from .consolidate import rule_may_decide
+    kind, ident = _parse_scope(scope)
+    if kind == "knowledge":
+        item = db.execute("SELECT task_id, provenance FROM web_knowledge WHERE id=?", (_maybe_int(ident),)).fetchone()
+        if item is None or (item[0] is None and item[1] != "user_asserted"):
+            return False
+        for tid in {item[0], task_id} - {None}:
+            found = db.execute("SELECT origin FROM web_tasks WHERE id=?", (tid,)).fetchone()
+            if found is None or not rule_may_decide({"origin": found[0]}):
+                return False
+        return True
+    if kind == "monitor":
+        found = db.execute("SELECT authorized_by FROM web_monitors WHERE id=?", (_maybe_int(ident),)).fetchone()
+        return found is not None and found[0] == "owner"
+    return kind in ("replaces", "research")
 
 
 # An action task's questions (scope web:action:<task id>) have their own limit (NERVOUS AMENDMENTS E3: settings
@@ -457,15 +485,15 @@ def question_room(db, cfg=None, now=None) -> bool:
     return web_question_load(db, now, cfg)["room"]
 
 
-def ask(db, scope, question, now, cfg=None):
+def ask(db, scope, question, now, cfg=None, *, approval=None, task_id=None):
     """open_question within the web question budget: an open question of the same scope is updated (no new
     interruption); a new one is opened only while fewer than config.max_open_web_questions are open and not stale
     (web_question_load). Returns the pending id, or None when the budget is spent (the subject stays reviewable in
-    the console / `nsf web knowledge`). Caller owns the transaction."""
+    the console / `nsf web knowledge`). `approval`, `task_id`: as open_question's. Caller owns the transaction."""
     found = db.execute("SELECT 1 FROM pending WHERE scope=? AND resolved_at IS NULL LIMIT 1", (scope,)).fetchone()
     if found is None and not question_room(db, cfg, now):
         return None
-    return open_question(db, scope, question, now)
+    return open_question(db, scope, question, now, approval=approval, task_id=task_id)
 
 
 def review_question(db, task_id, deferred, now, cfg=None) -> int | None:
@@ -655,7 +683,7 @@ def apply_review(db, current: dict, confirm: bool, now, *, standing=False) -> di
                "status": done["status"]}
         return out | ({"decisions_revised": done["decisions_revised"]} if done["decisions_revised"] else {})
     if kind == "replaces":
-        return _answer_replaces(db, ident, confirm, now)
+        return _answer_replaces(db, ident, confirm, now, standing=standing)
     if kind == "monitor":
         mid = _int(ident)
         found = db.execute("SELECT status FROM web_monitors WHERE id=?", (mid,)).fetchone()
@@ -855,14 +883,17 @@ def assert_fact(db, statement, now, *, note="", project=None) -> dict:
             "project": project, "state_version": version} | ({"asked": asked} if asked else {})
 
 
-def _replace_by_owner(db, current, kid, key, now):
+def _replace_by_owner(db, current, kid, key, now, *, standing=False):
     """The owner's item #kid replaces `current`: the old row is kept as a superseded version with its interval, a
     knowledge -> knowledge 'supersedes' edge and a 'reversed' feedback row (keyed `key`); its questions close and what
-    rests on it is marked to re-check (V1 K1). Caller owns the txn."""
+    rests on it is marked to re-check (V1 K1). standing: the owner's standing choice answered the question, and the
+    note says so. Caller owns the txn."""
     from . import evolution
+    from ..instance.approvals import ALLOWED
+    note = f"superseded by the owner's assertion #{kid}" + (f" ({ALLOWED})" if standing else "")
     db.execute("UPDATE web_knowledge SET status='superseded', valid_until=?, superseded_by=?, note=?, updated_at=? "
-               "WHERE id=?", (now, kid, f"superseded by the owner's assertion #{kid}", now, current["id"]))
-    _close_questions(db, f"web:knowledge:{current['id']}", f"superseded by the owner's assertion #{kid}", now)
+               "WHERE id=?", (now, kid, note, now, current["id"]))
+    _close_questions(db, f"web:knowledge:{current['id']}", note, now)
     premises.owner_changed(db, current["id"], "superseded", now)
     evolution.link(db, None, "knowledge", kid, "supersedes", "knowledge", current["id"], {"reason": "owner assertion"},
                    now)
@@ -905,8 +936,9 @@ def _ask_replaces(db, kid, statement, key, now, project=None) -> dict | None:
     return {"replaces": old["id"], "pending_id": pid}
 
 
-def _answer_replaces(db, ident, confirm, now) -> dict:
-    """The owner's answer to a web:replaces question. Caller owns the txn."""
+def _answer_replaces(db, ident, confirm, now, *, standing=False) -> dict:
+    """The owner's answer to a web:replaces question (standing: the owner's standing choice gave it). Caller owns the
+    txn."""
     new_id, _, old_id = ident.partition(":")
     new, old = row(db, _int(new_id)), row(db, _int(old_id))
     if not confirm:
@@ -914,7 +946,7 @@ def _answer_replaces(db, ident, confirm, now) -> dict:
     for item in (new, old):
         if item["status"] not in state.LIVE_KNOWLEDGE:
             raise Conflict(f"Knowledge item {item['id']} is {item['status']}; nothing is replaced")
-    _replace_by_owner(db, old, new["id"], new["key"], now)
+    _replace_by_owner(db, old, new["id"], new["key"], now, standing=standing)
     return {"kind": "replaces", "id": new["id"], "replaced": old["id"], "status": "superseded"}
 
 

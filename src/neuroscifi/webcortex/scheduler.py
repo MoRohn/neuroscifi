@@ -113,7 +113,8 @@ def monitor_add(db, topic, now, *, interval, mode="continuous", budget=None, aut
             pid = open_question(db, f"web:monitor:{mid}",
                                 f"A paired device proposes monitoring «{quote(topic)}» every "
                                 f"{interval / 3600:g} h ({mode}). Allow it?", now)
-            db.execute("UPDATE web_monitors SET pending_id=? WHERE id=?", (pid, mid))
+            if db.execute("SELECT 1 FROM pending WHERE id=? AND resolved_at IS NULL", (pid,)).fetchone():
+                db.execute("UPDATE web_monitors SET pending_id=? WHERE id=?", (pid, mid))
         store.bump_state_version(db)
     return _monitor(db, mid)
 

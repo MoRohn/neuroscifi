@@ -1,9 +1,10 @@
 """The owner's standing choices about approvals in a real Chromium under the real CSP (owner's request of 2026-12-14,
 instance/approvals.py, docs/guide/APPROVALS.md):
-- a question of a type of approval (a monitor a phone proposes) offers "Skip the approval on these going forward"
-  beside Approve and Decline; choosing it approves this one, saves the choice and says so; the next proposal of that
-  type is not asked: it is active and its question is answered "allowed by your standing choice (…)"; a confirmation
-  of another type (autonomous research on) is still asked with the option (the control);
+- a question of a type of approval (a statement of yours that may replace an earlier one) offers "Skip the approval
+  on these going forward" beside its two answers; choosing it approves this one, saves the choice and says so;
+  the next question of that type is not asked: the replacement is made and its question is answered "allowed by your
+  standing choice (…)"; a monitor a phone proposes never carries the option (v1 fix lane f4), and a confirmation of
+  another type (autonomous research on) is still asked with the option (the controls);
 - the confirmation dialog offers the option while a type is asked; choosing it goes ahead, the next confirmation of
   that type is not opened and the status line says "Not asked: allowed by your standing choice (…)"; Autonomy →
   Approvals lists it as skipped, and its switch "Ask each time: …" asks it again from the next time;
@@ -15,11 +16,13 @@ from playwright.sync_api import expect
 
 from conftest import AXE
 from neuroscifi.instance import approvals
-from neuroscifi.webcortex import scheduler
+from neuroscifi.webcortex import knowledge, scheduler
 from test_console_uat import Uat, go
 
 PHONE = "pocket:" + "5e" * 8
-ALLOWED_MONITOR = "allowed by your standing choice (start a monitor a phone proposes)"
+ALLOWED_REPLACE = "allowed by your standing choice (replace what you said before)"
+METRIC, IMPERIAL = "Reports for project Atlas use metric units", "Project Atlas reports use imperial units"
+NAUTICAL = "Reports for project Atlas use nautical units"
 
 
 def axe_clean(page, selector):
@@ -33,32 +36,39 @@ def axe_clean(page, selector):
 def test_a_question_offers_skipping_its_type_and_the_next_one_is_not_asked(tmp_path, new_page):
     u = Uat(tmp_path)
     try:
+        label = approvals.skip_label("knowledge.replace")
         with closing(u.db()) as db:
-            first = scheduler.monitor_add(db, "numpy releases", time.time(), interval=86400, authorized_by=PHONE)
+            old = knowledge.assert_fact(db, METRIC, time.time())
+            new = knowledge.assert_fact(db, IMPERIAL, time.time())
+            (qid,) = db.execute("SELECT id FROM pending WHERE scope LIKE 'web:replaces:%'").fetchone()
+            phone = scheduler.monitor_add(db, "numpy releases", time.time(), interval=86400, authorized_by=PHONE)
         page = new_page(1280, 900)
         page.goto(u.url)
         go(page, "questions")
-        qid = first["pending_id"]
         card = page.locator(f"#pendingList [data-pending='{qid}']")
         skip = card.locator(f"#skipfwd-{qid}")
-        expect(skip).to_have_text(approvals.SKIP_LABEL)
-        expect(skip).to_have_attribute("aria-label", f"{approvals.SKIP_LABEL} (question {qid})")
-        expect(card.locator(f"#approve-{qid}")).to_be_visible()
-        expect(card.locator(f"#decline-{qid}")).to_be_visible()
+        expect(skip).to_have_text(label)
+        expect(skip).to_have_attribute("aria-label", f"{label} (question {qid})")
+        expect(card.locator(f"#replace-{qid}")).to_be_visible()
+        expect(card.locator(f"#keepboth-{qid}")).to_be_visible()
+        expect(page.locator(f"#pendingList [data-pending='{phone['pending_id']}']")).to_contain_text("numpy releases")
+        expect(page.locator(f"#skipfwd-{phone['pending_id']}")).to_have_count(0)    # a phone's: never the option
         skip.click()
-        expect(page.locator("#pendingList")).not_to_contain_text("numpy releases")
+        expect(page.locator("#pendingList")).not_to_contain_text("imperial units")
         with closing(u.db()) as db:
-            assert approvals.skipped(db, "monitor.proposal")["surface"] == "console"
-            assert db.execute("SELECT status FROM web_monitors WHERE id=?", (first["id"],)).fetchone() == ("active",)
-            second = scheduler.monitor_add(db, "pandas releases", time.time(), interval=86400, authorized_by=PHONE)
-        assert second["status"] == "active"
+            assert approvals.skipped(db, "knowledge.replace")["surface"] == "console"
+            assert knowledge.row(db, old["id"])["superseded_by"] == new["id"]
+            third = knowledge.assert_fact(db, NAUTICAL, time.time())
+            assert knowledge.row(db, new["id"])["superseded_by"] == third["id"]
+            (second,) = db.execute("SELECT id FROM pending WHERE scope=?",
+                                   (f"web:replaces:{third['id']}:{new['id']}",)).fetchone()
         page.locator("#refreshQuestions").click()
         go(page, "questions")
-        expect(page.locator("#pendingList")).not_to_contain_text("pandas releases")
+        expect(page.locator("#pendingList")).not_to_contain_text("nautical units")
         page.locator("#showResolved").check()
         go(page, "questions")
-        expect(page.locator(f"#pendingList [data-pending='{second['pending_id']}']")).to_contain_text(ALLOWED_MONITOR)
-        expect(page.locator(f"#skipfwd-{second['pending_id']}")).to_have_count(0)
+        expect(page.locator(f"#pendingList [data-pending='{second}']")).to_contain_text(ALLOWED_REPLACE)
+        expect(page.locator(f"#skipfwd-{second}")).to_have_count(0)
         go_autonomy = page.locator("label.switch[for=autoSwitch]")             # control: another type still asks
         go(page, "autonomy")
         go_autonomy.click()
@@ -131,13 +141,15 @@ def test_axe_finds_nothing_serious_on_the_option_and_the_list(tmp_path, new_page
     u = Uat(tmp_path)
     try:
         with closing(u.db()) as db:
-            asked = scheduler.monitor_add(db, "numpy releases", time.time(), interval=86400, authorized_by=PHONE)
+            knowledge.assert_fact(db, METRIC, time.time())
+            knowledge.assert_fact(db, IMPERIAL, time.time())
+            (asked,) = db.execute("SELECT id FROM pending WHERE scope LIKE 'web:replaces:%'").fetchone()
             approvals.choose(db, "memory.forget", True, "cli", time.time())
         for scheme in ("light", "dark"):
             page = new_page(1280, 900, color_scheme=scheme, bypass_csp=True)    # only so that axe can be injected
             page.goto(u.url)
             go(page, "questions")
-            expect(page.locator(f"#skipfwd-{asked['pending_id']}")).to_be_visible()
+            expect(page.locator(f"#skipfwd-{asked}")).to_be_visible()
             axe_clean(page, "#questions")
             go(page, "autonomy")
             expect(page.locator("#approvalsItems li[data-type='memory.forget'] [data-state]")).to_contain_text(
