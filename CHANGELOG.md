@@ -124,7 +124,7 @@ Journeys and the website (lanes j1, j2, k4, s1):
 - "No project" beside the ask box goes once the line says something other than a continuation or its card (it stayed
   after a report was opened, until the next Send).
 
-Repairs after the reviews (lanes n3, f1, f2, 2026-12-14):
+Repairs after the reviews (lanes n3, f1, f2, f3, 2026-12-14):
 
 - Acting (n3, stand-in only; the live effect is not measured): a named target counts only as whole words, so a part
   of a record's title no longer refuses a task whose target exists; every step call leaves a step or a counted
@@ -143,6 +143,17 @@ Repairs after the reviews (lanes n3, f1, f2, 2026-12-14):
   temporary file. A working memory that cannot be read is named in the report's limitations. Discard takes only a
   cancelled or failed research. Journey A's site replay recorded again: after the accepted correction the 2026
   deadline stays an older period and the earlier answer is counted once (the screenshots were not retaken).
+- Architecture review (f3): saying "continue" never does an action again, whatever its state, and voice says it was
+  an action; with no task in the conversation voice continues the one "Pick up where we stopped" would pick (one
+  question when two are open), in the console's active project. The state card says what the task may do next: the
+  live permissions over the places it acted in, with their highest risk and expiry, and whether an action can be
+  asked for from here (console, Pocket, the command line and voice; a phone not marked as yours reads only that it
+  cannot act). What changed says, from records, whether a draft was revised with your edits kept and how many things
+  were sent since; a phone not marked as yours reads no knowledge through it and is no longer asked which project. An
+  artifact write opens its folder once, never through a link; a voice reply to What changed goes when what it
+  quoted is forgotten. Corrected: Pocket cannot start an action, but a request spoken to the console's own
+  microphone can, within your permissions (your decision of 2026-12-14); `nsf nervous config set origins
+  console,cli` takes voice out.
 
 Schema migrations (the individual's database: version 33 on `main` before the candidate, 36 now; [migrations](docs/operations/MIGRATIONS.md)):
 

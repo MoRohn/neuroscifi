@@ -188,6 +188,14 @@
       "version": 1
      }
     },
+    "rests_on": {
+     "knowledge": [
+      1
+     ],
+     "tasks": [
+      "00000000-0000-4000-8000-000000000001"
+     ]
+    },
     "sent": {
      "records": [],
      "settled": true,
@@ -208,7 +216,7 @@
       "url": "https://post6.example/item/1"
      }
     },
-    "task_id": "00000000-0000-4000-8000-000000000001",
+    "task_id": "00000000-0000-4000-8000-000000000002",
     "uncertain": [
      "current_recommendation"
     ],
@@ -370,7 +378,7 @@
       "knowledge_id": 1,
       "relation": "produced",
       "says": "it found knowledge #1, which knowledge #4 replaced",
-      "task_id": "00000000-0000-4000-8000-000000000001"
+      "task_id": "00000000-0000-4000-8000-000000000002"
      }
     ],
     "as_of": 1795200006.0,
@@ -412,6 +420,13 @@
       "version": 1
      }
     },
+    "rests_on": {
+     "knowledge": [
+      1,
+      4
+     ],
+     "tasks": []
+    },
     "sent": {
      "records": [],
      "settled": true,
@@ -426,7 +441,7 @@
      "settled": false,
      "value": null
     },
-    "task_id": "00000000-0000-4000-8000-000000000001",
+    "task_id": "00000000-0000-4000-8000-000000000002",
     "uncertain": [
      "source"
     ],
@@ -453,5 +468,5 @@
    }
   }
  ],
- "task_id": "00000000-0000-4000-8000-000000000001"
+ "task_id": "00000000-0000-4000-8000-000000000002"
 }

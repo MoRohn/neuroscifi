@@ -312,7 +312,8 @@
         <details class="tech"><summary>Technical path and measured limits</summary><ul>
           <li>In one live run of the release candidate with the owner's own model (2026-12-13), 344 practice tasks: 27 of 172 and 24 of 172 succeeded in the two arms (14 to 16&nbsp;%), and none was reported as checked when it was not (0 of 14, 0 of 11). Before its repairs the same tasks gave 24 and 21 of 172 (12 to 14&nbsp;%); one run on each side cannot tell a difference this small from chance.</li>
           <li>Live, the repairs fell short of what they did with stand-in models: the service tasks that ran out of their token budget rose from 36 to 78, and a new check refused 10 tasks whose target was there, because it looked for part of the target's name (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/release/V1_RELEASE_RECORD.md">release record</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/evidence/2026-12-13-v1rc-live/README.md">the live run</a>).</li>
-          <li>Pocket and voice cannot start an action.</li>
+          <li>These live figures were measured on a7f98150; later repairs are proven on the stand-in only; not re-measured live.</li>
+          <li>A phone cannot start an action. A request spoken to the console's own microphone can, within the places you allowed, unless you take voice out of their permissions (<code>nsf nervous config set origins console,cli</code>).</li>
         </ul></details>
       </div>
       <div class="seq-rec"><p class="replay-label">Recorded replay (simulated: stand-in model)</p>{{REPLAY_TEXT_ACTION}}</div>

@@ -54,7 +54,7 @@ arm `learning_off`), the same 20 tasks the stand-in passes 8 of.
 ### The v1 release candidate (2026-12-13 and 2026-12-14)
 
 - **The one live run of the candidate** (lane m1, owner decision D-V5, tree `a7f98150`, the same 344 tasks, budgets
-  and command as the longer run above; [record](evidence/2026-12-13-v1rc-live/README.md)). Checker success 27 of 172
+  and command as the longer run above; [record](evidence/2026-12-13-v1rc-live/README.md); measured on `a7f98150`; later repairs are proven on the stand-in only; not re-measured live). Checker success 27 of 172
   with learning off and 24 of 172 with the owner promoting skills (was 24 and 21); verified successes 25 (was 26), all
   in family B; false verification 0 of 25. Missed verification rose from 0 to 2 (`C/017` seed 0, both arms: the
   change made, its read-back left undone at the token reserve). Family C ran out of tokens on 78 tasks (was 36), so
@@ -160,7 +160,7 @@ model, families B and C, two seeds, 172 tasks per arm; V1 and N24 used your own 
 | [N22](evidence/2026-12-11-n22-development/README.md) | `f2dffdd3` | four arms after R-19; planted content skills | 89 of 172 in every arm; 0 of 95 planted eligible, 0 of 10 good rejected; 7 of 172 tasks by reflex in `full_owner_yes` and `skills_validated`, 7 of 7 passed by the checker, model calls on those tasks 28 to 7; checker success unchanged; `full` (nobody promoting) equals `learning_off` |
 | [V1](evidence/2026-12-11-v1-live/README.md) | `5db4e4c7` | host tests; vision and the practice phone inside tasks (scripted text model); kind choice on your text model; a 20-task smoke with your text model | host tests pass (vision 60 targets 98.3 %, phone 5 of 5); vision in 4 of 4 tasks located, agreed and verified; the phone task verified after a fix; kind choice: 0 of 60 research asks chosen as act, 5 of 60 action asks missed; smoke 0 of 20, every task `no_plan` (the plan contract did not state the check grammar); stand-in 8 of 20 on the same tasks; false verification 0 |
 | [N24](evidence/2026-12-11-n24-live/README.md) | `a2bccc07` to `b46b827a` | the plan contract generated from code; four smoke rounds on V1's 20 tasks with your text model | plans accepted 16 to 17 of 20 (was 0); checker success 1 of 20 in each round (stand-in 8); false verification 0 in each round; the tasks now stop at the act (tool arguments, refused acts, the token budget); the longer live run: 24 and 21 of 172, false verification 0, no difference between the arms |
-| [m1](evidence/2026-12-13-v1rc-live/README.md) | `a7f98150` | the one live run of the v1 candidate with your text model (D-V5): the longer run's 344 tasks, budgets and command | checker success 27 and 24 of 172 (was 24 and 21); false verification 0 of 25; missed verification 2; family C out of tokens 78 (was 36); the named-target gate refused 18 tasks, 10 of them wrongly; spent |
+| [m1](evidence/2026-12-13-v1rc-live/README.md) | `a7f98150` | the one live run of the v1 candidate with your text model (D-V5): the longer run's 344 tasks, budgets and command | checker success 27 and 24 of 172 (was 24 and 21); false verification 0 of 25; missed verification 2; family C out of tokens 78 (was 36); the named-target gate refused 18 tasks, 10 of them wrongly; spent; measured on `a7f98150`; later repairs are proven on the stand-in only; not re-measured live |
 | [n3](evidence/2026-12-14-v1-n3-standin/README.md) | `939dc752` to `c5167882` | both stand-ins, families B and C, seeds 0 and 1, before and after the gate and step-call repair | naive B out of tokens 70 to 6 (now refused repeatedly); checker pass unchanged on both stand-ins; false verification 0; the live effect not measured |
 
 ## Known defects left in the tree (at 184632c5)
@@ -198,7 +198,7 @@ into main and push". So each standing question is answered with the lead's recom
 | D-N3 | Install a vision model? | Yes (the owner, earlier) | installed, on demand |
 | D-N4 | Install phone tooling? | Yes (the owner, earlier) | installed, the practice phone |
 | D-N5 | On which machine do benchmarks run? | The Mac Studio, later | nothing yet |
-| D-N6 | May family members or MCP clients start actions? | MCP never; family members later | nothing: Pocket and voice still cannot start an action |
+| D-N6 | May family members or MCP clients start actions? | MCP never; family members later | nothing: Pocket (a phone, and voice through a phone) still cannot start an action; the console's own voice session can, within the grants whose origins include `voice` (the default; owner decision 2026-12-14; *corrected 2026-12-14*: this said voice cannot) |
 | D-N7 | Should actions stop needing the web switch on? | Yes | built by N21; the console's sentence updated by N23 (ADR-142) |
 | D-N8 | A forget does not reach a skill copy on an offline device until it reconnects: accept? | Accept | recorded in GAPS |
 | D-N9 | Should the mesh listener start by itself? | No: manual | nothing to build |

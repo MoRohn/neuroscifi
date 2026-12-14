@@ -421,6 +421,16 @@ of the candidate (2026-12-13). Site e2e and `get/` e2e: 55 passed, and 55 with `
 screenshots were taken again in the same states (the replay at "Writing the report", the correction accepted), with
 reduced motion, from a fresh build served under `/neuroscifi/`; their heights are unchanged (3486, 3552, 4088 px).
 
+**Recorded again, 2026-12-14 (lane f3)**, after lanes f2 and f3 on `v1-f3`: `python tests/site_replays.py --write`
+changed only `journey-a.json` (What changed? now says "Nothing has been sent." from its records and carries its
+`drafts`, `sent` and `rests_on` fields; the earlier answer is counted once and the 2026 deadline stays an older
+period, as lane f2 left them). The action part's folded limits now say that a phone cannot start an action but a
+request spoken to the console's own microphone can, within the places allowed, and that the live figures were
+measured on `a7f98150` and not re-measured after the later repairs. Site e2e and `get/` e2e: 55 passed, and 55 with
+`NSF_E2E_FONT_ADJUST=0.56` (both with the test-side plugin that keeps the browser off this host's speech port). The
+six screenshots were taken again in the same states; each is 26 px taller (3512, 3578, 4114 px), the one more line of
+What changed?'s sentence.
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site
