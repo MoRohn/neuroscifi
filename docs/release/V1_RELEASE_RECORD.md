@@ -238,18 +238,29 @@ worker's memory; nothing on a Mac Studio, an x86 machine, a phone or WebKit.
 
 ### Final test totals
 
-On the candidate's last fix merge (`24278890`, 2026-12-14): 19,742 tests collect outside `tests/e2e`
-(`pytest --collect-only -q --ignore=tests/e2e`, one command), `ruff check .` is clean, and the 27 JavaScript checks pass.
+On `main` at `a7db1864` (2026-12-14): the `ci` workflow on GitHub is green for the first time on the candidate (run
+49352654302, 53 minutes, x86 runners: every test folder, the browser suite in Chromium, the JavaScript checks, ruff,
+the simulated first-release milestones). 19,880 tests collect outside `tests/e2e`. The `pages` workflow then built
+and deployed the site and made the installer's development release (`installer-6ec3d6bf9698`); its last job, the
+check of the deployed page, failed on a missing folder in its own checkout and is corrected in `b9207e97`.
 
-A whole pass in chunks ran on `ddf05734` (the commit before the last fix lane): by the time of the merge these chunks
-had finished with no failure: `tests/test_*.py` 2,372 passed, 1 skipped; console, inference, presence and uat 2,322
-passed, 9 skipped; voice 298; artifacts 2,360; instance 1,188; webcortex 3,164 passed, 9 skipped. One failure, a stale
-registry (`tests/machine/test_boundary.py`: two new machine-bound sites), is corrected on `24278890` (115 passed).
-**Not finished at the merge:** the mcs, nervous, learning and acceptance chunks of that pass, `scripts/reproduce.py`,
-`nsf acceptance --all`, `scripts/guard_differential.py compare`, and the whole browser suite on one tree. Each fix lane
-ran the folders it touched and the browser files it touched on its own branch (section 3).
-**Known red:** `tests/e2e/test_thread_e2e.py::test_console_cancel_is_next_to_the_field_and_each_stage_is_said_once`
-(red on `ddf05734` too; cause not yet found). **Not run at all:** WebKit, a Mac, x86, a Lighthouse score.
+It took five pushes. What each red run found, all corrected:
+
+| Run | Commit | Red | Kind |
+|---|---|---|---|
+| 1 | `b2ca743f` | the planted learning run (an integer added to a pair); the milestones job (web extra not installed); three cancel tests and the accessibility tree | one product defect, one workflow defect, tests behind approved page changes |
+| 2 | `4b82d6a5` | Pocket's page-end check on the tablet | not reproduced here; the check now waits up to 3 s; cause unproven |
+| 3 | `cf6ffbe2` | the same; the voice resume test; the confirmation with its skip button on a sideways phone; a microphone timeout | one product layout defect, three tests |
+| 4 | `b0e5a660` | the real-policy artifact test (polling refused by the page's own policy) | a race in the test |
+
+A whole pass in chunks also ran here on `ddf05734` (lane q1): outside the browser 18,680 passed, 3 failed, 30
+skipped (a stale registry and the planted run, both corrected since; one artefact of the worktree); browser 681
+passed, 4 failed (three corrected since, one passes alone); `scripts/reproduce.py` passed, `nsf acceptance --all`
+exit 0, `scripts/guard_differential.py compare` 1,937 compared, 0 different.
+
+**Known open:** the confirmation still scrolls at 235 % text on a sideways phone and at 740 by 360 at 200 %;
+`macos (informational)` was cancelled on `a7db1864` (green on `b0e5a660`). **Not reviewed again:** lanes f3, a1, c1
+and c2. **Not run at all:** WebKit, a real Mac, a Lighthouse score on the new pages.
 
 ## 5. Decisions
 
@@ -342,7 +353,7 @@ completion, privacy breach, data loss, broken recovery or unmet core promise):
   proven and its live effect is not measured. Live task success stays low (27 and 24 of 172).
 - The core promise is shown on a stand-in model and one sentence template per domain. Journeys A, B, C and the
   combined run pass on five seeds, which shows the fixture works, not that update triage is accurate on real pages.
-- The checks are not complete on one tree: see Final test totals. One browser test is red.
+- The checks were not complete on one tree at the merge; `ci` is green since `a7db1864` (Final test totals).
 - Three reviews found defects that were then repaired (security: one high; code: one high; architecture: four high).
   The security review was repeated and approved; the last fix lane has not been reviewed again.
 - Nothing was run on a Mac, on x86 or in WebKit; learning gain is not shown (report only, D-R11).
