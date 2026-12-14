@@ -127,6 +127,30 @@ def scratch_copy(path, folder) -> Path:
     return target
 
 
+def fresh_from(path, folder) -> Path:
+    """A new scratch individual in `folder` holding the resolved action decision records of the individual at `path`
+    (read only), written through foresight's store (store.commit, store.resolve) and all pending: the whole experience
+    with no version made from it yet. Only the words, numbers and digests a record is made of come along
+    (research_transfer.load_source)."""
+    from ...instance import store as instance_store
+    from .research_transfer import load_source
+    records = load_source(path)
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / "fresh.sqlite"
+    if target.exists():
+        target.unlink()
+    db = instance_store.create(target, min((r["commit"]["now"] for r in records), default=T0))
+    try:
+        for r in records:
+            decision_id = store.commit(db, **r["commit"])
+            store.resolve(db, decision_id, **r["resolve"])
+        db.commit()
+    finally:
+        db.close()
+    return target
+
+
 # ---- episodes (predictor_exp, jepa) -----------------------------------------------------------------------------------
 #
 # A synthetic episode is a short sequence of decisions after an acknowledged write, in one of three worlds (KINDS):

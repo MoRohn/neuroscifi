@@ -1,0 +1,32 @@
+{
+ "state": "reversed",
+ "source": "/home/rohn/neuroscifi/.omc/handoffs/predictive/runs/confirmation/full",
+ "seeds": [
+  4,
+  5,
+  6,
+  7
+ ],
+ "done": {
+  "4": {
+   "workspace": "records-contacts",
+   "value": "get_contact",
+   "correction": "fc_c839d373ac6970bf04e227c9318e760f"
+  },
+  "5": {
+   "workspace": "records-bookings",
+   "value": "get_booking",
+   "correction": "fc_377da25adfdb59c818ffa44c924bfa3d"
+  },
+  "6": {
+   "workspace": "records-contacts",
+   "value": "get_contact",
+   "correction": "fc_a7b4013fc0bdb62a2316044e57c9ff68"
+  },
+  "7": {
+   "workspace": "records-bookings",
+   "value": "get_booking",
+   "correction": "fc_98f1c9852fcb36e7252774b25afdf53c"
+  }
+ }
+}
