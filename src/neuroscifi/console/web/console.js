@@ -3058,7 +3058,7 @@ function wire() {
     act($('ckCreate'), $('ckStatus'), async () => {
       const c = await api('POST', '/api/checkpoints', { policy: $('ckPolicy').value });
       await Promise.all([loadCheckpoints(), loadHeader()]);
-      return `Checkpoint ${c.id} created (${fmtBytes(c.bytes)}, ${c.policy}) at state version ${c.state_version}.`;
+      return `Checkpoint ${c.id} created (${c.policy}) at state version ${c.state_version}. ${c.said ?? ''}`.trim();
     });
   });
 
