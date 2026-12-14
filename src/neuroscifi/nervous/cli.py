@@ -31,8 +31,9 @@
                       task, the model, a skill or the mesh. All three are levels/cli.py's trash functions (lane N21)
 
 The subcommands of later waves live in their own modules, CLI_MODULES (`nervous/cli_skills.py`: `skills`;
-`nervous/mesh/cli.py`: `devices`, `mesh`, `embody`). Each is imported by a literal statement in `_later_modules`; both
-are merged, so the tolerance of an absent module (SPEC 19, AMENDMENTS C2) is gone. Such a module offers
+`nervous/mesh/cli.py`: `devices`, `mesh`, `embody`; `nervous/cli_foresight.py`: `foresight`, PREDICTIVE). Each is
+imported by a literal statement in `_later_modules`; all are merged, so the tolerance of an absent module (SPEC 19,
+AMENDMENTS C2) is gone. Such a module offers
 `register(nsub, command)`:
 `command(parent, name, help_text, handler)` adds a subcommand with `--db` and `--json` whose `handler(db, args, now)`
 returns (the object `--json` prints, the lines printed otherwise) and raises `Refused` to refuse.
@@ -90,7 +91,7 @@ PROBE_NO_PHONE = "PLACE: the grant names no phone and REASON, so the phone level
 PROBE_SANDBOX = "The sandbox for commands and services: ready."
 PROBE_NO_SANDBOX = "The sandbox for commands and services: not available here: REASON."
 # SPEC 19: the subcommand modules of later waves, in the order `_later_modules` imports them (literal statements).
-CLI_MODULES = ("neuroscifi.nervous.cli_skills", "neuroscifi.nervous.mesh.cli")
+CLI_MODULES = ("neuroscifi.nervous.cli_skills", "neuroscifi.nervous.mesh.cli", "neuroscifi.nervous.cli_foresight")
 
 
 class Refused(Exception):
@@ -596,7 +597,8 @@ def _later_modules() -> list:
     """The modules of CLI_MODULES, in that order, each imported by a literal statement (module doc)."""
     from . import cli_skills
     from .mesh import cli as mesh_cli
-    return [cli_skills, mesh_cli]
+    from . import cli_foresight
+    return [cli_skills, mesh_cli, cli_foresight]
 
 
 # ---- the parser ------------------------------------------------------------------------------------------------------

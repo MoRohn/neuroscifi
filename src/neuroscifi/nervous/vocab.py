@@ -249,7 +249,9 @@ PHONE_SLOTS = {
 # --- N10 ---
 # SPEC 14: the parts of one consolidation pass, in their order, and why a pass or a part did not run
 # (nervous/consolidate.py; the words of its record, a `decision` event)
-CONSOLIDATE_PARTS = ("sweep", "explore", "induce", "trials", "promote", "retire", "regress", "routes", "regulate")
+# (PREDICTIVE: `foresight`, foresight's consolidation, runs only while the foresight mode is not off)
+CONSOLIDATE_PARTS = ("sweep", "explore", "induce", "trials", "promote", "retire", "regress", "routes", "regulate",
+                     "foresight")
 CONSOLIDATE_SKIPS = ("no_grant", "settings_unreadable", "halted", "quiet", "not_due", "act_task", "budget_spent",
                      "stopped", "operations_spent", "question_limit")
 # SPEC 13: what one regulation turn did (nervous/regulation.py step's "word"), and why a field was not moved
