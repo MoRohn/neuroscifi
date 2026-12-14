@@ -467,10 +467,20 @@ def test_nothing_focused_is_hidden_under_the_ask_box_with_its_state_line(spark, 
         except PlaywrightTimeoutError:
             hidden.append(page.evaluate(COVERED) or "covered for 250 ms")
     assert hidden == [], hidden
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    last = page.evaluate("""() => { const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
-        && e.getBoundingClientRect().height > 0); return Math.max(...kids.map(e => e.getBoundingClientRect().bottom)); }""")
-    assert last <= page.locator("#researchform").bounding_box()["y"] + 0.5, last
+    # the same contract as above, for the page's end: once the page has settled, with a deadline. The task goes on
+    # while the Tabs are pressed (a card or a report can still arrive and make the page longer), and the bottom scroll
+    # padding follows the box a frame later, so one scroll and one reading taken at once lost that race on the slower
+    # CI runner (828 against 581, run 49314925792); a page whose end stays under the box still fails here
+    end = """() => { window.scrollTo(0, document.documentElement.scrollHeight);
+        const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
+            && e.getBoundingClientRect().height > 0);
+        return [Math.max(...kids.map(e => e.getBoundingClientRect().bottom)),
+                document.getElementById('researchform').getBoundingClientRect().y]; }"""
+    try:
+        page.wait_for_function(f"() => {{ const [last, top] = ({end})(); return last <= top + 0.5; }}", timeout=3000)
+    except PlaywrightTimeoutError:
+        last, top = page.evaluate(end)
+        assert last <= top + 0.5, (last, top)
     assert page.problems == [], page.problems
 
 
