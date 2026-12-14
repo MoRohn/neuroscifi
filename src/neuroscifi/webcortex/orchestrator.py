@@ -135,7 +135,8 @@ _ORIGIN_QUESTION = re.compile(r"\b(?:first|originally|initially|earliest)\b|\b(?
 TIMELY_PER_HOST = 2           # news/time-sensitive questions: at most this many web candidates per host (T1-06);
                               # otherwise max(2, ceil(max_pages / 3)) (T1-07: 8 of 9 candidates on Hacker News)
 MAX_UNREAD_HEADLINES = 6      # dated search hits shown when nothing usable could be read (T1-06)
-MAX_LISTED = 200              # feed items kept in the checkpoint for a monitor's update count (V1 K7)
+MAX_LISTED = 200              # feed items kept in the checkpoint for a monitor's update count (V1 K7); the rest
+                              # are counted as listed_cut and said not counted (triage.not_counted)
 WEB_RESERVE_MODES = ("scientific", "deep_research")
 API_PROVIDERS = ("wikipedia", "arxiv", "openalex", "crossref", "pubmed", "pypi", "npm", "osv", "github")
 NEWS_RENDER_MIN_TEXT = 500    # news/time-sensitive: a scripted page with less static text than this is rendered
@@ -1170,7 +1171,7 @@ class _Run:
         if any(str(f.get("error", "")).startswith("budget_exhausted") for f in failures):
             self.limit("query budget exhausted: some planned queries were not sent")
         self.done("discovering", plan=plan.to_json(), results=results, attempts=attempts[:200],
-                  listed=list(listed.values())[:MAX_LISTED])
+                  listed=list(listed.values())[:MAX_LISTED], listed_cut=max(0, len(listed) - MAX_LISTED))
         return True
 
     def search(self, plan):

@@ -326,6 +326,14 @@ def counts(db, task_id) -> dict:
     return {"sources": total, "distinct": total - by.get("repeat", 0), "by_class": {c: by.get(c, 0) for c in CLASSES}}
 
 
+def not_counted(db, task_id) -> int:
+    """Updates a monitor's feeds listed that were not kept (checkpoint `listed_cut`: past orchestrator.MAX_LISTED), so
+    are neither classed nor in `counts`, summed over the runs whose sources were judged for task `task_id`."""
+    return int(db.execute("SELECT coalesce(sum(json_extract(t.checkpoint, '$.listed_cut')), 0) FROM web_tasks t WHERE "
+                          "json_valid(t.checkpoint) AND t.id IN (SELECT s.task_id FROM web_update_classes u JOIN "
+                          "web_sources s ON s.id = u.source_id WHERE u.task_id=?)", (task_id,)).fetchone()[0] or 0)
+
+
 def rows(db, task_id) -> list[dict]:
     return [dict(zip(_ROW, r)) for r in db.execute(f"SELECT {','.join(_ROW)} FROM web_update_classes WHERE task_id=? "
                                                    "ORDER BY source_id", (task_id,))]

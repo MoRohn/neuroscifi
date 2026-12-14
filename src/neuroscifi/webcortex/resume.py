@@ -34,17 +34,28 @@ def _questions(db, task_id, *, open_):
                                 f"({_FOR_TASK}) ORDER BY id", {"t": task_id})]
 
 
-_REVIEW_OFFERS = ("web:knowledge:", "web:review:")
+_OFFER = "Accept as knowledge: "          # consolidate._question, the offer of a knowledge candidate
+
+
+def _offer(scope, question) -> bool:
+    """A review offer: the aggregate "N candidates await review" (web:review:), or a knowledge question every part of
+    which offers an item to accept (one open question per item: a later question is added to it as an "Update: "
+    line). A contradiction, an echo or a failed prediction ("... Keep it as knowledge?") disputes what was concluded."""
+    if scope.startswith("web:review:"):
+        return True
+    return scope.startswith("web:knowledge:") and all(
+        line.removeprefix("Update: ").startswith(_OFFER) for line in str(question or "").splitlines() if line.strip())
 
 
 def unresolved(db, task) -> bool:
     """Unresolved work (spec 5.4): not finished, partial or failed (an interrupted action included), a proposal
-    waiting for approval, or an open question of its own. An offer to review what a finished task found ("Accept as
-    knowledge: ...?", "N candidates await review") is the knowledge's question, not the task's work left open: it
+    waiting for approval, or an open question of its own, a question disputing what it concluded included. An offer
+    to review what a finished task found (_offer) is the knowledge's question, not the task's work left open: it
     stays on the task's card and does not keep the task ahead of later work."""
     if task["status"] not in ("completed", "cancelled") or task.get("stage") == "proposed":
         return True
-    return any(not q["scope"].startswith(_REVIEW_OFFERS) for q in _questions(db, task["id"], open_=True))
+    return any(not _offer(scope, question) for scope, question in db.execute(
+        f"SELECT scope, question FROM pending WHERE resolved_at IS NULL AND ({_FOR_TASK})", {"t": task["id"]}))
 
 
 def candidates(db, *, family=None, project=None, own_family=None) -> list[dict]:
