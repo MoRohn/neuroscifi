@@ -471,3 +471,29 @@ def test_replay_without_learned_state_gives_the_unlearned_choice(driven):
 def _now():
     import time
     return time.time()
+
+
+def test_the_while_checking_sentence_is_shown_only_while_the_read_after_an_acknowledged_write_is_made(driven,
+                                                                                                      monkeypatch):
+    """Item 7 of tuning round 1: the activity `verifying` with the sentence CHECKING is tracked around the reading
+    foresight makes after a write only the service acknowledged, and around nothing else (the model's own reads, the
+    final check); without foresight it never appears."""
+    from neuroscifi.nervous import loop as loop_mod
+    shown = []
+    track = loop_mod.Loop.track
+
+    def tracked(self, act, purpose, secondary=()):
+        shown.append((act, purpose, len(self.fs.facts) if getattr(self, "fs", None) is not None else None))
+        return track(self, act, purpose, secondary)
+    monkeypatch.setattr(loop_mod.Loop, "track", tracked)
+    e = next(x for x in encounters.encounters(0, "practice") if x.task.id.endswith("012-echo-set_field"))
+    driven(e, repeat=None)
+    assert all(p != forethought.CHECKING for _, p, _ in shown) and shown
+    shown.clear()
+    on = driven(e, mode="active", parts=["instinct"])
+    checking = [n for a, p, n in shown if p == forethought.CHECKING]
+    assert all(a == "verifying" for a, p, _ in shown if p == forethought.CHECKING)
+    facts = on.result()["action"]["foresight"]
+    assert len(checking) == [f["kind"] for f in facts].count("checking") == on.world["writes"] == 2
+    assert all(facts[n - 1]["kind"] == "checking" for n in checking)     # tracked right after the fact `checking`
+    assert forethought.CHECKING == "The service accepted the update. I'm checking whether the record changed."

@@ -115,8 +115,9 @@ VIEW_SHOWS = {"changed": "shows the change", "old": "still shows the earlier val
               "other": "shows a value that neither the update nor the earlier reading had"}
 LABEL_MAX = 80
 QUESTION_PHASE = "question"
-CHECKING = "the service accepted the update; checking whether the record changed"
-REREAD = "read the record again before acting"
+CHECKING = "The service accepted the update. I'm checking whether the record changed."
+READING = "Reading the record."
+REREAD = "Reading the record again before acting."
 FACT_KINDS = ("checking", "checked", "identity_shifted", "not_landed", "retried", "suppressed", "paused", "noop",
               "uncertain")
 
@@ -389,9 +390,11 @@ class Forethought:
         args = op.args.get("arguments") or {}
         self.saw(tool, records, whole=not args or records == [], raw=after.facts.get("result") if after else None)
 
-    def read(self, view, w: Write, purpose: str = CHECKING) -> str:
+    def read(self, view, w: Write, purpose: str = READING) -> str:
         """One reading call through `view` (Loop.call_reader: decided by authority at observe, charged as an
-        operation); the loop's latest percept is put back after it, so the step's answer stays the write's."""
+        operation); the loop's latest percept is put back after it, so the step's answer stays the write's. The
+        activity shown while it reads is `purpose` (CHECKING only for the discriminating read after a write only the
+        service acknowledged, tuning round 1 item 7)."""
         loop = self.loop
         held = (loop.percept, loop.level, dict(loop.seen))
         args = {} if view.lister else {view.arg: w.title}
@@ -591,7 +594,7 @@ class Forethought:
         if not executed:
             return None
         self.facts.append({"kind": "checking", "view": view.tool})
-        record.reading = self.read(view, w)
+        record.reading = self.read(view, w, CHECKING if verdict.channel == "same_channel" else READING)
         record.seconds = self.last_seconds
         self.facts.append({"kind": "checked", "view": view.tool, "shows": record.reading, "noop": w.noop})
         fact = {"checked": view.tool, "shows": CHECKED_WORDS[record.reading]}
@@ -643,7 +646,7 @@ class Forethought:
             if view is not None:
                 checked = view
                 self.facts.append({"kind": "checking", "view": view.tool})
-                reading = self.read(view, w)
+                reading = self.read(view, w, CHECKING)              # after a write only the service acknowledged
                 self.facts.append({"kind": "checked", "view": view.tool, "shows": reading, "noop": w.noop})
                 truth, contradiction = self.settled(w, views)
             word = "ask" if contradiction and self.authoritative()[0] is None else \
@@ -1106,4 +1109,4 @@ def facts_of(result) -> list:
 
 
 __all__ = ["CHECKED_WORDS", "CHECKING", "FACT_KINDS", "FLOOR", "Forethought", "NEVER_SHOWN", "NOT_LANDED", "PAUSED",
-           "QUESTION_PHASE", "REREAD", "RESERVE", "SUPPRESSED", "VIEWS_QUESTION", "Write", "answer", "chosen_view", "facts_of"]
+           "QUESTION_PHASE", "READING", "REREAD", "RESERVE", "SUPPRESSED", "VIEWS_QUESTION", "Write", "answer", "chosen_view", "facts_of"]
