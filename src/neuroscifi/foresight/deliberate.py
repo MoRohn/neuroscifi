@@ -7,16 +7,20 @@ leaves room for them). For each option c in situation `cues`:
 
     expected(c)  = immediate(c) + horizon(c)
     horizon(c)   = sum over successors s' of P(s' | cues, c) * V(s')         for every c but `finish`
-    V(s')        = min over the allowed follow-up choices c' of critic(s', c')
-    horizon(finish) = critic(cues, finish)                                   (nothing follows a finish)
+    V(s')        = min over the allowed follow-up choices c' of critic(point, s', c')
+    horizon(finish) = critic(point, cues, finish)                            (nothing follows a finish)
+    horizon(c)   = critic(point, cues, c)    for c whose world forecasts abstain (UNKNOWN_COST when it abstains too)
 
 The successors are the next observable change the world model forecasts: whether the target changed (the
 acknowledgement is then no longer the only evidence: `acknowledged_only` out, `information_gained` in) and whether a
 contradiction appeared (`contradiction` in), taken as independent: four successors weighted by the product of the two
-world forecasts. The critic prices only what lies beyond the one-step horizon, and is added exactly once: critic(cues,
-c) itself is never added to option c (it already holds the step this lookahead prices), so nothing is counted twice.
-An abstaining world forecast leaves the situation as it is (one successor, reason `world_abstained`); a successor no
-supported critic estimate prices costs UNKNOWN_COST (reason `critic_abstained`). IMMEDIATE_COST is in the critic's
+world forecasts. The critic is keyed by the decision point as well as the situation (the cost of a choice at
+after_write is not its cost at before_retry), and is added exactly once per option: where the world forecasts the
+successors, the critic prices only what lies beyond them (the successors' values), never critic(point, cues, c)
+itself, which holds the step this lookahead prices. Where the world abstains for option c (reason `world_abstained`)
+there are no successors to price, so c's horizon is c's OWN critic estimate for this point and situation (the cost
+its own past consequences measured; not the best of the other choices'), UNKNOWN_COST when that abstains too (reason
+`critic_abstained`); likewise a successor no supported critic estimate prices costs UNKNOWN_COST. IMMEDIATE_COST is in the critic's
 unit (estimate.critic_cost, 0..1).
 
 The result ranks the options by expected cost (lower first; ties in consideration order) with their figures and
@@ -82,10 +86,11 @@ def _successors(cues, p_changed, p_contra):
     return out
 
 
-def deliberate(cues: relations.Cues, allowed, *, world, critic, now: float, seed_order=(),
+def deliberate(point: str, cues: relations.Cues, allowed, *, world, critic, now: float, seed_order=(),
                max_options: int = MAX_OPTIONS) -> Deliberation:
     """The bounded one-step lookahead of the module docstring. `world`, `critic`: estimate.World and estimate.Critic
     (their estimates that abstain are not used)."""
+    relations.check_word(point, relations.DECISION_POINTS, "decision point")
     if not isinstance(cues, relations.Cues):
         raise ValueError("cues are a Cues value")
     allowed = tuple(relations.check_word(c, relations.CHOICES, "an allowed choice") for c in allowed)
@@ -104,7 +109,7 @@ def deliberate(cues: relations.Cues, allowed, *, world, critic, now: float, seed
         best = None
         for follow in allowed:
             reads += 1
-            e = critic.estimate(state, follow, now)
+            e = critic.estimate(point, state, follow, now)
             if e is not None and not e.abstained and (best is None or e.forecast < best):
                 best = e.forecast
         values[state.text()] = best
@@ -123,21 +128,22 @@ def deliberate(cues: relations.Cues, allowed, *, world, critic, now: float, seed
             reasons.add("seeded")
         if choice in ALWAYS:
             reasons.add("always_offered")
-        if choice == "finish":
+        own = choice == "finish"
+        if not own:
+            p_changed, p_contra = forecast(choice, "target_changed"), forecast(choice, "contradiction_appeared")
+            if p_changed is None or p_contra is None:
+                reasons.add("world_abstained")
+                own = True
+        if own:
             reads += 1
-            e = critic.estimate(cues, "finish", now)
+            e = critic.estimate(point, cues, choice, now)
             if e is None or e.abstained:
                 horizon = UNKNOWN_COST
                 reasons.add("critic_abstained")
             else:
                 horizon = e.forecast
         else:
-            p_changed, p_contra = forecast(choice, "target_changed"), forecast(choice, "contradiction_appeared")
-            if p_changed is None or p_contra is None:
-                reasons.add("world_abstained")
-                successors = [(1.0, cues)]
-            else:
-                successors = _successors(cues, p_changed, p_contra)
+            successors = _successors(cues, p_changed, p_contra)
             horizon = 0.0
             for weight, state in successors:
                 v = value(state)

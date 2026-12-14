@@ -41,7 +41,7 @@ def _adopted_pass(db, now):
 
 
 def _read_cost(db, now, **kw):
-    return store.estimators(db, SCOPE, **kw).critic.estimate(STALE, "fresh_read", now)
+    return store.estimators(db, SCOPE, **kw).critic.estimate("after_write", STALE, "fresh_read", now)
 
 
 def test_an_adopted_association_decays_until_it_abstains(individual):
@@ -109,7 +109,7 @@ def test_restart_rollback_and_a_scopes_forget_end_to_end(individual):
         gone = store.forget_scope(db, SCOPE)
         assert gone["corrections"] == 1 and gone["decisions"] == 10 and gone["associations"] > 0
         assert _read_cost(db, T0 + 2000) is None                              # its own counts are gone
-        other = store.estimators(db, ELSEWHERE).critic.estimate(STALE, "fresh_read", T0 + 2000)
+        other = store.estimators(db, ELSEWHERE).critic.estimate("after_write", STALE, "fresh_read", T0 + 2000)
         assert other.support == pytest.approx(10, rel=1e-3)                   # another place keeps its own
         assert store.decisions(db, scope=SCOPE) == [] and len(store.decisions(db, scope=ELSEWHERE)) == 10
         assert store.rollback(db, T0 + 2100, "owner") is None

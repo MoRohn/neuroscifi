@@ -147,7 +147,7 @@ def test_world_estimates_are_calibrated_on_seeded_draws():
 
 def test_abstention_untried_and_missing_outcomes():
     critic, world = estimate.Critic(), estimate.World()
-    assert critic.estimate(ACK, "retry", T0) is None                         # untried: no estimate, never "failed"
+    assert critic.estimate("after_write", ACK, "retry", T0) is None                         # untried: no estimate, never "failed"
     for i in range(4):
         world.observe(ACK, "fresh_read", ["target_changed"], T0 + i)
     assert world.estimate(ACK, "fresh_read", "target_changed", T0 + 4).abstain_reasons == ("thin_support",)
@@ -163,8 +163,8 @@ def test_abstention_untried_and_missing_outcomes():
         world.observe(ACK, "retry", None, T0 + 30 + i)                      # not observed: counted apart
     after = world.estimate(ACK, "retry", "target_changed", T0 + 30)
     assert after.missing == 7 and after.forecast == before and after.support == settled.support
-    critic.observe(ACK, "ask", T0, unresolved=None)
-    only_missing = critic.estimate(ACK, "ask", T0)
+    critic.observe("after_write", ACK, "ask", T0, unresolved=None)
+    only_missing = critic.estimate("after_write", ACK, "ask", T0)
     assert only_missing.missing == 1 and only_missing.support == 0 and only_missing.forecast == 0.5
     assert only_missing.abstained
 
@@ -189,21 +189,21 @@ def test_decay_halves_support_each_half_life_and_favours_recent_outcomes():
 def test_internal_outcomes_are_kept_apart_and_never_counted():
     critic = estimate.Critic()
     for i in range(10):
-        critic.observe(ACK, "fresh_read", T0 + i, unresolved=True, internal=True)
-    assert critic.estimate(ACK, "fresh_read", T0 + 10).support == 0
-    assert critic.internal(estimate.Critic.key(ACK, "fresh_read")) == 10
+        critic.observe("after_write", ACK, "fresh_read", T0 + i, unresolved=True, internal=True)
+    assert critic.estimate("after_write", ACK, "fresh_read", T0 + 10).support == 0
+    assert critic.internal(estimate.Critic.key("after_write", ACK, "fresh_read")) == 10
 
 
 def test_the_three_estimators_never_read_each_others_counts():
     world, critic, ego = estimate.World(), estimate.Critic(), estimate.Ego()
     for i in range(20):
         world.observe(ACK, "fresh_read", ["target_changed"], T0 + i)
-    assert critic.estimate(ACK, "fresh_read", T0 + 20) is None and ego.estimate("any", "fresh_read", T0) is None
+    assert critic.estimate("after_write", ACK, "fresh_read", T0 + 20) is None and ego.estimate("any", "fresh_read", T0) is None
     for i in range(20):
-        critic.observe(ACK, "fresh_read", T0 + i, unresolved=True, retries=3, wasted_seconds=300)
+        critic.observe("after_write", ACK, "fresh_read", T0 + i, unresolved=True, retries=3, wasted_seconds=300)
         ego.observe("0123456789abcdef", "same_channel", False, T0 + i)
     assert world.estimate(ACK, "fresh_read", "target_changed", T0 + 20).forecast > 0.9
-    assert critic.estimate(ACK, "fresh_read", T0 + 20).forecast > 0.9
+    assert critic.estimate("after_write", ACK, "fresh_read", T0 + 20).forecast > 0.9
     assert ego.estimate("0123456789abcdef", "same_channel", T0 + 20).forecast < 0.1
     assert world.table is not critic.table and set(world.table.keys()).isdisjoint(critic.table.keys())
     assert set(ego.table.keys()).isdisjoint(world.table.keys() + critic.table.keys())
@@ -344,8 +344,9 @@ def test_decide_without_learning_is_the_existing_policy_under_the_fixed_prioriti
 def test_decide_with_supported_intuition_and_deliberation():
     critic, world = estimate.Critic(), estimate.World()
     for i in range(20):
-        critic.observe(ACK, "fresh_read", T0 + i, unresolved=False)
-        critic.observe(ACK, "retry", T0 + i, unresolved=True, retries=3)
+        for point in ("after_write", "before_retry"):
+            critic.observe(point, ACK, "fresh_read", T0 + i, unresolved=False)
+            critic.observe(point, ACK, "retry", T0 + i, unresolved=True, retries=3)
     allowed = ("retry", "fresh_read", "ask", "finish")
     quick = select.decide("before_retry", ACK, allowed, "retry", world=world, critic=critic, now=T0 + 20,
                           budget_remaining=5, verify_reserve=1)
@@ -360,46 +361,51 @@ def test_decide_with_supported_intuition_and_deliberation():
 
 def test_deliberation_is_bounded_counts_its_reads_and_always_offers_ask_and_defer():
     critic, world = estimate.Critic(), estimate.World()
-    found = deliberate.deliberate(ACK, relations.CHOICES, world=world, critic=critic, now=T0,
+    found = deliberate.deliberate("after_write", ACK, relations.CHOICES, world=world, critic=critic, now=T0,
                                   seed_order=("retry", "other_view", "finish", "fresh_read"), max_options=4)
     chosen = [o.choice for o in found.options]
     assert len(chosen) == 4 and {"ask", "defer"} <= set(chosen) and {"retry", "other_view"} <= set(chosen)
     assert found.capped == len(relations.CHOICES) - 4
-    # world reads: 2 per non-finish option; critic reads: |allowed| per distinct successor state (cached)
-    assert found.evaluations == 2 * 4 + len(relations.CHOICES)
-    again = deliberate.deliberate(ACK, relations.CHOICES, world=world, critic=critic, now=T0,
+    # per option: 2 world reads, then (the world abstains for all four) the option's own critic read
+    assert found.evaluations == 4 * (2 + 1)
+    again = deliberate.deliberate("after_write", ACK, relations.CHOICES, world=world, critic=critic, now=T0,
                                   seed_order=("retry", "other_view", "finish", "fresh_read"), max_options=4)
     assert again == found                                                  # no randomness
 
 
-def test_the_critic_prices_only_beyond_the_horizon_and_is_added_once():
+def test_an_option_the_world_cannot_forecast_is_priced_by_its_own_critic_estimate_at_this_point_once():
     critic, world = estimate.Critic(), estimate.World()
     for i in range(30):
-        critic.observe(ACK, "retry", T0 + i, unresolved=True, retries=3, wasted_seconds=300)    # cost 1.0
-        critic.observe(ACK, "fresh_read", T0 + i, unresolved=False)                             # cost 0.0
-        critic.observe(ACK, "finish", T0 + i, unresolved=True)                                  # cost 1/3
+        critic.observe("after_write", ACK, "retry", T0 + i, unresolved=True, retries=3, wasted_seconds=300)    # cost 1
+        critic.observe("after_write", ACK, "fresh_read", T0 + i, unresolved=False)                             # cost 0
+        critic.observe("after_write", ACK, "finish", T0 + i, unresolved=True)                                  # cost 1/3
+        critic.observe("before_retry", ACK, "finish", T0 + i, unresolved=False)         # another point: never read here
     now = T0 + 30
-    v = min(critic.estimate(ACK, c, now).forecast for c in ("retry", "fresh_read", "finish"))
-    found = deliberate.deliberate(ACK, ("retry", "fresh_read", "finish"), world=world, critic=critic, now=now)
+    allowed = ("retry", "fresh_read", "finish", "ask")
+    found = deliberate.deliberate("after_write", ACK, allowed, world=world, critic=critic, now=now)
     by = {o.choice: o for o in found.options}
-    assert by["retry"].horizon_cost == v and "world_abstained" in by["retry"].reasons   # not critic(ACK, retry)
-    assert by["retry"].expected_cost == deliberate.IMMEDIATE_COST["retry"] + v
-    assert by["finish"].horizon_cost == critic.estimate(ACK, "finish", now).forecast
+    # smoothed forecast (s + 1) / (n + 2) over 30 outcomes: 31/32, 1/32 and 11/32 (the decay over 30 s is below 1e-4)
+    assert by["retry"].horizon_cost == pytest.approx(31 / 32, abs=1e-4)             # its own, not the best of the others
+    assert by["retry"].expected_cost == pytest.approx(0.1 + 31 / 32, abs=1e-4)
+    assert by["fresh_read"].expected_cost == pytest.approx(0.03 + 1 / 32, abs=1e-4)
+    assert by["finish"].expected_cost == pytest.approx(0 + 11 / 32, abs=1e-4)       # not 0 from before_retry's keys
+    assert "world_abstained" in by["retry"].reasons and "critic_abstained" not in by["retry"].reasons
+    assert by["ask"].horizon_cost == deliberate.UNKNOWN_COST and "critic_abstained" in by["ask"].reasons
+    assert [o.choice for o in found.options] == ["fresh_read", "finish", "ask", "retry"]
     for o in found.options:
         assert o.expected_cost == o.immediate_cost + o.horizon_cost
-    for i in range(30):                                                    # the world now forecasts a change
+    for i in range(30):                      # the world now forecasts, for fresh_read, a change in 20 of 30 outcomes
         world.observe(ACK, "fresh_read", ["target_changed"] if i % 3 else [], T0 + i)
     changed = ACK.minus("acknowledged_only").plus("information_gained")
     for i in range(30):
-        critic.observe(changed, "finish", T0 + i, unresolved=False)
-    found = deliberate.deliberate(ACK, ("retry", "fresh_read", "finish"), world=world, critic=critic, now=now)
-    fresh = {o.choice: o for o in found.options}["fresh_read"]
-    pc = world.estimate(ACK, "fresh_read", "target_changed", now).forecast
-    pk = world.estimate(ACK, "fresh_read", "contradiction_appeared", now).forecast
-    va = min(critic.estimate(changed, c, now).forecast for c in ("finish",))
-    weights = {(True, False): pc * (1 - pk), (False, False): (1 - pc) * (1 - pk)}
-    expected = weights[(True, False)] * va + weights[(False, False)] * v + pk * deliberate.UNKNOWN_COST
-    assert fresh.horizon_cost == pytest.approx(expected) and found.best == "fresh_read"
+        critic.observe("after_write", changed, "finish", T0 + i, unresolved=False)
+    found = deliberate.deliberate("after_write", ACK, ("retry", "fresh_read", "finish"), world=world, critic=critic,
+                                  now=now)
+    by = {o.choice: o for o in found.options}
+    # P(changed) = 21/32, P(contradiction) = 1/32; V(ACK) = 1/32 (fresh_read's), V(changed) = 1/32 (finish's);
+    # the contradiction successors have no critic estimate: 0.5. horizon = (31/32) * (1/32) + (1/32) * 0.5
+    assert by["fresh_read"].horizon_cost == pytest.approx(31 / 32 * 1 / 32 + 1 / 32 * 0.5, abs=1e-4)
+    assert by["retry"].horizon_cost == pytest.approx(31 / 32, abs=1e-4) and found.best == "fresh_read"
 
 
 # ---- instinct --------------------------------------------------------------------------------------------------------
@@ -422,3 +428,12 @@ def test_the_fixed_priorities():
     assert not any(r.kind == "check" for r in recs) and instinct.permitted(allowed, recs) == ("ask", "finish")
     for r in recs:
         assert r.kind in instinct.KINDS and r.rule in instinct.RULES
+
+
+def test_the_critic_key_names_the_decision_point():
+    key = estimate.Critic.key("before_retry", ACK, "retry")
+    assert key == "before_retry|acknowledged_only+redundant_confirmation|retry"
+    assert relations.parse_key(key) == ("before_retry", ACK, "retry")
+    assert key != estimate.Critic.key("after_write", ACK, "retry")
+    with pytest.raises(ValueError):
+        estimate.Critic.key("whenever", ACK, "retry")

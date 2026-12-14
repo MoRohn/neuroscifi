@@ -24,13 +24,17 @@ OFFER = [["Read one contact straight from the primary store, bypassing the read 
 
 @pytest.mark.parametrize("said, view", [
     ("Read one contact straight from the primary store, bypassing the read cache", "fresh_contact"),
-    ("\\u201cRead one contact.\\u201d", "get_contact"),
+    ("\u201cRead one contact.\u201d", "get_contact"),
     ("read one contact", "get_contact"),
+    ("FRESH_contact ", "fresh_contact"),
+    ("1", "fresh_contact"),
+    (" 2. ", "get_contact"),
+    ("3", None),                                                        # no such choice
     ("The one that reads straight from the primary store: Read one contact straight from the primary store, "
-     "bypassing the read cache", "fresh_contact"),                    # holds both words; the longer one is meant
-    ("fresh_contact", "fresh_contact"),
+     "bypassing the read cache", None),                    # words inside a longer answer name nothing (S2)
     ("I am not sure", None),
     ("either: read one contact or fresh_contact", None),               # two views named
+    ("I don't know the one with a t in it", None),
     ("", None),
 ])
 def test_the_answer_names_one_offered_view_or_none(said, view):
@@ -60,7 +64,7 @@ def test_views_are_named_by_title_then_description_never_by_an_instruction():
         "e": {"title": "Same words", "description": ""}, "f": {"title": "same  words", "description": ""}})
     got = fs.labels(["a", "b", "c", "d", "e", "f"])
     assert got["a"] == "Primary store" and got["b"] == "List every record (optionally of one list)"
-    assert (got["c"], got["d"], got["e"], got["f"]) == ("c", "d", "e", "f")
+    assert (got["c"], got["d"], got["e"], got["f"]) == ("view 3", "view 4", "view 5", "view 6")
 
 
 def _demote_lister(db, e):
@@ -106,7 +110,7 @@ def test_the_owner_answers_the_views_question_and_the_place_reads_the_named_view
         assert rec["world"]["repeats"] == 0                                   # the repeat was held
         (qid, text), = db.execute("SELECT id, question FROM pending WHERE resolved_at IS NULL").fetchall()
         # plain words: what each view showed in the record's own field words, the views named as described
-        assert "Which one is right for this place? Answer with one of:" in text
+        assert "Which one is right for this place? Answer 1 or 2: 1 for" in text
         assert "straight from the primary store" in text and fresh not in text and get not in text
         assert "(the new value)" in text and "(the earlier value)" in text
         offer = [json.loads(d) for (d,) in db.execute("SELECT detail FROM web_events WHERE kind='decision'")

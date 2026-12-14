@@ -56,7 +56,7 @@ def _decision_in_a(db, version):
     critic = store.estimators(db, SCOPE, version=version).critic
 
     def cost(choice):
-        e = critic.estimate(ACK, choice, T0 + 10_000)
+        e = critic.estimate("after_write", ACK, choice, T0 + 10_000)
         return deliberate.UNKNOWN_COST if e is None else e.forecast
     return min(("fresh_read", "retry"), key=cost)
 
@@ -97,8 +97,8 @@ def test_priority_reaches_the_decision_changing_associations_with_less_budget(db
     monkeypatch.setattr(store, "new_id", lambda kind: store.PREFIXES[kind] + f"{ids.getrandbits(128):032x}")
     planted = _planted(db)                                   # seeded ids: the uniform order (id digests) is fixed
     priority, uniform = _budget_to_change(db, "priority", planted), _budget_to_change(db, "uniform", planted)
-    # Uniform order meets the third of 6 planted records among 206 after about 3 * 207 / 7 = 89 on average (here 92).
-    assert (priority, uniform) == (3, 92)
+    # Uniform order meets the third of 6 planted records among 206 after about 3 * 207 / 7 = 89 on average (here 73).
+    assert (priority, uniform) == (3, 73)
 
 
 def test_priority_and_uniform_are_equal_when_there_is_nothing_to_prioritise(db):
@@ -146,7 +146,7 @@ def test_irreducible_noise_stops_spending_budget(db):
     coin = synthetic.Situation(STALE, "retry", p_unresolved=0.5, retries=3, seconds=300, allowed=ALLOWED)
     synthetic.write(db, synthetic.stream(6, 80, [coin], scope=SCOPE))
     _adopt(db, T0 + 6000)
-    e = store.estimators(db, SCOPE).critic.estimate(STALE, "retry", T0 + 6000)
+    e = store.estimators(db, SCOPE).critic.estimate("after_write", STALE, "retry", T0 + 6000)
     assert e.support >= learn.NOISE_SUPPORT and not e.abstained
     learnable = synthetic.Situation(ACK, "fresh_read", allowed=ALLOWED)
     synthetic.write(db, synthetic.stream(7, 20, [coin], scope=SCOPE, start=T0 + 7000)
@@ -154,9 +154,9 @@ def test_irreducible_noise_stops_spending_budget(db):
     out = learn.consolidate(db, T0 + 12_000, budget=10)
     assert (out["noise"], out["spent"], out["counted"]) == (20, 10, 10)
     rows = {a["key"]: a for a in store.assoc_rows(db, out["version"], scope=SCOPE, kind="critic")}
-    assert rows[relations.key(ACK, "fresh_read")]["n"] == pytest.approx(10, rel=1e-3)
-    assert rows[relations.key(STALE, "retry")]["n"] == pytest.approx(
-        store.assoc_row(db, store.current(db), SCOPE, "critic", relations.key(STALE, "retry"))["n"])
+    assert rows[relations.key("after_write", ACK, "fresh_read")]["n"] == pytest.approx(10, rel=1e-3)
+    assert rows[relations.key("after_write", STALE, "retry")]["n"] == pytest.approx(
+        store.assoc_row(db, store.current(db), SCOPE, "critic", relations.key("after_write", STALE, "retry"))["n"])
     assert store.decisions(db, pending=True) == []
 
 
@@ -167,11 +167,19 @@ def test_internal_and_missing_outcomes_are_kept_apart(db):
                                           source=source)
                          for i, source in enumerate(("self_generated", "replay", "internal_readback", "missing"))])
     out = learn.consolidate(db, T0 + 1000, budget=100)
+    # the summary: 4 external counted; self_generated, replay and the loop's own read-back in the internal column
     assert (out["counted"], out["internal"], out["missing"]) == (4, 3, 1)
-    critic = store.assoc_row(db, out["version"], SCOPE, "critic", relations.key(ACK, "fresh_read"))
-    assert critic["n"] == pytest.approx(4, rel=1e-3) and critic["internal"] == 3 and critic["missing"] == 1
+    critic = store.assoc_row(db, out["version"], SCOPE, "critic", relations.key("after_write", ACK, "fresh_read"))
+    # the scope's critic: 4 external + the loop's own read-back are outcomes (n = 5); all three internal ones are marked
+    assert critic["n"] == pytest.approx(5, rel=1e-3) and critic["internal"] == 3 and critic["missing"] == 1
+    # the shared scope: competence evidence only: the 4 external outcomes; the read-back never crosses scopes, and only
+    # the self-generated example and the replay are marked internal there
     shared = store.assoc_row(db, out["version"], "shared", "order", relations.SHARED_ORDER_KEY)
-    assert shared["internal"] == 3 and shared["n"] == pytest.approx(4, rel=1e-3)
+    assert shared["internal"] == 2 and shared["n"] == pytest.approx(4, rel=1e-3)
+    pooled = store.assoc_row(db, out["version"], "shared", "order", relations.SHARED_POOLED_KEY)
+    assert pooled["internal"] == 2 and pooled["n"] == pytest.approx(4, rel=1e-3)      # every observing record
+    own = store.assoc_row(db, out["version"], SCOPE, "order", relations.key(ACK, "fresh_read"))
+    assert own["n"] == pytest.approx(5, rel=1e-3) and own["internal"] == 3
 
 
 def test_a_pass_changes_only_the_keys_its_records_touch(db):
@@ -196,6 +204,32 @@ def test_an_association_contradicted_beyond_the_limit_is_retired(db):
     changed = synthetic.Situation(ACK, "fresh_read", p_unresolved=1.0, retries=3, seconds=300, allowed=ALLOWED)
     synthetic.write(db, synthetic.stream(14, learn.CONTRADICTION_LIMIT, [changed], scope=SCOPE, start=T0 + 3000))
     out = learn.consolidate(db, T0 + 4000, budget=100)
-    key = relations.key(ACK, "fresh_read")
+    key = relations.key("after_write", ACK, "fresh_read")
     assert store.assoc_row(db, out["version"], SCOPE, "critic", key)["state"] == "retired" and out["retired"] >= 1
-    assert store.estimators(db, SCOPE, version=out["version"]).critic.estimate(ACK, "fresh_read", T0 + 4000) is None
+    assert store.estimators(db, SCOPE, version=out["version"]).critic.estimate("after_write", ACK, "fresh_read", T0 + 4000) is None
+
+
+def test_the_critic_keeps_a_cost_per_decision_point_and_the_loops_own_readback_stays_in_its_scope(db):
+    synthetic.write(db, [synthetic.record(scope=SCOPE, cues=ACK, chosen="fresh_read", at=T0 + i * 60,
+                                          point="after_write", unresolved=False) for i in range(6)]
+                    + [synthetic.record(scope=SCOPE, cues=ACK, chosen="fresh_read", at=T0 + 1000 + i * 60,
+                                        point="before_retry", unresolved=True, source="internal_readback")
+                       for i in range(6)])
+    out = learn.consolidate(db, T0 + 3000, budget=100)
+    first = store.assoc_row(db, out["version"], SCOPE, "critic", relations.key("after_write", ACK, "fresh_read"))
+    second = store.assoc_row(db, out["version"], SCOPE, "critic", relations.key("before_retry", ACK, "fresh_read"))
+    # six outcomes each: cost 0 (resolved) at after_write, cost 1/3 (unresolved, no retries, no seconds) at
+    # before_retry, whose six outcomes are the loop's own read-back: counted in its scope AND marked internal
+    assert first["n"] == pytest.approx(6, rel=1e-3) and first["s"] == pytest.approx(0, abs=1e-6)
+    assert first["internal"] == 0
+    assert second["n"] == pytest.approx(6, rel=1e-3) and second["s"] == pytest.approx(2, rel=1e-3)
+    assert second["internal"] == 6
+    estimators = store.estimators(db, SCOPE, version=out["version"])
+    assert estimators.critic.estimate("after_write", ACK, "fresh_read", T0 + 3000).forecast == pytest.approx(
+        1 / 8, rel=1e-3)                                                    # (0 + 1) / (6 + 2)
+    assert estimators.critic.estimate("before_retry", ACK, "fresh_read", T0 + 3000).forecast == pytest.approx(
+        3 / 8, rel=1e-3)                                                    # (2 + 1) / (6 + 2)
+    # the cue words of the own read-back never reach the shared scope: only the after_write outcomes (cost 0) count there
+    shared = store.assoc_row(db, out["version"], "shared", "cue", "acknowledged_only")
+    assert shared["n"] == pytest.approx(6, rel=1e-3) and shared["s"] == pytest.approx(0, abs=1e-6)
+    assert out["counted"] == 6 and out["internal"] == 6

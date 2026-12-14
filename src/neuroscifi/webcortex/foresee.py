@@ -21,9 +21,10 @@ THE DOMAIN RULE (one page that supports the statement; sentences split at . ! ?)
   added, wrote, states, claims, expects, describes, promises, made) whose subject is "the company/firm/maker/
   manufacturer" or a capitalised name (the announcing PARTY: its first word not a common sentence opening, lowercased,
   is the party's key).
-- The page is `observed` (it rests on its own observation) when it has an observing sentence, whatever else it
-  quotes: a report that quotes a release AND adds its own measurement is independent. Otherwise it is `own` (the
-  announcing party's own page) when its host's name contains a party key named on a page read; otherwise `derived`
+- The page is `own` (the announcing party's own page) when its host's name contains a party key named on a page
+  read: whatever it says of its own checks, it is not independent. Otherwise it is `observed` (it rests on its own
+  observation) when it has an observing sentence, whatever else it quotes: a report that quotes a release AND adds
+  its own measurement is independent. Otherwise it is `derived`
   when it has an attributing sentence or quotes (in double quotes, 20 characters or more) a sentence another page
   read also carries; otherwise `unattributed`.
 
@@ -139,11 +140,11 @@ def classify(text: str, host: str, statement_terms: set, party_keys, others=()) 
     """The class of one supporting page (PAGE_CLASSES, module docstring). `party_keys`: the parties named on the pages
     read; `others`: the normalised texts of the other pages read (a quote one of them carries is shared)."""
     said = sentences(text)
-    if any(observing(s, statement_terms) for s in said):
-        return "observed"
     label = host_label(host)
     if any(k in label for k in party_keys):
         return "own"
+    if any(observing(s, statement_terms) for s in said):
+        return "observed"
     if any(attributing(s) for s in said):
         return "derived"
     quotes = [_normal(q) for q in _QUOTE.findall(text or "")]
@@ -292,9 +293,13 @@ class Adapter:
     such research record of this scope into that shared row as well as into the scope's own rows, so the two are
     not added (that would count this scope's records twice): the local rows (this scope's `order` associations whose
     cues hold redundant_confirmation and whose choice is SEEK, merged) stand in only when the shared row is absent.
-    The counts are decayed to now and read as estimate.binary_estimate; it SUPPORTS the move when it does not
-    abstain (support of at least five outcomes and a 90 % interval no wider than 0.5) and its forecast is above one
-    half (the separating observation settled the question more often than not)."""
+    The counts are decayed to now and read as estimate.binary_estimate. The same scope's forecast for that choice
+    pooled over all cues (the action-independent rate: the `order` association of the choice word alone, SEEK, in
+    `shared`, or this scope's SEEK rows of every cue when the shared row is absent) is read the same way. The
+    association SUPPORTS the move only when it does not abstain (support of at least five outcomes and a 90 %
+    interval no wider than 0.5) AND its forecast is above the pooled forecast with 90 % intervals that do not
+    overlap (a learned preference must beat what is known without the cue); otherwise the estimate abstains and the
+    static order stands. A pooled rate that is absent is no baseline: the move is not supported."""
 
     def __init__(self, run, mode: str, parts: frozenset):
         self.run, self.mode, self.parts = run, mode, parts
@@ -568,18 +573,30 @@ def learned(db, scope: str, mode: str, now: float) -> dict | None:
         return None
     shared = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY)
     rows = [shared] if shared is not None and shared["state"] == "active" else []
-    if not rows:
+    pooled = []
+    if rows:
+        every = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_POOLED_KEY)
+        pooled = [every] if every is not None and every["state"] == "active" else []
+    else:
         for a in fstore.assoc_rows(db, version, scope=scope, kind="order"):
             cues, choice = relations.parse_key(a["key"])
-            if choice == SEEK and "redundant_confirmation" in cues:
-                rows.append(a)
+            if choice == SEEK:
+                pooled.append(a)
+                if "redundant_confirmation" in cues:
+                    rows.append(a)
     if not rows:
         return {"version": version, "assoc": (), "estimate": None, "supported": False}
-    table = Table()
-    table.load(relations.SHARED_ORDER_KEY, reduce(merge, [fstore.cell_of(a) for a in rows]))
-    found = binary_estimate(table.cell(relations.SHARED_ORDER_KEY, now), now)
-    return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found,
-            "supported": not found.abstained and found.forecast > 0.5}
+
+    def read(held, name):
+        table = Table()
+        table.load(name, reduce(merge, [fstore.cell_of(a) for a in held]))
+        return binary_estimate(table.cell(name, now), now)
+    found = read(rows, relations.SHARED_ORDER_KEY)
+    base = read(pooled, relations.SHARED_POOLED_KEY) if pooled else None
+    # beats what is known without the cue: its forecast above the pooled one, the 90 % intervals apart
+    beats = base is not None and found.interval90[0] > base.interval90[1]
+    return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found, "pooled": base,
+            "supported": not found.abstained and beats}
 
 
 # ---- the sentence -----------------------------------------------------------------------------------------------------
@@ -609,8 +626,8 @@ def sentence(entry) -> str | None:
         lead = "The one account traces" if accounts == 1 else f"All {_number(accounts)} accounts trace"
         return f"{lead} back to one announcement. Independent confirmation is still missing."
     lead = "One account traces" if accounts == 1 else f"{_cap(_number(accounts))} accounts trace"
-    found = "One independent source confirms it." if independent == 1 else \
-        f"{_cap(_number(independent))} independent sources confirm it."
+    found = "One account reports its own check." if independent == 1 else \
+        f"{_cap(_number(independent))} accounts report their own checks."
     return f"{lead} back to one announcement. {found}"
 
 
@@ -635,9 +652,9 @@ def caution(report) -> dict | None:
 def open(run):    # noqa: A001 - the adapter's one entry point, read as foresee.open(run)
     """The run's adapter, or None when the individual's foresight mode is off (or the mode cannot be read: off)."""
     try:
-        mode = fconfig.mode(run.db)
+        mode, parts = fconfig.settings(run.db)
         if mode == "off":
             return None
-        return Adapter(run, mode, fconfig.parts(run.db))
+        return Adapter(run, mode, parts)
     except Exception:          # noqa: BLE001 - foresight never costs a research task anything: it stays off
         return None

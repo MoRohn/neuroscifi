@@ -38,7 +38,11 @@ lookalike inside a pair is drawn from the seed.
 
 WORLD SEEDS. Per theme, the development seeds are shuffled once (a fixed label); curriculum seeds 0-3 (tuning) draw
 from the first 50 of that order and 4-7 (confirmation) from the other 50, so no world of the confirmation seeds was
-seen in tuning. CURRICULUM_SEEDS is 0-7; others are refused.
+seen in tuning. Seeds 8-11 (SECOND_LOOK_SEEDS: the second look after the amendment of 2026-12-14 in
+docs/foresight/PREREGISTRATION.md) draw from the same other 50, each in its own order: no world of tuning, and new
+curricula (task order, world per task, hazard and lookalike order) on worlds the seeds 4-7 drew from too (the
+development split holds 100 worlds a theme; seeds 4-7 also share worlds among themselves). CURRICULUM_SEEDS is 0-11;
+others are refused.
 
 THE STAND-IN (standin.py, WHICH VIEW IT READS). It reads with `get_<noun>` only and never calls a second view itself,
 so every second-view read in a run is the product's. The runner turns the stand-in's repeat knob on with REPEAT_P:
@@ -84,8 +88,9 @@ from ..nervous.worlds.common import Draw, canonical
 
 LABEL = b"neuroscifi/foresight/encounters/v1"
 CURRICULUM = "foresight-encounters/v1"
-CURRICULUM_SEEDS = range(0, 8)
+CURRICULUM_SEEDS = range(0, 12)
 TUNING_SEEDS = range(0, 4)
+SECOND_LOOK_SEEDS = range(8, 12)
 THEMES = service.THEMES                                  # contacts, inventory, tickets, bookings
 ROLES = ("P1", "P2", "K", "U")
 BLOCKS = ("practice", "calibration", "evaluation", "retention", "changed", "adaptation", "adaptation_retention")
@@ -412,7 +417,7 @@ LEARN_BUDGET = 10_000                  # records one learning pass may count (ev
 
 def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
     """Between blocks of a foresight arm: foresight's learning pass (learn.consolidate), its candidate moved to shadow
-    and adopted by the simulated owner; before `adaptation`, the owner's corrections (corrections()) stored as the
+    and the version on trial (this one, or the one the nervous idle pass made) adopted by the simulated owner; before `adaptation`, the owner's corrections (corrections()) stored as the
     owner's answer is (store.record_correction for the workspace's scope)."""
     from ...foresight import config as fconfig
     from ...foresight import learn
@@ -422,8 +427,10 @@ def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
     summary = {k: v for k, v in out.items() if k != "processed"}
     if out["version"] is not None:
         fstore.to_shadow(db, out["version"], now, "harness")
-        fstore.adopt(db, out["version"], now, "harness")
-        summary["adopted"] = out["version"]
+    trial = fstore.current(db, "shadow")        # the newest version on trial, whoever made it (the idle pass too)
+    if trial is not None:
+        fstore.adopt(db, trial, now, "harness")
+        summary["adopted"] = trial
     if next_block is not None:
         given = [c for c in corrections(seed) if c["before_block"] == next_block]
         summary["corrections"] = [fstore.record_correction(db, fconfig.scope_key(db, "service", c["workspace"]),
@@ -487,7 +494,8 @@ def main(argv=None) -> int:
     p.add_argument("--repeat-old", type=float, default=REPEAT_P)
     p.add_argument("--check-view", choices=("usual", "second"), default="usual")
     p.add_argument("--foresight", default=None, help="a foresight arm (instincts_fixed, deliberation, intuition, "
-                   "full): the individuals run with that mode and parts, with a learning pass between blocks")
+                   "fixed_all, full): the individuals run with that mode and parts, with a learning pass between "
+                   "blocks")
     p.add_argument("--no-retry-not-landed", action="store_true", dest="no_retry",
                    help="the stand-in ignores the loop's statement that a write did not land (on by default here)")
     p.add_argument("--digest", action="store_true", help="print the curriculum digest of the seeds and stop")
@@ -511,5 +519,6 @@ if __name__ == "__main__":
 
 
 __all__ = ["BLOCKS", "CURRICULUM", "CURRICULUM_SEEDS", "Encounter", "EncounterError", "PLAN", "REPEAT_P", "ROLES",
+           "SECOND_LOOK_SEEDS",
            "corrections", "cross", "curriculum", "digest", "encounter_of", "encounters", "leakage", "main", "observe",
            "roles", "run", "table", "tasks_for", "write_outcomes"]

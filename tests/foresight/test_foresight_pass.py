@@ -58,7 +58,7 @@ def test_a_pass_makes_a_candidate_moves_it_to_shadow_and_never_adopts(db, mode):
     assert again["spent"] == 3 and store.version(db, again["version"])["parent"] == out["version"]
     assert _versions(db) == [("retired", "consolidation"), ("shadow", "consolidation")]
     assert store.estimators(db, SCOPE).version is None                     # nothing adopted: nothing read
-    critic = store.estimators(db, SCOPE, which="shadow").critic.estimate(ACK, "fresh_read", T0 + 3000)
+    critic = store.estimators(db, SCOPE, which="shadow").critic.estimate("after_write", ACK, "fresh_read", T0 + 3000)
     assert critic.support == pytest.approx(15, rel=1e-3)                   # the retired parent's counts carried
     # nothing pending: no version is made
     assert learn.consolidation_pass(db, T0 + 4000)["made"] == 0 and len(store.versions(db)) == 2

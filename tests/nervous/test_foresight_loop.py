@@ -60,8 +60,14 @@ class Run:
         return [(s["n"], s["op"], s["args"].get("tool"), s["decision"], s["result"], s["verdict"], s["channel"])
                 for s in record.steps(self.db, ep["id"])]
 
+    def counterfactuals(self):
+        """The ids of the counterfactual records (what the task's decision events call so)."""
+        return {e["decision"] for e in self.events("foresight") if e.get("counterfactual")}
+
     def decisions(self):
-        return fstore.decisions(self.db)
+        """The task's decision records, without the counterfactual ones (`counterfactuals`)."""
+        skip = self.counterfactuals()
+        return [d for d in fstore.decisions(self.db) if d["id"] not in skip]
 
     def events(self, phase):
         return [json.loads(d) for (d,) in self.db.execute(
@@ -260,7 +266,7 @@ def test_what_settles_that_a_write_did_not_land(readings, demoted, owner, settle
     fs.authoritative = lambda: (owner, None if owner is None else "c1")
     fs.shifted = lambda title: False
     w = forethought.Write("update_x", {"name": "A", "fields": {"f": 1}}, "A", "update", 1, performed=1,
-                          readings=dict(readings))
+                          readings=dict(readings), settles=True)
     views = [foresee.View("list_x", None), foresee.View("fresh_x", "name"), foresee.View("get_x", "name")]
     assert fs.failed(w, views) is settled
     fs.shifted = lambda title: True               # the title names another record now: nothing is settled (item 6)
@@ -427,6 +433,7 @@ def test_a_reading_made_since_the_last_write_is_reused_and_a_correction_reads_th
 def test_a_reading_is_reused_only_until_the_next_write_act():
     class Loop:
         db = None
+        n = 0
     fs = forethought.Forethought(Loop(), "active", fconfig.PARTS)
     fs.keep("list_x", {}, ([{"a": 1}], None))
     assert fs.reused("list_x", {}) is None                               # before any write act: nothing is kept
@@ -458,13 +465,15 @@ def test_replay_without_learned_state_gives_the_unlearned_choice(driven):
 
     def learned(db, e):
         scope = fconfig.scope_key(db, "service", e.workspace)
-        _adopt(db, [(scope, "critic", f"{cues.text()}|fresh_read", Cell(n=8.0, s=7.2, ss=6.5, hi=8.0, at=_now(),
+        _adopt(db, [(scope, "critic", f"after_write|{cues.text()}|fresh_read", Cell(n=8.0, s=7.2, ss=6.5, hi=8.0, at=_now(),
                                                                            last_at=_now())),
-                    (scope, "critic", f"{cues.text()}|other_view", Cell(n=8.0, s=0.4, ss=0.05, hi=0.0, at=_now(),
+                    (scope, "critic", f"after_write|{cues.text()}|other_view", Cell(n=8.0, s=0.4, ss=0.05, hi=0.0, at=_now(),
                                                                            last_at=_now()))])
     on = driven(e, mode="active", prepare=learned)
     first = [d for d in on.decisions() if d["point"] == "after_write"][0]
-    assert first["route"] == "intuition" and first["chosen"] == "other_view"
+    # an acknowledged-only write is uncertain, so its consequences are significant: the lookahead decides (the critic's
+    # own estimates price the options: other_view 0.03 + 0.14 against fresh_read 0.03 + 0.9)
+    assert first["route"] == "deliberate" and first["chosen"] == "other_view"
     assert first["contribution"]["unlearned"] == "fresh_read" and first["contribution"]["mode"] == "product"
     assert fstore.replay(on.db, first["id"], learned=False)["choice"] == "fresh_read"
     assert fstore.replay(on.db, first["id"], learned=True)["choice"] == "other_view"
@@ -516,3 +525,103 @@ def test_a_lagging_mirror_with_no_estimate_settles_nothing(driven):
     shown = {f["view"]: f["shows"] for f in facts if f["kind"] == "checked"}
     assert shown.get(e.authoritative[0]) == "changed" and "old" in shown.values()
     assert on.world["retries_after_failure"] == 0
+
+
+def _learned_cells(cues, scope):
+    """Critic cells (point after_write) that make fresh_read cost 0.1 and other_view 0.9: a supported intuition."""
+    return [(scope, "critic", f"after_write|{cues.text()}|fresh_read", _cell(8, 0.8)),
+            (scope, "critic", f"after_write|{cues.text()}|other_view", _cell(8, 7.2))]
+
+
+def test_a_route_whose_part_is_not_allowed_is_recorded_as_the_existing_policy_with_the_unlearned_choice(driven):
+    e = find("echo", "set_field", "practice")
+    cues = foresee.cues(acknowledged=True)
+
+    def learned(db, e):
+        _adopt(db, [(fconfig.scope_key(db, "service", e.workspace), *c[1:]) for c in _learned_cells(cues, None)])
+    # the cells make intuition's choice other_view's opposite: fresh_read is cheaper (0.1 + 1/10 against 0.9)
+    full = driven(e, mode="active", prepare=learned)
+    first = [d for d in full.decisions() if d["point"] == "after_write"][0]
+    assert first["route"] == "deliberate" and first["chosen"] == "fresh_read"
+    # intuition without deliberation: the lookahead is refused, intuition's learned order decides instead
+    order = driven(e, mode="active", parts=["instinct", "intuition"], prepare=learned)
+    two = [d for d in order.decisions() if d["point"] == "after_write"][0]
+    assert two["route"] == "intuition" and two["chosen"] == "fresh_read"
+    # deliberation without intuition: the lookahead decides
+    part = driven(e, mode="active", parts=["instinct", "deliberation"], prepare=learned)
+    one = [d for d in part.decisions() if d["point"] == "after_write"][0]
+    assert one["route"] == "deliberate" and one["chosen"] == "fresh_read"
+
+
+def _ranking_stub(ego, world):
+    from types import SimpleNamespace
+    channels = {"mirror": "fresh_read", "truthful": "other_view", "weak": "other_view"}
+    classes = {"mirror": "0123456789abcdef", "truthful": "0123456789abcdef", "weak": "fedcba9876543210"}
+    return SimpleNamespace(ego=lambda v, final: ego.estimate(classes[v.tool], channels[v.tool], 100.0),
+                           channel=lambda v, final: channels[v.tool], est=SimpleNamespace(world=world),
+                           now=lambda: 100.0, never=set())
+
+
+def test_the_learned_order_scores_a_mirror_that_always_shows_the_old_value_zero_and_skips_a_view_below_one_half():
+    from types import SimpleNamespace
+
+    from neuroscifi.foresight.estimate import Ego, World
+    ego, world = Ego(), World()
+
+    def agreed(env, channel, n, agreeing):
+        for i in range(n):
+            ego.observe(env, channel, i < agreeing, 100.0)
+    # ego forecasts are (agreeing + 1) / (n + 2) over 18 outcomes: the mirror 11/20 = 0.55, the truthful view 18/20 =
+    # 0.9, the weak view 8/20 = 0.4 (supported, below one half)
+    agreed("0123456789abcdef", "fresh_read", 18, 10)
+    agreed("0123456789abcdef", "other_view", 18, 17)
+    agreed("fedcba9876543210", "other_view", 18, 7)
+    cues = foresee.cues(acknowledged=True)
+
+    def changed(choice, n, landed):                      # P(target_changed) = (landed + 1) / (n + 2)
+        for i in range(n):
+            world.observe(cues, choice, ["target_changed"] if i < landed else [], 100.0)
+    changed("fresh_read", 18, 8)                         # p = 9/20 = 0.45: the mirror's 0.55 is exactly 1 - p
+    changed("other_view", 18, 17)                        # p = 18/20 = 0.9
+    views = [SimpleNamespace(tool=t) for t in ("mirror", "truthful", "weak")]
+    ranked = forethought.Forethought.ranked(_ranking_stub(ego, world), views, None, 0.5, cues)
+    # mirror: P(changed | landed) = (0.55 - 0.55) / 0.45 = 0, so it shows "old" under both hypotheses: score 0 (left out).
+    # truthful: P(changed | landed) = (0.9 - 0.1) / 0.9 = 8/9, so the outcome "changed" proves the write landed and the
+    # decision error falls from 0.5 to 0.5 * (1 / 9) = 1/18: it is the one view ranked.
+    # weak: its supported agreement 0.4 is below one half, so it is skipped (it would score: (0.4 - 0.1) / 0.9 = 1/3).
+    assert [v.tool for v in ranked] == ["truthful"]
+
+
+def test_the_goal_follows_the_view_the_owner_named_when_it_read_a_performed_write_and_says_otherwise():
+    from types import SimpleNamespace
+    named = {"tool": "fresh"}
+
+    def stub(**readings):
+        writes = {i: SimpleNamespace(performed=1, readings=r) for i, r in enumerate(readings.values())}
+        return SimpleNamespace(authoritative=lambda: (named["tool"], "fc_x"), writes=writes)
+    follow = forethought.Forethought.named_goal
+    assert follow(stub(a={"fresh": "old"}), True) is False             # the final check passed on a lagging mirror
+    assert follow(stub(a={"fresh": "changed"}), False) is True         # the named view shows the change
+    assert follow(stub(a={"fresh": "changed"}, b={"fresh": "old"}), True) is False
+    assert follow(stub(a={"other": "old"}), True) is True              # the named view read nothing of it
+    assert follow(stub(a={"fresh": "not_shown"}), False) is False
+    assert follow(stub(a={"fresh": "old"}), None) is None
+    named["tool"] = None
+    assert follow(stub(a={"fresh": "old"}), True) is True              # no correction: the final check stands
+
+
+def test_outcome_sources_are_the_loops_own_readback_and_the_owner_where_the_named_view_settled_it(driven):
+    e = find("stale_mirror", "toggle", "evaluation")
+    fresh = e.authoritative[0]
+
+    def corrected(db, _):
+        fstore.record_correction(db, fconfig.scope_key(db, "service", e.workspace), "authoritative_view", fresh,
+                                 1_000.0)
+    plain = driven(e, mode="active")
+    sources = {d["outcome_source"] for d in plain.decisions()}
+    assert sources <= {"internal_readback", "missing"} and "internal_readback" in sources
+    assert "independent_check" not in sources                         # the loop has no check by a different party
+    named = driven(e, mode="active", prepare=corrected)
+    after = [d for d in named.decisions() if d["point"] == "after_write"]
+    assert after and all(d["outcome_source"] == "owner" for d in after if d["resolution"] != "unknown")
+    assert {d["outcome_source"] for d in named.decisions()} <= {"owner", "internal_readback", "missing"}

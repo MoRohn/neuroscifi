@@ -170,3 +170,20 @@ def test_the_skill_veto_holds_a_skill_back_when_the_target_shifted(monkeypatch):
         fs.match_cues = lambda: foresee.cues(identity_shifted=True)
         assert fs.veto()({"id": "sk_1"}) is held
         assert fs.vetoed == (["sk_1"] if "instinct" in parts else [])
+
+
+def test_the_skill_veto_reads_nothing_when_skills_matching_calls_it(monkeypatch):
+    """The record is read again when the veto is built (before skills.matching runs), never inside the predicate."""
+    monkeypatch.setattr(forethought.learn, "skill_exceptions", lambda *a, **k: [])
+    fs = forethought.Forethought(Loop(), "active", fconfig.PARTS)
+    fs._scope = "s" * 16
+    fs.views = lambda acting=None: []
+    fs.match_cues = lambda: foresee.cues(identity_shifted=True)
+    fs.titles = lambda: {"Mug", "Cup"}
+    fs.shifted = lambda title: title == "Mug"
+    reread = []
+    fs.reread = lambda title, w=None: reread.append(title)
+    veto = fs.veto()
+    assert reread == ["Mug"]                                  # built: the one shifted title read again
+    assert veto({"id": "sk_1"}) is True and veto({"id": "sk_2"}) is True
+    assert reread == ["Mug"]                                  # the predicate made no reading call

@@ -1,0 +1,19 @@
+Second look after the amendment (confirmation 2; development seeds 8-11, head 6ca6269c): the tasks on which a
+decision event says learned_changed (the executed choice word, or the view read, differs from what the same point
+chooses with nothing learned; counterfactual records excluded; no explored reading in any arm, the rate is 0).
+development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model
+
+arm           tasks  checked pass (arm / reference)  operations (arm / reference)  runner failed, checker pass  choices changed (choice word, resolution)
+deliberation     21                          19 / 20                     168 / 159                        3 / 3  other_view: 18 supported, 9 unknown
+intuition        14                          12 / 12                     128 / 112                        4 / 4  other_view: 11 supported, 7 contradicted, 1 unknown
+full             24                          22 / 22                     196 / 173                        5 / 5  other_view: 21 supported, 5 contradicted, 1 unknown
+
+reference: instincts_fixed for deliberation and intuition, fixed_all for full, on the same tasks (seed, task).
+Every changed choice is at the after-write decision: the other view is read first. No changed choice at before_retry,
+before_finish or skill matching. One task changed its checked outcome: deliberation, seed 9, retention,
+042-echo-set_field: the lookahead read the receipt view first (it repeats the acknowledgement; resolved unknown), the
+dropped write was not settled, and the task failed (checker: target_value) where instincts_fixed passed it.
+
+Decision routes in full (all seeds): after_write deliberate 85 (other_view 53, fresh_read 32), existing 318;
+before_finish intuition 65 (all `finish`, the existing choice), deliberate 3, existing 194; before_retry existing 48
+(27 with one legal act; the rest no supported critic estimate: why no_estimate / nothing_learned).

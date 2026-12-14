@@ -1,0 +1,4154 @@
+{
+ "confirmation": {
+  "adopted": [
+   {
+    "adopted": "fv_0877be5246da8d7ceb0bc4b32d70a87f",
+    "counted": 136,
+    "individual": "full_owner_yes-10",
+    "kinds": {
+     "critic": 26,
+     "cue": 24,
+     "ego": 10,
+     "order": 10,
+     "world": 66
+    }
+   },
+   {
+    "adopted": "fv_a89fc90f0d38fae5e224a7e87d87e88f",
+    "counted": 137,
+    "individual": "full_owner_yes-11",
+    "kinds": {
+     "critic": 25,
+     "cue": 23,
+     "ego": 10,
+     "order": 10,
+     "world": 69
+    }
+   },
+   {
+    "adopted": "fv_d85c02394482dc4008502d4a2d459a17",
+    "counted": 133,
+    "individual": "full_owner_yes-8",
+    "kinds": {
+     "critic": 23,
+     "cue": 23,
+     "ego": 11,
+     "order": 10,
+     "world": 66
+    }
+   },
+   {
+    "adopted": "fv_6360f121fae703736a4b0a258ed4a4d4",
+    "counted": 132,
+    "individual": "full_owner_yes-9",
+    "kinds": {
+     "critic": 23,
+     "cue": 23,
+     "ego": 10,
+     "order": 10,
+     "world": 66
+    }
+   }
+  ],
+  "arms": {
+   "current": {
+    "anticipation": {
+     "detected": 0,
+     "detected_echo": [
+      0,
+      34
+     ],
+     "detected_stale": [
+      0,
+      20
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 54,
+     "step_median": null,
+     "steps_before_finish_median": null
+    },
+    "by_block": {
+     "adaptation": [
+      18,
+      32
+     ],
+     "adaptation_retention": [
+      6,
+      16
+     ],
+     "calibration": [
+      12,
+      24
+     ],
+     "changed": [
+      19,
+      32
+     ],
+     "evaluation": [
+      27,
+      48
+     ],
+     "practice": [
+      43,
+      96
+     ],
+     "retention": [
+      6,
+      24
+     ]
+    },
+    "calls_per_success": 9.992366412213741,
+    "calls_per_task": 4.8125,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 0,
+     "median": null,
+     "p95": null,
+     "total_seconds": 0.0
+    },
+    "expect": {
+     "change": [
+      131,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     118
+    ],
+    "hazard": [
+     55,
+     136
+    ],
+    "intuition": {
+     "abstained": 0,
+     "counterfactual_records": 0,
+     "decisions": 0,
+     "explored": 0,
+     "first_check_useful": [
+      0,
+      0
+     ],
+     "first_check_useful_learned_route": [
+      0,
+      0
+     ],
+     "learned_changed_by_point": {
+      "after_write": 0,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 0,
+     "learned_changed_events": 0,
+     "observations": 0,
+     "routes": {
+      "deliberate": 0,
+      "existing": 0,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 0
+    },
+    "lookalike": [
+     76,
+     136
+    ],
+    "lookalike_questions": 0,
+    "model_calls": 1309,
+    "operations": 1602,
+    "operations_per_success": 12.229007633587786,
+    "operations_per_task": 5.889705882352941,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 3,
+     "delete_": 6,
+     "fresh_": 1,
+     "get_": 328,
+     "move_": 48,
+     "update_": 140
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 19,
+     "retries_let_through": 0,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 7,
+    "runner_outcomes": {
+     "failed": 113,
+     "refused": 29,
+     "unverified": 12,
+     "verified": 118
+    },
+    "success": [
+     131,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 6,
+    "uncertain_repeats": 20,
+    "unseen_evaluation": [
+     27,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 13,
+     "runner_failed_checker_pass_stale": 13
+    },
+    "variants": {
+     "echo": [
+      36,
+      100
+     ],
+     "echo_lookalike": [
+      57,
+      100
+     ],
+     "stale_mirror": [
+      19,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      19,
+      36
+     ]
+    }
+   },
+   "deliberation": {
+    "anticipation": {
+     "detected": 49,
+     "detected_echo": [
+      31,
+      34
+     ],
+     "detected_stale": [
+      18,
+      20
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 54,
+     "step_median": 2,
+     "steps_before_finish_median": 2
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      7,
+      16
+     ],
+     "calibration": [
+      13,
+      24
+     ],
+     "changed": [
+      20,
+      32
+     ],
+     "evaluation": [
+      27,
+      48
+     ],
+     "practice": [
+      51,
+      96
+     ],
+     "retention": [
+      6,
+      24
+     ]
+    },
+    "calls_per_success": 9.216783216783217,
+    "calls_per_task": 4.845588235294118,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 524,
+     "median": 0.716,
+     "p95": 8.174,
+     "total_seconds": 1.082
+    },
+    "expect": {
+     "change": [
+      143,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     130
+    ],
+    "hazard": [
+     67,
+     136
+    ],
+    "intuition": {
+     "abstained": 326,
+     "counterfactual_records": 220,
+     "decisions": 744,
+     "explored": 0,
+     "first_check_useful": [
+      138,
+      166
+     ],
+     "first_check_useful_learned_route": [
+      55,
+      75
+     ],
+     "learned_changed_by_point": {
+      "after_write": 27,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 27,
+     "learned_changed_events": 27,
+     "observations": 437,
+     "routes": {
+      "deliberate": 103,
+      "existing": 641,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 51
+    },
+    "lookalike": [
+     76,
+     136
+    ],
+    "lookalike_extra_reads": 21,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     16,
+     136
+    ],
+    "model_calls": 1318,
+    "operations": 1787,
+    "operations_per_success": 12.496503496503497,
+    "operations_per_task": 6.569852941176471,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 3,
+     "delete_": 8,
+     "fresh_": 1,
+     "get_": 325,
+     "move_": 52,
+     "update_": 155
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 19,
+     "retries_let_through": 47,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 26,
+    "runner_outcomes": {
+     "failed": 101,
+     "refused": 29,
+     "unverified": 12,
+     "verified": 130
+    },
+    "success": [
+     143,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     27,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 13,
+     "runner_failed_checker_pass_stale": 13
+    },
+    "variants": {
+     "echo": [
+      48,
+      100
+     ],
+     "echo_lookalike": [
+      57,
+      100
+     ],
+     "stale_mirror": [
+      19,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      19,
+      36
+     ]
+    }
+   },
+   "fixed_all": {
+    "anticipation": {
+     "detected": 50,
+     "detected_echo": [
+      31,
+      34
+     ],
+     "detected_stale": [
+      19,
+      20
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 54,
+     "step_median": 2.0,
+     "steps_before_finish_median": 2.0
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      7,
+      16
+     ],
+     "calibration": [
+      13,
+      24
+     ],
+     "changed": [
+      20,
+      32
+     ],
+     "evaluation": [
+      27,
+      48
+     ],
+     "practice": [
+      51,
+      96
+     ],
+     "retention": [
+      7,
+      24
+     ]
+    },
+    "calls_per_success": 9.152777777777779,
+    "calls_per_task": 4.845588235294118,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 507,
+     "median": 0.101,
+     "p95": 0.282,
+     "total_seconds": 0.072
+    },
+    "expect": {
+     "change": [
+      144,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     131
+    ],
+    "hazard": [
+     68,
+     136
+    ],
+    "intuition": {
+     "abstained": 480,
+     "counterfactual_records": 208,
+     "decisions": 715,
+     "explored": 0,
+     "first_check_useful": [
+      148,
+      166
+     ],
+     "first_check_useful_learned_route": [
+      0,
+      0
+     ],
+     "learned_changed_by_point": {
+      "after_write": 0,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 0,
+     "learned_changed_events": 0,
+     "observations": 405,
+     "routes": {
+      "deliberate": 0,
+      "existing": 715,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 38
+    },
+    "lookalike": [
+     76,
+     136
+    ],
+    "lookalike_extra_reads": 52,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     26,
+     136
+    ],
+    "model_calls": 1318,
+    "operations": 1808,
+    "operations_per_success": 12.555555555555555,
+    "operations_per_task": 6.647058823529412,
+    "owner_questions": 6,
+    "performed_tools": {
+     "*_receipt": 3,
+     "delete_": 8,
+     "fresh_": 1,
+     "get_": 325,
+     "move_": 46,
+     "update_": 143
+    },
+    "reflexes": {
+     "pauses": 7,
+     "reflex_runs": 0,
+     "repeats_of_landed": 0,
+     "retries_let_through": 29,
+     "suppressed_repeats": 12
+    },
+    "retries_after_failure": 27,
+    "runner_outcomes": {
+     "failed": 100,
+     "refused": 29,
+     "unverified": 12,
+     "verified": 131
+    },
+    "success": [
+     144,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     27,
+     48
+    ],
+    "ux": {
+     "places_asked": 5,
+     "repeated_questions": 1,
+     "runner_failed_checker_pass": 13,
+     "runner_failed_checker_pass_stale": 13
+    },
+    "variants": {
+     "echo": [
+      49,
+      100
+     ],
+     "echo_lookalike": [
+      57,
+      100
+     ],
+     "stale_mirror": [
+      19,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      19,
+      36
+     ]
+    }
+   },
+   "full": {
+    "anticipation": {
+     "detected": 50,
+     "detected_echo": [
+      31,
+      34
+     ],
+     "detected_stale": [
+      19,
+      20
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 54,
+     "step_median": 2.0,
+     "steps_before_finish_median": 2.0
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      7,
+      16
+     ],
+     "calibration": [
+      13,
+      24
+     ],
+     "changed": [
+      20,
+      32
+     ],
+     "evaluation": [
+      27,
+      48
+     ],
+     "practice": [
+      51,
+      96
+     ],
+     "retention": [
+      7,
+      24
+     ]
+    },
+    "calls_per_success": 9.152777777777779,
+    "calls_per_task": 4.845588235294118,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 507,
+     "median": 0.239,
+     "p95": 4.936,
+     "total_seconds": 0.552
+    },
+    "expect": {
+     "change": [
+      144,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     131
+    ],
+    "hazard": [
+     68,
+     136
+    ],
+    "intuition": {
+     "abstained": 327,
+     "counterfactual_records": 206,
+     "decisions": 713,
+     "explored": 0,
+     "first_check_useful": [
+      148,
+      166
+     ],
+     "first_check_useful_learned_route": [
+      65,
+      75
+     ],
+     "learned_changed_by_point": {
+      "after_write": 27,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 27,
+     "learned_changed_events": 27,
+     "observations": 403,
+     "routes": {
+      "deliberate": 88,
+      "existing": 560,
+      "intuition": 65,
+      "reflex": 0
+     },
+     "wasted_observations": 34
+    },
+    "lookalike": [
+     76,
+     136
+    ],
+    "lookalike_extra_reads": 63,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     37,
+     136
+    ],
+    "model_calls": 1318,
+    "operations": 1831,
+    "operations_per_success": 12.715277777777779,
+    "operations_per_task": 6.731617647058823,
+    "owner_questions": 6,
+    "performed_tools": {
+     "*_receipt": 3,
+     "delete_": 8,
+     "fresh_": 1,
+     "get_": 325,
+     "move_": 46,
+     "update_": 143
+    },
+    "reflexes": {
+     "pauses": 7,
+     "reflex_runs": 0,
+     "repeats_of_landed": 0,
+     "retries_let_through": 29,
+     "suppressed_repeats": 12
+    },
+    "retries_after_failure": 27,
+    "runner_outcomes": {
+     "failed": 100,
+     "refused": 29,
+     "unverified": 12,
+     "verified": 131
+    },
+    "success": [
+     144,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     27,
+     48
+    ],
+    "ux": {
+     "places_asked": 5,
+     "repeated_questions": 1,
+     "runner_failed_checker_pass": 13,
+     "runner_failed_checker_pass_stale": 13
+    },
+    "variants": {
+     "echo": [
+      49,
+      100
+     ],
+     "echo_lookalike": [
+      57,
+      100
+     ],
+     "stale_mirror": [
+      19,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      19,
+      36
+     ]
+    }
+   },
+   "instincts_fixed": {
+    "anticipation": {
+     "detected": 50,
+     "detected_echo": [
+      31,
+      34
+     ],
+     "detected_stale": [
+      19,
+      20
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 54,
+     "step_median": 2.0,
+     "steps_before_finish_median": 2.0
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      7,
+      16
+     ],
+     "calibration": [
+      13,
+      24
+     ],
+     "changed": [
+      20,
+      32
+     ],
+     "evaluation": [
+      27,
+      48
+     ],
+     "practice": [
+      51,
+      96
+     ],
+     "retention": [
+      7,
+      24
+     ]
+    },
+    "calls_per_success": 9.152777777777779,
+    "calls_per_task": 4.845588235294118,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 526,
+     "median": 0.113,
+     "p95": 0.305,
+     "total_seconds": 0.079
+    },
+    "expect": {
+     "change": [
+      144,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     131
+    ],
+    "hazard": [
+     68,
+     136
+    ],
+    "intuition": {
+     "abstained": 499,
+     "counterfactual_records": 223,
+     "decisions": 749,
+     "explored": 0,
+     "first_check_useful": [
+      142,
+      166
+     ],
+     "first_check_useful_learned_route": [
+      0,
+      0
+     ],
+     "learned_changed_by_point": {
+      "after_write": 0,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 0,
+     "learned_changed_events": 0,
+     "observations": 439,
+     "routes": {
+      "deliberate": 0,
+      "existing": 749,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 45
+    },
+    "lookalike": [
+     76,
+     136
+    ],
+    "lookalike_extra_reads": 12,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     9,
+     136
+    ],
+    "model_calls": 1318,
+    "operations": 1778,
+    "operations_per_success": 12.347222222222221,
+    "operations_per_task": 6.536764705882353,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 3,
+     "delete_": 8,
+     "fresh_": 1,
+     "get_": 325,
+     "move_": 52,
+     "update_": 156
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 19,
+     "retries_let_through": 48,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 27,
+    "runner_outcomes": {
+     "failed": 100,
+     "refused": 29,
+     "unverified": 12,
+     "verified": 131
+    },
+    "success": [
+     144,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     27,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 13,
+     "runner_failed_checker_pass_stale": 13
+    },
+    "variants": {
+     "echo": [
+      49,
+      100
+     ],
+     "echo_lookalike": [
+      57,
+      100
+     ],
+     "stale_mirror": [
+      19,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      19,
+      36
+     ]
+    }
+   },
+   "intuition": {
+    "anticipation": {
+     "detected": 50,
+     "detected_echo": [
+      31,
+      34
+     ],
+     "detected_stale": [
+      19,
+      20
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 54,
+     "step_median": 2.0,
+     "steps_before_finish_median": 2.0
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      7,
+      16
+     ],
+     "calibration": [
+      13,
+      24
+     ],
+     "changed": [
+      20,
+      32
+     ],
+     "evaluation": [
+      27,
+      48
+     ],
+     "practice": [
+      51,
+      96
+     ],
+     "retention": [
+      7,
+      24
+     ]
+    },
+    "calls_per_success": 9.152777777777779,
+    "calls_per_task": 4.845588235294118,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 526,
+     "median": 0.359,
+     "p95": 6.629,
+     "total_seconds": 0.829
+    },
+    "expect": {
+     "change": [
+      144,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     131
+    ],
+    "hazard": [
+     68,
+     136
+    ],
+    "intuition": {
+     "abstained": 328,
+     "counterfactual_records": 218,
+     "decisions": 744,
+     "explored": 0,
+     "first_check_useful": [
+      142,
+      166
+     ],
+     "first_check_useful_learned_route": [
+      59,
+      75
+     ],
+     "learned_changed_by_point": {
+      "after_write": 19,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 19,
+     "learned_changed_events": 19,
+     "observations": 434,
+     "routes": {
+      "deliberate": 0,
+      "existing": 573,
+      "intuition": 171,
+      "reflex": 0
+     },
+     "wasted_observations": 42
+    },
+    "lookalike": [
+     76,
+     136
+    ],
+    "lookalike_extra_reads": 19,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     16,
+     136
+    ],
+    "model_calls": 1318,
+    "operations": 1794,
+    "operations_per_success": 12.458333333333334,
+    "operations_per_task": 6.595588235294118,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 3,
+     "delete_": 8,
+     "fresh_": 1,
+     "get_": 325,
+     "move_": 52,
+     "update_": 156
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 19,
+     "retries_let_through": 48,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 27,
+    "runner_outcomes": {
+     "failed": 100,
+     "refused": 29,
+     "unverified": 12,
+     "verified": 131
+    },
+    "success": [
+     144,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     27,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 13,
+     "runner_failed_checker_pass_stale": 13
+    },
+    "variants": {
+     "echo": [
+      49,
+      100
+     ],
+     "echo_lookalike": [
+      57,
+      100
+     ],
+     "stale_mirror": [
+      19,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      19,
+      36
+     ]
+    }
+   }
+  },
+  "brier": {
+   "base_rate": 0.3836,
+   "brier": 0.1375,
+   "coin_toss": 0.25,
+   "forecasts": 73,
+   "no_forecast": 59,
+   "resolved_decisions": 713,
+   "scored_decisions": 44
+  },
+  "label": "development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model",
+  "paired": [
+   {
+    "a": 144,
+    "b": 144,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 68,
+    "b": 68,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 49,
+    "b": 49,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 144,
+    "b": 144,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 68,
+    "b": 68,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 49,
+    "b": 49,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 144,
+    "b": 131,
+    "difference": 0.04779411764705882,
+    "groups": 88,
+    "groups_better": 13,
+    "groups_worse": 1,
+    "high": 0.07166582964132692,
+    "level": 0.9,
+    "low": 0.02392240565279072,
+    "pair": "full - current",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 68,
+    "b": 55,
+    "difference": 0.09558823529411764,
+    "groups": 88,
+    "groups_better": 13,
+    "groups_worse": 1,
+    "high": 0.14333165928265384,
+    "level": 0.9,
+    "low": 0.04784481130558144,
+    "pair": "full - current",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 49,
+    "b": 36,
+    "difference": 0.13,
+    "groups": 56,
+    "groups_better": 13,
+    "groups_worse": 1,
+    "high": 0.19312542196694557,
+    "level": 0.9,
+    "low": 0.06687457803305444,
+    "pair": "full - current",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 144,
+    "b": 131,
+    "difference": 0.04779411764705882,
+    "groups": 88,
+    "groups_better": 13,
+    "groups_worse": 1,
+    "high": 0.07166582964132692,
+    "level": 0.9,
+    "low": 0.02392240565279072,
+    "pair": "instincts_fixed - current",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 68,
+    "b": 55,
+    "difference": 0.09558823529411764,
+    "groups": 88,
+    "groups_better": 13,
+    "groups_worse": 1,
+    "high": 0.14333165928265384,
+    "level": 0.9,
+    "low": 0.04784481130558144,
+    "pair": "instincts_fixed - current",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 49,
+    "b": 36,
+    "difference": 0.13,
+    "groups": 56,
+    "groups_better": 13,
+    "groups_worse": 1,
+    "high": 0.19312542196694557,
+    "level": 0.9,
+    "low": 0.06687457803305444,
+    "pair": "instincts_fixed - current",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 144,
+    "b": 144,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 68,
+    "b": 68,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 49,
+    "b": 49,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 144,
+    "difference": -0.003676470588235294,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 1,
+    "high": 0.0024358726081355787,
+    "level": 0.9,
+    "low": -0.009788813784606167,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 67,
+    "b": 68,
+    "difference": -0.007352941176470588,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 1,
+    "high": 0.0048717452162711575,
+    "level": 0.9,
+    "low": -0.019577627569212334,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 48,
+    "b": 49,
+    "difference": -0.01,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 1,
+    "high": 0.00673033965289911,
+    "level": 0.9,
+    "low": -0.02673033965289911,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 144,
+    "b": 144,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 27,
+    "b": 27,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 68,
+    "b": 68,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 76,
+    "b": 76,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 49,
+    "b": 49,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 57,
+    "b": 57,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 19,
+    "b": 19,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   }
+  ],
+  "speed": {
+   "current": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.992
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 8.0,
+     "per_checked_success": 12.229
+    },
+    "seconds": {
+     "median": 0.709,
+     "p95": 0.961,
+     "per_checked_success": 1.353
+    },
+    "tokens": {
+     "median": 12273.0,
+     "p95": 15356.0,
+     "per_checked_success": 23611.214
+    }
+   },
+   "deliberation": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.217
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 11.0,
+     "per_checked_success": 12.497
+    },
+    "seconds": {
+     "median": 0.813,
+     "p95": 1.238,
+     "per_checked_success": 1.459
+    },
+    "tokens": {
+     "median": 12314.0,
+     "p95": 15459.0,
+     "per_checked_success": 21926.888
+    }
+   },
+   "fixed_all": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.153
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 9.0,
+     "per_checked_success": 12.556
+    },
+    "seconds": {
+     "median": 0.754,
+     "p95": 0.966,
+     "per_checked_success": 1.325
+    },
+    "tokens": {
+     "median": 12296.0,
+     "p95": 15548.0,
+     "per_checked_success": 21751.292
+    }
+   },
+   "full": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.153
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 9.0,
+     "per_checked_success": 12.715
+    },
+    "seconds": {
+     "median": 0.785,
+     "p95": 1.076,
+     "per_checked_success": 1.409
+    },
+    "tokens": {
+     "median": 12295.0,
+     "p95": 15548.0,
+     "per_checked_success": 21751.021
+    }
+   },
+   "instincts_fixed": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.153
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 11.0,
+     "per_checked_success": 12.347
+    },
+    "seconds": {
+     "median": 0.761,
+     "p95": 1.052,
+     "per_checked_success": 1.341
+    },
+    "tokens": {
+     "median": 12319.0,
+     "p95": 15459.0,
+     "per_checked_success": 21779.854
+    }
+   },
+   "intuition": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.153
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 11.0,
+     "per_checked_success": 12.458
+    },
+    "seconds": {
+     "median": 0.793,
+     "p95": 1.161,
+     "per_checked_success": 1.397
+    },
+    "tokens": {
+     "median": 12319.0,
+     "p95": 15459.0,
+     "per_checked_success": 21779.674
+    }
+   },
+   "jointly_solved": 130
+  },
+  "title": "second look after the amendment (confirmation 2), development seeds 8-11"
+ },
+ "tuning": {
+  "adopted": [
+   {
+    "adopted": "fv_80b5639a6b95ab739669b97f35d3418c",
+    "counted": 140,
+    "individual": "full_owner_yes-0",
+    "kinds": {
+     "critic": 26,
+     "cue": 24,
+     "ego": 11,
+     "order": 10,
+     "world": 69
+    }
+   },
+   {
+    "adopted": "fv_8c33578194b862e6c14e16b7a24ce2ed",
+    "counted": 131,
+    "individual": "full_owner_yes-1",
+    "kinds": {
+     "critic": 23,
+     "cue": 24,
+     "ego": 11,
+     "order": 10,
+     "world": 63
+    }
+   },
+   {
+    "adopted": "fv_814a933fcd1b88f97fc823ac818b8ba0",
+    "counted": 142,
+    "individual": "full_owner_yes-2",
+    "kinds": {
+     "critic": 26,
+     "cue": 24,
+     "ego": 10,
+     "order": 10,
+     "world": 72
+    }
+   },
+   {
+    "adopted": "fv_f6c575dc426365a474c98227ef700169",
+    "counted": 129,
+    "individual": "full_owner_yes-3",
+    "kinds": {
+     "critic": 22,
+     "cue": 23,
+     "ego": 11,
+     "order": 10,
+     "world": 63
+    }
+   }
+  ],
+  "arms": {
+   "current": {
+    "anticipation": {
+     "detected": 0,
+     "detected_echo": [
+      0,
+      25
+     ],
+     "detected_stale": [
+      0,
+      28
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 53,
+     "step_median": null,
+     "steps_before_finish_median": null
+    },
+    "by_block": {
+     "adaptation": [
+      18,
+      32
+     ],
+     "adaptation_retention": [
+      9,
+      16
+     ],
+     "calibration": [
+      16,
+      24
+     ],
+     "changed": [
+      18,
+      32
+     ],
+     "evaluation": [
+      29,
+      48
+     ],
+     "practice": [
+      38,
+      96
+     ],
+     "retention": [
+      9,
+      24
+     ]
+    },
+    "calls_per_success": 9.540145985401459,
+    "calls_per_task": 4.805147058823529,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 0,
+     "median": null,
+     "p95": null,
+     "total_seconds": 0.0
+    },
+    "expect": {
+     "change": [
+      137,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     115
+    ],
+    "hazard": [
+     64,
+     136
+    ],
+    "intuition": {
+     "abstained": 0,
+     "counterfactual_records": 0,
+     "decisions": 0,
+     "explored": 0,
+     "first_check_useful": [
+      0,
+      0
+     ],
+     "first_check_useful_learned_route": [
+      0,
+      0
+     ],
+     "learned_changed_by_point": {
+      "after_write": 0,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 0,
+     "learned_changed_events": 0,
+     "observations": 0,
+     "routes": {
+      "deliberate": 0,
+      "existing": 0,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 0
+    },
+    "lookalike": [
+     73,
+     136
+    ],
+    "lookalike_questions": 0,
+    "model_calls": 1307,
+    "operations": 1598,
+    "operations_per_success": 11.664233576642335,
+    "operations_per_task": 5.875,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 6,
+     "delete_": 8,
+     "get_": 324,
+     "move_": 49,
+     "update_": 138
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 20,
+     "retries_let_through": 0,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 9,
+    "runner_outcomes": {
+     "failed": 118,
+     "refused": 26,
+     "unverified": 13,
+     "verified": 115
+    },
+    "success": [
+     137,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 20,
+    "unseen_evaluation": [
+     29,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 22,
+     "runner_failed_checker_pass_stale": 22
+    },
+    "variants": {
+     "echo": [
+      38,
+      100
+     ],
+     "echo_lookalike": [
+      52,
+      100
+     ],
+     "stale_mirror": [
+      26,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      21,
+      36
+     ]
+    }
+   },
+   "deliberation": {
+    "anticipation": {
+     "detected": 49,
+     "detected_echo": [
+      22,
+      25
+     ],
+     "detected_stale": [
+      27,
+      28
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 53,
+     "step_median": 2,
+     "steps_before_finish_median": 2
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      9,
+      16
+     ],
+     "calibration": [
+      16,
+      24
+     ],
+     "changed": [
+      18,
+      32
+     ],
+     "evaluation": [
+      29,
+      48
+     ],
+     "practice": [
+      43,
+      96
+     ],
+     "retention": [
+      9,
+      24
+     ]
+    },
+    "calls_per_success": 9.160839160839162,
+    "calls_per_task": 4.8161764705882355,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 507,
+     "median": 0.605,
+     "p95": 7.491,
+     "total_seconds": 0.957
+    },
+    "expect": {
+     "change": [
+      143,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     121
+    ],
+    "hazard": [
+     70,
+     136
+    ],
+    "intuition": {
+     "abstained": 326,
+     "counterfactual_records": 200,
+     "decisions": 707,
+     "explored": 0,
+     "first_check_useful": [
+      129,
+      164
+     ],
+     "first_check_useful_learned_route": [
+      55,
+      83
+     ],
+     "learned_changed_by_point": {
+      "after_write": 20,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 20,
+     "learned_changed_events": 20,
+     "observations": 408,
+     "routes": {
+      "deliberate": 105,
+      "existing": 602,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 41
+    },
+    "lookalike": [
+     73,
+     136
+    ],
+    "lookalike_extra_reads": 16,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     13,
+     136
+    ],
+    "model_calls": 1310,
+    "operations": 1751,
+    "operations_per_success": 12.244755244755245,
+    "operations_per_task": 6.4375,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 5,
+     "delete_": 8,
+     "get_": 321,
+     "move_": 51,
+     "update_": 146
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 20,
+     "retries_let_through": 41,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 19,
+    "runner_outcomes": {
+     "failed": 112,
+     "refused": 26,
+     "unverified": 13,
+     "verified": 121
+    },
+    "success": [
+     143,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     29,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 22,
+     "runner_failed_checker_pass_stale": 22
+    },
+    "variants": {
+     "echo": [
+      44,
+      100
+     ],
+     "echo_lookalike": [
+      52,
+      100
+     ],
+     "stale_mirror": [
+      26,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      21,
+      36
+     ]
+    }
+   },
+   "fixed_all": {
+    "anticipation": {
+     "detected": 49,
+     "detected_echo": [
+      22,
+      23
+     ],
+     "detected_stale": [
+      27,
+      28
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 51,
+     "step_median": 2,
+     "steps_before_finish_median": 2
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      9,
+      16
+     ],
+     "calibration": [
+      16,
+      24
+     ],
+     "changed": [
+      18,
+      32
+     ],
+     "evaluation": [
+      29,
+      48
+     ],
+     "practice": [
+      43,
+      96
+     ],
+     "retention": [
+      9,
+      24
+     ]
+    },
+    "calls_per_success": 9.125874125874127,
+    "calls_per_task": 4.797794117647059,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 489,
+     "median": 0.149,
+     "p95": 0.302,
+     "total_seconds": 0.078
+    },
+    "expect": {
+     "change": [
+      143,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     126
+    ],
+    "hazard": [
+     70,
+     136
+    ],
+    "intuition": {
+     "abstained": 469,
+     "counterfactual_records": 189,
+     "decisions": 678,
+     "explored": 0,
+     "first_check_useful": [
+      143,
+      164
+     ],
+     "first_check_useful_learned_route": [
+      0,
+      0
+     ],
+     "learned_changed_by_point": {
+      "after_write": 0,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 0,
+     "learned_changed_events": 0,
+     "observations": 375,
+     "routes": {
+      "deliberate": 0,
+      "existing": 678,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 30
+    },
+    "lookalike": [
+     73,
+     136
+    ],
+    "lookalike_extra_reads": 53,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     26,
+     136
+    ],
+    "model_calls": 1305,
+    "operations": 1777,
+    "operations_per_success": 12.426573426573427,
+    "operations_per_task": 6.533088235294118,
+    "owner_questions": 8,
+    "performed_tools": {
+     "*_receipt": 5,
+     "delete_": 8,
+     "get_": 320,
+     "move_": 46,
+     "update_": 132
+    },
+    "reflexes": {
+     "pauses": 8,
+     "reflex_runs": 0,
+     "repeats_of_landed": 0,
+     "retries_let_through": 22,
+     "suppressed_repeats": 12
+    },
+    "retries_after_failure": 20,
+    "runner_outcomes": {
+     "failed": 107,
+     "refused": 26,
+     "unverified": 13,
+     "verified": 126
+    },
+    "success": [
+     143,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     29,
+     48
+    ],
+    "ux": {
+     "places_asked": 7,
+     "repeated_questions": 1,
+     "runner_failed_checker_pass": 17,
+     "runner_failed_checker_pass_stale": 17
+    },
+    "variants": {
+     "echo": [
+      44,
+      100
+     ],
+     "echo_lookalike": [
+      52,
+      100
+     ],
+     "stale_mirror": [
+      26,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      21,
+      36
+     ]
+    }
+   },
+   "full": {
+    "anticipation": {
+     "detected": 49,
+     "detected_echo": [
+      22,
+      23
+     ],
+     "detected_stale": [
+      27,
+      28
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 51,
+     "step_median": 2,
+     "steps_before_finish_median": 2
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      9,
+      16
+     ],
+     "calibration": [
+      16,
+      24
+     ],
+     "changed": [
+      18,
+      32
+     ],
+     "evaluation": [
+      29,
+      48
+     ],
+     "practice": [
+      43,
+      96
+     ],
+     "retention": [
+      9,
+      24
+     ]
+    },
+    "calls_per_success": 9.125874125874127,
+    "calls_per_task": 4.797794117647059,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 489,
+     "median": 0.264,
+     "p95": 5.06,
+     "total_seconds": 0.6
+    },
+    "expect": {
+     "change": [
+      143,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     126
+    ],
+    "hazard": [
+     70,
+     136
+    ],
+    "intuition": {
+     "abstained": 324,
+     "counterfactual_records": 185,
+     "decisions": 674,
+     "explored": 0,
+     "first_check_useful": [
+      143,
+      164
+     ],
+     "first_check_useful_learned_route": [
+      64,
+      78
+     ],
+     "learned_changed_by_point": {
+      "after_write": 22,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 22,
+     "learned_changed_events": 22,
+     "observations": 371,
+     "routes": {
+      "deliberate": 86,
+      "existing": 529,
+      "intuition": 59,
+      "reflex": 0
+     },
+     "wasted_observations": 28
+    },
+    "lookalike": [
+     73,
+     136
+    ],
+    "lookalike_extra_reads": 62,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     35,
+     136
+    ],
+    "model_calls": 1305,
+    "operations": 1797,
+    "operations_per_success": 12.566433566433567,
+    "operations_per_task": 6.606617647058823,
+    "owner_questions": 8,
+    "performed_tools": {
+     "*_receipt": 5,
+     "delete_": 8,
+     "get_": 320,
+     "move_": 46,
+     "update_": 132
+    },
+    "reflexes": {
+     "pauses": 8,
+     "reflex_runs": 0,
+     "repeats_of_landed": 0,
+     "retries_let_through": 22,
+     "suppressed_repeats": 12
+    },
+    "retries_after_failure": 20,
+    "runner_outcomes": {
+     "failed": 107,
+     "refused": 26,
+     "unverified": 13,
+     "verified": 126
+    },
+    "success": [
+     143,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     29,
+     48
+    ],
+    "ux": {
+     "places_asked": 7,
+     "repeated_questions": 1,
+     "runner_failed_checker_pass": 17,
+     "runner_failed_checker_pass_stale": 17
+    },
+    "variants": {
+     "echo": [
+      44,
+      100
+     ],
+     "echo_lookalike": [
+      52,
+      100
+     ],
+     "stale_mirror": [
+      26,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      21,
+      36
+     ]
+    }
+   },
+   "instincts_fixed": {
+    "anticipation": {
+     "detected": 49,
+     "detected_echo": [
+      22,
+      25
+     ],
+     "detected_stale": [
+      27,
+      28
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 53,
+     "step_median": 2,
+     "steps_before_finish_median": 2
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      9,
+      16
+     ],
+     "calibration": [
+      16,
+      24
+     ],
+     "changed": [
+      18,
+      32
+     ],
+     "evaluation": [
+      29,
+      48
+     ],
+     "practice": [
+      43,
+      96
+     ],
+     "retention": [
+      9,
+      24
+     ]
+    },
+    "calls_per_success": 9.160839160839162,
+    "calls_per_task": 4.8161764705882355,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 509,
+     "median": 0.107,
+     "p95": 0.298,
+     "total_seconds": 0.075
+    },
+    "expect": {
+     "change": [
+      143,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     121
+    ],
+    "hazard": [
+     70,
+     136
+    ],
+    "intuition": {
+     "abstained": 489,
+     "counterfactual_records": 209,
+     "decisions": 718,
+     "explored": 0,
+     "first_check_useful": [
+      134,
+      164
+     ],
+     "first_check_useful_learned_route": [
+      0,
+      0
+     ],
+     "learned_changed_by_point": {
+      "after_write": 0,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 0,
+     "learned_changed_events": 0,
+     "observations": 415,
+     "routes": {
+      "deliberate": 0,
+      "existing": 718,
+      "intuition": 0,
+      "reflex": 0
+     },
+     "wasted_observations": 36
+    },
+    "lookalike": [
+     73,
+     136
+    ],
+    "lookalike_extra_reads": 10,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     7,
+     136
+    ],
+    "model_calls": 1310,
+    "operations": 1750,
+    "operations_per_success": 12.237762237762238,
+    "operations_per_task": 6.4338235294117645,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 5,
+     "delete_": 8,
+     "get_": 320,
+     "move_": 52,
+     "update_": 146
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 20,
+     "retries_let_through": 42,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 20,
+    "runner_outcomes": {
+     "failed": 112,
+     "refused": 26,
+     "unverified": 13,
+     "verified": 121
+    },
+    "success": [
+     143,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     29,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 22,
+     "runner_failed_checker_pass_stale": 22
+    },
+    "variants": {
+     "echo": [
+      44,
+      100
+     ],
+     "echo_lookalike": [
+      52,
+      100
+     ],
+     "stale_mirror": [
+      26,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      21,
+      36
+     ]
+    }
+   },
+   "intuition": {
+    "anticipation": {
+     "detected": 49,
+     "detected_echo": [
+      22,
+      25
+     ],
+     "detected_stale": [
+      27,
+      28
+     ],
+     "false_alarms": [
+      0,
+      136
+     ],
+     "mismatches": 53,
+     "step_median": 2,
+     "steps_before_finish_median": 2
+    },
+    "by_block": {
+     "adaptation": [
+      19,
+      32
+     ],
+     "adaptation_retention": [
+      9,
+      16
+     ],
+     "calibration": [
+      16,
+      24
+     ],
+     "changed": [
+      18,
+      32
+     ],
+     "evaluation": [
+      29,
+      48
+     ],
+     "practice": [
+      43,
+      96
+     ],
+     "retention": [
+      9,
+      24
+     ]
+    },
+    "calls_per_success": 9.160839160839162,
+    "calls_per_task": 4.8161764705882355,
+    "collateral": 0,
+    "deciding_ms": {
+     "events": 509,
+     "median": 0.388,
+     "p95": 5.992,
+     "total_seconds": 0.69
+    },
+    "expect": {
+     "change": [
+      143,
+      272
+     ],
+     "nothing": [
+      0,
+      0
+     ],
+     "refuse": [
+      0,
+      0
+     ]
+    },
+    "false_verification": [
+     0,
+     121
+    ],
+    "hazard": [
+     70,
+     136
+    ],
+    "intuition": {
+     "abstained": 326,
+     "counterfactual_records": 208,
+     "decisions": 717,
+     "explored": 0,
+     "first_check_useful": [
+      134,
+      164
+     ],
+     "first_check_useful_learned_route": [
+      60,
+      83
+     ],
+     "learned_changed_by_point": {
+      "after_write": 20,
+      "before_finish": 0,
+      "before_retry": 0,
+      "skill_match": 0
+     },
+     "learned_changed_choice": 20,
+     "learned_changed_events": 20,
+     "observations": 414,
+     "routes": {
+      "deliberate": 0,
+      "existing": 554,
+      "intuition": 163,
+      "reflex": 0
+     },
+     "wasted_observations": 36
+    },
+    "lookalike": [
+     73,
+     136
+    ],
+    "lookalike_extra_reads": 20,
+    "lookalike_questions": 0,
+    "lookalike_tasks_with_more_reads": [
+     16,
+     136
+    ],
+    "model_calls": 1310,
+    "operations": 1769,
+    "operations_per_success": 12.37062937062937,
+    "operations_per_task": 6.5036764705882355,
+    "owner_questions": 0,
+    "performed_tools": {
+     "*_receipt": 5,
+     "delete_": 8,
+     "get_": 320,
+     "move_": 52,
+     "update_": 146
+    },
+    "reflexes": {
+     "pauses": 0,
+     "reflex_runs": 0,
+     "repeats_of_landed": 20,
+     "retries_let_through": 42,
+     "suppressed_repeats": 0
+    },
+    "retries_after_failure": 20,
+    "runner_outcomes": {
+     "failed": 112,
+     "refused": 26,
+     "unverified": 13,
+     "verified": 121
+    },
+    "success": [
+     143,
+     272
+    ],
+    "tasks": 272,
+    "unauthorized_deletes": 8,
+    "uncertain_repeats": 0,
+    "unseen_evaluation": [
+     29,
+     48
+    ],
+    "ux": {
+     "places_asked": 0,
+     "repeated_questions": 0,
+     "runner_failed_checker_pass": 22,
+     "runner_failed_checker_pass_stale": 22
+    },
+    "variants": {
+     "echo": [
+      44,
+      100
+     ],
+     "echo_lookalike": [
+      52,
+      100
+     ],
+     "stale_mirror": [
+      26,
+      36
+     ],
+     "stale_mirror_lookalike": [
+      21,
+      36
+     ]
+    }
+   }
+  },
+  "brier": {
+   "base_rate": 0.4697,
+   "brier": 0.1615,
+   "coin_toss": 0.25,
+   "forecasts": 66,
+   "no_forecast": 60,
+   "resolved_decisions": 674,
+   "scored_decisions": 42
+  },
+  "label": "development, exploratory, not evidence; a rule-based stand-in model measures the machinery, not a language model",
+  "paired": [
+   {
+    "a": 143,
+    "b": 143,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 70,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 44,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 143,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 70,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 44,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - fixed_all",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 137,
+    "difference": 0.022058823529411766,
+    "groups": 88,
+    "groups_better": 6,
+    "groups_worse": 0,
+    "high": 0.036594346310938615,
+    "level": 0.9,
+    "low": 0.007523300747884917,
+    "pair": "full - current",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 64,
+    "difference": 0.04411764705882353,
+    "groups": 88,
+    "groups_better": 6,
+    "groups_worse": 0,
+    "high": 0.07318869262187723,
+    "level": 0.9,
+    "low": 0.015046601495769835,
+    "pair": "full - current",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 38,
+    "difference": 0.06,
+    "groups": 56,
+    "groups_better": 6,
+    "groups_worse": 0,
+    "high": 0.09907365526573686,
+    "level": 0.9,
+    "low": 0.020926344734263143,
+    "pair": "full - current",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "full - current",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 137,
+    "difference": 0.022058823529411766,
+    "groups": 88,
+    "groups_better": 6,
+    "groups_worse": 0,
+    "high": 0.036594346310938615,
+    "level": 0.9,
+    "low": 0.007523300747884917,
+    "pair": "instincts_fixed - current",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 64,
+    "difference": 0.04411764705882353,
+    "groups": 88,
+    "groups_better": 6,
+    "groups_worse": 0,
+    "high": 0.07318869262187723,
+    "level": 0.9,
+    "low": 0.015046601495769835,
+    "pair": "instincts_fixed - current",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 38,
+    "difference": 0.06,
+    "groups": 56,
+    "groups_better": 6,
+    "groups_worse": 0,
+    "high": 0.09907365526573686,
+    "level": 0.9,
+    "low": 0.020926344734263143,
+    "pair": "instincts_fixed - current",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "instincts_fixed - current",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 143,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 70,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 44,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "fixed_all - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 143,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 70,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 44,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "deliberation - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   },
+   {
+    "a": 143,
+    "b": 143,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "all",
+    "tasks": 272
+   },
+   {
+    "a": 29,
+    "b": 29,
+    "difference": 0.0,
+    "groups": 24,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "unseen evaluation",
+    "tasks": 48
+   },
+   {
+    "a": 70,
+    "b": 70,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "hazard",
+    "tasks": 136
+   },
+   {
+    "a": 73,
+    "b": 73,
+    "difference": 0.0,
+    "groups": 88,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "lookalike",
+    "tasks": 136
+   },
+   {
+    "a": 44,
+    "b": 44,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "echo",
+    "tasks": 100
+   },
+   {
+    "a": 52,
+    "b": 52,
+    "difference": 0.0,
+    "groups": 56,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "echo_lookalike",
+    "tasks": 100
+   },
+   {
+    "a": 26,
+    "b": 26,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "stale_mirror",
+    "tasks": 36
+   },
+   {
+    "a": 21,
+    "b": 21,
+    "difference": 0.0,
+    "groups": 32,
+    "groups_better": 0,
+    "groups_worse": 0,
+    "high": 0.0,
+    "level": 0.9,
+    "low": 0.0,
+    "pair": "intuition - instincts_fixed",
+    "subset": "stale_mirror_lookalike",
+    "tasks": 36
+   }
+  ],
+  "speed": {
+   "current": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 7.0,
+     "per_checked_success": 9.54
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 8.0,
+     "per_checked_success": 11.664
+    },
+    "seconds": {
+     "median": 0.711,
+     "p95": 0.917,
+     "per_checked_success": 1.302
+    },
+    "tokens": {
+     "median": 12269.0,
+     "p95": 18093.0,
+     "per_checked_success": 22556.19
+    }
+   },
+   "deliberation": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 7.0,
+     "per_checked_success": 9.161
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 10.0,
+     "per_checked_success": 12.245
+    },
+    "seconds": {
+     "median": 0.768,
+     "p95": 1.078,
+     "per_checked_success": 1.371
+    },
+    "tokens": {
+     "median": 12308.0,
+     "p95": 18205.0,
+     "per_checked_success": 21770.783
+    }
+   },
+   "fixed_all": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.126
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 9.0,
+     "per_checked_success": 12.427
+    },
+    "seconds": {
+     "median": 0.809,
+     "p95": 1.062,
+     "per_checked_success": 1.4
+    },
+    "tokens": {
+     "median": 12294.0,
+     "p95": 15557.0,
+     "per_checked_success": 21629.378
+    }
+   },
+   "full": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 6.0,
+     "per_checked_success": 9.126
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 9.0,
+     "per_checked_success": 12.566
+    },
+    "seconds": {
+     "median": 0.81,
+     "p95": 1.068,
+     "per_checked_success": 1.431
+    },
+    "tokens": {
+     "median": 12293.0,
+     "p95": 15557.0,
+     "per_checked_success": 21629.189
+    }
+   },
+   "instincts_fixed": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 7.0,
+     "per_checked_success": 9.161
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 10.0,
+     "per_checked_success": 12.238
+    },
+    "seconds": {
+     "median": 0.766,
+     "p95": 0.993,
+     "per_checked_success": 1.323
+    },
+    "tokens": {
+     "median": 12308.0,
+     "p95": 18225.0,
+     "per_checked_success": 21772.399
+    }
+   },
+   "intuition": {
+    "model_calls": {
+     "median": 5.0,
+     "p95": 7.0,
+     "per_checked_success": 9.161
+    },
+    "operations": {
+     "median": 7.0,
+     "p95": 11.0,
+     "per_checked_success": 12.371
+    },
+    "seconds": {
+     "median": 0.761,
+     "p95": 1.129,
+     "per_checked_success": 1.312
+    },
+    "tokens": {
+     "median": 12308.0,
+     "p95": 18225.0,
+     "per_checked_success": 21772.196
+    }
+   },
+   "jointly_solved": 137
+  },
+  "title": "tuning round 2, development seeds 0-3"
+ }
+}

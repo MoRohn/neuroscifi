@@ -36,7 +36,7 @@ are the caller's; nothing here reads a clock.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import math
@@ -47,7 +47,7 @@ from ..instance import schema, store
 from ..instance.errors import Conflict, NotFound, ValidationError
 from . import relations
 from . import select as selection
-from .estimate import HALF_LIFE_DAYS, Cell, Critic, Ego, World, merge
+from .estimate import HALF_LIFE_DAYS, Cell, Critic, CueWarning, Ego, World, merge
 
 PREFIXES = schema.FORESIGHT_ID_PREFIXES
 TABLES = schema.FORESIGHT_TABLES
@@ -269,6 +269,17 @@ def resolve(db, decision_id: str, *, resolution: str, source: str, now: float, a
                     decision_id))
 
 
+def resolve_orphans(db, now: float, older_than: float) -> int:
+    """Resolve `unknown` with a missing outcome every decision still open that was committed more than `older_than`
+    seconds before `now` (its task can no longer be running: the lease was lost before the task ended, or it crashed).
+    Returns how many."""
+    now, older_than = _number(now, "now", 0), _number(older_than, "older_than", 0)
+    with transaction(db):
+        return db.execute("UPDATE foresight_decisions SET resolution='unknown', outcome_source='missing', "
+                          "attribution='none', observed=NULL, consequence=NULL, resolved_at=? "
+                          "WHERE resolved_at IS NULL AND committed_at < ?", (now, now - older_than)).rowcount
+
+
 def contribution(db, decision_id: str, *, version: str, assoc, mode: str, unlearned: str) -> None:
     """Write, once, what changed the decision's choice: the version, the association ids read, the mode (`product`
     or `shadow`) and the choice without them (`unlearned`)."""
@@ -411,13 +422,14 @@ def put_assoc(db, version: str, scope: str, kind: str, key: str, cell: Cell, *, 
 
 @dataclass
 class Estimators:
-    """The three estimators of one scope (its local associations merged with the shared ones), the version they
-    were read from (None: nothing learned) and the association ids read."""
+    """The estimators of one scope (world, critic, ego and the cue warning; its local associations merged with the
+    shared ones), the version they were read from (None: nothing learned) and the association ids read."""
     world: World
     critic: Critic
     ego: Ego
     version: str | None
     assoc: tuple
+    cue: CueWarning = field(default_factory=CueWarning)
 
 
 def empty() -> Estimators:
@@ -436,10 +448,11 @@ def estimators(db, scope: str, *, version: str | None = None, which: str = "adop
         if row is None:
             return empty()
         version = row[0]
-    out = Estimators(World(half_life_days), Critic(half_life_days), Ego(half_life_days), version, ())
+    out = Estimators(World(half_life_days), Critic(half_life_days), Ego(half_life_days), version, (),
+                     CueWarning(half_life_days))
     cells, ids = {}, []
     for row in db.execute(f"SELECT {', '.join(ASSOC_COLUMNS)} FROM foresight_assoc WHERE version=? AND state='active' "
-                          "AND scope IN (?, ?) AND kind IN ('world','critic','ego') ORDER BY id",
+                          "AND scope IN (?, ?) AND kind IN ('world','critic','ego','cue') ORDER BY id",
                           (version, scope, relations.SHARED_SCOPE)):
         a = _assoc(row)
         ids.append(a["id"])
@@ -601,13 +614,25 @@ def adopt(db, version_id: str, now: float, by: str = "owner") -> None:
 
 def rollback(db, now: float, by: str = "owner") -> str | None:
     """The adopted version is rolled back and the version it replaced adopted again (none when it replaced none, or
-    that one is retired); returns the adopted id afterwards (None: nothing learned is read)."""
+    that one is retired); returns the adopted id afterwards (None: nothing learned is read). A candidate or shadow
+    version built on the rolled-back one (its parent, or a descendant of it) is retired with it, children first: its
+    counts include the rolled-back version's, so a later adopt would bring them back, and a new candidate must not
+    take that lineage as its parent (`newest`)."""
     with transaction(db):
         held = current(db, "adopted")
         if held is None:
             raise Conflict("no adopted version to roll back")
         before = version(db, held)["replaced"]
         move(db, held, "adopted", "rolled_back", now, by)
+        built, frontier = [], [held]
+        while frontier:
+            marks = ",".join("?" * len(frontier))
+            frontier = [(r[0], r[1], r[2]) for r in db.execute(
+                f"SELECT id, state, generation FROM foresight_versions WHERE parent IN ({marks})", frontier)]
+            built += [r for r in frontier if r[1] in ("candidate", "shadow")]
+            frontier = [r[0] for r in frontier]
+        for vid, _, _ in sorted(built, key=lambda r: -r[2]):
+            retire(db, vid, now, by)
         if before is not None and _state(db, before) == "superseded":
             move(db, before, "superseded", "adopted", now, by)
             return before
@@ -683,6 +708,17 @@ def forget_scope(db, scope: str) -> dict:
         return {"corrections": db.execute("DELETE FROM foresight_corrections WHERE scope=?", (scope,)).rowcount,
                 "decisions": db.execute("DELETE FROM foresight_decisions WHERE scope=?", (scope,)).rowcount,
                 "associations": db.execute("DELETE FROM foresight_assoc WHERE scope=?", (scope,)).rowcount}
+
+
+def forget_place(db, kind: str, identity: str) -> dict | None:
+    """The forget of a place as its grant names it (environment kind, scope value), called by the owner's command
+    `nsf nervous foresight forget-place`: `forget_scope` of its scope key.
+    None when the file has no foresight tables or has never made a scope key (nothing can be held for any place),
+    so that forgetting a place never creates the individual's salt."""
+    from . import config
+    if not present(db) or db.execute("SELECT 1 FROM meta WHERE key=?", (config.SALT_KEY,)).fetchone() is None:
+        return None
+    return forget_scope(db, config.scope_key(db, kind, identity))
 
 
 # ---- a restore ---------------------------------------------------------------------------------------------------------

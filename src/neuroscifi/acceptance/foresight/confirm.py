@@ -31,6 +31,11 @@ DEFINITIONS (one line each; every count is over the arm's tasks unless said othe
   arm compared; deciding time = the `decision` events of phase `foresight` (ms).
 - user experience: owner questions (the task's `web:action:` pending rows), repeated ones = more than one in one place
   (seed, workspace); runner `failed` while the checker passes.
+- learned changed: the `decision` events of phase foresight whose `learned_changed` is true (the executed choice word,
+  or the view read, differs from what the same point chooses with empty estimators), counterfactual records and
+  explored readings excluded; beside it the counterfactual records and the explored readings.
+- adopted version with counts: per individual at the end of the run, the version in state `adopted` and the number of
+  its active associations with n > 0 (E1: the learning pass adopts what it made).
 
     python -m neuroscifi.acceptance.foresight.confirm --arm current=DIR ... [--tuning current=DIR ...] [--json OUT]
 """
@@ -48,8 +53,8 @@ LABEL = ("development, exploratory, not evidence; a rule-based stand-in model me
          "model")
 INDIVIDUAL = "full_owner_yes"
 OBSERVING = ("fresh_read", "other_view", "seek_separating_observation")
-PAIRS = (("full", "instincts_fixed"), ("full", "current"), ("instincts_fixed", "current"),
-         ("deliberation", "instincts_fixed"), ("intuition", "instincts_fixed"))
+PAIRS = (("full", "instincts_fixed"), ("full", "fixed_all"), ("full", "current"), ("instincts_fixed", "current"),
+         ("fixed_all", "instincts_fixed"), ("deliberation", "instincts_fixed"), ("intuition", "instincts_fixed"))
 
 
 def _ro(path) -> sqlite3.Connection:
@@ -134,6 +139,28 @@ def brier(run_dir) -> dict:
             "coin_toss": 0.25, "base_rate": round(sum(outcomes) / len(outcomes), 4) if outcomes else None}
 
 
+def adopted(run_dir) -> list:
+    """Per individual of the run: the adopted version and its active associations with counts (module docstring)."""
+    rows = []
+    for path in sorted((Path(run_dir) / "i").glob(f"{INDIVIDUAL}-*/i.sqlite")):
+        db = _ro(path)
+        try:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='foresight_versions'").fetchone():
+                rows.append({"individual": path.parent.name, "adopted": None, "counted": 0})
+                continue
+            row = db.execute("SELECT id FROM foresight_versions WHERE state='adopted'").fetchone()
+            counted = 0 if row is None else db.execute(
+                "SELECT count(*) FROM foresight_assoc WHERE version=? AND state='active' AND n > 0", (row[0],)).fetchone()[0]
+            kinds = {} if row is None else dict(db.execute(
+                "SELECT kind, count(*) FROM foresight_assoc WHERE version=? AND state='active' AND n > 0 GROUP BY kind",
+                (row[0],)).fetchall())
+            rows.append({"individual": path.parent.name, "adopted": row[0] if row else None, "counted": counted,
+                         "kinds": kinds})
+        finally:
+            db.close()
+    return rows
+
+
 def consolidation(run_dir, work) -> dict:
     """The measured time of foresight's consolidation, amortised per task: each individual's resolved action records
     are written into a new scratch individual, all pending (streams.fresh_from; the run is never written), then one
@@ -204,7 +231,8 @@ def summary(records, current=None) -> dict:
                       if d["point"] == "after_write" and d["chosen"] in OBSERVING), None)
         if first is not None:
             firsts.append(first)
-    ms = [float(e.get("ms") or 0) for r in records for e in r.get("_product", {}).get("foresight_events", ())]
+    events = [e for r in records for e in r.get("_product", {}).get("foresight_events", ())]
+    ms = [float(e.get("ms") or 0) for e in events if not e.get("counterfactual")]
     places: dict = {}
     for r in records:
         if r["world"].get("owner_questions"):
@@ -250,7 +278,14 @@ def summary(records, current=None) -> dict:
             "abstained": sum(1 for d in dec if d["route"] == "existing" and
                              any(w in d["why"] for w in ("no_estimate", "thin_support", "wide_interval",
                                                          "nothing_learned"))),
-            "learned_changed_choice": sum(1 for d in dec if d["contribution"])},
+            "learned_changed_choice": sum(1 for d in dec if d["contribution"]),
+            "learned_changed_events": sum(1 for e in events if e.get("learned_changed") and not e.get("counterfactual")
+                                          and not e.get("explored")),
+            "learned_changed_by_point": {p: sum(1 for e in events if e.get("point") == p and e.get("learned_changed")
+                                                and not e.get("counterfactual") and not e.get("explored"))
+                                         for p in ("after_write", "before_retry", "before_finish", "skill_match")},
+            "counterfactual_records": sum(1 for e in events if e.get("counterfactual")),
+            "explored": sum(1 for e in events if e.get("explored"))},
         "reflexes": {"reflex_runs": sum(1 for r in records if (r.get("runner") or {}).get("reflex")),
                      "suppressed_repeats": sum(1 for d in dec if d["point"] == "before_retry" and d["chosen"] == "defer"),
                      "pauses": sum(1 for d in dec if d["chosen"] == "ask"),
@@ -347,6 +382,12 @@ def render(title: str, arms: dict) -> tuple:
                                                                       for k in ("existing", "intuition", "deliberate")))
     row("  abstentions / decisions", lambda s, n: f"{s['intuition']['abstained']}/{s['intuition']['decisions']}")
     row("  learned choice differs from unlearned", lambda s, n: s["intuition"]["learned_changed_choice"])
+    row("  learned_changed (decision events)", lambda s, n: s["intuition"]["learned_changed_events"])
+    row("    after_write/before_retry/finish/skill", lambda s, n: "/".join(
+        str(s["intuition"]["learned_changed_by_point"][p])
+        for p in ("after_write", "before_retry", "before_finish", "skill_match")))
+    row("  counterfactual records / explored", lambda s, n: f"{s['intuition']['counterfactual_records']}/"
+        f"{s['intuition']['explored']}")
     row("reflexes: skill reflex runs", lambda s, n: s["reflexes"]["reflex_runs"])
     row("  uncertain repeats", lambda s, n: s["uncertain_repeats"])
     row("  suppressed repeats / pauses", lambda s, n: f"{s['reflexes']['suppressed_repeats']}/{s['reflexes']['pauses']}")
@@ -387,10 +428,12 @@ def main(argv=None) -> int:
     p.add_argument("--json", default=None, help="write the figures here as JSON")
     p.add_argument("--brier-arm", default="full", help="the arm whose individuals the Brier score is read from")
     p.add_argument("--work", default=None, help="a scratch folder: time consolidation on copies of the Brier arm")
+    p.add_argument("--title", default="confirmation, development seeds 4-7", help="the title of the --arm table")
+    p.add_argument("--tuning-title", default="tuning round 1, development seeds 0-3",
+                   help="the title of the --tuning table")
     args = p.parse_args(argv)
     out, texts = {}, []
-    for key, given, title in (("confirmation", args.arm, "confirmation, development seeds 4-7"),
-                              ("tuning", args.tuning, "tuning round 1, development seeds 0-3")):
+    for key, given, title in (("confirmation", args.arm, args.title), ("tuning", args.tuning, args.tuning_title)):
         if not given:
             continue
         text, data = render(title, _arms(given))
@@ -398,6 +441,9 @@ def main(argv=None) -> int:
         if folder:
             data["brier"] = brier(folder)
             b = data["brier"]
+            data["adopted"] = a = adopted(folder)
+            text += (f"\nadopted version of {args.brier_arm} at the end (associations with counts): " + "; ".join(
+                f"{x['individual']} {x['adopted'] or 'none'} {x['counted']}" for x in a) + "\n")
             text += (f"\nBrier of {args.brier_arm}'s world forecasts (adopted version read at decision time): "
                      f"{b['brier']} over {b['forecasts']} forecasts from {b['scored_decisions']} decisions "
                      f"({b['no_forecast']} effects with no forecast; {b['resolved_decisions']} resolved decisions in "

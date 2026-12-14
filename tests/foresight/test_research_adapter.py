@@ -343,9 +343,11 @@ def run_all(tmp_path, mode=None, parts=None, *, prepare=None, read_ahead=None):
         bench.close()
 
 
-def learned_support(n=10, p_unresolved=0.1, seed=0):
+def learned_support(n=10, p_unresolved=0.1, seed=0, baseline=True):
     """A prepare step: action-side records (tests/foresight/synthetic.py) where choosing the separating observation
-    after a bare acknowledgement settled the question, consolidated and adopted (the harness decides)."""
+    after a bare acknowledgement settled the question, beside three times as many observations after a stale page that mostly did
+    not (what is known without the cue: the pooled rate the cue's rate must beat), consolidated and adopted (the
+    harness decides)."""
     import synthetic
     from neuroscifi.foresight import learn, relations, store as fstore
 
@@ -353,6 +355,10 @@ def learned_support(n=10, p_unresolved=0.1, seed=0):
         situation = synthetic.Situation(relations.cues("acknowledged_only"), "other_view", p_unresolved=p_unresolved)
         synthetic.write(db, synthetic.stream(seed, n, [situation], scope=synthetic.scope("action"),
                                              start=C.T0 - 30 * 86400))
+        if baseline:
+            others = synthetic.Situation(relations.cues("stale"), "other_view", p_unresolved=0.85)
+            synthetic.write(db, synthetic.stream(seed, 3 * n, [others], scope=synthetic.scope("action"),
+                                                 start=C.T0 - 29 * 86400))
         made = learn.consolidate(db, C.T0, budget=1000)
         fstore.to_shadow(db, made["version"], C.T0, by="harness")
         fstore.adopt(db, made["version"], C.T0, by="harness")
@@ -424,6 +430,13 @@ def test_active_with_supported_learned_estimate_moves_the_lab_record_and_names_w
     assert relations.SHARED_SCOPE not in {d["scope"] for d in runs["decisions"]}
 
 
+def test_a_cue_no_better_than_the_pooled_rate_keeps_the_order(tmp_path, baseline_runs):
+    runs = run_all(tmp_path, "active", ["intuition"], prepare=learned_support(baseline=False))
+    assert strip(runs) == strip(baseline_runs)
+    found = runs["announcement-plus-independent"]["entry"]["estimate"]
+    assert found["abstain"] == [] and found["forecast"] > 0.5 and not found["supported"]
+
+
 def test_a_supported_estimate_against_seeking_keeps_the_order(tmp_path, baseline_runs):
     runs = run_all(tmp_path, "active", ["intuition"], prepare=learned_support(n=12, p_unresolved=0.9))
     assert strip(runs) == strip(baseline_runs)
@@ -479,17 +492,31 @@ def test_a_resumed_task_reads_in_the_order_its_reorder_saved(tmp_path, monkeypat
         bench.close()
 
 
+def test_the_announcers_own_page_with_an_observing_sentence_is_not_independent():
+    text = f"Our lab tested three Tessar-5 sensors on a test rig: {CLAIM.lower()}."
+    assert foresee.observing(text, TERMS)
+    assert foresee.classify(text, "www.kaldersystems.example", TERMS, {"kalder"}) == "own"
+    assert foresee.classify(text, "sensorlab.example", TERMS, {"kalder"}) == "observed"
+
+
+def test_a_candidate_on_the_announcers_host_is_not_promoted():
+    snippet = "Our lab tested three Tessar-5 sensors and measured 40 months."
+    assert foresee.candidate_origin("Test results", snippet, "www.kaldersystems.example", {"kalder"}, set()) == "same"
+    assert foresee.candidate_origin("Test results", snippet, "sensorlab.example", {"kalder"}, set()) == "other"
+    assert foresee.candidate_origin("Test results", snippet, "www.sensorlab.example", set(), {"sensorlab.example"}) == "same"
+
+
 # ---- the sentence (item 4) ------------------------------------------------------------------------------------------
 
 MISSING = "All three accounts trace back to one announcement. Independent confirmation is still missing."
-CONFIRMED = "Three accounts trace back to one announcement. One independent source confirms it."
+CONFIRMED = "Three accounts trace back to one announcement. One account reports its own check."
 
 
 @pytest.mark.parametrize("cues, accounts, independent, text", [
     (["common_origin", "redundant_confirmation"], 3, 0, MISSING),
     (["common_origin", "independent_observation"], 3, 1, CONFIRMED),
     (["common_origin", "independent_observation"], 2, 2,
-     "Two accounts trace back to one announcement. Two independent sources confirm it."),
+     "Two accounts trace back to one announcement. Two accounts report their own checks."),
     (["common_origin", "redundant_confirmation"], 1, 0,
      "The one account traces back to one announcement. Independent confirmation is still missing."),
     (["common_origin", "redundant_confirmation"], 12, 0,

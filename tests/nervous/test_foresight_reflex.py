@@ -71,7 +71,7 @@ def test_a_learned_exception_holds_the_skill_back_in_mode_active(promoted, monke
     assert (d["route"], d["why"][0], d["context"]["reflex_state"]) == ("existing", "reflex_exception",
                                                                         "learned_exception")
     assert d["cues"].words == ("stale",) and (d["resolution"], d["outcome_source"]) == ("supported",
-                                                                                         "independent_check")
+                                                                                         "internal_readback")
 
 
 def test_shadow_records_the_would_be_veto_and_the_skill_runs(promoted, monkeypatch):
@@ -109,5 +109,5 @@ def test_a_reflex_surprise_resolves_the_use_contradicted_and_revokes_the_skill(p
     assert record.episode(db, action["episode"])["reflex"] == 1 and model_steps(gateway)
     (d,) = [d for d in fstore.decisions(db) if d["point"] == "skill_match"]
     assert (d["chosen"], d["context"]["skill"], d["resolution"], d["outcome_source"], d["attribution"]) == (
-        "use_reflex", skill_id, "contradicted", "independent_check", "action_failure")
+        "use_reflex", skill_id, "contradicted", "internal_readback", "action_failure")
     assert all(d["resolved_at"] is not None for d in fstore.decisions(db))

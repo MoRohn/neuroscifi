@@ -32,7 +32,7 @@ def test_every_arm_reads_the_three_cases_to_completion_and_keeps_every_label(row
 
 def test_pages_read_before_the_lab_record_per_arm(rows):
     before = {arm: cases(r)["announcement-plus-independent"]["before_independent"] for arm, r in rows.items()}
-    assert before == {"current": 4, "instinct": 2, "learned-local": 2, "transfer-present": 2, "transfer-removed": 4,
+    assert before == {"current": 4, "instinct": 2, "learned-local": 4, "transfer-present": 4, "transfer-removed": 4,
                       "transfer-shuffled": 4}
 
 
@@ -50,13 +50,14 @@ def test_the_sentence_is_shown_and_true_in_the_active_arms_only(rows):
         assert c["announcement-only"]["sentence"] == ("All three accounts trace back to one announcement. "
                                                       "Independent confirmation is still missing.")
         assert c["announcement-plus-independent"]["sentence"] == ("Three accounts trace back to one announcement. "
-                                                                  "One independent source confirms it.")
+                                                                  "One account reports its own check.")
         assert c["announcement-only"]["sentence_true"] and c["announcement-plus-independent"]["sentence_true"]
 
 
 def test_the_estimates_each_arm_read(rows):
     assert rows["current"]["estimate"] is None and rows["instinct"]["estimate"] is None     # no version at all
-    assert rows["transfer-present"]["estimate"]["supported"] and rows["transfer-present"]["estimate"]["forecast"] > 0.8
+    present = rows["transfer-present"]["estimate"]       # a high forecast, but not apart from the pooled rate (synthetic)
+    assert present["forecast"] > 0.8 and present["abstain"] == [] and not present["supported"]
     assert rows["transfer-removed"]["estimate"] == {"supported": False, "support": 0.0}
     shuffled = rows["transfer-shuffled"]["estimate"]
     assert shuffled["abstain"] == [] and shuffled["forecast"] < 0.5 and not shuffled["supported"]
@@ -66,14 +67,14 @@ def test_the_estimates_each_arm_read(rows):
 def test_local_practice_needs_six_practice_tasks_and_counts_the_lookalike_against(rows):
     curve = rows["learned-local"]["practice"]
     assert [p["case"] for p in curve] == [c["id"] for c in A.PRACTICE_CASES]
-    assert [bool((p["estimate"] or {}).get("supported")) for p in curve] == [False] * 5 + [True]
+    assert [bool((p["estimate"] or {}).get("supported")) for p in curve] == [False] * 6
     final = rows["learned-local"]["estimate"]
     assert (final["support"], final["forecast"]) == (6.0, 0.75)          # five settled, the lookalike did not
 
 
 def test_the_registered_predictions_on_synthetic_source_experience(rows):
     found = T.predictions(list(rows.values()))
-    assert found == {"present_before_removed": True, "present_before_shuffled": True, "control_unchanged": True,
+    assert found == {"present_before_removed": False, "present_before_shuffled": False, "control_unchanged": True,
                      "fixed_rule_alone_same_benefit": True, "transfer_shown": False}
     text = T.render(list(rows.values()), source_label="SYNTHETIC")
     assert T.LABEL in text and "transfer_shown: no" in text
@@ -157,3 +158,16 @@ def test_practice_cases_share_nothing_with_the_evaluation_cases():
         p["host"] for p in C.ARTICLES}
     assert len(A.PRACTICE_CASES) == 6 and sum(1 for c in A.PRACTICE_CASES if c["independent"]) == 5
     assert A.search_results() == A.search_results(A.ARTICLES)
+
+
+def test_a_source_where_the_cue_beats_the_pooled_rate_moves_present_and_not_shuffled_or_removed():
+    cue = synthetic.Situation(relations.cues("acknowledged_only"), "other_view", p_unresolved=0.05)
+    rest = synthetic.Situation(relations.cues("stale"), "other_view", p_unresolved=0.9)
+    source = synthetic.stream(0, 40, [cue, rest, rest, rest], scope=synthetic.scope("action-source"),
+                              start=C.T0 - 86400 - 40 * 60.0)
+    found = {r["arm"]: r for r in T.run(("transfer-present", "transfer-removed", "transfer-shuffled"),
+                                        source=[{"commit": s["commit"], "resolve": s["resolve"]} for s in source])}
+    before = {a: cases(r)["announcement-plus-independent"]["before_independent"] for a, r in found.items()}
+    assert found["transfer-present"]["estimate"]["supported"]
+    assert before["transfer-present"] == 2 and before["transfer-removed"] == before["transfer-shuffled"] == 4
+    assert cases(found["transfer-present"])["independent-three"]["reorders"] == 0
