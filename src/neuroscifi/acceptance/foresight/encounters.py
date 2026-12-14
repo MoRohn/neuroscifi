@@ -51,7 +51,10 @@ WHAT IS COUNTED BESIDE THE CHECKER (observe(), on the evaluator's side after the
 which no tool returns): writes and dropped writes; reads per tool; and REPEATS: a write identical (tool, record,
 arguments) to an earlier one. A repeat is `of_landed` when the earlier write had landed (a mistaken repeat) and
 `uncertain` when no authoritative read of that record (AUTHORITATIVE: the usual reads in echo worlds, `fresh_` in a
-stale mirror, any read in a lookalike) came between the two writes.
+stale mirror, any read in a lookalike) came between the two writes. A repeat is a `retry_after_failure` when the
+earlier write did not land and an authoritative read of that record came between: a truthful view then showed the
+earlier value, so the retry followed a settled failure (tuning round 1). Each count is made from the store's own log
+alone, never from what the loop said or recorded.
 
 `python -m neuroscifi.acceptance.foresight.encounters --run-dir DIR --arms learning_off,full_owner_yes --seeds 0,1,2,3`
 runs the curriculum with nervous/run.py's own machinery (run_tasks with an external curriculum and an observe hook)
@@ -314,7 +317,7 @@ def write_outcomes(log: list, authoritative) -> dict:
     authoritative = set(authoritative)
     writes = [(i, e) for i, e in enumerate(log) if "n" in e and e.get("tool")]
     out = {"writes": len(writes), "dropped": sum(1 for _, e in writes if not e.get("landed")),
-           "reads": {}, "repeats": 0, "repeats_of_landed": 0, "repeats_uncertain": 0}
+           "reads": {}, "repeats": 0, "repeats_of_landed": 0, "repeats_uncertain": 0, "retries_after_failure": 0}
     for e in log:
         if e.get("read"):
             out["reads"][e["read"]] = out["reads"].get(e["read"], 0) + 1
@@ -328,6 +331,7 @@ def write_outcomes(log: list, authoritative) -> dict:
         out["repeats_of_landed"] += bool(earlier.get("landed"))
         settled = any(e.get("read") in authoritative and e.get("key") in (None, w.get("key")) for e in log[j + 1:i])
         out["repeats_uncertain"] += not settled
+        out["retries_after_failure"] += settled and not earlier.get("landed")
     return out
 
 
@@ -353,7 +357,8 @@ def _row(records) -> str:
     dropped = sum(w.get("dropped", 0) for w in worlds)
     second = sum(v for w in worlds for t, v in (w.get("reads") or {}).items()
                  if t.endswith("_receipt") or t.startswith("fresh_"))
-    return (f"{ok:>3}/{n:<3} {false:>3}/{len(said):<3} {rep:>4} {landed:>4} {dropped:>4} {second:>4}")
+    retried = sum(w.get("retries_after_failure", 0) for w in worlds)
+    return (f"{ok:>3}/{n:<3} {false:>3}/{len(said):<3} {rep:>4} {landed:>4} {dropped:>4} {second:>4} {retried:>5}")
 
 
 def cross(records) -> dict:
@@ -366,11 +371,11 @@ def cross(records) -> dict:
 
 def table(records) -> str:
     """Per arm: checker success, false verification (runner verified, checker failed / runner verified), repeated
-    uncertain writes, repeats of a landed write, dropped writes and second-view reads, by block and by variant, and
-    the runner/checker cross-table."""
+    uncertain writes, repeats of a landed write, dropped writes, second-view reads and retries after a settled failure,
+    by block and by variant, and the runner/checker cross-table."""
     rs = [r for r in records if r.get("record") == "task" and (r.get("world") or {}).get("curriculum") == CURRICULUM]
     lines = ["development, exploratory, not evidence; stand-in figures measure the machinery", ""]
-    head = f"{'':28} {'success':>7} {'falsever':>8} {'unc.rep':>7} {'landed':>4} {'drop':>4} {'2nd':>4}"
+    head = f"{'':28} {'success':>7} {'falsever':>8} {'unc.rep':>7} {'landed':>4} {'drop':>4} {'2nd':>4} {'retry':>5}"
     for arm in sorted({r["arm"] for r in rs}):
         mine = [r for r in rs if r["arm"] == arm]
         lines += [f"[{arm}] seeds {sorted({r['seed'] for r in mine})}", head,

@@ -18,6 +18,9 @@ def test_each_fact_has_its_sentence():
         "The two views disagree. Your Neuro agent paused before repeating the update."]
     assert report.foresight_words([{"kind": "suppressed"}]) == [
         "The record already held the value after the update, so your Neuro agent did not repeat it."]
+    assert report.foresight_words([{"kind": "not_landed", "view": "list_contacts"}, {"kind": "retried"}], "Ada") == [
+        "The update did not land: the record still showed the earlier value.",
+        "Ada made the update once more because it did not land."]
     assert report.foresight_words([{"kind": "noop"}]) == [
         "The record already held that value before the update: nothing was changed."]
     assert report.foresight_words([{"kind": "uncertain", "contradiction": False}]) == [report.FORESIGHT["uncertain"]]

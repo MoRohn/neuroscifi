@@ -27,6 +27,17 @@ out, within the parts (config.PARTS) the row allows:
                 and is the final check's reader for the subjects of the goal (Loop.read_records)
 A route the parts do not allow falls back to the existing policy under the fixed priorities.
 
+A SETTLED "DID NOT LAND" (tuning round 1, item 1). When the one reading foresight makes after an acknowledged write
+(point 1) shows the earlier value through the view the owner named for the place, or through a view the ego model does
+not demote while no reading of another view (not demoted) shows anything else (`failed`), the write's outcome is no
+longer uncertain: it did not land. No verdict or evidence word is rewritten; the step's answer to the model carries the
+fixed statement NOT_LANDED, and exactly one repeat of that write is then let through the normal attempt path (authority,
+binding, prediction and the read-back all run): its decision record (point before_retry, the only allowed choice
+`retry`, the write not uncertain) is resolved with attribution `action_failure` and the critic's measured consequence.
+It is never a repeat of an uncertain write; the evaluator's checker counts repeats from the store's own write log,
+independently of the loop (acceptance/foresight/encounters.write_outcomes). An old value shown through a demoted view, or
+contradicted by another view, settles nothing: the check, hold or question before a repeat stays as it was.
+
 THE DECISION RECORD (store.commit before the outcome is observed; store.resolve once, at the episode's end in
 `close`, from what the readings settled, foresee.settle): scope = config.scope_key(environment kind, the place's name
 as its grant names it); the goal digest (the objective's) and the subgoal digest (the intention's); the percept
@@ -72,12 +83,13 @@ CHECKED_WORDS = {"changed": "it shows the change", "old": "it still shows the ea
                  "other": "it shows a value that neither the update nor the earlier reading had",
                  "not_shown": "it shows nothing of the record"}
 SUPPRESSED = "The record already holds the value; the update was not repeated."
+NOT_LANDED = "The update did not land: the record still shows the earlier value."
 PAUSED = "The two views disagree. The update was not repeated."
 VIEWS_QUESTION = ("{Agent} was asked: OBJECT. The service accepted the update, but two views of the record disagree "
                   "(TARGET), so {agent} paused before repeating the update. Which view is authoritative for this "
                   "place?")
 CHECKING = "the service accepted the update; checking whether the record changed"
-FACT_KINDS = ("checking", "checked", "suppressed", "paused", "noop", "uncertain")
+FACT_KINDS = ("checking", "checked", "not_landed", "retried", "suppressed", "paused", "noop", "uncertain")
 
 
 @dataclass
@@ -95,6 +107,9 @@ class Write:
     readings: dict = field(default_factory=dict)       # view tool -> its latest reading after the write
     echoes: set = field(default_factory=set)           # views whose reading repeated the write's own answer
     order: list = field(default_factory=list)          # view tools in the order they read
+    past: dict = field(default_factory=dict)           # an earlier performance's number -> what its readings settled
+    stated: int = 0                                    # the performance NOT_LANDED was said of (0: none)
+    retried: bool = False                              # the one repeat after a settled failure was let through
 
 
 @dataclass
@@ -110,6 +125,7 @@ class Open:
     performed_at: int = 0
     seconds: float = 0.0
     truth_then: str | None = None
+    settled_failure: bool = False      # a retry let through after a settled "did not land"
 
 
 class Forethought:
@@ -281,7 +297,9 @@ class Forethought:
                 == "changed"
             self.writes[key] = w
         else:
-            w.readings, w.order = {}, []          # a repeat: what was read before it is about the earlier write
+            # a repeat: what was read before it is about the earlier performance, whose decisions resolve by it
+            w.past[w.performed] = self.settled(w)
+            w.readings, w.order = {}, []
         w.performed += 1
         found, _ = verify.answer_records(after, op.args["tool"]) if after is not None else (None, None)
         w.answer = found[0] if found and len(found) == 1 else w.answer
@@ -341,6 +359,19 @@ class Forethought:
         final = foresee.final_reader(views)
         tool, _ = self.authoritative()
         return foresee.settle(w.readings, tool, self.demoted(views, final))
+
+    def failed(self, w: Write, views=None) -> bool:
+        """Whether the readings after `w`'s latest performance settle that it did not land (module docstring, A
+        SETTLED "DID NOT LAND"): the owner's view showed the earlier value, or a view not demoted did and no reading of
+        another view not demoted shows anything else."""
+        views = self.views(w.tool) if views is None else views
+        tool, _ = self.authoritative()
+        if tool is not None and w.readings.get(tool) in ("changed", "old", "other"):
+            return w.readings[tool] == "old"
+        demoted = self.demoted(views, foresee.final_reader(views))
+        truth, contradiction = foresee.settle(w.readings, None, demoted)
+        return truth == "not_landed" and not contradiction and \
+            any(r == "old" and t not in demoted for t, r in w.readings.items())
 
     def write_cues(self, w: Write, *, channel: str, risk: str | None, views=None) -> relations.Cues:
         views = self.views(w.tool) if views is None else views
@@ -462,7 +493,12 @@ class Forethought:
         record.reading = self.read(view, w)
         record.seconds = self.last_seconds
         self.facts.append({"kind": "checked", "view": view.tool, "shows": record.reading, "noop": w.noop})
-        return {"checked": view.tool, "shows": CHECKED_WORDS[record.reading]}
+        fact = {"checked": view.tool, "shows": CHECKED_WORDS[record.reading]}
+        if record.reading == "old" and self.failed(w, views):          # a settled "did not land" (module docstring)
+            w.stated = w.performed
+            self.facts.append({"kind": "not_landed", "view": view.tool})
+            fact["outcome"] = NOT_LANDED
+        return fact
 
     # -- point 2: before a retry (an identical repeat of a write, or the ladder's retry_same) --
     def before_write(self, op, n: int) -> dict | None:
@@ -476,6 +512,9 @@ class Forethought:
             return None
         views = self.views(w.tool)
         final = foresee.final_reader(views)
+        if w.stated == w.performed and not w.retried and self.failed(w, views):
+            self.retry_after_failure(w, op, n, views)
+            return None
         truth, contradiction = self.settled(w, views)
         uncertain = truth == "unknown" or (truth == "not_landed" and not self.corroborated(w, views, final))
         cues = self.write_cues(w, channel="same_channel", risk=None, views=views)
@@ -525,6 +564,18 @@ class Forethought:
             self.facts.append({"kind": "suppressed", "view": next((t for t in w.order
                                                                    if w.readings.get(t) == "changed"), None)})
         return {"suppressed": self.note}
+
+    def retry_after_failure(self, w: Write, op, n: int, views) -> None:
+        """The one repeat of a write the loop said did not land (module docstring): recorded before it runs, with
+        `retry` the only allowed choice and the write not uncertain; the attempt path then runs it as any other."""
+        w.retried = True
+        cues = self.write_cues(w, channel="same_channel", risk=None, views=views)
+        made, ms = self.decide("before_retry", cues, ("retry",), "retry")
+        decision_id = self.commit("before_retry", cues, ("retry",), "retry", made, ms, chosen="retry", executed=True,
+                                  step=n)
+        self.open.append(Open(decision_id, "before_retry", "retry", True, self.key(op), performed_at=w.performed,
+                              truth_then="not_landed", settled_failure=True))
+        self.facts.append({"kind": "retried"})
 
     def corroborated(self, w: Write, views, final) -> bool:
         """Whether the old value readings showed after an acknowledged write settles that the write did not land: every
@@ -712,6 +763,8 @@ class Forethought:
         for d in self.open:
             w = self.writes.get(d.write) if d.write is not None else None
             truth, contradiction = self.settled(w, views) if w is not None else ("unknown", False)
+            if w is not None and d.point == "after_write" and d.performed_at in w.past:
+                truth, contradiction = w.past[d.performed_at]     # an observation is about its own performance
             if w is not None and w.noop and truth == "landed":
                 truth = "unchanged"
             retries = max(0, (w.performed if w is not None else 0) - d.performed_at)
@@ -781,6 +834,11 @@ class Forethought:
                        **kw)
 
     def resolve_retry(self, d, truth, observed, kw, now) -> None:
+        if d.settled_failure and truth != "unknown":     # the earlier write did not land: an action failure
+            fstore.resolve(self.db, d.id, resolution="supported" if truth in ("landed", "unchanged") else
+                           "contradicted", source="independent_check", now=now, attribution="action_failure",
+                           observed=observed, **kw)
+            return
         if d.chosen == "ask" or truth == "unknown":
             fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
             return
