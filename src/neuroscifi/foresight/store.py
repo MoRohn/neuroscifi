@@ -269,6 +269,17 @@ def resolve(db, decision_id: str, *, resolution: str, source: str, now: float, a
                     decision_id))
 
 
+def resolve_orphans(db, now: float, older_than: float) -> int:
+    """Resolve `unknown` with a missing outcome every decision still open that was committed more than `older_than`
+    seconds before `now` (its task can no longer be running: the lease was lost before the task ended, or it crashed).
+    Returns how many."""
+    now, older_than = _number(now, "now", 0), _number(older_than, "older_than", 0)
+    with transaction(db):
+        return db.execute("UPDATE foresight_decisions SET resolution='unknown', outcome_source='missing', "
+                          "attribution='none', observed=NULL, consequence=NULL, resolved_at=? "
+                          "WHERE resolved_at IS NULL AND committed_at < ?", (now, now - older_than)).rowcount
+
+
 def contribution(db, decision_id: str, *, version: str, assoc, mode: str, unlearned: str) -> None:
     """Write, once, what changed the decision's choice: the version, the association ids read, the mode (`product`
     or `shadow`) and the choice without them (`unlearned`)."""

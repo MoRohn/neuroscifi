@@ -318,7 +318,10 @@ def exception_applies(exceptions, cues: relations.Cues) -> bool:
 # ---- the consolidation pass (the nervous idle pass's part `foresight` and Sleep's `foresight.consolidate`) -----------
 
 PASS_RECORDS = 500                 # records one pass counts at most
-PASS_KEYS = ("records", "spent", "made", "shadow", "retired", "exceptions", "dropped")
+PASS_KEYS = ("records", "spent", "made", "shadow", "retired", "exceptions", "dropped", "orphans")
+TASK_SECONDS = 3600.0              # the longest a task can run: nervous/config.py INTS["max_seconds"]'s upper bound (the
+                                   # owner may set a task's seconds up to it; tests/nervous/test_foresight_orphans.py
+                                   # keeps the two equal); foresight cannot import nervous, so the number is copied
 
 
 def consolidation_pass(db, now: float, *, live_skills=None, budget: int = PASS_RECORDS, stop=None) -> dict:
@@ -326,13 +329,17 @@ def consolidation_pass(db, now: float, *, live_skills=None, budget: int = PASS_R
     written, `ran` False). In one transaction: the pending records become a candidate (`consolidate`, priority order,
     at most `budget` records, `stop` asked before each), the skill_exception associations of skills not among
     `live_skills` go from every version (`drop_skill_exceptions`; None: the caller cannot tell, nothing is dropped),
-    and the candidate moves to shadow (the shadow version before it is retired). Nothing is adopted here: only the
+    and the candidate moves to shadow (the shadow version before it is retired). First, a decision still open after
+    a task's longest lifetime (TASK_SECONDS: its lease was lost before the task ended, or it crashed) is resolved
+    `unknown` with a missing outcome (`store.resolve_orphans`; `orphans` counts them), so that nothing learns from it.
+    Nothing is adopted here: only the
     owner's command adopts. Returns the counts of PASS_KEYS, `ran`, `stopped` and the shadow version's id
     (`version`, None when nothing was made)."""
     out = dict.fromkeys(PASS_KEYS, 0) | {"ran": False, "stopped": False, "version": None}
     if not store.present(db) or config.mode(db) == "off":
         return out
     with store.transaction(db):
+        out["orphans"] = store.resolve_orphans(db, now, TASK_SECONDS)
         found = consolidate(db, now, budget=budget, order="priority", stop=stop)
         if live_skills is not None:
             out["dropped"] = drop_skill_exceptions(db, live_skills)
