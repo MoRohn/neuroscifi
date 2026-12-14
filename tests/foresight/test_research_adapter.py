@@ -141,7 +141,7 @@ def test_the_adapter_opens_only_when_the_mode_is_on(tmp_path):
     from neuroscifi.instance import store
 
     class Run:
-        documents, checkpoint = [], {}
+        documents, checkpoint, project = [], {}, None
 
         def __init__(self, db):
             self.db = db
@@ -193,3 +193,124 @@ def test_set_mode_writes_the_parts(tmp_path):
             fconfig.set_mode(db, "active", ["hunch"])
     finally:
         db.close()
+
+
+# ---- the decision record (item 2) -------------------------------------------------------------------------------------
+
+class Bench:
+    """The three cases (or others) through the real orchestrator, offline, in one scratch individual whose foresight
+    mode is set; the database stays open for inspection."""
+
+    def __init__(self, tmp_path, mode=None, parts=None, *, articles=None, results=None):
+        from pathlib import Path
+        from neuroscifi.instance import store
+        from neuroscifi.webcortex import services as svc_mod, state
+        from neuroscifi.webcortex.providers.corpus import CorpusProvider
+        self.web = A.build_web().start()
+        self.web.server.handle_error = lambda request, client_address: None
+        self.path = Path(tmp_path) / "research.sqlite"
+        self.db = store.create(self.path, C.T0, note="research foresight test")
+        state.set_config(self.db, {"enabled": True, "min_domain_interval": 0.0}, C.T0)
+        if mode is not None:
+            fconfig.set_mode(self.db, mode, parts)
+        self.clock = R._Clock(C.T0)
+        self.services = svc_mod.build(self.db, self.path, fixture=self.web,
+                                      providers=[CorpusProvider(results or A.search_results())], clock=self.clock,
+                                      sleep=lambda seconds: None)
+        self.n = 0
+
+    def run(self, case):
+        from neuroscifi.webcortex import orchestrator
+        self.n += 1
+        self.clock.t = C.T0 + 60.0 * self.n
+        with R._Watch() as watch:
+            task = orchestrator.submit(self.db, case["question"], self.clock.t, origin="bench")
+            done = orchestrator.run(self.db, task["id"], self.services)
+        return done, [R._origin_of(u) for u in watch.read]
+
+    def close(self):
+        self.db.close()
+        self.web.stop()
+
+
+def of_task(db, decisions, task_id):
+    """The decisions of one task in reading order (one clock time per task: by step)."""
+    from neuroscifi.foresight import store as fstore
+    return sorted((d for d in decisions if ("task", task_id) in fstore.refs(db, d["id"])), key=lambda d: d["step"])
+
+
+@pytest.fixture
+def observed(tmp_path):
+    bench = Bench(tmp_path, "observe")
+    try:
+        yield bench, {case["id"]: bench.run(case) for case in A.CASES}
+    finally:
+        bench.close()
+
+
+def test_one_decision_per_reading_point_resolved_after_its_page(observed):
+    from neuroscifi.foresight import store as fstore
+    bench, runs = observed
+    every = fstore.decisions(bench.db)
+    for case in A.CASES:
+        done, read = runs[case["id"]]
+        mine = of_task(bench.db, every, done["id"])
+        assert len(mine) == len(read) and [d["step"] for d in mine] == list(range(len(read)))
+        assert all(d["domain"] == "research" and d["point"] == "reading_order" and d["mode"] == "observe"
+                   and d["scope"] == "no_project" and d["resolved_at"] is not None and d["chosen"] == d["context"]["existing"]
+                   for d in mine)
+        assert all(d["outcome_source"] == "independent_check" for d in mine)
+        # what was known: the source ids of the pages read, then the digests of the candidates not read
+        assert [o.startswith("source:") for o in mine[-1]["observations"]].count(True) == len(read) - 1
+
+
+def test_the_lab_record_is_a_separating_observation_that_settles_the_redundant_confirmation(observed):
+    from neuroscifi.foresight import store as fstore
+    bench, runs = observed
+    done, read = runs["announcement-plus-independent"]
+    mine = of_task(bench.db, fstore.decisions(bench.db), done["id"])
+    last = mine[read.index("R09")]
+    assert last["chosen"] == "seek_separating_observation" and "redundant_confirmation" in last["cues"]
+    assert (last["resolution"], last["observed"], last["consequence"]["unresolved"]) == ("supported", [], False)
+    second = mine[1]                 # after the announcement only: no cue yet, the lab record is already a choice
+    assert set(second["allowed"]) == {"repeat_acknowledgement", "seek_separating_observation"}
+    assert second["chosen"] == "repeat_acknowledgement" and second["resolution"] == "supported"
+    assert second["observed"] == ["goal_unresolved"]
+
+
+def test_the_control_offers_only_separating_observations(observed):
+    from neuroscifi.foresight import store as fstore
+    bench, runs = observed
+    done, _ = runs["independent-three"]
+    mine = of_task(bench.db, fstore.decisions(bench.db), done["id"])
+    assert {d["chosen"] for d in mine} == {"seek_separating_observation"}
+    assert [d["resolution"] for d in mine] == ["supported"] * 3 and "redundant_confirmation" not in mine[-1]["cues"]
+
+
+def test_each_decision_is_committed_before_its_page_is_recorded(tmp_path, monkeypatch):
+    from neuroscifi.foresight import store as fstore
+    bench = Bench(tmp_path, "observe")
+    seen = []
+    original = foresee.Adapter.after_read
+
+    def after_read(self, doc):
+        held = fstore.decisions(bench.db)
+        seen.append((len(held), sum(d["resolved_at"] is None for d in held)))
+        return original(self, doc)
+    monkeypatch.setattr(foresee.Adapter, "after_read", after_read)
+    try:
+        bench.run(A.CASES[1])
+    finally:
+        bench.close()
+    assert seen == [(n, 1) for n in range(1, 6)]      # the page's decision exists and waits for it
+
+
+def test_a_forgotten_task_takes_its_decisions(observed):
+    from neuroscifi.foresight import store as fstore
+    from neuroscifi.instance import store
+    bench, runs = observed
+    done, _ = runs["announcement-only"]
+    before = len(fstore.decisions(bench.db))
+    with store.write(bench.db):
+        bench.db.execute("DELETE FROM web_tasks WHERE id=?", (done["id"],))
+    assert len(fstore.decisions(bench.db)) == before - 4

@@ -1780,6 +1780,10 @@ class _Run:
                 if full():
                     break
                 self.check()
+                if self.foresee is not None and self.foresee.before_read(
+                        picked, i, set(done) | {d.canonical_url for d in self.documents}):
+                    self.drop_prefetched(ahead)     # the order changed: nothing fetched ahead keeps its index
+                    r, api = picked[i]
                 if api:
                     if sum(1 for d in self.documents if d.kind == "api") >= api_cap:
                         deferred.append(r)
@@ -1924,6 +1928,8 @@ class _Run:
         finally:
             self.drop_prefetched(ahead)     # cancelled, stopped or crashed: nothing fetched ahead is used
             self.close_lookout()            # a fetch ahead that is still running gets "stop" from now on
+            if self.foresee is not None:
+                self.foresee.close()        # a decision whose candidate was not read resolves unknown
         self.done("reading")
 
     def read_window(self) -> int:

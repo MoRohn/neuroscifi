@@ -222,17 +222,64 @@ def _host(url: str) -> str:
     return (urlsplit(url or "").hostname or "").lower()
 
 
+# ---- the candidates not read yet ------------------------------------------------------------------------------------
+
+SEEK = "seek_separating_observation"     # a candidate from another origin: it may separate the explanations
+REPEAT = "repeat_acknowledgement"        # a candidate that looks like one more account of the announcement
+UNKNOWN = "fresh_read"                   # a candidate whose search metadata says nothing of its origin
+CANDIDATE_WORDS = (SEEK, REPEAT, UNKNOWN)
+
+
+def candidate_origin(title: str, snippet: str, host: str, party_keys, read_hosts) -> str:
+    """The derivation signal of a candidate not read yet, from its search metadata only (title, snippet, host):
+    `same` when its host's name contains a party key named on the pages read, or is a host already read, or its title
+    or snippet attributes (an attributing form of the module docstring); `other` when its title or snippet names a
+    first-hand check (an observing word) without negation; `unknown` otherwise."""
+    text = f"{title or ''}. {snippet or ''}"
+    label = host_label(host)
+    if any(k in label for k in party_keys) or (host or "").lower().removeprefix("www.") in read_hosts:
+        return "same"
+    if any(attributing(s) for s in sentences(text)):
+        return "same"
+    if _OBSERVING.search(text) and not _NEGATION.search(text):
+        return "other"
+    return "unknown"
+
+
+_WORD_OF = {"same": REPEAT, "other": SEEK, "unknown": UNKNOWN}
+
+
+def _digest16(url: str) -> str:
+    import hashlib
+    return hashlib.sha256(url.encode()).hexdigest()[:16]
+
+
 # ---- the adapter a research run holds ---------------------------------------------------------------------------------
 
 class Adapter:
-    """One research run's view of foresight: the pages read so far and their situation. Opened by `open(run)` when
-    the individual's foresight mode is not off."""
+    """One research run's view of foresight: the pages read so far, their situation, and one decision record per
+    reading-order point (domain research, point `reading_order`, scope config.research_scope of the task's project).
+
+    `before_read(picked, i, read)` runs when read() is about to take candidate i: it commits, before the page is
+    read, what was known (the cues of the pages read so far, their source ids and the 16-hex digests of the unread
+    candidates in order, the choice word of each unread candidate as the allowed alternatives, the pages left) and
+    the prediction of the chosen candidate's word: SEEK and UNKNOWN predict that reading it adds an independent
+    group (a page resting on its own observation), REPEAT that it adds none. `after_read(doc)` (record() calls it)
+    resolves the pending decision when the page read is the chosen candidate: supported when the prediction held,
+    contradicted when it did not, unknown when the page does not support the statement or is unattributed (outcome
+    source `independent_check`: the page read, an external observation); observed effects `goal_unresolved` (no
+    independent page supports the statement yet) and `contradiction_appeared`; the consequence is the goal left
+    unresolved. A chosen candidate that was not read by the next decision point, or by the end of reading, resolves
+    unknown with the outcome missing."""
 
     def __init__(self, run, mode: str, parts: frozenset):
         self.run, self.mode, self.parts = run, mode, parts
         self.broken = None                    # the error's type name once the adapter failed: it does nothing more
         self.pages = []                       # [(Document, claims)] in reading order
         self.situation = Situation()
+        self.pending = None                   # (decision id, canonical URL of the chosen candidate, its word, cues)
+        self.decisions = 0
+        self.scope = fconfig.research_scope(run.db, run.project)
         for doc in list(run.documents):       # a resumed run's pages read before the interruption
             self._add(doc)
         self._update()
@@ -260,14 +307,127 @@ class Adapter:
         everything = [c for _, found in self.pages for c in found]
         self.situation = situation(self.pages, self.run.scored(everything) if everything else [], stale=stale)
 
+    # ---- what is read -----------------------------------------------------------------------------------------------
+    def _sources(self) -> dict:
+        """canonical URL -> source id of the pages this task recorded."""
+        out = {}
+        for entry in self.run.checkpoint.get("documents") or ():
+            for key in ("canonical_url", "url", "final_url"):
+                if entry.get(key) and entry.get("source_id"):
+                    out[entry[key]] = int(entry["source_id"])
+        return out
+
+    def _words(self, picked, i, read) -> list:
+        """[(index, canonical URL, word)] of the candidates from i on not read yet, in order."""
+        from .extract import canonical_url
+        hosts = {(_host(d.url) or "").removeprefix("www.") for d, _ in self.pages}
+        out = []
+        for j in range(i, len(picked)):
+            r, _ = picked[j]
+            try:
+                key = canonical_url(r.url)
+            except Exception:     # noqa: BLE001 - select() dropped these already; never a choice
+                continue
+            if key in read:
+                continue
+            origin = candidate_origin(r.title, r.snippet, _host(r.url), self.situation.parties, hosts)
+            out.append((j, key, _WORD_OF[origin]))
+        return out
+
+    def _resolve_missing(self):
+        if self.pending is not None:
+            from ..foresight import store as fstore
+            decision_id, self.pending = self.pending[0], None
+            fstore.resolve(self.run.db, decision_id, resolution="unknown", source=relations.MISSING_SOURCE,
+                           now=self.run.clock())
+
+    def before_read(self, picked, i, read) -> bool:
+        """The decision at reading-order point i (class docstring). `read`: the canonical URLs read already. Returns
+        whether the order changed (it never does in modes observe and shadow)."""
+        if self.broken:
+            return False
+        from . import state
+        try:
+            self._resolve_missing()
+            unread = self._words(picked, i, read)
+            if not unread or unread[0][0] != i:
+                return False
+            existing = chosen = unread[0][2]
+            self._commit(unread, existing, chosen)
+            return False
+        except state.LostLease:
+            raise
+        except Exception as exc:  # noqa: BLE001 - foresight never costs the task its reading
+            self._failed(exc)
+            return False
+
+    def _commit(self, unread, existing, chosen, *, scores=None, route=None, why=(), version=None, evidence=()):
+        import hashlib
+        from ..foresight import store as fstore
+        run, s = self.run, self.situation
+        sources = self._sources()
+        read_ids = []
+        for d, _ in self.pages:
+            sid = sources.get(d.canonical_url) or sources.get(d.url)
+            if sid and sid not in read_ids:
+                read_ids.append(sid)
+        allowed = tuple(dict.fromkeys(w for _, _, w in unread))
+        expected = () if chosen in (SEEK, UNKNOWN) or "independent_observation" in s.cues else ("goal_unresolved",)
+        decision_id = fstore.commit(
+            run.db, domain="research", scope=self.scope, point="reading_order", cues=s.cues, allowed=allowed,
+            chosen=chosen, existing=existing, now=run.clock(), mode=self.mode, step=len(self.pages),
+            budget_remaining=float(run.budget.max_pages - run.usage.pages), scores=scores, route=route, why=why,
+            horizon=1, expected=expected, policy_version=version, evidence=evidence,
+            goal_digest=hashlib.sha256((run.objective or "").encode()).hexdigest(),
+            observations=[f"source:{sid}" for sid in read_ids] + [_digest16(key) for _, key, _ in unread],
+            refs=[("task", str(run.id))] + [("source", str(sid)) for sid in read_ids])
+        self.decisions += 1
+        chosen_key = next(key for _, key, w in unread if w == chosen) if chosen != existing else unread[0][1]
+        self.pending = (decision_id, chosen_key, chosen, s.cues)
+        return decision_id
+
     def after_read(self, doc) -> None:
-        """A page was recorded: its claims join the pages read and the situation is computed again."""
+        """A page was recorded: its claims join the pages read, the situation is computed again, and the pending
+        decision is resolved when this page is its chosen candidate."""
         if self.broken:
             return
+        from . import state
         try:
             self._add(doc)
             self._update()
+            if self.pending is not None and self.pending[1] in {doc.canonical_url, doc.url, doc.final_url}:
+                self._resolve(doc)
+        except state.LostLease:
+            raise
         except Exception as exc:   # noqa: BLE001 - foresight never costs the task a page
+            self._failed(exc)
+
+    def _resolve(self, doc):
+        from ..foresight import store as fstore
+        decision_id, _, chosen, before = self.pending
+        self.pending = None
+        s = self.situation
+        kind = s.classes.get(doc.canonical_url) or s.classes.get(doc.url)
+        if kind in (None, "unattributed"):
+            resolution = "unknown"
+        elif chosen == REPEAT:
+            resolution = "supported" if kind in ("own", "derived") else "contradicted"
+        else:
+            resolution = "supported" if kind == "observed" else "contradicted"
+        unresolved = "independent_observation" not in s.cues
+        observed = (["goal_unresolved"] if unresolved else []) + (
+            ["contradiction_appeared"] if "contradiction" in s.cues and "contradiction" not in before else [])
+        fstore.resolve(self.run.db, decision_id, resolution=resolution, source="independent_check",
+                       now=self.run.clock(), attribution="poor_strategy" if resolution == "contradicted" else "none",
+                       observed=observed, unresolved=unresolved)
+
+    def close(self) -> None:
+        """Reading ended: a decision whose candidate was not read resolves unknown, its outcome missing."""
+        if self.broken:
+            return
+        try:
+            self._resolve_missing()
+        except Exception as exc:   # noqa: BLE001 - foresight never costs the task anything
             self._failed(exc)
 
 
