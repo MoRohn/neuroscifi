@@ -89,6 +89,8 @@ BACKGROUND_PRIORITY = 10       # the `priority` of autonomous model calls on a v
 MEMORY_PROBE_SECONDS = 5.0     # one real request per memory model (its first one after a start is the slowest)
 MEMORY_SETUP_KEY = "semantic_setup"     # meta: what this command wrote, so a later run can tell the owner's edits
 MODEL_SETUP_KEY = "model_setup"         # meta: the answer model setup picked itself on a Mac (url, model, key file)
+MODEL_PROVIDERS = {"llama-cpp": "llama.cpp",     # --model-provider: the local model's providers on a Mac (MS-24b,
+                   "vllm-metal": "vLLM with its Metal plugin, beta"}                                       # MS-24a)
 MEMORY_START = "bash deploy/memory/run.sh start"
 RENEW_DAYS = 30
 WITHOUT = ("search", "model", "memory", "voice", "vision", "autonomy", "files")
@@ -165,6 +167,9 @@ def register(sub):
     model.add_argument("--model-url", default=DEFAULT_MODEL_URL,
                        help=f"local model endpoint to probe and configure (default {DEFAULT_MODEL_URL})")
     model.add_argument("--no-model", action="store_true", help="skip the model step (= --without model)")
+    p.add_argument("--model-provider", choices=list(MODEL_PROVIDERS), metavar="NAME",
+                   help="on a Mac: how the local model runs, llama-cpp (the default) or vllm-metal (vLLM with its "
+                        "Metal plugin; beta); kept for later runs until chosen again")
     p.add_argument("--name", action="append", metavar="HOST",
                    help="host name phones use (repeatable); default: this machine's name and NAME.local")
     p.add_argument("--ip", action="append", metavar="ADDR",
@@ -1941,7 +1946,23 @@ def _provider_lines(name) -> list[str]:
     if found.others and lines:
         lines.append("      If it does not work here, setup says why and leaves it out; it never moves to another "
                      "way of running it on its own.")
+        lines += _other_ways(name, first)
     return lines
+
+
+def _other_ways(name, first) -> list[str]:
+    """The plan's line for each other built way of running the local model on a Mac, with the setup choice that
+    takes it (--model-provider): never taken on setup's own (owner decision D23)."""
+    from . import machine
+    if name != "model":
+        return []
+    try:
+        every = machine.current().providers.for_service(name)
+    except (machine.NotOnThisMachine, OSError, ValueError, AttributeError):
+        return []
+    return [f"      Another way to run it, only if you choose it: {MODEL_PROVIDERS[p.id]} (nsf setup --with model "
+            f"--model-provider {p.id})." for p in every if p.built and not p.containers and p.id != first.id
+            and p.id in MODEL_PROVIDERS]
 
 
 def _ask_plan(a, ctx) -> bool:
@@ -2072,6 +2093,7 @@ def _context(a) -> dict:
     say otherwise; a record of an earlier version chose nothing."""
     from . import stack
     from .stack.cli import read_record
+    _choose_model_provider(a)
     found = read_record(setup_record_path())
     flag_core = a.core
     chosen = found["version"] == 2 and not found.get("problem")
@@ -2169,6 +2191,40 @@ def _actions(report, db, folder):
           "status; stop everything: nsf nervous stop)", grant=grant_id)
 
 
+def _choose_model_provider(a) -> None:
+    """--model-provider: the person's choice of how a Mac runs the local model (owner decision D23: setup never moves
+    to another provider on its own, so only this choice does). Made for this run first (the plan shows it), and
+    written by _run (_keep_model_provider) unless --dry-run. Refused on a computer whose providers offer no choice."""
+    if not getattr(a, "model_provider", None):
+        return
+    from . import machine
+    try:
+        providers = machine.current().providers
+    except machine.NotOnThisMachine as refused:
+        raise SetupError(f"--model-provider: {refused}") from None
+    choose = getattr(providers, "choose", None)
+    if choose is None:
+        raise SetupError("--model-provider chooses how a Mac runs the local model; this computer runs it in its "
+                         "container (deploy/vllm)")
+    why = choose("model", a.model_provider)
+    if why:
+        raise SetupError(f"--model-provider {a.model_provider}: {why}")
+
+
+def _keep_model_provider(a, report) -> None:
+    if not getattr(a, "model_provider", None):
+        return
+    from . import machine
+    runtime = MODEL_PROVIDERS[a.model_provider]
+    if a.dry_run:
+        _step(report, "model provider", "would do", f"run the local model through {a.model_provider} ({runtime})")
+        return
+    machine.current().providers.keep("model")
+    other = next(p for p in MODEL_PROVIDERS if p != a.model_provider)
+    _step(report, "model provider", "done", f"the local model runs through {a.model_provider}, as you chose "
+          f"({runtime}); to go back: nsf setup --with model --model-provider {other}")
+
+
 def _run(a, report, ctx):
     from .instance import store
     from .pocket import tls
@@ -2184,6 +2240,7 @@ def _run(a, report, ctx):
     report["paths"] = {k: str(v) for k, v in paths.items()}
     current = "individual"
     try:
+        _keep_model_provider(a, report)
         _individual(report, a, db_path)
         db = store.open_existing(db_path) if db_path.exists() else None
         try:

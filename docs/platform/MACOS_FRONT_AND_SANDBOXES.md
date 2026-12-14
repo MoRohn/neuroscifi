@@ -87,6 +87,7 @@ build's `bin/python3.12` re-executes `Python.app` inside the framework; `contain
 | `runtime.sb` | the model, speech recognition, speech synthesis behind the front (one text today) | its program, runtime, code, model folder, cache and log folders | its cache and log folders, its socket | listens on its Unix socket only: no TCP at all; nothing out |
 | `service.sb` | a runtime that takes TCP connections itself, not behind the front (no shipping service uses it) | the same | inside its cache and log folders, its socket | takes connections on the socket of its port it is handed, binds no TCP port; listens on its Unix socket; nothing out |
 | `memory.sb` | the memory models' server | its program, runtime, venv, code, two model folders, key file, cache | its cache, its two sockets | listens on its two sockets; no TCP, no name lookup |
+| `model-vllm.sb` | vLLM with its Metal plugin, behind the front (MS-24a, `docs/platform/MACOS_MODEL.md`) | its program, runtime, environment, model folder, config folder, cache | its cache and socket folders' contents | listens on Unix sockets in its folder AND may bind TCP ports (PyTorch's gloo; the only profile that may, and no rule holds them to loopback: the launcher's socket guard and the listeners' backstop kill it on a socket elsewhere); connects to its own sockets only; may fork, start `vm_stat`, use `/mp-…` semaphores |
 | `forward.sb` | the memory forwarder (`forward_native.py` running the Spark's `forward.py`) | its program, runtime, its two code folders (never the memory key: it is not in the list) | nothing | takes connections on the sockets of its two ports it is handed, binds nothing; connects to the server's two sockets |
 | `tts.sb` | speech synthesis (`MACOS_TTS.md`) | its program, runtime, venv, code, Kokoro folder, key file, cache | inside its cache folder | takes connections on the socket of its port it is handed, binds nothing |
 
@@ -149,7 +150,16 @@ could bind `0.0.0.0` or `::` on it (the probe recorded that as the known limit `
 
 What remains: the profiles still allow `network-inbound` on the program's port, so the handed socket is the only
 way in, and a connection's remote address is not checked by the sandbox (above); the backstop is a poll, not a
-refusal (a listener off loopback lives at most one interval, five seconds). The GPU rules are unchanged (below).
+refusal (a listener off loopback lives at most one interval, five seconds). **One exception: `model-vllm.sb`** (vLLM with its Metal
+plugin, beta, chosen only at setup). Its front takes launchd's socket like the others, but the server itself must
+bind TCP: PyTorch's gloo, which vLLM's Metal worker always starts, listens on a port of its own choosing (on the runner
+on 127.0.0.1, with `GLOO_SOCKET_IFNAME=lo0`), and no environment variable or engine setting removes it. The profile
+therefore allows `network-bind` and `network-inbound` for `(local tcp "localhost:*")`, which on macOS does not refuse
+`0.0.0.0` or `::`. Behind it: the listeners' backstop above, and the launcher's own socket guard, which every second
+reads every IP socket (TCP and UDP, listening or not) of vLLM's group and of the processes under its sandbox that left
+it and kills them on one not on 127.0.0.1 or ::1 (`docs/platform/MACOS_MODEL.md`). Both sample: a listener opened and
+closed between two readings is not seen, and failed readings can delay the kill to about 55 s. A named limitation for
+the owner to decide. The GPU rules are unchanged (below).
 
 Apple's GPU is not in any profile yet: MS-26 adds what a real runtime needs, with the real runtime and its negative
 controls on a Mac.

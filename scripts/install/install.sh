@@ -1615,6 +1615,8 @@ rm_mac_apps() {
         "$HOME_REAL/Library/Caches/neuroscifi/model" "$HOME_REAL/Library/Caches/neuroscifi/l" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model.pid" \
         "$HOME_REAL/.local/state/neuroscifi/run/neuroscifi.model-front.pid" \
+        "$HOME_REAL/.local/share/neuroscifi/venvs/model-metal" "$HOME_REAL/Library/Caches/neuroscifi/model-metal" \
+        "$HOME_REAL/Library/Caches/neuroscifi/vl" \
         "$HOME_REAL/Library/LaunchAgents/neuroscifi.vision.plist" \
         "$HOME_REAL/Library/LaunchAgents/neuroscifi.vision-front.plist" \
         "$HOME_REAL/Library/Logs/neuroscifi/vision.log" "$HOME_REAL/Library/Logs/neuroscifi/vision.log.1" \

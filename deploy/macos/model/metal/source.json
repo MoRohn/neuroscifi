@@ -1,0 +1,32 @@
+{
+ "about": "The local model on a Mac through vllm-metal (package MS-24a): what machine/darwin/model_metal.py installs, each pinned. vllm-metal is vLLM's community platform plugin for Apple silicon (Apache-2.0, github.com/vllm-project/vllm-metal), built on Apple's MLX; its release v0.35.0 (2026-12-12) names the vLLM core v0.35.0 (.github/vllm-release-tag.commit at the tag) and pins mlx==0.32.5 exactly (its prebuilt Metal extension links MLX's private headers). Both wheels are pinned by the sha256 their GitHub releases publish (and checked by downloading them, 2026-12-13); requirements.lock holds them with every other wheel by its hashes. mlx-lm is pinned by its commit and GitHub's archive of it (sha256 taken by downloading it twice, 2026-12-13; GitHub makes the archive on request: a change is a reviewed edit, never this program's). Needs macOS 15 or later on Apple silicon and Python 3.12 or 3.13 (uv's CPython 3.12.16 here). It loads the same 8-bit GGUF file (Q8_0) llama.cpp's converter makes on this Mac (MS-23): vllm-metal reads Q8_0 blocks as MLX 8-bit weights without expanding them, for the Qwen3 MoE architecture (docs/gguf.md of the release).",
+ "vllm_metal": {
+  "version": "0.35.0",
+  "release": "https://github.com/vllm-project/vllm-metal/releases/tag/v0.35.0",
+  "wheel": "https://github.com/vllm-project/vllm-metal/releases/download/v0.35.0/vllm_metal-0.35.0-cp312-cp312-macosx_15_0_arm64.whl",
+  "sha256": "71ae9c25f49e533e223bd4e1a7abababe79c968ec80389b7acd899ea66e352dc",
+  "size": 3823270,
+  "licence": "Apache-2.0"
+ },
+ "vllm": {
+  "version": "0.35.0",
+  "release": "https://github.com/vllm-project/vllm/releases/tag/v0.35.0",
+  "wheel": "https://github.com/vllm-project/vllm/releases/download/v0.35.0/vllm-0.35.0%2Bcpu-cp38-abi3-macosx_11_0_arm64.whl",
+  "sha256": "31e7b8ca7809374be4040c48911f433a8e8a1a27909e7f96231585a0388653c7",
+  "size": 37675350,
+  "licence": "Apache-2.0"
+ },
+ "mlx": "0.32.5",
+ "torch": "2.14.0",
+ "mlx_lm": {
+  "commit": "4cfc6478473b0668ede3eb0cc93f2a9181a15052",
+  "url": "https://github.com/ml-explore/mlx-lm/archive/4cfc6478473b0668ede3eb0cc93f2a9181a15052.tar.gz",
+  "sha256": "d6623b52ddbfbfd6059b0f3a431ad124199f71e376e3e33f1632b0ee0fb989d9",
+  "size": 481826,
+  "top": "mlx-lm-4cfc6478473b0668ede3eb0cc93f2a9181a15052",
+  "version": "0.32.3.dev0+g4cfc6478",
+  "licence": "MIT"
+ },
+ "python": "3.12.16",
+ "macos_min": "15.0"
+}

@@ -74,6 +74,7 @@ import stat
 import sys
 import threading
 import time
+import zlib
 
 # The routes relayed per kind, the runtime's health path, and the size caps of the product's own clients:
 #   model  inference/gateway.py MAX_RESPONSE (8 MiB) for a reply; a request is a conversation of at most the
@@ -81,26 +82,54 @@ import time
 #   asr    voice/hub.py sends at most 30 s of 16 kHz 16-bit audio (960 000 bytes) as multipart: 4 MiB; a reply is
 #          at most voice/engines.py MAX_REPLY (1 MiB).
 #   vision inference/gateway.py sends PNG screenshots of at most MAX_IMAGE_BYTES (16 MiB) each, in base64 (4/3 of
-#          that): two of them and the words are under 48 MiB; a reply is at most MAX_RESPONSE (8 MiB). Its bodies
-#          are large, so the bodies held at once are capped too (body_budget, below).
+#          that): two of them and the words are under 48 MiB; a reply is at most MAX_RESPONSE (8 MiB).
+# Kinds whose requests the front reads (model, vision) also cap what reading them may cost at once (budget, below).
 # /tokenize and /apply-template are the routes the contract's X6 row asks of a runtime (DESIGN §6.1).
 KINDS = {
     "model": {"routes": ("/v1/chat/completions", "/tokenize", "/apply-template"), "health": "/health",
-              "max_request": 8 << 20, "max_reply": 8 << 20, "priority": True, "body_budget": 0},
+              "max_request": 8 << 20, "max_reply": 8 << 20, "priority": True, "budget": 160 << 20},
     "asr": {"routes": ("/v1/audio/transcriptions",), "health": "/health",
-            "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False, "body_budget": 0},
+            "max_request": 4 << 20, "max_reply": 1 << 20, "priority": False, "budget": 0},
     "vision": {"routes": ("/v1/chat/completions",), "health": "/health",
-               "max_request": 48 << 20, "max_reply": 8 << 20, "priority": False, "body_budget": 96 << 20},
+               "max_request": 48 << 20, "max_reply": 8 << 20, "priority": False, "budget": 480 << 20},
 }
-# body_budget (0: none): the request bodies the front holds at once, counted from their Content-Length before one
-# byte is read; a request that would go over it is answered 503 at once, and what it holds is given back when it
-# has been answered. Kind vision: 96 MiB, two requests of the largest size. What one request costs the front at its
-# peak, measured (tracemalloc, tests/test_macos_vision.py; 4.0 times for a 48 MiB request of two 2048 x 2048
-# screenshots): 4 times its body (the bytes read, the objects parsed from them, the checked request written again
-# as text and as bytes; an image is decoded and measured before that, when only two copies are held), then its body
-# and its reply (at most 8 MiB) while it is answered. So the bodies held at once cost at most 4 x 96 = 384 MiB,
-# their replies 2 x 8 = 16 MiB, the interpreter about 20 MiB and 64 connections' heads 4 MiB: about 424 MiB, under
-# the watchdog's 640 MiB cap of the vision front (machine/darwin/vision.py FRONT_CAP_BYTES).
+# budget (0: none): the memory the requests being read and answered may cost the front at once. A request is charged
+# PARSE_FACTOR times its Content-Length before one byte is read; once read, up to ASTRAL_FACTOR times its size by
+# the widest character it can make Python hold (parse_factor()), and TOKEN_BYTES for each structural character of
+# its body (, : [ {, counted without a copy), before it is parsed. One that would go over is answered 503 at once
+# (413 if it would go over even alone), and what it holds is given back when it has been answered. The figures are
+# measured with tracemalloc, the body itself included (tests/test_macos_vision.py): reading, parsing, checking and
+# writing again an ASCII body peaks at 4.25 times its size (4.0 for a 46 MiB vision request of two 2048 x 2048
+# screenshots, each decoded, measured and its pixel data inflated in 1 MiB pieces that are counted and dropped);
+# one character above U+00FF widens every string holding it to 2 bytes a character, one above U+FFFF to 4, and a
+# character outside ASCII is written again as its 6-byte \u escape (ensure_ascii: llama-server reads the request as
+# ASCII), so 2-byte UTF-8 comes back 3 times longer: at most 8.75 times the body for any character outside ASCII,
+# 9.75 with one above U+FFFF (escaped or not); bodies of nothing but [], {}, {"a":1}, numbers or keys cost up to 64
+# bytes per structural character more (24 to 27 times their size: what a budget of bytes alone would miss). Each
+# admitted request also holds its reply, at most 8 MiB, and the runtime answers at most its slots (4) at once. An
+# idle front holds about 32 MiB.
+#   vision 480 MiB: the largest request (48 MiB) whatever its characters (10 x 48), or two of them in ASCII
+#          (2 x 5 x 48); at most 480 + 4 x 8 + 32 + 4 (64 connections' heads) = 548 MiB, under the watchdog's 640 MiB
+#          cap of the vision front (machine/darwin/vision.py FRONT_CAP_BYTES);
+#   model  160 MiB: four requests of the largest size (8 MiB) in ASCII at once, two whatever their characters, or
+#          more smaller ones; at most 160 + 4 x 8 + 32 + 4 = 228 MiB, under the 256 MiB cap of the local model's front
+#          (machine/darwin/model.py).
+PARSE_FACTOR = 5
+WIDE_FACTOR = 9
+ASTRAL_FACTOR = 10
+TOKEN_BYTES = 80
+# A character above U+FFFF: raw (a 4-byte UTF-8 sequence) or escaped (a high surrogate's \u escape, either case).
+ASTRAL = re.compile(rb"[\xf0-\xf4]|\\u[dD][89abAB]")
+# Any other character outside ASCII, raw (which is written again escaped), or escaped above U+00FF (\u00XX is
+# Latin-1, 1 byte a character, and is written again as it came). A backslash written for itself only overcharges.
+WIDE = re.compile(rb"[\x80-\xff]|\\u(?!00)")
+# In JSON as json.dumps writes it (ASCII, lower-case hex, a character above U+FFFF as its two surrogate escapes side
+# by side), a surrogate escape that is not half of such a pair: an escape is a \u whose run of backslashes is odd,
+# each written for itself being doubled. After a run's first backslash: a high half with no low half after it; a low
+# half after an even run of backslashes written for themselves; a low half alone after anything but a high half's
+# escape; a low half after the text, not the escape, of a high half.
+LONE_SURROGATE = re.compile(r"\\(?<!\\\\)(?:(?:\\\\)*ud[89ab][0-9a-f]{2}(?!\\ud[c-f])|(?:\\\\)+ud[c-f]"
+                            r"|(?<!\\ud[89ab][0-9a-f]{2}\\)ud[c-f]|\\(?:\\\\)*ud[89ab][0-9a-f]{2}\\ud[c-f])")
 LOOPBACK = ("127.0.0.1", "::1")
 MAX_IMAGES = 2              # the vision model's images per request by default (deploy/vision/vision.env NSF_VISION_MM_LIMIT)
 PARTS = ("text", "image_url")               # the content parts a vision request may hold (inference/gateway.py look)
@@ -110,6 +139,8 @@ IMAGE_URL = re.compile(r"data:image/[a-z0-9.+-]+;base64,", re.I)   # an image in
 MAX_IMAGE_PIXELS = 4_194_304
 MAX_IMAGE_BYTES = 16 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+INFLATE_PIECE = 1 << 20     # a PNG's pixel data is inflated this much at a time, counted and dropped
+BUSY = "the front is holding other large requests; try again shortly"
 SUN_PATH_MAX = 103          # bytes of a Unix socket path: macOS's sun_path holds 104 with the closing NUL
 MAX_CONNECTIONS = 64        # handled at once; one more evicts the oldest whose head is still arriving, or is closed
 MAX_WAITING = 256           # requests queued for a slot; one more is answered 503
@@ -315,8 +346,8 @@ class Config:
         self.max_reply = self.max_reply or spec["max_reply"]
 
     @property
-    def body_budget(self) -> int:
-        return KINDS[self.kind]["body_budget"]
+    def budget(self) -> int:
+        return KINDS[self.kind]["budget"]
 
     @property
     def routes(self):
@@ -406,7 +437,7 @@ class FrontServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self.active_lock = threading.Lock()
         self.deadlines: dict = {}       # connection -> (deadline, evictable: its head is still arriving), in order
         self.reaped = threading.Event()
-        self.held = 0                   # bytes of the request bodies held now (Config.body_budget)
+        self.held = 0                   # what the requests being read and answered are charged now (Config.budget)
         self.held_lock = threading.Lock()
         super().__init__((check_host(host), port), Handler, bind_and_activate=sock is None)
         if sock is not None:
@@ -547,7 +578,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "nsf-front"
     sys_version = ""
     timeout = READ_TIMEOUT
-    reserved = 0                         # bytes of FrontServer.held this request holds (Config.body_budget)
+    reserved = 0                         # what this request holds of FrontServer.held (Config.budget)
 
     def log_message(self, *args):        # nothing about a request is logged
         return
@@ -678,16 +709,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if size > self.config.max_request:
             self.refuse(413, f"a request is at most {self.config.max_request} bytes")
             return None
-        budget = self.config.body_budget
-        if budget:
-            with self.server.held_lock:
-                room = self.server.held + size <= budget
-                if room:
-                    self.server.held += size
-                    self.reserved += size
-            if not room:
-                self.refuse(503, "the front is holding other large requests; try again shortly")
-                return None
+        if not self.hold(PARSE_FACTOR * size):
+            self.refuse(503, BUSY)
+            return None
         self.server.due(self.connection, BODY_SECONDS, False)
         try:
             data = self.rfile.read(size)
@@ -699,11 +723,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         return data
 
+    def hold(self, amount) -> bool:
+        """Charge this request `amount` more of the kind's budget; False (nothing charged) when it would go over."""
+        budget = self.config.budget
+        if not budget:
+            return True
+        with self.server.held_lock:
+            if self.server.held + amount > budget:
+                return False
+            self.server.held += amount
+            self.reserved += amount
+        return True
+
     def checked(self, data) -> dict | None:
-        """The request's JSON object, or None after refusing it (400). Read strictly (UTF-8 only, no NaN or
-        Infinity, nesting Python can follow, an object at the top), and what is passed on is that object written
-        again (written()), never the bytes received: a body read otherwise by the runtime than here cannot slip past
-        the checks."""
+        """The request's JSON object, or None after refusing it (400; 503 when parsing it would go over the budget).
+        Read strictly (UTF-8 only, no NaN or Infinity, nesting Python can follow, an object at the top), and what is
+        passed on is that object written again (written()), never the bytes received: a body read otherwise by the
+        runtime than here cannot slip past the checks."""
+        tokens = data.count(b",") + data.count(b":") + data.count(b"[") + data.count(b"{") + 1
+        more = (parse_factor(data) - PARSE_FACTOR) * len(data) + TOKEN_BYTES * tokens
+        if not self.hold(more):
+            if PARSE_FACTOR * len(data) + more > self.config.budget:
+                self.error(413, "the request would cost the front more to read than it ever holds at once")
+            else:
+                self.error(503, BUSY)
+            return None
         try:
             payload = json.loads(data.decode("utf-8"), parse_constant=_no_constant)
         except (ValueError, RecursionError):
@@ -714,13 +758,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return payload
 
     def written(self, payload) -> bytes | None:
-        """The checked request as the runtime is given it (UTF-8 JSON), or None after refusing it (400): a lone
-        surrogate (an escape such as \\ud800 with no pair, which no UTF-8 holds) is refused rather than passed on."""
+        """The checked request as the runtime is given it (ASCII JSON: every other character as its \\u escape), or
+        None after refusing it (400): a lone surrogate (an escape such as \\ud800 with no pair, which no UTF-8 holds)
+        is refused here rather than left to the runtime's parser."""
         try:
-            return json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-        except (ValueError, RecursionError):            # UnicodeEncodeError is a ValueError
+            text = json.dumps(payload, allow_nan=False)
+        except (ValueError, RecursionError):
+            text = None
+        if text is None or "\\ud" in text and LONE_SURROGATE.search(text):
             self.error(400, "the request is not one JSON object")
             return None
+        return text.encode("ascii")
 
     def priority(self, data) -> tuple[int, bytes] | None:
         """(priority, the request without it, written again) for a model request; None after refusing it: a body
@@ -740,7 +788,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def vision(self, data) -> bytes | None:
         """A vision request as llama-server takes it, written again, or None after refusing it (400): a body that is
         not one JSON object, more images than allowed, a content part other than text and an image inside the
-        request, an image that is not a PNG or a JPEG within the gateway's limits, or a structured output other
+        request, an image that is not a PNG within the gateway's limits, or a structured output other
         than vLLM's {"json": SCHEMA}, which is passed on as llama-server's `json_schema`."""
         payload = self.checked(data)
         if payload is None:
@@ -895,58 +943,80 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return 200 <= answer.status < 300
 
 
+def parse_factor(data) -> int:
+    """How many times its size a body may cost the front to read, check and write again, by the widest character it
+    can make Python hold (the figures above PARSE_FACTOR)."""
+    if ASTRAL.search(data):
+        return ASTRAL_FACTOR
+    if WIDE.search(data):
+        return WIDE_FACTOR
+    return PARSE_FACTOR
+
+
 def _no_constant(name):
     raise ValueError(f"{name} is not JSON")
 
 
-def image_size(data) -> tuple[int, int] | None:
-    """(width, height) of a PNG (its IHDR, which must come first) or a JPEG (its first frame header, the markers
-    before it walked as a decoder walks them), else None: no other format is read here."""
-    if data.startswith(PNG_SIGNATURE):
-        if len(data) < 24 or data[12:16] != b"IHDR":
-            return None
-        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
-    if not data.startswith(b"\xff\xd8"):
+def png_size(data) -> tuple[int, int] | None:
+    """(width, height) of a PNG from its IHDR, which must be its first chunk, else None."""
+    if not data.startswith(PNG_SIGNATURE) or len(data) < 24 or data[12:16] != b"IHDR":
         return None
-    at = 2
-    while at + 4 <= len(data):
-        if data[at] != 0xFF:
-            return None
-        marker = data[at + 1]
-        if marker == 0xFF:                          # a fill byte
-            at += 1
-            continue
-        if marker == 0x01 or 0xD0 <= marker <= 0xD7:   # markers without a length
-            at += 2
-            continue
-        if marker in (0xD8, 0xD9, 0xDA):            # a second start, the end or the scan before any frame header
-            return None
-        length = int.from_bytes(data[at + 2:at + 4], "big")
-        if length < 2:
-            return None
-        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
-            if at + 9 > len(data):
-                return None
-            return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
-        at += 2 + length
-    return None
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def png_inflates_within(data, width, height) -> bool:
+    """Whether a PNG's pixel data (its IDAT chunks, joined as a decoder joins them) inflates to no more than its
+    IHDR's size allows at the deepest format (8 bytes a pixel, a filter byte a row) and some slack. llama-server's
+    decoder (stb_image) inflates whatever is there, up to 2 GiB, before it looks at the size: a 1 MB file that says
+    1 x 1 could take a GiB. Inflated here in INFLATE_PIECE pieces, counted and dropped; damaged data is refused."""
+    bound = height * (1 + width * 8) + 8 * height + 1024
+    view, at, total = memoryview(data), 8, 0
+    inflate = zlib.decompressobj()
+    try:
+        while at + 8 <= len(data):
+            length, kind = int.from_bytes(data[at:at + 4], "big"), data[at + 4:at + 8]
+            if kind == b"IEND":
+                break
+            if kind == b"IDAT":
+                pending = view[at + 8:at + 8 + length]
+                while True:
+                    total += len(inflate.decompress(pending, INFLATE_PIECE))
+                    if total > bound:
+                        return False
+                    pending = inflate.unconsumed_tail
+                    if not pending:
+                        break
+            at += 12 + length
+        while True:                               # what the inflater still holds once all its input is in
+            piece = inflate.decompress(b"", INFLATE_PIECE)
+            total += len(piece)
+            if total > bound:
+                return False
+            if not piece:
+                break
+    except zlib.error:
+        return False
+    return True
 
 
 def image_refusal(url) -> str | None:
     """Why an image (a data: URL whose prefix IMAGE_URL matched) is refused, else None: its base64 is not strict,
-    it is not a PNG or a JPEG, or it is larger than the gateway sends (MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS)."""
+    it is not a PNG (inference/gateway.py sends nothing else), it is larger than the gateway sends (MAX_IMAGE_BYTES,
+    MAX_IMAGE_PIXELS), or its pixel data inflates to more than its size allows."""
     try:
         data = base64.b64decode(url[url.index(",") + 1:], validate=True)
     except (binascii.Error, ValueError):
         return "an image's base64 cannot be read"
     if len(data) > MAX_IMAGE_BYTES:
         return f"an image is at most {MAX_IMAGE_BYTES} bytes"
-    size = image_size(data)
+    size = png_size(data)
     if size is None:
-        return "an image is a PNG or a JPEG here, with its size in its header"
+        return "an image is a PNG here, with its size in its header"
     width, height = size
     if not width or not height or width * height > MAX_IMAGE_PIXELS:
         return f"an image is at most {MAX_IMAGE_PIXELS} pixels ({width}x{height} was sent)"
+    if not png_inflates_within(data, width, height):
+        return f"an image's pixel data is more than its {width}x{height} pixels hold, or damaged"
     return None
 
 

@@ -116,12 +116,13 @@ def install_entries(w=None) -> list[dict]:
             found = providers.read(path)
         except (OSError, ValueError):
             continue
-        out = []
+        out, seen = [], set()
         for service, candidates in found.items():
             for provider in candidates:
                 for n, item in enumerate(provider.installs):
-                    if item["role"] in INSTALL_COVERED:
-                        continue
+                    if item["role"] in INSTALL_COVERED or item["path"] in seen:
+                        continue                # a path two providers share (the local model's agents) is one entry
+                    seen.add(item["path"])
                     template = "{home}/" + item["path"][2:]
                     entry = {"key": f"install:{provider.id}:{item['role']}:{n}", "what": item["what"],
                              "level": INSTALL_ROLES.get(item["role"], KEPT), "path": template,
@@ -876,6 +877,17 @@ def _tail(done) -> str:
     return text[-300:] or f"exit {done.returncode}"
 
 
+def _mac_model_strays(host) -> None:
+    """Once the local model's launchd agent is stopped (a Mac's: only there is launchctl): kill what still runs under
+    vllm-metal's sandbox (a vLLM that outlived its launcher or left its process group: model_metal.kill_strays)."""
+    from .machine.darwin import model_metal
+    from .machine.darwin.providers import FromData
+    data = FromData(choice=dict)
+    for provider in data.for_service("model"):
+        if provider.id == "vllm-metal":
+            model_metal.kill_strays(Path.home(), data.runner(provider, home=Path.home()), run=host.run)
+
+
 def _act(item, host, w, stopped, services) -> str | None:
     """Remove one item; None when done, else why not."""
     if item.kind in ("path", "final", "unit", "launchd", "emptydir"):
@@ -893,6 +905,8 @@ def _act(item, host, w, stopped, services) -> str | None:
         if host.which("launchctl"):
             label = Path(item.target).name.removesuffix(".plist")
             host.run(["launchctl", "bootout", f"gui/{os.getuid()}/{label}"], COMMAND_TIMEOUT)
+            if label == "neuroscifi.model":
+                _mac_model_strays(host)
         _remove(Path(item.target))
         return None
     if item.kind == "emptydir":

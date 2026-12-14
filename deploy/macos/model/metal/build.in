@@ -1,0 +1,8 @@
+# The tools that build mlx-lm's wheel from its pinned source archive (package MS-24a; source.json): what its
+# pyproject.toml's build-system asks (setuptools>=80, setuptools-scm>=9), in a Python environment of their own that is
+# deleted after the build. build.lock is made from this file with uv 0.13.14:
+#   MACOSX_DEPLOYMENT_TARGET=15.0 uv pip compile --generate-hashes --python-version 3.12 \
+#     --python-platform aarch64-apple-darwin --only-binary :all: build.in -o build.lock
+setuptools>=80
+setuptools-scm>=9
+wheel
