@@ -25,10 +25,17 @@ def folder(tmp_path):
     (work / "sales.csv").write_bytes(FIRST)
     (work / "notes.md").write_text("my notes\n")
     (work / "draft.txt").write_text("unrelated draft\n")
+    grant(db, work, "persistent")             # the owner lets files be written in the folder (journey B's grant)
     try:
         yield db, work
     finally:
         db.close()
+
+
+def grant(db, folder, up_to, at=T0):
+    from neuroscifi.nervous import grants
+    return grants.grant(db, {"environment": "files", "scope_value": str(folder), "risk_max": up_to}, at,
+                        by="owner_cli")
 
 
 def make(db, work, at):
@@ -212,3 +219,85 @@ def test_ng_forgetting_what_was_made_forgets_its_placement_and_its_preview(folde
     assert revise._kept_preview(db, gen1) is None
     assert (work / "report.html").exists()
     assert revise.placed(db, (work / "copy.html").resolve())["artifact_id"] == other
+
+
+def _ready(db, work):
+    """A first write's preview, ready to be written."""
+    gen1 = make(db, work, T0 + 1)
+    assert revise.preview(db, gen1, work / "report.html", [work / "sales.csv"], now=T0 + 2)["writable"]
+    return gen1
+
+
+@pytest.mark.parametrize("withdrawn", ["revoked", "expired", "outside", "too_low", "none"])
+def test_ng_without_a_live_grant_for_the_folder_nothing_is_written_and_the_refusal_says_so(folder, tmp_path,
+                                                                                         withdrawn):
+    """Brief 7B, journey B: with the grant withdrawn the same cycle writes nothing and says why in plain words. The
+    authority check is in code: a grant revoked, expired, for another folder, below a persistent write, or none."""
+    from neuroscifi.nervous import grants
+    db, work = folder
+    for (gid,) in db.execute("SELECT id FROM nervous_grants").fetchall():
+        grants.revoke(db, gid, T0, by="owner_cli")
+    if withdrawn == "expired":
+        grants.grant(db, {"environment": "files", "scope_value": str(work), "risk_max": "persistent",
+                          "expires_at": T0 + 2}, T0, by="owner_cli")
+    elif withdrawn == "outside":
+        (tmp_path / "elsewhere").mkdir()
+        grant(db, tmp_path / "elsewhere", "persistent")
+    elif withdrawn == "too_low":
+        grant(db, work, "reversible")
+    gen1 = _ready(db, work)
+    before = snapshot(work)
+    with pytest.raises(revise.WriteRefused) as caught:
+        revise.write(db, gen1, work / "report.html", [work / "sales.csv"], now=T0 + 3)
+    assert caught.value.rule == "no_grant" and "grant" in str(caught.value).lower()
+    assert "nothing was written" in str(caught.value) and str(work) in str(caught.value)
+    assert snapshot(work) == before and not (work / "report.html").exists()
+    assert db.execute("SELECT count(*) FROM artifact_events WHERE action='exported'").fetchone()[0] == 0
+
+
+def test_ng_a_live_grant_of_a_parent_folder_lets_the_write_through(folder):
+    """Control: a grant of a folder above, allowing more than a persistent write, covers a file below it."""
+    from neuroscifi.nervous import grants
+    db, work = folder
+    for (gid,) in db.execute("SELECT id FROM nervous_grants").fetchall():
+        grants.revoke(db, gid, T0, by="owner_cli")
+    grant(db, work, "outward")
+    (work / "out").mkdir()
+    gen1 = make(db, work, T0 + 1)
+    assert revise.preview(db, gen1, work / "out" / "report.html", [work / "sales.csv"], now=T0 + 2)["writable"]
+    assert revise.write(db, gen1, work / "out" / "report.html", [work / "sales.csv"], now=T0 + 3)["status"] \
+        == "written"
+
+
+def test_ng_a_temporary_file_left_by_a_write_cut_off_is_removed_by_the_next_write(folder, monkeypatch):
+    """Journey B, seed 2: a write cut off after its temporary file was synced, before it replaced the report, leaves
+    no temporary file once the write is made again; every other file of the folder is as it was."""
+    db, work = folder
+    first_write(db, work)
+    (work / "sales.csv").write_bytes(SECOND)
+    gen2 = make(db, work, T0 + 10)
+    revise.preview(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 11)
+    before = snapshot(work, skip={"report.html"})
+
+    class Cut(BaseException):
+        pass
+
+    real = revise.os.replace
+
+    def cut(src, dst, *a, **k):
+        if str(dst).endswith("report.html"):
+            raise Cut()
+        return real(src, dst, *a, **k)
+    monkeypatch.setattr(revise.os, "replace", cut)
+    monkeypatch.setattr(revise.Path, "unlink", lambda self, missing_ok=False: None)   # the process died: no cleanup
+    with pytest.raises(Cut):
+        revise.write(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 12)
+    monkeypatch.undo()
+    assert [p.name for p in work.iterdir() if p.name.startswith(revise.PARTIAL)]          # it was left behind
+    out = revise.write(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 13)
+    assert out["status"] == "written" and out["already"] is False
+    assert not [p.name for p in work.iterdir() if p.name.startswith(revise.PARTIAL)]
+    assert snapshot(work, skip={"report.html"}) == before
+    (work / ".nsf-partial-0123456789abcdef").write_text("the owner's own file, named alike\n")   # control: not ours
+    revise.preview(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 14)
+    assert (work / ".nsf-partial-0123456789abcdef").exists()
