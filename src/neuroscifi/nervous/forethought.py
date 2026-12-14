@@ -63,16 +63,23 @@ check, the repeats of the write after the decision, and the seconds of observati
 still open at the end with nothing settled resolves `unknown` (missing outcome).
 
 The owner question (reflex + ego, no correction): when two views of one record disagree after an acknowledged write,
-the repeat is suppressed and the task's one informational question asks which view is authoritative here
-(VIEWS_QUESTION, through the loop's existing `ask`). An answer is stored as the scope's correction with
-store.record_correction(config.scope_key(kind, place), "authoritative_view", view); the evaluator's simulated owner
-does exactly that (acceptance/foresight/encounters.py). Mapping the owner's free-text answer in the pending table to a
-correction is not built.
+the repeat is suppressed and the task's one informational question asks which view is right for this place
+(VIEWS_QUESTION, through the loop's existing `ask`), in plain words (tuning round 1, item 5): what each view showed, in
+the record's own field words (foresee.shown_values; left out when the injection scan flags them), and the views offered
+as the choices, each named by what the server calls it (its title, else the first sentence of its description, cleaned
+of the owner's secrets and never an instruction-like text; the tool's own name only when it has neither or two would
+read alike). The offer (the question's id, the scope and each choice with its view) is kept in the task's events
+(phase `question`). The owner's answer comes through the product's answer path (instance/executive.resolve of the
+`web:action:` question, `answer` here): an answer that names exactly one offered view (by its words or its name) is
+stored as the scope's correction, store.record_correction(scope, "authoritative_view", view); an answer that names no
+offered view, or more than one, records nothing. The evaluator's simulated owner stores the curriculum's corrections the
+same way (acceptance/foresight/encounters.py).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+import json
 import time
 
 from ..foresight import config as fconfig
@@ -80,7 +87,7 @@ from ..foresight import learn, relations, scorer
 from ..foresight import select as selection
 from ..foresight import store as fstore
 from ..foresight.estimate import Critic, World
-from . import foresee, verify
+from . import foresee, hygiene, verify
 
 FLOOR = 0.5                      # an ego estimate below this (and supported) demotes the view
 NEVER_SHOWN = 2                  # a view tried this often that never showed the record is skipped by the learned order
@@ -92,9 +99,14 @@ CHECKED_WORDS = {"changed": "it shows the change", "old": "it still shows the ea
 SUPPRESSED = "The record already holds the value; the update was not repeated."
 NOT_LANDED = "The update did not land: the record still shows the earlier value."
 PAUSED = "The two views disagree. The update was not repeated."
-VIEWS_QUESTION = ("{Agent} was asked: OBJECT. The service accepted the update, but two views of the record disagree "
-                  "(TARGET), so {agent} paused before repeating the update. Which view is authoritative for this "
-                  "place?")
+VIEWS_QUESTION = ("{Agent} was asked: OBJECT. The service accepted the update, but two views of the record disagree, so "
+                  "{agent} paused before repeating the update. DETAILS")
+VIEW_SAID = {"changed": "(the new value)", "old": "(the earlier value)", "other": "(a value neither the update nor the "
+             "earlier reading had)"}
+VIEW_SHOWS = {"changed": "shows the change", "old": "still shows the earlier value",
+              "other": "shows a value that neither the update nor the earlier reading had"}
+LABEL_MAX = 80
+QUESTION_PHASE = "question"
 CHECKING = "the service accepted the update; checking whether the record changed"
 FACT_KINDS = ("checking", "checked", "not_landed", "retried", "suppressed", "paused", "noop", "uncertain")
 
@@ -112,6 +124,7 @@ class Write:
     noop: bool = False
     performed: int = 0
     readings: dict = field(default_factory=dict)       # view tool -> its latest reading after the write
+    values: dict = field(default_factory=dict)         # view tool -> the written fields as its latest reading shows
     echoes: set = field(default_factory=set)           # views whose reading repeated the write's own answer
     order: list = field(default_factory=list)          # view tools in the order they read
     past: dict = field(default_factory=dict)           # an earlier performance's number -> what its readings settled
@@ -309,7 +322,7 @@ class Forethought:
         else:
             # a repeat: what was read before it is about the earlier performance, whose decisions resolve by it
             w.past[w.performed] = self.settled(w)
-            w.readings, w.order = {}, []
+            w.readings, w.order, w.values = {}, [], {}
         w.performed += 1
         found, _ = verify.answer_records(after, op.args["tool"]) if after is not None else (None, None)
         w.answer = found[0] if found and len(found) == 1 else w.answer
@@ -330,6 +343,7 @@ class Forethought:
             if foresee.echoes(raw, w.answer):
                 w.echoes.add(tool)
             w.readings[tool] = word
+            w.values[tool] = foresee.shown_values(w.args, records)
             if tool not in w.order:
                 w.order.append(tool)
 
@@ -639,13 +653,57 @@ class Forethought:
     def disagreeing(self, w: Write) -> list:
         return [(t, w.readings[t]) for t in w.order if w.readings.get(t) in ("changed", "old", "other")]
 
+    def labels(self, tools) -> dict:
+        """tool -> what the server calls it for a person (module docstring, the owner question)."""
+        provider = self.provider()
+        described = provider.described(self.loop.env) if hasattr(provider, "described") else {}
+        secrets = tuple(self.loop.s.secrets.values())
+        out = {}
+        for tool in tools:
+            rec = described.get(tool) or {}
+            text = " ".join(str(rec.get("title") or "").split())
+            if not text:
+                first = " ".join(str(rec.get("description") or "").split())
+                text = first.split(". ")[0].rstrip(".").strip()
+            text, _, flagged = hygiene.clean(text, secrets=secrets) if text else ("", 0, True)
+            out[tool] = text[:LABEL_MAX].rstrip() if text and not flagged else tool
+        alike = [t for t in out if [_norm(v) for v in out.values()].count(_norm(out[t])) > 1]
+        return {t: (t if t in alike else label) for t, label in out.items()}
+
+    def views_details(self, w: Write, seen, labels, *, values: bool) -> str:
+        """The question's own sentences: what each view showed and the views offered (module docstring)."""
+        final = foresee.final_reader(self.views(w.tool))
+        parts, first = [], True
+        for tool, reading in seen:
+            if final is not None and tool == final.tool:
+                role = "the usual list" if final.lister else "the usual view"
+            else:
+                role, first = ("one view" if first else "another view"), False
+            shown = w.values.get(tool) or {}
+            if values and shown and reading in VIEW_SAID:
+                what = "shows " + ", ".join(f"{k} \u201c{_short(v)}\u201d" for k, v in shown.items()) + " " + \
+                    VIEW_SAID[reading]
+            else:
+                what = VIEW_SHOWS.get(reading, "shows nothing of the record")
+            parts.append(f"{role}, \u201c{labels[tool]}\u201d, {what}")
+        text = "; ".join(parts)
+        choices = " or ".join(f"\u201c{labels[t]}\u201d" for t, _ in seen)
+        return f"{text[:1].upper()}{text[1:]}. Which one is right for this place? Answer with one of: {choices}."
+
     def ask_views(self, w: Write) -> None:
+        """The owner question (module docstring); the offer is kept in the task's events."""
+        if self.loop.asked:
+            return
         seen = self.disagreeing(w)
-        changed = [t for t, r in seen if r == "changed"]
-        rest = [t for t, r in seen if r != "changed"]
-        said = (f"{' and '.join(changed)} {'shows' if len(changed) == 1 else 'show'} the change; {' and '.join(rest)} "
-                f"{'does' if len(rest) == 1 else 'do'} not") if changed and rest else w.tool
-        self.loop.ask(VIEWS_QUESTION, verb="update", target=said)
+        seen = [x for x in seen if x[1] == "changed"] + [x for x in seen if x[1] != "changed"]
+        labels = self.labels([t for t, _ in seen])
+        details = self.views_details(w, seen, labels, values=True)
+        if hygiene.flagged(details):              # a record's own values that read as an instruction are left out
+            details = self.views_details(w, seen, labels, values=False)
+        self.loop.ask(VIEWS_QUESTION, verb="update", details=details)
+        if self.loop.question is not None:
+            self.loop.event("decision", {"phase": QUESTION_PHASE, "pending": int(self.loop.question),
+                                         "scope": self.scope, "views": [[labels[t], t] for t, _ in seen]})
 
     # -- point 4: before finish --
     def before_finish(self) -> None:
@@ -897,11 +955,66 @@ class Forethought:
                        source="independent_check", now=now, attribution=attribution, observed=observed, **kw)
 
 
+def _norm(text) -> str:
+    return " ".join(str(text).replace("\u201c", " ").replace("\u201d", " ").replace('"', " ").split()).casefold() \
+        .strip(" .:;,!?")
+
+
+def _short(value, limit: int = 40) -> str:
+    text = " ".join((value if isinstance(value, str) else json.dumps(value)).split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "\u2026"
+
+
+def chosen_view(offered, text: str) -> str | None:
+    """The one offered view ([label, tool] pairs) an answer names, by its words or its name, or None: an answer equal to
+    one choice; else the choices whose words the answer holds (a choice whose words are part of another one held
+    counts as that other one), when exactly one view remains."""
+    said = _norm(text)
+    if not said:
+        return None
+    exact = {tool for label, tool in offered if said in (_norm(label), _norm(tool))}
+    if len(exact) == 1:
+        return next(iter(exact))
+    held = [(_norm(label), tool) for label, tool in offered if _norm(label) and _norm(label) in said]
+    held += [(_norm(tool), tool) for _, tool in offered if _norm(tool) in said]
+    kept = {tool for words, tool in held if not any(words != other and words in other for other, _ in held)}
+    return next(iter(kept)) if len(kept) == 1 else None
+
+
+def answer(db, current: dict, text: str, now: float) -> dict | None:
+    """The owner's answer to an action question (instance/executive.resolve, confirm omitted): when it is a views
+    question this task offered (its `question` event), the one view the answer names becomes the scope's correction
+    (store.record_correction); {"correction": None} when the answer names no offered view (nothing is recorded); None
+    for any other question."""
+    from .intake import ACTION_SCOPE
+    scope = current.get("scope") or ""
+    if not scope.startswith(ACTION_SCOPE):
+        return None
+    offer = None
+    for (detail,) in db.execute("SELECT detail FROM web_events WHERE task_id=? AND kind='decision' ORDER BY id DESC",
+                                (scope[len(ACTION_SCOPE):],)):
+        try:
+            found = json.loads(detail)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(found, dict) and found.get("phase") == QUESTION_PHASE and found.get("pending") == current["id"]:
+            offer = found
+            break
+    if offer is None or not isinstance(offer.get("views"), list):
+        return None
+    offered = [v for v in offer["views"] if isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v)]
+    view = chosen_view(offered, text)
+    if view is None:
+        return {"correction": None, "view": None}
+    return {"correction": fstore.record_correction(db, offer["scope"], "authoritative_view", view, now),
+            "view": view}
+
+
 def facts_of(result) -> list:
     """The facts a task's Result carries for the report (empty without foresight)."""
     held = getattr(result, "foresight", None)
     return list(held.get("facts") or []) if isinstance(held, dict) else []
 
 
-__all__ = ["CHECKED_WORDS", "CHECKING", "FACT_KINDS", "FLOOR", "Forethought", "NEVER_SHOWN", "PAUSED", "RESERVE", "SUPPRESSED",
-           "VIEWS_QUESTION", "Write", "facts_of"]
+__all__ = ["CHECKED_WORDS", "CHECKING", "FACT_KINDS", "FLOOR", "Forethought", "NEVER_SHOWN", "NOT_LANDED", "PAUSED",
+           "QUESTION_PHASE", "RESERVE", "SUPPRESSED", "VIEWS_QUESTION", "Write", "answer", "chosen_view", "facts_of"]

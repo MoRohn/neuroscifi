@@ -176,7 +176,8 @@ def test_two_views_disagree_the_repeat_is_held_and_the_owner_asked_and_the_looka
     retry = [d for d in on.decisions() if d["point"] == "before_retry"]
     assert [d["chosen"] for d in retry] == ["ask"] and "contradiction" in on.decisions()[-1]["cues"]
     (q,) = on.questions()
-    assert "two views of the record disagree" in q and second in q and "Which view is authoritative" in q
+    assert "two views of the record disagree" in q and "Which one is right for this place?" in q
+    assert "straight from the primary store" in q and second not in q          # named as the server describes it
     limits = on.result()["limitations"]
     assert "The two views disagree. Your Neuro agent paused before repeating the update." in limits
     assert any("remains uncertain until you say which view is authoritative" in t for t in limits)

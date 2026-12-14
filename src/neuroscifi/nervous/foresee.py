@@ -196,6 +196,16 @@ def shows(args: dict, records, *, whole: bool, before: dict | None = None) -> st
     return "old"
 
 
+def shown_values(args: dict, records) -> dict:
+    """{field: value} of what a reading (`records`) shows of the fields the update `args` set, in the record's own
+    field words (the record holding the title, as `shows` finds it); {} for another kind of write or none shown."""
+    title, kind, values = written(args)
+    if kind != "update":
+        return {}
+    holding = [r for r in find(records, title) if any(k in r for k in values)]
+    return {k: holding[0][k] for k in values if k in holding[0] and _plain(holding[0][k])} if holding else {}
+
+
 def echoes(value, answer) -> bool:
     """Whether a reading's JSON holds the write's own answer (`answer`, a JSON object) somewhere inside it: a view that
     repeats the acknowledgement."""
@@ -244,5 +254,5 @@ def cues(*, acknowledged: bool = False, independent: bool = False, contradiction
 
 
 __all__ = ["READINGS", "TITLE_ARG", "TRUTHS", "View", "arguments_of", "canonical", "choice_word", "cues", "echoes",
-           "final_reader", "find", "instinct_order", "record_shaped", "settle", "shows", "view_class", "views",
-           "written"]
+           "final_reader", "find", "instinct_order", "record_shaped", "settle", "shown_values", "shows", "view_class",
+           "views", "written"]
