@@ -67,3 +67,19 @@ def test_records_without_plan_tries_say_not_available(tmp_path):
     out = funnel.funnel(records)["full_owner_yes"]
     assert out["stages"]["plan accepted"] == {"C": None, "all": None}
     assert "n/a" in funnel.table({"full_owner_yes": out})
+
+
+def test_usable_sources_follow_skills_material_for_acknowledged_service_calls():
+    import sqlite3
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE nervous_steps (episode_id, decision, result, verdict, channel, level)")
+    db.executemany("INSERT INTO nervous_steps VALUES (?, ?, ?, ?, ?, ?)", [
+        ("files", "allowed", "performed", "pass", "independent", "cli"),
+        ("service", "allowed", "performed", "unknown", "same_channel", "api"),
+        ("refused", "refused", "performed", "unknown", "same_channel", "api")])
+    verified = {"outcome": "verified", "channel": "independent"}
+    assert funnel._usable(db, dict(verified, id="files"))
+    assert funnel._usable(db, dict(verified, id="service"))       # skills.acknowledged: the goal read back
+    assert not funnel._usable(db, {"id": "service", "outcome": "verified", "channel": "same_channel"})
+    assert not funnel._usable(db, {"id": "service", "outcome": "partial", "channel": "independent"})
+    assert not funnel._usable(db, dict(verified, id="refused"))
