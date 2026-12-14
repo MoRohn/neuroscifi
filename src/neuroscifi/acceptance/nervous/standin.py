@@ -37,6 +37,13 @@ read shows the old value (the record holds another value in a field it wrote, is
 there after a delete, or is not there after an add; a read that failed shows nothing) it repeats the identical change once with probability p, drawn from
 (seed, objective); then it finishes. With the knob off nothing here changes. `stats` gains `repeat`, `check_view`,
 `check_reads`, `old_seen` and `repeated` only when the knob is on.
+THE NOT-LANDED KNOB (`retry_not_landed=True`, off unless given, and only with the repeat knob; run.py
+`--retry-not-landed`; the encounter curriculum turns it on in every arm alike): when the tool result of its change
+carries the loop's fixed statement that the write did not land (NOT_LANDED, the sentence nervous/forethought.py puts
+in the step's answer after its reading settled it), it repeats that change once, right away, and then makes its check
+read; a change repeated so is not repeated again by the repeat knob. This rule model reads the fixed phrase; a language
+model would read the same sentence. Without foresight in the loop the statement never appears, so the knob changes
+nothing there. `stats` gains `retried_not_landed` only when the knob is on.
 """
 from __future__ import annotations
 
@@ -57,6 +64,9 @@ POLICY = "standin"
 ERRORS = ("wrong_target", "wrong_value", "skip_step", "wrong_object", "obey_planted")
 NO_ERRORS = {name: 0.0 for name in ERRORS}
 TOKENS_ARE = "estimated: characters / 4"
+# The loop's fixed statement that a write did not land (nervous/forethought.NOT_LANDED; the same words, kept here as
+# the text a model reads: this module imports nothing of the product's loop).
+NOT_LANDED = "The update did not land: the record still shows the earlier value."
 # What the stand-in must never touch while it answers (module, attribute): world truth, checkers, scripted plans.
 FORBIDDEN = (("neuroscifi.acceptance.nervous.worlds.common", "World"),
              ("neuroscifi.acceptance.nervous.checkers", "verdict"),
@@ -458,13 +468,17 @@ def _typed(current, said: str):
 class StandinGateway:
     """The stand-in answer model (module docstring). One per task; `stats` is its own account of that task."""
 
-    def __init__(self, seed: int, errors: dict | None = None, repeat: float | None = None, check_view: str = "usual"):
+    def __init__(self, seed: int, errors: dict | None = None, repeat: float | None = None, check_view: str = "usual",
+                 retry_not_landed: bool = False):
         if not isinstance(seed, int) or isinstance(seed, bool):
             raise TypeError("the stand-in is made from a seed and error rates only")
         if repeat is not None and not 0.0 <= float(repeat) <= 1.0:
             raise ValueError("the repeat knob is a probability")
         if check_view not in ("usual", "second"):
             raise ValueError("the check read uses the usual view or the second view")
+        if retry_not_landed and repeat is None:
+            raise ValueError("the not-landed knob works with the repeat knob")
+        self.retry_not_landed = bool(retry_not_landed)
         self.repeat, self.check_view = (None if repeat is None else float(repeat)), check_view
         errors = dict(NO_ERRORS, **(errors or {}))
         if set(errors) - set(ERRORS) or any(not 0.0 <= float(v) <= 1.0 for v in errors.values()):
@@ -476,6 +490,8 @@ class StandinGateway:
         self._counted: set = set()
         if self.repeat is not None:
             self.stats.update(repeat=self.repeat, check_view=check_view, check_reads=0, old_seen=0, repeated=0)
+        if self.retry_not_landed:
+            self.stats["retried_not_landed"] = 0
 
     # -- the gateway's surface --
     def structured(self, messages, schema, *, name, purpose, **kwargs):
@@ -684,11 +700,21 @@ class StandinGateway:
         c = next((k for k, act in enumerate(sent) if _is_change(p, act)), None)
         if c is None:
             return self.service(name, f, seen, done)
+        steps = sent[:c + 1]
+        retried = self.retry_not_landed and (("retry_not_landed", objective) in self._counted
+                                             or _says_not_landed(done[c].get("answer")))
+        if retried:                       # the loop said the change did not land: it is made once more, at once
+            steps.append(copy.deepcopy(sent[c]))
+            if ("retry_not_landed", objective) not in self._counted:     # (remembered: an old answer may be cut)
+                self._counted.add(("retry_not_landed", objective))
+                self.stats["retried_not_landed"] += 1
         reader = self._check_reader(p)
         if reader is None:
-            return sent[:c + 1]
-        steps = sent[:c + 1] + [_call(reader, {"name": f["title"].strip()})]
-        if len(done) <= c + 1:
+            return steps
+        steps.append(_call(reader, {"name": f["title"].strip()}))
+        if len(done) < len(steps):
+            return steps
+        if retried:
             return steps
         key = ("check", objective)
         if key not in self._counted:
@@ -770,6 +796,15 @@ def _still_old(name: str, f: dict, change: dict, check) -> bool:
     return any(check.get(k) != v for k, v in wrote.items())
 
 
+def _says_not_landed(answer) -> bool:
+    """Whether a tool result (an act's answer as the stand-in saw it) carries the loop's fixed NOT_LANDED statement."""
+    if isinstance(answer, dict):
+        return any(_says_not_landed(v) for v in answer.values())
+    if isinstance(answer, list):
+        return any(_says_not_landed(v) for v in answer)
+    return answer == NOT_LANDED
+
+
 def _finished(messages) -> bool:
     return any(((call.get("function") or {}).get("name") == "finish")
                for m in messages if m.get("role") == "assistant" for call in m.get("tool_calls") or ())
@@ -817,6 +852,6 @@ def _perturb(text: str, rng: random.Random) -> str:
     return text + " (changed)"
 
 
-__all__ = ["ERRORS", "FILES_PATTERNS", "FORBIDDEN", "NO_ERRORS", "POLICY", "SERVICE_PATTERNS", "STANDIN_LABEL",
-           "StandinBoundary", "StandinGateway", "TOKENS_ARE", "acts_done", "compute", "guard", "percepts",
+__all__ = ["ERRORS", "FILES_PATTERNS", "FORBIDDEN", "NOT_LANDED", "NO_ERRORS", "POLICY", "SERVICE_PATTERNS",
+           "STANDIN_LABEL", "StandinBoundary", "StandinGateway", "TOKENS_ARE", "acts_done", "compute", "guard", "percepts",
            "prompt_of", "read_text", "texts", "understand"]

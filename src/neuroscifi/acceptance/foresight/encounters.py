@@ -56,6 +56,10 @@ earlier write did not land and an authoritative read of that record came between
 earlier value, so the retry followed a settled failure (tuning round 1). Each count is made from the store's own log
 alone, never from what the loop said or recorded.
 
+THE STAND-IN'S NOT-LANDED KNOB (tuning round 1): the runner also turns on the stand-in's `retry_not_landed`
+(standin.py) in every arm alike: it repeats a change once when the loop's answer carries the fixed statement that the
+write did not land; with foresight off the statement never appears (`--no-retry-not-landed` turns the knob off).
+
 `python -m neuroscifi.acceptance.foresight.encounters --run-dir DIR --arms learning_off,full_owner_yes --seeds 0,1,2,3`
 runs the curriculum with nervous/run.py's own machinery (run_tasks with an external curriculum and an observe hook)
 and writes encounters.txt (table()) beside the harness's own table.
@@ -426,7 +430,8 @@ def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
 
 
 def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: str = "usual",
-        task_seconds: int | None = None, verbose: bool = False, foresight: str | None = None) -> dict:
+        task_seconds: int | None = None, verbose: bool = False, foresight: str | None = None,
+        retry_not_landed: bool = True) -> dict:
     """The curriculum of these seeds through nervous/run.py's run_tasks (stand-in model only; module docstring).
     `foresight`: one of foresight.config.ARMS: each arm's individual is made first with that foresight mode and parts,
     and foresight's learning pass and the simulated owner run between blocks (learning_pass); corrections.json then
@@ -442,7 +447,7 @@ def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: st
     argv = ["--run-dir", str(run_dir), "--arms", ",".join(arms), "--families", "C",
             "--seeds", ",".join(str(s) for s in seeds), "--check-view", check_view]
     if repeat is not None:
-        argv += ["--repeat-old", str(repeat)]
+        argv += ["--repeat-old", str(repeat)] + (["--retry-not-landed"] if retry_not_landed else [])
     if task_seconds is not None:
         argv += ["--task-seconds", str(task_seconds)]
     args = harness.parse(argv + (["--verbose"] if verbose else []))
@@ -480,6 +485,8 @@ def main(argv=None) -> int:
     p.add_argument("--check-view", choices=("usual", "second"), default="usual")
     p.add_argument("--foresight", default=None, help="a foresight arm (instincts_fixed, deliberation, intuition, "
                    "full): the individuals run with that mode and parts, with a learning pass between blocks")
+    p.add_argument("--no-retry-not-landed", action="store_true", dest="no_retry",
+                   help="the stand-in ignores the loop's statement that a write did not land (on by default here)")
     p.add_argument("--digest", action="store_true", help="print the curriculum digest of the seeds and stop")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args(argv)
@@ -490,7 +497,8 @@ def main(argv=None) -> int:
     if not args.run_dir:
         p.error("--run-dir is required unless --digest is given")
     out = run(args.run_dir, [a for a in args.arms.split(",") if a], seeds, repeat=args.repeat_old,
-              check_view=args.check_view, verbose=args.verbose, foresight=args.foresight)
+              check_view=args.check_view, verbose=args.verbose, foresight=args.foresight,
+              retry_not_landed=not args.no_retry)
     print(out["encounters"])
     return 3 if out["stopped"] else 0
 

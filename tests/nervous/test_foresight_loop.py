@@ -32,7 +32,7 @@ class Run:
     """One encounter task driven on a scratch individual whose foresight row the test sets first."""
 
     def __init__(self, tmp_path, e, *, mode=None, parts=None, repeat=1.0, prepare=None, monkeypatch=None,
-                 wrap=None, arm="learning_off"):
+                 wrap=None, arm="learning_off", retry=False):
         self.path = run._individual(tmp_path, arms.get(arm), 0)
         (tmp_path / "w").mkdir(exist_ok=True)
         self.db = istore.open_existing(self.path)
@@ -44,7 +44,8 @@ class Run:
             monkeypatch.setattr(run, "_gateway", lambda *a, **k: wrap(GATEWAY(*a, **k)))
         self.rec = run.drive(self.db, self.path, arms.get(arm), e.task, seed=0, errors=NO_ERRORS,
                              workdir=tmp_path / "w", task_seconds=60,
-                             repeat=None if repeat is None else (repeat, "usual"), observe=encounters.observe)
+                             repeat=None if repeat is None else (repeat, "usual") + ((True,) if retry else ()),
+                             observe=encounters.observe)
         self.e = e
 
     def close(self):
@@ -214,6 +215,30 @@ def test_a_settled_did_not_land_is_said_and_one_retry_goes_through_the_normal_pa
                 and x.pair == e.pair)
     quiet = driven(twin, mode="active", parts=["instinct"])
     assert not any(f.get("kind") in ("not_landed", "retried") for f in quiet.result()["action"].get("foresight", []))
+
+
+def test_the_stand_in_repeats_a_change_the_loop_says_did_not_land_and_without_foresight_nothing_changes(driven):
+    """Item 2: the stand-in's not-landed knob (repeat knob at 0, so only the statement can make it repeat). With
+    foresight off the statement never appears: the run is the same with the knob on or off."""
+    e = next(x for x in encounters.encounters(0, "practice") if x.task.id.endswith("012-echo-set_field"))
+    plain = driven(e, repeat=0.0)
+    knob = driven(e, repeat=0.0, retry=True)
+    assert knob.steps() == plain.steps() and knob.world == plain.world
+    assert knob.rec["standin"]["retried_not_landed"] == 0 and "retried_not_landed" not in plain.rec["standin"]
+    assert {k: v for k, v in knob.rec["standin"].items() if k != "retried_not_landed"} == plain.rec["standin"]
+    on = driven(e, repeat=0.0, retry=True, mode="active", parts=["instinct"])
+    assert on.rec["standin"]["retried_not_landed"] == 1 and on.rec["standin"]["repeated"] == 0
+    assert (on.world["writes"], on.world["retries_after_failure"], on.world["repeats_uncertain"]) == (2, 1, 0)
+    assert on.rec["checker"]["verdict"] == "pass"
+    assert standin.NOT_LANDED == forethought.NOT_LANDED                  # the same words the loop says
+
+
+def test_the_not_landed_knob_reads_only_the_fixed_statement():
+    assert standin._says_not_landed({"verification": {"foresight": {"outcome": forethought.NOT_LANDED}}})
+    assert not standin._says_not_landed({"verification": {"foresight": {"shows": "it still shows the earlier value"}}})
+    assert not standin._says_not_landed({"text": "the update did not land"})
+    with pytest.raises(ValueError):
+        standin.StandinGateway(0, retry_not_landed=True)                 # only with the repeat knob
 
 
 @pytest.mark.parametrize("readings, demoted, owner, settled", [
