@@ -135,6 +135,7 @@ _ORIGIN_QUESTION = re.compile(r"\b(?:first|originally|initially|earliest)\b|\b(?
 TIMELY_PER_HOST = 2           # news/time-sensitive questions: at most this many web candidates per host (T1-06);
                               # otherwise max(2, ceil(max_pages / 3)) (T1-07: 8 of 9 candidates on Hacker News)
 MAX_UNREAD_HEADLINES = 6      # dated search hits shown when nothing usable could be read (T1-06)
+MAX_LISTED = 200              # feed items kept in the checkpoint for a monitor's update count (V1 K7)
 WEB_RESERVE_MODES = ("scientific", "deep_research")
 API_PROVIDERS = ("wikipedia", "arxiv", "openalex", "crossref", "pubmed", "pypi", "npm", "osv", "github")
 NEWS_RENDER_MIN_TEXT = 500    # news/time-sensitive: a scripted page with less static text than this is rendered
@@ -1130,7 +1131,7 @@ class _Run:
         self.event("decision", {"needs_web": True, "reasons": assessment.get("reasons", [])} | checked, "discovering")
         local = self.local_terms()
         plan = self.screened(intent.plan(self.objective, assessment, now=now, local_terms=local))
-        results, attempts, failures = [], [], []
+        results, attempts, failures, listed = [], [], [], {}
         for round_no in range(2):
             for q in plan.queries:
                 self.event("query", {"text": q.text, "kind": q.kind, "purpose": q.purpose, "round": round_no},
@@ -1146,6 +1147,8 @@ class _Run:
             self.renew()
             seen = {r["url"] for r in results}
             results += [r.to_json() for r in outcome.results if r.url not in seen]
+            for item in getattr(outcome, "listed", None) or ():     # V1 K7: what the feeds listed, read or not
+                listed.setdefault(item.get("url"), item)
             attempts += outcome.attempts
             failures += outcome.failures
             from .autonomy import search_counts
@@ -1166,7 +1169,8 @@ class _Run:
         self.failures += [{"stage": "discovering", **f} for f in failures]
         if any(str(f.get("error", "")).startswith("budget_exhausted") for f in failures):
             self.limit("query budget exhausted: some planned queries were not sent")
-        self.done("discovering", plan=plan.to_json(), results=results, attempts=attempts[:200])
+        self.done("discovering", plan=plan.to_json(), results=results, attempts=attempts[:200],
+                  listed=list(listed.values())[:MAX_LISTED])
         return True
 
     def search(self, plan):

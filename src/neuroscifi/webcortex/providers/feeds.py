@@ -8,7 +8,9 @@ BM25 score (over the items of this search, smoothed with FEED_BM25_BACKGROUND ab
 not inflate rare-word weights) reaches FEED_BM25_FLOOR. One shared word is not enough.
 
 Each feed is one attempt in `last_attempts` (thread-local, like open-webSearch's engines): a feed that failed while
-others answered is recorded there (the registry lists it as a failed attempt), never dropped silently.
+others answered is recorded there (the registry lists it as a failed attempt), never dropped silently. Every item a
+search considered (within `query.since` and `query.site`), relevant or not, is in `last_listed` (thread-local, the same
+way): a monitor counts what its feeds listed (V1 K7, webcortex/triage.py), not only what it read.
 
 Parsing uses `extract.parse_feed` when the extraction module is installed; otherwise a minimal local parser over
 `safety.safe_xml_parse` (DOCTYPE/ENTITY declarations refused in any encoding, UTF-16 included; no entity
@@ -154,6 +156,11 @@ class FeedProvider:
         """Per-feed attempts of this thread's most recent search: {engine: feed url, ok, n, error, latency}."""
         return list(getattr(self._local, "attempts", []))
 
+    @property
+    def last_listed(self) -> list[dict]:
+        """Every item this thread's most recent search considered: {url, title, published_at, summary, feed}."""
+        return list(getattr(self._local, "listed", []))
+
     def _items(self, feed_url, parse, budget, usage):
         """Parsed items of one feed (memoised MEMO_SECONDS). Raises FetchError / ValueError-like parser errors."""
         now = self._clock()
@@ -171,7 +178,8 @@ class FeedProvider:
 
     def search(self, query: Query, limit: int, *, budget=None, usage=None) -> list[SearchResult]:
         attempts: list[dict] = []
-        self._local.attempts = attempts
+        listed: list[dict] = []
+        self._local.attempts, self._local.listed = attempts, listed
         if self.fetcher is None:
             raise ProviderError(self.name, "no fetcher configured", retryable=False, code="disabled")
         limit = max(1, min(int(limit), 20))
@@ -211,6 +219,8 @@ class FeedProvider:
                 published = item.get("published_at")
                 if query.since is not None and published is not None and published < query.since:
                     continue
+                listed.append({"url": url, "title": str(item.get("title") or "")[:500], "published_at": published,
+                               "summary": str(item.get("summary") or "")[:400], "feed": feed_url})
                 text = f"{item.get('title', '')} {item.get('summary', '')}"
                 if qterms & set(_stems(text)):
                     candidates.append((text, url, item, feed_url, attempt))
