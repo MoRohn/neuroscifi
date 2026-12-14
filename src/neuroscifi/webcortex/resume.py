@@ -81,7 +81,29 @@ def resolve(db, objective, now, *, origin, family=None, surface=None, project=No
     kind = intent.resume_intent(objective)
     if kind is None:
         return None
-    picked = choose(db, family=family, project=project, surface=surface)
+    out = answer(db, kind, now, family=family, project=project, surface=surface)
+    if surface is not None and out.get("task_id") is not None:
+        try:                        # D-V1: the subject of this surface's follow-ups; a paused write loses only this
+            from ..instance import store
+            from . import projects
+            with store.write(db):
+                projects.remember(db, surface, now, task_id=out["task_id"])
+        except InstanceError:
+            pass
+    return out
+
+
+def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None) -> dict | None:
+    """resolve's answer without its intent and without remembering the surface's subject: the pages' offer on load or
+    return (V1 P-b) reads it, and a "resume" answer writes nothing (whatchanged.build records its triage). With
+    `task_id` (the person chose one of a "which_task" question's candidates) that task's card, or None
+    when it is not one of the candidates of this family and project."""
+    if task_id is not None:
+        if not any(t["id"] == task_id for t in candidates(db, family=family, project=project)):
+            return None
+        picked = {"task_id": task_id}
+    else:
+        picked = choose(db, family=family, project=project, surface=surface)
     if "ambiguous" in picked:
         listed = "; ".join(f"«{t['objective'][:100]}» ({t['status']})" for t in picked["ambiguous"])
         return {"kind": "which_task", "intent": kind, "project": project,
@@ -96,14 +118,6 @@ def resolve(db, objective, now, *, origin, family=None, surface=None, project=No
     if kind == "what_changed":
         from . import whatchanged
         out["what_changed"] = whatchanged.build(db, picked["task_id"], now)
-    if surface is not None:
-        try:                        # D-V1: the subject of this surface's follow-ups; a paused write loses only this
-            from ..instance import store
-            from . import projects
-            with store.write(db):
-                projects.remember(db, surface, now, task_id=picked["task_id"])
-        except InstanceError:
-            pass
     return out
 
 

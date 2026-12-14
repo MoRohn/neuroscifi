@@ -384,7 +384,7 @@ def _context(context):
 
 def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
            parent=None, proposed=False, context=None, request=None, nervous_offer=True, surface=None,
-           project=None, resume=False) -> dict:
+           project=None, resume=False, follows=False) -> dict:
     """Queue a research task. The objective passes the privacy screen (private terms, evidence roots, e-mail
     addresses, phone numbers, ...) unless authorization == 'owner-approved-disclosure'. `proposed=True` creates a
     proposal the worker skips until the owner authorises it (pending scope web:research:<id>). `context` carries
@@ -404,7 +404,9 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     is answered by resume.resolve before prepare(): a state card (kind "resume" or "what_changed") or one question
     (kind "which_task"), with no task inserted, no web access needed and no budget spent. A request that names no
     project while none is active, whose recalled knowledge disagrees across projects, gets the one "which project"
-    question (kind "which_project") and nothing is queued. Without `surface` nothing of this runs."""
+    question (kind "which_project") and nothing is queued. Without `surface` nothing of this runs. `follows` (V1 P-e:
+    a device paired as the owner's own, which may read every task of the owner) resolves the resume among the owner's
+    tasks, as its read-only following lists them, instead of its family's alone."""
     if request is not None and (not isinstance(request, str) or not 0 < len(request) <= 64):
         raise ValidationError("request must be a tag string")
     if surface is not None:
@@ -424,8 +426,8 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
                     if project else "No project is active here: only what applies everywhere is used."}
         if resume:
             from . import resume as resuming
-            answer = resuming.resolve(db, objective, now, origin=origin, family=family, surface=surface,
-                                      project=project)
+            answer = resuming.resolve(db, objective, now, origin=origin, family=None if follows else family,
+                                      surface=surface, project=project)
             if answer is not None:
                 return answer
         if not named and project is None and isinstance(objective, str) and objective.strip():

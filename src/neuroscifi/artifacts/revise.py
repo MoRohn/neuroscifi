@@ -157,6 +157,19 @@ def _kept_preview(db, artifact_id: str) -> dict | None:
     return json.loads(row[0]) if row else None
 
 
+def kept(db, artifact_id: str) -> dict | None:
+    """The kept preview of the artifact (None when there is none), read without writing, with `changed`: the inputs
+    and the destination whose bytes are no longer the preview's (write would refuse them), so a page says the preview
+    is stale (V1 P-d)."""
+    shown = _kept_preview(db, artifact_id)
+    if shown is None:
+        return None
+    changed = sorted(p for p, sha in shown["inputs"].items() if _sha(_read(Path(p))) != sha)
+    if _sha(_read(Path(shown["path"]))) != shown["destination"]:
+        changed.append(shown["path"])
+    return shown | {"changed": changed}
+
+
 def _sources(db, artifact_id: str) -> set:
     """The SHA-256 of every artifact the made one was made from (its `derived_from` links)."""
     return {s for (s,) in db.execute("SELECT a.sha256 FROM artifact_links l JOIN artifacts a ON a.id = l.dst_id WHERE "

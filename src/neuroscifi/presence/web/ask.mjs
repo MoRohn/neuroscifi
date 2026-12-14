@@ -257,7 +257,9 @@ export function mountAsk(root, options = {}) {
   const saidCopy = el('p', 'ask-details-said');
   const spare = el('div', 'ask-details-actions');
   let pageDetails = null;    // the page's own part of the details (ask.setDetails)
-  inner.append(status, progress, toggle, details, actions, count);   // the count on its own line under the sentence (fix round 2, W3)
+  // the active project beside the line (V1 K3, spec 5.3: plain text, never a second field; ask.setContext)
+  const context = el('p', 'ask-context', { id: idOf('context'), hidden: '' });
+  inner.append(context, status, progress, toggle, details, actions, count);   // the count on its own line under the sentence (fix round 2, W3)
   let box = null, row = null;
   if (app === 'console') {
     row = el('div', 'ask-disclose-row', { id: idOf('discloseRow'), hidden: '' });
@@ -282,6 +284,7 @@ export function mountAsk(root, options = {}) {
   // Pocket's questions waiting on the device (fix round 2, W1): the line's resting model (ask.rest()), shown where the
   // person's typing would otherwise leave the line empty; null while none waits
   let resting = null;
+  let contextText = '', contextActive = false;   // ask.setContext (V1 K3)
 
   const draftNow = () => fromDraft(field.value, limits, { app });
 
@@ -323,7 +326,11 @@ export function mountAsk(root, options = {}) {
     saidCopy.textContent = status.textContent;
     status.setAttribute('data-tone', why ? (draft.count && draft.count.over ? 'danger' : 'warn') : shownVm.tone);
     const footWasHidden = foot.hidden;
-    foot.hidden = !(count.textContent || status.textContent || actions.childNodes.length || (row && !row.hidden) || !toggle.hidden);
+    // the project shows with the line; an active one keeps the foot open on its own (no project: said with a line only)
+    const lined = Boolean(count.textContent || status.textContent || actions.childNodes.length || (row && !row.hidden) || !toggle.hidden);
+    context.hidden = !contextText || !(lined || contextActive);
+    context.textContent = contextText;
+    foot.hidden = !(lined || !context.hidden);
     // the count's live region was out of the page while nothing was above the field: its first words go through the
     // announcing line (the console's count only; Pocket's count is not live)
     if (footWasHidden && !foot.hidden && count.textContent && app === 'console') announce(count.textContent);
@@ -505,6 +512,7 @@ export function mountAsk(root, options = {}) {
     const button = (a) => {
       const b = a.href ? el('a', 'ask-action', { href: a.href }) : el('button', 'ask-action', { type: 'button' });
       b.setAttribute('data-action', a.action);
+      for (const k of ['task', 'question']) if (typeof a[k] === 'string' || Number.isInteger(a[k])) b.setAttribute('data-' + k, String(a[k]));
       b.textContent = a.label;
       if (typeof a.name === 'string' && a.name.startsWith(a.label)) b.setAttribute('aria-label', a.name);   // its label first
       return b;
@@ -724,7 +732,9 @@ export function mountAsk(root, options = {}) {
     const action = ev.target && typeof ev.target.getAttribute === 'function' ? ev.target.getAttribute('data-action') : null;
     if (!action || !ACTIONS.includes(action)) return;
     if (ev.target.tagName === 'A') ev.preventDefault();      // "Turn on web access" waits for the page that holds the switch
-    call('onAction', action, shownVm);
+    // the task (and question) an action is about when it is not the line's own (V1 P-b: a candidate, a card's task)
+    const of = (k) => ev.target.getAttribute('data-' + k) || null;
+    call('onAction', action, shownVm, { task: of('task'), question: of('question') });
   };
   on(actions, 'click', onActionClick);
   on(spare, 'click', onActionClick);                          // the same actions, in Details on a short screen
@@ -892,6 +902,13 @@ export function mountAsk(root, options = {}) {
       sync();
     },
     render,
+    // the active project beside the line (V1 K3): `text` its words (ask-state projectLine), `active` whether a project
+    // is active (then it shows even while the line is empty)
+    setContext(text, active = false) {
+      const next = typeof text === 'string' ? text : '';
+      if (next === contextText && (active === true) === contextActive) return;   // unchanged: nothing is redrawn
+      contextText = next; contextActive = active === true; sync();
+    },
     // what the line shows now (the adapters draw a task's poll only over its own thread or an empty line: M1)
     shown: () => shownVm,
     // a task's change said without drawing it (a message stays on the line: M1), as render() says it (M3)

@@ -13,7 +13,8 @@
 // mountPocketAsk wires them, given research-ui.mjs's own calls (ctx); it also places the dock on a Workspace page and
 // says where the box may rise to (ask.mjs top()), from Pocket's own layout.
 import { mountAsk } from './presence/ask.mjs';
-import { fromOutbox, fromSubmit, fromTask } from './presence/ask-state.mjs';
+import { fromContinuity, fromOutbox, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
+import { drawWhatChanged } from './presence/answer-frame.mjs';
 import { mountTalk } from './voice/voice-talk.mjs';
 
 export const TERMINAL = Object.freeze(['completed', 'partial', 'failed', 'cancelled']);
@@ -132,6 +133,7 @@ export function mountPocketAsk(root, ctx) {
     // still not followed, so its Cancel stays beside the message (keep(); LIVING S1 fix round, B2)
     const before = { about, lastRow: lastRow ?? (about ? { id: about, status: 'queued' } : null) };
     held = before;
+    context(undefined);   // "No project" was said beside a continuation only
     following = about = shownTask = lastRow = null;
     tracked = false;
     outboxShown = false;
@@ -158,7 +160,9 @@ export function mountPocketAsk(root, ctx) {
     onSubmit: send,
     // Pocket's own checks (too long, private details): said without "Sending…", nothing sent
     check: typeof ctx.check === 'function' ? (text) => ctx.check(requestBody(text)) : undefined,
-    onAction: (action, vm) => {
+    onAction: (action, vm, on) => {
+      // a continuation, a candidate, a stopped task's Continue: about the task the action names (V1 P-b, P-d)
+      if (on && on.task && vm && vm.from === 'continuity') { ctx.act?.(action, on.task); return; }
       ctx.act?.(action, vm && vm.from === 'outbox' && action !== 'cancel' ? null : about ?? (action === 'cancel' ? held?.about ?? null : null));
     },
     keep,
@@ -264,9 +268,41 @@ export function mountPocketAsk(root, ctx) {
     if (TERMINAL.includes(task.status) && following === task.id) following = null;
   }
 
+  // ---- continuity (V1 P-b, P-d) -----------------------------------------------------------------------------------
+  // the active project beside the line (plain text: spec 5.3): "Project: name" while one is active, on every line;
+  // "No project" beside a continuation and a card only (`said`), so that no other state of the line gains a row
+  let project = null;
+  function context(next, said = false) {
+    if (next !== undefined) project = typeof next === 'string' && next !== '' ? next : null;
+    ask.setContext(project || said ? projectLine(project) : '', project !== null);
+  }
+  const projectOf = (a) => (Object.hasOwn(a, 'active_project') ? a.active_project : Object.hasOwn(a, 'project') ? a.project : undefined);
+  // an answer of the resolver (research_resume, or research_submit's for a typed "pick up"): its card, or with
+  // `offer` the one continuation on load, drawn only over an empty line
+  function continuity(answer, offerOnly = false) {
+    if (!answer || typeof answer !== 'object') return;
+    if (offerOnly) {
+      const now = ask.shown();
+      const vm = fromContinuity(answer, { app: 'pocket', offer: true });
+      const offered = !(about || now.thread || now.line || resting || !vm.line);
+      context(projectOf(answer), offered);
+      if (offered) ask.render(vm);   // else nothing to offer, or the line says something else
+      return;
+    }
+    context(projectOf(answer), true);
+    about = following = null;
+    ask.setDetails(answer.kind === 'what_changed' ? drawWhatChanged(answer.what_changed) : null);
+    ask.render(fromContinuity(answer, { app: 'pocket' }));
+    if (answer.card) win.setTimeout(() => ask.openDetails(true));
+  }
+
   return {
     ask,
     talk,
+    context,
+    continuity,
+    // whether the line is free for the one continuation: no focus task, nothing said, no question waiting (V1 P-b)
+    idle() { const now = ask.shown(); return !(about || now.thread || now.line || resting); },
     following: () => following,
     // the page's focus task (LIVING S1): the one this page last sent or opened, or null
     focused: () => about,

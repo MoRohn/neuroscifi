@@ -86,6 +86,7 @@ WORDS["policies"] = cli.POLICY_NAME_WORDS
 WORDS["categories"] = cli.CATEGORY_WORDS
 WORDS["triggers"] = cli.TRIGGER_WORDS
 WORDS["no_wake"] = cli.NO_WAKE_WORDS
+WORDS["groups"] = cli.GROUP_WORDS  # the wake report's four headings (report.GROUPS, V1 L4)
 
 
 def scheduler() -> bool | None:

@@ -63,7 +63,7 @@ INVITATION_SECONDS = 300
 INVITATION_FORMAT = re.compile(r"[A-Za-z0-9_-]{32}\n?")
 ROUTES = {"pair","save","forget","state","unpair","episode","episodes","forget_episode","link","mute","unmute"}
 # Web Cortex research (ADR-028): exist only with --instance-db and the individual's pocket_research switch on.
-RESEARCH = {"research_submit","research_list","research_get","research_cancel",
+RESEARCH = {"research_submit","research_list","research_get","research_cancel","research_resume",   # V1 P-b
             "research_evidence","research_continue","research_session",   # 0.7.0: pocket/research_routes.py
             "node_enrol",                                                  # attested node enrolment (ADR-042 draft)
             "self_status"}                                                 # family-scoped self-description (ADR-053)
@@ -160,6 +160,9 @@ class Store:
                   pending INTEGER NOT NULL DEFAULT 0, last REAL, not_before REAL);
                 CREATE TABLE IF NOT EXISTS push_seen(family TEXT NOT NULL, item TEXT NOT NULL, at REAL NOT NULL,
                   PRIMARY KEY(family,item));
+                -- V1 P-e: the pairing families the owner marked as their own devices (`nsf pocket own LABEL`); they
+                -- may read every task of the owner, read-only. Gone with the family's last device.
+                CREATE TABLE IF NOT EXISTS own_families(family TEXT PRIMARY KEY, at REAL NOT NULL);
             """)
             if "asked" not in [r[1] for r in db.execute("PRAGMA table_info(events)")]:
                 db.execute("ALTER TABLE events ADD COLUMN asked INTEGER")  # learn value originally requested
@@ -274,6 +277,27 @@ class Store:
                               "(SELECT m.family FROM members m JOIN devices d ON d.key=m.device WHERE d.label=?))",
                               (label,)).rowcount
 
+    def own(self, label, on=True):
+        """Mark (or unmark) the family of the device `label` as the owner's own devices (V1 P-e): its devices may then
+        follow every task of the owner, read-only. Only the owner's command line reaches this. Returns whether a
+        device has that label."""
+        with closing(connect(self.path)) as db, db:
+            row = db.execute("SELECT m.family FROM members m JOIN devices d ON d.key=m.device WHERE d.label=?",
+                             (label,)).fetchone()
+            if row is None:
+                return False
+            if on:
+                db.execute("INSERT OR IGNORE INTO own_families VALUES(?,?)", (row[0], self.clock()))
+            else:
+                db.execute("DELETE FROM own_families WHERE family=?", (row[0],))
+            return True
+
+    def is_own(self, family):
+        """Whether the pairing family (Store.family) is marked as the owner's own devices, with a device still in it."""
+        with closing(connect(self.path)) as db:
+            return db.execute("SELECT 1 FROM own_families o WHERE o.family=? AND EXISTS (SELECT 1 FROM members m "
+                              "WHERE m.family=o.family)", (family,)).fetchone() is not None
+
     def label(self, token):
         """The pairing's label (list-pairings), shown to the owner beside a pending node enrolment."""
         with closing(connect(self.path)) as db:
@@ -298,6 +322,7 @@ class Store:
         db.execute("DELETE FROM refusals WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
         db.execute("DELETE FROM outbox_requests WHERE at<=? OR family NOT IN (SELECT family FROM members)",
                    (now - REQUEST_DAYS * DAY,))
+        db.execute("DELETE FROM own_families WHERE family NOT IN (SELECT family FROM members)")
         db.execute("DELETE FROM push_seen WHERE at<=? OR (family!='' AND family NOT IN (SELECT family FROM members))",
                    (now - 2 * DAY,))
 
@@ -687,6 +712,36 @@ def task_summary(task):
             "mode": task["mode"], "created": task["created_at"], "updated": task["updated_at"]}
 
 
+def followed(db, family_digest, limit=50):
+    """V1 P-e: the tasks a device the owner marked as their own follows besides its family's: the resume resolver's
+    candidates (webcortex/resume.py: every task a person asked for, never an autonomous one, as the owner's console
+    lists them), so following and "pick up where we stopped" on that device see the same tasks. Newest first."""
+    from ..webcortex import orchestrator, resume
+    mine = {r[0] for r in db.execute("SELECT id FROM web_tasks WHERE family=?", (family_digest,))}
+    return [orchestrator.get(db, t["id"]) for t in resume.candidates(db) if t["id"] not in mine][:limit]
+
+
+def read_only(db, answer, family_digest) -> dict:
+    """{"followed": True} when the resolver's card is of a task outside the family (V1 P-e: an own device follows it,
+    read only, so the page offers no action on it), else {}."""
+    from ..instance.errors import NotFound
+    from ..webcortex import orchestrator
+    task_id = answer.get("task_id") if answer.get("card") else None
+    if task_id is None:
+        return {}
+    try:
+        orchestrator.get(db, task_id, family=family_digest)
+    except NotFound:
+        return {"followed": True}
+    return {}
+
+
+def followable(db, task_id):
+    """Whether a device the owner marked as their own may read this task (followed above), read-only."""
+    from ..webcortex import resume
+    return any(t["id"] == task_id for t in resume.candidates(db))
+
+
 def task_detail(task, db=None):
     usage = task.get("usage") if isinstance(task.get("usage"), dict) else {}
     report = phone_report(task.get("result"))
@@ -738,6 +793,7 @@ def research(server, token, route, data, raw=b"", headers=None):
     from ..webcortex import autonomy, nodes, orchestrator, state
     from . import research_routes
     family = server.store.family(token)
+    follows = server.store.is_own(family)   # V1 P-e: the owner's own devices follow every task of the owner, read-only
     db = research_db(server)
     if db is None:
         return 404, {}
@@ -782,7 +838,7 @@ def research(server, token, route, data, raw=b"", headers=None):
                 try:
                     task = server.store.admit(family, lambda: orchestrator.submit(
                         db, objective, time.time(), mode=mode, origin="pocket", family=digest, request=tag,
-                        surface=f"pocket:{digest}", resume=mode is None),
+                        surface=f"pocket:{digest}", resume=mode is None, follows=follows),
                         request=request, replay=replay, lost=lost,
                         refuse=lambda: (400, {"error": "private_data"}) if orchestrator.screen(db, objective, cfg)
                         else None)
@@ -793,7 +849,7 @@ def research(server, token, route, data, raw=b"", headers=None):
                 if task is None:
                     return 429, {}
                 if "id" not in task:          # V1 K3, K4: a state card or one question; nothing was queued
-                    return 200, task
+                    return 200, task | read_only(db, task, digest)
                 if task.get("replayed"):      # found inside the individual's transaction (another process queued it)
                     return 200, {"id": task["id"], "replayed": True}
                 return 201, {"id": task["id"]}
@@ -814,15 +870,34 @@ def research(server, token, route, data, raw=b"", headers=None):
                 if data:
                     raise ValueError()
                 from ..webcortex.scheduler import worker_status   # R6 setup (h): say when no worker runs
-                return 200, {"tasks": [task_summary(t) for t in orchestrator.listing(db, family=digest, limit=50)],
-                             "worker_running": worker_status(server.instance_db)["running"]}
+                tasks = [task_summary(t) for t in orchestrator.listing(db, family=digest, limit=50)]
+                if follows:     # V1 P-e: and the owner's other tasks (console, command line, voice), read-only
+                    tasks = sorted(tasks + [task_summary(t) | {"followed": True} for t in followed(db, digest)],
+                                   key=lambda t: t["created"], reverse=True)[:50]
+                return 200, {"tasks": tasks, "worker_running": worker_status(server.instance_db)["running"]}
+            if route == "research_resume":    # V1 P-b: the one continuation the line offers on load or return
+                if not set(data) <= {"id"}:
+                    raise ValueError()
+                from ..webcortex import projects, resume
+                surface = f"pocket:{digest}"
+                project = projects.surface(db, surface)["project"]
+                out = resume.answer(db, "resume", time.time(), family=None if follows else digest, project=project,
+                                    surface=surface, task_id=event_id(data["id"]) if "id" in data else None)
+                if out is None:
+                    raise NotFound("not a task of yours to pick up")
+                return 200, out | {"active_project": project} | read_only(db, out, digest)
             if route in research_routes.ROUTES or route == "research_cancel":   # 0.7.0: evidence, continue, sessions
                 return research_routes.handle(server, db, digest, device, route, data, token_family=family,
-                                              pocket_label=server.store.label(token))
+                                              pocket_label=server.store.label(token), follows=follows)
             if set(data) != {"id"}:
                 raise ValueError()
             ident = event_id(data["id"])
-            return 200, task_detail(orchestrator.get(db, ident, family=digest), db)
+            try:
+                return 200, task_detail(orchestrator.get(db, ident, family=digest), db)
+            except NotFound:
+                if not (follows and followable(db, ident)):
+                    raise
+                return 200, task_detail(orchestrator.get(db, ident), db) | {"followed": True}
         except (NotFound, Conflict):
             return 404, {}  # another family's task, a forgotten one, or web access switched off meanwhile
         except ValidationError:
@@ -1510,6 +1585,10 @@ def main(argv=None, *, started=None):
     p.add_argument("--erase-pairing", metavar="LABEL")
     p.add_argument("--family", action="store_true",
                    help="with --erase-pairing: erase every device of that label's pairing family")
+    p.add_argument("--own", metavar="LABEL",
+                   help="mark the pairing family of this device as your own devices: they may follow all your tasks "
+                        "and reports, read-only (V1 P-e)")
+    p.add_argument("--not-own", metavar="LABEL", help="take that mark away again")
     a = p.parse_args(argv)
     if a.family and not a.erase_pairing:
         p.error("--family needs --erase-pairing LABEL")
@@ -1518,6 +1597,14 @@ def main(argv=None, *, started=None):
     store.sweep()
     if a.erase_pairing:
         print(f"Erased pairings: {store.erase(a.erase_pairing, family=a.family)}")
+        return
+    if a.own or a.not_own:
+        label = a.own or a.not_own
+        if not store.own(label, on=bool(a.own)):
+            p.error(f"no paired device is called {label} (see `nsf pocket list-pairings`)")
+        print(f"The devices paired with {label} " + ("now follow all your tasks and reports, read-only; they cannot "
+                                                    "cancel or start anything of yours." if a.own else
+                                                    "follow only their own questions again."))
         return
     if a.list_pairings:
         instance = None

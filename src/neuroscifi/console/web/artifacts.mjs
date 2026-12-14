@@ -225,7 +225,19 @@ async function open(id, { focus = true } = {}) {
   fill(pane, h('div', { class: 'art-head' }, provenanceBadge(x), h('p', { class: 'art-what', text: `${cap(x.what)}.` })),
     body, details(x));
   await draw(x, body, pageViewer(ticket));
+  if (x.made) await previewOf(x, pane, ticket);
   if (focus && ticket === view.seq) $('h-artifact').focus();
+}
+
+// V1 P-d: what writing a made item into your folder would do, when a preview of it is kept (`nsf artifact preview`):
+// the preview form (answer-frame.mjs), stale when an input or the file changed since; no preview kept, nothing shown
+async function previewOf(x, pane, ticket) {
+  let p;
+  try { p = await ctx.api('GET', `/api/artifacts/${x.id}/preview`); } catch { return; }
+  if (ticket !== view.seq) return;
+  const { drawPreview } = await import('./presence/answer-frame.mjs');
+  const node = p?.preview ? drawPreview(p.preview) : null;
+  if (node && ticket === view.seq) pane.append(node);
 }
 
 // ---- the viewers: one per x.view, shared with the Workspace presenter (workspace.mjs) ----------------------------

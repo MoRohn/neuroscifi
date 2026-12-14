@@ -467,6 +467,18 @@ def detail(c, p, q, b):
 
 
 @_artifact_errors
+def preview(c, p, q, b):
+    """{"preview": the kept preview of writing this made artifact into a file of yours (`nsf artifact preview`, V1 N-g)
+    with the files changed since it (stale: `nsf artifact write` would refuse it), or None when none is kept}, for the
+    console's preview form (V1 P-d). Read only."""
+    from ..artifacts import revise, store
+    _on(c)
+    _query(q, ())
+    artifact_id = _id(p[0])
+    store.get(c.db, artifact_id)                  # NotFound for an artifact that is not held
+    return {"preview": revise.kept(c.db, artifact_id)}
+
+
 def content(c, p, q, b):
     from ..artifacts import store
     _on(c)

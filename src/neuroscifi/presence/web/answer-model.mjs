@@ -1580,3 +1580,146 @@ export function evidenceEdges(report, evidence) {
   const unique = edges.filter((e) => { const k = `${e.kind} ${e.from} ${e.to}`; if (seen.has(k)) return false; seen.add(k); return true; });
   return { nodes: [...nodes.values()], edges: unique };
 }
+
+// ---- forms from a server's structured answer (V1 P-b, P-d) ------------------------------------------------------------
+// Each reads only the structure the server sent and returns a frozen model, or null when the input is not that shape
+// (the page then shows the server's sentence as plain text). Values are shown as the records hold them, around the
+// fixed words below; nothing is computed or guessed here.
+export const STRUCTURED_WORDS = Object.freeze({
+  before: 'Before', now: 'Now', decisive: 'What changed it', source: 'Source', passage: 'The passage',
+  unsettled: 'Not settled yet', notSettled: '{a} (not settled)', notEstablished: 'Not established from the records.',
+  nothingChanged: 'Nothing it rests on has changed.', byOwner: 'Your own decision', none: 'Nothing.',
+  marked: 'You marked item {id} {status}.', recheck: 'A re-check of item {id} is open.',
+  question: 'Question {id} waits for your answer.', pending: 'Source {source} changes item {item}; no item reflects it yet.',
+  // the calculation form: what-if over a task's conclusion (webcortex what-if, lane k3); the page never calculates
+  assumptions: 'Assumptions', result: 'Result', threshold: 'The conclusion flips at {name} {value}{unit}.',
+  flips: 'With these assumptions the conclusion no longer holds.', holds: 'With these assumptions the conclusion holds.',
+  uncertain: 'Not established: {names}.', recalc: 'Ask again with these values', unit: ' {unit}',
+  // the preview form: what writing a made artifact into a file of yours would do (artifacts/revise.py preview); the
+  // action sentences are the command line's (artifacts/cli.py PREVIEW_WORDS)
+  preview: Object.freeze({
+    new: 'PATH does not exist yet; it would be written as made.',
+    same: 'PATH already holds exactly this; nothing would change.',
+    replace: 'PATH is as it was written; it would be replaced by the new version.',
+    keep: 'The new version changes nothing that was made before; PATH would stay as you left it.',
+    merge: 'PATH would get the new version with your own edits kept (below: what would change).',
+    overlap: 'Your edits and the new version change the same part of PATH, so nothing can be written; both are shown below.',
+    no_base: 'PATH was not written here before, so your edits cannot be told from it; nothing would be written.' }),
+  kept: 'Your edits kept: {n}.', yours: 'Yours', generated: 'New', diff: 'What would change',
+  stale: 'This preview is out of date: {files} changed since it was made, so writing it would be refused. Preview it again.',
+  staleInput: 'An input is not the one this was made from: {files}; make it again first.',
+  write: 'To write it, run on your machine: ',
+});
+const W = STRUCTURED_WORDS;
+const put = (template, values) => template.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) ? String(values[k]) : m));
+const said = (x, n = 2000) => (typeof x === 'string' ? x.replace(CONTROL, ' ').trim().slice(0, n) : '');
+const shown = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(x) : said(x, 200));
+
+// A link only to a web page, opened at its passage when the passage is known: a text fragment of its first words
+// (https://wicg.github.io/scroll-to-text-fragment/), which a browser that has no fragments ignores (the passage is
+// shown beside the link either way).
+export function passageLink(url, passage) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const words = said(passage).split(/\s+/).filter(Boolean).slice(0, 12).join(' ');
+  if (!words) return u.href;
+  const enc = encodeURIComponent(words).replace(/-/g, '%2D').replace(/,/g, '%2C').replace(/&/g, '%26');
+  return `${u.href.split('#')[0]}#:~:text=${enc}`;
+}
+
+function field(wc, name) {
+  const f = get(wc, name);
+  if (!isObj(f) || typeof f.settled !== 'boolean' || !Array.isArray(f.records)) return null;
+  return f;
+}
+
+// what_changed (webcortex/whatchanged.py build) through the revision form: the prior conclusion (before), the decisive
+// fact and its source with the passage, the current recommendation (now), what is unsettled. `lead` is the server's own
+// sentence. Each field: {name, state, label, text, settled, href?, passage?}.
+export function whatChanged(wc) {
+  try {
+    const names = ['prior_conclusion', 'decisive_fact', 'source', 'current_recommendation', 'unsettled'];
+    const f = Object.fromEntries(names.map((n) => [n, field(wc, n)]));
+    const lead = said(get(wc, 'sentence'));
+    if (names.some((n) => f[n] === null) || !lead) return null;
+    const uncertain = Array.isArray(get(wc, 'uncertain')) ? wc.uncertain.filter((x) => typeof x === 'string') : [];
+    const mark = (text, x) => (x.settled || x.value === null ? text : put(W.notSettled, { a: text }));
+    const statement = (x) => (isObj(x.value) && said(x.value.statement) ? mark(said(x.value.statement), x) : W.notEstablished);
+    const out = [{ name: 'prior_conclusion', state: 'before', label: W.before, text: statement(f.prior_conclusion), settled: f.prior_conclusion.settled }];
+    const d = f.decisive_fact;
+    let fact = W.notEstablished;
+    if (d.value === null && d.settled) fact = W.nothingChanged;
+    else if (isObj(d.value) && said(d.value.statement)) fact = mark(said(d.value.statement), d);
+    else if (isObj(d.value) && typeof d.value.status === 'string' && int(d.value.knowledge_id, 1) !== null) {
+      fact = said(d.value.note) || put(W.marked, { id: d.value.knowledge_id, status: said(d.value.status, 40) });
+    }
+    out.push({ name: 'decisive_fact', state: 'fact', label: W.decisive, text: fact, settled: d.settled });
+    const s = f.source;
+    const src = { name: 'source', state: 'source', label: W.source, text: s.value === null && s.settled ? W.none : W.notEstablished, settled: s.settled };
+    if (isObj(s.value) && s.value.by === 'owner') src.text = W.byOwner;
+    else if (isObj(s.value) && passageLink(s.value.url, '') !== null) {
+      src.text = mark(said(s.value.url), s);
+      src.href = passageLink(s.value.url, s.value.passage);
+      if (said(s.value.passage)) src.passage = said(s.value.passage);
+    }
+    out.push(src);
+    out.push({ name: 'current_recommendation', state: 'now', label: W.now, text: statement(f.current_recommendation), settled: f.current_recommendation.settled });
+    const open = Array.isArray(f.unsettled.value) ? f.unsettled.value : [];
+    const lines = open.map((x) => (int(get(x, 'recheck'), 1) !== null ? put(W.recheck, { id: x.recheck })
+      : int(get(x, 'question'), 1) !== null ? put(W.question, { id: x.question })
+        : int(get(x, 'source_id'), 1) !== null ? put(W.pending, { source: x.source_id, item: shown(get(x, 'changes')) }) : null)).filter(Boolean);
+    if (f.unsettled.value === null) lines.push(W.notEstablished);
+    for (const text of lines.length ? lines : [W.none]) out.push({ name: 'unsettled', state: 'unsettled', label: W.unsettled, text, settled: f.unsettled.settled });
+    return Object.freeze({ form: 'revision', rule: 'what-changed', lead, fields: Object.freeze(out.map(Object.freeze)), uncertain: Object.freeze(uncertain) });
+  } catch {
+    return null;
+  }
+}
+
+// calculation (the what-if JSON: {task_id, assumptions[{name, value, unit, records[]}], result{value, unit},
+// conclusion, threshold{name, value, unit}|null, flips, uncertain[]}): editable assumptions; the page sends the edited
+// values to the server, which answers with a new calculation (the page never calculates).
+export function calculation(c) {
+  try {
+    const rows = get(c, 'assumptions');
+    if (!Array.isArray(rows) || !rows.length || rows.length > 40 || typeof get(c, 'flips') !== 'boolean') return null;
+    const assumptions = rows.map((a) => ({ name: said(get(a, 'name'), 200), value: shown(get(a, 'value')), unit: said(get(a, 'unit'), 40),
+      records: Array.isArray(get(a, 'records')) ? a.records.filter((r) => typeof r === 'string' || int(r, 1) !== null).map(String) : [] }));
+    if (assumptions.some((a) => !a.name || !a.value)) return null;
+    const r = get(c, 'result');
+    if (!isObj(r) || !shown(r.value)) return null;
+    const unit = (u) => (said(u, 40) ? put(W.unit, { unit: said(u, 40) }) : '');
+    const t = get(c, 'threshold');
+    const uncertain = Array.isArray(get(c, 'uncertain')) ? c.uncertain.map((x) => said(x, 200)).filter(Boolean) : [];
+    return Object.freeze({ form: 'calculation', taskId: said(get(c, 'task_id'), 64), lead: said(get(c, 'conclusion')),
+      assumptions: Object.freeze(assumptions.map(Object.freeze)), result: `${shown(r.value)}${unit(r.unit)}`,
+      threshold: isObj(t) && said(t.name) && shown(t.value) ? put(W.threshold, { name: said(t.name, 200), value: shown(t.value), unit: unit(t.unit) }) : '',
+      flips: c.flips ? W.flips : W.holds, uncertain: uncertain.length ? put(W.uncertain, { names: uncertain.join(', ') }) : '' });
+  } catch {
+    return null;
+  }
+}
+
+// preview (artifacts/revise.py preview, and kept() with `changed`): the action in the command line's words, the edits
+// kept, each conflict with both versions, the diff, and a stale preview said stale.
+export function preview(p) {
+  try {
+    const action = get(p, 'action'), path = said(get(p, 'path'), 2000);
+    if (!Object.hasOwn(W.preview, action) || !path) return null;
+    const list = (k) => (Array.isArray(get(p, k)) ? p[k] : []);
+    const changed = list('changed').map((x) => said(x, 2000)).filter(Boolean);
+    const stale = list('stale_inputs').map((x) => said(x, 2000)).filter(Boolean);
+    return Object.freeze({ form: 'preview', lead: W.preview[action].replace('PATH', path), path,
+      kept: list('kept').length ? put(W.kept, { n: list('kept').length }) : '',
+      conflicts: Object.freeze(list('conflicts').filter(isObj).slice(0, 40).map((x) => Object.freeze({ owner: said(x.owner), generated: said(x.generated) }))),
+      diff: (typeof get(p, 'diff') === 'string' ? p.diff.split('\n') : []).slice(0, 400).map((l) => l.replace(CONTROL, ' ').slice(0, 2000)),
+      stale: changed.length ? put(W.stale, { files: changed.join(', ') }) : '',
+      staleInput: stale.length ? put(W.staleInput, { files: stale.join(', ') }) : '',
+      writable: get(p, 'writable') === true && !changed.length,
+      command: get(p, 'writable') === true && !changed.length && /^artifact-[0-9a-f]{32}$/.test(String(get(p, 'artifact_id')))
+        ? [`nsf artifact write ${p.artifact_id} ${path}`, ...Object.keys(isObj(p.inputs) ? p.inputs : {}).map((x) => `--input ${said(x, 2000)}`)].join(' ') : '' });
+  } catch {
+    return null;
+  }
+}

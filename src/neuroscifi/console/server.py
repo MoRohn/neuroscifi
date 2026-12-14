@@ -558,6 +558,21 @@ def _web_submit(c, p, q, b):
     return task | {"active_project": projects.surface(c.db, "console")["project"]}     # V1 K3: shown beside the line
 
 
+def _web_resume_offer(c, p, q, b):
+    """The one continuation the console's line offers on load or return (V1 P-b): the resume resolver's answer for
+    this console's active project (webcortex/resume.py answer: a state card, one "which_task" question, or no earlier
+    work), read without writing; ?task=<id> is one candidate of that question, chosen by the owner (404 otherwise)."""
+    from ..instance.errors import NotFound
+    from ..webcortex import projects, resume
+    q = _query(q, ("task",))
+    project = projects.surface(c.db, "console")["project"]
+    task = _task_id(q["task"]) if q.get("task") else None
+    out = resume.answer(c.db, "resume", c.now, project=project, surface="console", task_id=task)
+    if out is None:
+        raise NotFound("that task is not one of your tasks to pick up")
+    return out | {"active_project": project}
+
+
 def _web_task(c, p, q, b):
     from ..webcortex import caution, orchestrator
     out = orchestrator.get(c.db, _task_id(p[0]))
@@ -832,6 +847,7 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "web/nodes", _web_nodes_set),
     ("GET", "web/tasks", _web_tasks),
     ("POST", "web/tasks", _web_submit),
+    ("GET", "web/resume", _web_resume_offer),
     ("GET", f"web/tasks/{SEGMENT}", _web_task),
     ("GET", f"web/tasks/{SEGMENT}/evidence", _web_evidence),
     ("POST", f"web/tasks/{SEGMENT}/cancel", _web_cancel),
@@ -853,6 +869,7 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", r"artifacts/uploads/([0-9a-f]{32})/cancel", artifact_view.upload_cancel),
     ("GET", r"artifacts/(artifact-[0-9a-f]{32})", artifact_view.detail),
     ("GET", r"artifacts/(artifact-[0-9a-f]{32})/content", artifact_view.content),
+    ("GET", r"artifacts/(artifact-[0-9a-f]{32})/preview", artifact_view.preview),
     ("POST", r"artifacts/(artifact-[0-9a-f]{32})/image", artifact_view.image),
     ("POST", r"artifacts/(artifact-[0-9a-f]{32})/feedback", artifact_view.feedback),
     ("POST", r"artifacts/(artifact-[0-9a-f]{32})/forget", artifact_view.forget),

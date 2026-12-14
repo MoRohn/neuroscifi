@@ -272,11 +272,17 @@ function countsOf(e) {
   return { named, bare };
 }
 
+// A line's sentence with the counts a plain word names
+function lineSentence(e) {
+  const { named } = countsOf(e);
+  const count = (v) => (typeof v === 'number' ? v.toLocaleString('en') : v);   // 1130496 bytes as 1,130,496
+  return lineText(e) + (named.length ? ` ${cap(named.map(([k, v]) => `${k}: ${count(v)}`).join(', '))}.` : '');
+}
+
 function lineItem(e, n) {
   const { h } = s.ctx;
-  const field = `report.wake.lines.${n}`, refs = e.refs ?? [], { named } = countsOf(e);
-  const count = (v) => (typeof v === 'number' ? v.toLocaleString('en') : v);   // 1130496 bytes as 1,130,496
-  const text = lineText(e) + (named.length ? ` ${cap(named.map(([k, v]) => `${k}: ${count(v)}`).join(', '))}.` : '');
+  const field = `report.wake.lines.${n}`, refs = e.refs ?? [];
+  const text = lineSentence(e);
   return bound(field, 'li', {}, text,
     refs.length ? bound(field, 'details', { class: 'sleepdetails' },
       h('summary', { 'aria-label': `Record ids: ${lineText(e)}`, text: 'Record ids' }),
@@ -354,11 +360,25 @@ function wakeBlock(r) {
     return [bound('report.wake.lines', 'p', { class: 'sleepsum', text: looked }),
       bound('report.wake.lines', 'p', { class: 'sleepsum', text: research }),
       bound('report.wake', 'p', { class: 'sleepsum', text: needs }),
+      // behind the one disclosure: first the four headings `nsf sleep report` prints (V1 L4), then the phases
       bound('report.wake', 'details', { class: 'sleepwhole' }, h('summary', { text: 'The whole report' }),
-        bound('report.wake', 'div', {}, phaseGroups(r.wake)))];
+        ...reportGroups(r.groups), bound('report.wake', 'div', {}, phaseGroups(r.wake)))];
   } catch {
     return [bound('report.wake', 'p', { class: 'empty', text: 'The report of this cycle could not be read.' })];
   }
+}
+
+// The report's four headings (report.groups, V1 L4), as `nsf sleep report` prints them: the terminal's heading words
+// (words().groups), each group's lines in the card's words (a LINE) or the server's own sentence ({said}). A group
+// with no line is not in the record, so it is not shown; a record without groups (an older server) shows none.
+function reportGroups(groups) {
+  const { h } = s.ctx;
+  if (!Array.isArray(groups)) return [];
+  return groups.filter((g) => g && typeof g === 'object' && served('groups', g.group) && Array.isArray(g.lines)).map((g, n) =>
+    bound(`report.groups.${n}`, 'div', { class: 'sleepgroup', 'data-group': g.group },
+      bound(`report.groups.${n}`, 'h4', { text: served('groups', g.group).replace(/:$/, '') }),
+      h('ul', { class: 'sleeplines' }, g.lines.filter((e) => e && typeof e === 'object').map((e) =>
+        bound(`report.groups.${n}`, 'li', { text: typeof e.said === 'string' ? e.said : typeof e.line === 'string' ? lineSentence(e) : '' })))));
 }
 
 function reportTechnical(r) {

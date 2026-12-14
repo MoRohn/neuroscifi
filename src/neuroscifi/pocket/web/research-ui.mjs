@@ -8,7 +8,7 @@ import {liveRows} from "./field-model.mjs";
 import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
 import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
-import { agentText } from "./presence/agent.mjs"; import { drawAnswer } from "./presence/answer-frame.mjs";
+import { agentText } from "./presence/agent.mjs"; import { drawAnswer } from "./presence/answer-frame.mjs"; import { passageLink } from "./presence/answer-model.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
 // Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS.
@@ -25,6 +25,7 @@ const NO_WORKER="Your machine has no research worker running";
 const LIST_MS=10000;
 let listTimer=0;
 let sharing=false, notify=false, away=null, reading=null, session=null, shown=null, shownSaid=false, shownLive=false;
+let resumeOffered=false;   // V1 P-b: the one continuation, offered once per pairing's first list and on return
 let offered=false, push=null, pushOn=false, pushBusy=false, pushOld=false, pushTesting=false;  // push: the Spark's status
 // This device as a research node (ADR-042 draft): the Spark's view (node_enrol status) and this browser's own key.
 let nodeInfo=null, localKey=null, nodeBusy=false;
@@ -46,6 +47,7 @@ const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:pre
   cleared:()=>{pocketAsk.ask.setDetails(null);},
   openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"}))});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
+window.pocketOpenReport=id=>{document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(id);};   // a voice answer's report (V1 P-d)
 function say(t){
   const inBox=research&&paired&&document.documentElement?.dataset?.view!=="spark";
   if(inBox||!t)pocketAsk.say(t);
@@ -178,7 +180,7 @@ function drawTasks(){
   const list=$("researchlist");list.replaceChildren();
   for(const t of tasks){
     const li=node("li",null,"rtask"), text=node("div",t.objective);
-    text.append(node("small",stageText(t)));
+    text.append(node("small",t.followed===true?stageText(t)+" · "+FOLLOWED_SHORT:stageText(t)));
     const open=node("button","Open");open.ariaLabel="Open: "+t.objective;open.onclick=()=>openTask(t.id);
     li.append(text,open);list.append(li);
   }
@@ -426,6 +428,12 @@ function show(t,saved=false){
       li.append(node("small",[s.domain,day(s.published_at)?"Published "+day(s.published_at):"Undated",
         day(s.retrieved_at)?"Retrieved "+day(s.retrieved_at):null].filter(Boolean).join(" · ")));
       if(s.retrieval_mode==="cache"||s.retrieval_mode==="live")li.append(node("span",s.retrieval_mode==="cache"?"From cache":"Live","badge"));
+      // V1 P-d: each quoted passage citing this source, shown, and the source opened at it (a text fragment)
+      for(const text of [...new Set((r.answer||[]).filter(x=>x.type==="quote"&&x.text&&(x.citations||[]).includes(s.n)).map(x=>x.text))].slice(0,3)){
+        const p=node("p",null,"rpassage");p.append(node("q",text));const at=passageLink(s.url,text);
+        if(at){const a=node("a","Open at this passage");a.href=at;a.rel="noopener noreferrer";a.target="_blank";p.append(" ",a);}
+        li.append(p);
+      }
       ol.append(li);
     }
     view.append(ol);frameAbove(t,r,view);
@@ -445,8 +453,9 @@ function show(t,saved=false){
     if(r){const review=node("button","Review evidence");review.onclick=()=>reviewEvidence(t.id);actions.append(review);}
     // one Cancel and one Continue: the thread's while this is the page's focus task (LIVING S1, G5, G6), the card's
     // otherwise (another task asked since this card opened, so its Cancel is never lost)
-    if(active(t)&&!t.cancel_requested&&pocketAsk.focused()!==t.id){const stop=node("button","Cancel research");stop.onclick=()=>cancelTask(t.id);actions.append(stop);}
-    if(["partial","cancelled","failed"].includes(t.status)&&pocketAsk.focused()!==t.id){const more=node("button","Continue research");more.onclick=()=>continueTask(t.id);actions.append(more);}
+    if(t.followed===true)actions.append(node("p",FOLLOWED,"rfollowed"));
+    else if(active(t)&&!t.cancel_requested&&pocketAsk.focused()!==t.id){const stop=node("button","Cancel research");stop.onclick=()=>cancelTask(t.id);actions.append(stop);}
+    if(t.followed!==true&&["partial","cancelled","failed"].includes(t.status)&&pocketAsk.focused()!==t.id){const more=node("button","Continue research");more.onclick=()=>continueTask(t.id);actions.append(more);}
   }
   const shut=node("button","Close");shut.onclick=()=>{close();$("research").focus();};actions.append(shut);
   view.append(actions);
@@ -627,6 +636,8 @@ async function openTask(id){
   if(!paired||!research)return;
   const g=generation;
   try{const t=await call("research_get",{id});if(g!==generation)return;current={id,saved:false};if(session?.id!==id)session=null;
+    // V1 P-e: a task of another of the owner's surfaces is read only here: not the ask box's focus task (no Cancel)
+    if(t.followed===true){show(t);$("researchview").focus();return;}
     pocketAsk.open(t,workerRunning===false);show(t);drawSession();$("researchview").focus();loadSession(id);}
   catch(e){if(g===generation)fail(e);}
 }
@@ -854,7 +865,7 @@ async function refresh(){
     $("researchworker").hidden=workerRunning!==false;
     if($("researchworker").textContent!==worker)$("researchworker").textContent=worker;
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();
-    loadNow(g);
+    loadNow(g);if(!resumeOffered){resumeOffered=true;offerResume();}
     const left=away;away=null;
     const done=left?tasks.filter(t=>left.has(t.id)&&!active(t)):[];
     if(done.length)say("Finished while you were away: "+done.map(t=>"“"+t.objective+"” ("+(LABEL[t.status]||t.status)+")").join("; ")+".");
@@ -993,7 +1004,12 @@ async function submitQuestion(data){
   if(early)return early;
   const g=generation, item=outbox.entry(data,window.pocketSpark?.());
   try{
-    const {id}=await call("research_submit",outbox.request(item));
+    const reply=await call("research_submit",outbox.request(item)), id=reply?.id;
+    // a typed "pick up where we stopped": the resolver's answer, nothing queued (V1 P-b)
+    if(typeof id!=="string"&&CONTINUITY.includes(reply?.kind)){
+      if(reply.kind==="what_changed"||reply.card)setTimeout(()=>pocketAsk.continuity(reply));
+      return {kind:"continuity",answer:reply};
+    }
     if(g!==generation)return {kind:"task",task:{id}};
     sharing=false;layout();
     // "Queued" is said at once, as before; the list is refreshed after it, and the line says so when that refresh
@@ -1029,17 +1045,30 @@ function askAction(action,about){
     return;
   }
   if(!about)return;
+  if(action==="pick-up"||action==="choose"){pickUp(about);return;}
   if(action==="open"){document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(about);}
   else if(action==="accept")sessionAction(about,"accept");
   else if(action==="cancel")cancelTask(about);
   else if(action==="continue")continueTask(about,true);
+}
+// V1 P-b: the resolver's answers. The offer on load or return (research_resume {}), a card when chosen ({id})
+// V1 P-e: a device paired as the owner's own follows the owner's other tasks, read only
+const FOLLOWED="Read only here: asked on another of your devices. Cancel or continue it there.", FOLLOWED_SHORT="read only";
+const CONTINUITY=["resume","what_changed","which_task","which_project","project"];
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)offerResume();});
+async function offerResume(){
+  if(!paired||!research||!pocketAsk.idle())return;   // asked only while the line is free: no request otherwise
+  try{pocketAsk.continuity(await call("research_resume",{}),true);}catch{}
+}
+async function pickUp(id){
+  try{pocketAsk.continuity(await call("research_resume",{id}));}catch(e){fail(e);}
 }
 $("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain(true);};
 document.addEventListener("pocketpair",e=>{
   const next=!!e.detail?.paired, allowed=next&&e.detail?.research===true, pushes=allowed&&e.detail?.push===true;
   if(next===paired&&allowed===research&&pushes===offered){refresh();return;}
   if(paired&&!next){pocketAsk.clear();session=null;say("");}  // a revoked or erased pairing: no stale outcome of the old one (RT-B-08)
-  generation++;clearTimeout(timer);clearTimeout(listTimer);paired=next;research=allowed;offered=pushes;tasks=[];away=null;pushTesting=false;nodeInfo=null;localKey=null;
+  generation++;clearTimeout(timer);clearTimeout(listTimer);paired=next;research=allowed;offered=pushes;resumeOffered=false;tasks=[];away=null;pushTesting=false;nodeInfo=null;localKey=null;
   if(current&&!current.saved)close();
   drawList();layout();drawNode();refresh();loadPush();drawOptOut();drawOutbox();
   // the shared question is in the composer: pocket-boot.mjs opens Presence, where it is, and focuses the field there

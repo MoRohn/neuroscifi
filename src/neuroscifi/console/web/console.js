@@ -3,7 +3,7 @@
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
-import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer } from './presence/answer-frame.mjs';
+import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer } from './presence/answer-frame.mjs'; import { passageLink } from './presence/answer-model.mjs';
 import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
@@ -2061,7 +2061,7 @@ function reportBody(r, t) {
       ['Satisfied', badge(f.satisfied ? 'Yes' : 'No', f.satisfied ? 'ok' : 'warn')],
       ['Newest source', f.newest_source_at === null || f.newest_source_at === undefined ? 'undated' : `${fmtDay(f.newest_source_at)} (${ago(f.newest_source_at)})`]]));
   }
-  out.push(h('h4', { text: 'Sources' }), (r.sources ?? []).length ? h('ol', { class: 'sources' }, r.sources.map(sourceItem)) : empty('No sources were read.'));
+  out.push(h('h4', { text: 'Sources' }), (r.sources ?? []).length ? h('ol', { class: 'sources' }, r.sources.map((s) => sourceItem(s, r))) : empty('No sources were read.'));
   const k = r.consolidation;
   if (k?.provisional?.length) {
     const n = k.provisional.length;
@@ -2100,12 +2100,23 @@ function sourceDate(s) {
   return `Published ${fmtDay(s.published_at)}`;
 }
 
-function sourceItem(s) {
+function sourceItem(s, r) {
   return h('li', { id: `src-${s.n}`, tabindex: '-1', value: String(s.n), 'data-source': s.n },
     h('p', { class: 'srctitle' }, h('strong', { text: s.title || s.domain || 'Untitled' }), ` · ${s.domain}`),
     h('p', { class: 'srcurl' }, safeLink(s.url)),
     h('p', { class: 'sub', text: `${sourceDate(s)} · retrieved ${fmtTime(s.retrieved_at)} · ${sourceHow(s)}` }),
-    h('p', { class: 'flags' }, sourceFlags(s)));
+    h('p', { class: 'flags' }, sourceFlags(s)), ...passages(s, r));
+}
+
+// V1 P-d: a citation opens at its passage: each quoted passage of the answer that cites this source, shown, with the
+// source opened at it (a text fragment) where the address is a web page
+function passages(s, r) {
+  const quoted = [...new Set((r?.answer ?? []).filter((a) => a.type === 'quote' && a.text && (a.citations ?? []).includes(s.n)).map((a) => a.text))];
+  return quoted.slice(0, 3).map((text) => {
+    const href = passageLink(s.url, text);
+    return h('p', { class: 'srcpassage' }, h('q', { text }), ' ',
+      href ? h('a', { href, rel: 'noopener noreferrer', target: '_blank', text: 'Open at this passage' }) : null);
+  });
 }
 
 function usageBlock(t) {
@@ -3437,7 +3448,8 @@ function typeInstead(panel) {
 }
 
 function loadVoice() {
-  import('/voice/voice-ui.mjs').then((m) => typeInstead(m.mountConsole($('voiceMount'), state.token)))
+  import('/voice/voice-ui.mjs').then((m) => typeInstead(m.mountConsole($('voiceMount'), state.token,
+    { openReport: (id) => { location.hash = '#research'; openTask(id); } })))
     .catch((error) => { $('voiceMount').textContent = `The voice panel could not load: ${errorText(error)}`; });
 }
 
@@ -3475,6 +3487,7 @@ async function start() {
   }
   state.ready = true;
   askBox?.unlock();
+  askBox?.offer();      // V1 P-b: the one continuation from the resolver's card
   state.shell?.unlock();
   // the address the token left bare names the page now open, as an unknown address does. Written once the console
   // runs, not while the page loads: a #presence in the address at load would make the browser start the Tab order at
@@ -3502,7 +3515,7 @@ mountAskBox();
 syncControls();
 track(0);
 // the research poll stops while the page is hidden and resumes when it is shown (ADR-098)
-document.addEventListener('visibilitychange', () => schedulePoll());
+document.addEventListener('visibilitychange', () => { schedulePoll(); if (!document.hidden && state.ready) askBox?.offer(); });
 // The token is taken through consoleApp.intercept: by console-boot.mjs at load, then by the shell on a later address.
 // Should that module not run (one of its imports failed), the token is still taken here once the page's scripts have
 // run, so it never stays in the address or in history. Without one the locked notice stays visible and nothing is

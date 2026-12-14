@@ -31,7 +31,8 @@ document.addEventListener("pocketpair", async (e) => {
     return;
   }
   if (!mounted) {
-    mounted = mountPocket(document.getElementById("voicemount"), () => window.pocketToken?.() || "");
+    mounted = mountPocket(document.getElementById("voicemount"), () => window.pocketToken?.() || "",
+      { openReport: (id) => window.pocketOpenReport?.(id) });   // research-ui.mjs (V1 P-d)
     if (!window.isSecureContext) {
       document.getElementById("voicehelp").textContent =
         "This page is not on HTTPS, so the browser does not allow the microphone. Typing works.";
