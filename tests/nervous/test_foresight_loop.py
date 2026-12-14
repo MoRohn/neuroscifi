@@ -298,7 +298,7 @@ def test_an_identical_repeat_after_a_successful_read_back_is_suppressed(driven):
     (retry,) = [d for d in on.decisions() if d["point"] == "before_retry"]
     assert retry["chosen"] == "defer" and (retry["resolution"], retry["attribution"]) == ("supported", "none")
     limits = on.result()["limitations"]
-    assert "The record already held the value after the update, so your Neuro agent did not repeat it." in limits
+    assert "The record already held the value after the update, so your Neuro agent did not repeat the update." in limits
     assert not any("already held that value before the update" in t for t in limits)   # a change, not a no-op
 
 

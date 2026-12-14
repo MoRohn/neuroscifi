@@ -114,10 +114,10 @@ FORESIGHT = {
     "checked": "The service accepted the update; {agent} checked whether the record changed: VIEW SHOWS.",
     "noop": "The record already held that value before the update: nothing was changed.",
     "not_landed": "The update did not land: the record still showed the earlier value.",
-    "retried": "{Agent} made the update once more because it did not land.",
-    "identity_shifted": "The record the request names was not the one read before the work began, so {agent} read it "
-                        "again before acting.",
-    "suppressed": "The record already held the value after the update, so {agent} did not repeat it.",
+    "retried": "{Agent} made the update once more because the first one did not land.",
+    "identity_shifted": "The record the request names was not the one read before the work began, so {agent} read the "
+                        "record again before acting.",
+    "suppressed": "The record already held the value after the update, so {agent} did not repeat the update.",
     "paused": "The two views disagree. {Agent} paused before repeating the update.",
     "uncertain": "Whether the update took effect is still uncertain: no view read showed the record.",
     "disputed": "Which view shows the record as it is remains uncertain until you say which view is authoritative "
