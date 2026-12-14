@@ -13,11 +13,12 @@ from types import SimpleNamespace
 import pytest
 
 from neuroscifi.pocket import server as bridge
-from neuroscifi.webcortex import evolution
-from test_pocket_research import Spark, submit
+from neuroscifi.webcortex import evolution, orchestrator
+from test_pocket_research import QUESTION, Spark, submit
 
 STATEMENT = "The Atlas report deadline is 14 March 2027."
 ASK = "When is the Atlas report deadline?"
+CONSOLE_ASK = "What is the latest Heron release?"
 
 
 @pytest.fixture
@@ -64,3 +65,39 @@ def test_f1_answers_that_queue_nothing_have_their_own_hourly_limit(spark, phone)
         assert db.execute("SELECT count(*) FROM submissions").fetchone()[0] == 0    # none of the queued ten spent
     assert submit(spark, other, "Pick up where we stopped")[0] == 200            # control: another family
     assert submit(spark, other, "Zephyr compiler question", mode="quick_lookup")[0] == 201
+
+
+def test_f1_an_owner_marked_phone_never_follows_another_phone_familys_task(spark, phone):
+    other = spark.server.store.pair()
+    theirs = submit(spark, other, QUESTION)[1]["id"]               # another phone family's question
+    with spark.owner() as db:
+        console = orchestrator.submit(db, CONSOLE_ASK, time.time(), origin="console")["id"]
+    mark(spark, phone)
+    listed = [t["id"] for t in spark.req("research_list", {}, phone)[1]["tasks"]]
+    assert theirs not in listed and console in listed                         # control: the owner's own task
+    assert spark.req("research_get", {"id": theirs}, phone)[0] == 404
+    assert spark.req("research_evidence", {"id": theirs}, phone)[0] == 404
+    assert spark.req("research_resume", {"id": theirs}, phone)[0] == 404
+    with spark.owner() as db:                       # their question is the only open work: never offered here
+        db.execute("UPDATE web_tasks SET status='failed' WHERE id=?", (theirs,))
+        db.execute("UPDATE web_tasks SET status='completed' WHERE id=?", (console,))
+        db.commit()
+    assert spark.req("research_resume", {}, phone)[1]["task_id"] == console
+    assert submit(spark, phone, "Pick up where we stopped")[1]["task_id"] == console
+    assert spark.req("research_get", {"id": theirs}, other)[0] == 200          # control: their own device reads it
+
+
+def test_f1_a_device_linked_into_a_marked_family_does_not_inherit_the_mark(spark, phone):
+    with spark.owner() as db:
+        console = orchestrator.submit(db, CONSOLE_ASK, time.time(), origin="console")["id"]
+    mark(spark, phone)
+    assert spark.req("research_get", {"id": console}, phone)[0] == 200
+    status, link = spark.req("link", {}, phone)
+    assert status == 201
+    status, linked = spark.req("pair", {"code": link["code"]})
+    assert status == 201
+    assert not spark.server.store.is_own(spark.server.store.family(phone))     # linking cleared the mark
+    for device in (linked["key"], phone):
+        assert spark.req("research_get", {"id": console}, device)[0] == 404
+    mark(spark, linked["key"])                                                  # the owner marks it again
+    assert spark.req("research_get", {"id": console}, linked["key"])[0] == 200

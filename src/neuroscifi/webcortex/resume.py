@@ -47,13 +47,18 @@ def unresolved(db, task) -> bool:
     return any(not q["scope"].startswith(_REVIEW_OFFERS) for q in _questions(db, task["id"], open_=True))
 
 
-def candidates(db, *, family=None, project=None) -> list[dict]:
-    """The asker's own non-autonomous tasks, newest first (module docstring)."""
+def candidates(db, *, family=None, project=None, own_family=None) -> list[dict]:
+    """The asker's own non-autonomous tasks, newest first (module docstring). `own_family` (a device the owner marked
+    as their own, V1 P-e, asking with no `family`): the owner's tasks and that family's, never another phone family's
+    (v1 F1)."""
     from .orchestrator import user_initiated
     where, params = ["1"], []
     if family is not None:
         where.append("family = ?")
         params.append(family)
+    if own_family is not None:
+        where.append("(family IS NULL OR family = ?)")
+        params.append(own_family)
     if project is not None:
         where.append("id IN (SELECT ref FROM web_projects WHERE kind='task' AND project=?)")
         params.append(project)
@@ -64,9 +69,9 @@ def candidates(db, *, family=None, project=None) -> list[dict]:
             if user_initiated(r[1])]
 
 
-def choose(db, *, family=None, project=None, surface=None) -> dict:
+def choose(db, *, family=None, project=None, surface=None, own_family=None) -> dict:
     """{"task_id"} or {"ambiguous": [tasks]} or {"task_id": None} (module docstring)."""
-    found = candidates(db, family=family, project=project)
+    found = candidates(db, family=family, project=project, own_family=own_family)
     open_work = [t for t in found if unresolved(db, t)]
     if len(open_work) >= 2:
         return {"ambiguous": open_work[:5]}
@@ -80,13 +85,13 @@ def choose(db, *, family=None, project=None, surface=None) -> dict:
     return {"task_id": found[0]["id"] if found else None}
 
 
-def resolve(db, objective, now, *, origin, family=None, surface=None, project=None) -> dict | None:
+def resolve(db, objective, now, *, origin, family=None, surface=None, project=None, own_family=None) -> dict | None:
     """The answer to a resume or what-changed request, or None when `objective` is not one (submit goes on)."""
     from . import intent
     kind = intent.resume_intent(objective)
     if kind is None:
         return None
-    out = answer(db, kind, now, family=family, project=project, surface=surface)
+    out = answer(db, kind, now, family=family, project=project, surface=surface, own_family=own_family)
     if surface is not None and out.get("task_id") is not None:
         try:                        # D-V1: the subject of this surface's follow-ups; a paused write loses only this
             from ..instance import store
@@ -98,17 +103,17 @@ def resolve(db, objective, now, *, origin, family=None, surface=None, project=No
     return out
 
 
-def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None) -> dict | None:
+def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None, own_family=None) -> dict | None:
     """resolve's answer without its intent and without remembering the surface's subject: the pages' offer on load or
     return (V1 P-b) reads it, and a "resume" answer writes nothing (whatchanged.build records its triage). With
     `task_id` (the person chose one of a "which_task" question's candidates) that task's card, or None
     when it is not one of the candidates of this family and project."""
     if task_id is not None:
-        if not any(t["id"] == task_id for t in candidates(db, family=family, project=project)):
+        if not any(t["id"] == task_id for t in candidates(db, family=family, project=project, own_family=own_family)):
             return None
         picked = {"task_id": task_id}
     else:
-        picked = choose(db, family=family, project=project, surface=surface)
+        picked = choose(db, family=family, project=project, surface=surface, own_family=own_family)
     if "ambiguous" in picked:
         listed = "; ".join(f"«{t['objective'][:100]}» ({t['status']})" for t in picked["ambiguous"])
         return {"kind": "which_task", "intent": kind, "project": project,

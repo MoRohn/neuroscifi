@@ -428,7 +428,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         if resume:
             from . import resume as resuming
             answer = resuming.resolve(db, objective, now, origin=origin, family=None if follows else family,
-                                      surface=surface, project=project)
+                                      surface=surface, project=project, own_family=family if follows else None)
             if answer is not None:
                 return answer
         if not named and project is None and isinstance(objective, str) and objective.strip():

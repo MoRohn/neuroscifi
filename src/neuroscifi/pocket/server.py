@@ -188,6 +188,8 @@ class Store:
                     raise FamilyFull()
             db.execute("INSERT INTO devices VALUES (?,?)", (fingerprint(key), secrets.token_hex(6)))
             db.execute("INSERT INTO members VALUES(?,?,?,?)",(fingerprint(key),family,label,int(self.clock())))
+            if sponsor is not None:     # v1 F1: a device linked later never inherits the owner's mark; the owner
+                db.execute("DELETE FROM own_families WHERE family=?", (family,))     # marks the family again
         return key
 
     def family_full(self, token):
@@ -726,10 +728,12 @@ def task_summary(task):
 def followed(db, family_digest, limit=50):
     """V1 P-e: the tasks a device the owner marked as their own follows besides its family's: the resume resolver's
     candidates (webcortex/resume.py: every task a person asked for, never an autonomous one, as the owner's console
-    lists them), so following and "pick up where we stopped" on that device see the same tasks. Newest first."""
+    lists them), so following and "pick up where we stopped" on that device see the same tasks; never another phone
+    family's (v1 F1). Newest first."""
     from ..webcortex import orchestrator, resume
     mine = {r[0] for r in db.execute("SELECT id FROM web_tasks WHERE family=?", (family_digest,))}
-    return [orchestrator.get(db, t["id"]) for t in resume.candidates(db) if t["id"] not in mine][:limit]
+    return [orchestrator.get(db, t["id"]) for t in resume.candidates(db, own_family=family_digest)
+            if t["id"] not in mine][:limit]
 
 
 def read_only(db, answer, family_digest) -> dict:
@@ -747,10 +751,10 @@ def read_only(db, answer, family_digest) -> dict:
     return {}
 
 
-def followable(db, task_id):
+def followable(db, task_id, family_digest):
     """Whether a device the owner marked as their own may read this task (followed above), read-only."""
     from ..webcortex import resume
-    return any(t["id"] == task_id for t in resume.candidates(db))
+    return any(t["id"] == task_id for t in resume.candidates(db, own_family=family_digest))
 
 
 def task_detail(task, db=None):
@@ -893,7 +897,8 @@ def research(server, token, route, data, raw=b"", headers=None):
                 surface = f"pocket:{digest}"
                 project = projects.surface(db, surface)["project"]
                 out = resume.answer(db, "resume", time.time(), family=None if follows else digest, project=project,
-                                    surface=surface, task_id=event_id(data["id"]) if "id" in data else None)
+                                    surface=surface, task_id=event_id(data["id"]) if "id" in data else None,
+                                    own_family=digest if follows else None)
                 if out is None:
                     raise NotFound("not a task of yours to pick up")
                 return 200, out | {"active_project": project} | read_only(db, out, digest)
@@ -906,7 +911,7 @@ def research(server, token, route, data, raw=b"", headers=None):
             try:
                 out = task_detail(orchestrator.get(db, ident, family=digest), db)
             except NotFound:
-                if not (follows and followable(db, ident)):
+                if not (follows and followable(db, ident, digest)):
                     raise
                 out = task_detail(orchestrator.get(db, ident), db) | {"followed": True}
             if follows:     # V1 P-d: the calculation the owner kept, read only, on the owner's own devices only
@@ -1620,7 +1625,9 @@ def main(argv=None, *, started=None):
         if not store.own(label, on=bool(a.own)):
             p.error(f"no paired device is called {label} (see `nsf pocket list-pairings`)")
         print(f"The devices paired with {label} " + ("now follow all your tasks and reports, read-only; they cannot "
-                                                    "cancel or start anything of yours." if a.own else
+                                                    "cancel or start anything of yours. A device linked to them "
+                                                    "later takes the mark away until you mark them again."
+                                                    if a.own else
                                                     "follow only their own questions again."))
         return
     if a.list_pairings:
