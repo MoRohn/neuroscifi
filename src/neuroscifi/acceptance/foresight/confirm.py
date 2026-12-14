@@ -134,6 +134,39 @@ def brier(run_dir) -> dict:
             "coin_toss": 0.25, "base_rate": round(sum(outcomes) / len(outcomes), 4) if outcomes else None}
 
 
+def consolidation(run_dir, work) -> dict:
+    """The measured time of foresight's consolidation, amortised per task: on a scratch copy of each individual (the
+    run is never written), every resolved record is made pending again and the versions set aside, then one pass
+    (learn.consolidate, the runner's budget) counts all of them; seconds per pass and per task of the seed."""
+    import time
+    from ...foresight import learn
+    from ...instance import store as istore
+    from . import encounters, streams
+    rows = []
+    for path in sorted((Path(run_dir) / "i").glob(f"{INDIVIDUAL}-*/i.sqlite")):
+        copy = streams.scratch_copy(path, Path(work) / path.parent.name)
+        db = istore.connect(copy)
+        try:
+            tasks = db.execute("SELECT count(*) FROM web_tasks WHERE mode='act'").fetchone()[0]
+            with istore.write(db):
+                db.execute("UPDATE foresight_decisions SET consolidated_in=NULL")
+                db.execute("DELETE FROM foresight_assoc")
+                db.execute("DELETE FROM foresight_versions")
+            now = db.execute("SELECT max(resolved_at) FROM foresight_decisions").fetchone()[0] or time.time()
+            started = time.perf_counter()
+            with istore.write(db):
+                out = learn.consolidate(db, now + 60, budget=encounters.LEARN_BUDGET)
+            seconds = time.perf_counter() - started
+        finally:
+            db.close()
+        rows.append({"individual": path.parent.name, "records": out["spent"] if "spent" in out else None,
+                     "tasks": tasks, "seconds": round(seconds, 4)})
+    total = sum(r["seconds"] for r in rows)
+    tasks = sum(r["tasks"] for r in rows)
+    return {"passes": rows, "seconds_per_task": round(total / tasks, 5) if tasks else None,
+            "statement": "one pass over a seed's whole experience on a scratch copy; the runs made one pass per block"}
+
+
 def _detected(r) -> dict | None:
     """The first decision that detected the task's consequential mismatch (module docstring), or None."""
     for d in r.get("_product", {}).get("decisions", ()):
@@ -353,6 +386,7 @@ def main(argv=None) -> int:
     p.add_argument("--tuning", action="append", default=[], help="name=run directory (tuning, printed beside)")
     p.add_argument("--json", default=None, help="write the figures here as JSON")
     p.add_argument("--brier-arm", default="full", help="the arm whose individuals the Brier score is read from")
+    p.add_argument("--work", default=None, help="a scratch folder: time consolidation on copies of the Brier arm")
     args = p.parse_args(argv)
     out, texts = {}, []
     for key, given, title in (("confirmation", args.arm, "confirmation, development seeds 4-7"),
@@ -368,6 +402,11 @@ def main(argv=None) -> int:
                      f"{b['brier']} over {b['forecasts']} forecasts from {b['scored_decisions']} decisions "
                      f"({b['no_forecast']} effects with no forecast; {b['resolved_decisions']} resolved decisions in "
                      f"all; coin toss 0.25; base rate of the effects {b['base_rate']})\n")
+            if args.work:
+                data["consolidation"] = c = consolidation(folder, Path(args.work) / key)
+                text += (f"consolidation of {args.brier_arm}: {c['seconds_per_task']} s per task amortised "
+                         f"({c['statement']}): " + "; ".join(f"{r['individual']} {r['seconds']} s for "
+                                                            f"{r['records']} records" for r in c["passes"]) + "\n")
         texts.append(text)
         out[key] = data
     print("\n".join(texts), end="")
@@ -380,4 +419,4 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["LABEL", "brier", "intervals", "load", "main", "render", "speed", "summary"]
+__all__ = ["LABEL", "brier", "consolidation", "intervals", "load", "main", "render", "speed", "summary"]

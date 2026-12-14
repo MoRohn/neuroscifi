@@ -3,16 +3,19 @@
 > Part of the [NeuroSciFi guide](README.md). Added 2026-12-14 (programme PREDICTIVE). Where it stands, with its
 > figures: [status](../foresight/STATUS.md). How it is built: [architecture](../foresight/ARCHITECTURE.md).
 
-Foresight lets your Neuro agent learn from its own past decisions which check to make first, when a familiar shortcut
-has stopped being safe, and when to stop and ask you. Before each such decision it writes down what it expects; once
-the result is known it marks that expectation as right, wrong or unknown. Over time, and only after you adopt what it
-drew from those records, it can change which check it makes first or when it pauses, never what it is allowed to do
-or how a result is checked.
+Foresight is built to let your Neuro agent learn from its own past decisions which check to make first, when a
+familiar shortcut has stopped being safe, and when to stop and ask you. Before each such decision it writes down what
+it expects; once the result is known it marks that expectation as right, wrong or unknown. Only after you adopt what it
+drew from those records can that change which check it makes first or when it pauses, never what it is allowed to do.
+In every run measured so far (a stand-in model on development tasks), nothing it learned has changed a choice: what
+changed its behaviour were its fixed rules and your corrections.
 
 ## It ships off
 
-Nothing changes until you turn it on. A new or upgraded individual reads `off`, `nsf setup` does not change it, and
-with foresight off your Neuro agent acts and researches exactly as before.
+Nothing changes until you turn it on. A new or upgraded individual reads `off`, and `nsf setup` does not change it.
+With foresight off your Neuro agent acts and researches as before, apart from a few changes made alongside it that do
+not depend on the setting (a learned procedure may now be drawn from a service step whose task was checked
+independently; tool titles are kept; the database gains foresight's tables): ADR-147 lists them.
 
 ## The four modes
 
@@ -21,11 +24,16 @@ with foresight off your Neuro agent acts and researches exactly as before.
 | `off` (the default) | No decision is recorded and nothing drawn from decisions is used. |
 | `observe` | Decisions are recorded; nothing drawn from them is used. |
 | `shadow` | Decisions are recorded and the version on trial notes what it would have chosen; that changes nothing. |
-| `active` | The version in use may change which check is made first or when to pause; permissions, checks and their results never change. |
+| `active` | The fixed rules act, your corrections apply, and the version in use may change which check is made first or when to pause. Permissions and the words a check gives its result never change. |
+
+The command itself still describes `active` as "permissions, checks and their results never change". That is not
+exact: in `active`, your correction of a place chooses which view the final check reads there, and an update that the
+readings show did not land is made once more.
 
 In `active` with no version in use yet, only the fixed rules (and your corrections) apply: after an update that only the service
 acknowledged, read the record back once; never repeat an update whose outcome is uncertain before a reading can
-settle it; keep enough of the task's budget for the final check. A version you adopt can add what it learned on top
+settle it; treat an update as not landed only on the view you named for the place or when every view agrees, and then
+make it once more; keep enough of the task's budget for the final check. A version you adopt can add what it learned on top
 of these rules: which view to read first, a reader to trust less in one place, a learned procedure to hold back in a
 situation where it failed before.
 
@@ -76,17 +84,29 @@ foresight on:
   "still shows the earlier value", "shows a value that neither the update nor the earlier reading had", "shows
   nothing of the record"; VIEW is the reading tool of the place, as named there; at most four such lines)
 - "The record already held that value before the update: nothing was changed."
-- "The record already held the value after the update, so your Neuro agent did not repeat it."
+- "The update did not land: the record still showed the earlier value."
+- "Your Neuro agent made the update once more because the first one did not land."
+- "The record the request names was not the one read before the work began, so your Neuro agent read the record
+  again before acting."
+- "The record already held the value after the update, so your Neuro agent did not repeat the update."
 - "The two views disagree. Your Neuro agent paused before repeating the update."
 - "Whether the update took effect is still uncertain: no view read showed the record."
 - "Which view shows the record as it is remains uncertain until you say which view is authoritative here."
 
+While it reads the record back after an update only the service acknowledged, the activity line says: "The service
+accepted the update. I'm checking whether the record changed."
+
 When two views of one record disagree after an update the service accepted, the update is not repeated and the task
-asks its one question: "Your Neuro agent was asked: OBJECT. The service accepted the update, but two views of the
-record disagree (TARGET), so your Neuro agent paused before repeating the update. Which view is authoritative for this
-place?" Your answer would apply to that place only: each place keeps its own corrections, and a correction is checked
-against later outcomes (`status` shows how often they agreed and disagreed). In this version, answering the question
-does not yet store your answer as the place's correction: that link is not built.
+asks its one question, for example: "Your Neuro agent was asked: OBJECT. The service accepted the update, but two
+views of the record disagree, so your Neuro agent paused before repeating the update. The usual view, “VIEW”, still
+shows the earlier value; one view, “VIEW”, shows the change. Which one is right for this place? Answer with one of:
+“VIEW” or “VIEW”." Each view is named by what the service calls it (its title, else the first sentence of its
+description), and the values it showed are given in the record's own field words.
+
+Your answer IS stored, as the correction for that place: an answer that names exactly one of the offered views makes
+that view the place's authoritative view (in `active`, the final check of a task there reads it); an answer that names
+none of them, or more than one, stores nothing. Each place keeps its own corrections, and a correction is checked
+against later outcomes (`status` shows how often they agreed and disagreed).
 
 In a research report written with foresight active, when the pages read trace back to one announcement, the report's
 caution says so: "All three accounts trace back to one announcement. Independent confirmation is still missing." (or,
@@ -129,7 +149,15 @@ the statement is true. In `shadow` the sentence is kept in the report's monitori
   companies.
 - **The claim label and the new sentence can disagree.** When every account traces back to one announcement, the
   claim's label still reads "supported" while the new sentence says independent confirmation is still missing.
-- **Your answer to the two-views question is not stored yet** (above); the evaluator records corrections directly.
+- **Nothing learned has changed a choice yet.** In every measured run, the decisions taken through learned estimates
+  chose exactly what the fixed rule would have chosen (0 decisions where the learned choice differed), so the learned
+  parts have not been shown to do anything. A repair is under way; until it is measured, do not expect `active` to
+  behave differently from the fixed rules plus your corrections.
+- **`active` is not recommended yet.** Reviews found defects that are being fixed (an update that was not an edit
+  could be called "not landed"; your answer was matched by a part of a view's name). Leave foresight `off` or use
+  `observe` until the status page says otherwise.
+- **The fixed rules cost readings.** With them, an action task made about 6.5 operations instead of 5.9 on the
+  stand-in model.
 - **Some controls have no command.** Turning off one learned part (`instinct`, `intuition`, `deliberation`, `reflex`,
   `ego`, `correction`), replaying one decision without what was learned, and forgetting everything foresight holds
   about one place exist as code the evaluator and the tests use, not as owner commands.
