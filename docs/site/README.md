@@ -9,11 +9,13 @@ made from the installer) and the installer itself (`install.sh`), and a 404 page
 
 | Path | What it is |
 |---|---|
-| [`site/index.html`](../../site/index.html) | the page: hero, then the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` ("Download, open, say hello.": one Get NeuroSF button to `get/`, where it runs, no command) |
+| [`site/index.html`](../../site/index.html) | the page: hero, then the walkthrough's `#work` and `#change`, the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` ("Download, open, say hello.": one Get NeuroSF button to `get/`, where it runs, no command), with the walkthrough's `#rest` before `#experience` |
 | [`site/site.css`](../../site/site.css) | layout and composition only; colours, type and controls come from the product's design files |
 | [`site/site.mjs`](../../site/site.mjs) | the choreography: the entity figures, the hero tour, the tabs, the theme choice |
-| [`site/hero-gl.mjs`](../../site/hero-gl.mjs) | the hero's brain picture, kept moving by a small WebGL shader |
-| [`site/get/index.html`](../../site/get/index.html) | the guided setup page: one download, five steps (`#steps`), the terminal way folded away (`#adv`), and the questions (`#questions`) |
+| [`site/hero-gl.mjs`](../../site/hero-gl.mjs) | the hero's brain picture, kept moving by a small WebGL shader (pinned byte for byte with the three pictures by `tests/test_site_replays.py`) |
+| [`site/walk.mjs`](../../site/walk.mjs) | the walkthrough: the recorded replays, drawn by the product's Presence and answer forms; loaded only on request |
+| [`tests/site_replays.py`](../../tests/site_replays.py), [`docs/release/evidence/site/replays/`](../release/evidence/site/replays) | the recorder of the two journeys and its recordings |
+| [`site/get/index.html`](../../site/get/index.html) | the guided setup page: one download, five steps (`#steps`), an example on your machine (`#try`), the terminal way folded away (`#adv`), and the questions (`#questions`) |
 | [`site/get/get.mjs`](../../site/get/get.mjs), [`get.css`](../../site/get/get.css), [`get-boot.js`](../../site/get/get-boot.js) | the switch, Copy and the figure; the layout; the download picked before first paint |
 | [`scripts/install/install.sh`](../../scripts/install/install.sh) | the installer, served at the site root as `install.sh` with `install.sh.sha256`, and the source of the two downloads |
 | [`site/404.html`](../../site/404.html), [`robots.txt`](../../site/robots.txt), [`sitemap.xml`](../../site/sitemap.xml) | the rest of what Pages serves |
@@ -167,13 +169,37 @@ them.
 **Privacy.** The page itself still contacts nothing (CSP `connect-src 'self'`); the number is part of the HTML. A
 click on Download is a request to GitHub, as any download from a GitHub release is.
 
+## The walkthrough (v1, lane j2)
+
+Built outward from the hero, which is not edited. Five parts: the hero's lead says only what the register backs and
+offers **See Neuro at work**; `#work` replays one recorded research run (the `run_to_finish` readings of
+`tests/presence/fixtures/sequences.json`) through the product's own `new Presence(stage, {channel: null})`, a stepper
+with Play, Previous and Next; `#change` replays two journeys recorded by `tests/site_replays.py` (a correction among
+ten dated updates; a permission withdrawn while an action runs) through the product's revision and outcome forms
+(`answer-frame.mjs`), with Previous state; `#rest` shows research, memory, permitted action, checked outputs and
+learning ("Experimental, off, no gain shown"), each with its technical path and measured limits folded away; `get/#try`
+says how to run `nsf check`'s offline example, then your own work.
+
+Every replay is labelled "Recorded replay (simulated: stand-in model)": the journeys ran on a throwaway individual
+with the nervous tests' scripted gateway and a fixed clock, no model server. `build_site.py` serves the recordings as
+`app/replays/<name>.<first 12 hex of sha256>.json` and writes the same content out as text in the page
+(`{{REPLAY_TEXT_*}}`), which is what a visitor without script reads. Nothing of the walkthrough loads at first paint:
+`site.mjs` imports `walk.mjs` when the button is chosen or `#work` / `#change` come into view, and the still of
+Pocket in `#work` is in `<noscript>`. The signal of See Neuro at work is four of the shader's own bursts, set from
+`site.mjs` through `heroGl.state.bursts` along a strand of bright points; never under reduced motion, nor on the still
+picture, where the section's caption says what it would show. The buttons' and the figure's room is kept before the
+script arrives, and the hero figure's state buttons are made at load, so nothing moves under a reader scrolling past.
+
+Record again after a change to the product's forms or loops: `python tests/site_replays.py --write`, then review the
+diff of `docs/release/evidence/site/replays/`.
+
 ## How it reuses the product
 
 The site does not keep its own copy of the entity or of the design system. `build_site.py` copies them from the
 product at build time, unchanged:
 
-- the Presence entity: `planner.mjs`, `motion.mjs`, `renderer.mjs`, `contracts.mjs`, `theme.mjs` and every module
-  they import, from `src/neuroscifi/presence/web/` into `app/`;
+- the Presence entity: `planner.mjs`, `motion.mjs`, `renderer.mjs`, `contracts.mjs`, `theme.mjs`, the walkthrough's
+  `presence.mjs` and `answer-frame.mjs`, and every module they import, from `src/neuroscifi/presence/web/` into `app/`;
 - the design files `ui.css`, `theme.css` and `theme-boot.js` into `app/`;
 - the brain emblem, favicons and social card from `docs/assets/brand/` into `brand/`;
 - the README's screenshots from `docs/assets/screenshots/` into `img/`;

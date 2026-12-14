@@ -1,0 +1,275 @@
+{
+ "label": "Recorded replay (simulated: stand-in model)",
+ "objective": "Rename notes.txt to ideas.txt in my workspace",
+ "states": [
+  {
+   "files_after": [
+    "budget.csv",
+    "draft.md",
+    "ideas.txt"
+   ],
+   "files_before": [
+    "budget.csv",
+    "draft.md",
+    "notes.txt"
+   ],
+   "id": "permitted",
+   "place": "~/workspace",
+   "task": {
+    "budget": {
+     "max_replans": 1,
+     "max_rounds": 16,
+     "max_seconds": 300,
+     "max_steps": 30,
+     "max_tokens": 24000
+    },
+    "cancel_requested": false,
+    "caution": {
+     "answer": [
+      null
+     ],
+     "verdict": null
+    },
+    "choice": {
+     "because": "asks_to_act",
+     "because_words": "it asks to do something in a place you allowed",
+     "by": "rules",
+     "mode": "act",
+     "rules_mode": "quick_lookup"
+    },
+    "created_at": 1800000010.0,
+    "error": null,
+    "family": null,
+    "finished_at": 1800000010.0,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "mode": "act",
+    "objective": "Rename notes.txt to ideas.txt in my workspace",
+    "origin": "console",
+    "origin_label": "Owner console",
+    "parent_id": null,
+    "progress": [
+     {
+      "at": 1800000010.0,
+      "kind": "submitted",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "started",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "stage",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "stage",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "stage",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "stage",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "completed",
+      "stage": null
+     }
+    ],
+    "proposed": false,
+    "result": {
+     "action": {
+      "channel": "independent",
+      "checked": [
+       {
+        "evidence": "read_back",
+        "p": "file_exists",
+        "subject": "ideas.txt",
+        "value": null
+       },
+       {
+        "evidence": "read_back",
+        "p": "file_absent",
+        "subject": "notes.txt",
+        "value": null
+       }
+      ],
+      "episode": "ne_00000000000000000000000000000001",
+      "independent": true,
+      "levels": [
+       "cli"
+      ],
+      "operations": [
+       "moved notes.txt to ideas.txt"
+      ],
+      "outcome": "verified",
+      "place_compared": true,
+      "reason": null,
+      "reflex": false,
+      "skill": null,
+      "steps": 1,
+      "undo": [
+       {
+        "from": "ideas.txt",
+        "to": "notes.txt",
+        "undo": "move_path"
+       }
+      ]
+     },
+     "answer": [
+      {
+       "citations": [],
+       "confidence": null,
+       "status": "summary",
+       "text": "Your Neuro agent did what was asked and checked the result another way: Rename notes.txt to ideas.txt in my workspace.",
+       "type": "template"
+      }
+     ],
+     "limitations": [
+      "What the final check read: the file ideas.txt exists when read back after the action; the file notes.txt is gone when read back after the action.",
+      "What was done: moved notes.txt to ideas.txt.",
+      "Nothing else in the place changed: it was listed before and after and compared.",
+      "How to undo it: move ideas.txt back to notes.txt."
+     ],
+     "live": false,
+     "sources": []
+    },
+    "stage": null,
+    "stages_done": [],
+    "started_at": 1800000010.0,
+    "status": "completed",
+    "updated_at": 1800000010.0,
+    "usage": {
+     "model_calls": 3,
+     "operations": 4,
+     "outward": 0,
+     "seconds": 0.0,
+     "steps": 1,
+     "tokens": 45
+    },
+    "worker_alive": null
+   },
+   "what": "With the permission: the folder is granted and the rename is asked in the console."
+  },
+  {
+   "files_after": [
+    "budget.csv",
+    "draft.md",
+    "notes.txt"
+   ],
+   "files_before": [
+    "budget.csv",
+    "draft.md",
+    "notes.txt"
+   ],
+   "id": "withdrawn",
+   "place": "~/workspace",
+   "task": {
+    "budget": {
+     "max_replans": 1,
+     "max_rounds": 16,
+     "max_seconds": 300,
+     "max_steps": 30,
+     "max_tokens": 24000
+    },
+    "cancel_requested": false,
+    "caution": {
+     "answer": [
+      null
+     ],
+     "verdict": null
+    },
+    "choice": {
+     "because": "asks_to_act",
+     "because_words": "it asks to do something in a place you allowed",
+     "by": "rules",
+     "mode": "act",
+     "rules_mode": "quick_lookup"
+    },
+    "created_at": 1800000010.0,
+    "error": "failed: grant_revoked",
+    "family": null,
+    "finished_at": 1800000010.0,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "mode": "act",
+    "objective": "Rename notes.txt to ideas.txt in my workspace",
+    "origin": "console",
+    "origin_label": "Owner console",
+    "parent_id": null,
+    "progress": [
+     {
+      "at": 1800000010.0,
+      "kind": "submitted",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "started",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "stage",
+      "stage": null
+     },
+     {
+      "at": 1800000010.0,
+      "kind": "failed",
+      "stage": null
+     }
+    ],
+    "proposed": false,
+    "result": {
+     "action": {
+      "channel": "none",
+      "checked": [],
+      "episode": "ne_00000000000000000000000000000002",
+      "independent": false,
+      "levels": [],
+      "outcome": "failed",
+      "reason": "grant_revoked",
+      "reflex": false,
+      "skill": null,
+      "steps": 1,
+      "undo": []
+     },
+     "answer": [
+      {
+       "citations": [],
+       "confidence": null,
+       "status": "summary",
+       "text": "Your Neuro agent could not finish the task (the permission for that place was taken back): Rename notes.txt to ideas.txt in my workspace.",
+       "type": "template"
+      }
+     ],
+     "limitations": [],
+     "live": false,
+     "sources": []
+    },
+    "stage": null,
+    "stages_done": [],
+    "started_at": 1800000010.0,
+    "status": "failed",
+    "updated_at": 1800000010.0,
+    "usage": {
+     "model_calls": 4,
+     "operations": 1,
+     "outward": 0,
+     "seconds": 0.0,
+     "steps": 1,
+     "tokens": 60
+    },
+    "worker_alive": null
+   },
+   "what": "The permission is withdrawn while the action runs: the same rename, asked again."
+  }
+ ]
+}

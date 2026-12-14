@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SUBPATH = "neuroscifi"
 # Chromium's software WebGL: the same flags on every host, so the shader runs in headless mode with or without a GPU
 SOFTWARE_GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-NAV = ("beyond", "action", "evolves", "experience", "begin")
+NAV = ("work", "beyond", "action", "evolves", "experience", "begin")     # "At work": the walkthrough (lane j2)
 TABS = ("devices", "research", "voice", "phone", "sleep")
 # the hero figure of the entity (#meet); every figure is built once its place comes near the screen
 HERO = "window.__site.figures.find(f => f.host.id === 'hero-entity')"
@@ -283,3 +283,197 @@ def test_site_404_page_renders_at_a_deep_address(new_page, site):
     assert failed == [address], "only the page itself answers 404; its scripts, styles and icon load"
     # Chromium logs the document's own 404 status as a console error; nothing else may be logged
     assert page.problems == ["Failed to load resource: the server responded with a status of 404 (Not Found)"]
+
+
+# ---- the walkthrough (lane j2): recorded replays drawn by the product's own Presence and answer forms ----
+WALK_FILES = re.compile(r"/(walk\.mjs|app/presence\.mjs|app/answer-frame\.mjs|app/replays/[^/]+\.json)$")
+
+
+def at_work(page):
+    page.locator("#work").scroll_into_view_if_needed()
+    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change")
+
+
+def test_site_walkthrough_is_not_loaded_at_first_paint(new_page, site):
+    page = new_page(1440, 900)
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    page.goto(site)
+    page.wait_for_function("() => window.__site !== undefined")
+    page.wait_for_timeout(1_500)
+    assert [u for u in asked if WALK_FILES.search(u)] == [], "the replays load on request, not with the page"
+    assert [u for u in asked if "/img/" in u and "/img/connectome-" not in u] == [], "only the hero picture at first"
+    at_work(page)
+    loaded = {WALK_FILES.search(u).group(1) for u in asked if WALK_FILES.search(u)}
+    assert {"walk.mjs", "app/presence.mjs", "app/answer-frame.mjs"} <= loaded
+    assert sum(x.startswith("app/replays/") for x in loaded) == 3, loaded
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (820, 1180), (390, 844)])
+def test_site_walkthrough_moves_nothing_when_it_loads(new_page, site, width, height):
+    # the figures' and the buttons' room is kept before the script arrives: a reader scrolling past sees no jump
+    page = opened(new_page, site, width, height)
+    heights = "() => ['work', 'change', 'meet', 'rest'].map(id => document.getElementById(id).getBoundingClientRect().height)"
+    before = page.evaluate(heights)
+    page.evaluate("document.getElementById('change').scrollIntoView({behavior: 'instant'})")
+    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change")
+    page.evaluate("document.getElementById('meet').scrollIntoView({behavior: 'instant'})")
+    page.wait_for_function(f"() => {HERO} !== undefined")              # the figure below is built too
+    page.wait_for_timeout(300)
+    assert page.evaluate(heights) == before
+
+
+def test_site_walkthrough_reads_whole_without_script(new_page, site):
+    page = new_page(1440, 900, java_script_enabled=False)
+    page.goto(site)
+    expect(page.locator("#hero-img")).to_be_visible()
+    expect(page.locator("#work .signal-note")).to_be_visible()
+    expect(page.locator("#work-steps li")).to_have_count(6)
+    expect(page.locator("#work-controls")).to_be_hidden()            # kept in place, out of sight and of the tab order
+    expect(page.locator("#work-presence img")).to_be_visible()        # the still stands in for the figure
+    expect(page.locator("#change-controls")).to_be_hidden()
+    expect(page.locator("#change-text del")).to_have_text("The Atlas report deadline is 14 March 2027.")
+    expect(page.locator("#change-text ins")).to_have_text("The Atlas report deadline is 21 March 2027.")
+    expect(page.locator("#change-text .replay-label")).to_have_count(2)
+    expect(page.locator("#change-text")).to_contain_text("nothing was changed")
+    # the recordings and the guided page's example are real links
+    for href in page.locator("#work a, #change a").evaluate_all("as => as.map(a => a.href)"):
+        if href.startswith(site):
+            assert page.request.get(href).status == 200, href
+    page.goto(site + "get/")
+    expect(page.locator("#try")).to_contain_text("nsf check")
+
+
+def test_site_walkthrough_replay_steps_by_keyboard(new_page, site):
+    page = opened(new_page, site)
+    at_work(page)
+    play = page.locator("#work-play")
+    expect(page.locator("#work-controls")).to_be_visible()
+    expect(play).to_have_attribute("aria-pressed", "true")            # it plays once it comes into view
+    page.wait_for_function("() => window.__walk.work.at >= 1")
+    play.focus()
+    page.keyboard.press("Enter")
+    expect(play).to_have_attribute("aria-pressed", "false")
+    expect(play).to_have_accessible_name("Play the recording")
+    page.keyboard.press("Tab")
+    expect(page.locator("#work-prev")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#work-next")).to_be_focused()
+    before = page.evaluate("window.__walk.work.at")
+    page.keyboard.press("Enter")
+    assert page.evaluate("window.__walk.work.at") == min(before + 1, 14)
+    for _ in range(16):
+        page.keyboard.press("Enter")
+        if page.evaluate("document.getElementById('work-next').disabled"):
+            break
+    assert page.evaluate("window.__walk.work.at") == 14               # the last reading: waiting for your answer
+    expect(page.locator("#work-steps li[aria-current='step']")).to_contain_text("Waiting for your answer")
+    assert page.evaluate("window.__walk.work.presence.server.primary.concept") == "asking"
+    drawn = page.evaluate("[...document.querySelectorAll('#work-presence svg path')].length")
+    assert drawn > 0
+    page.locator("#work-prev").focus()
+    page.keyboard.press("Space")
+    assert page.evaluate("window.__walk.work.at") == 13
+    assert page.problems == []
+
+
+def test_site_walkthrough_change_has_a_previous_state(new_page, site):
+    page = opened(new_page, site)
+    page.locator("#change").scroll_into_view_if_needed()
+    page.wait_for_function("() => window.__walk && window.__walk.change")
+    view = page.locator("#change-view article")
+    expect(page.locator("#change-controls")).to_be_visible()
+    expect(page.locator("#change-text")).to_be_visible()             # until a change is chosen
+    expect(page.locator("#change-view")).to_be_hidden()
+    page.locator("#change-correct").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#change-text")).to_be_hidden()
+    expect(view).to_have_attribute("data-state", "arrives")
+    expect(view.locator(".answerframe")).to_be_visible()             # the product's revision form
+    expect(page.locator("#change-correct")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#change-status")).to_have_text(re.compile("Ten dated updates arrive"))
+    page.locator("#change-next").focus()
+    page.keyboard.press("Enter")
+    expect(view).to_have_attribute("data-state", "accepted")
+    expect(view).to_contain_text("The Atlas report deadline is 21 March 2027.")
+    expect(page.locator("#change-back")).to_be_focused()              # the hidden button handed its focus on
+    page.keyboard.press("Enter")                                      # Previous state: one step back
+    expect(view).to_have_attribute("data-state", "arrives")
+    expect(page.locator("#change-next")).to_be_focused()
+    page.locator("#change-back").click()
+    expect(view).to_have_attribute("data-state", "left")              # as you left it
+    expect(view).to_contain_text("What your Neuro agent holds")
+    page.locator("#change-withdraw").click()
+    expect(view).to_have_attribute("data-state", "withdrawn")
+    expect(view).to_contain_text("Not done")
+    expect(view).to_contain_text("notes.txt")
+    page.locator("#change-back").click()
+    expect(view).to_have_attribute("data-state", "permitted")
+    expect(view).to_contain_text("Checked")
+    expect(page.locator("#change-back")).to_be_disabled()
+    expect(page.locator("#change-withdraw")).to_be_focused()
+    assert page.locator("#change-view a[href*='.example']").count() == 0   # test addresses are words, not links
+    assert page.problems == []
+
+
+def test_site_walkthrough_under_reduced_motion_plays_nothing_by_itself(new_page, site):
+    page = opened(new_page, site, reduced_motion="reduce")
+    page.locator("#hero-work").click()
+    page.wait_for_function("() => location.hash === '#work'")
+    page.wait_for_function("() => window.__walk && window.__walk.work")
+    page.wait_for_timeout(2_500)
+    state = page.evaluate("({signal: window.__site.signal, at: window.__walk.work.at, playing: window.__walk.work.playing})")
+    assert state == {"signal": None, "at": 0, "playing": False}, state
+    expect(page.locator("#work-play")).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#hero")).to_have_class(re.compile(r"\bgl-still\b"))
+    page.locator("#work-next").click()
+    assert page.evaluate("window.__walk.work.at") == 1                 # a stepper, at the reader's pace
+    assert page.problems == []
+
+
+@pytest.mark.chromium_only("the software WebGL flags (SwiftShader) are Chromium command-line flags")
+def test_site_see_neuro_at_work_sends_a_signal_along_a_strand(software_gl, site):
+    page = gl_page(software_gl, site + "?gl=software")
+    try:
+        page.wait_for_function("() => document.getElementById('hero').classList.contains('gl-on')", timeout=15_000)
+        expect(page.locator("#work .signal-note")).to_be_hidden()      # the signal itself is shown, not described
+        page.evaluate("window.__seen = []; setInterval(() => window.__seen.push(...window.__site.heroGl.state.bursts"
+                      ".filter(b => b.s === .25).map(b => b.x)), 50)")
+        page.locator("#hero-work").click()
+        page.wait_for_function("() => window.__site.signal === 'done'", timeout=10_000)
+        xs = page.evaluate("window.__seen")
+        assert len(set(xs)) >= 3 and max(xs) > min(xs), xs           # it moved along the picture, rightward
+        page.wait_for_function("() => location.hash === '#work' && window.__walk && window.__walk.work")
+        page.wait_for_function("() => window.__walk.work.playing", timeout=5_000)
+        assert page.problems == []
+    finally:
+        page.close()
+
+
+@pytest.mark.chromium_only("the software WebGL flags (SwiftShader) are Chromium command-line flags")
+def test_site_without_webgl_see_neuro_at_work_is_a_plain_link(software_gl, site):
+    page = gl_page(software_gl, site)
+    try:
+        expect(page.locator("#hero")).to_have_class(re.compile(r"\bgl-off\b"))
+        expect(page.locator("#work .signal-note")).to_be_visible()     # the caption stands in for the signal
+        page.locator("#hero-work").click()
+        page.wait_for_function("() => location.hash === '#work' && window.__walk && window.__walk.work")
+        assert page.evaluate("window.__site.signal") is None
+        assert page.problems == []
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_site_walkthrough_states_have_no_serious_axe_violations(new_page, site, scheme):
+    page = opened(new_page, site, 390, 844, color_scheme=scheme, bypass_csp=True, reduced_motion="reduce")
+    at_work(page)
+    page.locator("#change-correct").click()
+    page.locator("#change-next").click()
+    page.locator("#work-next").click()
+    page.wait_for_timeout(300)
+    assert serious_axe_violations(page) == []
+    page.locator("#change-withdraw").click()
+    assert serious_axe_violations(page) == []
+

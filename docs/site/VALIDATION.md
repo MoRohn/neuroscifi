@@ -386,6 +386,32 @@ not people; automated downloads included), which live on `get/`, beside the file
 how late GitHub starts it, the Pages environment accepting a scheduled deployment); real Safari, Firefox and phones;
 a screen reader reading the two-line counter.
 
+## The walkthrough, 2026-12-13 (v1, lane j2)
+
+Built and served under `/neuroscifi/` from a local folder, Chromium (Playwright), this host.
+
+**Tests.** `tests/test_site_replays.py` (15): the hero's three pictures and `hero-gl.mjs` pinned by sha256, with a
+control; the recordings equal what `tests/site_replays.py` records now; what the page says happened is what they
+record; the build serves them under their digest and a changed recording is a new address (control); the build is
+byte-reproducible with them; nothing of the walkthrough is loaded by the page itself; the text without script is
+written from the recordings; the walkthrough's sentences speak of learning only with a negation (with a control);
+`get/#try`. `tests/e2e/test_site_e2e.py` gains 12: nothing loaded at first paint, no movement when it loads (1440,
+820, 390), the page without script, the replay by keyboard, Previous state by keyboard with the focus kept, reduced
+motion (no signal, no autoplay, a stepper), the signal in software WebGL, the plain link without WebGL, axe on the
+walkthrough's states in both themes. `NAV` gains `work` for the new "At work" link of the header.
+
+**First paint** (requests until the network is idle, no scrolling): 20 requests before and after, the same files;
+bytes at 1440 px 403,092 before, 428,255 after (+25,163: `index.html` 20,155 to 36,723, `site.css` 18,290 to 23,425,
+`site.mjs` 10,802 to 14,262). On reaching the walkthrough: 12 more requests, 266,188 bytes (`walk.mjs` 9,382, eight
+product modules, three recordings of 22.8 kB, 10.3 kB and 6.2 kB). The whole build without the installer files:
+1,639,168 to 1,993,436 bytes.
+
+**The hero.** At 390, 820 and 1440 px in both themes, with reduced motion, the picture's region below the header is
+pixel-identical before and after; at 390 px the hero is 52 px taller (the third button wraps to a second row).
+
+**Screenshots** (looked at): `docs/release/evidence/site/walkthrough-{1440,820,390}-{light,dark}.webp`, the hero to the
+end of `#change`, with the replay at "Writing the report" and the correction accepted.
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site
@@ -396,3 +422,4 @@ a screen reader reading the two-line counter.
   how the page is spoken.
 - **PageSpeed Insights**: not run; its field data needs real visitors.
 - **Firefox**: not run.
+- **The walkthrough** on real devices, in WebKit and Firefox, and with a screen reader; the signal on a real GPU.
