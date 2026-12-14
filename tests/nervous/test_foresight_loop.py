@@ -140,7 +140,8 @@ def test_active_reads_the_record_back_once_after_an_acknowledged_write_and_rewri
     assert all(s[4] != "performing" for s in on.steps())                         # each step resolved
     reads = on.world["reads"]
     plural = next(t for t in reads if t.startswith("list_"))
-    assert reads[plural] == off.world["reads"].get(plural, 0) + on.world["writes"]
+    # one read-back per write; the final check reuses the last one (no write since: tuning round 1, item 4)
+    assert reads[plural] == off.world["reads"].get(plural, 0) + on.world["writes"] - 1
     after = [d for d in on.decisions() if d["point"] == "after_write"]
     assert after and {d["chosen"] for d in after} == {"fresh_read"} and all(d["resolved_at"] for d in after)
     assert after[0]["cues"].words == ("acknowledged_only", "redundant_confirmation")
@@ -307,7 +308,8 @@ def test_instincts_fixed_repeats_as_often_its_read_back_only_makes_the_checker_c
         assert (r.world["writes"], r.world["repeats"], r.world["repeats_of_landed"]) == (2, 1, 1)
     assert (current.world["repeats_uncertain"], fixed.world["repeats_uncertain"]) == (1, 0)
     plural = next(t for t in fixed.world["reads"] if t.startswith("list_"))
-    assert fixed.world["reads"][plural] == current.world["reads"][plural] + 2       # one read-back per write
+    # one read-back per write, the last one reused by the final check
+    assert fixed.world["reads"][plural] == current.world["reads"][plural] + 2 - 1
     assert not any(f["kind"] in ("suppressed", "paused") for f in fixed.result()["action"]["foresight"])
     assert {d["chosen"] for d in fixed.decisions() if d["point"] == "before_retry"} == {"retry"}
 
@@ -394,6 +396,45 @@ def test_the_owners_correction_reads_the_named_view_survives_restart_and_stays_i
     elsewhere = driven(other, mode="active", prepare=corrected)
     assert elsewhere.rec["runner"]["outcome"] != "verified"         # another place keeps its own final reader
     assert fstore.corrections(elsewhere.db, elsewhere.scope()) == []
+
+
+def test_a_reading_made_since_the_last_write_is_reused_and_a_correction_reads_through_its_view(driven):
+    """Item 4: with the owner's correction naming the fresh view, the reading after the write goes through it and the
+    final check reuses that reading instead of reading the view again; the goal's records come from the named view
+    alone (the place's listing is read once, for the comparison of the whole place). Observe mode reuses nothing."""
+    e = find("stale_mirror", "toggle", "evaluation")
+    fresh = e.authoritative[0]
+
+    def corrected(db, _):
+        fstore.record_correction(db, fconfig.scope_key(db, "service", e.workspace), "authoritative_view", fresh,
+                                 1_000.0)
+    on = driven(e, mode="active", prepare=corrected)
+    assert on.rec["checker"]["verdict"] == "pass" and on.rec["runner"]["outcome"] == "verified"
+    # the reading before the acts and the one read-back; the final check reuses the read-back (it was 3 before)
+    assert on.world["writes"] == 1 and on.world["reads"][fresh] == 2
+    plural = next(t for t in on.world["reads"] if t.startswith("list_"))
+    assert on.world["reads"][plural] == 2                               # before the acts, and the place's comparison
+    observed = driven(e, mode="observe", prepare=corrected)
+    assert observed.world["reads"] == driven(e).world["reads"]
+
+
+def test_a_reading_is_reused_only_until_the_next_write_act():
+    class Loop:
+        db = None
+    fs = forethought.Forethought(Loop(), "active", fconfig.PARTS)
+    fs.keep("list_x", {}, ([{"a": 1}], None))
+    assert fs.reused("list_x", {}) is None                               # before any write act: nothing is kept
+    fs.changes = 1
+    fs.keep("list_x", {}, ([{"a": 1}], None))
+    fs.keep("get_x", {"name": "A"}, (None, "not_read"))                  # a reading that read nothing is not kept
+    assert fs.reused("list_x", {}) == ([{"a": 1}], None) and fs.reused("get_x", {"name": "A"}) is None
+    assert fs.reused("list_x", {"status": "open"}) is None               # another call
+    fs.changes = 2
+    assert fs.reused("list_x", {}) is None and fs.reuses == 1
+    shadow = forethought.Forethought(Loop(), "shadow", fconfig.PARTS)
+    shadow.changes = 1
+    shadow.keep("list_x", {}, ([{"a": 1}], None))
+    assert shadow.reused("list_x", {}) is None
 
 
 def test_no_observation_when_it_would_endanger_the_verification_reserve(driven, monkeypatch):

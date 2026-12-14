@@ -27,6 +27,13 @@ out, within the parts (config.PARTS) the row allows:
                 and is the final check's reader for the subjects of the goal (Loop.read_records)
 A route the parts do not allow falls back to the existing policy under the fixed priorities.
 
+FEWER READINGS (tuning round 1, item 4; mode active). A reading call made since the last write act (foresight's own,
+or the final check's) is kept and reused when the same call (tool and arguments) would be made again before another
+write act (`keep`, `reused`; Loop.read_call): the final check then reads only what no reading since the last write
+showed. With the owner's correction the goal's records come from the named view alone (Loop.read_records); the place's
+listing is still read once, or reused, because the comparison of the whole place (v1 N1, the false-completion rule)
+needs every record and a one-record view cannot show them.
+
 A SETTLED "DID NOT LAND" (tuning round 1, item 1). When the one reading foresight makes after an acknowledged write
 (point 1) shows the earlier value through the view the owner named for the place, or through a view the ego model does
 not demote while no reading of another view (not demoted) shows anything else (`failed`), the write's outcome is no
@@ -150,6 +157,9 @@ class Forethought:
         self.vetoed: list = []
         self.revoked: set = set()
         self.last_seconds = 0.0
+        self.changes = 0                 # write acts made (performed or failed): a reading is reused only until the next
+        self.held: dict = {}             # (tool, arguments) -> ((records, why), self.changes then): readings made
+        self.reuses = 0
 
     # -- what foresight reads --
     def part(self, name: str) -> bool:
@@ -323,6 +333,20 @@ class Forethought:
             if tool not in w.order:
                 w.order.append(tool)
 
+    # -- readings made since the last write, reused (module docstring, FEWER READINGS) --
+    def keep(self, tool: str, arguments: dict, found: tuple) -> None:
+        """Keep a reading call's (records, why) (mode active, after a write act), to be reused until the next one."""
+        if self.active and self.changes and found[0] is not None:
+            self.held[(tool, foresee.canonical(arguments))] = (found, self.changes)
+
+    def reused(self, tool: str, arguments: dict) -> tuple | None:
+        """The (records, why) of the same reading call made since the last write act, or None (read it)."""
+        got = self.held.get((tool, foresee.canonical(arguments))) if self.active and self.changes else None
+        if got is None or got[1] != self.changes:
+            return None
+        self.reuses += 1
+        return got[0]
+
     def saw_step(self, pending, after) -> None:
         """The model's own performed read of a service (an observe-risk tool), as a reading."""
         op = pending.op
@@ -343,7 +367,8 @@ class Forethought:
         started = time.monotonic()
         try:
             with loop.track("verifying", CHECKING):      # the activity shown while it reads (an existing state)
-                records, _ = loop.call_reader(view.tool, args)
+                records, why = loop.call_reader(view.tool, args)
+            self.keep(view.tool, args, (records, why))
             raw = loop.percept.facts.get("result") if loop.percept is not None else None
         finally:
             loop.percept, loop.level, loop.seen = held[0], held[1], held[2]
@@ -453,6 +478,8 @@ class Forethought:
         record the decision, and in mode active make the one observation decided (module docstring). Returns the short
         fact the step's answer carries to the model, or None."""
         op, effect = pending.op, pending.effect
+        if effect is not None and effect.result != "not_performed" and self.is_write(op):
+            self.changes += 1
         if effect is None or effect.result != "performed":
             return None
         if not self.is_write(op):
