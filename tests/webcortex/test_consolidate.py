@@ -51,10 +51,10 @@ def cluster(claims, *, status=None, confidence=0.85, contradicting=()):
                         statement=claims[0].text)
 
 
-def task_with(db, clusters, now=T0, objective="What is the latest numpy release version?"):
+def task_with(db, clusters, now=T0, objective="What is the latest numpy release version?", origin="test"):
     """A new task carrying `clusters` (always a new row: prepare + insert, not submit's dedupe of identical
-    in-flight requests)."""
-    prepared = orchestrator.prepare(db, objective, now, mode="fact_verification", origin="test")
+    in-flight requests); `origin` names who asked."""
+    prepared = orchestrator.prepare(db, objective, now, mode="fact_verification", origin=origin)
     with store.write(db):
         task_id = orchestrator.insert(db, prepared, now)
         state.save_clusters(db, task_id, clusters, now)

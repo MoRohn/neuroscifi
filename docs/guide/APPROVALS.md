@@ -17,6 +17,11 @@ output, the console's status line) says **allowed by your standing choice**.
   budgets and allowances, and every refusal still decide what may happen at all; a skipped question only stands in
   for the one answer you would have given. If the step itself is refused (the allowance is spent, the item is no
   longer open), the question is asked as before.
+- **A skipped question stands in for you only on your own work.** Knowledge that rests on research you asked for on the
+  console or the command line, or on a refresh, is accepted or kept without asking; a conclusion or a dispute that
+  comes from research a phone, an agent, a monitor, curiosity or voice asked for is still asked, whatever you chose.
+  Which type a question is comes from your Neuro agent's own record of why it asked, never from the question's
+  words, which quote web pages.
 - **Where the effect cannot be undone, the option says so** in one short clause: *Skip the approval on these going
   forward (what it allows cannot be undone)*. It is still offered.
 - **Asking again takes effect at the next ask.** A question already open stays open with its answers.
@@ -38,7 +43,7 @@ At a terminal prompt that offers it (`nsf sleep now`, `nsf nervous trash empty`)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-approval-question-dark.png">
-  <img src="../assets/screenshots/console-approval-question-light.png" alt="The console's Questions page: one open question, a paired device proposes monitoring numpy releases, with the buttons Approve, Decline and Skip the approval on these going forward">
+  <img src="../assets/screenshots/console-approval-question-light.png" alt="The console's Questions page: one open question, You said «Project Atlas reports use imperial units». Does it replace knowledge #1 «Reports for project Atlas use metric units»?, with the buttons Yes, it replaces it, No, both stay and Skip the approval on these going forward (what it allows cannot be undone)">
 </picture>
 
 <picture>
@@ -50,11 +55,11 @@ At a terminal prompt that offers it (`nsf sleep now`, `nsf nervous trash empty`)
 
 | Type | Plain name | Where it is asked | What skipping means | Can it be undone |
 |---|---|---|---|---|
-| `knowledge.accept` | Accept as knowledge | a question on Questions: Accept as knowledge «…»? (from a research's conclusion, or Remember by voice) | a conclusion offered to you is accepted into knowledge as soon as it is offered | yes: reject it later |
-| `knowledge.keep` | Keep it as knowledge | a question on Questions when sources, an echo of an earlier answer or a failed prediction dispute a held item | a held item that sources dispute stays accepted; the dispute is still recorded with its sources | yes: reject it later |
+| `knowledge.accept` | Accept as knowledge | a question on Questions: Accept as knowledge «…»? (from a research's conclusion, or Remember by voice) | a conclusion of research you asked on the console or the command line (or of a refresh) is accepted as soon as it is offered, and Remember by voice needs no confirmation; any other research's conclusion is still asked | yes: reject it later |
+| `knowledge.keep` | Keep it as knowledge | a question on Questions when sources, an echo of an earlier answer or a failed prediction dispute a held item | a held item of your own research that your own research or a refresh disputes stays accepted (the dispute is still recorded with its sources); any other dispute is still asked | yes: reject it later |
 | `knowledge.replace` | Replace what you said before | a question on Questions: You said «…». Does it replace knowledge #N «…»? | a statement of yours that shares its subject with an earlier one replaces it at once; the earlier one is kept only as an old version | no |
 | `research.proposal` | Run a proposed research | a question on Questions: Curiosity proposes researching «…». Run it? | a proposed research is queued at once, within the daily allowance of research without being asked | no |
-| `monitor.proposal` | Start a monitor a phone proposes | a question on Questions: A paired device proposes monitoring «…». Allow it? | a monitor a paired phone proposes starts at once; you can pause or stop it | yes |
+| `monitor.proposal` | Start a monitor a phone proposes | a question on Questions: A paired device proposes monitoring «…». Allow it? | **not offered**: a standing choice answers only for your own work on the console or the command line, and a monitor proposal comes from a phone; you always answer this one | — |
 | `action.continue` | Continue an action that was cut off | the continuation card, and a question on Questions, after an action stopped midway | **not offered**: an interrupted action never restarts by itself (a rule of the product); you always answer this one | — |
 | `memory.forget` | Forget something | the console's confirmation before forgetting evidence, a dataset, a reading, knowledge, an epoch, a partner, a camera or something made; voice's Forget | what you ask to forget is forgotten at once | no |
 | `research.discard` | Discard a stopped research | the console's confirmation before Discard on a stopped research | a stopped research and what it kept are forgotten at once | no |

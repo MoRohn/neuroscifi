@@ -493,29 +493,31 @@ def continuity(browser, tmp, raw):
 def approvals(browser, tmp, raw):
     """The owner's standing choices about approvals (instance/approvals.py, docs/guide/APPROVALS.md), on one throwaway
     individual whose records are written as the product writes them; nothing on the page is set by script:
-    - question: a paired phone proposed a monitor (scheduler.monitor_add, as Pocket's monitor proposal does); the
-      Questions page shows it with Approve, Decline and "Skip the approval on these going forward";
+    - question: the owner said two things about one subject (knowledge.assert_fact, as `nsf web assert` does); the
+      Questions page asks whether the second replaces the first, with its two answers and "Skip the approval on these
+      going forward (what it allows cannot be undone)" (a phone's monitor proposal never offers it: v1 fix lane f4);
     - settings: Autonomy -> Approvals after the owner chose, at the command line, to skip "Forget something"
       (approvals.choose, as `nsf approvals skip memory.forget`): the list from the type that is always asked, so that
       it shows that one, the skipped one and the next ones, each with its state and switch."""
     from test_console_uat import Uat
     from neuroscifi.instance import approvals as approval_choices
-    from neuroscifi.webcortex import scheduler
+    from neuroscifi.webcortex import knowledge
     folder = tmp / "approvals"
     folder.mkdir()
     u = Uat(folder)
     shots = {}
     try:
         with closing(u.db()) as db:
-            asked = scheduler.monitor_add(db, "numpy releases", time.time(), interval=86400,
-                                          authorized_by="pocket:" + "5e" * 8)
+            knowledge.assert_fact(db, "Reports for project Atlas use metric units", time.time())
+            knowledge.assert_fact(db, "Project Atlas reports use imperial units", time.time())
+            (asked,) = db.execute("SELECT id FROM pending WHERE scope LIKE 'web:replaces:%'").fetchone()
             approval_choices.choose(db, "memory.forget", True, "cli", time.time())
         ctx = context(browser, 1440, 900, "light")
         page = ctx.new_page()
         page.goto(u.url)
         nav.go(page, "questions")
-        card = page.locator(f"#pendingList [data-pending='{asked['pending_id']}']")
-        expect(card.locator(f"#skipfwd-{asked['pending_id']}")).to_have_text(approval_choices.SKIP_LABEL)
+        card = page.locator(f"#pendingList [data-pending='{asked}']")
+        expect(card.locator(f"#skipfwd-{asked}")).to_have_text(approval_choices.skip_label("knowledge.replace"))
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)

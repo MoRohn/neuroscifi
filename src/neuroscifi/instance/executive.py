@@ -785,7 +785,7 @@ def resolve(db, pending_id, resolution, now, *, confirm=None, skip_forward=False
             raise Conflict(f"Pending question {pending_id} was already resolved: {current['resolution']!r}")
         if skip_forward:
             from . import approvals
-            type_id = approvals.type_of_question(current["scope"], current["question"])
+            type_id = approvals.type_of_question(db, pending_id, current["scope"])
             if type_id is None or approvals.offered(db, type_id) is None and approvals.skipped(db, type_id) is None:
                 raise ValidationError(f"Question {pending_id} has no option to skip its approval going forward")
             approvals.choose(db, type_id, True, surface, now)

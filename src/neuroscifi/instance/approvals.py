@@ -9,7 +9,10 @@ Authority stays in code. Only the owner on the console or the command line (OWNE
 choice; a phone (whether or not it is marked as the owner's) and voice may answer a single question where they
 already could, never this (Refused). A skipped approval widens nothing else: grants, their places, origins and risk
 ceilings, budgets and every hard stop still decide what may happen at all; the choice only replaces the one question
-the owner would have been asked. A choice is a row of `approval_choices` (schema 37: type, skip, by, surface, at),
+the owner would have been asked, and only for the owner's own work: a question about knowledge that rests on research
+a phone, an agent, a monitor, curiosity or voice asked for (webcortex.consolidate.rule_may_decide says which research
+is the owner's), and a phone's monitor proposal, are asked as before (webcortex.knowledge._standing_choice). A
+choice is a row of `approval_choices` (schema 37: type, skip, by, surface, at),
 never rewritten; the last row of a type is in force; a forget leaves it, a restore carries the live file's rows
 (nervous/record.carry) and an upgrade keeps them. Turning a question back on takes effect at the next ask.
 """
@@ -52,10 +55,13 @@ def _type(type_id, name, asked, skipping, undoable, built=True):
 # Questions in the `pending` table, answered on the console's Questions page or with `nsf resolve`:
 _type("knowledge.accept", "Accept as knowledge",
       "a question on Questions: Accept as knowledge «…»? (from a research's conclusion, or Remember by voice)",
-      "a conclusion offered to you is accepted into knowledge as soon as it is offered", True)
+      "a conclusion of research you asked on the console or the command line (or of a refresh) is accepted as soon as "
+      "it is offered, and Remember by voice needs no confirmation; any other research's conclusion is still asked",
+      True)
 _type("knowledge.keep", "Keep it as knowledge",
       "a question on Questions when sources, an echo of an earlier answer or a failed prediction dispute a held item",
-      "a held item that sources dispute stays accepted; the dispute is still recorded with its sources", True)
+      "a held item of your own research that your own research or a refresh disputes stays accepted (the dispute is "
+      "still recorded with its sources); any other dispute is still asked", True)
 _type("knowledge.replace", "Replace what you said before",
       "a question on Questions: You said «…». Does it replace knowledge #N «…»?",
       "a statement of yours that shares its subject with an earlier one replaces it at once; the earlier one is kept "
@@ -65,7 +71,8 @@ _type("research.proposal", "Run a proposed research",
       "a proposed research is queued at once, within the daily allowance of research without being asked", False)
 _type("monitor.proposal", "Start a monitor a phone proposes",
       "a question on Questions: A paired device proposes monitoring «…». Allow it?",
-      "a monitor a paired phone proposes starts at once; you can pause or stop it", True)
+      "not offered: a standing choice answers only for your own work on the console or the command line, and a "
+      "monitor proposal comes from a phone; you always answer this one", True, built=False)
 _type("action.continue", "Continue an action that was cut off",
       "the continuation card, and a question on Questions, after an action stopped midway",
       "not offered: an interrupted action never restarts by itself (a rule of the product); you always answer this "
@@ -107,14 +114,21 @@ _type("trash.empty", "Empty the trash for good",
       "`nsf nervous trash empty` at the terminal",
       "the trash entries you name are deleted for good at once", False)
 
-# Which type a question of the `pending` table is (None: a question of fact or an informational one, never skipped).
-_KEEP = "Keep it as knowledge?"
-
-
-def type_of_question(scope, question) -> str | None:
+def type_of_question(db, pending_id, scope) -> str | None:
+    """Which type question `pending_id` of the `pending` table is (None: a question of fact or an informational one,
+    never skipped), from what the code that opened it recorded, never from its words (they quote web pages, so a page
+    could choose the type: review of 2026-12-14). A question about a knowledge item is the offer to accept it when the
+    item records it as its question (consolidate offers a candidate so, web_knowledge.pending_id), else a dispute of a
+    held item (an echo, a contradiction, a failed prediction); None when there is no such item. The others are known
+    by their scope."""
     scope = scope or ""
     if scope.startswith("web:knowledge:"):
-        return "knowledge.keep" if _KEEP in (question or "") else "knowledge.accept"
+        ident = scope[len("web:knowledge:"):]
+        found = db.execute("SELECT pending_id FROM web_knowledge WHERE id=?", (int(ident),)).fetchone() \
+            if ident.isdigit() else None
+        if found is None:
+            return None
+        return "knowledge.accept" if found[0] == pending_id else "knowledge.keep"
     for prefix, type_id in (("web:replaces:", "knowledge.replace"), ("web:research:", "research.proposal"),
                             ("web:monitor:", "monitor.proposal")):
         if scope.startswith(prefix):

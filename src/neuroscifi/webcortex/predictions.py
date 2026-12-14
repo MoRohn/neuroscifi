@@ -138,7 +138,7 @@ def check(db, prediction_id, task_report, now) -> dict:
                 detail["pending_id"] = knowledge.ask(   # within the web question budget (None when spent)
                     db, f"web:knowledge:{kid}",
                     f"Prediction failed: «{knowledge.quote(item['statement'])}» was expected to hold at the next "
-                    f"refresh, but {reason}. Keep it as knowledge?", now)
+                    f"refresh, but {reason}. Keep it as knowledge?", now, task_id=detail["task_id"])
         elif outcome == "confirmed" and item is not None and item["status"] in ("provisional", "accepted"):
             ttl = temporal.ttl(item["freshness_class"], state.get_config(db).freshness_ttl or None)
             detail["next_prediction"] = add(db, kid, pred["expectation"], now + ttl, now)
