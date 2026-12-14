@@ -295,6 +295,7 @@ def _threshold(name, env, tree, rhs, op):
 def calculate(db, task_id, *, figures, result, now, holds=None, change=None, vary=None, keep=False) -> dict:
     """The alternative and the threshold (module docstring). Writes nothing unless `keep`."""
     task = state.task(db, task_id)
+    stated = {"figures": dict(figures or {}), "result": result, "holds": holds, "vary": vary}
     figures, change = dict(figures or {}), dict(change or {})
     if len(figures) > MAX_FIGURES or len(change) > MAX_FIGURES:
         raise ValidationError(f"at most {MAX_FIGURES} figures")
@@ -363,22 +364,89 @@ def calculate(db, task_id, *, figures, result, now, holds=None, change=None, var
             out["conclusion"] = text + "."
     kept = None
     if keep:
-        kept = _keep(db, task["id"], out, before, change, sources, now)
+        kept = _keep(db, task["id"], out, before, change, sources, now, stated)
     return {"calculation": out, "base": before, "kept": kept,
             "note": "kept in the imagined store: a simulation, never evidence; accepted knowledge is unchanged"
             if kept else "computed on a copy of the records; nothing was written (keep stores it as imagined)"}
 
 
-def _keep(db, task_id, calculation, base, change, sources, now) -> str:
+def _keep(db, task_id, calculation, base, change, sources, now, stated) -> str:
     from .. import provenance
     from ..instance import imagined
     said = ", ".join(f"{n} = {v}" for n, v in change.items()) or "the recorded figures"
     refs = [("task", task_id)] + [("knowledge", kid) for kid in sorted({k for ids in sources.values() for k in ids})]
     return imagined.record(
-        db, provenance.SIMULATION, payload={"calculation": calculation, "base": base},
+        db, provenance.SIMULATION, payload={"calculation": calculation, "base": base, "stated": stated | {
+            "change": dict(change)}},
         assumptions=[f"{a['name']} = {a['value']}" + (f" {a['unit']}" if a["unit"] else "")
                      for a in calculation["assumptions"] if a["value"] is not None] or ["no figure has a value"],
         uncertainty="exact arithmetic on the stated figures; not from a record: "
                     + (", ".join(calculation["uncertain"]) or "none"),
         mechanism=MECHANISM, mechanism_version=VERSION, question=f"what if {said} (task {task_id})"[:2000], now=now,
         derived_from=refs)
+
+
+# ---- the calculation on a page (V1 P-d): the kept one shown with its task, asked again with edited values ----------
+
+def _kept(db, task_id, now):
+    """The newest calculation the owner kept for the task, within its lifetime (an imagined record), or None."""
+    from ..instance import imagined
+    rows = [r for r in imagined.written_by(db, MECHANISM, derived_from=("task", task_id)) if r["expires_at"] > now]
+    return rows[-1] if rows else None
+
+
+def kept(db, task_id, now):
+    """The `calculation` of the newest calculation the owner kept for the task, or None (read only)."""
+    row = _kept(db, task_id, now)
+    return row["payload"]["calculation"] if row else None
+
+
+def _typed(value, unit):
+    """A value with the unit the form shows apart from it, as parse_value reads it."""
+    if unit in (None, "", "date"):
+        return value
+    if re.fullmatch(r"[A-Z]{3}", unit):
+        return f"{unit} {value}"
+    return f"{value}{unit}" if unit == "%" else f"{value} {unit}"
+
+
+def _edited(value, held):
+    """The owner's edited value of a figure, typed as the figure is (the unit typed with it or not)."""
+    said = " ".join(str(value).split())
+    kind = parse_value(_typed(held["value"], held["unit"])).dim
+    for text in (_typed(said, held["unit"]), said):
+        try:
+            if parse_value(text).dim == kind:
+                return text
+        except ValidationError:
+            continue
+    raise ValidationError(f"«{said}» is not a value of the kind of {held['name']} ({held['value']}"
+                          + (f" {held['unit']})" if held["unit"] and held["unit"] != "date" else ")"))
+
+
+def reask(db, task_id, assumptions, now, *, keep=False) -> dict:
+    """The task's kept calculation asked again with the values of `assumptions` ([{name, value}], the page's form):
+    every value that differs from what the task's records state is the alternative; the rest stay the records'. The
+    calculation the owner stated (figures, result, conclusion) is the kept one's. Writes nothing unless `keep`."""
+    from ..instance.errors import NotFound
+    task = state.task(db, task_id)
+    row = _kept(db, task["id"], now)
+    if row is None or not isinstance(row["payload"].get("stated"), dict):
+        raise NotFound(f"no calculation of task {task['id']} was kept: state one with `nsf web whatif {task['id']} "
+                       "... --keep`")
+    if not isinstance(assumptions, list) or not 1 <= len(assumptions) <= MAX_FIGURES:
+        raise ValidationError(f"assumptions must be a list of 1 to {MAX_FIGURES} {{name, value}}")
+    stated = row["payload"]["stated"]
+    asked = dict(figures=stated["figures"], result=stated["result"], holds=stated["holds"], vary=stated["vary"])
+    recorded = {a["name"]: a for a in calculate(db, task["id"], now=now, **asked)["calculation"]["assumptions"]}
+    change = {}
+    for a in assumptions:
+        if not isinstance(a, dict) or not isinstance(a.get("name"), str) or not isinstance(a.get("value"), str) \
+                or len(a["value"]) > 100:
+            raise ValidationError("each assumption is {name, value} with a value of at most 100 characters")
+        held = recorded.get(a["name"])
+        if held is None or held["value"] is None:
+            raise ValidationError(f"«{a['name']}» is not a figure of this calculation with a value")
+        if " ".join(a["value"].split()) != held["value"]:
+            change[a["name"]] = _edited(a["value"], held)
+    return calculate(db, task["id"], now=now, change=change, keep=keep, **asked)

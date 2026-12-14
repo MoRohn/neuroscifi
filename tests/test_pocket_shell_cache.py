@@ -33,6 +33,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-53", "4bc81e7705837760af243450623db3ad44b954887385cb9219be9ac4ac0c623c"),   # E2 (ask.mjs: the focused control is brought clear after a page move the person did not make)
     ("neuroscifi-pocket-shell-54", "878b1fd5d999bac932a15519da3b75c6a7b5839b6dd05b36f5e16878a2a02f30"),   # V1 P-c/P-a (channel.mjs: seq order, fast pace after a send; the answer forms)
     ("neuroscifi-pocket-shell-55", "c69653014aa3f048669e045aec2e81d2e2531b2ae93fa9e92d84ad305664b623"),   # V1 P-b/P-d/P-e (continuity on the line, the structured forms, read-only following)
+    ("neuroscifi-pocket-shell-56", "59d53fbece79905fee6262fb84c33c622579c3f41dfa75d6189cc3fa53bf443d"),   # V1 w1 (the kept what-if on Pocket's report, read only; the research discard words)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 

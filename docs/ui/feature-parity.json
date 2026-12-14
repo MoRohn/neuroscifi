@@ -2940,7 +2940,7 @@
       },
       "label": "Report",
       "capability": "Follow a task's progress and read its report, every sentence quoted from or computed from a cited source, and review its evidence.",
-      "note": "Since LIVING S1 (owner decision LIVING-ANSWERS 3) the task's status badge and its five stage pills are the ask box thread's, about the page's focus task (the question sent here, or the report open): its sentence, its step and one mark per page so far, and Details opening the stages (with \"nothing is estimated\"), the counts, who asked, the kind and why, and the budget. The ended focus task's line stays until a new question or another task (no Dismiss). A report the line does not speak for (another task is the focus, a report the page drew without the person opening it, or a message on the line) shows its own status badge. Its status region ask:say (row console.research.ask) says each stage once. Since LIVING S2b-2 (ADR-116) the report opens with the answer's frame (presence/web/answer-frame.mjs, stage open): for a model-written answer the form the answer model chose (a verdict sentence, a comparison table with its conclusion above it, from memory with a trust line that says it is a saved copy not checked now, a short answer or findings) with the heading Answer and the model answer's own list (#modelAnswer) as its body; then, for every report, one trust line and the cautions in words, mild ones after the first three behind \"n more\" only where the report's own sections below say the same fact; then every section of before, visible, in its order; for a document the trust line and cautions stand under its answer list instead. A report the frame cannot draw is drawn as before. In the memory form \"Research this on the web now\" sends the question again, as the stored-history answer's button does (console.research.ask.web-now).",
+      "note": "Since LIVING S1 (owner decision LIVING-ANSWERS 3) the task's status badge and its five stage pills are the ask box thread's, about the page's focus task (the question sent here, or the report open): its sentence, its step and one mark per page so far, and Details opening the stages (with \"nothing is estimated\"), the counts, who asked, the kind and why, and the budget. The ended focus task's line stays until a new question or another task (no Dismiss). A report the line does not speak for (another task is the focus, a report the page drew without the person opening it, or a message on the line) shows its own status badge. Its status region ask:say (row console.research.ask) says each stage once. Since LIVING S2b-2 (ADR-116) the report opens with the answer's frame (presence/web/answer-frame.mjs, stage open): for a model-written answer the form the answer model chose (a verdict sentence, a comparison table with its conclusion above it, from memory with a trust line that says it is a saved copy not checked now, a short answer or findings) with the heading Answer and the model answer's own list (#modelAnswer) as its body; then, for every report, one trust line and the cautions in words, mild ones after the first three behind \"n more\" only where the report's own sections below say the same fact; then every section of before, visible, in its order; for a document the trust line and cautions stand under its answer list instead. A report the frame cannot draw is drawn as before. In the memory form \"Research this on the web now\" sends the question again, as the stored-history answer's button does (console.research.ask.web-now). Since V1 (K11) a report whose task kept a what-if calculation shows it (\"What if\"): its assumptions can be changed and asked again on a copy of your records, which writes nothing, and \"Keep as imagined\" keeps the new result as a simulation, never evidence.",
       "controls": [
         "reportCard",
         "report",
@@ -2948,7 +2948,8 @@
       ],
       "api": [
         "GET /api/web/tasks/{id}",
-        "GET /api/web/tasks/{id}/evidence"
+        "GET /api/web/tasks/{id}/evidence",
+        "POST /api/web/tasks/{id}/whatif"
       ],
       "auth": "owner-loopback",
       "privacy": [],
@@ -3008,6 +3009,12 @@
           "in": "src/neuroscifi/console/web/index.html",
           "match": "id=\"reportStatus\"",
           "says": "the outcome of an action under “Report”: Working…, the result, or the error and what to do next"
+        },
+        {
+          "region": "calculation",
+          "in": "src/neuroscifi/console/web/console.js",
+          "match": "class: 'calculation', id: 'calculation', 'aria-live': 'polite'",
+          "says": "a what-if asked again: its new result and that nothing was written, or that it was kept as imagined, or the error"
         }
       ]
     },
@@ -3071,7 +3078,7 @@
       },
       "label": "Research history",
       "capability": "List research tasks by status or by words, open one, cancel a running one or continue an interrupted one.",
-      "note": "The Open, Cancel and Continue buttons are built by console.js. Since LIVING S3b (owner decision LIVING-ANSWERS 3, \"History becomes a quiet list.\"; ADR-120) taskList holds an ordered list named \"Research tasks, newest first\", one item per task: the question, then its status word, \"no worker yet\" when it applies, when it was asked, where it came from and the kind of research, in words, then its buttons with the same names; a full list says \"The newest 100 are shown.\". The row of the task the ask box's thread speaks for keeps its status word and its Cancel.",
+      "note": "The Open, Cancel and Continue buttons are built by console.js. Since LIVING S3b (owner decision LIVING-ANSWERS 3, \"History becomes a quiet list.\"; ADR-120) taskList holds an ordered list named \"Research tasks, newest first\", one item per task: the question, then its status word, \"no worker yet\" when it applies, when it was asked, where it came from and the kind of research, in words, then its buttons with the same names; a full list says \"The newest 100 are shown.\". The row of the task the ask box's thread speaks for keeps its status word and its Cancel. Since V1 a research that stopped before it finished (cancelled, partial or failed; never an action) is offered Discard on the ask box's line beside Continue: after a confirmation it is forgotten as Forget does (governance.forget_research) and nothing restarts.",
       "controls": [
         "taskFilter",
         "taskStatus",
@@ -3083,7 +3090,8 @@
         "GET /api/web/tasks",
         "POST /api/web/tasks/{id}/cancel",
         "POST /api/web/tasks/{id}/resume",
-        "GET /api/web/resume"
+        "GET /api/web/resume",
+        "POST /api/web/tasks/{id}/discard"
       ],
       "auth": "owner-loopback",
       "privacy": [
@@ -9943,7 +9951,7 @@
         "view": "research",
         "section": "researchform",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 1082
+        "line": 1083
       },
       "label": "Share a link to Pocket",
       "capability": "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and send; nothing is sent until you do.",
@@ -10155,7 +10163,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 994
+        "line": 995
       },
       "label": "Personal details refused",
       "capability": "A question with an e-mail address, a login token, an API key, a device address or a file path is refused on the device before anything is sent, and the page names what it found.",
@@ -10181,7 +10189,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 870
+        "line": 871
       },
       "label": "Finished while you were away",
       "capability": "When you come back to Pocket, it lists which of your questions finished while you were away.",
@@ -10209,7 +10217,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 451
+        "line": 452
       },
       "label": "Save an answer for offline",
       "capability": "Save an answer in the encrypted device vault to read it offline for 24 hours.",
@@ -10241,7 +10249,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 442
+        "line": 443
       },
       "label": "Read an answer aloud",
       "capability": "Have the quoted answer read aloud with a voice that runs on this device, and stop it.",
@@ -12326,7 +12334,7 @@
         "view": "research",
         "section": "nodebody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 723
+        "line": 724
       },
       "label": "The node key never leaves",
       "capability": "Told what a research node may do and that its key never leaves this browser.",
@@ -12389,7 +12397,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 493
+        "line": 494
       },
       "label": "Read aloud stays on the device",
       "capability": "Told that the answer is read with a voice on this device.",
@@ -12421,7 +12429,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 921
+        "line": 922
       },
       "label": "Dictation stays on the device",
       "capability": "Told, while dictating, that the microphone is on and dictation runs on this device.",
@@ -13637,7 +13645,7 @@
         "view": "spark",
         "section": "handoff",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 1077,
+        "line": 1084,
         "match": "now+300"
       },
       "label": "How long a link code works",
@@ -13933,7 +13941,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 895,
+        "line": 896,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",
@@ -14660,7 +14668,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 923
+        "line": 924
       },
       "label": "Dictation stopped at the limit",
       "capability": "Told, when dictation reaches the question's 300 characters, that it stopped there and that the words after it were not added; the count is on screen and the microphone is at rest.",
@@ -14921,7 +14929,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 921
+        "line": 922
       },
       "label": "Dictation stopped",
       "capability": "Told, when dictation stops before it heard a question (a second tap, silence, the page hidden or left), that it stopped; the microphone is at rest and the field keeps what it held.",
@@ -14949,7 +14957,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 922
+        "line": 923
       },
       "label": "The microphone not allowed",
       "capability": "Told, when the browser does not allow the microphone for dictation, that it was not allowed and to type the question; the microphone is at rest.",
@@ -15148,7 +15156,7 @@
         "view": "spark",
         "section": "pushstate",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 579
+        "line": 580
       },
       "label": "Push changes per hour reached",
       "capability": "Told how many push changes the Spark accepts an hour and in how many minutes to try again.",

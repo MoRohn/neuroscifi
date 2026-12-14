@@ -9,7 +9,7 @@
 // ApiError) to ask-state.mjs's outcomes, and from the page's real state to whether the research poll runs. Nothing is
 // guessed: no state the server did not report. mountConsoleAsk wires them, given console.js's own helpers (ctx).
 import { mountAsk } from './presence/ask.mjs';
-import { fromContinuity, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
+import { discardConfirm, fromContinuity, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
 import { drawWhatChanged } from './presence/answer-frame.mjs';
 import { mountTalk } from './voice/voice-talk.mjs';
 
@@ -170,9 +170,11 @@ export function mountConsoleAsk(root, ctx) {
   }
   const projectOf = (a) => (Object.hasOwn(a, 'active_project') ? a.active_project : Object.hasOwn(a, 'project') ? a.project : undefined);
   // an answer of the resolver drawn: the what-changed revision in the page's part of the details, opened once the
-  // line has drawn it (ask.mjs renders the outcome after onSubmit returns). The calculation form (answer-frame.mjs
-  // drawCalculation) is not placed: no server answer carries a calculation yet, nor is there a request to re-ask one
+  // line has drawn it (ask.mjs renders the outcome after onSubmit returns). The calculation form is the report's
+  // (console.js calculationBlock: a task's kept calculation, asked again through POST /api/web/tasks/<id>/whatif)
+  let carded = null;      // the card last shown: its goal names a research the owner may discard
   function shown(answer, render = false) {
+    carded = answer?.card ?? null;
     const node = answer?.kind === 'what_changed' ? drawWhatChanged(answer.what_changed) : null;
     ask.setDetails(node);
     if (render) ask.render(fromContinuity(answer, { app: 'console' }));
@@ -210,7 +212,18 @@ export function mountConsoleAsk(root, ctx) {
           ctx.refresh();
           return;
         }
-        if (action === 'discard') return;
+        if (action === 'discard') {
+          // the owner's forget of the stopped research and what it kept, after their confirmation; nothing starts
+          const objective = carded?.goal?.task_id === on.task ? carded.goal.objective : '';
+          const words = discardConfirm(objective);
+          if (!objective || !(await ctx.confirmAction(words.title, words.text, words.ok))) return;
+          await ctx.api('POST', `/api/web/tasks/${encodeURIComponent(on.task)}/discard`, {});
+          if (about === on.task) about = following = lastRow = null;
+          ask.setDetails(null);
+          ask.render(fromContinuity({ kind: 'discarded', objective }, { app: 'console' }));
+          ctx.refresh();
+          return;
+        }
         const next = (await ctx.api('POST', `/api/web/tasks/${encodeURIComponent(on.task)}/resume`, {})).id;
         const task = await ctx.api('GET', `/api/web/tasks/${encodeURIComponent(next)}`);
         about = following = next;

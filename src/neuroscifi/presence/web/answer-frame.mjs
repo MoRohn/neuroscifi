@@ -343,13 +343,14 @@ export function drawWhatChanged(wc, { h = builtIn } = {}) {
 }
 
 // the calculation form: each assumption editable; `recalc(assumptions)` is the page's request to the server (the
-// page never calculates); nothing is drawn as a result until the server answers
+// page never calculates); nothing is drawn as a result until the server answers. Without `recalc` (Pocket: no request
+// asks again there) the values are read only
 export function drawCalculation(c, { h = builtIn, recalc = null } = {}) {
   const m = calculation(c);
   if (!m) return null;
   const W = STRUCTURED_WORDS;
   const inputs = m.assumptions.map((a, i) => h('input', { type: 'text', inputmode: 'decimal', class: 'answerinput', id: `calc-${i}`,
-    value: a.value, 'data-name': a.name, 'data-unit': a.unit }));
+    value: a.value, 'data-name': a.name, 'data-unit': a.unit, readonly: typeof recalc !== 'function' }));
   const form = h('form', { class: 'answercalc', novalidate: true, onsubmit: (ev) => {
     ev.preventDefault();
     if (typeof recalc === 'function') {

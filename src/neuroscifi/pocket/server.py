@@ -209,7 +209,8 @@ class Store:
            queued is answered by 1 or 3 first, so a term added to the screen since never refuses a queued question.
            A refusal is counted toward REFUSALS_PER_HOUR.
         5. `submit()`; a result reporting `replayed` (the key found inside the individual's own transaction, by
-           another process) is not counted. A new key is recorded with the task `submit` returned."""
+           another process) is not counted, nor one that queued nothing (a resume card or one question back, V1 K4:
+           a read). A new key is recorded with the task `submit` returned."""
         with _RATE_LOCK:
             now = self.clock()
             if request is not None:
@@ -245,9 +246,9 @@ class Store:
                         db.execute("INSERT INTO refusals VALUES(?,?)", (family, now))
                     return answer
             result = submit()
-            replayed = isinstance(result, dict) and result.get("replayed")
+            queued = isinstance(result, dict) and bool(result.get("id")) and not result.get("replayed")
             with closing(connect(self.path)) as db, db:
-                if not replayed:
+                if queued:
                     db.execute("INSERT INTO submissions VALUES(?,?)", (family, now))
                 if request is not None and isinstance(result, dict) and result.get("id"):
                     db.execute("INSERT OR IGNORE INTO outbox_requests VALUES(?,?,?,?)",
@@ -893,11 +894,17 @@ def research(server, token, route, data, raw=b"", headers=None):
                 raise ValueError()
             ident = event_id(data["id"])
             try:
-                return 200, task_detail(orchestrator.get(db, ident, family=digest), db)
+                out = task_detail(orchestrator.get(db, ident, family=digest), db)
             except NotFound:
                 if not (follows and followable(db, ident)):
                     raise
-                return 200, task_detail(orchestrator.get(db, ident), db) | {"followed": True}
+                out = task_detail(orchestrator.get(db, ident), db) | {"followed": True}
+            if follows:     # V1 P-d: the calculation the owner kept, read only, on the owner's own devices only
+                from ..webcortex import whatif
+                calculation = whatif.kept(db, ident, time.time())
+                if calculation is not None:
+                    out["calculation"] = calculation
+            return 200, out
         except (NotFound, Conflict):
             return 404, {}  # another family's task, a forgotten one, or web access switched off meanwhile
         except ValidationError:

@@ -8,7 +8,7 @@ import {liveRows} from "./field-model.mjs";
 import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
 import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
-import { agentText } from "./presence/agent.mjs"; import { drawAnswer } from "./presence/answer-frame.mjs"; import { passageLink } from "./presence/answer-model.mjs";
+import { agentText } from "./presence/agent.mjs"; import { drawAnswer, drawCalculation } from "./presence/answer-frame.mjs"; import { passageLink } from "./presence/answer-model.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
 // Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS.
@@ -438,6 +438,7 @@ function show(t,saved=false){
     }
     view.append(ol);frameAbove(t,r,view);
   }else if(!saved)view.append(node("p",active(t)?agentText("The report appears here when {agent} finishes."):"No report was produced."));
+  const calc=t.calculation?drawCalculation(t.calculation):null;if(calc)view.append(calc);   // V1 P-d: the owner's kept one, read only
   const actions=node("div",null,"buttons");
   if(r&&"speechSynthesis" in window&&spoken(r).length){
     const aloud=node("button",reading?.id===t.id?"Stop reading":"Read aloud");aloud.id="readaloud";

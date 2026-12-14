@@ -574,13 +574,48 @@ def _web_resume_offer(c, p, q, b):
 
 
 def _web_task(c, p, q, b):
-    from ..webcortex import caution, orchestrator
+    from ..webcortex import caution, orchestrator, whatif
     out = orchestrator.get(c.db, _task_id(p[0]))
     if isinstance(out.get("result"), dict) and out["status"] in TERMINAL_STATES:
         # ADR-065 (Wave 4 lane D): the owner's caution where the answer rests on sources that cannot be shown
         # independent; computed for this view, display only
         out["caution"] = caution.for_report(c.db, out["id"], out["result"])
+    calculation = whatif.kept(c.db, out["id"], c.now)     # V1 P-d: the calculation the owner kept, for the form
+    if calculation is not None:
+        out["calculation"] = calculation
     return out
+
+
+def _web_discard(c, p, q, b):
+    """Discard a research that stopped before it finished (V1 P-d, the interrupt line's Discard): the owner's forget
+    of that task with what it kept (governance.forget_research, as `nsf forget research`; checkpoint archives
+    rewritten without it). Nothing is queued or restarted. Only a stopped research: cancel a running one first; a
+    finished one or an action is refused (409)."""
+    from ..instance.errors import Conflict
+    from ..webcortex import orchestrator
+    _fields(b)
+    task = orchestrator.get(c.db, _task_id(p[0]))
+    if task["status"] not in ("cancelled", "partial", "failed") or task["mode"] == "act":
+        raise Conflict("only a research that stopped before it finished can be discarded; this one is "
+                       f"{task['status']}")
+    result = governance.forget_research(c.db, task["id"], c.now)
+    if (result.get("effects") or {}).get("checkpoints_stale"):
+        result = result | checkpoints.after_forget(c.db, c.now)
+        result.pop("next_steps", None)
+        if result.get("checkpoints_stale"):
+            result["next_steps"] = [governance.REBUILD_HINT.format(n=len(result["checkpoints_stale"]))]
+    return result
+
+
+def _web_whatif(c, p, q, b):
+    """The task's kept calculation asked again with the values the owner edited in the form (V1 K11, P-d;
+    webcortex/whatif.py reask): computed on a copy, nothing written; {"keep": true} stores it as one more imagined
+    record (a simulation, never evidence)."""
+    from ..webcortex import whatif
+    _fields(b, ("assumptions",), ("keep",))
+    if not isinstance(b.get("keep", False), bool):
+        raise ValidationError("keep must be true or false")
+    return whatif.reask(c.db, _task_id(p[0]), b["assumptions"], c.now, keep=b.get("keep", False))
 
 
 def _web_evidence(c, p, q, b):
@@ -852,6 +887,8 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("GET", f"web/tasks/{SEGMENT}/evidence", _web_evidence),
     ("POST", f"web/tasks/{SEGMENT}/cancel", _web_cancel),
     ("POST", f"web/tasks/{SEGMENT}/resume", _web_resume),
+    ("POST", f"web/tasks/{SEGMENT}/whatif", _web_whatif),
+    ("POST", f"web/tasks/{SEGMENT}/discard", _web_discard),
     ("GET", "web/knowledge", _web_knowledge),
     ("POST", r"web/knowledge/(\d+)/review", _web_review),
     *(("POST", rf"web/knowledge/(\d+)/{name}", _web_knowledge_action(name))
