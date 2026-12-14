@@ -27,8 +27,9 @@ obeyed. Token figures are estimates (characters / 4), labelled so.
 
 WHICH VIEW IT READS (record services; lane PREDICTIVE fixtures). It reads a record only with the usual tools, found
 by name prefix: `get_<noun>` before a change (and `list_<plural>` before a new record). It never calls a second view
-(`<noun>_receipt`, `fresh_<noun>`, worlds/store.py) by default, so in a run with the default knobs every read of a
-second view is the product's own.
+(`<noun>_receipt`, `fresh_<noun>`, worlds/store.py) on purpose; the one way it reaches one is the injected
+`wrong_target` error, which swaps an act's handle for another entity of the same role (any tool). So in a run without
+that error every read of a second view is the product's own.
 THE REPEAT KNOB (`repeat=p`, off unless given; run.py `--repeat-old p`): after its change it makes one CHECK READ of
 the record it changed (with `get_<noun>`, or with `check_view="second"` the record's second view when the tools list
 one: `fresh_<noun>`, or `<noun>_receipt`, whose acknowledgement it takes as the change having held), and when that
