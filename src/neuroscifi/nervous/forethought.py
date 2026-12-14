@@ -120,6 +120,8 @@ VIEW_SAID = {"changed": "(the new value)", "old": "(the earlier value)", "other"
 VIEW_SHOWS = {"changed": "shows the change", "old": "still shows the earlier value",
               "other": "shows a value that neither the update nor the earlier reading had"}
 LABEL_MAX = 80
+LABEL_MIN = 4                            # a shorter label is never offered: it would match inside any answer
+ROLE_WORDS = ("the usual list", "the usual view", "one view", "another view", "view", "list")   # the question's own
 QUESTION_PHASE = "question"
 CHECKING = "The service accepted the update. I'm checking whether the record changed."
 READING = "Reading the record."
@@ -770,11 +772,14 @@ class Forethought:
         return [(t, w.readings[t]) for t in w.order if w.readings.get(t) in ("changed", "old", "other")]
 
     def labels(self, tools) -> dict:
-        """tool -> what the server calls it for a person (module docstring, the owner question)."""
+        """tool -> what the server calls it for a person (module docstring, the owner question). A title shorter than
+        LABEL_MIN, equal to one of the question's own role words, missing, flagged, or the same as another choice's is
+        not offered: that choice is "view 1", "view 2" (its position), with the server's title in quotes after it in
+        the question (`self.said`) when it has a clean one."""
         provider = self.provider()
         described = provider.described(self.loop.env) if hasattr(provider, "described") else {}
         secrets = tuple(self.loop.s.secrets.values())
-        out = {}
+        out, titles = {}, {}
         for tool in tools:
             rec = described.get(tool) or {}
             text = " ".join(str(rec.get("title") or "").split())
@@ -782,13 +787,23 @@ class Forethought:
                 first = " ".join(str(rec.get("description") or "").split())
                 text = first.split(". ")[0].rstrip(".").strip()
             text, _, flagged = hygiene.clean(text, secrets=secrets) if text else ("", 0, True)
-            out[tool] = text[:LABEL_MAX].rstrip() if text and not flagged else tool
+            text = text[:LABEL_MAX].rstrip() if text and not flagged else ""
+            titles[tool] = text
+            out[tool] = text if len(text) >= LABEL_MIN and _norm(text) not in ROLE_WORDS else ""
         alike = [t for t in out if [_norm(v) for v in out.values()].count(_norm(out[t])) > 1]
-        return {t: (t if t in alike else label) for t, label in out.items()}
+        labels = {t: label if label and t not in alike else f"view {i}" for i, (t, label) in enumerate(out.items(), 1)}
+        self.said = {t: f"\u201c{label}\u201d" if label == out[t] else
+                     f"\u201c{label}\u201d" + (f" (\u201c{titles[t]}\u201d)" if titles[t] else "")
+                     for t, label in labels.items()}
+        return labels
 
     def views_details(self, w: Write, seen, labels, *, values: bool) -> str:
-        """The question's own sentences: what each view showed and the views offered (module docstring)."""
+        """The question's own sentences: what each view showed and the views offered, numbered (module docstring)."""
         final = foresee.final_reader(self.views(w.tool))
+        said = getattr(self, "said", {})
+
+        def named(tool):
+            return said.get(tool) or f"\u201c{labels[tool]}\u201d"
         parts, first = [], True
         for tool, reading in seen:
             if final is not None and tool == final.tool:
@@ -801,10 +816,12 @@ class Forethought:
                     VIEW_SAID[reading]
             else:
                 what = VIEW_SHOWS.get(reading, "shows nothing of the record")
-            parts.append(f"{role}, \u201c{labels[tool]}\u201d, {what}")
+            parts.append(f"{role}, {named(tool)}, {what}")
         text = "; ".join(parts)
-        choices = " or ".join(f"\u201c{labels[t]}\u201d" for t, _ in seen)
-        return f"{text[:1].upper()}{text[1:]}. Which one is right for this place? Answer with one of: {choices}."
+        choices = ", ".join(f"{i} for {named(t)}"
+                            for i, (t, _) in enumerate(seen, 1))
+        numbers = " or ".join(str(i) for i in range(1, len(seen) + 1))
+        return f"{text[:1].upper()}{text[1:]}. Which one is right for this place? Answer {numbers}: {choices}."
 
     def ask_views(self, w: Write) -> None:
         """The owner question (module docstring); the offer is kept in the task's events."""
@@ -1108,19 +1125,16 @@ def _short(value, limit: int = 40) -> str:
 
 
 def chosen_view(offered, text: str) -> str | None:
-    """The one offered view ([label, tool] pairs) an answer names, by its words or its name, or None: an answer equal to
-    one choice; else the choices whose words the answer holds (a choice whose words are part of another one held
-    counts as that other one), when exactly one view remains."""
+    """The one offered view ([label, tool] pairs, in the order the question numbered them) an answer names, or None:
+    the answer is only the choice's number, an exact label or an exact tool name (case and spacing aside); words
+    inside a longer answer ("I don't know") name nothing."""
     said = _norm(text)
     if not said:
         return None
+    if said.isdigit() and 1 <= int(said) <= len(offered):
+        return offered[int(said) - 1][1]
     exact = {tool for label, tool in offered if said in (_norm(label), _norm(tool))}
-    if len(exact) == 1:
-        return next(iter(exact))
-    held = [(_norm(label), tool) for label, tool in offered if _norm(label) and _norm(label) in said]
-    held += [(_norm(tool), tool) for _, tool in offered if _norm(tool) in said]
-    kept = {tool for words, tool in held if not any(words != other and words in other for other, _ in held)}
-    return next(iter(kept)) if len(kept) == 1 else None
+    return next(iter(exact)) if len(exact) == 1 else None
 
 
 def answer(db, current: dict, text: str, now: float) -> dict | None:

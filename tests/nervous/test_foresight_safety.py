@@ -60,3 +60,49 @@ def test_the_same_old_value_after_an_idempotent_update_still_settles_did_not_lan
     views = [foresee.View("list_invoices", None)]
     assert fs.failed(w, views) is True
     assert fs.settled(w, views) == ("not_landed", False)
+
+
+class _Described:
+    def __init__(self, described):
+        self._d = described
+
+    def listed(self, env):
+        return {}
+
+    def described(self, env):
+        return self._d
+
+
+def _labelled(described):
+    fs = object.__new__(forethought.Forethought)
+    fs.loop = SimpleNamespace(env=None, s=SimpleNamespace(secrets={}, providers={}))
+    fs.provider = lambda: _Described(described)
+    return fs, fs.labels(list(described))
+
+
+def test_a_short_title_or_the_questions_own_role_words_are_never_offered_as_a_label():
+    fs, got = _labelled({"a": {"title": "t"}, "b": {"title": "The usual list"}, "c": {"title": "Invoice store"}})
+    assert got == {"a": "view 1", "b": "view 2", "c": "Invoice store"}
+    assert fs.said["a"] == "“view 1” (“t”)"             # the server's title shown after the number
+    assert fs.said["b"] == "“view 2” (“The usual list”)"
+    assert fs.said["c"] == "“Invoice store”"
+
+
+def test_the_answer_is_a_number_a_label_or_a_tool_name_and_nothing_else():
+    offered = [["view 1", "list_t"], ["Invoice store", "get_invoice"]]
+    assert forethought.chosen_view(offered, "I don't know") is None          # held a "t" in the old rule
+    assert forethought.chosen_view(offered, "the invoice store, I think") is None
+    assert forethought.chosen_view(offered, "1") == "list_t"
+    assert forethought.chosen_view(offered, " INVOICE store. ") == "get_invoice"
+    assert forethought.chosen_view(offered, "Get_Invoice") == "get_invoice"
+    assert forethought.chosen_view(offered, "view 1") == "list_t"
+    assert forethought.chosen_view(offered, "3") is None and forethought.chosen_view(offered, "0") is None
+
+
+def test_the_question_numbers_its_choices():
+    fs, labels = _labelled({"a": {"title": "Invoice store"}, "b": {"title": "ab"}})
+    w = forethought.Write("update_invoice", {}, "INV-1", "update", 1)
+    fs.views = lambda acting=None: []
+    text = fs.views_details(w, [("a", "changed"), ("b", "old")], labels, values=False)
+    assert text.endswith("Which one is right for this place? Answer 1 or 2: 1 for “Invoice store”, "
+                         "2 for “view 2” (“ab”).")
