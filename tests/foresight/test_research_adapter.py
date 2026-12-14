@@ -479,17 +479,31 @@ def test_a_resumed_task_reads_in_the_order_its_reorder_saved(tmp_path, monkeypat
         bench.close()
 
 
+def test_the_announcers_own_page_with_an_observing_sentence_is_not_independent():
+    text = f"Our lab tested three Tessar-5 sensors on a test rig: {CLAIM.lower()}."
+    assert foresee.observing(text, TERMS)
+    assert foresee.classify(text, "www.kaldersystems.example", TERMS, {"kalder"}) == "own"
+    assert foresee.classify(text, "sensorlab.example", TERMS, {"kalder"}) == "observed"
+
+
+def test_a_candidate_on_the_announcers_host_is_not_promoted():
+    snippet = "Our lab tested three Tessar-5 sensors and measured 40 months."
+    assert foresee.candidate_origin("Test results", snippet, "www.kaldersystems.example", {"kalder"}, set()) == "same"
+    assert foresee.candidate_origin("Test results", snippet, "sensorlab.example", {"kalder"}, set()) == "other"
+    assert foresee.candidate_origin("Test results", snippet, "www.sensorlab.example", set(), {"sensorlab.example"}) == "same"
+
+
 # ---- the sentence (item 4) ------------------------------------------------------------------------------------------
 
 MISSING = "All three accounts trace back to one announcement. Independent confirmation is still missing."
-CONFIRMED = "Three accounts trace back to one announcement. One independent source confirms it."
+CONFIRMED = "Three accounts trace back to one announcement. One account reports its own check."
 
 
 @pytest.mark.parametrize("cues, accounts, independent, text", [
     (["common_origin", "redundant_confirmation"], 3, 0, MISSING),
     (["common_origin", "independent_observation"], 3, 1, CONFIRMED),
     (["common_origin", "independent_observation"], 2, 2,
-     "Two accounts trace back to one announcement. Two independent sources confirm it."),
+     "Two accounts trace back to one announcement. Two accounts report their own checks."),
     (["common_origin", "redundant_confirmation"], 1, 0,
      "The one account traces back to one announcement. Independent confirmation is still missing."),
     (["common_origin", "redundant_confirmation"], 12, 0,

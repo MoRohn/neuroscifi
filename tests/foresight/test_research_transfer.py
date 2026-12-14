@@ -50,7 +50,7 @@ def test_the_sentence_is_shown_and_true_in_the_active_arms_only(rows):
         assert c["announcement-only"]["sentence"] == ("All three accounts trace back to one announcement. "
                                                       "Independent confirmation is still missing.")
         assert c["announcement-plus-independent"]["sentence"] == ("Three accounts trace back to one announcement. "
-                                                                  "One independent source confirms it.")
+                                                                  "One account reports its own check.")
         assert c["announcement-only"]["sentence_true"] and c["announcement-plus-independent"]["sentence_true"]
 
 

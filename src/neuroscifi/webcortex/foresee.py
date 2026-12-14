@@ -21,9 +21,10 @@ THE DOMAIN RULE (one page that supports the statement; sentences split at . ! ?)
   added, wrote, states, claims, expects, describes, promises, made) whose subject is "the company/firm/maker/
   manufacturer" or a capitalised name (the announcing PARTY: its first word not a common sentence opening, lowercased,
   is the party's key).
-- The page is `observed` (it rests on its own observation) when it has an observing sentence, whatever else it
-  quotes: a report that quotes a release AND adds its own measurement is independent. Otherwise it is `own` (the
-  announcing party's own page) when its host's name contains a party key named on a page read; otherwise `derived`
+- The page is `own` (the announcing party's own page) when its host's name contains a party key named on a page
+  read: whatever it says of its own checks, it is not independent. Otherwise it is `observed` (it rests on its own
+  observation) when it has an observing sentence, whatever else it quotes: a report that quotes a release AND adds
+  its own measurement is independent. Otherwise it is `derived`
   when it has an attributing sentence or quotes (in double quotes, 20 characters or more) a sentence another page
   read also carries; otherwise `unattributed`.
 
@@ -139,11 +140,11 @@ def classify(text: str, host: str, statement_terms: set, party_keys, others=()) 
     """The class of one supporting page (PAGE_CLASSES, module docstring). `party_keys`: the parties named on the pages
     read; `others`: the normalised texts of the other pages read (a quote one of them carries is shared)."""
     said = sentences(text)
-    if any(observing(s, statement_terms) for s in said):
-        return "observed"
     label = host_label(host)
     if any(k in label for k in party_keys):
         return "own"
+    if any(observing(s, statement_terms) for s in said):
+        return "observed"
     if any(attributing(s) for s in said):
         return "derived"
     quotes = [_normal(q) for q in _QUOTE.findall(text or "")]
@@ -609,8 +610,8 @@ def sentence(entry) -> str | None:
         lead = "The one account traces" if accounts == 1 else f"All {_number(accounts)} accounts trace"
         return f"{lead} back to one announcement. Independent confirmation is still missing."
     lead = "One account traces" if accounts == 1 else f"{_cap(_number(accounts))} accounts trace"
-    found = "One independent source confirms it." if independent == 1 else \
-        f"{_cap(_number(independent))} independent sources confirm it."
+    found = "One account reports its own check." if independent == 1 else \
+        f"{_cap(_number(independent))} accounts report their own checks."
     return f"{lead} back to one announcement. {found}"
 
 
@@ -635,9 +636,9 @@ def caution(report) -> dict | None:
 def open(run):    # noqa: A001 - the adapter's one entry point, read as foresee.open(run)
     """The run's adapter, or None when the individual's foresight mode is off (or the mode cannot be read: off)."""
     try:
-        mode = fconfig.mode(run.db)
+        mode, parts = fconfig.settings(run.db)
         if mode == "off":
             return None
-        return Adapter(run, mode, fconfig.parts(run.db))
+        return Adapter(run, mode, parts)
     except Exception:          # noqa: BLE001 - foresight never costs a research task anything: it stays off
         return None
