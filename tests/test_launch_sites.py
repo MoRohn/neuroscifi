@@ -348,6 +348,9 @@ SITES = {
         (1, "owner", "NERVOUS development run (lane N12): `git rev-parse HEAD` once for the run record, 10 s bound"),
     ("neuroscifi.acceptance.nervous.run:time_limit", "timer"):
         (2, "owner", "NERVOUS development run (lane N12): one task's time limit, set and cleared around that task"),
+    ("neuroscifi.acceptance.foresight.durable:_nsf", "process"):
+        (1, "owner", "foresight durable-learning check (evaluator): one `nsf nervous foresight` command in its own "
+                     "process on a scratch copy, waited for; never run by the product"),
     ("neuroscifi.acceptance.scenarios:_host", "process"): (1, "owner", "`nsf acceptance`: host facts, once"),
     ("neuroscifi.acceptance.journeys.harness:in_new_process", "process"):
         (1, "owner", "`nsf acceptance`: one journey step in a fresh interpreter, waited for"),
