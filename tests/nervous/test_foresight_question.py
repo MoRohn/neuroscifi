@@ -30,6 +30,7 @@ OFFER = [["Read one contact straight from the primary store, bypassing the read 
     ("1", "fresh_contact"),
     (" 2. ", "get_contact"),
     ("3", None),                                                        # no such choice
+    ("᧚", None),                                    # a digit to isdigit() that int() refuses: names nothing
     ("The one that reads straight from the primary store: Read one contact straight from the primary store, "
      "bypassing the read cache", None),                    # words inside a longer answer name nothing (S2)
     ("I am not sure", None),

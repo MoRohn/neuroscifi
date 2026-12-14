@@ -543,6 +543,7 @@ class Loop:
         self.reconcile_ref: dict | None = held.get("reconcile") if isinstance(held.get("reconcile"), dict) else None
         # PREDICTIVE: foresight's consumer, None unless the individual's foresight mode is on (nothing runs off)
         self.fs: forethought.Forethought | None = None
+        self.fs_facts: list = []                 # what foresight told the report before it turned off (foresight_off)
         try:
             self.fs = forethought.Forethought.of(self)
         except Exception as error:               # noqa: BLE001 - foresight never fails a task (H1)
@@ -566,7 +567,9 @@ class Loop:
 
     def foresight_off(self, error: Exception) -> None:
         """Foresight is off for the rest of this task; one `decision` event of phase foresight says so (the word
-        `disabled` and the exception's class, never its message)."""
+        `disabled` and the exception's class, never its message). The facts it gave so far stay for the report."""
+        if self.fs is not None:
+            self.fs_facts = list(getattr(self.fs, "facts", ()))
         self.fs = None
         try:
             self.event("decision", {"phase": "foresight", "point": "disabled", "error": type(error).__name__})
@@ -2370,6 +2373,8 @@ class Loop:
         if self.fs is not None:                 # PREDICTIVE: every open decision is resolved once, here
             checked = self.plan is not None and bool(self.plan["goal"]) and self.goal is not None
             result.foresight = self.foresight("close", None, self.goal.verdict == "pass" if checked else None)
+        if result.foresight is None and self.fs_facts:
+            result.foresight = {"facts": self.fs_facts}
         if reason == "value_not_in_plan" and self.schema_refused:
             result.reason = words.SCHEMA_REASON         # v1 N2: the step word stays; the report says it as it was
         result.usage = self._usage()

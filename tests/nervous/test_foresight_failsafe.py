@@ -200,3 +200,31 @@ def test_the_research_adapter_reads_the_foresight_row_once(tmp_path, monkeypatch
             monkeypatch.setattr(fconfig, "_meta", real)
     finally:
         db.close()
+
+
+@pytest.mark.parametrize("name", ["before_finish", "close"])
+def test_the_facts_foresight_gave_before_it_turned_off_stay_in_the_report(driven, monkeypatch, name):
+    e = loops.find("echo_lookalike", "set_field", "practice")
+    on = driven(e, mode="active", repeat=None, wrap=loops.Repeats)
+    kept = [f["kind"] for f in on.result()["action"]["foresight"]]
+    assert "suppressed" in kept                                    # the repeat was not made: the report says so
+    monkeypatch.setattr(forethought.Forethought, name, _boom)
+    off = driven(e, mode="active", repeat=None, wrap=loops.Repeats)
+    assert [d["error"] for d in _disabled(off)] == ["OperationalError"]
+    facts = [f["kind"] for f in off.result()["action"]["foresight"]]
+    assert "suppressed" in facts and SECRET not in json.dumps(off.result())
+
+
+def test_a_foresight_failure_in_the_answer_hook_leaves_its_class_in_the_log(tmp_path, monkeypatch, caplog):
+    db, qid, _ = _asked(tmp_path)
+    try:
+        def broken(*args):
+            raise RuntimeError(SECRET)
+        monkeypatch.setattr(forethought, "answer", broken)
+        with caplog.at_level("WARNING", logger=executive.log.name):
+            out = executive.resolve(db, qid, "anything", 2e9)
+        assert out["resolved_at"] is not None and out["web"] is None
+        said = [r.getMessage() for r in caplog.records if r.name == executive.log.name]
+        assert any("RuntimeError" in m for m in said) and not any(SECRET in m for m in said)
+    finally:
+        db.close()
