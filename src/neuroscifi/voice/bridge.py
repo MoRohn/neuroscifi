@@ -850,4 +850,8 @@ def _resumed(answer) -> Reply:
                   actions=[{"kind": "context", "last_task_id": goal["task_id"],
                             "last_objective": goal["objective"][:300]}])
     reply.about.append(("task", goal["task_id"]))
+    rests = (answer.get("what_changed") or {}).get("rests_on") if kind == "what_changed" else None
+    if rests and (rests.get("knowledge") or rests.get("tasks")):      # v1 F3: it goes when any of them is forgotten
+        reply.record["changed"] = {"knowledge": list(rests.get("knowledge") or ()),
+                                   "tasks": list(rests.get("tasks") or ())}
     return reply

@@ -233,7 +233,16 @@ def build(db, task_id, now, *, knowledge=True) -> dict:
                            [d["artifact_id"] for d in drafts or ()])
     out["sent"] = _field(sent, sent is not None and not sent["may_have_been_sent"], [])
     uncertain += [name for name in EFFECTS if not out[name]["settled"]]
+    quoted = [moving[0]["source_id"]] if moving and new is None else []
+    claimed = [r for r in out["source"]["records"] if isinstance(r, str)]
+    from_tasks = {r[0] for sid in quoted for r in db.execute("SELECT task_id FROM web_sources WHERE id=?", (sid,))} \
+        | {r[0] for cid in claimed for r in db.execute("SELECT task_id FROM web_claims WHERE id=?", (cid,))}
+    from_knowledge = {v[k] for name in FIELDS[:4] for v in [out[name]["value"] or {}]
+                      for k in ("knowledge_id", "against_knowledge_id") if isinstance(v.get(k), int)}
     result = {"task_id": task_id, **out, "uncertain": uncertain, "updates": triage.counts(db, task_id),
+              # what the answer quotes besides its own task, by id: a voice reply records it, so that forgetting any
+              # of them takes the reply (instance.governance._forget_what_changed, v1 F3)
+              "rests_on": {"knowledge": sorted(from_knowledge), "tasks": sorted(from_tasks - {task_id})},
               "updates_not_counted": cut,
               "affected": [{k: a[k] for k in ("task_id", "knowledge_id", "relation", "says")} for a in affected],
               "as_of": now, "withheld": []}
@@ -242,7 +251,7 @@ def build(db, task_id, now, *, knowledge=True) -> dict:
 
 
 def _withheld(result) -> dict:
-    out = dict(result, affected=[], withheld=list(FIELDS) + ["affected"],
+    out = dict(result, affected=[], withheld=list(FIELDS) + ["affected"], rests_on={"knowledge": [], "tasks": []},
                uncertain=[n for n in result["uncertain"] if n not in FIELDS])
     for name in FIELDS + EFFECTS:
         out[name] = _field(None, False, [])
