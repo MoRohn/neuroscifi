@@ -139,7 +139,7 @@ def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=No
            "card": card(db, picked["task_id"], now, knowledge=family is None)}
     if kind == "what_changed":
         from . import whatchanged
-        out["what_changed"] = whatchanged.build(db, picked["task_id"], now)
+        out["what_changed"] = whatchanged.build(db, picked["task_id"], now, knowledge=family is None)
     return out
 
 

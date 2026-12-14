@@ -127,8 +127,11 @@ def _disagree(a, b) -> bool:
 def which_project(db, objective, now, *, quote=True) -> dict | None:
     """The one "which project" question for a request that names no project while none is active (spec 5.3): None
     unless the live items it would recall include two that disagree and belong to different projects (or one to a
-    project and one standing). Reads only. Without `quote` (a Pocket family not marked as the owner's: v1 F1) the
-    question names no statement, item or project: the owner's knowledge never reaches that device."""
+    project and one standing). Reads only. Without `quote` (a Pocket family not marked as the owner's) None: the
+    question itself would tell that device that what the owner knows differs by project (v1 F3; v1 F1 had taken its
+    statements out); its request goes on with no project, so only standing items are recalled."""
+    if not quote:
+        return None
     from . import intent, knowledge
     items = [i for i in knowledge.query(db, objective, now)["items"] if intent.covers(i, objective)]
     pairs = [(a, b) for i, a in enumerate(items) for b in items[i + 1:]
@@ -137,9 +140,6 @@ def which_project(db, objective, now, *, quote=True) -> dict | None:
         return None
     ask = ("Which project is this for? Ask again starting with «for project NAME:», or say «no project» to use only "
            "what applies everywhere.")
-    if not quote:
-        return {"kind": "which_project", "objective": objective, "projects": [], "knowledge_ids": [],
-                "question": f"What I know about this differs by project. {ask}"}
     shown = list(dict.fromkeys(x["id"] for pair in pairs for x in pair))[:4]
     by_id = {i["id"]: i for i in items}
     names = sorted({by_id[k]["project"] or "" for k in shown})

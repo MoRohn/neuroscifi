@@ -76,7 +76,13 @@ def _rests_on_forgotten(db, report) -> bool:
     return any(db.execute("SELECT 1 FROM web_knowledge WHERE id=?", (i,)).fetchone() is None for i in made)
 
 
-def build(db, task_id, now) -> dict:
+def build(db, task_id, now, *, knowledge=True) -> dict:
+    """The what-changed answer of `task_id` (module docstring). Without `knowledge` (the asker is a Pocket family not
+    marked as the owner's, v1 F3, as resume.card's) the fields that quote the owner's knowledge or name it (FIELDS, the
+    earlier answers resting on it) are withheld: value None, no records, named in `withheld`, never quoted in the
+    sentence."""
+    if not knowledge:
+        return _withheld(build(db, task_id, now))
     from . import knowledge
     task = state.task(db, task_id)
     report = task["result"] if isinstance(task.get("result"), dict) else {}
@@ -167,9 +173,18 @@ def build(db, task_id, now) -> dict:
     result = {"task_id": task_id, **out, "uncertain": uncertain, "updates": triage.counts(db, task_id),
               "updates_not_counted": cut,
               "affected": [{k: a[k] for k in ("task_id", "knowledge_id", "relation", "says")} for a in affected],
-              "as_of": now}
+              "as_of": now, "withheld": []}
     result["sentence"] = sentence(result)
     return result
+
+
+def _withheld(result) -> dict:
+    out = dict(result, affected=[], withheld=list(FIELDS) + ["affected"],
+               uncertain=[n for n in result["uncertain"] if n not in FIELDS])
+    for name in FIELDS:
+        out[name] = _field(None, False, [])
+    out["sentence"] = sentence(out)
+    return out
 
 
 def sentence(r) -> str:
@@ -197,4 +212,6 @@ def sentence(r) -> str:
         parts.append(f"{len(r['affected'])} earlier answer(s) rest on the replaced version.")
     if r["uncertain"]:
         parts.append("Not established: " + ", ".join(n.replace("_", " ") for n in r["uncertain"]) + ".")
+    if r.get("withheld"):
+        parts.append("Withheld on this device: " + ", ".join(n.replace("_", " ") for n in r["withheld"]) + ".")
     return " ".join(parts)
