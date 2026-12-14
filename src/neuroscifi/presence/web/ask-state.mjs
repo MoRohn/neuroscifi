@@ -884,7 +884,8 @@ function continuityModel(a, app, offer, followed) {
     const cutOff = own(goal, 'mode') === 'act' && question && /^web:action:/.test(String(own(question, 'scope'))) && String(own(question, 'scope')).slice(11) === id;
     // continue: the research from its checkpoint (the existing requeue), or an action cut off midway through its
     // question (a continuation that reads the place back first); discard: that question answered no (recorded only),
-    // or, for research on the console, the owner's forget of it and what it kept (POST /api/web/tasks/<id>/discard)
+    // or, for a cancelled or failed research on the console, the owner's forget of it and what it kept (POST
+    // /api/web/tasks/<id>/discard; a partial one is a report finished with gaps: forgotten as research, not here)
     // none for a task followed read only, asked on another of the owner's surfaces (V1 P-e)
     if (!followed && cutOff && app === 'console') {
       actions.push(act(app, 'continue', { label: C.continueAction, task: id, question: own(question, 'id') }));
@@ -892,7 +893,7 @@ function continuityModel(a, app, offer, followed) {
     } else if (!followed && step === 'continue' && own(nextStep, 'recoverable') === true) {
       actions.push(act(app, 'continue', { label: C.continue, task: id }));
     }
-    if (!followed && !cutOff && app === 'console' && own(goal, 'mode') !== 'act') actions.push(act(app, 'discard', { label: C.discard, task: id }));
+    if (!followed && !cutOff && app === 'console' && own(goal, 'mode') !== 'act' && status !== 'partial') actions.push(act(app, 'discard', { label: C.discard, task: id }));
   }
   const item = (text, state = 'note') => ({ state, text });
   const notEstablished = [item(C.notEstablished, 'uncertain')];

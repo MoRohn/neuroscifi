@@ -3,6 +3,8 @@ answer for the console's active project (webcortex/resume.py answer), read witho
 one continuation from it, and the owner's choice among a "which_task" question's candidates is ?task=<id>. Expected
 values are written from the spec: unresolved work first, two or more of it one question, the owner's own tasks only
 (never an autonomous one), nothing remembered for follow-ups by merely offering."""
+import pytest
+
 from neuroscifi.instance import store
 from neuroscifi.webcortex import orchestrator, projects
 from test_console_web import MISSING, T0, enable, idle, instance, web  # noqa: F401 - fixtures
@@ -146,3 +148,26 @@ def test_only_a_stopped_research_can_be_discarded(idle):  # noqa: F811
     assert idle.post(f"/api/web/tasks/{MISSING}/discard", {})[0] == 404
     assert idle.post(f"/api/web/tasks/{running['id']}/discard", {"x": 1})[0] == 400
     assert rows(idle, "SELECT count(*) FROM web_tasks") == [(1,)]
+
+
+@pytest.mark.parametrize("status", ["partial", "failed"])
+def test_a_finished_report_with_gaps_is_not_discarded_a_failed_research_is(idle, status):  # noqa: F811
+    """Lane f2 (code review LOW): `partial` is a report the research finished with gaps (budget spent, a stage lost):
+    forgetting it is the owner's forget of a research (nsf forget research), not the interrupt line's Discard. A
+    failed research is discarded as a cancelled one is (control)."""
+    enable(idle)
+    task = asked(idle, "What is the latest Kestrel release?")
+    db = store.open_existing(idle.path)
+    try:
+        from neuroscifi.webcortex import state as wstate
+        with store.write(db):
+            wstate.update_task(db, task["id"], T0 + 20, status=status, stage=None, finished_at=T0 + 20)
+    finally:
+        db.close()
+    status_code, out = idle.post(f"/api/web/tasks/{task['id']}/discard", {})
+    if status == "partial":
+        assert status_code == 409 and "partial" not in out["error"] and "finished with gaps" in out["error"]
+        assert rows(idle, "SELECT count(*) FROM web_tasks WHERE id=?", task["id"]) == [(1,)]
+    else:
+        assert status_code == 200 and out["status"] == "forgotten"
+        assert idle.get(f"/api/web/tasks/{task['id']}")[0] == 404

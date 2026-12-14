@@ -152,3 +152,32 @@ def test_an_endpoint_off_this_host_gets_no_working_memory_without_the_owners_wor
         assert out["status"] == "model", out
         assert (asked(fake) is not None) is carried
         assert evidence(fake) == msgs[1]["content"]
+
+
+def test_a_working_memory_that_cannot_be_assembled_is_said_in_the_limitations(individual, fake, key_file, tmp_path,
+                                                                                monkeypatch):
+    """Lane f2 (code review LOW): a task whose records cannot assemble its working memory (forgotten meanwhile: not
+    found) is asked as before, without it, and the report's limitations say so; any other error is not swallowed.
+    Control: an assembled working memory adds no such limitation."""
+    db = individual
+    zephyr(db)
+    report = copy.deepcopy(REPORT)
+    fake.replies += [reply(), {"content": json.dumps({"issues": [], "gaps": []})}]
+    out = reasoning.apply(db, report, None, question=Q, now=T0 + 10, task_id="forgotten",
+                          gateway=make_gateway(fake, key_file, tmp_path))
+    assert out["status"] == "model" and asked(fake) is None
+    said = [x for x in report["limitations"] if x.startswith("Working memory not included")]
+    assert len(said) == 1 and "forgotten" in said[0]
+    control = copy.deepcopy(REPORT)
+    fake.replies += [reply(), {"content": json.dumps({"issues": [], "gaps": []})}]
+    reasoning.apply(db, control, None, question=Q, now=T0 + 10, task_id="now",
+                    gateway=make_gateway(fake, key_file, tmp_path))
+    assert not [x for x in control["limitations"] if x.startswith("Working memory not included")]
+
+    def broken(*a, **k):
+        raise ZeroDivisionError("a bug, not a missing record")
+    monkeypatch.setattr(working_memory, "assemble", broken)
+    fake.replies += [reply(), {"content": json.dumps({"issues": [], "gaps": []})}]
+    with pytest.raises(ZeroDivisionError):
+        reasoning.apply(db, copy.deepcopy(REPORT), None, question=Q, now=T0 + 10, task_id="now",
+                        gateway=make_gateway(fake, key_file, tmp_path))

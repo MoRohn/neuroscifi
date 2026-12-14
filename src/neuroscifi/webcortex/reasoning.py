@@ -3409,14 +3409,17 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
     if db is not None and task_id is not None and (gw.locality()[0] == "loopback" or gw.cfg.remote_private_memory):
         # V1 K13: the turn's working memory, cut to the room the call leaves (none when not even its goal fits); the
         # owner's records, so off this host only with remote_private_memory, as memory statements (gateway.screen)
+        import sqlite3
+        from ..instance.errors import InstanceError
+        from . import working_memory
         try:
-            from . import working_memory
             room = memory_room(gw.cfg, messages(b, presentation))
             memory = working_memory.assemble(db, task_id, now, limit=max(room, 0))
             if room > 0 and not memory["over_limit"]:
                 b["working_memory"] = {"goal": memory["goal"], "sections": memory["sections"]}
-        except Exception:                 # a task its records cannot assemble: asked as before, without it
-            pass
+        except (InstanceError, sqlite3.Error) as exc:   # a task its records cannot assemble: asked as before, without
+            report.setdefault("limitations", []).append(   # it, and the report says so
+                f"Working memory not included in the model request: its records could not be read ({exc})"[:300])
     deadline = None
     if time_left is not None:
         if time_left < MIN_MODEL_SECONDS:

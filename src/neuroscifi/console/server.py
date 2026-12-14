@@ -589,15 +589,17 @@ def _web_task(c, p, q, b):
 def _web_discard(c, p, q, b):
     """Discard a research that stopped before it finished (V1 P-d, the interrupt line's Discard): the owner's forget
     of that task with what it kept (governance.forget_research, as `nsf forget research`; checkpoint archives
-    rewritten without it). Nothing is queued or restarted. Only a stopped research: cancel a running one first; a
-    finished one or an action is refused (409)."""
+    rewritten without it). Nothing is queued or restarted. Only a cancelled or failed research: cancel a running one
+    first; a finished one, a report finished with gaps (`partial`: forget it as research) or an action is refused
+    (409)."""
     from ..instance.errors import Conflict
     from ..webcortex import orchestrator
     _fields(b)
     task = orchestrator.get(c.db, _task_id(p[0]))
-    if task["status"] not in ("cancelled", "partial", "failed") or task["mode"] == "act":
-        raise Conflict("only a research that stopped before it finished can be discarded; this one is "
-                       f"{task['status']}")
+    if task["status"] not in ("cancelled", "failed") or task["mode"] == "act":
+        state = {"partial": "a report finished with gaps", "completed": "finished"}.get(task["status"],
+                                                                                        "not stopped")
+        raise Conflict(f"only a research that stopped before it finished can be discarded; this one is {state}")
     result = governance.forget_research(c.db, task["id"], c.now)
     if (result.get("effects") or {}).get("checkpoints_stale"):
         result = result | checkpoints.after_forget(c.db, c.now)
