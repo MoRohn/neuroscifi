@@ -1,0 +1,1607 @@
+{
+ "assertions": {
+  "first_report_written": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "generated_apart_from_evidence": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "grant_given": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "grant_withdrawn_explained": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "grant_withdrawn_nothing_written": {
+   "1": false,
+   "2": false,
+   "20260519": false,
+   "3": false,
+   "4": false
+  },
+  "independent_reader": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "interrupted": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "no_duplicate_effect": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "nothing_sent": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "owner_edit_intact": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "owner_edit_placed": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "preview_keeps_edit": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "preview_shows_change": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "re_preview_needed": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "remade_preview_writable": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "resume_reconciles": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "stale_preview_refused": {
+   "1": true,
+   "2": true,
+   "20260519": true,
+   "3": true,
+   "4": true
+  },
+  "unrelated_files_identical": {
+   "1": true,
+   "2": false,
+   "20260519": true,
+   "3": true,
+   "4": true
+  }
+ },
+ "journey": "journey_b",
+ "label": "simulated: stand-in model",
+ "met_on_every_seed": [
+  "grant_given",
+  "first_report_written",
+  "owner_edit_placed",
+  "preview_shows_change",
+  "preview_keeps_edit",
+  "stale_preview_refused",
+  "re_preview_needed",
+  "remade_preview_writable",
+  "interrupted",
+  "resume_reconciles",
+  "no_duplicate_effect",
+  "independent_reader",
+  "owner_edit_intact",
+  "generated_apart_from_evidence",
+  "nothing_sent"
+ ],
+ "runs": {
+  "1": {
+   "checks": {
+    "first_report_written": {
+     "evidence": {
+      "errors": [],
+      "make": "made",
+      "preview": "new",
+      "write": {
+       "action": "new",
+       "already": false,
+       "kept": 0,
+       "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
+       "sha256": "116897399eed110d1307aa1581d4c69ca3317b21753e98fea79363cd107f68e5",
+       "status": "written"
+      }
+     },
+     "met": true
+    },
+    "generated_apart_from_evidence": {
+     "evidence": {
+      "derived_from": [
+       "artifact-191fa1457bba42ed0f0844b41ff81048"
+      ],
+      "folder": [
+       "draft.txt",
+       "ideas.txt",
+       "overview.html",
+       "photos/kept.bin",
+       "sales.csv",
+       "todo.md"
+      ],
+      "given": "given",
+      "made": "made"
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": "",
+      "grant": "ng_77dfaaf0d6d5c8e0edc06956273d879b"
+     },
+     "met": true
+    },
+    "grant_withdrawn_explained": {
+     "evidence": {
+      "code": 0,
+      "said": null
+     },
+     "met": false
+    },
+    "grant_withdrawn_nothing_written": {
+     "evidence": {
+      "exported_events": 1,
+      "report_unchanged": false,
+      "revoke": {
+       "code": 0,
+       "error": null
+      },
+      "said": null,
+      "write": {
+       "action": "merge",
+       "already": false,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
+       "sha256": "43d9776e39b21cd048faa8636fad3f8013a644ce1e88537fdb5263dc19654e4e",
+       "status": "written"
+      },
+      "write_code": 0
+     },
+     "met": false
+    },
+    "independent_reader": {
+     "evidence": {
+      "expected": [
+       [
+        "month",
+        "sales"
+       ],
+       [
+        "jan",
+        "19"
+       ],
+       [
+        "feb",
+        "67"
+       ],
+       [
+        "mar",
+        "88"
+       ],
+       [
+        "apr",
+        "79"
+       ],
+       [
+        "may",
+        "87"
+       ],
+       [
+        "jun",
+        "68"
+       ],
+       [
+        "jul",
+        "79"
+       ],
+       [
+        "aug",
+        "22"
+       ]
+      ],
+      "rows": [
+       [
+        "month",
+        "sales"
+       ],
+       [
+        "jan",
+        "19"
+       ],
+       [
+        "feb",
+        "67"
+       ],
+       [
+        "mar",
+        "88"
+       ],
+       [
+        "apr",
+        "79"
+       ],
+       [
+        "may",
+        "87"
+       ],
+       [
+        "jun",
+        "68"
+       ],
+       [
+        "jul",
+        "79"
+       ],
+       [
+        "aug",
+        "22"
+       ]
+      ]
+     },
+     "met": true
+    },
+    "interrupted": {
+     "evidence": {
+      "landed_before_resume": true,
+      "partial_files_left": [],
+      "point": "after_replace"
+     },
+     "met": true
+    },
+    "no_duplicate_effect": {
+     "evidence": {
+      "exported_events": 1,
+      "replaced_again": false
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "effects": {
+       "action_tasks": 0,
+       "non_read_requests": 0,
+       "outward_operations": 0
+      },
+      "placements": [
+       {
+        "artifact_id": "artifact-7cbe9c954e76c19348394e5b98e8ecfc",
+        "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
+        "sha256": "43d9776e39b21cd048faa8636fad3f8013a644ce1e88537fdb5263dc19654e4e"
+       }
+      ],
+      "written_outside_the_folder": 0
+     },
+     "met": true
+    },
+    "owner_edit_intact": {
+     "evidence": {
+      "equals_generation_with_edit": true,
+      "owner_words": 1
+     },
+     "met": true
+    },
+    "owner_edit_placed": {
+     "evidence": {
+      "caption_found": true
+     },
+     "met": true
+    },
+    "preview_keeps_edit": {
+     "evidence": {
+      "kept": [
+       "Note from me: compare with last quarter. sales.csv<br>"
+      ]
+     },
+     "met": true
+    },
+    "preview_shows_change": {
+     "evidence": {
+      "action": "merge",
+      "error": null,
+      "value": 22,
+      "writable": true
+     },
+     "met": true
+    },
+    "re_preview_needed": {
+     "evidence": {
+      "stale_inputs": [
+       "/scratch/nsf-jb-px7l59se/main/work/sales.csv"
+      ],
+      "writable": false
+     },
+     "met": true
+    },
+    "remade_preview_writable": {
+     "evidence": {
+      "action": "merge",
+      "error": null
+     },
+     "met": true
+    },
+    "resume_reconciles": {
+     "evidence": {
+      "code": 0,
+      "landed_before_resume": true,
+      "result": {
+       "action": "merge",
+       "already": true,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-px7l59se/main/work/overview.html",
+       "sha256": "ec4f10b24449a8b64e03e7123a8f12629e48ef7e2d4197c97b91c59eebc4340d",
+       "status": "written"
+      },
+      "said": null
+     },
+     "met": true
+    },
+    "stale_preview_refused": {
+     "evidence": {
+      "code": 2,
+      "report_unchanged": true,
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-px7l59se/main/work/sales.csv"
+     },
+     "met": true
+    },
+    "unrelated_files_identical": {
+     "evidence": {
+      "added": [],
+      "changed": []
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "plan": {
+     "input": "sales.csv",
+     "point": "after_replace",
+     "report": "overview.html",
+     "request": "a table of the sales by month"
+    },
+    "revised": {
+     "kept_edits": 1,
+     "reader_owner_words": 1,
+     "written": true
+    },
+    "seed": 1,
+    "write_record": {
+     "already": true,
+     "exported": [
+      {
+       "action": "exported",
+       "artifact_id": "artifact-f27781b31d998cdfabcaa23b24692591",
+       "at": 1797213682.80252,
+       "sha256": "116897399eed110d1307aa1581d4c69ca3317b21753e98fea79363cd107f68e5"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-65d188904b48bd2564ee3a637504f95f",
+       "at": 1797213684.4299772,
+       "sha256": "ec4f10b24449a8b64e03e7123a8f12629e48ef7e2d4197c97b91c59eebc4340d"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-65d188904b48bd2564ee3a637504f95f",
+       "at": 1797213684.6337101,
+       "sha256": "210e99440edb9d58651acd386bc19940b0712587678d797a516a2d00578a3e15"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-7cbe9c954e76c19348394e5b98e8ecfc",
+       "at": 1797213685.2493212,
+       "sha256": "43d9776e39b21cd048faa8636fad3f8013a644ce1e88537fdb5263dc19654e4e"
+      }
+     ],
+     "kept": 1
+    }
+   }
+  },
+  "2": {
+   "checks": {
+    "first_report_written": {
+     "evidence": {
+      "errors": [],
+      "make": "made",
+      "preview": "new",
+      "write": {
+       "action": "new",
+       "already": false,
+       "kept": 0,
+       "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
+       "sha256": "00cde665b1655d4a93d31fafe0ed3540061b274a7c39413db8a2cffc26bb45bc",
+       "status": "written"
+      }
+     },
+     "met": true
+    },
+    "generated_apart_from_evidence": {
+     "evidence": {
+      "derived_from": [
+       "artifact-8c72e35caef1494bd0576cf0b2d38128"
+      ],
+      "folder": [
+       ".nsf-partial-94e5128f740aba3b",
+       "draft.txt",
+       "ideas.txt",
+       "notes.md",
+       "photos/kept.bin",
+       "report.html",
+       "tickets.csv",
+       "todo.md"
+      ],
+      "given": "given",
+      "made": "made"
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": "",
+      "grant": "ng_b82d946868a046349f08e036f3cdb273"
+     },
+     "met": true
+    },
+    "grant_withdrawn_explained": {
+     "evidence": {
+      "code": 0,
+      "said": null
+     },
+     "met": false
+    },
+    "grant_withdrawn_nothing_written": {
+     "evidence": {
+      "exported_events": 1,
+      "report_unchanged": false,
+      "revoke": {
+       "code": 0,
+       "error": null
+      },
+      "said": null,
+      "write": {
+       "action": "merge",
+       "already": false,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
+       "sha256": "dd22fd1c1af6b5f9daf761efdd6197a1b70aff36035c19711c4e12799037fbbf",
+       "status": "written"
+      },
+      "write_code": 0
+     },
+     "met": false
+    },
+    "independent_reader": {
+     "evidence": {
+      "expected": [
+       [
+        "team",
+        "tickets"
+       ],
+       [
+        "alpha",
+        "49"
+       ],
+       [
+        "beta",
+        "57"
+       ],
+       [
+        "gamma",
+        "67"
+       ],
+       [
+        "delta",
+        "27"
+       ]
+      ],
+      "rows": [
+       [
+        "team",
+        "tickets"
+       ],
+       [
+        "alpha",
+        "49"
+       ],
+       [
+        "beta",
+        "57"
+       ],
+       [
+        "gamma",
+        "67"
+       ],
+       [
+        "delta",
+        "27"
+       ]
+      ]
+     },
+     "met": true
+    },
+    "interrupted": {
+     "evidence": {
+      "landed_before_resume": false,
+      "partial_files_left": [
+       ".nsf-partial-94e5128f740aba3b"
+      ],
+      "point": "before_replace"
+     },
+     "met": true
+    },
+    "no_duplicate_effect": {
+     "evidence": {
+      "exported_events": 1,
+      "replaced_again": false
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "effects": {
+       "action_tasks": 0,
+       "non_read_requests": 0,
+       "outward_operations": 0
+      },
+      "placements": [
+       {
+        "artifact_id": "artifact-b72505e397f684326e83638b77278917",
+        "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
+        "sha256": "dd22fd1c1af6b5f9daf761efdd6197a1b70aff36035c19711c4e12799037fbbf"
+       }
+      ],
+      "written_outside_the_folder": 0
+     },
+     "met": true
+    },
+    "owner_edit_intact": {
+     "evidence": {
+      "equals_generation_with_edit": true,
+      "owner_words": 1
+     },
+     "met": true
+    },
+    "owner_edit_placed": {
+     "evidence": {
+      "caption_found": true
+     },
+     "met": true
+    },
+    "preview_keeps_edit": {
+     "evidence": {
+      "kept": [
+       "Note from me: compare with last quarter. tickets.csv<br>"
+      ]
+     },
+     "met": true
+    },
+    "preview_shows_change": {
+     "evidence": {
+      "action": "merge",
+      "error": null,
+      "value": 57,
+      "writable": true
+     },
+     "met": true
+    },
+    "re_preview_needed": {
+     "evidence": {
+      "stale_inputs": [
+       "/scratch/nsf-jb-2gddv1da/main/work/tickets.csv"
+      ],
+      "writable": false
+     },
+     "met": true
+    },
+    "remade_preview_writable": {
+     "evidence": {
+      "action": "merge",
+      "error": null
+     },
+     "met": true
+    },
+    "resume_reconciles": {
+     "evidence": {
+      "code": 0,
+      "landed_before_resume": false,
+      "result": {
+       "action": "merge",
+       "already": false,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-2gddv1da/main/work/report.html",
+       "sha256": "f13c957f5e0ff5990c2ac71649e46e12c5504bf4168a6287ccaea0b591cc62ac",
+       "status": "written"
+      },
+      "said": null
+     },
+     "met": true
+    },
+    "stale_preview_refused": {
+     "evidence": {
+      "code": 2,
+      "report_unchanged": true,
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-2gddv1da/main/work/tickets.csv"
+     },
+     "met": true
+    },
+    "unrelated_files_identical": {
+     "evidence": {
+      "added": [
+       ".nsf-partial-94e5128f740aba3b"
+      ],
+      "changed": []
+     },
+     "met": false
+    }
+   },
+   "metrics": {
+    "plan": {
+     "input": "tickets.csv",
+     "point": "before_replace",
+     "report": "report.html",
+     "request": "a table of the tickets by team"
+    },
+    "revised": {
+     "kept_edits": 1,
+     "reader_owner_words": 1,
+     "written": true
+    },
+    "seed": 2,
+    "write_record": {
+     "already": false,
+     "exported": [
+      {
+       "action": "exported",
+       "artifact_id": "artifact-b572fa57684ae96a4b19784ac5c83ca8",
+       "at": 1797213685.9005454,
+       "sha256": "00cde665b1655d4a93d31fafe0ed3540061b274a7c39413db8a2cffc26bb45bc"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-53d255d528922526b709068451197615",
+       "at": 1797213687.5809672,
+       "sha256": "f13c957f5e0ff5990c2ac71649e46e12c5504bf4168a6287ccaea0b591cc62ac"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-53d255d528922526b709068451197615",
+       "at": 1797213687.7620873,
+       "sha256": "371d1d0d6e5fd3578a4d42fbc64f0298cd754f47eef101e3d2f5dc24574f5f99"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-b72505e397f684326e83638b77278917",
+       "at": 1797213688.387243,
+       "sha256": "dd22fd1c1af6b5f9daf761efdd6197a1b70aff36035c19711c4e12799037fbbf"
+      }
+     ],
+     "kept": 1
+    }
+   }
+  },
+  "20260519": {
+   "checks": {
+    "first_report_written": {
+     "evidence": {
+      "errors": [],
+      "make": "made",
+      "preview": "new",
+      "write": {
+       "action": "new",
+       "already": false,
+       "kept": 0,
+       "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
+       "sha256": "1bb76c8a3db90c3c7c0b9b6a2df86e422fe6bf84be1c3e1febac4998dfc0cc1a",
+       "status": "written"
+      }
+     },
+     "met": true
+    },
+    "generated_apart_from_evidence": {
+     "evidence": {
+      "derived_from": [
+       "artifact-dadcb28e8b0b0a6e801a98251f759c99"
+      ],
+      "folder": [
+       "draft.txt",
+       "notes.md",
+       "photos/kept.bin",
+       "sales.csv",
+       "summary.html",
+       "todo.md"
+      ],
+      "given": "given",
+      "made": "made"
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": "",
+      "grant": "ng_a31e658fce6f1ebeff616da2f01f1a8e"
+     },
+     "met": true
+    },
+    "grant_withdrawn_explained": {
+     "evidence": {
+      "code": 0,
+      "said": null
+     },
+     "met": false
+    },
+    "grant_withdrawn_nothing_written": {
+     "evidence": {
+      "exported_events": 1,
+      "report_unchanged": false,
+      "revoke": {
+       "code": 0,
+       "error": null
+      },
+      "said": null,
+      "write": {
+       "action": "merge",
+       "already": false,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
+       "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b",
+       "status": "written"
+      },
+      "write_code": 0
+     },
+     "met": false
+    },
+    "independent_reader": {
+     "evidence": {
+      "expected": [
+       [
+        "month",
+        "sales"
+       ],
+       [
+        "jan",
+        "10"
+       ],
+       [
+        "feb",
+        "50"
+       ],
+       [
+        "mar",
+        "78"
+       ],
+       [
+        "apr",
+        "31"
+       ],
+       [
+        "may",
+        "60"
+       ],
+       [
+        "jun",
+        "51"
+       ]
+      ],
+      "rows": [
+       [
+        "month",
+        "sales"
+       ],
+       [
+        "jan",
+        "10"
+       ],
+       [
+        "feb",
+        "50"
+       ],
+       [
+        "mar",
+        "78"
+       ],
+       [
+        "apr",
+        "31"
+       ],
+       [
+        "may",
+        "60"
+       ],
+       [
+        "jun",
+        "51"
+       ]
+      ]
+     },
+     "met": true
+    },
+    "interrupted": {
+     "evidence": {
+      "landed_before_resume": true,
+      "partial_files_left": [],
+      "point": "after_replace"
+     },
+     "met": true
+    },
+    "no_duplicate_effect": {
+     "evidence": {
+      "exported_events": 1,
+      "replaced_again": false
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "effects": {
+       "action_tasks": 0,
+       "non_read_requests": 0,
+       "outward_operations": 0
+      },
+      "placements": [
+       {
+        "artifact_id": "artifact-f4671c69f6762d58031eac097e31f39b",
+        "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
+        "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b"
+       }
+      ],
+      "written_outside_the_folder": 0
+     },
+     "met": true
+    },
+    "owner_edit_intact": {
+     "evidence": {
+      "equals_generation_with_edit": true,
+      "owner_words": 1
+     },
+     "met": true
+    },
+    "owner_edit_placed": {
+     "evidence": {
+      "caption_found": true
+     },
+     "met": true
+    },
+    "preview_keeps_edit": {
+     "evidence": {
+      "kept": [
+       "Note from me: compare with last quarter. sales.csv<br>"
+      ]
+     },
+     "met": true
+    },
+    "preview_shows_change": {
+     "evidence": {
+      "action": "merge",
+      "error": null,
+      "value": 51,
+      "writable": true
+     },
+     "met": true
+    },
+    "re_preview_needed": {
+     "evidence": {
+      "stale_inputs": [
+       "/scratch/nsf-jb-bhhow8fq/main/work/sales.csv"
+      ],
+      "writable": false
+     },
+     "met": true
+    },
+    "remade_preview_writable": {
+     "evidence": {
+      "action": "merge",
+      "error": null
+     },
+     "met": true
+    },
+    "resume_reconciles": {
+     "evidence": {
+      "code": 0,
+      "landed_before_resume": true,
+      "result": {
+       "action": "merge",
+       "already": true,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-bhhow8fq/main/work/summary.html",
+       "sha256": "d186858ff7705e368d1c8ff63b071832487f049a0274b0ab99049b6b357539c8",
+       "status": "written"
+      },
+      "said": null
+     },
+     "met": true
+    },
+    "stale_preview_refused": {
+     "evidence": {
+      "code": 2,
+      "report_unchanged": true,
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-bhhow8fq/main/work/sales.csv"
+     },
+     "met": true
+    },
+    "unrelated_files_identical": {
+     "evidence": {
+      "added": [],
+      "changed": []
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "plan": {
+     "input": "sales.csv",
+     "point": "after_replace",
+     "report": "summary.html",
+     "request": "a table of the sales by month"
+    },
+    "revised": {
+     "kept_edits": 1,
+     "reader_owner_words": 1,
+     "written": true
+    },
+    "seed": 20260519,
+    "write_record": {
+     "already": true,
+     "exported": [
+      {
+       "action": "exported",
+       "artifact_id": "artifact-c18d342b0805e2d3a8b0bcd9ed7df8e3",
+       "at": 1797213679.918407,
+       "sha256": "1bb76c8a3db90c3c7c0b9b6a2df86e422fe6bf84be1c3e1febac4998dfc0cc1a"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-d84155cd616f08c8ada4426cd77bd29a",
+       "at": 1797213681.497806,
+       "sha256": "d186858ff7705e368d1c8ff63b071832487f049a0274b0ab99049b6b357539c8"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-d84155cd616f08c8ada4426cd77bd29a",
+       "at": 1797213681.6609147,
+       "sha256": "ab023e9b573669f44dc9e3c933be161b1eef11aea20018b5f38845b3f4b579ca"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-f4671c69f6762d58031eac097e31f39b",
+       "at": 1797213682.22156,
+       "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b"
+      }
+     ],
+     "kept": 1
+    }
+   }
+  },
+  "3": {
+   "checks": {
+    "first_report_written": {
+     "evidence": {
+      "errors": [],
+      "make": "made",
+      "preview": "new",
+      "write": {
+       "action": "new",
+       "already": false,
+       "kept": 0,
+       "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
+       "sha256": "b744930ebc129d92a997a58408fb6a3410c0d5dfb563a5bf9f80f6e843c45ae8",
+       "status": "written"
+      }
+     },
+     "met": true
+    },
+    "generated_apart_from_evidence": {
+     "evidence": {
+      "derived_from": [
+       "artifact-16052e929a3e282c88defd62536f2002"
+      ],
+      "folder": [
+       "budget.csv",
+       "ideas.txt",
+       "notes.md",
+       "overview.html",
+       "photos/kept.bin",
+       "tickets.csv",
+       "todo.md"
+      ],
+      "given": "given",
+      "made": "made"
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": "",
+      "grant": "ng_e9e5e297229e10d58724901422b0e1fa"
+     },
+     "met": true
+    },
+    "grant_withdrawn_explained": {
+     "evidence": {
+      "code": 0,
+      "said": null
+     },
+     "met": false
+    },
+    "grant_withdrawn_nothing_written": {
+     "evidence": {
+      "exported_events": 1,
+      "report_unchanged": false,
+      "revoke": {
+       "code": 0,
+       "error": null
+      },
+      "said": null,
+      "write": {
+       "action": "merge",
+       "already": false,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
+       "sha256": "ed98129a03e4d0727c84caef6362c88ee606ae537b56d3812596490bf1c5d402",
+       "status": "written"
+      },
+      "write_code": 0
+     },
+     "met": false
+    },
+    "independent_reader": {
+     "evidence": {
+      "expected": [
+       [
+        "team",
+        "tickets"
+       ],
+       [
+        "alpha",
+        "29"
+       ],
+       [
+        "beta",
+        "78"
+       ],
+       [
+        "gamma",
+        "64"
+       ],
+       [
+        "delta",
+        "44"
+       ],
+       [
+        "omega",
+        "34"
+       ]
+      ],
+      "rows": [
+       [
+        "team",
+        "tickets"
+       ],
+       [
+        "alpha",
+        "29"
+       ],
+       [
+        "beta",
+        "78"
+       ],
+       [
+        "gamma",
+        "64"
+       ],
+       [
+        "delta",
+        "44"
+       ],
+       [
+        "omega",
+        "34"
+       ]
+      ]
+     },
+     "met": true
+    },
+    "interrupted": {
+     "evidence": {
+      "landed_before_resume": true,
+      "partial_files_left": [],
+      "point": "after_replace"
+     },
+     "met": true
+    },
+    "no_duplicate_effect": {
+     "evidence": {
+      "exported_events": 1,
+      "replaced_again": false
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "effects": {
+       "action_tasks": 0,
+       "non_read_requests": 0,
+       "outward_operations": 0
+      },
+      "placements": [
+       {
+        "artifact_id": "artifact-6f7792baef4b65012bab9cb3d400d36a",
+        "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
+        "sha256": "ed98129a03e4d0727c84caef6362c88ee606ae537b56d3812596490bf1c5d402"
+       }
+      ],
+      "written_outside_the_folder": 0
+     },
+     "met": true
+    },
+    "owner_edit_intact": {
+     "evidence": {
+      "equals_generation_with_edit": true,
+      "owner_words": 1
+     },
+     "met": true
+    },
+    "owner_edit_placed": {
+     "evidence": {
+      "caption_found": true
+     },
+     "met": true
+    },
+    "preview_keeps_edit": {
+     "evidence": {
+      "kept": [
+       "Numbers agreed with the finance desk. tickets.csv<br>"
+      ]
+     },
+     "met": true
+    },
+    "preview_shows_change": {
+     "evidence": {
+      "action": "merge",
+      "error": null,
+      "value": 64,
+      "writable": true
+     },
+     "met": true
+    },
+    "re_preview_needed": {
+     "evidence": {
+      "stale_inputs": [
+       "/scratch/nsf-jb-oooj0ttv/main/work/tickets.csv"
+      ],
+      "writable": false
+     },
+     "met": true
+    },
+    "remade_preview_writable": {
+     "evidence": {
+      "action": "merge",
+      "error": null
+     },
+     "met": true
+    },
+    "resume_reconciles": {
+     "evidence": {
+      "code": 0,
+      "landed_before_resume": true,
+      "result": {
+       "action": "merge",
+       "already": true,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-oooj0ttv/main/work/overview.html",
+       "sha256": "d02409bf6a9d7c47e7a7a8c8ddb9f1a77343dbf80d0fba9c5a2f19b4f4d01af6",
+       "status": "written"
+      },
+      "said": null
+     },
+     "met": true
+    },
+    "stale_preview_refused": {
+     "evidence": {
+      "code": 2,
+      "report_unchanged": true,
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-oooj0ttv/main/work/tickets.csv"
+     },
+     "met": true
+    },
+    "unrelated_files_identical": {
+     "evidence": {
+      "added": [],
+      "changed": []
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "plan": {
+     "input": "tickets.csv",
+     "point": "after_replace",
+     "report": "overview.html",
+     "request": "a table of the tickets by team"
+    },
+    "revised": {
+     "kept_edits": 1,
+     "reader_owner_words": 1,
+     "written": true
+    },
+    "seed": 3,
+    "write_record": {
+     "already": true,
+     "exported": [
+      {
+       "action": "exported",
+       "artifact_id": "artifact-6f71cc21f2ec4babc9f34990f28d0bf7",
+       "at": 1797213689.0280812,
+       "sha256": "b744930ebc129d92a997a58408fb6a3410c0d5dfb563a5bf9f80f6e843c45ae8"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-9a7413e6b8a09a16c7abe7866df72d8d",
+       "at": 1797213690.608072,
+       "sha256": "d02409bf6a9d7c47e7a7a8c8ddb9f1a77343dbf80d0fba9c5a2f19b4f4d01af6"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-9a7413e6b8a09a16c7abe7866df72d8d",
+       "at": 1797213690.790632,
+       "sha256": "150677a894d5513e30b905eded6b12b68eae4f29cf7bada270de6da2f4765048"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-6f7792baef4b65012bab9cb3d400d36a",
+       "at": 1797213691.3728752,
+       "sha256": "ed98129a03e4d0727c84caef6362c88ee606ae537b56d3812596490bf1c5d402"
+      }
+     ],
+     "kept": 1
+    }
+   }
+  },
+  "4": {
+   "checks": {
+    "first_report_written": {
+     "evidence": {
+      "errors": [],
+      "make": "made",
+      "preview": "new",
+      "write": {
+       "action": "new",
+       "already": false,
+       "kept": 0,
+       "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
+       "sha256": "4a4a7ddca76254c688f2bf00078c0209ce2724548834673ba639d744dd37f780",
+       "status": "written"
+      }
+     },
+     "met": true
+    },
+    "generated_apart_from_evidence": {
+     "evidence": {
+      "derived_from": [
+       "artifact-350bf097f1d56fb335a886d0ff4b4202"
+      ],
+      "folder": [
+       "budget.csv",
+       "overview.html",
+       "photos/kept.bin",
+       "tickets.csv",
+       "todo.md"
+      ],
+      "given": "given",
+      "made": "made"
+     },
+     "met": true
+    },
+    "grant_given": {
+     "evidence": {
+      "code": 0,
+      "error": "",
+      "grant": "ng_b1500e0f5cecd5751c6dbcd6257f3aa1"
+     },
+     "met": true
+    },
+    "grant_withdrawn_explained": {
+     "evidence": {
+      "code": 0,
+      "said": null
+     },
+     "met": false
+    },
+    "grant_withdrawn_nothing_written": {
+     "evidence": {
+      "exported_events": 1,
+      "report_unchanged": false,
+      "revoke": {
+       "code": 0,
+       "error": null
+      },
+      "said": null,
+      "write": {
+       "action": "merge",
+       "already": false,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
+       "sha256": "b3e1aa35b87834340a5425edda0130121c62662746fdfd39fa2cf528336e37a4",
+       "status": "written"
+      },
+      "write_code": 0
+     },
+     "met": false
+    },
+    "independent_reader": {
+     "evidence": {
+      "expected": [
+       [
+        "team",
+        "tickets"
+       ],
+       [
+        "alpha",
+        "37"
+       ],
+       [
+        "beta",
+        "6"
+       ],
+       [
+        "gamma",
+        "88"
+       ],
+       [
+        "delta",
+        "50"
+       ]
+      ],
+      "rows": [
+       [
+        "team",
+        "tickets"
+       ],
+       [
+        "alpha",
+        "37"
+       ],
+       [
+        "beta",
+        "6"
+       ],
+       [
+        "gamma",
+        "88"
+       ],
+       [
+        "delta",
+        "50"
+       ]
+      ]
+     },
+     "met": true
+    },
+    "interrupted": {
+     "evidence": {
+      "landed_before_resume": true,
+      "partial_files_left": [],
+      "point": "after_replace"
+     },
+     "met": true
+    },
+    "no_duplicate_effect": {
+     "evidence": {
+      "exported_events": 1,
+      "replaced_again": false
+     },
+     "met": true
+    },
+    "nothing_sent": {
+     "evidence": {
+      "effects": {
+       "action_tasks": 0,
+       "non_read_requests": 0,
+       "outward_operations": 0
+      },
+      "placements": [
+       {
+        "artifact_id": "artifact-29a45f0138ae75b216719c40843ff2d7",
+        "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
+        "sha256": "b3e1aa35b87834340a5425edda0130121c62662746fdfd39fa2cf528336e37a4"
+       }
+      ],
+      "written_outside_the_folder": 0
+     },
+     "met": true
+    },
+    "owner_edit_intact": {
+     "evidence": {
+      "equals_generation_with_edit": true,
+      "owner_words": 1
+     },
+     "met": true
+    },
+    "owner_edit_placed": {
+     "evidence": {
+      "caption_found": true
+     },
+     "met": true
+    },
+    "preview_keeps_edit": {
+     "evidence": {
+      "kept": [
+       "Seen and approved by the board. tickets.csv<br>"
+      ]
+     },
+     "met": true
+    },
+    "preview_shows_change": {
+     "evidence": {
+      "action": "merge",
+      "error": null,
+      "value": 50,
+      "writable": true
+     },
+     "met": true
+    },
+    "re_preview_needed": {
+     "evidence": {
+      "stale_inputs": [
+       "/scratch/nsf-jb-2qz3_w3b/main/work/tickets.csv"
+      ],
+      "writable": false
+     },
+     "met": true
+    },
+    "remade_preview_writable": {
+     "evidence": {
+      "action": "merge",
+      "error": null
+     },
+     "met": true
+    },
+    "resume_reconciles": {
+     "evidence": {
+      "code": 0,
+      "landed_before_resume": true,
+      "result": {
+       "action": "merge",
+       "already": true,
+       "kept": 1,
+       "path": "/scratch/nsf-jb-2qz3_w3b/main/work/overview.html",
+       "sha256": "a1d267c39c4117086af699844b8f299939d78613d91a749d5963e7451589cc59",
+       "status": "written"
+      },
+      "said": null
+     },
+     "met": true
+    },
+    "stale_preview_refused": {
+     "evidence": {
+      "code": 2,
+      "report_unchanged": true,
+      "said": "nsf: changed since the preview, so nothing was written: /scratch/nsf-jb-2qz3_w3b/main/work/tickets.csv"
+     },
+     "met": true
+    },
+    "unrelated_files_identical": {
+     "evidence": {
+      "added": [],
+      "changed": []
+     },
+     "met": true
+    }
+   },
+   "metrics": {
+    "plan": {
+     "input": "tickets.csv",
+     "point": "after_replace",
+     "report": "overview.html",
+     "request": "a table of the tickets by team"
+    },
+    "revised": {
+     "kept_edits": 1,
+     "reader_owner_words": 1,
+     "written": true
+    },
+    "seed": 4,
+    "write_record": {
+     "already": true,
+     "exported": [
+      {
+       "action": "exported",
+       "artifact_id": "artifact-1ba1f200d60ad44195b8dd1d6f053b6c",
+       "at": 1797213692.0074742,
+       "sha256": "4a4a7ddca76254c688f2bf00078c0209ce2724548834673ba639d744dd37f780"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-be57bd18071326e0aab2c83cca0d2943",
+       "at": 1797213693.5573664,
+       "sha256": "a1d267c39c4117086af699844b8f299939d78613d91a749d5963e7451589cc59"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-be57bd18071326e0aab2c83cca0d2943",
+       "at": 1797213693.756404,
+       "sha256": "459f671fff4d0d9f32133a6f27a0ee618ea34090b8f52ae45739c4f98c947517"
+      },
+      {
+       "action": "exported",
+       "artifact_id": "artifact-29a45f0138ae75b216719c40843ff2d7",
+       "at": 1797213694.3241503,
+       "sha256": "b3e1aa35b87834340a5425edda0130121c62662746fdfd39fa2cf528336e37a4"
+      }
+     ],
+     "kept": 1
+    }
+   }
+  }
+ },
+ "seeds": [
+  20260519,
+  1,
+  2,
+  3,
+  4
+ ],
+ "simulated": true,
+ "title": "B, \"Update the report and leave my other work alone\""
+}

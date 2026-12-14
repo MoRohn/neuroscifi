@@ -1,0 +1,401 @@
+{
+ "journey": "B",
+ "label": "simulated: stand-in model",
+ "note": "every path, host and name is synthetic; times are seconds after the journey started",
+ "seed": 20260519,
+ "simulated": true,
+ "steps": [
+  {
+   "note": "a report made from the owner's file was written",
+   "now": 855,
+   "shown": {
+    "write": {
+     "action": "new",
+     "already": false,
+     "kept": 0,
+     "path": "/home/owner/work/summary.html",
+     "sha256": "1bb76c8a3db90c3c7c0b9b6a2df86e422fe6bf84be1c3e1febac4998dfc0cc1a",
+     "status": "written"
+    }
+   },
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": null,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "what would change, shown before anything is written",
+   "now": 1307,
+   "shown": {
+    "preview": {
+     "action": "merge",
+     "conflicts": [],
+     "diff": "--- summary.html (now)\n+++ summary.html (after)\n@@ -1 +1 @@\n-<table class=\"nsf-table\" id=\"nsf-67a968e92b\"><caption>Note from me: compare with last quarter. sales.csv<br><span class=\"description\">The table sales.csv as it is: 6 rows, 2 columns. Made by the system from sales.csv; not evidence.</span></caption><thead><tr><th scope=\"col\">month</th><th scope=\"col\">sales</th></tr></thead><tbody><tr><th scope=\"row\">jan</th><td class=\"num\">10</td></tr><tr><th scope=\"row\">feb</th><td class=\"num\">50</td></tr><tr><th scope=\"row\">mar</th><td class=\"num\">78</td></tr><tr><th scope=\"row\">apr</th><td class=\"num\">31</td></tr><tr><th scope=\"row\">may</th><td class=\"num\">53</td></tr><tr><th scope=\"row\">jun</th><td class=\"num\">50</td></tr></tbody></table>\n+<table class=\"nsf-table\" id=\"nsf-612dc11e5f\"><caption>Note from me: compare with last quarter. sales.csv<br><span class=\"description\">The table sales.csv as it is: 6 rows, 2 columns. Made by the system from sales.csv; not evidence.</span></caption><thead><tr><th scope=\"col\">month</th><th scope=\"col\">sales</th></tr></thead><tbody><tr><th scope=\"row\">jan</th><td class=\"num\">10</td></tr><tr><th scope=\"row\">feb</th><td class=\"num\">50</td></tr><tr><th scope=\"row\">mar</th><td class=\"num\">78</td></tr><tr><th scope=\"row\">apr</th><td class=\"num\">31</td></tr><tr><th scope=\"row\">may</th><td class=\"num\">53</td></tr><tr><th scope=\"row\">jun</th><td class=\"num\">51</td></tr></tbody></table>\n",
+     "kept": [
+      "Note from me: compare with last quarter. sales.csv<br>"
+     ],
+     "writable": true
+    }
+   },
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": null,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the input changed after the preview: nothing was written",
+   "now": 1406,
+   "shown": {
+    "refused": ""
+   },
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": null,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the write was cut off",
+   "now": 2138,
+   "shown": {
+    "landed": true,
+    "partial_files": 0,
+    "point": "after_replace"
+   },
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": null,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "written again after the restart and read back",
+   "now": 2482,
+   "shown": {
+    "write": {
+     "action": "merge",
+     "already": true,
+     "kept": 1,
+     "path": "/home/owner/work/summary.html",
+     "sha256": "d186858ff7705e368d1c8ff63b071832487f049a0274b0ab99049b6b357539c8",
+     "status": "written"
+    }
+   },
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": null,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  },
+  {
+   "note": "the grant was withdrawn and the cycle repeated",
+   "now": 3169,
+   "shown": {
+    "refused": null,
+    "write": {
+     "action": "merge",
+     "already": false,
+     "kept": 1,
+     "path": "/home/owner/work/summary.html",
+     "sha256": "b7a9300637e00b1030bf43620292b0562e2731b005343ac8a2708bb4dcebbc9b",
+     "status": "written"
+    }
+   },
+   "state": {
+    "activities": [],
+    "condition": [
+     "healthy"
+    ],
+    "intensity": 0.0,
+    "interaction": [],
+    "primary": {
+     "activity": "resting",
+     "category": null,
+     "concept": null,
+     "confidence": 1.0,
+     "detail": "Nothing is running; conserving resources",
+     "label": null,
+     "origin": null,
+     "priority": "idle",
+     "progress": null,
+     "rank": 0,
+     "secondary": [],
+     "since": null,
+     "step": null,
+     "subsystem": "executive",
+     "task_id": null
+    },
+    "schema": "nsf.presence.state/1",
+    "scope": "owner",
+    "signals": {
+     "events_30s": 0,
+     "fresh_questions": 0,
+     "inflight_inference": 0,
+     "open_questions": 0,
+     "queued": 0,
+     "running": 0,
+     "tokens_30s": 0
+    },
+    "sources": {
+     "inference": "not_configured",
+     "resources": "ok",
+     "voice": "ok",
+     "webcortex": "ok"
+    },
+    "voice": {
+     "capture_device": null,
+     "interrupted_at": null,
+     "mic_capturing": false,
+     "mode": "text_only",
+     "output_muted": false,
+     "session_active": false,
+     "speaking": false,
+     "updated_at": null,
+     "user_speaking": false
+    }
+   }
+  }
+ ]
+}
