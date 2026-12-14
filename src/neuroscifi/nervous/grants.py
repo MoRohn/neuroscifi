@@ -31,7 +31,6 @@ import secrets as _random
 import stat
 from pathlib import Path
 
-from ..foresight import store as foresight
 from ..instance import store
 from ..instance.errors import Conflict, NotFound, ValidationError
 from ..instance.schema import NERVOUS_GRANT_BUDGET
@@ -275,17 +274,6 @@ def _drop_profiles(db, ids, drop_profile) -> None:
         drop(secrets_file.parent, grant_id)
 
 
-def _forget_places(db, revoked) -> None:
-    """A place leaves with its grant (PREDICTIVE H2): the foresight corrections, decision records and local
-    associations of each revoked grant's place (foresight.store.forget_place: its environment kind and the scope value
-    its grant names, as nervous/loop.py's `place_identity` keys them) go in the revoke's transaction, unless another
-    grant in force still names the same place."""
-    live = {(g.environment, g.scope_value) for g in authority.load(db)}
-    for g in revoked:
-        if g.scope_value and (g.environment, g.scope_value) not in live:
-            foresight.forget_place(db, g.environment, g.scope_value)
-
-
 def revoke(db, grant_id: str, now: float, *, by: str, drop_profile=None) -> None:
     """Revoke one grant (written once: NotFound when there is no such grant, Conflict when it is revoked already),
     then remove its browser profile (`drop_profile(root, grant_id)`; default: sidecar.drop_profile)."""
@@ -302,7 +290,6 @@ def revoke(db, grant_id: str, now: float, *, by: str, drop_profile=None) -> None
         db.execute("UPDATE nervous_grants SET revoked_at=?, revoked_by=? WHERE id=? AND revoked_at IS NULL",
                    (max(now, row[1]), by, grant_id))
         store.bump_state_version(db)
-        _forget_places(db, [g for g in authority.load(db, revoked=True) if g.id == grant_id])
     _drop_profiles(db, (grant_id,), drop_profile)
 
 
@@ -316,12 +303,10 @@ def revoke_all(db, now: float, *, by: str, drop_profile=None) -> int:
         if not record.present(db, "nervous_grants"):
             return 0
         ids = [r[0] for r in db.execute("SELECT id FROM nervous_grants WHERE revoked_at IS NULL ORDER BY id")]
-        held = [g for g in authority.load(db) if g.id in ids]
         db.execute("UPDATE nervous_grants SET revoked_at=max(?, created_at), revoked_by=? WHERE revoked_at IS NULL",
                    (now, by))
         if ids:
             store.bump_state_version(db)
-            _forget_places(db, held)
     _drop_profiles(db, ids, drop_profile)
     return len(ids)
 
