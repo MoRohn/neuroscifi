@@ -25,11 +25,19 @@ def new_hub(instance):
 
 
 def say(hub, sid, text):
-    """The reply to one typed turn."""
+    """The reply to one typed turn: the reply whose segment answers this turn's utterance, not any reply after it. A
+    restarted hub also delivers the answer of a research the session followed (hub._follow, R8) as a reply of its own;
+    on a slower machine it lands while a turn waits, and the first reply after the turn was that one (red ci
+    49319423785: the Atlas turn read the Atlas2 delivery)."""
     seen = len(hub.events(sid, OWNER, 0, wait=0.1)["events"])
     hub.text(sid, OWNER, text)
+    turn = wait_for(lambda: [e for e in hub.events(sid, OWNER, 0, wait=0.1)["events"][seen:]
+                             if e["type"] == "transcript" and (e["segment"] or {}).get("speaker") == "user"])[0]
+    utterance = turn["segment"]["utterance"]
     return wait_for(lambda: [e for e in hub.events(sid, OWNER, 0, wait=0.1)["events"][seen:]
-                             if e["type"] == "reply"])[0]["reply"]
+                             if e["type"] == "reply"
+                             and ((e.get("segment") or {}).get("detail") or {}).get("responding_to") == utterance]
+                    )[0]["reply"]
 
 
 def rows(instance):
