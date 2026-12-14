@@ -149,7 +149,8 @@ Repairs after the reviews (lanes n3, f1, f2, f3, 2026-12-14):
   live permissions over the places it acted in, with their highest risk and expiry, and whether an action can be
   asked for from here (console, Pocket, the command line and voice; a phone not marked as yours reads only that it
   cannot act). What changed says, from records, whether a draft was revised with your edits kept and how many things
-  were sent since; a phone not marked as yours reads no knowledge through it and is no longer asked which project. An
+  were sent since; a phone not marked as yours reads through it only what its own questions produced, none of your
+  drafts or sends, and is no longer asked which project. An
   artifact write opens its folder once, never through a link; a voice reply to What changed goes when what it
   quoted is forgotten. Corrected: Pocket cannot start an action, but a request spoken to the console's own
   microphone can, within your permissions (your decision of 2026-12-14); `nsf nervous config set origins
