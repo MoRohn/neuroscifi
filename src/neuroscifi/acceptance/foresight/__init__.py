@@ -5,5 +5,8 @@ Measurement only: no product module imports this package.
                   stale-mirror variants and their harmless lookalikes, in practice / calibration / unseen evaluation /
                   retention / changed / adaptation blocks, run through the nervous evaluator's own run harness
   funnel.py       the opportunity funnel over a run directory's records (plan accepted ... reflex succeeded)
+  streams.py      seeded synthetic decision records written through foresight's store, and a real individual's file
+                  read through a scratch copy (for the experiments below)
+  replay_exp.py   selective against uniform replay at equal budgets: records needed until a later decision changes
 """
 __all__: list[str] = []
