@@ -58,6 +58,67 @@ reduceQuery.addEventListener?.('change', () => {
 const heroSection = document.getElementById('hero');
 const heroGl = heroSection ? startHero(heroSection) : null;   // { state } while the shader runs, else null
 
+// ---- See Neuro at work: a signal along one strand of the picture, then the recorded work (site/walk.mjs) ----
+// The walkthrough's module, the product modules it needs and its recordings load only on request: the button, or the
+// sections coming into view. The signal is an illustration added through the shader's own bursts (hero-gl.mjs keeps
+// at most four alive): never with reduced motion, nor on the still picture (gl-still, gl-off), where the section's
+// caption says what it would show.
+let walk = null;
+const walkthrough = () => (walk ??= import('./walk.mjs'));
+const dist2 = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+// From the bright point nearest the brain's right half, step to the nearest bright point a little further right,
+// for as long as the picture has one: a path along an existing luminous strand toward the composition's edge.
+function strand(points) {
+  let p = points.reduce((best, q) => (dist2(q, [.62, .42]) < dist2(best, [.62, .42]) ? q : best));
+  const out = [p];
+  for (let k = 0; k < 28; k++) {
+    const ahead = points.filter((q) => q[0] > p[0] + .008 && q[0] < p[0] + .05 && Math.abs(q[1] - p[1]) < .04);
+    if (!ahead.length) break;
+    p = ahead.reduce((best, q) => (dist2(q, p) < dist2(best, p) ? q : best));
+    out.push(p);
+  }
+  return out;
+}
+function signal(state) {
+  const path = strand(state.points);
+  return new Promise((done) => {
+    let i = 0;
+    const tick = () => {
+      if (i >= path.length || !state.ready) { setTimeout(done, 400); return; }
+      const now = (performance.now() - state.t0) / 1000;
+      state.bursts.push({ x: path[i][0], y: path[i][1], born: now, s: .25 });   // fainter than the picture's own bursts: four overlap
+      while (state.bursts.length > 4) state.bursts.shift();
+      state.nextBurst = Math.max(state.nextBurst, now + 1.2);     // the picture's own bursts wait while it runs
+      i += 1;
+      setTimeout(tick, 110);
+    };
+    tick();
+  });
+}
+const workSection = document.getElementById('work');
+const workButton = document.getElementById('hero-work');
+workButton?.addEventListener('click', async (e) => {
+  walkthrough();
+  if (!heroGl?.state.ready || !heroGl.state.points || reduceQuery.matches) {
+    (await walkthrough()).startWork({ autoplay: !reduceQuery.matches });   // the link itself scrolls to #work
+    return;
+  }
+  e.preventDefault();
+  window.__site.signal = 'running';
+  await signal(heroGl.state);
+  window.__site.signal = 'done';
+  history.pushState(null, '', '#work');
+  workSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  (await walkthrough()).startWork({ autoplay: true });
+});
+// scrolling into the walkthrough loads it; the recording plays by itself only when motion is allowed
+const nearWalk = new IntersectionObserver((es) => {
+  if (!es.some((e) => e.isIntersecting)) return;
+  nearWalk.disconnect();
+  walkthrough().then((m) => { m.startWork({ autoplay: !reduceQuery.matches }); m.startChange(); });
+}, { rootMargin: '0px 0px -25% 0px' });
+for (const id of ['work', 'change']) { const s = document.getElementById(id); if (s) nearWalk.observe(s); }
+
 // ---- 1. meet: a short tour of real compositions, with a pause and a choice ----
 const MOMENTS = [
   ['present', 'Present', 'Aware of you, and quiet until there is something to do.'],
@@ -71,22 +132,26 @@ const MOMENTS = [
   ['achievement', 'Finished', 'Done, and checked.'],
 ];
 const heroHost = document.getElementById('hero-entity');
+// the buttons are there from the start, so the section keeps its height when the figure is built (the walkthrough's
+// sections above it are scrolled past on the way down, and nothing may move under the reader); a choice acts once
+// the figure is built, which happens well before the buttons come into view
+let choose = null;
+const buttons = heroHost ? MOMENTS.map(([, label], i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.setAttribute('aria-pressed', String(i === 0));
+  b.addEventListener('click', () => choose?.(i));
+  return b;
+}) : [];
+document.getElementById('hero-states')?.replaceChildren(...buttons);
 if (heroHost) whenNear(heroHost, () => {
   const hero = figure(heroHost, { size: 'expanded', halo: true });
   const word = document.getElementById('hero-state-word');
   const line = document.getElementById('hero-state-line');
-  const group = document.getElementById('hero-states');
   const pauseBtn = document.getElementById('hero-pause');
   let index = 0, timer = 0, paused = reduceQuery.matches, inView = true;
-  const buttons = MOMENTS.map(([concept, label], i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.setAttribute('aria-pressed', String(i === 0));
-    b.addEventListener('click', () => { pause(true); show(i); });
-    return b;
-  });
-  group.replaceChildren(...buttons);
+  choose = (i) => { pause(true); show(i); };
   function show(i) {
     index = (i + MOMENTS.length) % MOMENTS.length;
     const [concept, label, sentence] = MOMENTS[index];
@@ -215,4 +280,4 @@ if (pref) {
 }
 
 // read by the site's browser tests
-window.__site = { figures, moments: MOMENTS.map((m) => m[0]), heroGl };
+window.__site = { figures, moments: MOMENTS.map((m) => m[0]), heroGl, signal: null, walk: () => walk };

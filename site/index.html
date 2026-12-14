@@ -42,6 +42,7 @@
 <header class="top" id="top" data-theme="dark">
   <a class="top-mark" href="#hero" aria-label="NeuroSciFi, back to the top"><img src="brand/emblem-light.svg" class="mark-light" width="32" height="32" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="32" height="32" alt=""></a>
   <nav class="top-nav" aria-label="Site">
+    <a href="#work">At work</a>
     <a href="#beyond">Connectome</a>
     <a href="#action">Nervous system</a>
     <a href="#evolves">Learning</a>
@@ -62,15 +63,86 @@
   <div class="hero-text">
     <p class="eyebrow">NeuroSciFi</p>
     <h1 id="hero-h">One developing artificial connectome.</h1>
-    <p class="hero-lead">A local-first AI agent that lives on your own machine, and says how sure it is of everything it&nbsp;keeps.</p>
+    <p class="hero-lead">Your Neuro agent lives on your own machine, picks up where you left off, checks its sources and acts only where you allow&nbsp;it.</p>
     <p class="cta">
       <a class="btn btn-primary" href="get/">Get NeuroSF</a>
+      <a class="btn" href="#work" id="hero-work">See Neuro at work</a>
       <a class="btn" href="https://github.com/MoRohn/neuroscifi">View on GitHub</a>
     </p>
   </div>
 </section>
 
-<!-- 1. Meet your Neuro agent -->
+<!-- 1. Follow one decision: one recorded piece of work, played by the product's own Presence modules (site/walk.mjs) -->
+<section class="work" id="work" aria-labelledby="work-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Follow one decision</p>
+    <h2 id="work-h">From the picture to the work it stands&nbsp;for.</h2>
+    <p class="body-l">The brain above is an illustration. Here is one recorded piece of work: a question asked in the console, searched, read, checked against independent sources and written up. Then your Neuro agent asks whether to keep what it found, and waits. That decision is yours.</p>
+    <p class="signal-note">With motion and a graphics processor, See Neuro at work sends a signal along one strand of the picture toward its edge. Here the picture stays still; the recording below is the same.</p>
+  </div>
+  <div class="replay wrap" id="work-replay" data-src="{{REPLAY_FIRST_WORK}}">
+    <figure class="replay-figure">
+      <div class="presence-stage replay-presence" id="work-presence">
+        <!-- without script, a screenshot stands in for the figure; with script it is never requested (first paint unchanged) -->
+        <noscript><picture><source media="(prefers-color-scheme: dark)" srcset="img/pocket-phone-dark.webp"><img src="img/pocket-phone-light.webp" width="390" height="844" loading="lazy" decoding="async" class="shot shot-still" data-themed alt="A screenshot of Pocket on a phone while sources are read: the entity large above the ask box, and the line Reading, 2 of 4."></picture></noscript>
+      </div>
+      <figcaption class="replay-caption" id="work-caption">Recorded replay, on a test instance.</figcaption>
+    </figure>
+    <div class="replay-work">
+      <p class="replay-label">Recorded replay (simulated: stand-in model)</p>
+      <p class="replay-question" id="work-question">{{REPLAY_WORK_QUESTION}}</p>
+      <ol class="replay-steps" id="work-steps">{{REPLAY_TEXT_WORK}}</ol>
+      <div class="replay-controls" id="work-controls" role="group" aria-label="The recording" data-pending>
+        <button type="button" id="work-play" aria-pressed="false">Play the recording</button>
+        <button type="button" id="work-prev">Previous reading</button>
+        <button type="button" id="work-next">Next reading</button>
+      </div>
+      <p class="replay-note">Each line is what the product's state reader gave on a test instance as the question went through its four stages; the report's writing came from a stand-in, not a language model. The figure is the product's own Presence code, given those readings, faster than they happened.</p>
+      <details class="tech">
+        <summary>Technical path and measured limits</summary>
+        <ul>
+          <li>The readings come from the Presence state aggregator (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/COGNITIVE_STATE_MAPPING.md">state mapping</a>); the page hands each one to the product's own Presence controller, as the console's channel does.</li>
+          <li>Progress is a stage, never a percentage: the run's task records say which stage it is in.</li>
+          <li>The recording: <a href="{{REPLAY_FIRST_WORK}}">the readings as JSON</a>, from <a href="https://github.com/MoRohn/neuroscifi/blob/main/tests/presence/sequence_fixtures.py">the recorder</a>.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Change one fact: two recorded journeys, drawn by the product's own answer forms (revision, outcome) -->
+<section class="change" id="change" aria-labelledby="change-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Change one fact</p>
+    <h2 id="change-h">Change one thing. The rest stays where it&nbsp;was.</h2>
+    <p class="body-l">Two recorded journeys on a test individual. Choose a change: a correction to a fact an earlier answer used, or a permission taken back while an action runs. You see what changed, what remained and why, in the product's own answer forms.</p>
+  </div>
+  <div class="change-wrap wrap" id="change-replay" data-a="{{REPLAY_JOURNEY_A}}" data-b="{{REPLAY_PERMISSION}}">
+    <div class="change-controls" id="change-controls" role="group" aria-label="Choose a change" data-pending>
+      <button type="button" id="change-correct" aria-pressed="false">Introduce the correction</button>
+      <button type="button" id="change-withdraw" aria-pressed="false">Withdraw the permission</button>
+      <button type="button" id="change-next" hidden>Accept the correction</button>
+      <button type="button" id="change-back" disabled>Previous state</button>
+    </div>
+    <p class="vh" id="change-status" aria-live="polite"></p>
+    <div class="change-view" id="change-view" hidden></div>
+    <div class="change-text" id="change-text">
+      <section class="change-case" aria-labelledby="case-a-h"><h3 id="case-a-h">Introduce the correction</h3>{{REPLAY_TEXT_CORRECTION}}</section>
+      <section class="change-case" aria-labelledby="case-b-h"><h3 id="case-b-h">Withdraw the permission</h3>{{REPLAY_TEXT_PERMISSION}}</section>
+    </div>
+    <details class="tech">
+      <summary>Technical path and measured limits</summary>
+      <ul>
+        <li>The correction: ten dated updates were planted in a controlled source set (one correction and its copies, one confirmation, a near match for another project, an older period, a new item and unrelated news). Each was classed by the product's update triage; the What changed? answer was built from stored records, never from wording.</li>
+        <li>The permission: a folder granted with <code>nsf nervous grant</code>, a rename asked in the console, the action loop with its file level and an independent read-back; then the grant withdrawn with <code>nsf nervous revoke</code> while the same action runs.</li>
+        <li>The model was a stand-in in both, and the clock fixed. Ids are renumbered and the scratch folder is written as <code>~/workspace</code>; nothing else is changed. A live run of these journeys is not shown here.</li>
+        <li>The recordings: <a href="{{REPLAY_JOURNEY_A}}">the correction</a> and <a href="{{REPLAY_PERMISSION}}">the permission</a> as JSON, from <a href="https://github.com/MoRohn/neuroscifi/blob/main/tests/site_replays.py">the recorder</a>; the forms: <a href="https://github.com/MoRohn/neuroscifi/blob/main/src/neuroscifi/presence/web/answer-frame.mjs">answer-frame.mjs</a>.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<!-- 3. Meet your Neuro agent -->
 <section class="meet" id="meet" aria-labelledby="meet-h">
   <p class="eyebrow">Meet your Neuro agent</p>
   <h2 id="meet-h" class="display">It lives here, and it shows you what it is&nbsp;doing.</h2>
@@ -197,6 +269,77 @@
     </ol>
   </div>
   <p class="aside wrap narrow">And it forgets on request: forgetting cascades through every derived record, so a forgotten thing does not come back.</p>
+</section>
+
+<!-- 7. Discover the rest: short sequences, each a real screenshot or a recorded state, with its limits folded away -->
+<section class="rest" id="rest" aria-labelledby="rest-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Discover the rest</p>
+    <h2 id="rest-h">Five things it does, each as it really&nbsp;looks.</h2>
+  </div>
+  <ol class="seqs wrap">
+    <li class="seq" id="seq-research">
+      <div class="seq-text">
+        <h3>Research</h3>
+        <p class="tag tag-on">On in the standard install</p>
+        <p>It searches, reads the pages it found and checks each claim against independent sources. A guard checks every sentence's citations and numbers before you see&nbsp;it.</p>
+        <details class="tech"><summary>Technical path and measured limits</summary><ul>
+          <li>Claims are verified across independent sources: 8 categories, 6 states, and syndicated copies count once (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/CLAIM_VERIFICATION.md">claim verification</a>).</li>
+          <li>The evidence guard on every answer: 1,937 differential inputs, 0 unexplained.</li>
+          <li>The local model chooses the kind of research: right 67.5&nbsp;% of the time against 40.0&nbsp;% for wording rules, on 160 held-out questions; it picks too large a kind more often (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md">capabilities</a>).</li>
+        </ul></details>
+      </div>
+      <figure class="seq-shot"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: a finished report whose answer carries citations and each claim's verification state, the entity beside it."></picture><figcaption>A finished report with its citations: the real console on a test instance.</figcaption></figure>
+    </li>
+    <li class="seq" id="seq-memory">
+      <div class="seq-text">
+        <h3>Memory</h3>
+        <p class="tag tag-on">On</p>
+        <p>What it found becomes dated, cited memory, and knowledge only once you accept it. A contradiction is put to you, never decided for you. Forgetting goes through every record made from the forgotten&nbsp;thing.</p>
+        <details class="tech"><summary>Technical path and measured limits</summary><ul>
+          <li>Memory by meaning (standard install): a question asked in other words finds the right fact first 98&nbsp;% of the time, against 27&nbsp;% without it.</li>
+          <li>One boundary of forgetting: the text of a research report that quoted a forgotten item stays, marked, until you remove that report too (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md">capabilities</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/KNOWLEDGE_EVOLUTION.md">knowledge evolution</a>).</li>
+        </ul></details>
+      </div>
+      <div class="seq-rec"><p class="replay-label">Recorded replay (simulated: stand-in model)</p><p>What the test individual of the correction above held, before the update arrived:</p><ul class="seq-held">{{REPLAY_TEXT_MEMORY}}</ul></div>
+    </li>
+    <li class="seq" id="seq-action">
+      <div class="seq-text">
+        <h3>Permitted action</h3>
+        <p class="tag tag-on">On, once you allow a place</p>
+        <p>It acts only in a place you granted, up to the risk you allowed, and one command stops everything. It calls a result checked only when it was read back another&nbsp;way.</p>
+        <details class="tech"><summary>Technical path and measured limits</summary><ul>
+          <li>In the longest live run with the owner's own model, 344 practice tasks: 24 of 172 and 21 of 172 succeeded in the two arms (12 to 14&nbsp;%), and none was reported as checked when it was not (0 of 15, 0 of 11).</li>
+          <li>The release candidate's repairs of the action loop were measured with stand-in models only, not the live model (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/release/V1_RELEASE_RECORD.md">release record</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/STATUS.md">nervous system status</a>).</li>
+          <li>Pocket and voice cannot start an action.</li>
+        </ul></details>
+      </div>
+      <div class="seq-rec"><p class="replay-label">Recorded replay (simulated: stand-in model)</p>{{REPLAY_TEXT_ACTION}}</div>
+    </li>
+    <li class="seq" id="seq-outputs">
+      <div class="seq-text">
+        <h3>Checked outputs</h3>
+        <p class="tag tag-on">On</p>
+        <p>Hand it files and it says what each one is and what can be read. What it makes is marked as made, not evidence, and checked by an independent reader of the&nbsp;file.</p>
+        <details class="tech"><summary>Technical path and measured limits</summary><ul>
+          <li>On 652 files it had not seen: 629 right, 6 wrong. Hostile files are not supported (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/FILES.md">files</a>).</li>
+        </ul></details>
+      </div>
+      <figure class="seq-shot"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-chart-dark.webp"><img src="img/omnimind-chart-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A bar chart your Neuro agent made from a table, labelled Made by NeuroSciFi, not evidence, and checked by an independent reader of the file."></picture><figcaption>A chart it made, marked as made and checked: the real console on a test instance.</figcaption></figure>
+    </li>
+    <li class="seq" id="seq-learning">
+      <div class="seq-text">
+        <h3>Learning</h3>
+        <p class="tag tag-exp">Experimental, off, no gain shown</p>
+        <p>A learning cycle that diagnoses its own failures and a metaplastic system are built and kept off. Sleep is off until you turn it on. None of them has shown a gain&nbsp;yet.</p>
+        <details class="tech"><summary>Technical path and measured limits</summary><ul>
+          <li>The learning cycle was measured against criteria set beforehand: no change has passed its own checks (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">learning status</a>).</li>
+          <li>Metaplasticity cannot be switched on before a registered look (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md">MCS</a>); Sleep makes no model call and applies nothing by itself (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md">Sleep</a>).</li>
+        </ul></details>
+      </div>
+      <figure class="seq-shot"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-off-dark.webp"><img src="img/console-sleep-off-light.webp" width="1280" height="722" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Sleep card on a new individual: sleep is off, with the window it would open and its budget."></picture><figcaption>Sleep as setup leaves it: off. The real console on a test instance.</figcaption></figure>
+    </li>
+  </ol>
 </section>
 
 <!-- 5. Experience NeuroSciFi -->

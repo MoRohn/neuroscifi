@@ -117,6 +117,22 @@
     <p class="reassure">Opening the installer again is always safe: it checks each step, keeps what is done and continues where it stopped. Its record is in <code>~/.local/state/neuroscifi/install.log</code>.</p>
   </section>
 
+  <!-- after setup: an example first, then your own work (the walkthrough's part 5) -->
+  <section class="g-steps g-try" id="try" aria-labelledby="try-h">
+    <p class="eyebrow">Once it is set up</p>
+    <h2 id="try-h">Reproduce an example on your machine, then begin your&nbsp;own.</h2>
+    <ol class="steps-list">
+      <li>
+        <h3>An example first</h3>
+        <p>Run <code>nsf check</code>. It says whether each part is ready. With a local model it asks your Neuro agent a first question and prints the answer. Without one it runs one small example task offline: on a separate example individual in a temporary folder, it keeps a small bundled file, answers a question about it from what it measures, shows the evidence, and removes the example individual afterwards. Nothing enters your memory and nothing is sent over the network.</p>
+      </li>
+      <li>
+        <h3>Then your own work</h3>
+        <p>Ask your first question in the console's ask box. To let your Neuro agent act in a folder, give setup that folder, or grant it later with <code class="nowrap">nsf nervous grant files FOLDER</code>; it does nothing anywhere else.</p>
+      </li>
+    </ol>
+  </section>
+
   <!-- the terminal way: nothing advanced is lost, it is just not in the way -->
   <section class="g-adv" aria-label="The terminal way">
     <details class="adv" id="adv">

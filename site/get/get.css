@@ -79,6 +79,7 @@ html:not(.js) .os-switch { display: none; }   /* without script every download a
 .steps-list b { color: var(--ink); font-weight: 650; }
 .aside-s { font-size: .92rem; }
 .reassure { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+.g-try { margin-top: clamp(40px, 6vw, 72px); }
 .reassure code { overflow-wrap: anywhere; }
 
 /* ---- the terminal way, folded away ---- */

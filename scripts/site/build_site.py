@@ -11,6 +11,11 @@ drift apart:
   theme-boot.js (light or dark before first paint), copied unchanged into app/;
 - the brand: the brain emblem and favicons from docs/assets/brand;
 - the screenshots: the README's own pictures from docs/assets/screenshots (taken from the real console and Pocket);
+- the recorded replays the walkthrough plays (replay_files()): Presence readings of one research run
+  (tests/presence/fixtures/sequences.json, run_to_finish) and the two journeys tests/site_replays.py records into
+  docs/release/evidence/site/replays/, each served as app/replays/<name>.<12 hex of its sha256>.json, loaded only on
+  request; the page gets their addresses in {{REPLAY_<NAME>}} and the same recordings written out as text, for a
+  visitor without script, in {{REPLAY_TEXT_<PART>}} (replay_text());
 - the installer: scripts/install/install.sh, stamped (stamped()), served at the site root as install.sh beside
   install.sh.sha256 (the terminal way), and as the two downloads the guided page (get/) offers:
   NeuroSF-Installer-Linux.zip holding "Install-NeuroSF.sh" and NeuroSF-Installer-Mac.zip holding
@@ -45,6 +50,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import html
 import io
 import json
 import re
@@ -52,6 +58,7 @@ import shutil
 import sys
 import zipfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "release"))
@@ -68,7 +75,8 @@ DEFAULT_REPO = "MoRohn/neuroscifi"
 TAG_PREFIX = "installer-"
 
 # The entity modules the page imports; their own imports are followed (import_closure).
-ENTRY_MODULES = ("planner.mjs", "motion.mjs", "renderer.mjs", "behavior.mjs", "contracts.mjs", "theme.mjs")
+ENTRY_MODULES = ("planner.mjs", "motion.mjs", "renderer.mjs", "behavior.mjs", "contracts.mjs", "theme.mjs",
+                 "presence.mjs", "answer-frame.mjs")
 APP_FILES = ("ui.css", "theme.css", "theme-boot.js")
 BRAND_FILES = {
     "neuroscifi-emblem-light.svg": "emblem-light.svg",
@@ -80,7 +88,7 @@ BRAND_FILES = {
 }
 # The README's pictures the site shows (webp: the smaller of the two encodings the screenshot script writes).
 SHOT_NAMES = ("hero", "console-research", "voice", "pocket-phone", "pocket-tablet", "setup-console",
-              "console-sleep-report", "omnimind-chart")
+              "console-sleep-report", "console-sleep-off", "omnimind-chart")
 # The downloads: (zip, the file inside it). One line of install.sh differs in each.
 DOWNLOADS = {"LINUX": ("NeuroSF-Installer-Linux.zip", "Install-NeuroSF.sh"),
              "MAC": ("NeuroSF-Installer-Mac.zip", "Install-NeuroSF.command")}
@@ -88,6 +96,10 @@ MARKER, MARKER_ON = b"\nFROM_DOWNLOAD=0\n", b"\nFROM_DOWNLOAD=1\n"
 # the installer's lines the build stamps (stamped()); the last three name the qualified build
 STAMPS = ("INSTALLER_VERSION", "RELEASE_VERSION", "APP_COMMIT", "APP_ARCHIVE_SHA256")
 ZIP_EPOCH = (1980, 1, 1)          # the zips' date before a build is qualified: the earliest a zip can carry
+# The walkthrough's recordings: one research run's Presence readings and the two journeys of tests/site_replays.py
+SEQUENCES = ROOT / "tests" / "presence" / "fixtures" / "sequences.json"
+REPLAY_DIR = ROOT / "docs" / "release" / "evidence" / "site" / "replays"
+REPLAY_LABEL = "Recorded replay (simulated: stand-in model)"
 IMPORT = re.compile(r"""^\s*(?:import|export)\s[^;]*?\sfrom\s+['"](\./[^'"]+)['"]""", re.M)
 
 
@@ -177,6 +189,84 @@ def release_tag(files: dict[str, bytes]) -> str:
     Mac. Anyone can check it: cat NeuroSF-Installer-Linux.zip.sha256 NeuroSF-Installer-Mac.zip.sha256 | sha256sum."""
     sums = b"".join(files[f"{zip_name}.sha256"] for zip_name, _ in DOWNLOADS.values())
     return TAG_PREFIX + hashlib.sha256(sums).hexdigest()[:12]
+
+
+def replay_files() -> dict[str, bytes]:
+    """The recordings the walkthrough plays, by name: the bytes served (deterministic, so the build stays
+    byte-reproducible). first-work wraps the run_to_finish readings with the label and where they come from."""
+    readings = json.loads(SEQUENCES.read_text(encoding="utf-8"))["run_to_finish"]
+    first = {"label": REPLAY_LABEL, "source": "tests/presence/fixtures/sequences.json run_to_finish", "readings": readings}
+    out = {"first-work": (json.dumps(first, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode()}
+    for name in ("journey-a", "permission"):
+        out[name] = (REPLAY_DIR / f"{name}.json").read_bytes()
+    return out
+
+
+def _steps(readings: list[dict]) -> list[tuple[int, str]]:
+    """(the first reading's index, its words) for each change of what the readings' primary activity says."""
+    out, last = [], None
+    for i, r in enumerate(readings):
+        p = r["state"]["primary"]
+        words = p["detail"] + (f" (stage {p['step']['index']} of {p['step']['of']})" if p.get("step") else "")
+        if words != last:
+            out.append((i, words))
+            last = words
+    return out
+
+
+def _items(items) -> str:
+    return "".join(f"<li>{html.escape(x)}</li>" for x in items)
+
+
+# triage's classes (webcortex/triage.py CLASSES) in words, for the counts a visitor without script reads
+CLASS_WORDS = {"repeat": "copies", "other_project": "for another project", "older_period": "about an older period",
+               "new": "new", "irrelevant": "unrelated"}
+
+
+def _counted(updates: dict) -> str:
+    """"Of 10 dated updates (7 distinct), 1 changed what was held and 1 confirmed it; the rest: 3 copies, ..."."""
+    by = updates["by_class"]
+    rest = ", ".join(f"{by[k]} {w}" for k, w in CLASS_WORDS.items() if by.get(k))
+    return (f"Of {updates['sources']} dated updates ({updates['distinct']} distinct), {by['changes']} changed what was "
+            f"held and {by['confirms']} confirmed it{'; the rest: ' + rest if rest else ''}.")
+
+
+def replay_text(files: dict[str, bytes]) -> dict[str, str]:
+    """The recordings written out as HTML, the content a visitor without script reads (and the tests compare with the
+    recordings): the run's readings in order, and each journey's before, after, what remained and why."""
+    readings = json.loads(files["first-work"])["readings"]
+    work = "".join(f'<li data-reading="{i}">{html.escape(words)}</li>' for i, words in _steps(readings))
+    a = {s["id"]: s for s in json.loads(files["journey-a"])["states"]}
+    held = {i["id"]: i for i in a["accepted"]["held"]}
+    accepted, arrives = a["accepted"]["what_changed"], a["arrives"]["what_changed"]
+    source = arrives["source"]["value"]
+    remained = [f"{held[k]['statement']} (project {held[k]['project']})" for k in a["accepted"]["remained"]]
+    text_a = (f'<p class="replay-label">{REPLAY_LABEL}</p><dl class="change-dl">'
+              f"<dt>Before</dt><dd><del>{html.escape(accepted['prior_conclusion']['value']['statement'])}</del></dd>"
+              f"<dt>Now</dt><dd><ins>{html.escape(accepted['current_recommendation']['value']['statement'])}</ins></dd>"
+              f"<dt>What remained</dt><dd><ul>{_items(remained)}</ul></dd>"
+              f"<dt>Why</dt><dd>{html.escape(_counted(arrives['updates']))} The decisive passage: "
+              f"<q>{html.escape(source['passage'])}</q> ({html.escape(urlsplit(source['url']).hostname)}, a test address). "
+              "You accepted the correction, and the earlier answer that used the old deadline is named as resting on "
+              "the replaced version.</dd></dl>")
+    b = {s["id"]: s for s in json.loads(files["permission"])["states"]}
+
+    def said(state: dict) -> str:
+        return state["task"]["result"]["answer"][0]["text"]
+    text_b = (f'<p class="replay-label">{REPLAY_LABEL}</p><dl class="change-dl">'
+              f"<dt>With the permission</dt><dd>{html.escape(said(b['permitted']))} The folder held "
+              f"{html.escape(', '.join(b['permitted']['files_before']))}; afterwards "
+              f"{html.escape(', '.join(b['permitted']['files_after']))}.<ul>"
+              f"{_items(b['permitted']['task']['result']['limitations'])}</ul></dd>"
+              f"<dt>Permission withdrawn</dt><dd>{html.escape(said(b['withdrawn']))} The folder still holds "
+              f"{html.escape(', '.join(b['withdrawn']['files_after']))}: nothing was changed.</dd></dl>")
+    memory = _items(f"{i['statement']} (project {i['project']}, {i['status']})" for i in a["left"]["held"])
+    done = b["permitted"]
+    action = (f"<p>{html.escape(said(done))}</p><p>The folder before: {html.escape(', '.join(done['files_before']))}. "
+              f"After: {html.escape(', '.join(done['files_after']))}.</p><p>{html.escape(done['task']['result']['limitations'][0])}</p>")
+    question = next(r["state"]["primary"]["label"] for r in readings if r["state"]["primary"].get("label"))
+    return {"{{REPLAY_TEXT_WORK}}": work, "{{REPLAY_TEXT_CORRECTION}}": text_a, "{{REPLAY_TEXT_PERMISSION}}": text_b,
+            "{{REPLAY_TEXT_MEMORY}}": memory, "{{REPLAY_TEXT_ACTION}}": action, "{{REPLAY_WORK_QUESTION}}": html.escape(question)}
 
 
 def load_counts(path: Path) -> dict:
@@ -291,7 +381,8 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
         return sha
 
     line, note = downloads_html(counts)
-    subs = {"{{BASE_URL}}": base_url, "{{INSTALL_SHA256}}": served("install.sh", script),
+    recorded = replay_files()
+    subs = {**replay_text(recorded), "{{BASE_URL}}": base_url, "{{INSTALL_SHA256}}": served("install.sh", script),
             "{{RELEASE_DOWNLOAD}}": f"https://github.com/{repo}/releases/download/{tag}/",
             "{{RELEASE_PAGE}}": f"https://github.com/{repo}/releases/tag/{tag}",
             "{{DOWNLOADS_LINE}}": line, "{{DOWNLOADS_NOTE}}": note}
@@ -299,6 +390,14 @@ def build(out: Path, base_url: str, installer: Path = INSTALLER, downloads: Path
         data = files[zip_name]
         subs[f"{{{{{key}_ZIP_SHA256}}}}"] = served(zip_name, data)
         subs[f"{{{{{key}_ZIP_SIZE}}}}"] = size_words(len(data))
+    for name, data in recorded.items():           # versioned: a new recording is a new address
+        sha = hashlib.sha256(data).hexdigest()
+        rel = f"app/replays/{name}.{sha[:12]}.json"
+        (out / "app" / "replays").mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes(data)
+        written.append(rel)
+        sources[rel] = sha
+        subs[f"{{{{REPLAY_{name.upper().replace('-', '_')}}}}}"] = rel
     for src in sorted(SITE.rglob("*")):
         if src.is_file():
             rel = src.relative_to(SITE).as_posix()

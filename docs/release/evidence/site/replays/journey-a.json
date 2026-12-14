@@ -1,0 +1,427 @@
+{
+ "label": "Recorded replay (simulated: stand-in model)",
+ "project": "atlas",
+ "question": "When is the Atlas report deadline?",
+ "states": [
+  {
+   "changed": [],
+   "held": [
+    {
+     "id": 1,
+     "project": "atlas",
+     "statement": "The Atlas report deadline is 14 March 2027.",
+     "status": "accepted",
+     "version": 1
+    },
+    {
+     "id": 2,
+     "project": "atlas",
+     "statement": "The Atlas review budget is 40000 euros.",
+     "status": "accepted",
+     "version": 1
+    },
+    {
+     "id": 3,
+     "project": "atlas2",
+     "statement": "The Atlas2 report deadline is 2 May 2027.",
+     "status": "accepted",
+     "version": 1
+    }
+   ],
+   "id": "left",
+   "remained": [
+    1,
+    2,
+    3
+   ],
+   "updates": [],
+   "what": "As you left it: the question's answer rests on two accepted facts of project Atlas.",
+   "what_changed": null
+  },
+  {
+   "changed": [],
+   "held": [
+    {
+     "id": 1,
+     "project": "atlas",
+     "statement": "The Atlas report deadline is 14 March 2027.",
+     "status": "accepted",
+     "version": 1
+    },
+    {
+     "id": 2,
+     "project": "atlas",
+     "statement": "The Atlas review budget is 40000 euros.",
+     "status": "accepted",
+     "version": 1
+    },
+    {
+     "id": 3,
+     "project": "atlas2",
+     "statement": "The Atlas2 report deadline is 2 May 2027.",
+     "status": "accepted",
+     "version": 1
+    }
+   ],
+   "id": "arrives",
+   "remained": [
+    1,
+    2,
+    3
+   ],
+   "updates": [
+    {
+     "class": "changes",
+     "knowledge_id": 1,
+     "repeat_of": null,
+     "source_id": 1,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://post6.example/item/1"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 1,
+     "repeat_of": 1,
+     "source_id": 2,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://post8.example/item/2"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 1,
+     "repeat_of": 1,
+     "source_id": 3,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://wire2.example/item/3"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 1,
+     "repeat_of": 1,
+     "source_id": 4,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://daily7.example/item/4"
+    },
+    {
+     "class": "older_period",
+     "knowledge_id": 1,
+     "repeat_of": null,
+     "source_id": 5,
+     "statement": "The Atlas report deadline is 30 March 2026.",
+     "url": "https://news5.example/item/5"
+    },
+    {
+     "class": "irrelevant",
+     "knowledge_id": null,
+     "repeat_of": null,
+     "source_id": 6,
+     "statement": "The library lends board games from next month.",
+     "url": "https://news4.example/item/6"
+    },
+    {
+     "class": "other_project",
+     "knowledge_id": 3,
+     "repeat_of": null,
+     "source_id": 7,
+     "statement": "The Atlas2 report deadline is 9 May 2027.",
+     "url": "https://post7.example/item/7"
+    },
+    {
+     "class": "new",
+     "knowledge_id": null,
+     "repeat_of": null,
+     "source_id": 8,
+     "statement": "The Atlas report will include a methods appendix.",
+     "url": "https://post1.example/item/8"
+    },
+    {
+     "class": "confirms",
+     "knowledge_id": 2,
+     "repeat_of": null,
+     "source_id": 9,
+     "statement": "This year the Atlas review budget is 40000 euros.",
+     "url": "https://news3.example/item/9"
+    },
+    {
+     "class": "irrelevant",
+     "knowledge_id": null,
+     "repeat_of": null,
+     "source_id": 10,
+     "statement": "The museum extends its opening hours in winter.",
+     "url": "https://post4.example/item/10"
+    }
+   ],
+   "what": "Ten dated updates arrive; one of them corrects the deadline the answer used.",
+   "what_changed": {
+    "affected": [],
+    "as_of": 1795200000.0,
+    "current_recommendation": {
+     "records": [],
+     "settled": false,
+     "value": null
+    },
+    "decisive_fact": {
+     "records": [
+      1
+     ],
+     "settled": false,
+     "value": {
+      "against_knowledge_id": 1,
+      "source_id": 1,
+      "statement": "The Atlas report deadline is 21 March 2027."
+     }
+    },
+    "prior_conclusion": {
+     "records": [],
+     "settled": false,
+     "value": null
+    },
+    "sentence": "Of 10 new sources (7 distinct), 1 change what is held and 1 confirms it. Source: https://post6.example/item/1. Not established: prior conclusion, current recommendation.",
+    "source": {
+     "records": [
+      1,
+      "000000000000000000000001"
+     ],
+     "settled": false,
+     "value": {
+      "passage": "The Atlas report deadline is 21 March 2027.",
+      "url": "https://post6.example/item/1"
+     }
+    },
+    "task_id": "00000000-0000-4000-8000-000000000001",
+    "uncertain": [
+     "prior_conclusion",
+     "current_recommendation"
+    ],
+    "unsettled": {
+     "records": [
+      1
+     ],
+     "settled": false,
+     "value": [
+      {
+       "changes": 1,
+       "source_id": 1
+      }
+     ]
+    },
+    "updates": {
+     "by_class": {
+      "changes": 1,
+      "confirms": 1,
+      "irrelevant": 2,
+      "new": 1,
+      "older_period": 1,
+      "other_project": 1,
+      "repeat": 3
+     },
+     "distinct": 7,
+     "sources": 10
+    }
+   }
+  },
+  {
+   "changed": [
+    1,
+    4
+   ],
+   "held": [
+    {
+     "id": 1,
+     "project": "atlas",
+     "statement": "The Atlas report deadline is 14 March 2027.",
+     "status": "superseded",
+     "version": 1
+    },
+    {
+     "id": 2,
+     "project": "atlas",
+     "statement": "The Atlas review budget is 40000 euros.",
+     "status": "accepted",
+     "version": 1
+    },
+    {
+     "id": 3,
+     "project": "atlas2",
+     "statement": "The Atlas2 report deadline is 2 May 2027.",
+     "status": "accepted",
+     "version": 1
+    },
+    {
+     "id": 4,
+     "project": "atlas",
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "status": "accepted",
+     "version": 2
+    }
+   ],
+   "id": "accepted",
+   "remained": [
+    2,
+    3
+   ],
+   "updates": [
+    {
+     "class": "confirms",
+     "knowledge_id": 4,
+     "repeat_of": null,
+     "source_id": 1,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://post6.example/item/1"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 4,
+     "repeat_of": 1,
+     "source_id": 2,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://post8.example/item/2"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 4,
+     "repeat_of": 1,
+     "source_id": 3,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://wire2.example/item/3"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 4,
+     "repeat_of": 1,
+     "source_id": 4,
+     "statement": "The Atlas report deadline is 21 March 2027.",
+     "url": "https://daily7.example/item/4"
+    },
+    {
+     "class": "repeat",
+     "knowledge_id": 4,
+     "repeat_of": 1,
+     "source_id": 5,
+     "statement": "The Atlas report deadline is 30 March 2026.",
+     "url": "https://news5.example/item/5"
+    },
+    {
+     "class": "irrelevant",
+     "knowledge_id": null,
+     "repeat_of": null,
+     "source_id": 6,
+     "statement": "The library lends board games from next month.",
+     "url": "https://news4.example/item/6"
+    },
+    {
+     "class": "other_project",
+     "knowledge_id": 3,
+     "repeat_of": null,
+     "source_id": 7,
+     "statement": "The Atlas2 report deadline is 9 May 2027.",
+     "url": "https://post7.example/item/7"
+    },
+    {
+     "class": "new",
+     "knowledge_id": null,
+     "repeat_of": null,
+     "source_id": 8,
+     "statement": "The Atlas report will include a methods appendix.",
+     "url": "https://post1.example/item/8"
+    },
+    {
+     "class": "confirms",
+     "knowledge_id": 2,
+     "repeat_of": null,
+     "source_id": 9,
+     "statement": "This year the Atlas review budget is 40000 euros.",
+     "url": "https://news3.example/item/9"
+    },
+    {
+     "class": "irrelevant",
+     "knowledge_id": null,
+     "repeat_of": null,
+     "source_id": 10,
+     "statement": "The museum extends its opening hours in winter.",
+     "url": "https://post4.example/item/10"
+    }
+   ],
+   "what": "You accept the correction: the new deadline replaces the old one in project Atlas.",
+   "what_changed": {
+    "affected": [
+     {
+      "knowledge_id": 1,
+      "relation": "produced",
+      "says": "it found knowledge #1, which knowledge #4 replaced",
+      "task_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "knowledge_id": 1,
+      "relation": "used",
+      "says": "its answer used knowledge #1, which knowledge #4 replaced",
+      "task_id": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "as_of": 1795200006.0,
+    "current_recommendation": {
+     "records": [
+      4
+     ],
+     "settled": true,
+     "value": {
+      "knowledge_id": 4,
+      "statement": "The Atlas report deadline is 21 March 2027."
+     }
+    },
+    "decisive_fact": {
+     "records": [
+      4
+     ],
+     "settled": true,
+     "value": {
+      "knowledge_id": 4,
+      "statement": "The Atlas report deadline is 21 March 2027.",
+      "version": 2
+     }
+    },
+    "prior_conclusion": {
+     "records": [
+      1
+     ],
+     "settled": true,
+     "value": {
+      "knowledge_id": 1,
+      "statement": "The Atlas report deadline is 14 March 2027.",
+      "status": "superseded",
+      "version": 1
+     }
+    },
+    "sentence": "Of 10 new sources (6 distinct), 0 changes what is held and 2 confirm it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.». 2 earlier answer(s) rest on the replaced version. Not established: source.",
+    "source": {
+     "records": [],
+     "settled": false,
+     "value": null
+    },
+    "task_id": "00000000-0000-4000-8000-000000000001",
+    "uncertain": [
+     "source"
+    ],
+    "unsettled": {
+     "records": [],
+     "settled": true,
+     "value": []
+    },
+    "updates": {
+     "by_class": {
+      "changes": 0,
+      "confirms": 2,
+      "irrelevant": 2,
+      "new": 1,
+      "older_period": 0,
+      "other_project": 1,
+      "repeat": 4
+     },
+     "distinct": 6,
+     "sources": 10
+    }
+   }
+  }
+ ],
+ "task_id": "00000000-0000-4000-8000-000000000001"
+}
