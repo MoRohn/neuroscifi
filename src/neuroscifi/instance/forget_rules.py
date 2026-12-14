@@ -241,6 +241,8 @@ _NERVOUS_FORGET = "tests/nervous/test_forget.py::"
 _NERVOUS_SCHEMA_31 = "tests/nervous/test_nervous_schema_31.py::"
 _NERVOUS_SCHEMA_32 = "tests/nervous/test_nervous_schema_32.py::"
 _FORESIGHT_STORE = "tests/foresight/test_foresight_store.py::"
+_FORGET_PLACE = ("tests/nervous/test_foresight_forget_place.py::"
+                 "test_forget_place_deletes_decisions_corrections_and_associations_of_that_place_only")
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1274,10 +1276,13 @@ INDIVIDUAL = {
         "content. A forget of a research or action task, of an action episode, or of a source deletes every record "
         "whose references (foresight_refs) name it, by trigger (foresight_decisions_follow_task, _follow_episode, "
         "_follow_source), inside the forget's transaction, live and in a replayed copy; the owner's forget of a "
-        "scope (foresight.store:forget_scope) deletes the scope's records.",
-        by=(*_WEB_CORE, "foresight.store:forget_scope"), replay=_WEB_REPLAY,
+        "place (`nsf nervous foresight forget-place`: nervous.cli_foresight:_cmd_forget_place -> "
+        "foresight.store:forget_place -> forget_scope) deletes the scope's records.",
+        by=(*_WEB_CORE, "nervous.cli_foresight:_cmd_forget_place", "foresight.store:forget_place",
+            "foresight.store:forget_scope"), replay=_WEB_REPLAY,
         test=(_FORESIGHT_STORE + "test_a_forgotten_task_takes_its_decisions_and_leaves_the_numbers_live_and_restored",
-              _FORESIGHT_STORE + "test_a_forgotten_source_or_episode_takes_the_decisions_naming_it")),
+              _FORESIGHT_STORE + "test_a_forgotten_source_or_episode_takes_the_decisions_naming_it",
+              _FORGET_PLACE)),
     "foresight_refs": Rule(
         "cascade", "What a decision record derives from: a task id, an episode id or a source id, with a fixed word. "
         "A reference names only what this individual holds (trigger) and goes with its record (trigger "
@@ -1288,9 +1293,11 @@ INDIVIDUAL = {
         "numbers", "Learned associations: decayed counts per (version, scope, kind, key), a key of fixed relation and "
         "choice words (a local scope's may also hold a 16-hex digest of an environment class or a skill); the "
         "`shared` scope holds fixed words only (schema CHECK). Nothing of what a forget removes: a forgotten "
-        "record's counts stay as numbers and decay; the owner's forget of a scope deletes its local rows.",
+        "record's counts stay as numbers and decay; the owner's forget of a place (forget-place) deletes its local "
+        "rows.",
         test=(_FORESIGHT_STORE + "test_shared_rows_carry_only_words_and_counts",
-              _FORESIGHT_STORE + "test_a_forgotten_task_takes_its_decisions_and_leaves_the_numbers_live_and_restored")),
+              _FORESIGHT_STORE + "test_a_forgotten_task_takes_its_decisions_and_leaves_the_numbers_live_and_restored",
+              _FORGET_PLACE)),
     "foresight_versions": Rule(
         "audit", "The versions of the learned associations: ids, the parent and the version an adoption replaced, a "
         "generation, a state word, who decided it, times and a summary of counts. A restore gives the copy the live "
@@ -1301,12 +1308,14 @@ INDIVIDUAL = {
     "foresight_corrections": Rule(
         "cascade", "The owner's corrections (which view is authoritative in a scope): the scope key, a rule word, the "
         "view's name, a time, later support and contradiction counts. Deleted by the owner's command "
-        "(delete_correction) and with its scope's forget (forget_scope); a restore gives the copy the live file's "
+        "(delete_correction) and with its place's forget (forget-place: forget_place -> forget_scope); a restore "
+        "gives the copy the live file's "
         "rows verbatim (foresight.store:carry), so a deleted correction never comes back.",
-        by=("foresight.store:delete_correction", "foresight.store:forget_scope"),
+        by=("foresight.store:delete_correction", "nervous.cli_foresight:_cmd_forget_place",
+            "foresight.store:forget_place", "foresight.store:forget_scope"),
         replay=("instance.checkpoints:_replay", "foresight.store:carry"),
         test=(_FORESIGHT_STORE + "test_a_correction_stays_in_its_scope_survives_restart_and_goes_with_its_scope",
-              _FORESIGHT_STORE + "test_a_restore_keeps_the_live_corrections_and_version_states")),
+              _FORESIGHT_STORE + "test_a_restore_keeps_the_live_corrections_and_version_states", _FORGET_PLACE)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
