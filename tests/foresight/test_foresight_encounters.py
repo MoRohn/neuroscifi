@@ -28,8 +28,12 @@ def test_every_seed_is_half_lookalikes_with_no_leak_between_blocks():
 def test_tuning_and_confirmation_seeds_share_no_world_and_other_seeds_are_refused():
     tuning = {(e.task.seed, e.task.theme) for s in encounters.TUNING_SEEDS for e in encounters.encounters(s)}
     confirm = {(e.task.seed, e.task.theme) for s in (4, 5, 6, 7) for e in encounters.encounters(s)}
-    assert tuning and confirm and not tuning & confirm
-    for bad in (8, -1, 100, True):
+    second = {(e.task.seed, e.task.theme) for s in encounters.SECOND_LOOK_SEEDS for e in encounters.encounters(s)}
+    assert tuning and confirm and second and not tuning & confirm and not tuning & second
+    assert list(encounters.SECOND_LOOK_SEEDS) == [8, 9, 10, 11]
+    curricula = [[e.task.id for e in encounters.encounters(s)] for s in encounters.CURRICULUM_SEEDS]
+    assert len({tuple(c) for c in curricula}) == 12          # every seed its own curriculum
+    for bad in (12, -1, 100, True):
         with pytest.raises(encounters.EncounterError):
             encounters.encounters(bad)
     with pytest.raises(encounters.EncounterError):
@@ -56,7 +60,7 @@ def test_tasks_are_the_nervous_evaluators_tasks_and_the_digest_is_stable(capsys)
     block = encounters.tasks_for(1, "evaluation")
     assert block and all(isinstance(t, tasks.Task) for t in block)
     assert all(t.split == "development" and t.family == "C" and t.checker == "service" for t in block)
-    assert len({t.id for s in encounters.CURRICULUM_SEEDS for t in encounters.curriculum(s)}) == 68 * 8
+    assert len({t.id for s in encounters.CURRICULUM_SEEDS for t in encounters.curriculum(s)}) == 68 * 12
     assert encounters.digest(range(4)) == DIGEST_0_3
     assert encounters.digest([0]) != encounters.digest([1])
     assert encounters.main(["--digest", "--seeds", "0,1,2,3"]) == 0 and capsys.readouterr().out.strip() == DIGEST_0_3

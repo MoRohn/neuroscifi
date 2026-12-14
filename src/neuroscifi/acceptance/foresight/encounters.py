@@ -38,7 +38,11 @@ lookalike inside a pair is drawn from the seed.
 
 WORLD SEEDS. Per theme, the development seeds are shuffled once (a fixed label); curriculum seeds 0-3 (tuning) draw
 from the first 50 of that order and 4-7 (confirmation) from the other 50, so no world of the confirmation seeds was
-seen in tuning. CURRICULUM_SEEDS is 0-7; others are refused.
+seen in tuning. Seeds 8-11 (SECOND_LOOK_SEEDS: the second look after the amendment of 2026-12-14 in
+docs/foresight/PREREGISTRATION.md) draw from the same other 50, each in its own order: no world of tuning, and new
+curricula (task order, world per task, hazard and lookalike order) on worlds the seeds 4-7 drew from too (the
+development split holds 100 worlds a theme; seeds 4-7 also share worlds among themselves). CURRICULUM_SEEDS is 0-11;
+others are refused.
 
 THE STAND-IN (standin.py, WHICH VIEW IT READS). It reads with `get_<noun>` only and never calls a second view itself,
 so every second-view read in a run is the product's. The runner turns the stand-in's repeat knob on with REPEAT_P:
@@ -84,8 +88,9 @@ from ..nervous.worlds.common import Draw, canonical
 
 LABEL = b"neuroscifi/foresight/encounters/v1"
 CURRICULUM = "foresight-encounters/v1"
-CURRICULUM_SEEDS = range(0, 8)
+CURRICULUM_SEEDS = range(0, 12)
 TUNING_SEEDS = range(0, 4)
+SECOND_LOOK_SEEDS = range(8, 12)
 THEMES = service.THEMES                                  # contacts, inventory, tickets, bookings
 ROLES = ("P1", "P2", "K", "U")
 BLOCKS = ("practice", "calibration", "evaluation", "retention", "changed", "adaptation", "adaptation_retention")
@@ -514,5 +519,6 @@ if __name__ == "__main__":
 
 
 __all__ = ["BLOCKS", "CURRICULUM", "CURRICULUM_SEEDS", "Encounter", "EncounterError", "PLAN", "REPEAT_P", "ROLES",
+           "SECOND_LOOK_SEEDS",
            "corrections", "cross", "curriculum", "digest", "encounter_of", "encounters", "leakage", "main", "observe",
            "roles", "run", "table", "tasks_for", "write_outcomes"]
