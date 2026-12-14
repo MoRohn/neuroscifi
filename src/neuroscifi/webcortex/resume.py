@@ -34,12 +34,17 @@ def _questions(db, task_id, *, open_):
                                 f"({_FOR_TASK}) ORDER BY id", {"t": task_id})]
 
 
+_REVIEW_OFFERS = ("web:knowledge:", "web:review:")
+
+
 def unresolved(db, task) -> bool:
     """Unresolved work (spec 5.4): not finished, partial or failed (an interrupted action included), a proposal
-    waiting for approval, or an open question of its own."""
+    waiting for approval, or an open question of its own. An offer to review what a finished task found ("Accept as
+    knowledge: ...?", "N candidates await review") is the knowledge's question, not the task's work left open: it
+    stays on the task's card and does not keep the task ahead of later work."""
     if task["status"] not in ("completed", "cancelled") or task.get("stage") == "proposed":
         return True
-    return bool(_questions(db, task["id"], open_=True))
+    return any(not q["scope"].startswith(_REVIEW_OFFERS) for q in _questions(db, task["id"], open_=True))
 
 
 def candidates(db, *, family=None, project=None) -> list[dict]:
