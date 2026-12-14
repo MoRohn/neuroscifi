@@ -59,7 +59,7 @@ Each finding was reproduced on a throwaway individual unless marked *read*.
 
 ## 3. Repairs
 
-Filled in as each lane lands on `v1-rc`, with its regression test and what remains.
+One row per finding, with its regression test, the commit that landed it and what remains. Rows in brackets are brief or spec items without an audit finding of their own.
 
 | Finding | Repair | Regression test | Status |
 |---|---|---|---|
@@ -71,6 +71,36 @@ Filled in as each lane lands on `v1-rc`, with its regression test and what remai
 | N2 | only the newest tool answer keeps its percept; a change is not started unless a step and 20 s remain for the read-back | same file | landed `09bc8d9b` |
 | N3 | a named target that the first reading does not show ends the task: `"NAME" was not found in PLACE; nothing was changed.`; a change binds only to an exact or unambiguous match | same file | landed `09bc8d9b` |
 | N3b, N6 | verified only when nothing else in the place changed (files and terminal: folder listing before and after; services: one listing within 2,000 characters); otherwise not verified, and the report names what changed or says the place could not be compared | same file | landed `09bc8d9b`; web, desktop and phone places are **not compared** |
+| C3 | a finished task records the knowledge it used and produced (`web_task_premises`, migration 34); an owner's reject, assert or supersede calls `premise_changed` for dependent knowledge and hypotheses; the tasks a changed item affects are listed by a join when asked | `tests/webcortex/test_task_premises.py` | landed `337c0832` (lane k1, merged `43a89d0f`) |
+| C5 | knowledge and hypothesis ids are never given again (AUTOINCREMENT rebuild, migration 35, counters above every id a record still names); forget scrubs `memory.knowledge_ids` in reports, marks them and says what text remains and how to remove it; a restore keeps the larger counter | `tests/webcortex/test_knowledge_ids.py`, `tests/instance/test_knowledge_ids_migration.py`, `tests/instance/test_restore_id_counters.py` | landed `337c0832` (k1); the restore gap closed `bbabd08a` (k3) |
+| C4 | an owner assertion that shares its subject with a live owner item in the same project asks once whether it replaces it | `tests/webcortex/test_owner_replacement.py` | landed `337c0832` (k1); the same-project condition `5d257a32` (k2) |
+| D4 | one change asks one question, naming the item it replaces | `tests/webcortex/test_one_question_per_change.py` | landed `69f5a526` (k1) |
+| D3 | a claim's event date prefers a date on another day than the document's publication | `tests/webcortex/test_claims.py` | landed `602ea0e3` (k1) |
+| L2 | rollback leaves no residue: only the active candidate's reference requests count, a rollback closes the ones it left open, a restored parent has its own ledger words | `tests/learning/test_learning_rollback_residue.py` | landed `bc1468ef` (lane l1, merged `684e3686`) |
+| L1 | unnecessary deferral reported (the candidate's and the parent's deferral share, the right acts given up) in search and test records and `acceptance/learning/metrics.deferral`; no keep result changes. The defer-everything case gives up all 198 right acts of rules-v1 at change share 0.6 and is still judged eligible | `tests/learning/test_learning_deferral.py` | landed `c6e7692d` (l1); reporting only: the keep rule is unchanged (owner decision D-V6, D-R11) |
+| L3 | Sleep's learning `sets` stage asks stop() between variants and before the search; an interrupted night resumes to the same result as an uninterrupted twin | `tests/sleep/test_learning_sleep_step.py`, `tests/learning/test_learning_cycle.py` | landed `6a6584d8` (l1) |
+| (L4) | the wake report grouped under four headings: reviewed, changed, needs your approval, still uncertain (`nsf sleep report`; the console's card from `91cafe4b`) | `tests/sleep/test_sleep_report.py` | landed `cbaaa74c` (l1) |
+| (L5) | the learning demo says what it shows on this tree ("Practice cannot match yet"; links 1 to 3 not reached) and exits 0 only for that | `tests/learning/test_learning_demo.py` | landed `2744897b`, evidence `5f039234` (l1) |
+| N9 | a retired skill's episodes are no longer worked examples or narratives; retiring takes its reflex steps back out of the routing figures (`routing.unlearn`); trace 6 counts planning and execution calls apart | `tests/nervous/test_reflex_after_retirement.py` | landed `c0a2620e`, `728ccc90` (l1) and `4010379d` (lane n2); the latency and token means stay |
+| P1 | the revision, dispute and outcome forms, chosen only from the report's structure; a malformed field gives the plain report | `tests/presence/test_answer_forms.py`, `tests/presence/answer_forms_check.mjs`, `tests/e2e/test_answer_forms_e2e.py` | landed `73f36a0c` (lane p1a, merged `0989b0e8`); Pocket gets no action report, so no outcome form there |
+| P3, P4 | a rising `seq` on Presence readings, both clients drop a stale or repeated one; Pocket polls fast for 30 s after a send | `tests/presence/test_ordering_js.py`, `tests/presence/ordering_check.mjs`, `tests/presence/test_aggregator.py` | landed `0192c908` (p1a); `seq` relies on the clock not going back |
+| C2 | projects: tasks, knowledge and questions carry the project they were made in (`web_projects`, migration 36); recall inside a project reads its items and the standing ones; the prefix is stripped before any provider; one "which project" question on a disagreement | `tests/webcortex/test_projects_resume.py` (two projects, no leak in recall, answers or reports, an untagged instruction inside a project included) | landed `5d257a32` (lane k2, merged `1b0a9b2e`) |
+| C1 | the resume resolver in `submit()` before `prepare()`: no task inserted, no web access, no budget; a state card from durable records, unresolved work first, one question for two candidates; console, Pocket, CLI and voice | `tests/webcortex/test_projects_resume.py`, `tests/voice/test_resume_voice.py`, `tests/test_resume_pocket_outbox.py` | landed `5d257a32` (k2); voice `2e76f4bd` (k3) |
+| D1 | "What changed?": prior conclusion, decisive fact, source and passage, current recommendation, unsettled, each settled or not, from records only | `tests/webcortex/test_projects_resume.py`, `tests/e2e/test_continuity_records_e2e.py` | landed `5d257a32` (k2); journey A did not meet its checks before repair (section 4) |
+| D2 | update triage: one class per source in precedence order, counts recomputed from `web_update_classes` | `tests/webcortex/test_update_triage.py` | landed `5d257a32` (k2); journey A's counts did not match the key before repair |
+| N4 | the report, the daily summary, the activity history and Presence keep acknowledged, a step passed and the goal checked another way apart; the report lists what was done, what was compared, the undo that exists | `tests/nervous/test_v1_n2_report_truth.py` | landed `a395519c` (lane n2, merged `cf7249ba`); traces 1, 3 to 6 produced again at `f4557e07` (this lane) |
+| C6, N5 | an action cut off midway asks one question naming the operation and place; confirming it (or queueing it again) makes one continuation that reads the place back first and does only what is missing under a fresh authority check | `tests/nervous/test_v1_n2_reconcile.py` | landed `a600d7db` (n2) |
+| (N-g) | a made artifact written into the owner's folder keeps its generated base; a revision is a three-way merge that keeps the owner's edits and reads them back; an overlap refuses with both; a preview carries its inputs' digests and a later change refuses (`nsf artifact preview`, `nsf artifact write`) | `tests/artifacts/test_v1_n2_revise.py` | landed `eb8ec14e`, `ba85d8ba` (n2); the write consults no grant: journey B's withdrawn-grant checks failed on 5 of 5 seeds before repair |
+| D5 | `nsf web whatif TASK`: exact arithmetic (fractions, dates, units) on the figures a task's records state, the alternative, whether the conclusion flips and its threshold; nothing written unless `--keep` (imagined store) | `tests/webcortex/test_whatif.py` | landed `8b7a8c68` (lane k3, merged `12e77bc5`); the formula is the owner's, the records hold none |
+| (K12) | a failed prediction stores one cause class from recorded facts, shown by `nsf explain --prediction ID`; forgetting the settling task takes it | `tests/webcortex/test_settle_attribution.py` | landed `9fe95d31`, `18e790ff` (k3); planning and execution causes are reached only in rule tests |
+| (K13) | working memory for a turn assembled from durable records and cut in a fixed order (redundant history first, constraints last, the goal never), no other project read | `tests/webcortex/test_working_memory.py` | landed `dcbc1a8c` (k3); wired into the answer request by `989a7095` (w1) |
+| P2 | the line offers one continuation on load (`GET /api/web/resume`, Pocket `research_resume`) and shows the card when chosen; what changed through the revision form; the active project beside the line; a stopped task says what was kept and offers Continue; citations of the what-changed card open at their passage; a voice answer links to its report | `tests/console/test_console_continuity.py`, `tests/e2e/test_continuity_e2e.py`, `tests/js/continuity_check.mjs` | landed `91cafe4b`, `c5a235c4` (lane p1b, merged `6b76a19a`); "No project" stays after a report is opened following an offer (seen on Pocket, 2026-12-13) |
+| P5 | a Pocket family marked as the owner's own (`nsf pocket own LABEL`) lists and reads all the owner's tasks and reports, read only; any action on a followed task is 403 | `tests/test_pocket_following.py` | landed `91cafe4b` (p1b) |
+| (P-d) | the calculation form on the console report with a re-ask (`POST /api/web/tasks/{id}/whatif`), read only on the owner's phones; working memory in the answer request (loopback, or a remote model only with private memory allowed); a stopped research discarded after a confirmation (`POST /api/web/tasks/{id}/discard`); a Pocket resume no longer counts toward the hourly limit | `tests/console/test_console_whatif.py`, `tests/e2e/test_calculation_e2e.py`, `tests/inference/test_inference_working_memory.py`, `tests/console/test_console_continuity.py`, `tests/test_pocket_research.py`, `tests/e2e/test_continuity_records_e2e.py` | landed `989a7095`, `69830ad3` (lane w1, merged `f4557e07`); undo is not built (only `nsf nervous trash restore`) |
+| R5 | the site walkthrough, See Neuro at work, built outward from the unchanged hero; one recorded run replayed through the product's Presence and two recorded journeys through its revision and outcome forms, marked simulated; an example on your machine on `get/` | `tests/test_site_replays.py`, `tests/e2e/test_site_e2e.py` | landed `5bcdfe7a` (lane j2, merged `66460a18`); its recordings were made before the journey repairs |
+| J1 | acceptance journeys A, B, C and the three on one individual through ordinary entry points, a seeded update generator and an answer key the product never reads | `tests/acceptance/test_v1_journeys.py` | landed `e2d9ce7b` (lane j1, merged `20acc6cd`); results in section 4 |
+| C7 | not repaired: the register's executive row now says the executive is not consulted when work is dispatched | `docs/CAPABILITIES.md` | claim corrected (this lane) |
+| N7 | not built: no command family sets a file executable | | owner decision D-V4 |
 
 ## 4. Measures
 
@@ -99,6 +129,35 @@ both stand-ins. The naive stand-in's file tasks barely moved: its file arguments
 
 The naive stand-in is not the live model: its plans nearly always pass the plan check, it never gives up, and
 once an error message reaches it, it corrects more readily than a real model is likely to.
+
+### The acceptance journeys (simulated: stand-in model)
+
+Run by lane j1 at `e2d9ce7b` (`python -m neuroscifi.acceptance.journeys DIR`), seeds 20260519, 1, 2, 3 and 4, on
+throwaway individuals with synthetic sources on `.example` hosts; the answer key was written before the runs and is
+held by the checker. This is the state **before repair** ([evidence](evidence/journeys/README.md)):
+
+| Journey | Checks met on every seed | What failed |
+|---|---|---|
+| A, "What changed for my project?" | 2 of 24 | the counts never equalled the key (planted 13 to 20 updates, found 5 to 7, classed right 3 to 5); the prior conclusion and the decisive passage were never named; seed 3 did not reach the answer |
+| B, "Update the report and leave my other work alone" | 15 of 18 | after the folder's grant was withdrawn the write still went ahead and nothing said why (5 of 5 seeds); on seed 2 an unrelated file differed |
+| C, "You've done this before. Can you do it again?" | 13 of 13 | nothing |
+| A, B and C on one individual | 0 of 10 | the composed sentence's counts and recommendation; B and C on the same individual; the console's resume returned the other project's task |
+
+Journeys A and B are core promises (section 6): as they stand they are NO-GO. After repair: Filled in by the release lead after the final runs.
+
+### The live run (owner decision D-V5)
+
+Filled in by the release lead after the final runs.
+
+### Hardware (owner decision D-V8)
+
+Filled in by the release lead after the final runs.
+
+### Final test totals
+
+Filled in by the release lead after the final runs. For reference, collected on `f4557e07` (2026-12-13): 19,630 tests outside `tests/e2e`
+(`pytest --collect-only -q --ignore=tests/e2e`), 903 browser tests in 48 files (2 WebKit-only left out), 27
+JavaScript checks.
 
 ## 5. Decisions
 
@@ -129,4 +188,47 @@ once an error message reaches it, it corrects more readily than a real model is 
 
 ## 7. Support matrix, remaining risks, walkthrough, decision
 
-Written when the candidate is complete.
+### Support matrix
+
+| Platform | What was run for the candidate | Status |
+|---|---|---|
+| Linux, NVIDIA DGX Spark (aarch64, GB10): the reference machine | every lane's own targeted tests on its branch, and the lead's targeted tests, collection, the JavaScript checks and ruff on each merged tree (the release lead's log); the action harness with both stand-ins (families B and C, seeds 0 and 1); the journeys on a stand-in model (5 seeds); the six nervous traces with the scripted model; the README screenshot script; the site's own browser tests (lane j2: site 27, `get/` 28, no broken link). The full suite in chunks, `nsf acceptance --all`, `guard_differential.py compare`, the full browser suite, the live run and the hardware measurements: Filled in by the release lead after the final runs. | reference |
+| Linux, another 64-bit computer (x86_64 or aarch64), core install | nothing new on the candidate; the installer was run earlier from scratch in Ubuntu 24.04 and Debian 12 containers ([validation](../install/VALIDATION.md)); lifecycle tests (interrupted setup, upgrade from 0.7.0, uninstall then setup) ran on the DGX Spark (lane r2); no x86 machine was used | core install; not run on x86 |
+| macOS, Apple silicon (Mac Studio beta) | the Mac code is in the tree (merged from `main` at `a1e9c9a2`) with its unit tests on the DGX Spark; its workflows ran earlier on GitHub's macOS runner, on the processor, before the candidate; nothing has run on a real Mac or a Mac Studio, and the candidate has not met GitHub's runners (nothing pushed) | beta; not run on a real Mac |
+| Windows | nothing installs; the guided page says so | not supported |
+| Browsers | Chromium (Playwright) for the browser tests; Playwright's WebKit not run on the candidate; Safari, Firefox and real phones not tried | Chromium only |
+
+### Remaining risks
+
+1. Journeys A and B fail before repair (section 4): an unmet core promise is NO-GO until they pass on 5 seeds.
+2. `nsf artifact write` consults no grant: a write into a folder whose grant was withdrawn went ahead in journey B.
+3. Real-model action success is low (12 to 14 % in the longest live run) and every v1 action repair is measured on
+   stand-ins only until the live run.
+4. The executive is not consulted when research or an action is dispatched (C7): the claim is corrected, the wiring
+   is not built.
+5. The site's recordings were made with a stand-in model before the journey repairs; they and the page's sentences
+   must be checked again against the repaired journeys.
+6. "No project", once said beside an offered continuation, stays when a report is opened next (seen on Pocket in the
+   README screenshot run, 2026-12-13); the Pocket tablet screenshot was not replaced for that reason.
+7. No undo from a page: only `nsf nervous trash restore ENTRY` in a terminal, for files.
+8. Learning: no gain shown; on practice data a candidate that only defers is judged eligible by the keep rule; the
+   generator, F3 and keep-rule repairs wait for a registered amendment (D-R11, D-V6).
+9. Nervous regulation writes live settings when it runs, with no shadow mode (D-V7, open).
+10. "Other things that changed" is compared only in files and terminal places; web, desktop and phone places are not.
+11. The what-if formula is the owner's (the records hold none); the planning and execution causes of a failed
+    prediction are reached only in rule tests.
+12. Checkpoint size and speed with large real files, a fetch by commit from github.com, a real source release and the
+    `pages.yml` gate are not checked (they need real data or a push); `release/QUALIFIED.json` holds nulls until GO.
+13. The deployed open-webSearch honest-User-Agent check fails until it is patched again (`npm ci`, `npm run
+    patch-ua`), since the User-Agent now names 1.0.
+14. Nothing on a real Mac Studio, an x86 machine, WebKit or a real phone; no independent user was observed.
+
+### Walkthrough
+
+The site's walkthrough, See Neuro at work (`site/`, recordings marked simulated), and the guide's
+[interface](../guide/INTERFACE.md) page show the candidate's surfaces as built. A walkthrough of the repaired candidate:
+Filled in by the release lead after the final runs.
+
+### Decision
+
+GO or NO-GO: Filled in by the release lead after the final runs.

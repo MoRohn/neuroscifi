@@ -187,7 +187,7 @@ What the v1 release candidate does not do, said once here:
 | | |
 |---|---|
 | Undo from a page | Not built. The only undo is `nsf nervous trash restore ENTRY` in a terminal, for files an action removed; the outcome form shows that command |
-| The label "No project" at rest | Not built. With no project active, the console says "No project" only beside a continuation or a state card; an always-on label would change the resting ask box's height |
+| The label "No project" at rest | Not built. With no project active, the console says "No project" only beside a continuation or a state card; an always-on label would change the resting ask box's height. Once said beside an offered continuation, it stays when a report is opened next: seen on Pocket's tablet in a screenshot run on 2026-12-13 ("No project" above "Completed"), not yet repaired |
 | A gain from learning | Not shown. The learning cycle, MCS and Sleep stay off or experimental; on practice data a candidate that only defers can pass the keep rule ([learning status](learning/STATUS.md)) |
 | Real-model task success | Low: 12 to 14 % in the longest live run; the v1 repairs are measured on stand-ins only |
 | A real Mac Studio | Nothing verified on one; the Mac rows above ran on GitHub's macOS runner or not at all |
