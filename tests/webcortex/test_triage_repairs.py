@@ -200,3 +200,29 @@ def test_a_source_about_a_similarly_named_project_s_subject_is_that_project_s(in
     assert (for_north[stale]["class"], for_north[stale]["knowledge_id"]) == ("other_project", theirs)
     assert (for_kestrel[stale]["class"], for_kestrel[stale]["knowledge_id"]) == ("older_period", theirs)  # control
     assert for_north[rain]["class"] == for_kestrel[rain]["class"] == "irrelevant" and mine != theirs
+
+
+def test_a_source_that_restates_a_held_sentence_in_its_own_frame_matches_that_item(individual):
+    """A source that says a held sentence word for word inside words of its own ("According to the latest notice,
+    ...") states that item's fact, whatever its key kept: it confirms it for its project and is another project's
+    for the other one."""
+    db, _ = individual
+    from neuroscifi.webcortex import claims
+    plain = "The Juniper shipment arrives on 15 January 2027."
+    framed = "According to the latest notice, the Juniper shipment arrives on 15 January 2027."
+    assert not (set(claims.claim_key(framed).split()) >= set(claims.claim_key(plain).split()))   # keys part ways
+    juniper, _ = held(db, [plain, "The Juniper shipment arrives on 15 January 2027, the office said."], "juniper",
+                      T0 - 3000, 1)
+    held(db, ["The Juniper2 shipment arrives on 27 August 2027.",
+              "The Juniper2 shipment arrives on 27 August 2027, the office said."], "juniper2", T0 - 2900, 2)
+    mon = monitor(db)
+    with store.write(db):
+        page = _source(db, mon, "wire.example", framed, T0 - 1400)
+        rain = _source(db, mon, "rain.example", RAIN, T0 - 1300)
+        mine = {r["source_id"]: r for r in triage.classify(db, "t-1", [page, rain], project="juniper",
+                                                           topic="Juniper shipment", now=T0)}
+        other = {r["source_id"]: r for r in triage.classify(db, "t-2", [page, rain], project="juniper2",
+                                                            topic="Juniper2 shipment", now=T0)}
+    assert (mine[page]["class"], mine[page]["knowledge_id"]) == ("confirms", juniper)
+    assert (other[page]["class"], other[page]["knowledge_id"]) == ("other_project", juniper)
+    assert mine[rain]["class"] == other[rain]["class"] == "irrelevant"

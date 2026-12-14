@@ -13,8 +13,9 @@ stored rows (web_sources, web_claims, web_knowledge), first match wins:
   irrelevant     anything else.
 
 An item is matched by its own key and by the keys of the claims it was made from (sources word one fact differently:
-"..., the committee said"); among the subject's items the closest match wins, the owner's accepted item before a
-provisional one. A source a monitor saw listed in a feed but did not read (flags.listed_only, no claims) is judged by
+"..., the committee said"), or when a claim says one of its sentences word for word inside words of its own; among
+the subject's items the closest match wins (by key, then by wording), the owner's accepted item before a provisional
+one. A source a monitor saw listed in a feed but did not read (flags.listed_only, no claims) is judged by
 its title and summary words: new or irrelevant.
 
 The row stores the item and version it was judged against. A count is never kept: `counts` recomputes it from the
@@ -53,10 +54,13 @@ def _known(db, item) -> None:
 
 
 def _matches(claim, item) -> bool:
+    """By key (the same, similar, or sharing the subject with another value), or by wording: the claim says one of the
+    item's sentences word for word, values included, inside words of its own ("According to the latest notice, ...")."""
     from .consolidate import SIMILAR_KEY, _similar
     from .knowledge import shares_subject
+    words = _stems(claim["text"])
     return any(k == claim["key"] or _similar(k, claim["key"]) >= SIMILAR_KEY or shares_subject(k, claim["key"])
-               for k in item["keys"])
+               for k in item["keys"]) or any(w and w <= words for w in item["words"])
 
 
 def _strength(claim, item) -> tuple:
