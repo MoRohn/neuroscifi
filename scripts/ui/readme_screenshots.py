@@ -11,7 +11,9 @@ the console's "Made and kept" view (OMNIMIND) on a scratch individual whose arti
 files through the functions `nsf artifact add|relate|make` call (`--only artifacts`; artifact ids are masked too), and
 the Growth view's Sleep card on two scratch individuals, one with sleep off and one whose sleep ran last night's
 default window through the real phases with the sleep test kit's seams (`--only sleep`; the background gate and the
-scheduler answer are fixed in this process, as the card's browser tests fix them).
+scheduler answer are fixed in this process, as the card's browser tests fix them), and the release candidate's forms
+(a continuation's card, What changed?, a kept calculation, a phone marked as the owner's own; `--only continuity`) on
+throwaway individuals whose records the e2e tests' helpers write.
 No shared service on the host is contacted. In the still images the entity's state is never set by script: it is
 whatever the presence endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in
 "Reading"). Contexts emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic
@@ -369,6 +371,120 @@ def console_research(browser, tmp, raw):
     finally:
         r.close()
         model.stop()
+    return shots
+
+
+# ---- continuity (v1): the continuation card, What changed?, the calculation, your own phone following --------------
+def continuity(browser, tmp, raw):
+    """Four forms of the v1 candidate, each on a throwaway individual of its own whose records are written as the
+    product writes them, with the e2e tests' own helpers (tests/e2e/test_continuity_e2e.py,
+    test_continuity_records_e2e.py, test_calculation_e2e.py); the server builds every answer, nothing on the page is
+    set by script:
+    - continuation: a research stopped part way; the console offers it on load and Pick up shows its card (Details);
+    - whatchanged: project atlas's answer used a deadline that a later source changes; "What changed since we last
+      looked?" asked in the ask box, drawn through the revision form (the change is not accepted, so not settled);
+    - calculation: a report whose calculation the owner kept (`nsf web whatif TASK --keep`): its What if form;
+    - own: Pocket on a phone paired as the owner's own (`nsf pocket own LABEL`): its list holds the console's finished
+      question, marked read only."""
+    from test_console_uat import Uat, open_report, river_report, task
+    import test_calculation_e2e as tce
+    import test_continuity_records_e2e as tcre
+    from neuroscifi.webcortex import orchestrator, state as wstate
+    shots = {}
+
+    def kept(u):       # a finished task (no worker runs here) whose figures the owner calculated with and kept
+        tid = task(u, tce.QUESTION, status="completed")
+        with closing(u.db()) as db:
+            tce.kept(db, tid)
+
+    def atlas(u):
+        with closing(u.db()) as db:
+            tcre.atlas(db, time.time())
+
+    def card_shown(page):
+        expect(page.locator("#askStatus")).to_have_text(f"Pick up where you stopped: “{tcre.KESTREL}” (stopped part way).")
+        page.locator("#askBar .ask-actions button[data-action='pick-up']").click()
+        expect(page.locator("#askBar .ask-details")).to_contain_text("Next step")
+
+    def asked(page):
+        tcre.ask(page, "What changed since we last looked?")
+        expect(page.locator("#askBar #continuityFrame")).to_have_attribute("data-form", "revision")
+
+    def report(page):
+        tcr.go(page, "research", "Research")
+        open_report(page, tce.QUESTION)
+        expect(page.locator("#report #calculationFrame h4")).to_have_text("What if")
+
+    def top(page):
+        page.evaluate("window.scrollTo(0, 0)")
+
+    def at_calculation(page):
+        page.evaluate("() => { const c = document.querySelector('#report #calculationFrame'); window.scrollTo(0, "
+                      "c.getBoundingClientRect().top + scrollY - " + BELOW_HEADER + "); }")
+
+    for name, seed, show, ready in (
+            ("continuation", lambda u: task(u, tcre.KESTREL, status="partial"), card_shown, top),
+            ("whatchanged", atlas, asked, top),
+            ("calculation", kept, report, at_calculation)):
+        folder = tmp / f"continuity-{name}"
+        folder.mkdir()
+        u = Uat(folder)
+        try:
+            seed(u)
+            ctx = context(browser, 1440, 900, "light")
+            page = ctx.new_page()
+            page.goto(u.url)
+            show(page)
+            expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+            for theme in THEMES:
+                page.emulate_media(color_scheme=theme)
+                mask(page, [["#instanceId", "demo"]])
+                ready(page)
+                settle(page, 900)
+                path = raw / f"console-{name}-{theme}.png"
+                snap(page, path, path.stem)
+                shots[(name, theme)] = path
+            ctx.close()
+        finally:
+            u.close()
+
+    # your own phone: the console's question in the list of a phone paired as the owner's own, read only
+    folder = tmp / "continuity-own"
+    folder.mkdir()
+    from test_voice_e2e import _ScriptedEngines
+    from neuroscifi.voice.hub import VoiceHub
+    s = tpr.Spark(folder, delay=0.0)
+    s.bridge.server.voice_hub = VoiceHub(s.instance, engines_factory=_ScriptedEngines)   # as pocket(): voice ready
+    report = river_report(time.time())      # a finished report of the console's (tests/e2e/test_console_uat.py)
+    from neuroscifi.webcortex import scheduler
+    stop = threading.Event()                 # a research worker runs, as on your machine (nothing is queued for it)
+    worker = threading.Thread(target=scheduler.work, args=(s.instance,), daemon=True, kwargs=dict(
+        stop=stop, poll=0.5, fixture=s.web, providers=[s.corpus], idle=False))
+    worker.start()
+    try:
+        with closing(store.connect(s.instance)) as db:
+            tid = orchestrator.submit(db, report["question"], time.time(), origin="console")["id"]
+            with store.write(db):
+                wstate.update_task(db, tid, time.time(), status="completed", stage=None, result=report,
+                                   finished_at=time.time())
+        ctx, phone = pocket_page(browser, 390, 844, "light")
+        phone.goto(s.url)
+        pair(phone)
+        dismiss(phone)
+        with closing(store.connect(s.bridge.server.store.path)) as db:
+            [label] = [r[0] for r in db.execute("SELECT label FROM devices")]
+        if not s.bridge.server.store.own(label):
+            raise SystemExit("continuity: the paired phone could not be marked as the owner's own")
+        tpr.refresh(phone)
+        expect(phone.locator("#researchlist")).to_contain_text("read only")
+        activity = phone.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        for theme in THEMES:
+            shots[("own", theme)] = capture_now(phone, "own", theme, activity, raw, scroll="#researchtasks")
+        ctx.close()
+    finally:
+        stop.set()
+        worker.join(30)
+        s.close()
     return shots
 
 
@@ -1222,7 +1338,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep (hero also "
+                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity (hero also "
                          "captures the console's first open and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
@@ -1263,6 +1379,10 @@ def main():
                 if want("sleep"):
                     for (which, theme), path in sleep_card(browser, tmp, raw).items():
                         written += encode(path, a.out, f"console-sleep-{which}-{theme}", SLEEP_WIDTH)
+                if want("continuity"):
+                    for (which, theme), path in continuity(browser, tmp, raw).items():
+                        written += encode(path, a.out, f"{'pocket' if which == 'own' else 'console'}-{which}-{theme}",
+                                          780 if which == "own" else 1600)
                 if want("setup"):
                     for (which, theme), path in add_a_phone(browser, tmp, raw).items():
                         written += encode(path, a.out, f"setup-{which}-{theme}", 1280 if which == "console" else 640)

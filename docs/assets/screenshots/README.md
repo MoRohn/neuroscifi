@@ -21,6 +21,10 @@ colour scheme the app was given.
 | `omnimind-macro-light`, `omnimind-macro-dark` | 1440 × 1100 → 1600 × 1222 | A workbook that holds a macro, called a spreadsheet workbook of 1 sheet: its only sheet is shown as a table, and its technical detail says plainly that the macro was not run and that formulas, charts and formatting are not read. |
 | `omnimind-refused-light`, `omnimind-refused-dark` | 1440 × 1100 → 1600 × 1222 | Console upload (turned on by the owner) of a picture whose markup declares an entity, which the product refuses by rule: the page says "poster.svg was not kept:" and the store's own reason. |
 | `console-sleep-off-light`, `console-sleep-off-dark` | 1280 × 722 (the header and the card whole) → 1280 × 722 | The console's Growth view, whose first card is Sleep, on an individual as `nsf setup` leaves it, at 08:30: sleep is off, the first window it would open if turned on (the default, 23:00 to 06:00 tonight), what a cycle does and its budget (standard: 90 minutes of work, 8 research tasks, no model calls, no money), the switch, Sleep now (not now: sleep is off) and an empty history. |
+| `console-continuation-light`, `console-continuation-dark` | 1440 × 900 → 1600 × 1000 | The console on load offers a research that stopped part way; after **Pick up** the line says where it stopped and what it kept, beside "No project", and its card stands open in Details (goal, accepted constraints, open questions, waiting for your approval, what was done, next step) with **Continue** and **Discard**. |
+| `console-whatchanged-light`, `console-whatchanged-dark` | 1440 × 900 → 1600 × 1000 | "What changed since we last looked?" asked inside project atlas, whose answer used a deadline that a later source changes: the server's sentence on the line, the card, and the revision form (before, struck; what changed it, not settled; the source with its passage; now, not established; not settled yet). |
+| `console-calculation-light`, `console-calculation-dark` | 1440 × 900 → 1600 × 1000 | A finished report's What if form: a calculation the owner kept on the report's figures (shipped 4 January 2027, 12 days in transit, due 14 January 2027), each assumption editable, **Ask again with these values**, the result and where the conclusion flips. |
+| `pocket-own-light`, `pocket-own-dark` | 390 × 844, touch → 780 × 1688 | Pocket's Research page on a phone marked as the owner's own (`nsf pocket own LABEL`): the console's finished question in its list, "Completed · read only". |
 | `console-sleep-report-light`, `console-sleep-report-dark` | 1280 × 1299 (the header and the card whole) → 1280 × 1299 | The same card at 08:30 on an individual whose sleep is on and ran last night's default window: the next window, the switch, Sleep now, the last report folded to its three plain lines (looked over the records; 2 research tasks queued, 1 kept provisional, 1 unresolved; nothing needs you), the agenda's counts, the four candidate policies, each "Not run yet", and the history. Every disclosure is closed. |
 
 ## How they are made
@@ -80,6 +84,14 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   last capture the owner's setting `console_artifact_upload` is turned on (as `nsf config --console-artifact-upload
   on` does) and an SVG whose markup declares an entity is uploaded through the page; the store refuses it by rule.
   Artifact ids in visible text are masked as "ID".
+- **Continuity** (the candidate's forms, *added 2026-12-14*): four throwaway individuals, each with records written
+  by the e2e tests' own helpers and the server answering: a research stopped part way (`test_console_uat.task`), the
+  console opened on it and **Pick up** chosen (`console-continuation`); project atlas's records of
+  `test_continuity_records_e2e.atlas` and "What changed since we last looked?" typed in the ask box
+  (`console-whatchanged`); a finished task with the calculation of `test_calculation_e2e.kept`, its report opened and
+  scrolled to What if (`console-calculation`); and a Pocket bridge with a research worker and the voice scene's
+  scripted engines, the console's finished report of `test_console_uat.river_report`, a phone paired and marked as the
+  owner's own, its list scrolled into view below the entity (`pocket-own`).
 - **Sleep**: two scratch individuals made in the script, each as `nsf setup` leaves it (web access and research on
   its own on, the owner's recorded enable), and a console on each whose clock reads 08:30 this morning by this
   machine's clock. The first has sleep at its defaults, off. On the second, sleep is turned on at its defaults
@@ -120,7 +132,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts` and `sleep`. `hero` also captures
+`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts`, `sleep` and `continuity`. `hero` also captures
 the console as it first opens and `pocket` (there is no `first` any more: the first-open capture is only the hero's
 console). A full run takes about nine minutes, five of them encoding the entity clip.
 

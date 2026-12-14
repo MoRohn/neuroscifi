@@ -8,4 +8,10 @@ When the line is free, Pocket offers one continuation from the family's own earl
 
 **Your own phones** (*added 2026-12-13*). On your machine, `nsf pocket own LABEL` marks the paired device LABEL and its linked devices as your own: they then list and read all your Neuro agent's tasks and reports, the console's included, and show a what-if you kept, read only. They cannot cancel a task asked elsewhere or start an action: such a request is refused. `nsf pocket own LABEL --off` takes the mark away. Devices not marked see only their own family's questions, as before.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/pocket-own-dark.png">
+  <img src="../assets/screenshots/pocket-own-light.png" width="390" alt="Pocket on a phone paired as the owner's own, Research: the entity under the header, Present and ready; Questions from your linked devices with the console's question Is it true that the Varnel River is 389 km long?, Completed, read only, and Open; Refresh questions; at the bottom the ask box with No project and the offer Pick up where you stopped for that question, finished">
+</picture>
+<br><b>Your own phone.</b> The console's question in the list of a phone marked as your own: it opens there, read only; cancel or continue it on the console.
+
 Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a sound or light check. Sensors start off, and nothing leaves the device before pairing. The field workspace works offline, and its optional vault combines sound or device metrics with a goal, a prediction and later feedback. For phones and tablets, follow the [Quick start](INSTALL.md#quick-start); the **[Pocket guide](../../mobile/README.md)** covers the native collectors, offline use and privacy controls.
