@@ -25,9 +25,11 @@ of SHARED_KINDS): `world` (each effect observed or not, unless the result was mi
 observation error: then counted missing), `critic` (the measured cost; missing when not observed), `ego` (when the
 record names a channel and an environment class: the channel agreed unless the attribution is `observation_error`;
 an unknown resolution is missing), `cue` (for each cue word: was the later cost above COSTLY, also in `shared`),
-`order` (an observing choice: did it settle the question; in `shared` only the association of AM6,
-relations.SHARED_ORDER_KEY, for records whose cues hold `redundant_confirmation`). Counts decay by the half-life as
-they are added (estimate.Table). A record whose outcome source is internal (self-generated, a replay, an internal
+`order` (an observing choice: did it settle the question; in `shared` the association of AM6,
+relations.SHARED_ORDER_KEY, for records whose cues hold `redundant_confirmation`, and the choice word alone,
+relations.SHARED_POOLED_KEY, for every observing record: the rate of observing pooled over all cues, which a
+learned cue preference must beat, with 90 % intervals apart, before webcortex/foresee.learned moves a candidate).
+Counts decay by the half-life as they are added (estimate.Table). A record whose outcome source is internal (self-generated, a replay, an internal
 read-back) is counted only in the keys' separate `internal` count, never as an outcome.
 
 Contradiction. A key whose estimate was supported before the pass and receives an outcome at least
@@ -207,6 +209,7 @@ def _count(work, record, at):
     if chosen in relations.OBSERVING:
         settled = None if record["resolution"] == "unknown" else float(record["resolution"] == "supported")
         work.add(scope, "order", relations.key(cues, chosen), settled, at, internal=internal)
+        work.add(relations.SHARED_SCOPE, "order", relations.SHARED_POOLED_KEY, settled, at, internal=internal)
         if "redundant_confirmation" in cues:
             work.add(relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY, settled, at, internal=internal)
 

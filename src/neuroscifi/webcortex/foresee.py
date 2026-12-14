@@ -293,9 +293,13 @@ class Adapter:
     such research record of this scope into that shared row as well as into the scope's own rows, so the two are
     not added (that would count this scope's records twice): the local rows (this scope's `order` associations whose
     cues hold redundant_confirmation and whose choice is SEEK, merged) stand in only when the shared row is absent.
-    The counts are decayed to now and read as estimate.binary_estimate; it SUPPORTS the move when it does not
-    abstain (support of at least five outcomes and a 90 % interval no wider than 0.5) and its forecast is above one
-    half (the separating observation settled the question more often than not)."""
+    The counts are decayed to now and read as estimate.binary_estimate. The same scope's forecast for that choice
+    pooled over all cues (the action-independent rate: the `order` association of the choice word alone, SEEK, in
+    `shared`, or this scope's SEEK rows of every cue when the shared row is absent) is read the same way. The
+    association SUPPORTS the move only when it does not abstain (support of at least five outcomes and a 90 %
+    interval no wider than 0.5) AND its forecast is above the pooled forecast with 90 % intervals that do not
+    overlap (a learned preference must beat what is known without the cue); otherwise the estimate abstains and the
+    static order stands. A pooled rate that is absent is no baseline: the move is not supported."""
 
     def __init__(self, run, mode: str, parts: frozenset):
         self.run, self.mode, self.parts = run, mode, parts
@@ -569,18 +573,30 @@ def learned(db, scope: str, mode: str, now: float) -> dict | None:
         return None
     shared = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY)
     rows = [shared] if shared is not None and shared["state"] == "active" else []
-    if not rows:
+    pooled = []
+    if rows:
+        every = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_POOLED_KEY)
+        pooled = [every] if every is not None and every["state"] == "active" else []
+    else:
         for a in fstore.assoc_rows(db, version, scope=scope, kind="order"):
             cues, choice = relations.parse_key(a["key"])
-            if choice == SEEK and "redundant_confirmation" in cues:
-                rows.append(a)
+            if choice == SEEK:
+                pooled.append(a)
+                if "redundant_confirmation" in cues:
+                    rows.append(a)
     if not rows:
         return {"version": version, "assoc": (), "estimate": None, "supported": False}
-    table = Table()
-    table.load(relations.SHARED_ORDER_KEY, reduce(merge, [fstore.cell_of(a) for a in rows]))
-    found = binary_estimate(table.cell(relations.SHARED_ORDER_KEY, now), now)
-    return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found,
-            "supported": not found.abstained and found.forecast > 0.5}
+
+    def read(held, name):
+        table = Table()
+        table.load(name, reduce(merge, [fstore.cell_of(a) for a in held]))
+        return binary_estimate(table.cell(name, now), now)
+    found = read(rows, relations.SHARED_ORDER_KEY)
+    base = read(pooled, relations.SHARED_POOLED_KEY) if pooled else None
+    # beats what is known without the cue: its forecast above the pooled one, the 90 % intervals apart
+    beats = base is not None and found.interval90[0] > base.interval90[1]
+    return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found, "pooled": base,
+            "supported": not found.abstained and beats}
 
 
 # ---- the sentence -----------------------------------------------------------------------------------------------------

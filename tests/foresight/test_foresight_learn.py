@@ -97,8 +97,8 @@ def test_priority_reaches_the_decision_changing_associations_with_less_budget(db
     monkeypatch.setattr(store, "new_id", lambda kind: store.PREFIXES[kind] + f"{ids.getrandbits(128):032x}")
     planted = _planted(db)                                   # seeded ids: the uniform order (id digests) is fixed
     priority, uniform = _budget_to_change(db, "priority", planted), _budget_to_change(db, "uniform", planted)
-    # Uniform order meets the third of 6 planted records among 206 after about 3 * 207 / 7 = 89 on average (here 92).
-    assert (priority, uniform) == (3, 92)
+    # Uniform order meets the third of 6 planted records among 206 after about 3 * 207 / 7 = 89 on average (here 73).
+    assert (priority, uniform) == (3, 73)
 
 
 def test_priority_and_uniform_are_equal_when_there_is_nothing_to_prioritise(db):
@@ -172,6 +172,8 @@ def test_internal_and_missing_outcomes_are_kept_apart(db):
     assert critic["n"] == pytest.approx(4, rel=1e-3) and critic["internal"] == 3 and critic["missing"] == 1
     shared = store.assoc_row(db, out["version"], "shared", "order", relations.SHARED_ORDER_KEY)
     assert shared["internal"] == 3 and shared["n"] == pytest.approx(4, rel=1e-3)
+    pooled = store.assoc_row(db, out["version"], "shared", "order", relations.SHARED_POOLED_KEY)
+    assert pooled["internal"] == 3 and pooled["n"] == pytest.approx(4, rel=1e-3)      # every observing record
 
 
 def test_a_pass_changes_only_the_keys_its_records_touch(db):

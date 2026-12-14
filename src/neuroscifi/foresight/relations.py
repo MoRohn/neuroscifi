@@ -54,6 +54,8 @@ ANY_CLASS = "any"
 KEY_WORDS = frozenset(CUE_WORDS + CHOICES + EFFECTS + CHANNELS + (ANY_CLASS,))
 # The association that crosses domains (AM6): the derived cue and the choice to seek the separating observation.
 SHARED_ORDER_KEY = "redundant_confirmation|seek_separating_observation"
+# Its baseline: the same association pooled over all cues (every observing record), the action-independent rate.
+SHARED_POOLED_KEY = "seek_separating_observation"
 _DIGEST16 = re.compile(r"[0-9a-f]{16}")
 
 
