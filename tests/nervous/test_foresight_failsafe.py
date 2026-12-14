@@ -184,3 +184,19 @@ def test_the_answer_hook_does_not_scan_the_events_when_the_mode_is_off(tmp_path,
         assert out["resolved_at"] is not None
     finally:
         db.close()
+
+
+def test_the_research_adapter_reads_the_foresight_row_once(tmp_path, monkeypatch):
+    from neuroscifi.webcortex import foresee as research
+    db = istore.create(tmp_path / "x.sqlite", 1.0)
+    try:
+        for mode, parts in (("off", None), ("observe", ["instinct"])):
+            fconfig.set_mode(db, mode, parts)
+            reads = []
+            real = fconfig._meta
+            monkeypatch.setattr(fconfig, "_meta", lambda d, key, real=real: reads.append(key) or real(d, key))
+            research.open(SimpleNamespace(db=db))
+            assert reads == [fconfig.MODE_KEY]                  # one read of the row, whatever the mode
+            monkeypatch.setattr(fconfig, "_meta", real)
+    finally:
+        db.close()
