@@ -5,7 +5,10 @@ Lane f1 kept the owner's knowledge out of a phone's resume card, but the what-ch
 (resume.answer -> whatchanged.build) still carried the prior conclusion, the decisive fact, its source and the current
 recommendation: knowledge statements the owner holds, quoted to the phone. For a family not marked as the owner's those
 fields are now withheld (value None, named in `withheld`; the sentence quotes none of them), and so are the earlier
-answers resting on them (the owner's other tasks), the drafts revised and what was sent. The "which project" question,
+answers resting on them (the owner's other tasks), the drafts revised and what was sent. What the phone's own question
+produced is not the owner's to withhold: when every item the answer rests on was made by a task of that family (its
+report already showed it), the phone reads what changed about it; the owner's drafts and sends stay withheld, and the
+earlier answers named are only that family's. The "which project" question,
 even without its statements, told the phone that what the owner knows differs by project: such a phone is no longer
 asked it; its request goes on with no project, so only what applies everywhere is recalled. The owner's surfaces and an
 owner-marked phone are unchanged: the controls."""
@@ -24,9 +27,10 @@ individual = k3.individual
 WITHHELD = ["prior_conclusion", "decisive_fact", "source", "current_recommendation"]
 
 
-def changed_since(db, family):
+def changed_since(db, family, *, own=False):
     """A finished research of project atlas, asked by `family` (None: the owner), whose answer used the owner's
-    deadline, and a monitor's source read after it that states another deadline: the task id."""
+    deadline (`own`: an item that research itself produced), and a monitor's source read after it that states another
+    deadline: the task id."""
     held = knowledge.assert_fact(db, HELD, T0 - 5000, project="atlas")["id"]
     task = orchestrator.submit(db, "for project Atlas: When is the Atlas report deadline?", T0 - 4000,
                                origin="pocket" if family else "console", family=family,
@@ -34,7 +38,9 @@ def changed_since(db, family):
     mon = orchestrator.submit(db, "Atlas news", T0 - 1500, origin="monitor:1")["id"]
     url = "https://wire.example/atlas/1"
     with store.write(db):
-        report = {"summary": HELD, "memory": {"knowledge_ids": [held]}}
+        if own:
+            db.execute("UPDATE web_knowledge SET task_id=? WHERE id=?", (task, held))
+        report = {"summary": HELD, "memory": {"knowledge_ids": [] if own else [held]}}
         db.execute("UPDATE web_tasks SET status='completed', finished_at=?, result=? WHERE id=?",
                    (T0 - 3000, state.dumps(report), task))
         premises.record_task(db, task, report)
@@ -82,3 +88,16 @@ def test_f3_an_unmarked_phone_is_not_told_that_knowledge_differs_by_project(indi
     assert [i["id"] for i in knowledge.query(db, k3.ASK, T0, project=out.get("project"))["items"]] == []
     owner = orchestrator.submit(db, k3.ASK, T0, surface="console")                  # control: the owner is asked
     assert owner["kind"] == "which_project" and "differs by project" in owner["question"]
+
+
+def test_f3_an_unmarked_phone_reads_what_changed_about_what_its_own_question_produced(individual):
+    db, _ = individual
+    task = changed_since(db, FAMILY, own=True)
+    out = resume.answer(db, "what_changed", T0, family=FAMILY, task_id=task)
+    wc = out["what_changed"]
+    assert said(out) == [HELD, MOVED, "wire.example"]
+    assert wc["prior_conclusion"]["value"]["statement"] == HELD and wc["decisive_fact"]["value"]["statement"] == MOVED
+    assert wc["withheld"] == ["drafts", "sent"] and wc["drafts"]["value"] is None and wc["sent"]["value"] is None
+    assert "Withheld on this device: drafts, sent." in wc["sentence"] and "Nothing has been sent" not in wc["sentence"]
+    other = "e" * 64                                     # control: another family asking of it reads nothing of it
+    assert said(resume.answer(db, "what_changed", T0, family=other, task_id=task) or {}) == []

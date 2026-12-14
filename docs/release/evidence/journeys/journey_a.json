@@ -437,8 +437,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "83aa5887-01ee-4d7c-8a40-c2a332fe42da",
-      "task": "83aa5887-01ee-4d7c-8a40-c2a332fe42da"
+      "expected_task": "20cb2737-53b9-4a28-9987-80e0706547b8",
+      "task": "20cb2737-53b9-4a28-9987-80e0706547b8"
      },
      "met": true
     },
@@ -482,7 +482,7 @@
        "settled": true,
        "value": null
       },
-      "sentence": "Of 9 new sources (9 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+      "sentence": "Of 9 new sources (9 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed. Withheld on this device: drafts, sent."
      },
      "met": true
     },
@@ -496,7 +496,7 @@
         "project": "heron",
         "repeat_of": 12,
         "source_id": 11,
-        "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
+        "task_id": "aea152dc-d872-4769-a372-0b434a68da85"
        },
        {
         "class": "repeat",
@@ -505,7 +505,7 @@
         "project": "heron",
         "repeat_of": 12,
         "source_id": 10,
-        "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
+        "task_id": "aea152dc-d872-4769-a372-0b434a68da85"
        },
        {
         "class": "repeat",
@@ -514,7 +514,7 @@
         "project": "heron",
         "repeat_of": 12,
         "source_id": 9,
-        "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
+        "task_id": "aea152dc-d872-4769-a372-0b434a68da85"
        }
       ],
       "correction": {
@@ -524,7 +524,7 @@
        "project": "heron",
        "repeat_of": null,
        "source_id": 12,
-       "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
+       "task_id": "aea152dc-d872-4769-a372-0b434a68da85"
       }
      },
      "met": true
@@ -650,13 +650,13 @@
        },
        "error": null
       },
-      "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -700,7 +700,7 @@
        "project": "heron",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
+       "task_id": "aea152dc-d872-4769-a372-0b434a68da85"
       }
      },
      "met": true
@@ -792,7 +792,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "309f1c82-b15c-495f-9564-cd22970528d4"
+       "id": "aea152dc-d872-4769-a372-0b434a68da85"
       },
       "status": 201
      },
@@ -833,7 +833,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "309f1c82-b15c-495f-9564-cd22970528d4"
+      "task": "aea152dc-d872-4769-a372-0b434a68da85"
      },
      "met": true
     },
@@ -854,7 +854,7 @@
        "project": "heron",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
+       "task_id": "aea152dc-d872-4769-a372-0b434a68da85"
       }
      },
      "met": true
@@ -890,7 +890,7 @@
       },
       "error": null
      },
-     "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -927,7 +927,7 @@
        "statement": "The Heron grant pays 40000 euros."
       }
      },
-     "sentence": "Of 13 new sources (10 distinct), 1 change what is held and 1 confirms it. Before: \u00abAccording to the latest notice, the Heron grant pays 75000 euros.\u00bb. Now: \u00abThe Heron grant pays 40000 euros.\u00bb (not accepted yet). Source: http://record-h.example/updates/107938. Not established: current recommendation.",
+     "sentence": "Of 13 new sources (10 distinct), 1 change what is held and 1 confirms it. Before: \u00abAccording to the latest notice, the Heron grant pays 75000 euros.\u00bb. Now: \u00abThe Heron grant pays 40000 euros.\u00bb (not accepted yet). Source: http://record-h.example/updates/107938. Not established: current recommendation. Withheld on this device: drafts, sent.",
      "source": {
       "records": [
        12,
@@ -986,18 +986,18 @@
      ],
      "premises": [
       [
-       "309f1c82-b15c-495f-9564-cd22970528d4",
+       "20cb2737-53b9-4a28-9987-80e0706547b8",
+       1,
+       "produced"
+      ],
+      [
+       "aea152dc-d872-4769-a372-0b434a68da85",
        2,
        "produced"
       ],
       [
-       "309f1c82-b15c-495f-9564-cd22970528d4",
+       "aea152dc-d872-4769-a372-0b434a68da85",
        3,
-       "produced"
-      ],
-      [
-       "83aa5887-01ee-4d7c-8a40-c2a332fe42da",
-       1,
        "produced"
       ]
      ]
@@ -1059,7 +1059,7 @@
       "distinct": 16,
       "sources": 16
      },
-     "sentence": "Of 16 new sources (16 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Heron Labs grant pays 45000 euros.\u00bb. Now: \u00abThe Heron Labs grant pays 30000 euros.\u00bb (not accepted yet). Source: http://monitor-b.example/feed/548345. Not established: current recommendation.",
+     "sentence": "Of 16 new sources (16 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Heron Labs grant pays 45000 euros.\u00bb. Now: \u00abThe Heron Labs grant pays 30000 euros.\u00bb (not accepted yet). Source: http://monitor-b.example/feed/548345. Nothing has been sent. Not established: current recommendation.",
      "updates": {
       "by_class": {
        "changes": 1,
@@ -1316,8 +1316,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "abf958a1-0e58-402e-abb4-1085193bcbe2",
-      "task": "abf958a1-0e58-402e-abb4-1085193bcbe2"
+      "expected_task": "fa1ccfd2-5533-4eb2-a17d-dbae1cfd440b",
+      "task": "fa1ccfd2-5533-4eb2-a17d-dbae1cfd440b"
      },
      "met": true
     },
@@ -1361,7 +1361,7 @@
        "settled": true,
        "value": null
       },
-      "sentence": "Of 15 new sources (15 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+      "sentence": "Of 15 new sources (15 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed. Withheld on this device: drafts, sent."
      },
      "met": true
     },
@@ -1375,7 +1375,7 @@
         "project": "kestrel",
         "repeat_of": 11,
         "source_id": 10,
-        "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+        "task_id": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
        },
        {
         "class": "repeat",
@@ -1384,7 +1384,7 @@
         "project": "kestrel",
         "repeat_of": 11,
         "source_id": 9,
-        "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+        "task_id": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
        }
       ],
       "correction": {
@@ -1394,7 +1394,7 @@
        "project": "kestrel",
        "repeat_of": null,
        "source_id": 11,
-       "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+       "task_id": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
       }
      },
      "met": true
@@ -1520,13 +1520,13 @@
        },
        "error": null
       },
-      "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -1570,7 +1570,7 @@
        "project": "kestrel",
        "repeat_of": null,
        "source_id": 8,
-       "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+       "task_id": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
       }
      },
      "met": true
@@ -1662,7 +1662,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+       "id": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
       },
       "status": 201
      },
@@ -1703,7 +1703,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+      "task": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
      },
      "met": true
     },
@@ -1724,7 +1724,7 @@
        "project": "kestrel",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
+       "task_id": "146e85e8-19f8-488c-8a7a-8be7151cd2ba"
       }
      },
      "met": true
@@ -1760,7 +1760,7 @@
       },
       "error": null
      },
-     "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -1797,7 +1797,7 @@
        "statement": "The Kestrel workshop venue holds 300 people."
       }
      },
-     "sentence": "Of 18 new sources (16 distinct), 1 change what is held and 1 confirms it. Before: \u00abOfficials said that the Kestrel workshop venue holds 80 people.\u00bb. Now: \u00abThe Kestrel workshop venue holds 300 people.\u00bb (not accepted yet). Source: http://observer-h.example/feed/792810. Not established: current recommendation.",
+     "sentence": "Of 18 new sources (16 distinct), 1 change what is held and 1 confirms it. Before: \u00abOfficials said that the Kestrel workshop venue holds 80 people.\u00bb. Now: \u00abThe Kestrel workshop venue holds 300 people.\u00bb (not accepted yet). Source: http://observer-h.example/feed/792810. Not established: current recommendation. Withheld on this device: drafts, sent.",
      "source": {
       "records": [
        11,
@@ -1856,17 +1856,17 @@
      ],
      "premises": [
       [
-       "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6",
+       "146e85e8-19f8-488c-8a7a-8be7151cd2ba",
        2,
        "produced"
       ],
       [
-       "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6",
+       "146e85e8-19f8-488c-8a7a-8be7151cd2ba",
        3,
        "produced"
       ],
       [
-       "abf958a1-0e58-402e-abb4-1085193bcbe2",
+       "fa1ccfd2-5533-4eb2-a17d-dbae1cfd440b",
        1,
        "produced"
       ]
@@ -1929,7 +1929,7 @@
       "distinct": 21,
       "sources": 21
      },
-     "sentence": "Of 21 new sources (21 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Kestrel North workshop venue holds 400 people according to the organisers.\u00bb. Now: \u00abThe Kestrel North workshop venue holds 260 people.\u00bb (not accepted yet). Source: http://daily-c.example/updates/631343. Not established: current recommendation.",
+     "sentence": "Of 21 new sources (21 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Kestrel North workshop venue holds 400 people according to the organisers.\u00bb. Now: \u00abThe Kestrel North workshop venue holds 260 people.\u00bb (not accepted yet). Source: http://daily-c.example/updates/631343. Nothing has been sent. Not established: current recommendation.",
      "updates": {
       "by_class": {
        "changes": 1,
@@ -2186,8 +2186,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "2d1b5a04-551a-4b43-9d14-40f65846f4e6",
-      "task": "2d1b5a04-551a-4b43-9d14-40f65846f4e6"
+      "expected_task": "9705a2fc-2f3d-4cb3-8603-a30b6bab6075",
+      "task": "9705a2fc-2f3d-4cb3-8603-a30b6bab6075"
      },
      "met": true
     },
@@ -2231,7 +2231,7 @@
        "settled": true,
        "value": null
       },
-      "sentence": "Of 16 new sources (16 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+      "sentence": "Of 16 new sources (16 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed. Withheld on this device: drafts, sent."
      },
      "met": true
     },
@@ -2245,7 +2245,7 @@
         "project": "atlas",
         "repeat_of": 9,
         "source_id": 8,
-        "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
+        "task_id": "82c6e4e3-ceee-481e-8529-5d14bc7849de"
        }
       ],
       "correction": {
@@ -2255,7 +2255,7 @@
        "project": "atlas",
        "repeat_of": null,
        "source_id": 9,
-       "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
+       "task_id": "82c6e4e3-ceee-481e-8529-5d14bc7849de"
       }
      },
      "met": true
@@ -2381,13 +2381,13 @@
        },
        "error": null
       },
-      "sentence": "Of 18 new sources (17 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 18 new sources (17 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 18 new sources (17 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 18 new sources (17 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -2431,7 +2431,7 @@
        "project": "atlas",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
+       "task_id": "82c6e4e3-ceee-481e-8529-5d14bc7849de"
       }
      },
      "met": true
@@ -2523,7 +2523,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
+       "id": "82c6e4e3-ceee-481e-8529-5d14bc7849de"
       },
       "status": 201
      },
@@ -2564,7 +2564,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
+      "task": "82c6e4e3-ceee-481e-8529-5d14bc7849de"
      },
      "met": true
     },
@@ -2585,7 +2585,7 @@
        "project": "atlas",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
+       "task_id": "82c6e4e3-ceee-481e-8529-5d14bc7849de"
       }
      },
      "met": true
@@ -2621,7 +2621,7 @@
       },
       "error": null
      },
-     "sentence": "Of 18 new sources (17 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 18 new sources (17 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -2658,7 +2658,7 @@
        "statement": "The Atlas report deadline is 21 January 2027."
       }
      },
-     "sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation.",
+     "sentence": "Of 18 new sources (17 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Atlas report deadline is 18 June 2027.\u00bb. Now: \u00abThe Atlas report deadline is 21 January 2027.\u00bb (not accepted yet). Source: http://blog-e.example/notes/971097. Not established: current recommendation. Withheld on this device: drafts, sent.",
      "source": {
       "records": [
        9,
@@ -2717,18 +2717,18 @@
      ],
      "premises": [
       [
-       "2d1b5a04-551a-4b43-9d14-40f65846f4e6",
-       1,
-       "produced"
-      ],
-      [
-       "5ee13ae4-92d6-4203-9056-5a996cbf2ee0",
+       "82c6e4e3-ceee-481e-8529-5d14bc7849de",
        2,
        "produced"
       ],
       [
-       "5ee13ae4-92d6-4203-9056-5a996cbf2ee0",
+       "82c6e4e3-ceee-481e-8529-5d14bc7849de",
        3,
+       "produced"
+      ],
+      [
+       "9705a2fc-2f3d-4cb3-8603-a30b6bab6075",
+       1,
        "produced"
       ]
      ]
@@ -2790,7 +2790,7 @@
       "distinct": 21,
       "sources": 21
      },
-     "sentence": "Of 21 new sources (21 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Atlas2 report deadline is 27 February 2027.\u00bb. Now: \u00abThe Atlas2 report deadline is 1 July 2027.\u00bb (not accepted yet). Source: http://times-e.example/updates/724873. Not established: current recommendation.",
+     "sentence": "Of 21 new sources (21 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Atlas2 report deadline is 27 February 2027.\u00bb. Now: \u00abThe Atlas2 report deadline is 1 July 2027.\u00bb (not accepted yet). Source: http://times-e.example/updates/724873. Nothing has been sent. Not established: current recommendation.",
      "updates": {
       "by_class": {
        "changes": 1,
@@ -3047,8 +3047,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "594e30cf-bce7-472c-a723-16e2d567e7b4",
-      "task": "594e30cf-bce7-472c-a723-16e2d567e7b4"
+      "expected_task": "2a538567-20c5-42cd-8f40-158e2b96ccd7",
+      "task": "2a538567-20c5-42cd-8f40-158e2b96ccd7"
      },
      "met": true
     },
@@ -3092,7 +3092,7 @@
        "settled": true,
        "value": null
       },
-      "sentence": "Of 12 new sources (12 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+      "sentence": "Of 12 new sources (12 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed. Withheld on this device: drafts, sent."
      },
      "met": true
     },
@@ -3106,7 +3106,7 @@
         "project": "juniper",
         "repeat_of": 11,
         "source_id": 10,
-        "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+        "task_id": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
        },
        {
         "class": "repeat",
@@ -3115,7 +3115,7 @@
         "project": "juniper",
         "repeat_of": 11,
         "source_id": 9,
-        "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+        "task_id": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
        }
       ],
       "correction": {
@@ -3125,7 +3125,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 11,
-       "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+       "task_id": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
       }
      },
      "met": true
@@ -3251,13 +3251,13 @@
        },
        "error": null
       },
-      "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -3301,7 +3301,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+       "task_id": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
       }
      },
      "met": true
@@ -3393,7 +3393,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+       "id": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
       },
       "status": 201
      },
@@ -3434,7 +3434,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+      "task": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
      },
      "met": true
     },
@@ -3455,7 +3455,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
+       "task_id": "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53"
       }
      },
      "met": true
@@ -3491,7 +3491,7 @@
       },
       "error": null
      },
-     "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -3528,7 +3528,7 @@
        "statement": "The Juniper shipment arrives on 16 June 2027."
       }
      },
-     "sentence": "Of 15 new sources (13 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 15 January 2027, the office said.\u00bb. Now: \u00abThe Juniper shipment arrives on 16 June 2027.\u00bb (not accepted yet). Source: http://herald-g.example/items/922255. Not established: current recommendation.",
+     "sentence": "Of 15 new sources (13 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 15 January 2027, the office said.\u00bb. Now: \u00abThe Juniper shipment arrives on 16 June 2027.\u00bb (not accepted yet). Source: http://herald-g.example/items/922255. Not established: current recommendation. Withheld on this device: drafts, sent.",
      "source": {
       "records": [
        11,
@@ -3587,18 +3587,18 @@
      ],
      "premises": [
       [
-       "594e30cf-bce7-472c-a723-16e2d567e7b4",
-       1,
-       "produced"
-      ],
-      [
-       "70a8d748-140e-4b9a-95c9-a0882e6b585a",
+       "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53",
        2,
        "produced"
       ],
       [
-       "70a8d748-140e-4b9a-95c9-a0882e6b585a",
+       "29d3cdca-a2ee-4431-8096-1c8ff4d2ab53",
        3,
+       "produced"
+      ],
+      [
+       "2a538567-20c5-42cd-8f40-158e2b96ccd7",
+       1,
        "produced"
       ]
      ]
@@ -3660,7 +3660,7 @@
       "distinct": 18,
       "sources": 18
      },
-     "sentence": "Of 18 new sources (18 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Juniper2 shipment arrives on 27 August 2027.\u00bb. Now: \u00abThe Juniper2 shipment arrives on 20 February 2027.\u00bb (not accepted yet). Source: http://bulletin-b.example/feed/349666. Not established: current recommendation.",
+     "sentence": "Of 18 new sources (18 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Juniper2 shipment arrives on 27 August 2027.\u00bb. Now: \u00abThe Juniper2 shipment arrives on 20 February 2027.\u00bb (not accepted yet). Source: http://bulletin-b.example/feed/349666. Nothing has been sent. Not established: current recommendation.",
      "updates": {
       "by_class": {
        "changes": 1,
@@ -3702,7 +3702,7 @@
        {
         "id": 3,
         "project": "juniper",
-        "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
+        "statement": "The Juniper shipment weighs 700 kilograms.",
         "status": "provisional",
         "superseded_by": null,
         "version": 1
@@ -3728,7 +3728,7 @@
        {
         "id": 3,
         "project": "juniper",
-        "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
+        "statement": "The Juniper shipment weighs 700 kilograms.",
         "status": "provisional",
         "superseded_by": null,
         "version": 1
@@ -3917,8 +3917,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "299ebd0b-bd3f-469d-b125-c414518f56ef",
-      "task": "299ebd0b-bd3f-469d-b125-c414518f56ef"
+      "expected_task": "63914d48-fb9d-4ed7-8764-794ec2a4dacb",
+      "task": "63914d48-fb9d-4ed7-8764-794ec2a4dacb"
      },
      "met": true
     },
@@ -3962,7 +3962,7 @@
        "settled": true,
        "value": null
       },
-      "sentence": "Of 18 new sources (18 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed."
+      "sentence": "Of 18 new sources (18 distinct), 0 changes what is held and 1 confirms it. Nothing the earlier answer rests on has changed. Withheld on this device: drafts, sent."
      },
      "met": true
     },
@@ -3976,7 +3976,7 @@
         "project": "juniper",
         "repeat_of": 10,
         "source_id": 9,
-        "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
+        "task_id": "f088b0d7-838f-40df-9d4e-10259b285d9e"
        }
       ],
       "correction": {
@@ -3986,7 +3986,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 10,
-       "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
+       "task_id": "f088b0d7-838f-40df-9d4e-10259b285d9e"
       }
      },
      "met": true
@@ -4112,13 +4112,13 @@
        },
        "error": null
       },
-      "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -4162,7 +4162,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
+       "task_id": "f088b0d7-838f-40df-9d4e-10259b285d9e"
       }
      },
      "met": true
@@ -4185,7 +4185,7 @@
       "listed": [
        {
         "id": 3,
-        "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
+        "statement": "The Juniper shipment weighs 700 kilograms.",
         "status": "provisional"
        },
        {
@@ -4254,7 +4254,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
+       "id": "f088b0d7-838f-40df-9d4e-10259b285d9e"
       },
       "status": 201
      },
@@ -4295,7 +4295,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
+      "task": "f088b0d7-838f-40df-9d4e-10259b285d9e"
      },
      "met": true
     },
@@ -4316,7 +4316,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 8,
-       "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
+       "task_id": "f088b0d7-838f-40df-9d4e-10259b285d9e"
       }
      },
      "met": true
@@ -4352,7 +4352,7 @@
       },
       "error": null
      },
-     "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source. Withheld on this device: drafts, sent.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -4389,7 +4389,7 @@
        "statement": "The Juniper shipment arrives on 28 January 2027."
       }
      },
-     "sentence": "Of 20 new sources (19 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 2 March 2027 according to the committee.\u00bb. Now: \u00abThe Juniper shipment arrives on 28 January 2027.\u00bb (not accepted yet). Source: http://herald-b.example/items/9739. Not established: current recommendation.",
+     "sentence": "Of 20 new sources (19 distinct), 1 change what is held and 1 confirms it. Before: \u00abThe Juniper shipment arrives on 2 March 2027 according to the committee.\u00bb. Now: \u00abThe Juniper shipment arrives on 28 January 2027.\u00bb (not accepted yet). Source: http://herald-b.example/items/9739. Not established: current recommendation. Withheld on this device: drafts, sent.",
      "source": {
       "records": [
        10,
@@ -4440,7 +4440,7 @@
       {
        "id": 3,
        "project": "juniper",
-       "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
+       "statement": "The Juniper shipment weighs 700 kilograms.",
        "status": "provisional",
        "superseded_by": null,
        "version": 1
@@ -4448,18 +4448,18 @@
      ],
      "premises": [
       [
-       "17a6bf5f-9a07-4a82-b732-da7a0f26da5a",
+       "63914d48-fb9d-4ed7-8764-794ec2a4dacb",
+       1,
+       "produced"
+      ],
+      [
+       "f088b0d7-838f-40df-9d4e-10259b285d9e",
        2,
        "produced"
       ],
       [
-       "17a6bf5f-9a07-4a82-b732-da7a0f26da5a",
+       "f088b0d7-838f-40df-9d4e-10259b285d9e",
        3,
-       "produced"
-      ],
-      [
-       "299ebd0b-bd3f-469d-b125-c414518f56ef",
-       1,
        "produced"
       ]
      ]
@@ -4521,7 +4521,7 @@
       "distinct": 23,
       "sources": 23
      },
-     "sentence": "Of 23 new sources (23 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Juniper2 shipment arrives on 26 August 2027.\u00bb. Now: \u00abThe Juniper2 shipment arrives on 13 June 2027.\u00bb (not accepted yet). Source: http://journal-c.example/notes/238321. Not established: current recommendation.",
+     "sentence": "Of 23 new sources (23 distinct), 1 change what is held and 0 confirm it. Before: \u00abThe Juniper2 shipment arrives on 26 August 2027.\u00bb. Now: \u00abThe Juniper2 shipment arrives on 13 June 2027.\u00bb (not accepted yet). Source: http://journal-c.example/notes/238321. Nothing has been sent. Not established: current recommendation.",
      "updates": {
       "by_class": {
        "changes": 1,

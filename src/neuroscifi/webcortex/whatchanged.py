@@ -133,13 +133,14 @@ def _sent(db, since):
     return {"sent": sent, "may_have_been_sent": maybe}
 
 
-def build(db, task_id, now, *, knowledge=True) -> dict:
-    """The what-changed answer of `task_id` (module docstring). Without `knowledge` (the asker is a Pocket family not
-    marked as the owner's, v1 F3, as resume.card's) the fields that quote the owner's knowledge or name it (FIELDS, the
-    earlier answers resting on it) are withheld: value None, no records, named in `withheld`, never quoted in the
-    sentence."""
-    if not knowledge:
-        return _withheld(build(db, task_id, now))
+def build(db, task_id, now, *, family=None) -> dict:
+    """The what-changed answer of `task_id` (module docstring). `family`: the asker is that Pocket family, not marked as
+    the owner's (v1 F3, as resume.card's). The owner's drafts and sends are withheld from it, and the earlier answers
+    named are only that family's. The fields that quote knowledge (FIELDS) stay only when every item the answer rests on
+    was made by a task of that family, what its own questions produced (its reports showed them); otherwise they are
+    withheld with the earlier answers: value None, no records, named in `withheld`, never quoted in the sentence."""
+    if family is not None:
+        return _for_family(db, build(db, task_id, now), family)
     from . import knowledge
     task = state.task(db, task_id)
     report = task["result"] if isinstance(task.get("result"), dict) else {}
@@ -241,13 +242,29 @@ def build(db, task_id, now, *, knowledge=True) -> dict:
                       for k in ("knowledge_id", "against_knowledge_id") if isinstance(v.get(k), int)}
     result = {"task_id": task_id, **out, "uncertain": uncertain, "updates": triage.counts(db, task_id),
               # what the answer quotes besides its own task, by id: a voice reply records it, so that forgetting any
-              # of them takes the reply (instance.governance._forget_what_changed, v1 F3)
+              # of them takes the reply (instance.governance._what_changed_on, v1 F3)
               "rests_on": {"knowledge": sorted(from_knowledge), "tasks": sorted(from_tasks - {task_id})},
               "updates_not_counted": cut,
               "affected": [{k: a[k] for k in ("task_id", "knowledge_id", "relation", "says")} for a in affected],
               "as_of": now, "withheld": []}
     result["sentence"] = sentence(result)
     return result
+
+
+def _for_family(db, result, family) -> dict:
+    """`result` as a phone of `family` not marked as the owner's reads it (build)."""
+    ids = set(result["rests_on"]["knowledge"]) | {x["changes"] for x in result["unsettled"]["value"] or ()
+                                                  if isinstance(x.get("changes"), int)}
+    if not all(db.execute("SELECT 1 FROM web_knowledge k JOIN web_tasks t ON t.id = k.task_id WHERE k.id=? AND "
+                          "t.family=?", (kid, family)).fetchone() for kid in ids):
+        return _withheld(result)
+    out = dict(result, withheld=list(EFFECTS), uncertain=[n for n in result["uncertain"] if n not in EFFECTS],
+               affected=[a for a in result["affected"] if db.execute(
+                   "SELECT 1 FROM web_tasks WHERE id=? AND family=?", (a["task_id"], family)).fetchone()])
+    for name in EFFECTS:
+        out[name] = _field(None, False, [])
+    out["sentence"] = sentence(out)
+    return out
 
 
 def _withheld(result) -> dict:
