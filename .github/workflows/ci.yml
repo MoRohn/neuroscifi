@@ -111,7 +111,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv venv .venv -p 3.12
-      - run: uv pip install -p .venv/bin/python -e '.[dev]'
+      # web: journey A's research task is read by the Web Cortex parser (scrapling, markdownify); without it the
+      # first encounter fails and every later check of the journey is blocked
+      - run: uv pip install -p .venv/bin/python -e '.[dev,web]'
       - run: .venv/bin/nsf acceptance --all --out acceptance.json
       - uses: actions/upload-artifact@v4
         if: always()

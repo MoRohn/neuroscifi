@@ -93,7 +93,7 @@ def test_a_populated_32_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == {"nervous_device_names", *(schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.FORESIGHT_TABLES)}    # (and 34's)
+    assert set(after) - set(before) == {"nervous_device_names", *(schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.APPROVAL_TABLES + schema.FORESIGHT_TABLES)}    # (and 34's)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same}           # every device row as it was
     with closing(sqlite3.connect(path)) as raw:                                   # 33 again: nothing changes

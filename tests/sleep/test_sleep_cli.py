@@ -289,6 +289,40 @@ def test_now_states_the_budget_asks_and_starts(individual, capsys, monkeypatch):
     assert cycle.history(db)[0]["trigger"] == "manual"
 
 
+def test_now_offers_skipping_its_approval_and_once_skipped_starts_without_asking_and_says_so(individual, capsys,
+                                                                                            monkeypatch):
+    """The owner's standing choice about approvals (instance/approvals.py, type sleep.start): the prompt offers it;
+    answering skip saves it and starts; the next `nsf sleep now` asks nothing (and so needs no --yes with --json) and
+    says it was allowed by the standing choice; a choice about another type changes nothing; asking again works."""
+    from neuroscifi.instance import approvals
+    db, path, clock = individual
+    sleep_on(db)
+    clock[0] = T0 - 4 * 3600
+    approvals.choose(db, "sleep.on", True, "console", T0)                    # control: another type
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    assert nsf(path, "now") == 2
+    assert "Skip the approval on these going forward: answer skip." in said(capsys)[0]
+    monkeypatch.setattr("builtins.input", lambda prompt: "skip")
+    assert nsf(path, "now") == 0
+    assert said(capsys)[0].splitlines()[-2] == "A cycle was started."
+    assert approvals.skipped(db, "sleep.start")["surface"] == "cli"
+    cycle.request(db, T0 - 4 * 3600, "cancel", by=BY)
+    cycle.advance(db, T0 - 4 * 3600)
+
+    def asked(prompt):
+        raise AssertionError("asked")
+    monkeypatch.setattr("builtins.input", asked)
+    assert nsf(path, "now", json_=True) == 0
+    assert json.loads(said(capsys)[0])["allowed"] == "allowed by your standing choice"
+    assert nsf(path, "now") == 0
+    assert said(capsys)[0].splitlines()[:2] == ["A cycle was started.", "Not asked: allowed by your standing choice "
+                                                "(start a sleep cycle now)."]
+    assert len(cycle.history(db)) == 3
+    approvals.choose(db, "sleep.start", False, "cli", T0)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    assert nsf(path, "now") == 2 and len(cycle.history(db)) == 3
+
+
 def test_now_refused_says_why(individual, capsys):
     db, path, _ = individual
     assert nsf(path, "now", "--yes") == 2

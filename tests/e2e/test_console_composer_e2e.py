@@ -170,11 +170,15 @@ def test_cancel_from_the_ask_box_ends_the_task_cancelled(research, new_page):
     cancel = page.locator("#askForm").get_by_role("button", name="Cancel")
     expect(cancel).to_be_visible(timeout=10_000)
     cancel.click()
-    # LIVING S1: once the entity no longer shows this task, the thread names it ("Cancelled · “question”")
-    expect(line(page)).to_have_text(re.compile("^(Cancel requested: the run stops before its next network request.|"
-                                               "Cancelled)( · “.+”)?$"))
-    expect(line(page)).to_have_text(re.compile("^Cancelled( · “.+”)?$"), timeout=30_000)
-    expect(page.locator("#askForm").get_by_role("button", name="Run again as a new task")).to_be_visible()
+    # LIVING S1: once the entity no longer shows this task, the thread names it ("… · “question”"); V1 P-d (spec 5,
+    # brief 6): once the task the owner cancelled has stopped, the line says what was kept and offers Continue and
+    # Discard in place of the bare "Cancelled" and Run again (ask-console.mjs interrupt)
+    stopped = re.escape(f"“{SLOW}” stopped before it finished. Kept: ") + ".+" + re.escape(". Nothing restarts by itself.")
+    expect(line(page)).to_have_text(re.compile("^(Cancel requested: the run stops before its next network request."
+                                               f"( · “.+”)?|{stopped})$"))
+    expect(line(page)).to_have_text(re.compile(f"^{stopped}$"), timeout=30_000)
+    expect(page.locator("#askForm").get_by_role("button", name="Continue", exact=True)).to_be_visible()
+    expect(page.locator("#askForm").get_by_role("button", name="Discard", exact=True)).to_be_visible()
     assert page.problems == [], page.problems
 
 
@@ -1132,6 +1136,7 @@ END_WITHIN_2S = """() => new Promise((done) => { const t = document.getElementBy
 LONG_CONFIRM = """() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect();
     return [b.top, b.bottom]; }; const t = document.getElementById('confirmText'), d = document.getElementById('confirmDialog');
     return { h: innerHeight, title: r('confirmTitle'), text: r('confirmText'), ok: r('confirmOk'), cancel: r('confirmCancel'),
+             skip: r('confirmSkip'),
              dialog: r('confirmDialog'), inner: [t.scrollHeight, t.clientHeight, t.scrollTop],
              outer: [d.scrollHeight, d.clientHeight], line: parseFloat(getComputedStyle(t).lineHeight),
              focus: document.activeElement.id }; }"""
@@ -1148,7 +1153,9 @@ def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and
     paragraph is a stop for the keyboard, and only then: the dialog's own Tab handling (U8) went from Cancel straight
     to Confirm, so no key could scroll the question (the review of that fix, and this test before it). With the text
     at 200 % on a phone held sideways the title and the buttons leave the question 90 px: it scrolls in that room (the
-    paragraph never gets less than one line, and no floor that would make a one-line confirmation taller)."""
+    paragraph never gets less than one line, and no floor that would make a one-line confirmation taller). The third
+    control, "Skip the approval on these going forward" (instance/approvals.py: this confirmation is of the type
+    disclosure.send, asked until the owner chooses), stays on the screen too, at every size, under the question."""
     web_on(research)
     page = new_page(*size, reduced_motion="reduce")
     page.goto(research.url)
@@ -1162,6 +1169,9 @@ def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and
     box.check()
     expect(page.locator("#confirmDialog")).to_be_visible()
     expect(page.locator("#confirmCancel")).to_be_focused()
+    expect(page.locator("#confirmSkip")).to_be_visible()
+    expect(page.locator("#confirmSkip")).to_have_text(
+        "Skip the approval on these going forward (what it allows cannot be undone)")
     page.wait_for_timeout(200)
     fits = page.evaluate("() => { const t = document.getElementById('confirmText'); return t.scrollHeight <= t.clientHeight + 1; }")
     assert fits or text_size, "the ordinary sentence fits at the normal text size"
@@ -1174,9 +1184,12 @@ def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and
     print(f"long confirmation {size[0]}x{size[1]} {text_size or '100%'}: {m}")
     assert m["inner"][0] > m["inner"][1] + 100, ("the text scrolls inside itself", m)
     assert m["outer"][0] <= m["outer"][1] + 1, ("the dialog itself does not scroll", m)
-    for part in ("title", "ok", "cancel", "dialog"):
+    for part in ("title", "ok", "cancel", "skip", "dialog"):
         assert m[part][0] >= 0 and m[part][1] <= m["h"], (part, "is on the screen", m)
-    assert m["title"][1] <= m["text"][0] and m["text"][1] <= m["ok"][0], ("title, then text, then buttons", m)
+        if part != "dialog":
+            assert m[part][0] >= m["dialog"][0] and m[part][1] <= m["dialog"][1], (part, "is inside the dialog", m)
+    assert m["title"][1] <= m["text"][0] and m["text"][1] <= min(m["ok"][0], m["skip"][0]), (
+        "title, then text, then buttons", m)
     assert m["inner"][1] >= (1 if text_size else 3) * m["line"] - 1, ("lines of the question that show", m)
     page.keyboard.press("Shift+Tab")               # from Cancel back to the text: it is the stop before it
     expect(page.locator("#confirmText")).to_be_focused()
@@ -1186,7 +1199,7 @@ def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and
     end = page.evaluate(LONG_CONFIRM)
     assert reached and end["inner"][2] > 100 and end["inner"][2] + end["inner"][1] >= end["inner"][0] - 1, (
         "the keyboard reaches the question's end within 2 s", reached, end)
-    assert end["title"] == m["title"] and end["ok"] == m["ok"], ("nothing else moved", m, end)
+    assert end["title"] == m["title"] and end["ok"] == m["ok"] and end["skip"] == m["skip"], ("nothing else moved", m, end)
     page.keyboard.press("Tab")
     expect(page.locator("#confirmCancel")).to_be_focused()
     page.keyboard.press("Enter")

@@ -139,6 +139,10 @@ def run(hub: VoiceHub, principal: Principal, op: str, b: dict, *, audio=None, he
         _fields(b, ("session", "text"))
         return 200, hub.text(b["session"], principal, b["text"]), None
     if op == "confirm":
+        if "skip_forward" in b:       # voice answers one confirmation; only the console or the command line may skip
+            from ..instance import approvals        # a type of approval going forward (instance/approvals.py)
+            raise approvals.Refused("Voice can answer this one confirmation; only you, on the console or the command "
+                                    "line, can skip these going forward")
         _fields(b, ("session", "id", "accept"))
         if not isinstance(b["accept"], bool):
             raise ValidationError("accept must be true or false")

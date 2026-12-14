@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (37 with foresight's tables, 29 to 36 described below; 28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (38 with foresight's tables, 29 to 37 described below; 28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -298,14 +298,21 @@ remove what names a deleted row, live and in a restore's replay. The tag is a ta
 three tables, because SQLite has no ADD COLUMN IF NOT EXISTS and these statements, like every migration's since 14,
 can run a second time on a file that has them and change nothing. No existing row changes.
 
-**Version 37 (foresight, PREDICTIVE).** Five empty tables, IF NOT EXISTS throughout: `foresight_decisions` (one typed
+**Version 37 (the owner's standing choices about approvals, 2026-12-14).** One empty table, IF NOT EXISTS throughout:
+`approval_choices` (a type of approval, skip or ask, `owner`, the surface it was chosen on, `console` or `cli`, and
+when). Rows are only added, never rewritten (a trigger refuses an UPDATE); the newest row of a type is its state, and a
+type without a row is asked each time. A checkpoint restore carries the live file's rows into the restored copy
+(nervous/record.carry), as it does the grants. No existing row changes. A safety checkpoint is taken before it, as
+before 23 to 36.
+
+**Version 38 (foresight, PREDICTIVE).** Five empty tables, IF NOT EXISTS throughout: `foresight_decisions` (one typed
 decision record: fixed words, numbers, digests and ids, resolved once), `foresight_refs` (the tasks, episodes and
 sources a record derives from), `foresight_assoc` (versioned learned counts; the `shared` scope holds fixed words
 only), `foresight_versions` (candidate, shadow, adopted, superseded, rolled back, retired) and
 `foresight_corrections` (the owner's answers, per scope). Triggers refuse every word outside the fixed vocabularies,
 resolve a record once, and delete the records naming a deleted task, episode or source, live and in a restore's
 replay. Foresight ships off (`foresight.mode` absent reads `off`). No existing row changes. The rules are in
-[docs/foresight/ARCHITECTURE.md](../foresight/ARCHITECTURE.md).
+[docs/foresight/ARCHITECTURE.md](../foresight/ARCHITECTURE.md). A safety checkpoint is taken before it, as before 23 to 37.
 
 ## 2. Upgrade procedure
 

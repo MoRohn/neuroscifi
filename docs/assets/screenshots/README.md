@@ -25,6 +25,8 @@ colour scheme the app was given.
 | `console-whatchanged-light`, `console-whatchanged-dark` | 1440 × 900 → 1600 × 1000 | "What changed since we last looked?" asked inside project atlas, whose answer used a deadline that a later source changes: the server's sentence on the line (ending "Nothing has been sent."), the card, and the revision form (before, struck; what changed it, not settled; the source with its passage; now, not established; not settled yet). |
 | `console-calculation-light`, `console-calculation-dark` | 1440 × 900 → 1600 × 1000 | A finished report's What if form: a calculation the owner kept on the report's figures (shipped 4 January 2027, 12 days in transit, due 14 January 2027), each assumption editable, **Ask again with these values**, the result and where the conclusion flips. |
 | `pocket-own-light`, `pocket-own-dark` | 390 × 844, touch → 780 × 1688 | Pocket's Research page on a phone marked as the owner's own (`nsf pocket own LABEL`): the console's finished question in its list, "Completed · read only". |
+| `console-approval-question-light`, `console-approval-question-dark` | 1440 × 900 → 1600 × 1000 | The console's Questions page with one open question, a monitor a paired phone proposes: Approve, Decline and "Skip the approval on these going forward" (added 2026-12-14, lane a1). |
+| `console-approvals-light`, `console-approvals-dark` | 1440 × 900 → 1600 × 1000 | Autonomy → Approvals after you chose at the command line to skip "Forget something", scrolled to the type that is always asked: "Continue an action that was cut off · always asked" and why it is not offered, "Forget something · skipped since DATE on the command line" with its switch Ask each time off, and the next types, asked each time, each with what skipping it means and where it is asked. |
 | `console-sleep-report-light`, `console-sleep-report-dark` | 1280 × 1299 (the header and the card whole) → 1280 × 1299 | The same card at 08:30 on an individual whose sleep is on and ran last night's default window: the next window, the switch, Sleep now, the last report folded to its three plain lines (looked over the records; 2 research tasks queued, 1 kept provisional, 1 unresolved; nothing needs you), the agenda's counts, the four candidate policies, each "Not run yet", and the history. Every disclosure is closed. |
 
 ## How they are made
@@ -132,7 +134,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts`, `sleep` and `continuity`. `hero` also captures
+`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts`, `sleep`, `continuity` and `approvals`. `hero` also captures
 the console as it first opens and `pocket` (there is no `first` any more: the first-open capture is only the hero's
 console). A full run takes about nine minutes, five of them encoding the entity clip.
 

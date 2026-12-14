@@ -346,13 +346,20 @@ dialog h2 { margin-top: 0; }
 /* the confirmation names a refused question whole (fix round 3, N7 c): a long one breaks anywhere and scrolls inside its
    own paragraph, which takes what the title and the buttons leave (never less than one line) and is then a stop for the keyboard */
 #confirmDialog[open] { display: flex; flex-direction: column; } #confirmDialog > h2 { margin-block-end: var(--sp-3); } #confirmText { flex: 0 1 auto; min-block-size: 1lh; margin-block: 0; overflow: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
+/* a short screen (a phone held sideways, large text): the dialog takes the width and the height there is, with less
+   padding, so the title, the buttons and the third one, "Skip the approval on these going forward", stay in view
+   and only the question scrolls */
+@media (max-height: 520px) {
+  #confirmDialog { max-inline-size: min(96vw, 760px); max-block-size: calc(100dvh - 2 * var(--sp-2)); padding: var(--sp-3) var(--sp-4); }
+  #confirmDialog .buttons { margin-block-end: 0; }
+}
 .foot { font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; padding: var(--sp-3) var(--gutter) calc(var(--safe-b) + 72px); }
 /* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
 :root.shell-root[data-mode="presence"] .foot { display: none; }
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.nodes { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
-.nodes > li { padding: 10px 0; border-top: 1px solid var(--line); }
-.nodes > li p { margin: 4px 0; }
+.nodes, .approvals { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
+.nodes > li, .approvals > li { padding: 10px 0; border-top: 1px solid var(--line); }
+.nodes > li p, .approvals > li p { margin: 4px 0; }
 code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
 
 /* where the table's own box is narrower than 880px (phones, tablets, a 1024px window beside the navigation), tables of three

@@ -2829,7 +2829,29 @@ _MIGRATION_36 = f"""
       BEGIN DELETE FROM web_update_classes WHERE knowledge_id = OLD.id; END
     """
 
-# ---- version 37 (PREDICTIVE core: foresight's decision record, associations, versions and corrections) ------------
+# ---- version 37 (the owner's standing choices about approvals, 2026-12-14) --------------------------------------
+# One row per choice the owner made about a type of approval (instance/approvals.TYPES): skip the question from now
+# on (skip 1) or ask each time again (skip 0), who chose it (always the owner), on which surface (only the console or
+# the command line may) and when. Rows are never changed or deleted by the product: the last row of a type is the
+# choice in force. A forget does not touch them (the owner's settings); a restore carries the live file's rows
+# (nervous/record.carry), so a restore never brings back a question the owner switched off, or the reverse.
+APPROVALS_VERSION = 37
+APPROVAL_TABLES = ("approval_choices",)
+_MIGRATION_37 = f"""
+    CREATE TABLE IF NOT EXISTS approval_choices(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL CHECK({_txt("type")} AND length(type) BETWEEN 1 AND 64 AND type GLOB '[a-z]*'
+        AND type NOT GLOB '*[^a-z_.]*'),
+      skip INTEGER NOT NULL CHECK(skip IN (0, 1)),
+      by TEXT NOT NULL CHECK(by = 'owner'),
+      surface TEXT NOT NULL CHECK(surface IN ('console', 'cli')),
+      at REAL NOT NULL CHECK({_instant("at")}));
+    CREATE INDEX IF NOT EXISTS approval_choices_type ON approval_choices(type, id);
+    CREATE TRIGGER IF NOT EXISTS approval_choices_never_rewritten BEFORE UPDATE ON approval_choices
+      BEGIN SELECT RAISE(ABORT,'a standing choice about approvals is never rewritten'); END
+    """
+
+# ---- version 38 (PREDICTIVE core: foresight's decision record, associations, versions and corrections) ------------
 # foresight/store.py and foresight/learn.py write these tables and nothing else does (the triggers below are the
 # forget's cascade). Every word is written out as foresight/relations.py (and select.py) hold it
 # (tests/foresight/test_foresight_store.py keeps them equal). Instants are seconds since the epoch (REAL).
@@ -2845,7 +2867,7 @@ _MIGRATION_36 = f"""
 # - foresight_versions: candidate -> shadow -> adopted; one adopted and one shadow at most; `replaced` is the adopted
 #   version an adoption superseded (a rollback restores it).
 # - foresight_corrections: the owner's corrections, scope-local, one active per (scope, rule).
-FORESIGHT_VERSION = 37
+FORESIGHT_VERSION = 38
 FORESIGHT_TABLES = ("foresight_decisions", "foresight_refs", "foresight_assoc", "foresight_versions",
                     "foresight_corrections")
 FORESIGHT_ID_PREFIXES = {"decision": "fd_", "assoc": "fa_", "version": "fv_", "correction": "fc_"}
@@ -2943,7 +2965,7 @@ _FDECISION_FIXED = ("id", "domain", "scope", "point", "step", "goal_digest", "su
 _FDECISION_RESOLUTION = ("resolution", "outcome_source", "attribution", "observed", "consequence", "resolved_at")
 _FDECISION_JSON = ("observations", "allowed", "scores", "context", "why", "expected", "evidence", "observed",
                    "consequence", "contribution")
-_MIGRATION_37 = f"""
+_MIGRATION_38 = f"""
     CREATE TABLE IF NOT EXISTS foresight_decisions(
       id TEXT PRIMARY KEY CHECK({_fid("id", "decision")}),
       domain TEXT NOT NULL CHECK({_lcheck_words("domain", FORESIGHT_DOMAINS)}),
@@ -4180,8 +4202,10 @@ MIGRATIONS = [
     _MIGRATION_35,
     # ---- version 36 (V1 K3, K4, K7: projects; the active project and last subject per surface; triage) -----------
     _MIGRATION_36,
-    # ---- version 37 (PREDICTIVE core: foresight's decisions, references, associations, versions, corrections) -----
+    # ---- version 37 (the owner's standing choices about approvals) ---------------------------------------------
     _MIGRATION_37,
+    # ---- version 38 (PREDICTIVE core: foresight's decisions, references, associations, versions, corrections) -----
+    _MIGRATION_38,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

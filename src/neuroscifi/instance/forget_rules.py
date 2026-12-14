@@ -1247,6 +1247,13 @@ INDIVIDUAL = {
         "config", "The name the owner gave each device when approving it (`nsf nervous approve FINGERPRINT --label "
         "NAME`; the label the device asked with stays in nervous_devices): the device's digest, the name and when. "
         "Written once; a restore carries the live file's rows verbatim (nervous/record.carry)."),
+    # (migration 37: the owner's standing choices about approvals, instance/approvals.py)
+    "approval_choices": Rule(
+        "config", "The owner's standing choices about approvals: a type of approval (fixed words), skip or ask, "
+        "`owner`, the surface it was chosen on (the console or the command line) and when. Only the owner writes one "
+        "(`nsf approvals skip|ask`, the console's Autonomy page, or the option on a question); rows are never "
+        "rewritten; a restore carries the live file's rows verbatim (nervous/record.carry), so it never turns a "
+        "question back on or off."),
     "nervous_requests": Rule(
         "cascade", "The operations the home delegated to a device: the operation (redacted, secrets by name only), "
         "its risk, lease and state, and its result (digests and the redacted percept summary). Forgetting the action "
@@ -1259,7 +1266,7 @@ INDIVIDUAL = {
         "device digest or `home`, a random word and a time. Kept only while a message using them could still be "
         "fresh (2 * signing.FRESH_SECONDS; a challenge for its 600 s).",
         test=(_NERVOUS_SCHEMA_32 + "test_a_nonce_is_a_random_word_written_once",)),
-    # ---- foresight (migration 37; foresight/store.py and foresight/learn.py write them, the schema's triggers forget)
+    # ---- foresight (migration 38; foresight/store.py and foresight/learn.py write them, the schema's triggers forget)
     "foresight_decisions": Rule(
         "cascade", "One typed decision record per decision foresight saw: fixed words (domain, decision point, cues, "
         "the allowed choices, the choice, the route and why), numbers (budget, scores, estimated cost), digests "

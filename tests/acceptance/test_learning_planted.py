@@ -107,6 +107,14 @@ def test_learning_planted_gain_behaviour_and_difference():
     assert planted.behaviour(mine) != planted.behaviour(parent) == planted.behaviour([dict(e) for e in parent])
 
 
+def test_learning_planted_fit_reads_the_scores_of_candidate_episodes():
+    # candidate._episodes returns (scores, lives) since spec v1 L2; an overfit try sums the scores' utilities only
+    a, b = planted.fit(1, 0), planted.fit(1, 0)
+    assert a == b                                       # the same try twice: the same result
+    assert isinstance(a["fit_gain"], float) and np.isfinite(a["fit_gain"]) and isinstance(a["merely_defers"], bool)
+    assert len(a["params"]) == len(candidate.RULES_LIKE) and list(policy.check(a["params"])) == a["params"]
+
+
 REDUCED = """
 import json, sys
 from pathlib import Path

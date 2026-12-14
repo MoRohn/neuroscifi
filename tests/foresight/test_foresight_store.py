@@ -1,4 +1,4 @@
-"""Foresight's store (PREDICTIVE spec 1.2, AM1, AM10): schema 37's words equal the modules', a decision is committed
+"""Foresight's store (PREDICTIVE spec 1.2, AM1, AM10): schema 38's words equal the modules', a decision is committed
 before it is resolved and resolved once, a replay with the learned contribution disabled reproduces the unlearned
 choice, versions move candidate -> shadow -> adopted and roll back, the record survives a restart, a forget of a task
 takes its decisions and leaves the numbers (live and in a restored copy), a correction stays in its scope, and the
@@ -62,8 +62,8 @@ def _commit(db, **kw):
 # ---- the schema's words are the modules' --------------------------------------------------------------------------
 
 def test_the_schema_writes_the_modules_words():
-    assert schema.FORESIGHT_VERSION == 37 <= schema.SCHEMA_VERSION
-    assert schema.MIGRATIONS[schema.FORESIGHT_VERSION - 1] is schema._MIGRATION_37
+    assert schema.FORESIGHT_VERSION == 38 <= schema.SCHEMA_VERSION
+    assert schema.MIGRATIONS[schema.FORESIGHT_VERSION - 1] is schema._MIGRATION_38
     assert schema.FORESIGHT_CUE_WORDS == relations.CUE_WORDS and schema.FORESIGHT_CHOICES == relations.CHOICES
     assert schema.FORESIGHT_EFFECTS == relations.EFFECTS and schema.FORESIGHT_RESOLUTIONS == relations.RESOLUTIONS
     assert schema.FORESIGHT_ATTRIBUTIONS == relations.ATTRIBUTIONS

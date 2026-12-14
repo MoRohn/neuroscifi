@@ -24,9 +24,9 @@ W4_TABLES = ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "
 SLEEP_TABLES = ("sleep_cycles", "sleep_steps", "sleep_agenda", "sleep_snapshots")  # 27 (tests/sleep/test_sleep_schema)
 LEARNING_TABLES = schema.LEARNING_TABLES                    # 28 (tests/learning/test_learning_schema.py)
 NERVOUS_TABLES = schema.NERVOUS_TABLES                      # 29 and 30 (tests/nervous/test_nervous_schema*.py)
-V1_TABLES = schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES     # 34, 36 (tests/instance/test_knowledge_ids_
-#                                                                         migration.py, webcortex/test_projects_resume)
-V1_TABLES += schema.FORESIGHT_TABLES                                    # and 37 (tests/foresight/test_foresight_store)
+# 34, 36, 37 (tests/instance/test_knowledge_ids_migration.py, webcortex/test_projects_resume, instance/test_approvals)
+V1_TABLES = schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.APPROVAL_TABLES
+V1_TABLES += schema.FORESIGHT_TABLES                                    # and 38 (tests/foresight/test_foresight_store)
 COLUMNS = ("id", "family", "target_kind", "target_ref", "scope_digest", "epoch_digest", "issued_at",
            "issued_state_version", "due_at", "distribution", "mechanism", "mechanism_version", "settlement_rule",
            "outcome_source", "outcome", "settled_at", "status")

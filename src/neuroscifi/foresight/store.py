@@ -1,4 +1,4 @@
-"""The single writer of the `foresight_*` tables (schema 37, PREDICTIVE spec 1.2, AM10); foresight/learn.py writes
+"""The single writer of the `foresight_*` tables (schema 38, PREDICTIVE spec 1.2, AM10); foresight/learn.py writes
 associations and versions through it.
 
 The decision record (foresight_decisions; producer: the nervous loop and the research adapter; readers: learn.py,

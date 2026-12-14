@@ -255,7 +255,7 @@ def test_a_populated_29_file_migrates_with_one_safety_copy_and_keeps_every_row(t
         db.close()
     after = _rows(path)
     assert set(after) - set(before) == set(schema.NERVOUS_TABLES) - set(schema.NERVOUS_W1_TABLES) \
-        | set((schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.FORESIGHT_TABLES))                                                       # (and later)
+        | set((schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.APPROVAL_TABLES + schema.FORESIGHT_TABLES))                                                       # (and later)
     assert all(after[t] == [] for t in schema.NERVOUS_W2_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: len(after[t]) for t in same} == {t: len(before[t]) for t in same}
@@ -390,7 +390,7 @@ def test_the_trigger_names_are_the_helpers(db):
                                       "OR name LIKE 'nervous_%_release_percepts' OR name = "
                                       "'nervous_episodes_follow_task') AND name <> 'nervous_skills_lose_source' "
                                       "AND name NOT LIKE 'foresight_%'")}
-    assert names == {               # (31's trigger on episodes: test_nervous_schema_31; 37's: tests/foresight)
+    assert names == {               # (31's trigger on episodes: test_nervous_schema_31; 38's: tests/foresight)
         "nervous_episodes_bounded_json", "nervous_episodes_verbs_bounded", "nervous_episodes_fixed",
         "nervous_episodes_written_once", "nervous_episodes_never_replaced", "nervous_episodes_never_renamed",
         "nervous_episodes_cascade", "nervous_episodes_follow_task",

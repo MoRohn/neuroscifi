@@ -12,7 +12,7 @@ from . import store
 from .errors import InstanceError, ValidationError
 
 SUBMODULES = ["neuroscifi.instance.cli_evidence", "neuroscifi.instance.cli_graphs", "neuroscifi.instance.cli_memory",
-              "neuroscifi.instance.cli_imagined", "neuroscifi.instance.cli_imagine"]
+              "neuroscifi.instance.cli_imagined", "neuroscifi.instance.cli_imagine", "neuroscifi.instance.cli_approvals"]
 
 
 def emit(value):

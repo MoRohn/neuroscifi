@@ -30,6 +30,18 @@ from ..instance.errors import Conflict, InstanceError, NotFound, ValidationError
 from . import commands
 
 CONFIRM_SECONDS = 60.0
+# The owner's standing choices about approvals (instance/approvals.py): the type of each confirmation voice asks; a
+# fuzzy match and a hand-off are not approvals. Voice may answer one confirmation, never skip a type going forward.
+APPROVAL_TYPES = {"disclose": "disclosure.send", "forget_research": "memory.forget",
+                  "forget_conversation": "memory.forget", "enable_autonomy": "autonomy.on",
+                  "remember": "knowledge.accept"}
+OPTION_SPEECH = "You can skip approvals like this one going forward on the console or the command line."
+STANDING_SPEECH = "Not asked: you chose to skip this approval going forward."
+SKIP_REFUSED = ("Only you, on the console or the command line, can skip approvals going forward. Here I can answer "
+                "one confirmation at a time.")
+SKIP_FORWARD = re.compile(r"(?:please )?(?:skip|stop asking for|turn off|don't ask for|do not ask for) (?:the |these |"
+                          r"this |my |your )?(?:approvals?|confirmations?)(?: on these| like this)?(?: going forward| "
+                          r"from now on)?|(?:don't|do not) ask (?:me )?(?:for this )?again")
 # Research started from conversation (voice or typed), per principal: at most this many new tasks in the window
 # (UAT T5: 385 tasks were queued in about 5 s). Only tasks created count (a deduplicated repeat creates none).
 CONVERSATION_RESEARCH_LIMIT = 8
@@ -344,6 +356,25 @@ class Bridge:
 
     # -- entry points --------------------------------------------------------------------------------------------
     def handle(self, db, principal: Principal, ctx: dict, text: str, pending: dict | None = None) -> Reply:
+        """_handle's reply, with the owner's standing choices about approvals (instance/approvals.py): a confirmation
+        of a type the owner chose to skip is not asked (done at once, and said so); one still asked says the option
+        exists on the console and the command line; asking voice to skip them going forward is refused."""
+        from ..instance import approvals
+        if SKIP_FORWARD.fullmatch(" ".join(re.sub(r"[^\w' ]", " ", text.lower()).split())):
+            return _say("approvals", SKIP_REFUSED)
+        reply = self._handle(db, principal, ctx, text, pending)
+        type_id = APPROVAL_TYPES.get((reply.confirm or {}).get("action"))
+        if type_id is None or not principal.owner:      # a phone's voice is asked each time: the choice is the owner's
+            return reply
+        if approvals.skipped(db, type_id):
+            done = self.execute(db, principal, ctx, reply.confirm | {"standing": True})
+            done.speech = [STANDING_SPEECH, *done.speech]
+            done.text = f"{done.text} (Not asked: {approvals.allowed_note(type_id)}.)"
+            return done
+        reply.speech.append(OPTION_SPEECH)   # said, not written: the prompt's text keeps the fixed wording a forget
+        return reply                         # recognises (governance._quoted_question)
+
+    def _handle(self, db, principal: Principal, ctx: dict, text: str, pending: dict | None = None) -> Reply:
         from . import config as vconfig
         try:
             status_questions = vconfig.get(db).get("status_questions") is True
@@ -421,11 +452,13 @@ class Bridge:
         elif action == "enable_autonomy":
             out = self._switch_autonomy(db, True)
         elif action == "remember":
+            from ..instance.approvals import ALLOWED
             from ..webcortex import knowledge
             done = 0
             for kid in args["knowledge_ids"]:
                 try:
-                    knowledge.review(db, kid, True, now, note="accepted by the owner by voice")
+                    knowledge.review(db, kid, True, now, note="accepted by the owner by voice" + (
+                        f" ({ALLOWED})" if pending.get("standing") else ""))
                     done += 1
                 except InstanceError:
                     continue

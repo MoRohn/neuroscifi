@@ -464,6 +464,8 @@ TRASH_EMPTIED = "Deleted for good from the trash of FOLDER: COUNT older than DAY
 TRASH_NOTHING_DUE = "Nothing in the trash of FOLDER is older than DAYS."
 TRASH_ASK = "Delete COUNT from the trash for good? They cannot be put back. Type yes to delete: "
 TRASH_KEPT = "Nothing was deleted."
+TRASH_TYPE = "trash.empty"      # its type of approval (instance/approvals.py)
+TRASH_ALLOWED = "Not asked: allowed by your standing choice (empty the trash for good)."
 KIND_WORDS = {"file": "a file", "folder": "a folder", "link": "a link", "other": "a special file", None: "unknown"}
 
 
@@ -511,12 +513,13 @@ def _days(n: int) -> str:
     return f"{n} day{'s' if n != 1 else ''}"
 
 
-def _confirm(question: str) -> bool:
-    """The owner's yes at the terminal; Refused when there is no terminal to ask at."""
+def _confirm(question: str, option: str) -> str:
+    """The owner's answer at the terminal, as typed; Refused when there is no terminal to ask at."""
     if not sys.stdin.isatty():
         raise Refused("emptying the trash deletes for good: run it at a terminal to confirm, or add --yes")
+    print(option, file=sys.stderr, flush=True)
     print(question, end="", file=sys.stderr, flush=True)
-    return sys.stdin.readline().strip().lower() == "yes"
+    return sys.stdin.readline()
 
 
 def _cmd_trash(db, args, now):
@@ -563,10 +566,18 @@ def _cmd_trash(db, args, now):
         folders = _trash_folders(db, args.place)
         due = [(folder, ids, cli_level.trash_due(folder, args.older_than * DAY, now)) for folder, ids in folders]
         count = sum(len(names) for _, _, names in due)
-        if count and not args.yes and not _confirm(TRASH_ASK.replace(
-                "COUNT", f"{count} entr{'y' if count == 1 else 'ies'}")):
-            return {"deleted": [], "confirmed": False}, [TRASH_KEPT]
+        how = None
+        if count and not args.yes:
+            from ..instance import approvals        # the owner's standing choice answers it, or the owner here
+            how, answer = approvals.at_terminal(db, TRASH_TYPE, now, lambda: _confirm(TRASH_ASK.replace(
+                "COUNT", f"{count} entr{'y' if count == 1 else 'ies'}"), approvals.terminal_option(TRASH_TYPE)))
+            if how == "asked" and answer.strip().lower() != "yes":
+                return {"deleted": [], "confirmed": False}, [TRASH_KEPT]
         out, lines = {"deleted": [], "confirmed": bool(count)}, []
+        if how == "standing":
+            from ..instance import approvals
+            out["allowed"] = approvals.ALLOWED
+            lines.append(TRASH_ALLOWED)
         for folder, ids, names in due:
             gone = cli_level.trash_empty(folder, names) if names else []
             out["deleted"].append({"folder": folder, "grants": ids, "entries": gone})

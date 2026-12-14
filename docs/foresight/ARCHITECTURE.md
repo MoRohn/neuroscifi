@@ -24,7 +24,7 @@ associations, versions and corrections; selective consolidation (priority agains
 contradiction retirement, internal outcomes apart, contrast for a skill's exceptions, the irreducible-noise stop; the
 formulas are in `learn.py`'s docstring).
 
-## Tables (migration 37)
+## Tables (migration 38)
 
 | table | holds | producer | reader | lifetime and deletion |
 |---|---|---|---|---|

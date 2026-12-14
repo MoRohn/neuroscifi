@@ -307,14 +307,15 @@ def fit(seed: int, attempt: int) -> dict:
     from ...learning import candidate, policy
     rng = np.random.default_rng([seed, 2, attempt])
     envs = _practice([2 * (FIT_BASE + attempt * FIT_VARIANTS + i) for i in range(FIT_VARIANTS)])
-    parent = sum(u for u, *_ in candidate._episodes(envs, None, VECTOR)) / len(envs)
+    runs, _ = candidate._episodes(envs, None, VECTOR)       # the scores and the lives (spec v1 L2): the scores here
+    parent = sum(u for u, *_ in runs) / len(envs)
     best = [v + float(rng.normal(0.0, 1.0 if k >= candidate._BIAS else 0.7))
             for k, v in enumerate(candidate.RULES_LIKE)]
-    runs = candidate._episodes(envs, tuple(policy.check(best)), VECTOR)
+    runs, _ = candidate._episodes(envs, tuple(policy.check(best)), VECTOR)
     value, defers = sum(u for u, *_ in runs) / len(envs), candidate._merely_defers(runs)
     for _ in range(FIT_STEPS):
         trial = list(policy.check([v + float(rng.normal(0.0, FIT_STEP)) for v in best]))
-        runs = candidate._episodes(envs, tuple(trial), VECTOR)
+        runs, _ = candidate._episodes(envs, tuple(trial), VECTOR)
         now = sum(u for u, *_ in runs) / len(envs)
         if now > value and not candidate._merely_defers(runs):
             best, value, defers = trial, now, False

@@ -1358,7 +1358,7 @@ def _replay(copy, forgets, now):
     nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
     # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
     nervous_carried.update(_nervous_record().empty_mesh(copy))
-    # And foresight's corrections and version states (schema 37): the live file's (the replayed forgets' triggers
+    # And foresight's corrections and version states (schema 38): the live file's (the replayed forgets' triggers
     # took the decision records they reach).
     foresight_carried = _foresight_store().carry(forgets.get("foresight") if forgets else None, copy)
     if lineage.held(copy):

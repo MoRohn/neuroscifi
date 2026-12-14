@@ -168,6 +168,11 @@
       <p id="autoSwitchHelp" class="sub">Switching on asks you to confirm, then records you as the owner who enabled it and when. Switching off is recorded too and stops new investigations at once; running ones finish or can be cancelled under Research.</p>
       <p id="autoSwitchStatus" class="msg" role="status"></p>
     </article>
+    <article class="card wide" aria-labelledby="h-approvals"><h2 id="h-approvals">Approvals</h2>
+      <p class="sub">What <span data-agent="{agent}">your Neuro agent</span> asks you before going ahead. A question you chose to skip is answered as approved, and the record says “allowed by your standing choice”; your grants, budgets and refusals still apply. Only you, here or on the command line (<code>nsf approvals</code>), can skip a question or ask it again; a phone or voice can answer one question but not this. Asking again applies from the next time.</p>
+      <div id="approvalsList" class="slot" aria-busy="true"><p class="empty">Loading…</p></div>
+      <p id="approvalsStatus" class="msg" role="status"></p>
+    </article>
     <article class="card" aria-labelledby="h-autolimits"><h2 id="h-autolimits">Daily limits</h2>
       <p class="sub">Each day is a UTC calendar day. The two budgets are separate: when autonomy runs out, your own research is not affected, and the reverse also holds.</p>
       <form id="autoLimits" novalidate>
@@ -479,7 +484,7 @@
 <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
   <h2 id="confirmTitle">Confirm</h2>
   <p id="confirmText"></p>
-  <div class="buttons"><button type="button" id="confirmCancel">Cancel</button><button type="button" class="danger" id="confirmOk">Confirm</button></div>
+  <div class="buttons"><button type="button" id="confirmCancel">Cancel</button><button type="button" class="danger" id="confirmOk">Confirm</button><button type="button" id="confirmSkip" hidden>Skip the approval on these going forward</button></div>
 </dialog>
 <footer class="foot">Owner console · loopback only</footer>
 </body></html>
