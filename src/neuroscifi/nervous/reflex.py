@@ -42,6 +42,8 @@ TOOL_SCHEMA = {"type": "object", "additionalProperties": False, "properties": {}
 
 def _fail(loop, row: dict, word: str, k: int) -> dict:
     loop.event("stage", {"phase": "reflex", "skill": row["id"], "stopped": word, "step": k})
+    if getattr(loop, "fs", None) is not None:   # PREDICTIVE: the surprise resolves the decision to use the skill
+        loop.fs.skill_surprise(row["id"])
     with record.transaction(loop.db):
         out = skills.record_use(loop.db, row["id"], False, loop.now(), loop.s.cfg)
     return {"skill": row["id"], "outcome": "escalate", "stopped": word, "step": k, "demoted": out["demoted"]}
@@ -116,7 +118,10 @@ def attempt(loop) -> str | None:
     `goal_unknown` after a success), or None when the deliberate loop carries the task on."""
     if not (loop.s.policy.skills and loop.s.cfg.reflexes) or loop.plan is None or loop.percept is None:
         return None
-    found = skills.applicable(loop.db, loop.env.kind, loop.percept, loop.plan)
+    found = skills.applicable(loop.db, loop.env.kind, loop.percept, loop.plan,
+                              veto=loop.fs.veto() if getattr(loop, "fs", None) is not None else None)
+    if getattr(loop, "fs", None) is not None:   # PREDICTIVE: the decision at skill matching, before the skill runs
+        loop.fs.skill_match(found[0]["id"] if found is not None else None)
     if found is None:
         return None
     row, body, bound = found
@@ -146,8 +151,11 @@ def use(loop, skill_id: str) -> dict:
     if skill_id in loop.tried:
         return {"skill": skill_id, "outcome": "not_applicable"}
     states = ("active", "eligible") if loop.s.trial_in_use else ("active",)
-    found = next((f for f in skills.matching(loop.db, loop.env.kind, loop.percept, loop.plan, states=states)
-                  if f[0]["id"] == skill_id), None)
+    veto = loop.fs.veto() if getattr(loop, "fs", None) is not None else None
+    found = next((f for f in skills.matching(loop.db, loop.env.kind, loop.percept, loop.plan, states=states,
+                                             veto=veto) if f[0]["id"] == skill_id), None)
+    if getattr(loop, "fs", None) is not None:
+        loop.fs.skill_match(found[0]["id"] if found is not None else None)
     if found is None:
         return {"skill": skill_id, "outcome": "not_applicable"}
     loop.tried.add(skill_id)
@@ -164,7 +172,9 @@ def tools(loop) -> list:
         return []
     states = ("active", "eligible") if loop.s.trial_in_use else ("active",)
     out = []
-    for row, body, _bound in skills.matching(loop.db, loop.env.kind, loop.percept, loop.plan, states=states):
+    veto = loop.fs.veto() if getattr(loop, "fs", None) is not None else None
+    for row, body, _bound in skills.matching(loop.db, loop.env.kind, loop.percept, loop.plan, states=states,
+                                             veto=veto):
         if row["id"] in loop.tried or len(out) >= channels.MAX_SKILLS:
             continue
         words = (f"A verified procedure: {' '.join(body['verbs'])} in {body['environment']} "

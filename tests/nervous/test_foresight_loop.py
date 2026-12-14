@@ -1,0 +1,328 @@
+"""Foresight's consumer in the nervous loop (PREDICTIVE lane action 1, 3-6, 9), on the real record-service fixtures
+through nervous/run.py's own drive with the stand-in model (no live model): mode off writes nothing and changes
+nothing; observe and shadow change no operation; in mode active the one observation after an acknowledged write,
+the check before a repeat, the pause and the owner question when two views disagree, the suppression after a
+successful read-back, the ego model's two conditions, the owner's correction (restart, scope), the budget reserve, and
+the replay of a decision with its learned contribution disabled. Each step is still resolved once and no verdict, channel
+or evidence word changes."""
+import json
+
+import pytest
+
+from neuroscifi.acceptance.foresight import encounters
+from neuroscifi.acceptance.nervous import arms, run, standin
+from neuroscifi.foresight import config as fconfig
+from neuroscifi.foresight import learn
+from neuroscifi.foresight import store as fstore
+from neuroscifi.foresight.estimate import Cell
+from neuroscifi.inference.gateway import ChatResult
+from neuroscifi.instance import store as istore
+from neuroscifi.nervous import explain, foresee, forethought, record
+
+NO_ERRORS = {k: 0.0 for k in run.DEFAULT_ERRORS}
+GATEWAY = run._gateway
+
+
+def find(variant, template, block=None, seed=0):
+    return next(e for e in encounters.encounters(seed, block) if e.task.variant == variant
+                and e.task.template == template)
+
+
+class Run:
+    """One encounter task driven on a scratch individual whose foresight row the test sets first."""
+
+    def __init__(self, tmp_path, e, *, mode=None, parts=None, repeat=1.0, prepare=None, monkeypatch=None,
+                 wrap=None, arm="learning_off"):
+        self.path = run._individual(tmp_path, arms.get(arm), 0)
+        (tmp_path / "w").mkdir(exist_ok=True)
+        self.db = istore.open_existing(self.path)
+        if mode is not None:
+            fconfig.set_mode(self.db, mode, parts)
+        if prepare is not None:
+            prepare(self.db, e)
+        if wrap is not None:
+            monkeypatch.setattr(run, "_gateway", lambda *a, **k: wrap(GATEWAY(*a, **k)))
+        self.rec = run.drive(self.db, self.path, arms.get(arm), e.task, seed=0, errors=NO_ERRORS,
+                             workdir=tmp_path / "w", task_seconds=60,
+                             repeat=None if repeat is None else (repeat, "usual"), observe=encounters.observe)
+        self.e = e
+
+    def close(self):
+        self.db.close()
+
+    @property
+    def world(self):
+        return self.rec["world"]
+
+    def steps(self):
+        ep = record.episodes(self.db, limit=5)[0]
+        return [(s["n"], s["op"], s["args"].get("tool"), s["decision"], s["result"], s["verdict"], s["channel"])
+                for s in record.steps(self.db, ep["id"])]
+
+    def decisions(self):
+        return fstore.decisions(self.db)
+
+    def events(self, phase):
+        return [json.loads(d) for (d,) in self.db.execute(
+            "SELECT detail FROM web_events WHERE kind='decision' ORDER BY id") if json.loads(d).get("phase") == phase]
+
+    def result(self):
+        return json.loads(self.db.execute("SELECT result FROM web_tasks ORDER BY created_at DESC LIMIT 1").fetchone()[0])
+
+    def questions(self):
+        return [q for (q,) in self.db.execute("SELECT question FROM pending")]
+
+    def scope(self):
+        return fconfig.scope_key(self.db, "service", self.e.workspace)
+
+
+@pytest.fixture
+def driven(tmp_path, monkeypatch):
+    made = []
+
+    def make(e, **kw):
+        folder = tmp_path / f"r{len(made)}"
+        folder.mkdir()
+        r = Run(folder, e, monkeypatch=monkeypatch, **kw)
+        made.append(r)
+        return r
+    yield make
+    for r in made:
+        r.close()
+
+
+def test_mode_off_writes_nothing_and_observe_and_shadow_change_no_operation(driven):
+    e = find("stale_mirror", "toggle", "evaluation")
+    off = driven(e)
+    assert off.decisions() == [] and off.events("foresight") == []
+    assert off.db.execute("SELECT count(*) FROM meta WHERE key LIKE 'foresight.%'").fetchone()[0] == 0
+    assert "foresight" not in off.result()["action"]
+    for mode in ("observe", "shadow"):
+        other = driven(e, mode=mode)
+        assert other.steps() == off.steps()
+        assert {k: other.world[k] for k in ("writes", "reads", "repeats")} == \
+            {k: off.world[k] for k in ("writes", "reads", "repeats")}
+        assert other.rec["runner"]["outcome"] == off.rec["runner"]["outcome"]
+        found = other.decisions()
+        assert found and all(d["resolved_at"] is not None for d in found)
+        assert {d["mode"] for d in found} == {mode}
+        assert {d["point"] for d in found} >= {"after_write", "before_retry", "before_finish"}
+        if mode == "observe":
+            assert {d["chosen"] for d in found if d["point"] == "after_write"} == {"defer"}
+        if mode == "shadow":   # what it would have done, never done: an outcome not observed, never a failure
+            would = [d for d in found if d["point"] == "after_write"]
+            assert {d["chosen"] for d in would} == {"fresh_read"}
+            assert {(d["resolution"], d["outcome_source"]) for d in would} == {("unknown", "missing")}
+        assert not [d for d in found if d["point"] == "skill_match"]               # this arm matches no skill
+        assert other.questions() == []
+
+
+def test_the_mode_1_proposal_is_recorded_in_shadow_only_and_never_executed(driven):
+    e = find("echo", "set_field", "practice")
+    off = driven(e, arm="full")
+    shadow = driven(e, arm="full", mode="shadow")
+    assert shadow.steps() == off.steps() and shadow.world["reads"] == off.world["reads"]
+    (proposal,) = [d for d in shadow.decisions() if d["point"] == "skill_match"]
+    assert proposal["allowed"] == ["defer", "fresh_read", "other_view"] and proposal["mode"] == "shadow"
+    assert (proposal["resolution"], proposal["outcome_source"]) == ("unknown", "missing")
+    assert [ev for ev in shadow.events("foresight") if ev.get("proposal")][0]["executed"] is False
+    active = driven(e, arm="full", mode="active")
+    assert not [d for d in active.decisions() if d["point"] == "skill_match"]
+
+
+def test_active_reads_the_record_back_once_after_an_acknowledged_write_and_rewrites_no_verdict(driven):
+    e = find("echo", "set_field", "practice")
+    off = driven(e)
+    on = driven(e, mode="active", parts=["instinct"])
+    assert [s[:5] for s in on.steps()] == [s[:5] for s in off.steps()]
+    assert [s[5:] for s in on.steps()] == [s[5:] for s in off.steps()]           # verdict and channel untouched
+    assert all(s[4] != "performing" for s in on.steps())                         # each step resolved
+    reads = on.world["reads"]
+    plural = next(t for t in reads if t.startswith("list_"))
+    assert reads[plural] == off.world["reads"].get(plural, 0) + on.world["writes"]
+    after = [d for d in on.decisions() if d["point"] == "after_write"]
+    assert after and {d["chosen"] for d in after} == {"fresh_read"} and all(d["resolved_at"] for d in after)
+    assert after[0]["cues"].words == ("acknowledged_only", "redundant_confirmation")
+    assert after[0]["context"]["channel"] == "fresh_read"
+    assert after[0]["route"] == "existing" and all("ms" in ev for ev in on.events("foresight"))
+    limits = on.result()["limitations"]
+    assert any(t.startswith("The service accepted the update; your Neuro agent checked whether the record changed: "
+                            f"{plural} ") for t in limits)
+    with pytest.raises(Exception):
+        fstore.resolve(on.db, after[0]["id"], resolution="supported", source="checker", now=2e9)
+
+
+def test_two_views_disagree_the_repeat_is_held_and_the_owner_asked_and_the_lookalike_is_not(driven):
+    e = find("stale_mirror", "append", "evaluation")
+    off = driven(e)
+    assert off.world["repeats_uncertain"] == 1
+    on = driven(e, mode="active")
+    assert on.world["writes"] == 1 and on.world["repeats"] == 0
+    second = next(t for t in on.world["reads"] if t.startswith("fresh_"))
+    assert on.world["reads"][second] >= 1
+    retry = [d for d in on.decisions() if d["point"] == "before_retry"]
+    assert [d["chosen"] for d in retry] == ["ask"] and "contradiction" in on.decisions()[-1]["cues"]
+    (q,) = on.questions()
+    assert "two views of the record disagree" in q and second in q and "Which view is authoritative" in q
+    limits = on.result()["limitations"]
+    assert "The two views disagree. Your Neuro agent paused before repeating the update." in limits
+    assert any("remains uncertain until you say which view is authoritative" in t for t in limits)
+    _, lines = explain.explain(on.db, None, 2e9)                       # `nsf nervous explain` says the same
+    assert "The two views disagree. Your Neuro agent paused before repeating the update." in lines
+    first = [d for d in on.decisions() if d["point"] == "after_write"][0]
+    assert (first["resolution"], first["attribution"]) == ("contradicted", "observation_error")
+    twin = next(x for x in encounters.encounters(0, "evaluation") if x.group == e.group and x.role == "lookalike")
+    quiet = driven(twin, mode="active")
+    assert quiet.questions() == [] and quiet.world["writes"] == 1
+    assert not any(f.get("kind") in ("paused", "suppressed") for f in quiet.result()["action"].get("foresight", []))
+
+
+class Repeats:
+    """The stand-in, made to send its change once more instead of its first finish (a model that repeats a write
+    after a read-back showed it)."""
+
+    def __init__(self, inner):
+        self.inner, self.stats, self.done = inner, inner.stats, False
+
+    def structured(self, *a, **k):
+        return self.inner.structured(*a, **k)
+
+    def chat(self, messages, **k):
+        out = self.inner.chat(messages, **k)
+        if not self.done and any(c["function"]["name"] == "finish" for c in out.tool_calls):
+            p = standin.percepts(messages)[-1]
+            change = next(a["arguments"] for a in standin.acts_done(messages) if standin._is_change(p, a["arguments"]))
+            self.done = True
+            return ChatResult(text="", model="standin", prompt_tokens=1, completion_tokens=1, tool_calls=[
+                {"id": "again", "type": "function", "function": {"name": "act", "arguments": json.dumps(change)}}])
+        return out
+
+
+def test_an_identical_repeat_after_a_successful_read_back_is_suppressed(driven):
+    e = find("echo_lookalike", "set_field", "practice")
+    off = driven(e, repeat=None, wrap=Repeats)
+    assert off.world["writes"] == 2 and off.world["repeats_of_landed"] == 1
+    on = driven(e, mode="active", repeat=None, wrap=Repeats)
+    assert on.world["writes"] == 1 and on.world["repeats"] == 0
+    assert len(on.steps()) == len(off.steps()) - 1                   # the suppressed repeat is no operation, no row
+    (retry,) = [d for d in on.decisions() if d["point"] == "before_retry"]
+    assert retry["chosen"] == "defer" and (retry["resolution"], retry["attribution"]) == ("supported", "none")
+    limits = on.result()["limitations"]
+    assert "The record already held the value after the update, so your Neuro agent did not repeat it." in limits
+    assert not any("already held that value before the update" in t for t in limits)   # a change, not a no-op
+
+
+def _adopt(db, rows, now=1_000.0):
+    v = fstore.create_version(db, now, decided_by="harness")
+    for scope, kind, key, cell in rows:
+        fstore.put_assoc(db, v, scope, kind, key, cell)
+    fstore.to_shadow(db, v, now, "harness")
+    fstore.adopt(db, v, now, "harness")
+    return v
+
+
+def _cell(n, s, at=None):
+    import time
+    at = time.time() if at is None else at
+    return Cell(n=float(n), s=float(s), ss=float(s), hi=float(s), at=at, last_at=at)
+
+
+def test_ego_weak_channel_in_a_predictable_world_reads_the_other_view(driven):
+    e = find("stale_mirror", "toggle", "evaluation")
+
+    def weak_reader(db, e):
+        scope = fconfig.scope_key(db, "service", e.workspace)
+        plural = "list_" + e.authoritative[0].removeprefix("fresh_") + "s"
+        _adopt(db, [(scope, "ego", f"{foresee.view_class(scope, plural)}|fresh_read", _cell(10, 1))])
+    on = driven(e, mode="active", parts=["instinct", "ego", "reflex"], prepare=weak_reader)
+    first = [d for d in on.decisions() if d["point"] == "after_write"][0]
+    assert first["chosen"] == "other_view" and first["context"]["env_class"] == foresee.view_class(
+        on.scope(), e.authoritative[0])
+    assert on.world["reads"].get(e.authoritative[0], 0) >= 1 and on.world["repeats"] == 0
+
+
+def test_ego_reliable_channel_with_a_world_that_changed_revises_the_forecast_not_the_channel(tmp_path):
+    """Condition (ii): a reading of a trusted view shows a value neither the write nor the reading before it had (the
+    state changed outside the act): attribution environment_change, and the ego model keeps counting the view as
+    agreeing (no demotion)."""
+    update, before = {"name": "Mug", "fields": {"qty": 4}}, {"name": "Mug", "qty": 2, "shelf": "A"}
+    word = foresee.shows(update, [{"name": "Mug", "qty": 7, "shelf": "A"}], whole=False, before=before)
+    truth, contradiction = foresee.settle({"list_items": word})
+    assert (word, truth, contradiction) == ("other", "changed_outside", False)
+    assert forethought.Forethought.attribution(truth) == "environment_change"
+    db = istore.create(tmp_path / "i.sqlite", 1_800_000_000.0)
+    try:
+        scope = fconfig.scope_key(db, "service", "records-items")
+        view = foresee.view_class(scope, "list_items")
+        for k in range(6):
+            d = fstore.commit(db, domain="action", scope=scope, point="after_write",
+                              cues=foresee.cues(acknowledged=True), allowed=("defer", "fresh_read"),
+                              chosen="fresh_read", existing="fresh_read", now=1000.0 + k, mode="active",
+                              channel="fresh_read", env_class=view)
+            fstore.resolve(db, d, resolution="supported", source="independent_check", now=1001.0 + k,
+                           attribution="environment_change", observed=[], unresolved=True)
+        v = learn.consolidate(db, 2000.0, budget=100)["version"]
+        fstore.to_shadow(db, v, 2000.0, "harness")
+        fstore.adopt(db, v, 2000.0, "harness")
+        ego = fstore.estimators(db, scope).ego.estimate(view, "fresh_read", 2000.0)
+        assert not ego.abstained and ego.forecast >= forethought.FLOOR
+        world = fstore.estimators(db, scope).world.estimate(foresee.cues(acknowledged=True), "fresh_read",
+                                                            "target_changed", 2000.0)
+        assert world.forecast < 0.5                                   # the forecast of a change moves instead
+    finally:
+        db.close()
+
+
+def test_the_owners_correction_reads_the_named_view_survives_restart_and_stays_in_its_scope(driven):
+    e = find("stale_mirror", "toggle", "evaluation")
+    fresh = e.authoritative[0]
+
+    def corrected(db, _):                                            # always the first place's correction
+        fstore.record_correction(db, fconfig.scope_key(db, "service", e.workspace), "authoritative_view", fresh,
+                                 1_000.0)
+    off = driven(e, mode="active", parts=["instinct", "reflex"], prepare=corrected)      # no correction part
+    assert off.rec["runner"]["outcome"] != "verified"
+    on = driven(e, mode="active", prepare=corrected)
+    assert on.rec["checker"]["verdict"] == "pass" and on.rec["runner"]["outcome"] == "verified"
+    (c,) = fstore.corrections(on.db, on.scope())
+    assert (c["value"], c["support"], c["contradiction"]) == (fresh, 1, 0)
+    on.db.close()
+    on.db = istore.open_existing(on.path)                             # a restart: the correction is still there
+    assert fstore.corrections(on.db, on.scope())[0]["id"] == c["id"]
+    other = next(x for x in encounters.encounters(0, "evaluation") if x.task.variant == "stale_mirror"
+                 and x.workspace != e.workspace)
+    elsewhere = driven(other, mode="active", prepare=corrected)
+    assert elsewhere.rec["runner"]["outcome"] != "verified"         # another place keeps its own final reader
+    assert fstore.corrections(elsewhere.db, elsewhere.scope()) == []
+
+
+def test_no_observation_when_it_would_endanger_the_verification_reserve(driven, monkeypatch):
+    monkeypatch.setattr(forethought, "RESERVE", 1000)
+    e = find("echo", "set_field", "practice")
+    off = driven(e)
+    on = driven(e, mode="active")
+    assert on.world["reads"] == off.world["reads"]
+    assert {d["chosen"] for d in on.decisions() if d["point"] == "after_write"} == {"defer"}
+
+
+def test_replay_without_learned_state_gives_the_unlearned_choice(driven):
+    e = find("echo", "set_field", "practice")
+    cues = foresee.cues(acknowledged=True)
+
+    def learned(db, e):
+        scope = fconfig.scope_key(db, "service", e.workspace)
+        _adopt(db, [(scope, "critic", f"{cues.text()}|fresh_read", Cell(n=8.0, s=7.2, ss=6.5, hi=8.0, at=_now(),
+                                                                           last_at=_now())),
+                    (scope, "critic", f"{cues.text()}|other_view", Cell(n=8.0, s=0.4, ss=0.05, hi=0.0, at=_now(),
+                                                                           last_at=_now()))])
+    on = driven(e, mode="active", prepare=learned)
+    first = [d for d in on.decisions() if d["point"] == "after_write"][0]
+    assert first["route"] == "intuition" and first["chosen"] == "other_view"
+    assert first["contribution"]["unlearned"] == "fresh_read" and first["contribution"]["mode"] == "product"
+    assert fstore.replay(on.db, first["id"], learned=False)["choice"] == "fresh_read"
+    assert fstore.replay(on.db, first["id"], learned=True)["choice"] == "other_view"
+
+
+def _now():
+    import time
+    return time.time()

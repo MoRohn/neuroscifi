@@ -19,6 +19,8 @@ explain(db, ident, now, *, name=None) -> (the rows as one object, the sentences)
                from the task's last `verify` decision event; a goal that passed on no read-back is "done, not
                independently checked"; then (ruling R-18) each relation of the goal code could not check, and why
   question     the pending question the task opened (scope `web:action:<task id>`, SPEC 6.5), if any
+  foresight    (PREDICTIVE) what foresight checked after an update only the service acknowledged, why it paused before
+               repeating one, and what stays uncertain: report.foresight_words of the facts the task's report keeps
 Without an id: the newest action task. An episode id explains its task's chain. A skill id is answered by
 `nsf nervous skill ID` (cli_skills.py); a file older than skills (migration 31) says it holds none.
 
@@ -35,7 +37,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import observe, vocab, words
+from . import observe, report, vocab, words
 from .status import LEVEL_WORDS, number, plural, when
 
 TRACE_KEYS = ("at", "phase", "step", "level", "device", "op", "risk", "predicates", "verdict", "channel", "failed",
@@ -238,6 +240,20 @@ def resolve(db, ident):
     raise Unknown(f"{ident} is not a task id (uuid), an episode id (ne_…) or a skill id (nk_…)")
 
 
+def foresight_facts(db, task_id: str) -> list:
+    """PREDICTIVE: the facts foresight's consumer kept in a finished action task's report (`action.foresight` of
+    `web_tasks.result`), or none."""
+    if not observe.present(db, "web_tasks"):
+        return []
+    row = db.execute("SELECT json_extract(result, '$.action.foresight') FROM web_tasks WHERE id=? AND "
+                     "json_valid(result)", (task_id,)).fetchone()
+    try:
+        facts = json.loads(row[0]) if row and isinstance(row[0], str) else []
+    except ValueError:
+        return []
+    return [f for f in facts if isinstance(f, dict)] if isinstance(facts, list) else []
+
+
 def explain(db, ident: str | None, now: float, *, name: str | None = None) -> tuple[dict, list]:
     """The rows (for `--json`) and the sentences of the causal chain (module doc). Unknown when `ident` names
     nothing explain can read. `name`: the agent's chosen name (no sentence here holds a token today)."""
@@ -268,6 +284,7 @@ def explain(db, ident: str | None, now: float, *, name: str | None = None) -> tu
             said, at = (QUESTION_OPEN, asked["created_at"]) if asked["resolved_at"] is None else \
                 (QUESTION_DONE, asked["resolved_at"])
             lines.append(said.replace("QUESTION", f"#{asked['id']}").replace("WHEN", when(at)))
+        lines += report.foresight_words(foresight_facts(db, row["id"]), name)   # PREDICTIVE (module doc)
     return out, lines
 
 

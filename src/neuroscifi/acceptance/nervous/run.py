@@ -392,6 +392,15 @@ def run_tasks(args) -> dict:
                         _append(records_path, {"record": "pass", "arm": arm.name, "seed": seed, "after": marker,
                                                "pass": out, "skills": armmod.skill_counts(db)}
                                 | ({"owner_promoted": owner} if owner is not None else {}))
+                    # PREDICTIVE: `args.between(db, seed, block, next_block)`, when an evaluator hands one in, runs
+                    # after each block (acceptance/foresight/encounters.py: foresight's learning pass and the
+                    # simulated owner); the default run never sets it
+                    between = getattr(args, "between", None)
+                    marker = f"foresight after {task.block}"
+                    if last and between is not None and (arm.name, seed, marker) not in done:
+                        nxt = order[n + 1].block if n + 1 < len(order) else None
+                        _append(records_path, {"record": "foresight_pass", "arm": arm.name, "seed": seed,
+                                               "after": marker, "pass": between(db, seed, task.block, nxt)})
             finally:
                 db.close()
     return _finish(run_dir, stopped=False)
