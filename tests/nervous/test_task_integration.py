@@ -121,12 +121,12 @@ def test_resume_refuses_a_finished_action_as_a_task(db, runner):
 def test_requeue_never_queues_a_failed_action_again(db, monkeypatch):
     failed = act_task(db, "failed", finished_at=T0, error="budget_day")
     with pytest.raises(Conflict, match="never started again on its own"):
-        orchestrator.requeue(db, failed, NOW)
+        orchestrator.requeue(db, failed, NOW, decides_action=True)     # the owner's own path refuses it too
     assert state.task(db, failed)["status"] == "failed"
     stopped = act_task(db, "acting", lease_holder="host:1:1", lease_expires_at=NOW + 99, started_at=T0)
     monkeypatch.setattr(orchestrator, "worker_alive", lambda task: False)        # its worker died
     with pytest.raises(Conflict, match="that stopped; an action is never started again on its own"):
-        orchestrator.requeue(db, stopped, NOW)
+        orchestrator.requeue(db, stopped, NOW, decides_action=True)
     assert state.task(db, stopped)["status"] == "acting"
 
 

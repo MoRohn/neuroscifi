@@ -136,12 +136,12 @@ def test_k10_queueing_the_cut_off_task_again_is_the_same_one_continuation(world)
     the question, which it answers; asked again, the same one. A failed action that was not cut off stays refused."""
     db, path, ws, _ = world
     task_id, qid, _ = cut_off_task(db, path, lands=False)
-    first = orchestrator.requeue(db, task_id, LATER + 1)
+    first = orchestrator.requeue(db, task_id, LATER + 1, decides_action=True)
     assert first["requeued"] == "child" and first["resumed_from"] == task_id and first["status"] == "queued"
     assert child_of(db, task_id) == [first["id"]]
     resolved, = db.execute("SELECT resolved_at FROM pending WHERE id=?", (qid,)).fetchone()
     assert resolved == LATER + 1
-    assert orchestrator.requeue(db, task_id, LATER + 2)["id"] == first["id"]
+    assert orchestrator.requeue(db, task_id, LATER + 2, decides_action=True)["id"] == first["id"]
     with pytest.raises(Conflict):                      # the question was answered by the queueing; no second child
         confirm(db, qid, LATER + 3)
     assert child_of(db, task_id) == [first["id"]]
@@ -150,7 +150,7 @@ def test_k10_queueing_the_cut_off_task_again_is_the_same_one_continuation(world)
     assert done["status"] == "completed" and changes(db, first["id"]) == [("move_path", "performed")]
     plain = act_task(db, "Rename other.txt to more.txt", status="failed")
     with pytest.raises(Conflict):
-        orchestrator.requeue(db, plain, LATER + 6)
+        orchestrator.requeue(db, plain, LATER + 6, decides_action=True)
 
 
 def test_k10_a_cancelled_continuation_does_nothing_and_stays_the_one(world):

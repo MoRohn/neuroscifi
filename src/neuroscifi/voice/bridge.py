@@ -709,6 +709,9 @@ class Bridge:
                 return _resumed(answer)
             return _say("continue_research", "There is no previous investigation to continue.")
         if task["status"] in ("partial", "cancelled", "failed"):
+            if task["mode"] == orchestrator.ACT:     # v1 F1: voice never continues an action (requeue refuses it too)
+                return _say("refused", "That was an action, and voice cannot continue it. Only you decide whether it "
+                                       "continues, on the console on your machine.")
             if not principal.research:
                 return _say("refused", "Research from this device is switched off.")
             refused = self._refused_change(db, principal, "research_continue", task["id"])

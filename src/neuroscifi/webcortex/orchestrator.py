@@ -3337,8 +3337,12 @@ def resume(db, task_id, services) -> dict:
     return _execute(db, str(task_id), services, resume=True)
 
 
-def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
+def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False) -> dict:
     """Queue a finished-but-unsuccessful task for the worker again.
+
+    An action task is queued again only with `decides_action` (the console and the CLI: the owner's own decision,
+    which answers a cut-off action's question); any other caller (voice, Pocket) -> Conflict that says where the owner
+    decides: voice and Pocket cannot start an action, nor continue one (v1 F1, security review HIGH-1).
 
     failed               -> the same task (same id) is queued again; the worker resumes it from its checkpoint
                             (completed stages are skipped, documents already read come from the public cache).
@@ -3359,6 +3363,9 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
     task_id = str(task_id)
     with store.write(db):
         task = state.task(db, task_id, family=family)
+        if task["mode"] == ACT and not decides_action:
+            raise Conflict(f"Task {task_id} is an action; only you decide whether it continues, on the console on your "
+                           f"machine (or `nsf web requeue {task_id}`)")
         crashed = task["status"] not in TERMINAL_STATES and task["status"] != "queued" and \
             task["lease_holder"] is not None and worker_alive(task) is False
         if task["status"] == "failed" and is_autonomous(task["origin"]) and \
