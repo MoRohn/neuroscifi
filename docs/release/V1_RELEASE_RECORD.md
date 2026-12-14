@@ -258,9 +258,20 @@ skipped (a stale registry and the planted run, both corrected since; one artefac
 passed, 4 failed (three corrected since, one passes alone); `scripts/reproduce.py` passed, `nsf acceptance --all`
 exit 0, `scripts/guard_differential.py compare` 1,937 compared, 0 different.
 
+A second code review of lanes f3, a1, c1 and c2 (2026-12-14) rejected them with three high findings, all on `main`
+between `cf6ffbe2` and `b9207e97`: a saved "skip these going forward" for accepting knowledge also accepted
+conclusions from phones, agents and monitors; a question's approval type was read from its words, which quote web
+text; and an unmarked phone's What changed? showed sources other tasks had read. Lane f4 corrected all seven findings,
+each with a test that performs it (`816a770c`; `ci` run 49396522194 green). With it, monitor proposals no longer offer
+the skip (15 types do), and the journeys' phone is marked as the owner's own device (the key and the checkers are
+unchanged): unmarked, journey A met 16 of 24 under the corrected rule; marked, every journey meets every check on
+seeds 0 to 4 with the stand-in model. Here on `816a770c`: 19,902 collect; acceptance 2,112 passed, 1 failed (the
+worktree artefact above); the browser suite at the runner's font size 901 passed, 2 failed, both passing alone.
+
 **Known open:** the confirmation still scrolls at 235 % text on a sideways phone and at 740 by 360 at 200 %;
-`macos (informational)` was cancelled on `a7db1864` (green on `b0e5a660`). **Not reviewed again:** lanes f3, a1, c1
-and c2. **Not run at all:** WebKit, a real Mac, a Lighthouse score on the new pages.
+`macos (informational)` has been cancelled at 15 minutes on its platform probes on the last three commits (green on
+`b0e5a660`; cause not looked into). **Not reviewed again:** lane f4. **Not run at all:** WebKit, a real Mac, a
+Lighthouse score on the new pages.
 
 ## 5. Decisions
 
