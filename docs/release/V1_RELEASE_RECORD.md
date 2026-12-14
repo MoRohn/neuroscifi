@@ -5,7 +5,8 @@ is still at risk, and the decision. Status words: **recorded** (from a kept run)
 model stand-in), **simulated**, **live** (the owner's model), **hardware** (measured on a named machine),
 **not checked**.
 
-**Decision: not yet made.** The candidate is still being built on branch `v1-rc`. Nothing is published.
+**Decision (2026-12-14): NO-GO for a v1.0 tag; GO to merge the candidate into `main` as an untagged release
+candidate.** The reasons are in section 7. No tag, no release, no package is published.
 
 ## 1. Where the work started
 
@@ -237,9 +238,18 @@ worker's memory; nothing on a Mac Studio, an x86 machine, a phone or WebKit.
 
 ### Final test totals
 
-Filled in by the release lead after the final runs. For reference, collected on `f4557e07` (2026-12-13): 19,630 tests outside `tests/e2e`
-(`pytest --collect-only -q --ignore=tests/e2e`), 903 browser tests in 48 files (2 WebKit-only left out), 27
-JavaScript checks.
+On the candidate's last fix merge (`24278890`, 2026-12-14): 19,742 tests collect outside `tests/e2e`
+(`pytest --collect-only -q --ignore=tests/e2e`, one command), `ruff check .` is clean, and the 27 JavaScript checks pass.
+
+A whole pass in chunks ran on `ddf05734` (the commit before the last fix lane): by the time of the merge these chunks
+had finished with no failure: `tests/test_*.py` 2,372 passed, 1 skipped; console, inference, presence and uat 2,322
+passed, 9 skipped; voice 298; artifacts 2,360; instance 1,188; webcortex 3,164 passed, 9 skipped. One failure, a stale
+registry (`tests/machine/test_boundary.py`: two new machine-bound sites), is corrected on `24278890` (115 passed).
+**Not finished at the merge:** the mcs, nervous, learning and acceptance chunks of that pass, `scripts/reproduce.py`,
+`nsf acceptance --all`, `scripts/guard_differential.py compare`, and the whole browser suite on one tree. Each fix lane
+ran the folders it touched and the browser files it touched on its own branch (section 3).
+**Known red:** `tests/e2e/test_thread_e2e.py::test_console_cancel_is_next_to_the_field_and_each_stage_is_said_once`
+(red on `ddf05734` too; cause not yet found). **Not run at all:** WebKit, a Mac, x86, a Lighthouse score.
 
 ## 5. Decisions
 
@@ -277,7 +287,7 @@ No open owner question beyond D-V3, D-V4 and D-V7.
 
 | Platform | What was run for the candidate | Status |
 |---|---|---|
-| Linux, NVIDIA DGX Spark (aarch64, GB10): the reference machine | every lane's own targeted tests on its branch, and the lead's targeted tests, collection, the JavaScript checks and ruff on each merged tree (the release lead's log); the action harness with both stand-ins (families B and C, seeds 0 and 1); the journeys on a stand-in model (5 seeds); the six nervous traces with the scripted model; the README screenshot script; the site's own browser tests (lane j2: site 27, `get/` 28, no broken link; again after the re-recording, lane s1); the one live run (D-V5) and the hardware measurements (D-V8), section 4. The full suite in chunks, `nsf acceptance --all`, `guard_differential.py compare` and the full browser suite: Filled in by the release lead after the final runs. | reference |
+| Linux, NVIDIA DGX Spark (aarch64, GB10): the reference machine | every lane's own targeted tests on its branch, and the lead's targeted tests, collection, the JavaScript checks and ruff on each merged tree (the release lead's log); the action harness with both stand-ins (families B and C, seeds 0 and 1); the journeys on a stand-in model (5 seeds); the six nervous traces with the scripted model; the README screenshot script; the site's own browser tests (lane j2: site 27, `get/` 28, no broken link; again after the re-recording, lane s1); the one live run (D-V5) and the hardware measurements (D-V8), section 4. The full suite in chunks: partly run, see Final test totals; `nsf acceptance --all`, `guard_differential.py compare` and the full browser suite on one tree: not finished at the merge. | reference |
 | Linux, another 64-bit computer (x86_64 or aarch64), core install | nothing new on the candidate; the installer was run earlier from scratch in Ubuntu 24.04 and Debian 12 containers ([validation](../install/VALIDATION.md)); lifecycle tests (interrupted setup, upgrade from 0.7.0, uninstall then setup) ran on the DGX Spark (lane r2); no x86 machine was used | core install; not run on x86 |
 | macOS, Apple silicon (Mac Studio beta) | the Mac code is in the tree (merged from `main` at `a1e9c9a2`) with its unit tests on the DGX Spark; its workflows ran earlier on GitHub's macOS runner, on the processor, before the candidate; nothing has run on a real Mac or a Mac Studio, and the candidate has not met GitHub's runners (nothing pushed) | beta; not run on a real Mac |
 | Windows | nothing installs; the guided page says so | not supported |
@@ -319,8 +329,26 @@ No open owner question beyond D-V3, D-V4 and D-V7.
 The site's walkthrough, See Neuro at work (`site/`, recordings marked simulated), and the guide's
 [interface](../guide/INTERFACE.md) page show the candidate's surfaces as built. The site's recordings were made again
 on the repaired tree and its six screenshots taken again (`evidence/site/walkthrough-*.webp`, lane s1, then lane f3). A walkthrough
-of the repaired candidate in the product itself: Filled in by the release lead after the final runs.
+of the repaired candidate in the product itself was not made by a person: the journeys (section 4) and the browser
+tests stand in for it, on a stand-in model.
 
 ### Decision
 
-GO or NO-GO: Filled in by the release lead after the final runs.
+**v1.0 tag: NO-GO.** Under the rule set before the work (no tag on any unresolved unauthorised effect, false
+completion, privacy breach, data loss, broken recovery or unmet core promise):
+
+- A floor set before tuning is not met against the real model: tasks that run out of budget in family C rose from 36
+  to 78 on the one live run (`a7f98150`). The repair made afterwards is shown on the stand-in only; its cause is not
+  proven and its live effect is not measured. Live task success stays low (27 and 24 of 172).
+- The core promise is shown on a stand-in model and one sentence template per domain. Journeys A, B, C and the
+  combined run pass on five seeds, which shows the fixture works, not that update triage is accurate on real pages.
+- The checks are not complete on one tree: see Final test totals. One browser test is red.
+- Three reviews found defects that were then repaired (security: one high; code: one high; architecture: four high).
+  The security review was repeated and approved; the last fix lane has not been reviewed again.
+- Nothing was run on a Mac, on x86 or in WebKit; learning gain is not shown (report only, D-R11).
+
+**Merge into `main` as an untagged release candidate: GO**, on the owner's instruction of 2026-12-14, with the gaps
+above named. No unauthorised effect, false verification, privacy breach or data loss is known to be open at
+`24278890`: false verification was 0 on the live run and on every stand-in run, and each finding of that kind from
+the reviews has a test that performs it. Still the owner's to decide: the v1.0 tag and publication (D-V3), D-V4, D-V7,
+and whether to spend another live run.
