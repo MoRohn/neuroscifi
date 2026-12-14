@@ -43,9 +43,13 @@ listing is still read once, or reused, because the comparison of the whole place
 needs every record and a one-record view cannot show them.
 
 A SETTLED "DID NOT LAND" (tuning round 1, item 1). When the one reading foresight makes after an acknowledged write
-(point 1) shows the earlier value through the view the owner named for the place, or through a view the ego model does
-not demote while no reading of another view (not demoted) shows anything else (`failed`), the write's outcome is no
-longer uncertain: it did not land. No verdict or evidence word is rewritten; the step's answer to the model carries the
+(point 1) shows the earlier value through the view the owner named for the place, the write's outcome is no longer
+uncertain: it did not land. Through any other view, it is settled only on every view: each other view of the record
+the ego model does not demote is read once (`confirm`, while what was read agrees and the reserve allows), and the
+failure is settled when one showed the earlier value and none showed anything else (`failed`). The round's first
+measurement settled on the one reading and was wrong on a lagging mirror the ego model had no estimate of (27 false
+statements in arm instincts_fixed, 18 in full, seeds 0-3), so the absence of a demotion is not taken as evidence that a
+view is current. No verdict or evidence word is rewritten; the step's answer to the model carries the
 fixed statement NOT_LANDED, and exactly one repeat of that write is then let through the normal attempt path (authority,
 binding, prediction and the read-back all run): its decision record (point before_retry, the only allowed choice
 `retry`, the write not uncertain) is resolved with attribution `action_failure` and the critic's measured consequence.
@@ -411,7 +415,7 @@ class Forethought:
             w.readings.setdefault(view.tool, "not_shown")
             return "not_shown"
         self.saw(view.tool, records, whole=view.lister or records == [], raw=raw)
-        return w.readings.get(view.tool, "not_shown")
+        return w.readings.setdefault(view.tool, "not_shown")         # read for this write, even if it shows nothing
 
     def settled(self, w: Write, views=None) -> tuple:
         views = self.views(w.tool) if views is None else views
@@ -421,8 +425,8 @@ class Forethought:
 
     def failed(self, w: Write, views=None) -> bool:
         """Whether the readings after `w`'s latest performance settle that it did not land (module docstring, A
-        SETTLED "DID NOT LAND"): the owner's view showed the earlier value, or a view not demoted did and no reading of
-        another view not demoted shows anything else."""
+        SETTLED "DID NOT LAND"): the owner's view showed the earlier value, or every view of the record not demoted
+        has been read since and one showed the earlier value while none showed anything else."""
         views = self.views(w.tool) if views is None else views
         if self.shifted(w.title):
             return False                  # the earlier value may be another record's: nothing settled about this write
@@ -431,8 +435,29 @@ class Forethought:
             return w.readings[tool] == "old"
         demoted = self.demoted(views, foresee.final_reader(views))
         truth, contradiction = foresee.settle(w.readings, None, demoted)
-        return truth == "not_landed" and not contradiction and \
+        return truth == "not_landed" and not contradiction and not self.unread(w, views, demoted) and \
             any(r == "old" and t not in demoted for t, r in w.readings.items())
+
+    def unread(self, w: Write, views, demoted) -> list:
+        """The views of `w`'s record, not demoted, that no reading since its latest performance went through."""
+        return [v for v in foresee.instinct_order(views, foresee.final_reader(views))
+                if v.tool != w.tool and v.tool not in demoted and v.tool not in w.readings and (v.lister or w.title)]
+
+    def confirm(self, w: Write, views, purpose: str) -> None:
+        """After an earlier value shown by a view that the owner did not name: each other view of the record not
+        demoted is read once, while what was read agrees on the earlier value (and the reserve allows), so that a
+        failure is settled only on every view (module docstring, A SETTLED "DID NOT LAND")."""
+        if self.authoritative()[0] is not None or self.shifted(w.title):
+            return
+        demoted = self.demoted(views, foresee.final_reader(views))
+        for view in self.unread(w, views, demoted):
+            truth, contradiction = foresee.settle(w.readings, None, demoted)
+            left, reserve = self.budget()
+            if truth != "not_landed" or contradiction or left - 1 < reserve:
+                return
+            self.facts.append({"kind": "checking", "view": view.tool})
+            reading = self.read(view, w, purpose)
+            self.facts.append({"kind": "checked", "view": view.tool, "shows": reading, "noop": w.noop})
 
     # -- the target's identity (module docstring, THE TARGET'S IDENTITY) --
     def titles(self) -> set:
@@ -593,11 +618,14 @@ class Forethought:
         self.open.append(record)
         if not executed:
             return None
+        purpose = CHECKING if verdict.channel == "same_channel" else READING
         self.facts.append({"kind": "checking", "view": view.tool})
-        record.reading = self.read(view, w, CHECKING if verdict.channel == "same_channel" else READING)
+        record.reading = self.read(view, w, purpose)
         record.seconds = self.last_seconds
         self.facts.append({"kind": "checked", "view": view.tool, "shows": record.reading, "noop": w.noop})
         fact = {"checked": view.tool, "shows": CHECKED_WORDS[record.reading]}
+        if record.reading == "old":
+            self.confirm(w, views, purpose)
         if record.reading == "old" and self.failed(w, views):          # a settled "did not land" (module docstring)
             w.stated = w.performed
             self.facts.append({"kind": "not_landed", "view": view.tool})

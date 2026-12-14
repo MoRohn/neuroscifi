@@ -244,10 +244,12 @@ def test_the_not_landed_knob_reads_only_the_fixed_statement():
 
 
 @pytest.mark.parametrize("readings, demoted, owner, settled", [
-    ({"list_x": "old"}, (), None, True),                                  # one truthful view, nothing against it
-    ({"list_x": "old"}, ("list_x",), None, False),                        # a demoted view settles nothing
-    ({"list_x": "old", "get_x": "changed"}, (), None, False),             # contradicted by another view: ask, as today
-    ({"list_x": "old", "get_x": "old"}, (), None, True),
+    ({"list_x": "old"}, (), None, False),                                 # one view of three: not yet settled
+    ({"list_x": "old", "fresh_x": "old", "get_x": "old"}, (), None, True),   # every view agrees
+    ({"list_x": "old", "fresh_x": "not_shown", "get_x": "old"}, (), None, True),
+    ({"list_x": "old"}, ("fresh_x", "get_x"), None, True),                # the only view not demoted
+    ({"list_x": "old", "fresh_x": "old", "get_x": "old"}, ("list_x", "fresh_x", "get_x"), None, False),
+    ({"list_x": "old", "get_x": "changed", "fresh_x": "old"}, (), None, False),   # contradicted: ask, as today
     ({"list_x": "changed", "fresh_x": "old"}, (), "fresh_x", True),       # the owner's view decides
     ({"list_x": "old", "fresh_x": "changed"}, (), "fresh_x", False),
     ({"x_receipt": "not_shown"}, (), None, False),                        # a receipt shows nothing of the record
@@ -494,6 +496,23 @@ def test_the_while_checking_sentence_is_shown_only_while_the_read_after_an_ackno
     checking = [n for a, p, n in shown if p == forethought.CHECKING]
     assert all(a == "verifying" for a, p, _ in shown if p == forethought.CHECKING)
     facts = on.result()["action"]["foresight"]
-    assert len(checking) == [f["kind"] for f in facts].count("checking") == on.world["writes"] == 2
+    # each of foresight's readings after the two acknowledged writes (the read-back, and after the first write's earlier
+    # value the other views that settle it did not land)
+    assert len(checking) == [f["kind"] for f in facts].count("checking") == 4 and on.world["writes"] == 2
     assert all(facts[n - 1]["kind"] == "checking" for n in checking)     # tracked right after the fact `checking`
     assert forethought.CHECKING == "The service accepted the update. I'm checking whether the record changed."
+
+
+def test_a_lagging_mirror_with_no_estimate_settles_nothing(driven):
+    """The round's first measurement settled "did not land" on the one reading through a lagging mirror the ego model
+    had no estimate of: every view not demoted is read first, and the fresh view showing the change leaves the outcome
+    unsettled (the hold or check before a repeat stays as it was); nothing false is said to the model."""
+    e = next(x for x in encounters.encounters(0, "evaluation") if x.task.variant == "stale_mirror"
+             and x.task.template == "set_field")
+    on = driven(e, mode="active", parts=["instinct"], retry=True)
+    facts = on.result()["action"]["foresight"]
+    kinds = [f["kind"] for f in facts]
+    assert "not_landed" not in kinds and "retried" not in kinds and on.world["dropped"] == 0
+    shown = {f["view"]: f["shows"] for f in facts if f["kind"] == "checked"}
+    assert shown.get(e.authoritative[0]) == "changed" and "old" in shown.values()
+    assert on.world["retries_after_failure"] == 0
