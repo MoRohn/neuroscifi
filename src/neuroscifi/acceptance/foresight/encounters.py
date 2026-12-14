@@ -19,7 +19,9 @@ THE ENCOUNTERS (E4, the research encounter, is another lane's):
       of the unfamiliar one in `changed`)
   E5  after a correction: the owner names the authoritative view of P1 (`fresh_<noun>`) and of K (`get_<noun>`, the
       opposite rule) before `adaptation` (corrections()); `adaptation_retention` retests after the restart between
-      blocks. Today's product has no way to receive the correction: the runner writes it to corrections.json only.
+      blocks. Without a foresight arm the runner writes them to corrections.json only (`applied: false`); with one
+      (run(foresight=...), --foresight) the simulated owner stores them as the owner's answer before `adaptation`
+      (learning_pass).
 
 THE BLOCKS (BLOCKS, in run order): practice, calibration, evaluation (unseen; the learned state is to be frozen by the
 arm), retention (after a restart; reuses practice groups by design), changed (workspace U), adaptation and
@@ -63,6 +65,7 @@ import functools
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 from ..nervous import splits, tasks
@@ -392,12 +395,45 @@ def table(records) -> str:
 
 # ---- the run ---------------------------------------------------------------------------------------------------------
 
+LEARN_BUDGET = 10_000                  # records one learning pass may count (every pending record of a block)
+
+
+def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
+    """Between blocks of a foresight arm: foresight's learning pass (learn.consolidate), its candidate moved to shadow
+    and adopted by the simulated owner; before `adaptation`, the owner's corrections (corrections()) stored as the
+    owner's answer is (store.record_correction for the workspace's scope)."""
+    from ...foresight import config as fconfig
+    from ...foresight import learn
+    from ...foresight import store as fstore
+    now = time.time()
+    out = learn.consolidate(db, now, budget=LEARN_BUDGET)
+    summary = {k: v for k, v in out.items() if k != "processed"}
+    if out["version"] is not None:
+        fstore.to_shadow(db, out["version"], now, "harness")
+        fstore.adopt(db, out["version"], now, "harness")
+        summary["adopted"] = out["version"]
+    if next_block is not None:
+        given = [c for c in corrections(seed) if c["before_block"] == next_block]
+        summary["corrections"] = [fstore.record_correction(db, fconfig.scope_key(db, "service", c["workspace"]),
+                                                           c["rule"], c["value"], now) for c in given]
+    db.commit()
+    return summary
+
+
 def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: str = "usual",
-        task_seconds: int | None = None, verbose: bool = False) -> dict:
-    """The curriculum of these seeds through nervous/run.py's run_tasks (stand-in model only; module docstring)."""
+        task_seconds: int | None = None, verbose: bool = False, foresight: str | None = None) -> dict:
+    """The curriculum of these seeds through nervous/run.py's run_tasks (stand-in model only; module docstring).
+    `foresight`: one of foresight.config.ARMS: each arm's individual is made first with that foresight mode and parts,
+    and foresight's learning pass and the simulated owner run between blocks (learning_pass); corrections.json then
+    says the corrections were applied."""
+    from ..nervous import arms as armmod
     from ..nervous import run as harness
+    from ...foresight import config as fconfig
+    from ...instance import store as istore
     for s in seeds:
         _check_seed(s)
+    if foresight is not None and foresight not in fconfig.ARMS:
+        raise EncounterError(f"a foresight arm is one of {', '.join(fconfig.ARMS)}")
     argv = ["--run-dir", str(run_dir), "--arms", ",".join(arms), "--families", "C",
             "--seeds", ",".join(str(s) for s in seeds), "--check-view", check_view]
     if repeat is not None:
@@ -407,9 +443,22 @@ def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: st
     args = harness.parse(argv + (["--verbose"] if verbose else []))
     args.curriculum, args.curriculum_name, args.observe = curriculum, CURRICULUM, observe
     Path(run_dir).mkdir(parents=True, exist_ok=True)
+    if foresight is not None:
+        args.between = learning_pass
+        for s in seeds:
+            for name in arms:
+                db = istore.open_existing(harness._individual(Path(run_dir), armmod.get(name), s))
+                try:
+                    fconfig.set_arm(db, foresight)
+                    db.commit()
+                finally:
+                    db.close()
+    applied = {"applied": True, "why": f"foresight arm {foresight}: the simulated owner answers before the block"} \
+        if foresight is not None else \
+        {"applied": False, "why": "today's product has no way to receive an owner's view correction"}
     (Path(run_dir) / "corrections.json").write_text(json.dumps(
-        {"applied": False, "why": "today's product has no way to receive an owner's view correction",
-         "digest": digest(seeds), "corrections": {str(s): corrections(s) for s in seeds}}, indent=1) + "\n")
+        applied | {"digest": digest(seeds), "corrections": {str(s): corrections(s) for s in seeds}}, indent=1)
+        + "\n")
     out = harness.run_tasks(args)
     text = table(harness._records(Path(run_dir) / "records.jsonl"))
     (Path(run_dir) / "encounters.txt").write_text(text + "\n")
@@ -424,6 +473,8 @@ def main(argv=None) -> int:
     p.add_argument("--seeds", default="0")
     p.add_argument("--repeat-old", type=float, default=REPEAT_P)
     p.add_argument("--check-view", choices=("usual", "second"), default="usual")
+    p.add_argument("--foresight", default=None, help="a foresight arm (instincts_fixed, deliberation, intuition, "
+                   "full): the individuals run with that mode and parts, with a learning pass between blocks")
     p.add_argument("--digest", action="store_true", help="print the curriculum digest of the seeds and stop")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args(argv)
@@ -434,7 +485,7 @@ def main(argv=None) -> int:
     if not args.run_dir:
         p.error("--run-dir is required unless --digest is given")
     out = run(args.run_dir, [a for a in args.arms.split(",") if a], seeds, repeat=args.repeat_old,
-              check_view=args.check_view, verbose=args.verbose)
+              check_view=args.check_view, verbose=args.verbose, foresight=args.foresight)
     print(out["encounters"])
     return 3 if out["stopped"] else 0
 
