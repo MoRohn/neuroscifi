@@ -612,13 +612,25 @@ def adopt(db, version_id: str, now: float, by: str = "owner") -> None:
 
 def rollback(db, now: float, by: str = "owner") -> str | None:
     """The adopted version is rolled back and the version it replaced adopted again (none when it replaced none, or
-    that one is retired); returns the adopted id afterwards (None: nothing learned is read)."""
+    that one is retired); returns the adopted id afterwards (None: nothing learned is read). A candidate or shadow
+    version built on the rolled-back one (its parent, or a descendant of it) is retired with it, children first: its
+    counts include the rolled-back version's, so a later adopt would bring them back, and a new candidate must not
+    take that lineage as its parent (`newest`)."""
     with transaction(db):
         held = current(db, "adopted")
         if held is None:
             raise Conflict("no adopted version to roll back")
         before = version(db, held)["replaced"]
         move(db, held, "adopted", "rolled_back", now, by)
+        built, frontier = [], [held]
+        while frontier:
+            marks = ",".join("?" * len(frontier))
+            frontier = [(r[0], r[1], r[2]) for r in db.execute(
+                f"SELECT id, state, generation FROM foresight_versions WHERE parent IN ({marks})", frontier)]
+            built += [r for r in frontier if r[1] in ("candidate", "shadow")]
+            frontier = [r[0] for r in frontier]
+        for vid, _, _ in sorted(built, key=lambda r: -r[2]):
+            retire(db, vid, now, by)
         if before is not None and _state(db, before) == "superseded":
             move(db, before, "superseded", "adopted", now, by)
             return before
