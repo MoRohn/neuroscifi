@@ -77,7 +77,8 @@ def test_protocol_versions_mirror_the_product_server():
 def test_tool_records_drop_annotations_and_odd_schemas():
     kept = api_mcp._tool_record({"name": "echo", "description": "d", "inputSchema": {"type": "object"},
                                  "annotations": {"readOnlyHint": True}, "_meta": {"x": 1}})
-    assert set(kept) == {"name", "description", "schema", "usable"} and kept["usable"]
+    assert set(kept) == {"name", "title", "description", "schema", "usable"} and kept["usable"]
+    assert kept["title"] == "" and api_mcp._tool_record({"name": "t", "title": "A view"})["title"] == "A view"
     odd = api_mcp._tool_record({"name": "odd", "inputSchema": {"type": "object", "oneOf": []}})
     assert odd["usable"] is False and odd["schema"] is None
     assert api_mcp._tool_record({"name": "bad name; rm -rf"}) is None
@@ -185,7 +186,7 @@ def test_annotations_ignored_for_risk(ws, provider):
         assert word not in dumped
     operation = p.ground(Intention(0, "transform", "echo", {"tool": "echo"}), "call", None, '{"text": "x"}', seen)
     assert "annotations" not in json.dumps(operation.args) and set(p._tools[env.id]["echo"]) == {
-        "name", "description", "schema", "usable"}
+        "name", "title", "description", "schema", "usable"}
 
 
 @live
@@ -304,7 +305,7 @@ def test_the_product_server_framing(ws, provider):
     assert p._clients[env.id][0].server_info["name"] == "neuroscifi-webcortex"
     names = sorted(e.name for e in p.perceive(env).entities if e.role == "tool")
     assert names == sorted(f"nsf.{t['name']}" for t in product_mcp._tools())
-    assert all(set(r) == {"name", "description", "schema", "usable"} for r in p._tools[env.id].values())
+    assert all(set(r) == {"name", "title", "description", "schema", "usable"} for r in p._tools[env.id].values())
 
 
 @live

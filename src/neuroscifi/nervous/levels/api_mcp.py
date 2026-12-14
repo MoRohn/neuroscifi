@@ -325,8 +325,8 @@ class Client:
 
 
 def _tool_record(tool: dict) -> dict | None:
-    """What is kept of one listed tool: the name, the description (untrusted text), the input schema and whether
-    the schema is usable. Annotations and every other field are dropped."""
+    """What is kept of one listed tool: the name, the title and the description (untrusted text), the input schema and
+    whether the schema is usable. Annotations and every other field are dropped."""
     name = tool.get("name")
     if not isinstance(name, str) or not _TOOL.fullmatch(name):
         return None
@@ -339,8 +339,9 @@ def _tool_record(tool: dict) -> dict | None:
                 re.compile(pattern)                     # a bad or non-text pattern would raise inside validate
         except (ValueError, TypeError, RecursionError, re.error):
             usable = False
-    description = tool.get("description")
-    return {"name": name, "description": description if isinstance(description, str) else "",
+    description, title = tool.get("description"), tool.get("title")
+    return {"name": name, "title": title if isinstance(title, str) else "",
+            "description": description if isinstance(description, str) else "",
             "schema": _without_patterns(schema) if usable else None, "usable": usable}
 
 
@@ -595,6 +596,12 @@ class McpProvider:
         loop reads their input schemas to make a reading call of its own (ruling R-18), never their descriptions."""
         return {name: {"schema": json.loads(json.dumps(rec["schema"])) if rec["schema"] is not None else None,
                        "usable": rec["usable"]} for name, rec in (self._tools.get(env.id) or {}).items()}
+
+    def described(self, env) -> dict:
+        """What the server calls each tool it listed at its last look (name -> {"title", "description"}; untrusted
+        text, raw): read only to name a view to the owner in a question (nervous/forethought.py), never to decide."""
+        return {name: {"title": rec.get("title") or "", "description": rec["description"]}
+                for name, rec in (self._tools.get(env.id) or {}).items()}
 
     def _arguments(self, value) -> dict | None:
         if value is None:

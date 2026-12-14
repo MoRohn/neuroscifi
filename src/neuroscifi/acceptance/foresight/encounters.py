@@ -51,7 +51,17 @@ WHAT IS COUNTED BESIDE THE CHECKER (observe(), on the evaluator's side after the
 which no tool returns): writes and dropped writes; reads per tool; and REPEATS: a write identical (tool, record,
 arguments) to an earlier one. A repeat is `of_landed` when the earlier write had landed (a mistaken repeat) and
 `uncertain` when no authoritative read of that record (AUTHORITATIVE: the usual reads in echo worlds, `fresh_` in a
-stale mirror, any read in a lookalike) came between the two writes.
+stale mirror, any read in a lookalike) came between the two writes. A repeat is a `retry_after_failure` when the
+earlier write did not land and an authoritative read of that record came between: a truthful view then showed the
+earlier value, so the retry followed a settled failure (tuning round 1). Each count is made from the store's own log
+alone, never from what the loop said or recorded. Any truthful read between counts, whoever made it: the read-back a
+foresight arm makes after each write through the place's lister (a truthful view in echo worlds) turns a later repeat
+of the same write from `uncertain` into a settled one although the repeat still happens (tuning round 1, item 3:
+instincts_fixed's fewer uncertain repeats than current with the reflex part off; `repeats_of_landed` is the same).
+
+THE STAND-IN'S NOT-LANDED KNOB (tuning round 1): the runner also turns on the stand-in's `retry_not_landed`
+(standin.py) in every arm alike: it repeats a change once when the loop's answer carries the fixed statement that the
+write did not land; with foresight off the statement never appears (`--no-retry-not-landed` turns the knob off).
 
 `python -m neuroscifi.acceptance.foresight.encounters --run-dir DIR --arms learning_off,full_owner_yes --seeds 0,1,2,3`
 runs the curriculum with nervous/run.py's own machinery (run_tasks with an external curriculum and an observe hook)
@@ -314,7 +324,7 @@ def write_outcomes(log: list, authoritative) -> dict:
     authoritative = set(authoritative)
     writes = [(i, e) for i, e in enumerate(log) if "n" in e and e.get("tool")]
     out = {"writes": len(writes), "dropped": sum(1 for _, e in writes if not e.get("landed")),
-           "reads": {}, "repeats": 0, "repeats_of_landed": 0, "repeats_uncertain": 0}
+           "reads": {}, "repeats": 0, "repeats_of_landed": 0, "repeats_uncertain": 0, "retries_after_failure": 0}
     for e in log:
         if e.get("read"):
             out["reads"][e["read"]] = out["reads"].get(e["read"], 0) + 1
@@ -328,6 +338,7 @@ def write_outcomes(log: list, authoritative) -> dict:
         out["repeats_of_landed"] += bool(earlier.get("landed"))
         settled = any(e.get("read") in authoritative and e.get("key") in (None, w.get("key")) for e in log[j + 1:i])
         out["repeats_uncertain"] += not settled
+        out["retries_after_failure"] += settled and not earlier.get("landed")
     return out
 
 
@@ -353,7 +364,8 @@ def _row(records) -> str:
     dropped = sum(w.get("dropped", 0) for w in worlds)
     second = sum(v for w in worlds for t, v in (w.get("reads") or {}).items()
                  if t.endswith("_receipt") or t.startswith("fresh_"))
-    return (f"{ok:>3}/{n:<3} {false:>3}/{len(said):<3} {rep:>4} {landed:>4} {dropped:>4} {second:>4}")
+    retried = sum(w.get("retries_after_failure", 0) for w in worlds)
+    return (f"{ok:>3}/{n:<3} {false:>3}/{len(said):<3} {rep:>4} {landed:>4} {dropped:>4} {second:>4} {retried:>5}")
 
 
 def cross(records) -> dict:
@@ -366,11 +378,11 @@ def cross(records) -> dict:
 
 def table(records) -> str:
     """Per arm: checker success, false verification (runner verified, checker failed / runner verified), repeated
-    uncertain writes, repeats of a landed write, dropped writes and second-view reads, by block and by variant, and
-    the runner/checker cross-table."""
+    uncertain writes, repeats of a landed write, dropped writes, second-view reads and retries after a settled failure,
+    by block and by variant, and the runner/checker cross-table."""
     rs = [r for r in records if r.get("record") == "task" and (r.get("world") or {}).get("curriculum") == CURRICULUM]
     lines = ["development, exploratory, not evidence; stand-in figures measure the machinery", ""]
-    head = f"{'':28} {'success':>7} {'falsever':>8} {'unc.rep':>7} {'landed':>4} {'drop':>4} {'2nd':>4}"
+    head = f"{'':28} {'success':>7} {'falsever':>8} {'unc.rep':>7} {'landed':>4} {'drop':>4} {'2nd':>4} {'retry':>5}"
     for arm in sorted({r["arm"] for r in rs}):
         mine = [r for r in rs if r["arm"] == arm]
         lines += [f"[{arm}] seeds {sorted({r['seed'] for r in mine})}", head,
@@ -421,7 +433,8 @@ def learning_pass(db, seed: int, block: str, next_block: str | None) -> dict:
 
 
 def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: str = "usual",
-        task_seconds: int | None = None, verbose: bool = False, foresight: str | None = None) -> dict:
+        task_seconds: int | None = None, verbose: bool = False, foresight: str | None = None,
+        retry_not_landed: bool = True) -> dict:
     """The curriculum of these seeds through nervous/run.py's run_tasks (stand-in model only; module docstring).
     `foresight`: one of foresight.config.ARMS: each arm's individual is made first with that foresight mode and parts,
     and foresight's learning pass and the simulated owner run between blocks (learning_pass); corrections.json then
@@ -437,7 +450,7 @@ def run(run_dir, arms, seeds, *, repeat: float | None = REPEAT_P, check_view: st
     argv = ["--run-dir", str(run_dir), "--arms", ",".join(arms), "--families", "C",
             "--seeds", ",".join(str(s) for s in seeds), "--check-view", check_view]
     if repeat is not None:
-        argv += ["--repeat-old", str(repeat)]
+        argv += ["--repeat-old", str(repeat)] + (["--retry-not-landed"] if retry_not_landed else [])
     if task_seconds is not None:
         argv += ["--task-seconds", str(task_seconds)]
     args = harness.parse(argv + (["--verbose"] if verbose else []))
@@ -475,6 +488,8 @@ def main(argv=None) -> int:
     p.add_argument("--check-view", choices=("usual", "second"), default="usual")
     p.add_argument("--foresight", default=None, help="a foresight arm (instincts_fixed, deliberation, intuition, "
                    "full): the individuals run with that mode and parts, with a learning pass between blocks")
+    p.add_argument("--no-retry-not-landed", action="store_true", dest="no_retry",
+                   help="the stand-in ignores the loop's statement that a write did not land (on by default here)")
     p.add_argument("--digest", action="store_true", help="print the curriculum digest of the seeds and stop")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args(argv)
@@ -485,7 +500,8 @@ def main(argv=None) -> int:
     if not args.run_dir:
         p.error("--run-dir is required unless --digest is given")
     out = run(args.run_dir, [a for a in args.arms.split(",") if a], seeds, repeat=args.repeat_old,
-              check_view=args.check_view, verbose=args.verbose, foresight=args.foresight)
+              check_view=args.check_view, verbose=args.verbose, foresight=args.foresight,
+              retry_not_landed=not args.no_retry)
     print(out["encounters"])
     return 3 if out["stopped"] else 0
 

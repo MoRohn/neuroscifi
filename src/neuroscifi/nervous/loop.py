@@ -171,6 +171,7 @@ PLAN_TOKENS = 800
 STEP_TOKENS = 400
 PLAN_TRIES = 2
 HISTORY = 6
+DETAILS_MAX = 600                  # PREDICTIVE: the characters of a question's own sentences (question(details=...))
 SUMMARY_BUDGETS = (4200, 3200, 2200, 1400)       # model_summary sizes tried until the tool message fits
 TOOL_MESSAGE_ROOM = 5800                         # below inference.tools.MAX_RESULT_CHARS (6000): never cut
 NARRATIVE_ROOM = 1600                            # characters of earlier tasks' narratives in the step prompt
@@ -1906,7 +1907,7 @@ class Loop:
                     and props[required[0]].get("type") == "string":
                 one.append((name, required[0]))
         if len(every) == 1:
-            found, why = self.call_reader(every[0], {})
+            found, why = self.read_call(every[0], {})
             if self.fs is not None:
                 self.fs.saw(every[0], found, whole=True)
             if found is not None or not one:
@@ -1918,7 +1919,7 @@ class Loop:
         (tool, arg), = one
         records, why = {}, {}
         for title in dict.fromkeys(s for s in subjects if s is not None):
-            found, word = self.call_reader(tool, {arg: title})
+            found, word = self.read_call(tool, {arg: title})
             if self.fs is not None:
                 self.fs.saw(tool, found, whole=found == [])
             key = verify.record_key(title)
@@ -1934,20 +1935,31 @@ class Loop:
         """PREDICTIVE (an owner correction, mode active): the goal's titled records read through the view the owner
         named as authoritative for this place, as `read_records` reads through the reader it chooses by shape."""
         if view.lister:
-            found, why = self.call_reader(view.tool, {})
+            found, why = self.read_call(view.tool, {})
             self.fs.saw(view.tool, found, whole=True)
             if found is None:
                 return {}, {verify.record_key(t): why for t in titles}
             return {verify.record_key(t): found for t in titles}, {}
         records, why = {}, {}
         for title in dict.fromkeys(titles):
-            found, word = self.call_reader(view.tool, {view.arg: title})
+            found, word = self.read_call(view.tool, {view.arg: title})
             self.fs.saw(view.tool, found, whole=found == [])
             if found is not None:
                 records[verify.record_key(title)] = found
             else:
                 why[verify.record_key(title)] = word
         return records, why
+
+    def read_call(self, tool: str, arguments: dict) -> tuple[list | None, str | None]:
+        """`call_reader`, or (PREDICTIVE, foresight mode active) the same reading call made since the last write act,
+        reused (nervous/forethought.py, FEWER READINGS); kept for reuse when it is made."""
+        held = self.fs.reused(tool, arguments) if self.fs is not None else None
+        if held is not None:
+            return held
+        found = self.call_reader(tool, arguments)
+        if self.fs is not None:
+            self.fs.keep(tool, arguments, found)
+        return found
 
     def call_reader(self, tool: str, arguments: dict) -> tuple[list | None, str | None]:
         """One reading call (R-18): decided at `observe` under the grant it names, performed by the api level, its
@@ -2336,16 +2348,19 @@ class Loop:
 
 
 def question(db, task_id: str, objective: str, template: str, now: float, *, secrets=(), verb: str = "act",
-             target: str = "-", reason: str | None = None) -> int | None:
+             target: str = "-", reason: str | None = None, details: str | None = None) -> int | None:
     """Open (or add to) the task's informational question `web:action:<task id>` (SPEC 6.5) through
     `intake.open_action_question` (lane N6); its pending id, or None when the limit of open action questions is
     reached. The template is QUESTION or INTERRUPTED; its words are filled after `agent_words.words` renders the
-    token."""
+    token. `details` (PREDICTIVE: the views question's own sentences) fills DETAILS last, cleaned, at most
+    DETAILS_MAX characters."""
     from .. import agent_words
     from . import intake, report
     text = agent_words.words(template).replace("VERB", verb).replace("REASON", report.reason_words(reason))
     text = text.replace("TARGET", hygiene.clean(target or "-", secrets=tuple(secrets))[0][:80])
     text = text.replace("OBJECT", " ".join(objective.split())[:120])
+    if details is not None:
+        text = text.replace("DETAILS", hygiene.clean(details, secrets=tuple(secrets))[0][:DETAILS_MAX])
     with record.transaction(db):
         return intake.open_action_question(db, task_id, text, now)
 

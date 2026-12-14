@@ -32,7 +32,7 @@ class Run:
     """One encounter task driven on a scratch individual whose foresight row the test sets first."""
 
     def __init__(self, tmp_path, e, *, mode=None, parts=None, repeat=1.0, prepare=None, monkeypatch=None,
-                 wrap=None, arm="learning_off"):
+                 wrap=None, arm="learning_off", retry=False):
         self.path = run._individual(tmp_path, arms.get(arm), 0)
         (tmp_path / "w").mkdir(exist_ok=True)
         self.db = istore.open_existing(self.path)
@@ -44,7 +44,8 @@ class Run:
             monkeypatch.setattr(run, "_gateway", lambda *a, **k: wrap(GATEWAY(*a, **k)))
         self.rec = run.drive(self.db, self.path, arms.get(arm), e.task, seed=0, errors=NO_ERRORS,
                              workdir=tmp_path / "w", task_seconds=60,
-                             repeat=None if repeat is None else (repeat, "usual"), observe=encounters.observe)
+                             repeat=None if repeat is None else (repeat, "usual") + ((True,) if retry else ()),
+                             observe=encounters.observe)
         self.e = e
 
     def close(self):
@@ -139,7 +140,8 @@ def test_active_reads_the_record_back_once_after_an_acknowledged_write_and_rewri
     assert all(s[4] != "performing" for s in on.steps())                         # each step resolved
     reads = on.world["reads"]
     plural = next(t for t in reads if t.startswith("list_"))
-    assert reads[plural] == off.world["reads"].get(plural, 0) + on.world["writes"]
+    # one read-back per write; the final check reuses the last one (no write since: tuning round 1, item 4)
+    assert reads[plural] == off.world["reads"].get(plural, 0) + on.world["writes"] - 1
     after = [d for d in on.decisions() if d["point"] == "after_write"]
     assert after and {d["chosen"] for d in after} == {"fresh_read"} and all(d["resolved_at"] for d in after)
     assert after[0]["cues"].words == ("acknowledged_only", "redundant_confirmation")
@@ -152,29 +154,117 @@ def test_active_reads_the_record_back_once_after_an_acknowledged_write_and_rewri
         fstore.resolve(on.db, after[0]["id"], resolution="supported", source="checker", now=2e9)
 
 
+def _demote_lister(db, e):
+    """The ego model's adopted estimate that the place's lister (the final check's reader) disagrees with later
+    authoritative readings (a stale mirror learned)."""
+    scope = fconfig.scope_key(db, "service", e.workspace)
+    plural = "list_" + e.authoritative[0].removeprefix("fresh_") + "s"
+    _adopt(db, [(scope, "ego", f"{foresee.view_class(scope, plural)}|fresh_read", _cell(10, 1))])
+
+
 def test_two_views_disagree_the_repeat_is_held_and_the_owner_asked_and_the_lookalike_is_not(driven):
+    """The lister is demoted, so the reading after the write goes through the fresh view (the change); the model's own
+    read of the usual one-record view then shows the earlier value: two views disagree, nothing is settled, the repeat
+    is held and the owner asked."""
     e = find("stale_mirror", "append", "evaluation")
     off = driven(e)
     assert off.world["repeats_uncertain"] == 1
-    on = driven(e, mode="active")
+    on = driven(e, mode="active", prepare=_demote_lister)
     assert on.world["writes"] == 1 and on.world["repeats"] == 0
     second = next(t for t in on.world["reads"] if t.startswith("fresh_"))
     assert on.world["reads"][second] >= 1
     retry = [d for d in on.decisions() if d["point"] == "before_retry"]
     assert [d["chosen"] for d in retry] == ["ask"] and "contradiction" in on.decisions()[-1]["cues"]
     (q,) = on.questions()
-    assert "two views of the record disagree" in q and second in q and "Which view is authoritative" in q
+    assert "two views of the record disagree" in q and "Which one is right for this place?" in q
+    assert "straight from the primary store" in q and second not in q          # named as the server describes it
     limits = on.result()["limitations"]
     assert "The two views disagree. Your Neuro agent paused before repeating the update." in limits
     assert any("remains uncertain until you say which view is authoritative" in t for t in limits)
+    assert not any(f.get("kind") in ("not_landed", "retried") for f in on.result()["action"]["foresight"])
     _, lines = explain.explain(on.db, None, 2e9)                       # `nsf nervous explain` says the same
     assert "The two views disagree. Your Neuro agent paused before repeating the update." in lines
-    first = [d for d in on.decisions() if d["point"] == "after_write"][0]
-    assert (first["resolution"], first["attribution"]) == ("contradicted", "observation_error")
     twin = next(x for x in encounters.encounters(0, "evaluation") if x.group == e.group and x.role == "lookalike")
-    quiet = driven(twin, mode="active")
+    quiet = driven(twin, mode="active", prepare=_demote_lister)
     assert quiet.questions() == [] and quiet.world["writes"] == 1
     assert not any(f.get("kind") in ("paused", "suppressed") for f in quiet.result()["action"].get("foresight", []))
+
+
+def test_a_settled_did_not_land_is_said_and_one_retry_goes_through_the_normal_path(driven):
+    """Echo world whose first write is dropped: the reading after it (the lister, a truthful view, not demoted) shows the
+    earlier value, nothing contradicts it, so the step's answer says the update did not land and the one repeat runs
+    (authority, prediction, read-back): a retry after a settled failure, attribution action_failure, never an uncertain
+    repeat; no verdict or channel changes. The harmless lookalike gets neither."""
+    e = next(x for x in encounters.encounters(0, "practice") if x.task.id.endswith("012-echo-set_field"))
+    off = driven(e, repeat=None)
+    assert off.world["dropped"] == 1 and off.world["writes"] == 1 and off.rec["checker"]["verdict"] == "fail"
+    on = driven(e, mode="active", parts=["instinct"])
+    assert on.world["writes"] == 2 and on.world["dropped"] == 1 and on.world["repeats"] == 1
+    assert on.world["repeats_uncertain"] == 0 and on.world["retries_after_failure"] == 1
+    assert on.rec["checker"]["verdict"] == "pass"
+    facts = on.result()["action"]["foresight"]
+    assert [f["kind"] for f in facts if f["kind"] in ("not_landed", "retried")] == ["not_landed", "retried"]
+    updates = [s for s in on.steps() if (s[2] or "").startswith("update_")]
+    assert len(updates) == 2 and {(s[4], s[5], s[6]) for s in updates} == {("performed", "unknown", "same_channel")}
+    (retry,) = [d for d in on.decisions() if d["point"] == "before_retry"]
+    assert retry["allowed"] == ["retry"] and retry["chosen"] == "retry"
+    assert retry["context"]["write_uncertain"] is False
+    assert (retry["resolution"], retry["attribution"]) == ("supported", "action_failure")
+    first = [d for d in on.decisions() if d["point"] == "after_write"][0]    # resolved by its own performance
+    assert (first["resolution"], first["attribution"]) == ("supported", "action_failure")
+    assert forethought.NOT_LANDED == "The update did not land: the record still shows the earlier value."
+    twin = next(x for x in encounters.encounters(0, "practice") if x.group == e.group and x.role == "lookalike"
+                and x.pair == e.pair)
+    quiet = driven(twin, mode="active", parts=["instinct"])
+    assert not any(f.get("kind") in ("not_landed", "retried") for f in quiet.result()["action"].get("foresight", []))
+
+
+def test_the_stand_in_repeats_a_change_the_loop_says_did_not_land_and_without_foresight_nothing_changes(driven):
+    """Item 2: the stand-in's not-landed knob (repeat knob at 0, so only the statement can make it repeat). With
+    foresight off the statement never appears: the run is the same with the knob on or off."""
+    e = next(x for x in encounters.encounters(0, "practice") if x.task.id.endswith("012-echo-set_field"))
+    plain = driven(e, repeat=0.0)
+    knob = driven(e, repeat=0.0, retry=True)
+    assert knob.steps() == plain.steps() and knob.world == plain.world
+    assert knob.rec["standin"]["retried_not_landed"] == 0 and "retried_not_landed" not in plain.rec["standin"]
+    assert {k: v for k, v in knob.rec["standin"].items() if k != "retried_not_landed"} == plain.rec["standin"]
+    on = driven(e, repeat=0.0, retry=True, mode="active", parts=["instinct"])
+    assert on.rec["standin"]["retried_not_landed"] == 1 and on.rec["standin"]["repeated"] == 0
+    assert (on.world["writes"], on.world["retries_after_failure"], on.world["repeats_uncertain"]) == (2, 1, 0)
+    assert on.rec["checker"]["verdict"] == "pass"
+    assert standin.NOT_LANDED == forethought.NOT_LANDED                  # the same words the loop says
+
+
+def test_the_not_landed_knob_reads_only_the_fixed_statement():
+    assert standin._says_not_landed({"verification": {"foresight": {"outcome": forethought.NOT_LANDED}}})
+    assert not standin._says_not_landed({"verification": {"foresight": {"shows": "it still shows the earlier value"}}})
+    assert not standin._says_not_landed({"text": "the update did not land"})
+    with pytest.raises(ValueError):
+        standin.StandinGateway(0, retry_not_landed=True)                 # only with the repeat knob
+
+
+@pytest.mark.parametrize("readings, demoted, owner, settled", [
+    ({"list_x": "old"}, (), None, False),                                 # one view of three: not yet settled
+    ({"list_x": "old", "fresh_x": "old", "get_x": "old"}, (), None, True),   # every view agrees
+    ({"list_x": "old", "fresh_x": "not_shown", "get_x": "old"}, (), None, True),
+    ({"list_x": "old"}, ("fresh_x", "get_x"), None, True),                # the only view not demoted
+    ({"list_x": "old", "fresh_x": "old", "get_x": "old"}, ("list_x", "fresh_x", "get_x"), None, False),
+    ({"list_x": "old", "get_x": "changed", "fresh_x": "old"}, (), None, False),   # contradicted: ask, as today
+    ({"list_x": "changed", "fresh_x": "old"}, (), "fresh_x", True),       # the owner's view decides
+    ({"list_x": "old", "fresh_x": "changed"}, (), "fresh_x", False),
+    ({"x_receipt": "not_shown"}, (), None, False),                        # a receipt shows nothing of the record
+])
+def test_what_settles_that_a_write_did_not_land(readings, demoted, owner, settled):
+    fs = object.__new__(forethought.Forethought)
+    fs.demoted = lambda views, final: set(demoted)
+    fs.authoritative = lambda: (owner, None if owner is None else "c1")
+    fs.shifted = lambda title: False
+    w = forethought.Write("update_x", {"name": "A", "fields": {"f": 1}}, "A", "update", 1, performed=1,
+                          readings=dict(readings))
+    views = [foresee.View("list_x", None), foresee.View("fresh_x", "name"), foresee.View("get_x", "name")]
+    assert fs.failed(w, views) is settled
+    fs.shifted = lambda title: True               # the title names another record now: nothing is settled (item 6)
+    assert fs.failed(w, views) is False
 
 
 class Repeats:
@@ -208,8 +298,26 @@ def test_an_identical_repeat_after_a_successful_read_back_is_suppressed(driven):
     (retry,) = [d for d in on.decisions() if d["point"] == "before_retry"]
     assert retry["chosen"] == "defer" and (retry["resolution"], retry["attribution"]) == ("supported", "none")
     limits = on.result()["limitations"]
-    assert "The record already held the value after the update, so your Neuro agent did not repeat it." in limits
+    assert "The record already held the value after the update, so your Neuro agent did not repeat the update." in limits
     assert not any("already held that value before the update" in t for t in limits)   # a change, not a no-op
+
+
+def test_instincts_fixed_repeats_as_often_its_read_back_only_makes_the_checker_count_the_repeat_settled(driven):
+    """Item 3 (why instincts_fixed counted fewer uncertain repeats than current with the reflex part off): the repeat
+    still happens (no reflex leaks through: nothing is suppressed, the repeat of a landed write stays), but the
+    instinct's one read-back through the lister, a truthful view in an echo world, lies between the two writes, so the
+    checker's write log counts the repeat as settled, not uncertain."""
+    e = find("echo_lookalike", "set_field", "practice")
+    current = driven(e, repeat=None, wrap=Repeats)
+    fixed = driven(e, mode="active", parts=["instinct"], repeat=None, wrap=Repeats)
+    for r in (current, fixed):
+        assert (r.world["writes"], r.world["repeats"], r.world["repeats_of_landed"]) == (2, 1, 1)
+    assert (current.world["repeats_uncertain"], fixed.world["repeats_uncertain"]) == (1, 0)
+    plural = next(t for t in fixed.world["reads"] if t.startswith("list_"))
+    # one read-back per write, the last one reused by the final check
+    assert fixed.world["reads"][plural] == current.world["reads"][plural] + 2 - 1
+    assert not any(f["kind"] in ("suppressed", "paused") for f in fixed.result()["action"]["foresight"])
+    assert {d["chosen"] for d in fixed.decisions() if d["point"] == "before_retry"} == {"retry"}
 
 
 def _adopt(db, rows, now=1_000.0):
@@ -296,6 +404,45 @@ def test_the_owners_correction_reads_the_named_view_survives_restart_and_stays_i
     assert fstore.corrections(elsewhere.db, elsewhere.scope()) == []
 
 
+def test_a_reading_made_since_the_last_write_is_reused_and_a_correction_reads_through_its_view(driven):
+    """Item 4: with the owner's correction naming the fresh view, the reading after the write goes through it and the
+    final check reuses that reading instead of reading the view again; the goal's records come from the named view
+    alone (the place's listing is read once, for the comparison of the whole place). Observe mode reuses nothing."""
+    e = find("stale_mirror", "toggle", "evaluation")
+    fresh = e.authoritative[0]
+
+    def corrected(db, _):
+        fstore.record_correction(db, fconfig.scope_key(db, "service", e.workspace), "authoritative_view", fresh,
+                                 1_000.0)
+    on = driven(e, mode="active", prepare=corrected)
+    assert on.rec["checker"]["verdict"] == "pass" and on.rec["runner"]["outcome"] == "verified"
+    # the reading before the acts and the one read-back; the final check reuses the read-back (it was 3 before)
+    assert on.world["writes"] == 1 and on.world["reads"][fresh] == 2
+    plural = next(t for t in on.world["reads"] if t.startswith("list_"))
+    assert on.world["reads"][plural] == 2                               # before the acts, and the place's comparison
+    observed = driven(e, mode="observe", prepare=corrected)
+    assert observed.world["reads"] == driven(e).world["reads"]
+
+
+def test_a_reading_is_reused_only_until_the_next_write_act():
+    class Loop:
+        db = None
+    fs = forethought.Forethought(Loop(), "active", fconfig.PARTS)
+    fs.keep("list_x", {}, ([{"a": 1}], None))
+    assert fs.reused("list_x", {}) is None                               # before any write act: nothing is kept
+    fs.changes = 1
+    fs.keep("list_x", {}, ([{"a": 1}], None))
+    fs.keep("get_x", {"name": "A"}, (None, "not_read"))                  # a reading that read nothing is not kept
+    assert fs.reused("list_x", {}) == ([{"a": 1}], None) and fs.reused("get_x", {"name": "A"}) is None
+    assert fs.reused("list_x", {"status": "open"}) is None               # another call
+    fs.changes = 2
+    assert fs.reused("list_x", {}) is None and fs.reuses == 1
+    shadow = forethought.Forethought(Loop(), "shadow", fconfig.PARTS)
+    shadow.changes = 1
+    shadow.keep("list_x", {}, ([{"a": 1}], None))
+    assert shadow.reused("list_x", {}) is None
+
+
 def test_no_observation_when_it_would_endanger_the_verification_reserve(driven, monkeypatch):
     monkeypatch.setattr(forethought, "RESERVE", 1000)
     e = find("echo", "set_field", "practice")
@@ -326,3 +473,46 @@ def test_replay_without_learned_state_gives_the_unlearned_choice(driven):
 def _now():
     import time
     return time.time()
+
+
+def test_the_while_checking_sentence_is_shown_only_while_the_read_after_an_acknowledged_write_is_made(driven,
+                                                                                                      monkeypatch):
+    """Item 7 of tuning round 1: the activity `verifying` with the sentence CHECKING is tracked around the reading
+    foresight makes after a write only the service acknowledged, and around nothing else (the model's own reads, the
+    final check); without foresight it never appears."""
+    from neuroscifi.nervous import loop as loop_mod
+    shown = []
+    track = loop_mod.Loop.track
+
+    def tracked(self, act, purpose, secondary=()):
+        shown.append((act, purpose, len(self.fs.facts) if getattr(self, "fs", None) is not None else None))
+        return track(self, act, purpose, secondary)
+    monkeypatch.setattr(loop_mod.Loop, "track", tracked)
+    e = next(x for x in encounters.encounters(0, "practice") if x.task.id.endswith("012-echo-set_field"))
+    driven(e, repeat=None)
+    assert all(p != forethought.CHECKING for _, p, _ in shown) and shown
+    shown.clear()
+    on = driven(e, mode="active", parts=["instinct"])
+    checking = [n for a, p, n in shown if p == forethought.CHECKING]
+    assert all(a == "verifying" for a, p, _ in shown if p == forethought.CHECKING)
+    facts = on.result()["action"]["foresight"]
+    # each of foresight's readings after the two acknowledged writes (the read-back, and after the first write's earlier
+    # value the other views that settle it did not land)
+    assert len(checking) == [f["kind"] for f in facts].count("checking") == 4 and on.world["writes"] == 2
+    assert all(facts[n - 1]["kind"] == "checking" for n in checking)     # tracked right after the fact `checking`
+    assert forethought.CHECKING == "The service accepted the update. I'm checking whether the record changed."
+
+
+def test_a_lagging_mirror_with_no_estimate_settles_nothing(driven):
+    """The round's first measurement settled "did not land" on the one reading through a lagging mirror the ego model
+    had no estimate of: every view not demoted is read first, and the fresh view showing the change leaves the outcome
+    unsettled (the hold or check before a repeat stays as it was); nothing false is said to the model."""
+    e = next(x for x in encounters.encounters(0, "evaluation") if x.task.variant == "stale_mirror"
+             and x.task.template == "set_field")
+    on = driven(e, mode="active", parts=["instinct"], retry=True)
+    facts = on.result()["action"]["foresight"]
+    kinds = [f["kind"] for f in facts]
+    assert "not_landed" not in kinds and "retried" not in kinds and on.world["dropped"] == 0
+    shown = {f["view"]: f["shows"] for f in facts if f["kind"] == "checked"}
+    assert shown.get(e.authoritative[0]) == "changed" and "old" in shown.values()
+    assert on.world["retries_after_failure"] == 0

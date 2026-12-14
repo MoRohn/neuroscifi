@@ -175,9 +175,9 @@ def _start(task, individual: Path, workdir: Path):
 def _gateway(model: str, seed: int, task, errors, model_db, standin_mode: str = "default", repeat=None):
     if model == "standin" and standin_mode == naive.MODE:
         return naive.NaiveGateway(_seed_of("standin", seed, task.id), errors)
-    if model == "standin" and repeat is not None:            # (p, check view): the stand-in's repeat knob
+    if model == "standin" and repeat is not None:            # (p, check view[, not-landed]): the repeat knobs
         return standin.StandinGateway(_seed_of("standin", seed, task.id), errors, repeat=repeat[0],
-                                      check_view=repeat[1])
+                                      check_view=repeat[1], retry_not_landed=len(repeat) > 2 and bool(repeat[2]))
     if model == "standin":
         return standin.StandinGateway(_seed_of("standin", seed, task.id), errors)
     return None                                  # live: made per task id inside drive
@@ -278,7 +278,10 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
                            tokens=naive.TOKENS_ARE if isinstance(gateway, naive.NaiveGateway) else standin.TOKENS_ARE)
            if isinstance(gateway, standin.StandinGateway) else None}
     if observe is not None:
-        out["world"] = seen
+        # the curriculum's record also counts the owner questions the task opened (its `web:action:` pending rows)
+        asked = db.execute("SELECT COUNT(*) FROM pending WHERE scope=?", (f"web:action:{task_id}",)).fetchone()[0] \
+            if task_id is not None else 0
+        out["world"] = dict(seen, owner_questions=int(asked)) if isinstance(seen, dict) else seen
     return out
 
 
@@ -333,6 +336,8 @@ def _meta(args, arm_list, families) -> dict:
     named = {"standin": mode} if mode != "default" else {}          # the default run's meta.json stays as it was
     if getattr(args, "repeat_old", None) is not None:
         named |= {"repeat_old": args.repeat_old, "check_view": args.check_view}
+    if getattr(args, "retry_not_landed", False):
+        named["retry_not_landed"] = True
     if getattr(args, "curriculum_name", None):
         named["curriculum"] = args.curriculum_name
     return named | {
@@ -377,7 +382,9 @@ def run_tasks(args) -> dict:
                                     model=args.model, model_db=args.model_db, task_seconds=args.task_seconds,
                                     standin_mode=getattr(args, "standin", "default"),
                                     repeat=None if getattr(args, "repeat_old", None) is None else
-                                    (args.repeat_old, args.check_view), observe=getattr(args, "observe", None))
+                                    (args.repeat_old, args.check_view)
+                                    + ((True,) if getattr(args, "retry_not_landed", False) else ()),
+                                    observe=getattr(args, "observe", None))
                         rec["order"] = n
                         _append(records_path, rec)
                         if args.verbose:
@@ -647,6 +654,9 @@ def parse(argv=None):
                         "repeat the write with this probability (standin.py; off unless given)")
     p.add_argument("--check-view", choices=("usual", "second"), default="usual",
                    help="with --repeat-old: the stand-in's check read uses the usual reader or the second view")
+    p.add_argument("--retry-not-landed", action="store_true", dest="retry_not_landed",
+                   help="with --repeat-old: the stand-in repeats a change once when the loop's answer says it did not "
+                        "land (standin.py; off unless given)")
     p.add_argument("--model-db", default=None, help="live only: the individual whose answer model is used")
     p.add_argument("--i-have-the-owners-word", action="store_true", dest="owners_word",
                    help="live only: the owner agreed to this run on the live model")
@@ -662,6 +672,8 @@ def parse(argv=None):
     if args.repeat_old is not None and (args.model != "standin" or args.standin != "default"
                                         or not 0.0 <= args.repeat_old <= 1.0):
         p.error("--repeat-old is a probability for the default stand-in only")
+    if args.retry_not_landed and args.repeat_old is None:
+        p.error("--retry-not-landed works with --repeat-old")
     if args.model == "live" and not args.model_db:
         p.error("--model live needs --model-db (the individual whose answer model settings are used)")
     args.arms = [a for a in args.arms.split(",") if a]

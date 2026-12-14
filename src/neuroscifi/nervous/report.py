@@ -113,7 +113,11 @@ RECONCILED_TEMPLATES = {"already_done": "reconciled_done", "unknown": "reconcile
 FORESIGHT = {
     "checked": "The service accepted the update; {agent} checked whether the record changed: VIEW SHOWS.",
     "noop": "The record already held that value before the update: nothing was changed.",
-    "suppressed": "The record already held the value after the update, so {agent} did not repeat it.",
+    "not_landed": "The update did not land: the record still showed the earlier value.",
+    "retried": "{Agent} made the update once more because the first one did not land.",
+    "identity_shifted": "The record the request names was not the one read before the work began, so {agent} read the "
+                        "record again before acting.",
+    "suppressed": "The record already held the value after the update, so {agent} did not repeat the update.",
     "paused": "The two views disagree. {Agent} paused before repeating the update.",
     "uncertain": "Whether the update took effect is still uncertain: no view read showed the record.",
     "disputed": "Which view shows the record as it is remains uncertain until you say which view is authoritative "
@@ -157,14 +161,15 @@ def sentence(outcome: str, channel: str, objective: str, reason: str | None = No
 
 def foresight_words(facts, name: str | None = None) -> list:
     """The limitations of foresight's facts (FORESIGHT): each view checked and what it showed (at most
-    FORESIGHT_SHOWN), a repeat not made, a pause before one, a no-op, and what stays uncertain; nothing for no facts."""
+    FORESIGHT_SHOWN), a no-op, an update that did not land and its one repeat, a repeat not made, a pause before one,
+    and what stays uncertain; nothing for no facts."""
     out = []
     checked = [f for f in facts if f.get("kind") == "checked" and f.get("shows") in SHOWS_WORDS]
     for f in checked[:FORESIGHT_SHOWN]:
         out.append(agent_words.words(FORESIGHT["checked"], name).replace("SHOWS", SHOWS_WORDS[f["shows"]])
                    .replace("VIEW", str(f.get("view") or "a view")[:80]))
     kinds = [f.get("kind") for f in facts]
-    for kind in ("noop", "suppressed", "paused"):
+    for kind in ("identity_shifted", "noop", "not_landed", "retried", "suppressed", "paused"):
         if kind in kinds:
             out.append(agent_words.words(FORESIGHT[kind], name))
     uncertain = [f for f in facts if f.get("kind") == "uncertain"]

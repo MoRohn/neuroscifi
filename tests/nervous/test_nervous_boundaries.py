@@ -18,6 +18,9 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          "instance/checkpoints.py": {"record", "config", "sidecar"}, "setup_cli.py": {"grants", "config"},
          # v1 R-c: a checkpoint packs the captures (sidecar) and a restore expires them by the copy's settings (config)
          "instance/governance.py": {"record", "sidecar"},                     # N6: the forget (AMENDMENTS E2)
+         # PREDICTIVE tuning round 1: the owner's answer to an action task's views question becomes the place's
+         # correction (forethought.answer, called from executive.resolve)
+         "instance/executive.py": {"forethought"},
          # N15: the benchmark driver (evaluator code): runner.run with the evaluator's Policy, the episode read back
          "acceptance/nervous/bench/common.py": {"runner", "policy", "record"},
          # N12: the evaluator's arms (the Policy values, the examples switch, the pass between blocks) and its run

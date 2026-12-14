@@ -792,6 +792,11 @@ def resolve(db, pending_id, resolution, now, *, confirm=None, skip_forward=False
         changepoint = linked = web = None
         if confirm is None and about_web:     # an informational web question: "412 km holds" decides a dispute
             web = web_knowledge.answer_contested(db, current, resolution, now)
+        if confirm is None and web is None and current["scope"].startswith("web:action:"):
+            # PREDICTIVE: the answer to an action task's views question names the view that is right for its place;
+            # nervous stores it as the place's correction (an answer naming no offered view records nothing)
+            from ..nervous import forethought
+            web = forethought.answer(db, current, resolution, now)
         if confirm is not None:
             if about_web:
                 web = web_knowledge.apply_review(db, current, confirm, now)

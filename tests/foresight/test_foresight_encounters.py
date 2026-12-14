@@ -70,8 +70,13 @@ def test_the_write_outcomes_are_pure_and_count_only_mcp_writes():
            {"n": 3, "landed": True, "tool": "update_item", "key": "mug", "args": "a"}]
     out = encounters.write_outcomes(log, ("get_item", "list_items"))
     assert out == {"writes": 2, "dropped": 1, "reads": {"get_item": 1}, "repeats": 1, "repeats_of_landed": 0,
-                   "repeats_uncertain": 0}
-    assert encounters.write_outcomes(log, ("fresh_item",))["repeats_uncertain"] == 1
+                   "repeats_uncertain": 0, "retries_after_failure": 1}
+    blind = encounters.write_outcomes(log, ("fresh_item",))           # the read between is not a truthful view here
+    assert (blind["repeats_uncertain"], blind["retries_after_failure"]) == (1, 0)
+    landed = [dict(e, landed=True) if e.get("n") == 2 else e for e in log]   # a truthful read showed the change
+    assert {k: encounters.write_outcomes(landed, ("get_item",))[k] for k in
+            ("repeats_of_landed", "repeats_uncertain", "retries_after_failure")} == \
+        {"repeats_of_landed": 1, "repeats_uncertain": 0, "retries_after_failure": 0}
 
 
 @pytest.mark.parametrize("repeat", [None, 1.0])
