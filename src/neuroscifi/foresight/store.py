@@ -654,8 +654,9 @@ def delete_correction(db, correction_id: str) -> int:
 
 def forget_scope(db, scope: str) -> dict:
     """The forget of a scope: its corrections, its decision records (their references with them) and its local
-    associations in every version go."""
-    _scope(scope)
+    associations in every version go. The `shared` scope may be forgotten too (it holds associations only: words
+    and counts that crossed from every scope)."""
+    _scope(scope, shared=True)
     with transaction(db):
         return {"corrections": db.execute("DELETE FROM foresight_corrections WHERE scope=?", (scope,)).rowcount,
                 "decisions": db.execute("DELETE FROM foresight_decisions WHERE scope=?", (scope,)).rowcount,

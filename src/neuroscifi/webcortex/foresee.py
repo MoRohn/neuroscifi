@@ -334,33 +334,11 @@ class Adapter:
         self.situation = situation(self.pages, self.run.scored(everything) if everything else [], stale=stale)
 
     def estimate(self) -> dict | None:
-        """The learned estimate for moving a candidate from another origin forward (class docstring): {"version",
-        "assoc", "estimate" (an estimate.Estimate, None when nothing is held), "supported"}; None when nothing learned
-        is read (mode observe, the part `intuition` off, or no version)."""
-        from functools import reduce
-        from ..foresight import store as fstore
-        from ..foresight.estimate import Table, binary_estimate, merge
+        """The learned estimate for moving a candidate from another origin forward (class docstring, `learned`);
+        None when nothing learned is read (mode observe, the part `intuition` off, or no version)."""
         if self.mode not in ("shadow", "active") or "intuition" not in self.parts:
             return None
-        db = self.run.db
-        version = fstore.current(db, "adopted") if self.mode == "active" else (
-            fstore.current(db, "shadow") or fstore.current(db, "adopted"))
-        if version is None:
-            return None
-        shared = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY)
-        rows = [shared] if shared is not None and shared["state"] == "active" else []
-        if not rows:
-            for a in fstore.assoc_rows(db, version, scope=self.scope, kind="order"):
-                cues, choice = relations.parse_key(a["key"])
-                if choice == SEEK and "redundant_confirmation" in cues:
-                    rows.append(a)
-        if not rows:
-            return {"version": version, "assoc": (), "estimate": None, "supported": False}
-        table, now = Table(), self.run.clock()
-        table.load(relations.SHARED_ORDER_KEY, reduce(merge, [fstore.cell_of(a) for a in rows]))
-        found = binary_estimate(table.cell(relations.SHARED_ORDER_KEY, now), now)
-        return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found,
-                "supported": not found.abstained and found.forecast > 0.5}
+        return learned(self.run.db, self.scope, self.mode, self.run.clock())
 
     # ---- what is read -----------------------------------------------------------------------------------------------
     def _sources(self) -> dict:
@@ -575,6 +553,33 @@ class Adapter:
             self._resolve_missing()
         except Exception as exc:   # noqa: BLE001 - foresight never costs the task anything
             self._failed(exc)
+
+
+def learned(db, scope: str, mode: str, now: float) -> dict | None:
+    """The learned estimate of Adapter's THE ESTIMATE for a research scope: {"version", "assoc" (ids read),
+    "estimate" (an estimate.Estimate, None when nothing is held), "supported"}; None when the mode's version does
+    not exist (mode active: the adopted one; shadow: the shadow one, else the adopted one)."""
+    from functools import reduce
+    from ..foresight import store as fstore
+    from ..foresight.estimate import Table, binary_estimate, merge
+    version = fstore.current(db, "adopted") if mode == "active" else (
+        fstore.current(db, "shadow") or fstore.current(db, "adopted"))
+    if version is None:
+        return None
+    shared = fstore.assoc_row(db, version, relations.SHARED_SCOPE, "order", relations.SHARED_ORDER_KEY)
+    rows = [shared] if shared is not None and shared["state"] == "active" else []
+    if not rows:
+        for a in fstore.assoc_rows(db, version, scope=scope, kind="order"):
+            cues, choice = relations.parse_key(a["key"])
+            if choice == SEEK and "redundant_confirmation" in cues:
+                rows.append(a)
+    if not rows:
+        return {"version": version, "assoc": (), "estimate": None, "supported": False}
+    table = Table()
+    table.load(relations.SHARED_ORDER_KEY, reduce(merge, [fstore.cell_of(a) for a in rows]))
+    found = binary_estimate(table.cell(relations.SHARED_ORDER_KEY, now), now)
+    return {"version": version, "assoc": tuple(a["id"] for a in rows), "estimate": found,
+            "supported": not found.abstained and found.forecast > 0.5}
 
 
 # ---- the sentence -----------------------------------------------------------------------------------------------------
