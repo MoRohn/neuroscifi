@@ -1,1 +1,9 @@
-"""PREDICTIVE programme: foresight measurements that run through the product's own offline paths."""
+"""The PREDICTIVE evaluator (development only; every figure it produces is labelled exploratory, not evidence).
+Measurement only: no product module imports this package.
+
+  encounters.py   the directive's acceptance story (E1, E2, E3, E5) as tasks of the record service's echo and
+                  stale-mirror variants and their harmless lookalikes, in practice / calibration / unseen evaluation /
+                  retention / changed / adaptation blocks, run through the nervous evaluator's own run harness
+  funnel.py       the opportunity funnel over a run directory's records (plan accepted ... reflex succeeded)
+"""
+__all__: list[str] = []

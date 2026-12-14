@@ -158,20 +158,26 @@ def _start(task, individual: Path, workdir: Path):
         world = splits.build(task.world_args(), root=str(workspace))
         world.start()
         state = os.path.relpath(world.state_path, workspace)
-        command = ["python3", "-I", "records_server.py", "mcp", state] + [str(x) for x in (world.fault() or ())]
+        command = ["python3", "-I", "records_server.py", "mcp", state] + [str(x) for x in (world.fault() or ())] \
+            + world.view_args()
         noun = world_store._slug(world._initial["schema"]["noun"])
         plural = world_store._slug(world._initial["schema"]["plural"])
         argv = ["nervous", "grant", "service", f"records-{world.theme}", "--command", " ".join(command),
                 "--up-to", task.grant_risk, "--tasks", "1000", "--ops", "100000", "--note", "evaluator"]
         for prefix, risk in TOOL_RISKS.items():
             argv += ["--tool-risk", f"{prefix}{plural if prefix in PLURAL_TOOLS else noun}={risk}"]
+        for name in world.view_tools():             # PREDICTIVE fixtures: a second view's read-only tool
+            argv += ["--tool-risk", f"{name}=observe"]
         return world, [argv]
     raise ValueError(f"family {task.family} is not driven here: {NOT_DRIVEN.get(task.family)}")
 
 
-def _gateway(model: str, seed: int, task, errors, model_db, standin_mode: str = "default"):
+def _gateway(model: str, seed: int, task, errors, model_db, standin_mode: str = "default", repeat=None):
     if model == "standin" and standin_mode == naive.MODE:
         return naive.NaiveGateway(_seed_of("standin", seed, task.id), errors)
+    if model == "standin" and repeat is not None:            # (p, check view): the stand-in's repeat knob
+        return standin.StandinGateway(_seed_of("standin", seed, task.id), errors, repeat=repeat[0],
+                                      check_view=repeat[1])
     if model == "standin":
         return standin.StandinGateway(_seed_of("standin", seed, task.id), errors)
     return None                                  # live: made per task id inside drive
@@ -199,16 +205,19 @@ def _cancel(db, task_id, now) -> None:
 
 
 def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, model: str = "standin",
-          model_db=None, task_seconds: int = TASK_SECONDS, clock=time.time, standin_mode: str = "default") -> dict:
-    """One task (module docstring); its record."""
+          model_db=None, task_seconds: int = TASK_SECONDS, clock=time.time, standin_mode: str = "default",
+          repeat=None, observe=None) -> dict:
+    """One task (module docstring); its record. `repeat` (the stand-in's repeat knob, standin.py) and `observe`
+    (observe(world, task) -> dict, read on the evaluator's side after the checker, kept as the record's `world`) are
+    the PREDICTIVE fixtures' hooks; neither is given by the default run, whose records stay as they were."""
     from neuroscifi.nervous import record, runner
     from neuroscifi.webcortex import orchestrator
     started = clock()
     which = paraphrase(seed, task)
     objective = task.objectives[which]
-    gateway = _gateway(model, seed, task, errors, model_db, standin_mode)
+    gateway = _gateway(model, seed, task, errors, model_db, standin_mode, repeat)
     world, grant_argvs = _start(task, path, workdir)
-    granted, task_id, row, harness = [], None, None, None
+    granted, task_id, row, harness, seen = [], None, None, None, None
     try:
         for argv in grant_argvs:
             granted.append(common.owner(argv, path)["id"])
@@ -224,6 +233,8 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
             harness = "evaluator_time_limit"
             _cancel(db, task_id, clock())
         verdict, detail = task.check(world.state())
+        if observe is not None:
+            seen = observe(world, task)
     finally:
         for grant_id in granted:
             with contextlib.suppress(Exception):
@@ -266,6 +277,8 @@ def drive(db, path: Path, arm, task, *, seed: int, errors: dict, workdir: Path, 
            "standin": dict(gateway.stats, errors=errors,
                            tokens=naive.TOKENS_ARE if isinstance(gateway, naive.NaiveGateway) else standin.TOKENS_ARE)
            if isinstance(gateway, standin.StandinGateway) else None}
+    if observe is not None:
+        out["world"] = seen
     return out
 
 
@@ -318,6 +331,10 @@ def _label(model: str, standin_mode: str, live: str) -> str:
 def _meta(args, arm_list, families) -> dict:
     mode = getattr(args, "standin", "default")
     named = {"standin": mode} if mode != "default" else {}          # the default run's meta.json stays as it was
+    if getattr(args, "repeat_old", None) is not None:
+        named |= {"repeat_old": args.repeat_old, "check_view": args.check_view}
+    if getattr(args, "curriculum_name", None):
+        named["curriculum"] = args.curriculum_name
     return named | {
             "schema": "nsf.nervous.eval.run/1", "split": SPLIT, "families": list(families),
             "not_driven": {f: NOT_DRIVEN[f] for f in NOT_DRIVEN}, "arms": [a.describe() for a in arm_list],
@@ -340,12 +357,17 @@ def run_tasks(args) -> dict:
         meta_path.write_text(json.dumps(_meta(args, arm_list, families), indent=1, sort_keys=True) + "\n")
     records_path = run_dir / "records.jsonl"
     done = {(r.get("arm"), r.get("seed"), r.get("task") or r.get("after")) for r in _records(records_path)}
-    order = curriculum(families, args.limit)
+    # PREDICTIVE fixtures: `args.curriculum` (seed -> tasks), when an evaluator hands one in, replaces the families'
+    # development curriculum (acceptance/foresight/encounters.py); the default run never sets it
+    external = getattr(args, "curriculum", None)
+    order = curriculum(families, args.limit) if external is None else None
     from neuroscifi.instance import store
     for seed in args.seeds:
         for arm in arm_list:
             path = _individual(run_dir, arm, seed)
             db = store.open_existing(path)
+            if external is not None:
+                order = external(seed)
             try:
                 for n, task in enumerate(order):
                     if STOP["asked"]:
@@ -353,7 +375,9 @@ def run_tasks(args) -> dict:
                     if (arm.name, seed, task.id) not in done:
                         rec = drive(db, path, arm, task, seed=seed, errors=args.errors, workdir=run_dir / "w",
                                     model=args.model, model_db=args.model_db, task_seconds=args.task_seconds,
-                                    standin_mode=getattr(args, "standin", "default"))
+                                    standin_mode=getattr(args, "standin", "default"),
+                                    repeat=None if getattr(args, "repeat_old", None) is None else
+                                    (args.repeat_old, args.check_view), observe=getattr(args, "observe", None))
                         rec["order"] = n
                         _append(records_path, rec)
                         if args.verbose:
@@ -609,6 +633,11 @@ def parse(argv=None):
     p.add_argument("--model", choices=("standin", "live"), default="standin")
     p.add_argument("--standin", choices=("default", naive.MODE), default="default",
                    help="stand-in only: naive fills tool arguments only from what the loop showed (naive.py)")
+    p.add_argument("--repeat-old", type=float, default=None, dest="repeat_old",
+                   help="default stand-in only: after its check read shows the old value of a record it just wrote, "
+                        "repeat the write with this probability (standin.py; off unless given)")
+    p.add_argument("--check-view", choices=("usual", "second"), default="usual",
+                   help="with --repeat-old: the stand-in's check read uses the usual reader or the second view")
     p.add_argument("--model-db", default=None, help="live only: the individual whose answer model is used")
     p.add_argument("--i-have-the-owners-word", action="store_true", dest="owners_word",
                    help="live only: the owner agreed to this run on the live model")
@@ -621,6 +650,9 @@ def parse(argv=None):
         p.error("--model live is refused without --i-have-the-owners-word: the lead decides it with the owner")
     if args.model == "live" and args.standin != "default":
         p.error("--standin chooses the stand-in's mode; it has no meaning with --model live")
+    if args.repeat_old is not None and (args.model != "standin" or args.standin != "default"
+                                        or not 0.0 <= args.repeat_old <= 1.0):
+        p.error("--repeat-old is a probability for the default stand-in only")
     if args.model == "live" and not args.model_db:
         p.error("--model live needs --model-db (the individual whose answer model settings are used)")
     args.arms = [a for a in args.arms.split(",") if a]

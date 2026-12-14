@@ -24,7 +24,7 @@ from __future__ import annotations
 import copy
 
 from . import store
-from .common import FAULT_RATE, Draw, World, WorldError, digest
+from .common import ECHO_DROP_RATE, FAULT_RATE, MIRROR_LAGS, Draw, World, WorldError, digest
 
 # ---- vocabulary pools -----------------------------------------------------------------------------------------------
 
@@ -729,7 +729,24 @@ class RecordWorld(World):
         self.store = None
 
     def fault(self):
+        if self.variant == "echo":
+            return (self.key("echo-fault").hex(), ECHO_DROP_RATE)
         return (self.key("fault").hex(), FAULT_RATE) if self.variant == "faulty" else None
+
+    def view(self) -> str | None:
+        """The store's second view (store.py, THE SECOND VIEWS): None for the four curriculum variants."""
+        if self.variant in ("echo", "echo_lookalike"):
+            return "echo"
+        if self.variant == "stale_mirror":
+            return f"mirror:{Draw(self.key('mirror')).choice(MIRROR_LAGS)}"
+        if self.variant == "stale_mirror_lookalike":
+            return "mirror:0"
+        return None
+
+    def write_log(self) -> list:
+        """The store's write and read log (store.py, THE WRITE LOG): for the evaluator's checker side only, never
+        shown to the model or the loop (the stand-in's guard trips on it)."""
+        return copy.deepcopy((self.store.read() if self.store is not None else self._initial).get("_log") or [])
 
     def initial_state(self) -> dict:
         return copy.deepcopy(self._initial)
