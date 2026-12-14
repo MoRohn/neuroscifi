@@ -35,8 +35,11 @@ MODES = {
     "observe": "observing: decisions are recorded; nothing drawn from them is used",
     "shadow": ("in shadow: decisions are recorded and the version on trial notes what it would have chosen; that "
                "changes nothing"),
-    "active": ("active: the version in use may change which check is made first or when to pause; permissions, "
-               "checks and their results never change"),
+    "active": ("active: the fixed rules act (an update only the service acknowledged is read back once, an update "
+               "whose outcome is uncertain is not repeated before a reading settles it, an update the readings show "
+               "did not land is made once more), your correction of a place chooses which view the final check reads "
+               "there, and the version in use may change which view is read first or when to pause; permissions and "
+               "the words a check gives its result never change"),
 }
 MODE = "Foresight is MODE."
 MODE_SET = "Foresight is now MODE."
