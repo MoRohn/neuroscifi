@@ -89,8 +89,8 @@ import stat
 from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
-from . import (authority, channels, config, derived, environments, experience, hygiene, intent, levels, places,
-               record, reflex, routing, sidecar, trials, verify, vocab, words)
+from . import (authority, channels, config, derived, environments, experience, forethought, hygiene, intent, levels,
+               places, record, reflex, routing, sidecar, trials, verify, vocab, words)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -272,6 +272,7 @@ class Result:
     operations: list = field(default_factory=list)  # v1 N2: each changing operation performed ({"op", "said"})
     place_compared: bool = False        # v1 N2: the whole place was compared before and after; nothing else changed
     reconciled: dict | None = None      # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+    foresight: dict | None = None       # PREDICTIVE: what foresight checked, why it paused, what stays uncertain
 
 
 @dataclass
@@ -539,6 +540,8 @@ class Loop:
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
         held = self.s.task.get("checkpoint") or {}
         self.reconcile_ref: dict | None = held.get("reconcile") if isinstance(held.get("reconcile"), dict) else None
+        # PREDICTIVE: foresight's consumer, None unless the individual's foresight mode is on (nothing runs off)
+        self.fs: forethought.Forethought | None = forethought.Forethought.of(self)
 
     # -- time, usage, lease, events --
     def now(self) -> float:
@@ -671,6 +674,12 @@ class Loop:
             raise Stop(word)
         if self.env_for(self.env.grant_id) is None:
             raise Stop("grant_revoked")
+
+    def place_identity(self) -> str:
+        """The place as its grant holds it (the scope value: the folder's whole path, the server, the domain), the
+        identity of foresight's scope; the environment's id when the grant is gone."""
+        grant = next((g for g in authority.load(self.db) if g.id == self.env.grant_id), None)
+        return grant.scope_value if grant is not None and grant.scope_value else self.env.id
 
     def env_for(self, grant_id: str | None):
         """The Environment of a live grant, built now from its row (places.environment), or None."""
@@ -998,7 +1007,10 @@ class Loop:
     def perform(self, arguments) -> dict:
         pending = self.pending
         if pending is None:
-            return {"result": "not_performed"}
+            note = self.fs.note if self.fs is not None else None
+            if self.fs is not None:
+                self.fs.note = None
+            return {"result": "not_performed"} | ({"foresight": note} if note else {})
         self.execute(pending)
         return {"result": pending.effect.result, "error": pending.effect.error}
 
@@ -1161,6 +1173,10 @@ class Loop:
                 if op is not None:
                     op = self.network(self.relabel(op, value))
         level, device, theta, explored = choice
+        if self.fs is not None:                 # PREDICTIVE: a repeat of an earlier write is checked first (reflex)
+            held = self.fs.before_write(op, self.n + 1)
+            if held is not None:
+                return held
         p = self.percept
         n = self.n + 1
         self.event("decision", {"phase": "decide", "step": n, "level": level, "device": device, "theta": theta,
@@ -1501,6 +1517,9 @@ class Loop:
                 verdict = verify.Verdict("fail", (), 0, 1.0, reader.channel)
             else:
                 verdict = verify.Verdict("unknown", (), 0, 0.0, "none" if after is None else reader.channel)
+        # PREDICTIVE: after an acknowledged write, the one observation foresight decides, before the step is resolved;
+        # it never rewrites the verdict, its channel or any evidence word
+        fact = self.fs.after_write(pending, verdict, after) if self.fs is not None else None
         note = reflection.reflect(pending.before, after, verdict.verdict, effect.result, verdict.unexpected)
         if pending.replay is not None:          # a cached action is never replayed past a failure
             self.cache.confirm(pending.replay.key, verdict.verdict)
@@ -1548,6 +1567,8 @@ class Loop:
             self.failed_keys.add(self.failure_key(op))
         out = {"step": pending.n, "result": effect.result, "verdict": verdict.verdict, "failed": names,
                "unexpected": verdict.unexpected, "changed": note["facts"][:3], "situation": note["situation"]}
+        if fact is not None:
+            out["foresight"] = fact
         if rung is not None:
             out["recovery"] = self.recover(pending, rung)
         if self.percept is not None:
@@ -1566,6 +1587,8 @@ class Loop:
             return "give_up"
         if "retry_same" not in pending.ladder and op.idempotent and \
                 authority.rank(pending.risk) <= authority.rank("reversible"):
+            if self.fs is not None:
+                self.fs.retry_rung(pending)
             return "retry_same"
         others = [lv for lv in self.s.providers if lv in self.s.policy.levels and (lv, self.env.device)
                   not in pending.exclude]
@@ -1652,6 +1675,8 @@ class Loop:
             self.goal, self.goal_channel = verify.Verdict("unknown", (), 0, 0.0, "none"), "none"
             return self.goal
         both = goal + extra
+        if self.fs is not None and goal:
+            self.fs.before_finish()
         with self.track("verifying", "check the goal"):
             p = self.look_again()
             files, why = self.read_paths(sorted(self.goal_paths(both)))
@@ -1852,6 +1877,20 @@ class Loop:
         provider, env = self.s.providers.get("api"), self.env
         if env.kind != "service" or provider is None or not hasattr(provider, "listed"):
             return {}, {verify.ALL: "no_reader"}
+        titled = [s for s in subjects if s is not None]
+        named = self.fs.final_view() if self.fs is not None and titled else None
+        if named is not None:                   # PREDICTIVE: the owner named this place's authoritative view
+            records, why = self.read_through(named, titled)
+            # the whole place is still listed by the reader chosen by shape when there is one (the comparison of the
+            # place needs it), with the goal's records as the named view shows them: a listing answers for every title
+            listed, _ = self.read_records([None])
+            if verify.ALL not in listed:
+                return records, why
+            keys = {verify.record_key(t) for t in titled} & set(records)
+            kept = [r for r in listed[verify.ALL] if not (isinstance(r, dict) and any(
+                isinstance(v, str) and verify.record_key(v) in keys for v in r.values()))]
+            shown = [r for k in sorted(keys) for r in records[k]]
+            return {verify.ALL: kept + shown}, {}
         risks = env.detail.get("tool_risks") or {}
         listed = provider.listed(env)
         every, one = [], []
@@ -1868,6 +1907,8 @@ class Loop:
                 one.append((name, required[0]))
         if len(every) == 1:
             found, why = self.call_reader(every[0], {})
+            if self.fs is not None:
+                self.fs.saw(every[0], found, whole=True)
             if found is not None or not one:
                 return ({verify.ALL: found}, {}) if found is not None else ({}, {verify.ALL: why})
         if len(every) > 1 and not one:
@@ -1878,6 +1919,8 @@ class Loop:
         records, why = {}, {}
         for title in dict.fromkeys(s for s in subjects if s is not None):
             found, word = self.call_reader(tool, {arg: title})
+            if self.fs is not None:
+                self.fs.saw(tool, found, whole=found == [])
             key = verify.record_key(title)
             if found is not None:
                 records[key] = found
@@ -1885,6 +1928,25 @@ class Loop:
                 why[key] = word
         if None in subjects:
             why[verify.ALL] = "no_reader"                    # a record named by no title needs a listing call
+        return records, why
+
+    def read_through(self, view, titles) -> tuple[dict, dict]:
+        """PREDICTIVE (an owner correction, mode active): the goal's titled records read through the view the owner
+        named as authoritative for this place, as `read_records` reads through the reader it chooses by shape."""
+        if view.lister:
+            found, why = self.call_reader(view.tool, {})
+            self.fs.saw(view.tool, found, whole=True)
+            if found is None:
+                return {}, {verify.record_key(t): why for t in titles}
+            return {verify.record_key(t): found for t in titles}, {}
+        records, why = {}, {}
+        for title in dict.fromkeys(titles):
+            found, word = self.call_reader(view.tool, {view.arg: title})
+            self.fs.saw(view.tool, found, whole=found == [])
+            if found is not None:
+                records[verify.record_key(title)] = found
+            else:
+                why[verify.record_key(title)] = word
         return records, why
 
     def call_reader(self, tool: str, arguments: dict) -> tuple[list | None, str | None]:
@@ -2206,6 +2268,8 @@ class Loop:
             result.lost = True
             return result
         if word == "quiet":
+            if self.fs is not None:             # PREDICTIVE: a paused run's open decisions are resolved unknown
+                result.foresight = self.fs.close(None)
             result.paused = True
             return result
         reason = word
@@ -2248,6 +2312,9 @@ class Loop:
         elif outcome in ("unverified", "exhausted") and self.channels:
             channel = verify.weakest(self.channels)
         result.outcome, result.reason, result.channel = outcome, reason, channel
+        if self.fs is not None:                 # PREDICTIVE: every open decision is resolved once, here
+            checked = self.plan is not None and bool(self.plan["goal"]) and self.goal is not None
+            result.foresight = self.fs.close(self.goal.verdict == "pass" if checked else None)
         if reason == "value_not_in_plan" and self.schema_refused:
             result.reason = words.SCHEMA_REASON         # v1 N2: the step word stays; the report says it as it was
         result.usage = self._usage()

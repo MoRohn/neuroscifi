@@ -108,6 +108,21 @@ TEMPLATES["reconciled_done"] = "{Agent} read the place back first: what was aske
 TEMPLATES["reconciled_unknown"] = "{Agent} could not tell whether the earlier cut-off action happened, so nothing " \
                                   "was done: OBJECT."
 RECONCILED_TEMPLATES = {"already_done": "reconciled_done", "unknown": "reconciled_unknown"}
+# --- PREDICTIVE --- what foresight checked after an update the service only acknowledged, why it paused, and what
+# stays uncertain, from its facts alone (nervous/forethought.py; VIEW is a reading tool of the place, shown as named)
+FORESIGHT = {
+    "checked": "The service accepted the update; {agent} checked whether the record changed: VIEW SHOWS.",
+    "noop": "The record already held that value before the update: nothing was changed.",
+    "suppressed": "The record already held the value after the update, so {agent} did not repeat it.",
+    "paused": "The two views disagree. {Agent} paused before repeating the update.",
+    "uncertain": "Whether the update took effect is still uncertain: no view read showed the record.",
+    "disputed": "Which view shows the record as it is remains uncertain until you say which view is authoritative "
+                "here.",
+}
+SHOWS_WORDS = {"changed": "shows the change", "old": "still shows the earlier value",
+               "other": "shows a value that neither the update nor the earlier reading had",
+               "not_shown": "shows nothing of the record"}
+FORESIGHT_SHOWN = 4
 
 def trashed(undo) -> list:
     """(path, place in the trash) of each removal the undo notes say went to the trash."""
@@ -138,6 +153,26 @@ def sentence(outcome: str, channel: str, objective: str, reason: str | None = No
         else reason_words(reason)                                                       # S2b
     text = text.replace("REASON", said).replace("COUNT", str(performed))
     return text.replace("OBJECT", obj)                    # last: the objective's own words are never replaced
+
+
+def foresight_words(facts, name: str | None = None) -> list:
+    """The limitations of foresight's facts (FORESIGHT): each view checked and what it showed (at most
+    FORESIGHT_SHOWN), a repeat not made, a pause before one, a no-op, and what stays uncertain; nothing for no facts."""
+    out = []
+    checked = [f for f in facts if f.get("kind") == "checked" and f.get("shows") in SHOWS_WORDS]
+    for f in checked[:FORESIGHT_SHOWN]:
+        out.append(agent_words.words(FORESIGHT["checked"], name).replace("SHOWS", SHOWS_WORDS[f["shows"]])
+                   .replace("VIEW", str(f.get("view") or "a view")[:80]))
+    kinds = [f.get("kind") for f in facts]
+    for kind in ("noop", "suppressed", "paused"):
+        if kind in kinds:
+            out.append(agent_words.words(FORESIGHT[kind], name))
+    uncertain = [f for f in facts if f.get("kind") == "uncertain"]
+    if any(f.get("contradiction") for f in uncertain):
+        out.append(FORESIGHT["disputed"])
+    elif uncertain:
+        out.append(FORESIGHT["uncertain"])
+    return out
 
 
 def undo_words(undo, operations=()) -> list:
@@ -181,7 +216,7 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
           performed: int = 0, reflex: bool = False, skill: str | None = None, undo=(), name: str | None = None,
           checked=(), unchecked: bool = False, not_checked=(), not_found: str | None = None,
           place: str | None = None, other_changes=(), place_unchecked: str | None = None, operations=(),
-          place_compared: bool = False, reconciled: dict | None = None) -> dict:
+          place_compared: bool = False, reconciled: dict | None = None, foresight=()) -> dict:
     """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
     said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
     read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
@@ -194,7 +229,8 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
     `action.operations`; `place_compared`, the whole place was listed before and after and nothing else changed
     (LIMITATIONS["untouched"]); the undo that really exists (`undo_words`); `reconciled` (K10), what the read-back of
     an earlier cut-off operation found ({"task", "operation", "found"}), said first and kept under
-    `action.reconciled`."""
+    `action.reconciled`. PREDICTIVE: `foresight`, the facts of foresight's consumer (loop.Result.foresight), said in
+    `foresight_words` and kept under `action.foresight` (absent when there are none)."""
     if outcome not in vocab.EPISODE_OUTCOMES or channel not in vocab.CHANNELS:
         raise ValueError("an outcome and a channel are vocabulary words")
     if unchecked and outcome != "unverified":
@@ -233,6 +269,7 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
     if outcome == "refused" and reason == "risk_above_grant" and not performed and intent.asks_permanence(objective):
         limitations.append(LIMITATIONS["permanent"])
     limitations += undo_words(undo, operations)
+    limitations += foresight_words(foresight, name)
     shown_as = "independent" if outcome == "verified" and "read_back" in evidence else channel
     action = {"episode": episode, "outcome": outcome, "channel": channel, "steps": int(steps),
               "levels": [lv for lv in vocab.LEVELS if lv in set(levels)], "reflex": bool(reflex),
@@ -250,6 +287,8 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         action["place_compared"] = True
     if reconciled:
         action["reconciled"] = dict(reconciled)
+    if foresight:
+        action["foresight"] = [dict(f) for f in foresight]
     text = sentence(outcome, shown_as, objective, reason, performed=performed, name=name, unchecked=unchecked,
                     in_part=in_part)
     if not_found is not None:
@@ -262,5 +301,6 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
             "sources": [], "limitations": limitations, "live": False, "action": action}
 
 
-__all__ = ["LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "RECONCILED_WORDS", "TEMPLATES", "TRASH", "UNDO_WORDS", "build",
-           "reason_words", "reconciled_words", "sentence", "trashed", "undo_words"]
+__all__ = ["FORESIGHT", "LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "RECONCILED_WORDS", "TEMPLATES", "TRASH",
+           "UNDO_WORDS", "build", "foresight_words", "reason_words", "reconciled_words", "sentence", "trashed",
+           "undo_words"]

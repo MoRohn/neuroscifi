@@ -167,7 +167,8 @@ def settle(db, task, services, result: loop.Result) -> dict:
                        place=result.place, other_changes=result.other_changes,
                        place_unchecked=result.place_unchecked, operations=result.operations,
                        place_compared=result.place_compared, reconciled=result.reconciled,
-                       reflex=result.skill is not None, skill=result.skill)
+                       reflex=result.skill is not None, skill=result.skill,
+                       foresight=(result.foresight or {}).get("facts") or ())
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
     usage = {"usage": result.usage} if result.usage is not None else {}
     with store.write(db):
