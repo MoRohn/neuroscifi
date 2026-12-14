@@ -310,7 +310,11 @@ COUNT_CAPTURES = """() => { window.__captures = 0;
     const md = MediaDevices.prototype, real = md.getUserMedia;
     md.getUserMedia = function (c) { window.__captures += 1; return real.call(this, c); }; }"""
 # a voice session the page may capture in, with the reply spoken (O31): the server's session and lease answered here
-ALLOWED = """() => { const c = window.__nsfVoice.client;
+# Written once the panel's first reading of the voice services has landed (voice-ui.mjs refreshStatus, on mount):
+# a reading that lands later sets voiceIn and voiceOut back to what the services say, and the tap then opens the
+# voice page instead of capturing (red ci 49319423785, B6: on the slower runner the reading came after this)
+ALLOWED = """async () => { const c = window.__nsfVoice.client, health = document.querySelector('.nsfv-health');
+    while (health && health.textContent.startsWith('Checking')) await new Promise((ok) => setTimeout(ok, 20));
     c.t.post = async (op) => (op === 'capture' ? { granted: true } : {});
     Object.assign(c, { session: 'ask-a', mode: 'voice_text', consented: true, consentedHere: true, voiceIn: true,
                        voiceOut: true, outputMuted: false, blocked: false });

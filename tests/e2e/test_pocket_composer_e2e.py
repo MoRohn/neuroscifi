@@ -260,7 +260,11 @@ COUNT_CAPTURES = """() => { window.__captures = 0;
     md.getUserMedia = function (c) { window.__captures += 1; return real.call(this, c); }; }"""
 # the test's Spark has no voice address: it also answers what the client sends of the engine's fake microphone (silence
 # in Chromium; a tone in Playwright's WebKit, which the client hears as speech and uploads: two 404s before this line)
-ALLOWED = """() => { const c = window.__nsfVoice.client;
+# Written once the panel's first reading of the voice services has landed (voice-ui.mjs refreshStatus, on mount):
+# a reading that lands later sets voiceIn and voiceOut back to what the services say, and the tap then opens the
+# voice page instead of capturing (red ci 49319423785, B6: on the slower runner the reading came after this)
+ALLOWED = """async () => { const c = window.__nsfVoice.client, health = document.querySelector('.nsfv-health');
+    while (health && health.textContent.startsWith('Checking')) await new Promise((ok) => setTimeout(ok, 20));
     c.t.post = async (op) => (op === 'capture' ? { granted: true } : {});
     c.t.audio = async () => ({});
     Object.assign(c, { session: 'ask-b', mode: 'voice_text', consented: true, consentedHere: true, voiceIn: true,
