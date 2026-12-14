@@ -11,7 +11,7 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,155 tests** in the suite (collected on 2026-12-14 with foresight, branch `pl-eval`; 19,630 on 2026-12-13, the 1.0 release candidate at `f4557e07`), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); 27 JavaScript checks. On the DGX Spark the tests are run folder by folder; CI runs them as 14 jobs side by side |
+| Quality gate (`bash scripts/check.sh`) | **20,242 tests** in the suite (collected on 2026-12-14 with foresight and its repairs, branch `pl-fix`; 20,155 earlier that day on branch `pl-eval`; 19,630 on 2026-12-13, the 1.0 release candidate at `f4557e07`), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); 27 JavaScript checks. On the DGX Spark the tests are run folder by folder; CI runs them as 14 jobs side by side |
 | Browser end-to-end (`tests/e2e`) | **903 tests** in Chromium, in 48 files (collected on 2026-12-13; 2 tests for WebKit only are left out), each file run alone; a test aborted by a change of the host's network is run once more and named. The two voice files use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file); the cause is not known. The same tests can run in Playwright's WebKit, in a container; that is not Safari ([Testing](../operations/TESTING.md)) |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](../quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
