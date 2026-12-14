@@ -36,6 +36,9 @@ CONVERSATION_RESEARCH_LIMIT = 8
 CONVERSATION_RESEARCH_WINDOW = 600.0
 MAX_SPOKEN_SENTENCES = 2
 HISTORY_ITEMS = 5
+# a task's status in the words voice says (never the raw status: "partial"); governance._HISTORY_STATES is this set
+STATUS_WORDS = {"completed": "finished", "partial": "finished with a partial result", "failed": "failed",
+                "cancelled": "cancelled", "queued": "waiting to start"}
 MAX_SPOKEN_WORDS = 70
 LABEL_TEMPLATE = "Template reply (no model involved)"
 LABEL_EXTRACTIVE = "Extractive summary (quoted evidence); advanced reasoning unavailable"
@@ -526,9 +529,7 @@ class Bridge:
         last = str(ctx.get("last_objective") or "").strip()[:300]
         if not rows and not last:
             return _say("history", "You haven't asked me to research anything yet.")
-        words = {"completed": "finished", "partial": "finished with a partial result", "failed": "failed",
-                 "cancelled": "cancelled", "queued": "waiting to start"}
-        state = (lambda st: words.get(st, "still in progress"))
+        state = (lambda st: STATUS_WORDS.get(st, "still in progress"))
         speech = []
         if last:
             speech.append(f"In this conversation you last asked about {last[:160]}.")
@@ -793,9 +794,26 @@ class Bridge:
                                                         "stops listening.")
 
 
+def _changed(wc) -> list[str]:
+    """What voice says of a what-changed answer (webcortex/whatchanged.py): the server's sentence, then the parts found
+    but not settled (nobody accepted them; those not established are named in the sentence already) and how many
+    items are still open."""
+    from ..webcortex.whatchanged import FIELDS
+    out = [wc["sentence"]] if wc.get("sentence") else []
+    loose = [n.replace("_", " ") for n in FIELDS if n != "unsettled" and not (wc.get(n) or {}).get("settled", True)
+             and n not in (wc.get("uncertain") or ())]
+    if loose:
+        out.append(f"Not settled yet: {', '.join(loose)}.")
+    n = len((wc.get("unsettled") or {}).get("value") or [])
+    if n:
+        out.append(f"{n} item{'s are' if n != 1 else ' is'} still open.")
+    return out
+
+
 def _resumed(answer) -> Reply:
     """V1 K3, K4: a reply for submit's answers that queue nothing (a state card, a project choice, one question). The
-    card's goal and next step are said; the task is the reply's task, whose card the console and Pocket show."""
+    card's goal (its status in plain words) and next step are said, and for "what changed" what changed (_changed);
+    the task is the reply's task, whose card the console and Pocket show."""
     kind = answer.get("kind")
     if kind in ("which_task", "which_project"):
         return _say("clarify", answer["question"])
@@ -805,10 +823,11 @@ def _resumed(answer) -> Reply:
     if not card:
         return _say("continue_research", answer.get("said") or "There is no earlier work of yours to pick up.")
     goal, step = card["goal"], card.get("next_step") or {}
-    line = f"We were on: {goal['objective'][:200]} ({goal['status']})."
+    line = f"We were on: {goal['objective'][:200]} ({STATUS_WORDS.get(goal['status'], 'still in progress')})."
     if step.get("question_id"):
         line += f" Question {step['question_id']} is waiting for your answer."
-    reply = Reply("continue_research", speech=[line], text=line, task_id=goal["task_id"],
+    said = [line] + (_changed(answer["what_changed"]) if kind == "what_changed" and answer.get("what_changed") else [])
+    reply = Reply("continue_research", speech=said, text=" ".join(said), task_id=goal["task_id"],
                   actions=[{"kind": "context", "last_task_id": goal["task_id"],
                             "last_objective": goal["objective"][:300]}])
     reply.about.append(("task", goal["task_id"]))

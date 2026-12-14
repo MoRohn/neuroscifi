@@ -156,8 +156,16 @@ def build(db, task_id, now) -> dict:
     for name in FIELDS:
         if out[name]["value"] is None and name not in uncertain and not out[name]["settled"]:
             uncertain.append(name)
-    affected = premises.affected_tasks(db, changed[0][0]["id"]) if changed else []
+    affected, answers = [], set()           # one row per earlier answer: found and used, it rests on it once
+    for a in premises.affected_tasks(db, changed[0][0]["id"]) if changed else []:
+        if a["task_id"] not in answers:
+            answers.add(a["task_id"])
+            affected.append(a)
+    cut = triage.not_counted(db, task_id)
+    if cut:
+        uncertain.append("updates")
     result = {"task_id": task_id, **out, "uncertain": uncertain, "updates": triage.counts(db, task_id),
+              "updates_not_counted": cut,
               "affected": [{k: a[k] for k in ("task_id", "knowledge_id", "relation", "says")} for a in affected],
               "as_of": now}
     result["sentence"] = sentence(result)
@@ -172,6 +180,10 @@ def sentence(r) -> str:
         parts.append(f"Of {u['sources']} new source{'s' if u['sources'] != 1 else ''} ({u['distinct']} distinct), "
                      f"{u['by_class']['changes']} change{'s' if u['by_class']['changes'] != 1 else ''} what is held "
                      f"and {u['by_class']['confirms']} confirm{'s' if u['by_class']['confirms'] == 1 else ''} it.")
+    if r.get("updates_not_counted"):
+        n = r["updates_not_counted"]
+        parts.append(f"{n} more listed update{'s were' if n != 1 else ' was'} not kept, so "
+                     f"{'they are' if n != 1 else 'it is'} not counted.")
     prior, fact = r["prior_conclusion"]["value"], r["decisive_fact"]["value"]
     if fact and fact.get("statement") and prior and prior.get("statement"):
         parts.append(f"Before: «{prior['statement'][:160]}». Now: «{fact['statement'][:160]}»"

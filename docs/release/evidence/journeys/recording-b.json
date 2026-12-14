@@ -7,14 +7,14 @@
  "steps": [
   {
    "note": "a report made from the owner's file was written",
-   "now": 876,
+   "now": 820,
    "shown": {
     "write": {
      "action": "new",
      "already": false,
      "kept": 0,
      "path": "/home/owner/work/summary.html",
-     "sha256": "9d6a0372de537f939710109df5593201978c84229a6e367a4f60559e59069f2c",
+     "sha256": "c7fa1cc576f89e89603f58aaf60f2b1672c8d67f0e7ff9c25fdf94546ce754bc",
      "status": "written"
     }
    },
@@ -74,12 +74,12 @@
   },
   {
    "note": "what would change, shown before anything is written",
-   "now": 1335,
+   "now": 1315,
    "shown": {
     "preview": {
      "action": "merge",
      "conflicts": [],
-     "diff": "--- summary.html (now)\n+++ summary.html (after)\n@@ -1 +1 @@\n-<table class=\"nsf-table\" id=\"nsf-4c52261940\"><caption>Note from me: compare with last quarter. sales.csv<br><span class=\"description\">The table sales.csv as it is: 6 rows, 2 columns. Made by the system from sales.csv; not evidence.</span></caption><thead><tr><th scope=\"col\">month</th><th scope=\"col\">sales</th></tr></thead><tbody><tr><th scope=\"row\">jan</th><td class=\"num\">10</td></tr><tr><th scope=\"row\">feb</th><td class=\"num\">50</td></tr><tr><th scope=\"row\">mar</th><td class=\"num\">78</td></tr><tr><th scope=\"row\">apr</th><td class=\"num\">31</td></tr><tr><th scope=\"row\">may</th><td class=\"num\">53</td></tr><tr><th scope=\"row\">jun</th><td class=\"num\">50</td></tr></tbody></table>\n+<table class=\"nsf-table\" id=\"nsf-2df737bfb6\"><caption>Note from me: compare with last quarter. sales.csv<br><span class=\"description\">The table sales.csv as it is: 6 rows, 2 columns. Made by the system from sales.csv; not evidence.</span></caption><thead><tr><th scope=\"col\">month</th><th scope=\"col\">sales</th></tr></thead><tbody><tr><th scope=\"row\">jan</th><td class=\"num\">10</td></tr><tr><th scope=\"row\">feb</th><td class=\"num\">50</td></tr><tr><th scope=\"row\">mar</th><td class=\"num\">78</td></tr><tr><th scope=\"row\">apr</th><td class=\"num\">31</td></tr><tr><th scope=\"row\">may</th><td class=\"num\">53</td></tr><tr><th scope=\"row\">jun</th><td class=\"num\">51</td></tr></tbody></table>\n",
+     "diff": "--- summary.html (now)\n+++ summary.html (after)\n@@ -1 +1 @@\n-<table class=\"nsf-table\" id=\"nsf-489473e389\"><caption>Note from me: compare with last quarter. sales.csv<br><span class=\"description\">The table sales.csv as it is: 6 rows, 2 columns. Made by the system from sales.csv; not evidence.</span></caption><thead><tr><th scope=\"col\">month</th><th scope=\"col\">sales</th></tr></thead><tbody><tr><th scope=\"row\">jan</th><td class=\"num\">10</td></tr><tr><th scope=\"row\">feb</th><td class=\"num\">50</td></tr><tr><th scope=\"row\">mar</th><td class=\"num\">78</td></tr><tr><th scope=\"row\">apr</th><td class=\"num\">31</td></tr><tr><th scope=\"row\">may</th><td class=\"num\">53</td></tr><tr><th scope=\"row\">jun</th><td class=\"num\">50</td></tr></tbody></table>\n+<table class=\"nsf-table\" id=\"nsf-fb0e25a460\"><caption>Note from me: compare with last quarter. sales.csv<br><span class=\"description\">The table sales.csv as it is: 6 rows, 2 columns. Made by the system from sales.csv; not evidence.</span></caption><thead><tr><th scope=\"col\">month</th><th scope=\"col\">sales</th></tr></thead><tbody><tr><th scope=\"row\">jan</th><td class=\"num\">10</td></tr><tr><th scope=\"row\">feb</th><td class=\"num\">50</td></tr><tr><th scope=\"row\">mar</th><td class=\"num\">78</td></tr><tr><th scope=\"row\">apr</th><td class=\"num\">31</td></tr><tr><th scope=\"row\">may</th><td class=\"num\">53</td></tr><tr><th scope=\"row\">jun</th><td class=\"num\">51</td></tr></tbody></table>\n",
      "kept": [
       "Note from me: compare with last quarter. sales.csv<br>"
      ],
@@ -142,7 +142,7 @@
   },
   {
    "note": "the input changed after the preview: nothing was written",
-   "now": 1437,
+   "now": 1412,
    "shown": {
     "refused": ""
    },
@@ -202,7 +202,7 @@
   },
   {
    "note": "the write was cut off",
-   "now": 2170,
+   "now": 2155,
    "shown": {
     "landed": true,
     "partial_files": 0,
@@ -264,14 +264,14 @@
   },
   {
    "note": "written again after the restart and read back",
-   "now": 2505,
+   "now": 2495,
    "shown": {
     "write": {
      "action": "merge",
      "already": true,
      "kept": 1,
      "path": "/home/owner/work/summary.html",
-     "sha256": "3d788336771aeb317de78e9b0ec9ad962159099b4f922e5d4304d461e3a9d808",
+     "sha256": "ef5cc9c480a600c6449343b327960ca6f4ee90a176f8563afa5ae6c8ad5afffa",
      "status": "written"
     }
    },
@@ -331,7 +331,7 @@
   },
   {
    "note": "the grant was withdrawn and the cycle repeated",
-   "now": 3237,
+   "now": 3234,
    "shown": {
     "refused": "nsf: no live grant lets your Neuro agent write files in /home/owner/work, so nothing was written; to allow it: nsf nervous grant files /home/owner/work --up-to persistent",
     "write": null

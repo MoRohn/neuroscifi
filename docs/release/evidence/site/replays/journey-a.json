@@ -223,7 +223,8 @@
      },
      "distinct": 7,
      "sources": 10
-    }
+    },
+    "updates_not_counted": 0
    }
   },
   {
@@ -300,7 +301,7 @@
      "url": "https://daily7.example/item/4"
     },
     {
-     "class": "changes",
+     "class": "older_period",
      "knowledge_id": 4,
      "repeat_of": null,
      "source_id": 5,
@@ -356,12 +357,6 @@
       "relation": "produced",
       "says": "it found knowledge #1, which knowledge #4 replaced",
       "task_id": "00000000-0000-4000-8000-000000000001"
-     },
-     {
-      "knowledge_id": 1,
-      "relation": "used",
-      "says": "its answer used knowledge #1, which knowledge #4 replaced",
-      "task_id": "00000000-0000-4000-8000-000000000001"
      }
     ],
     "as_of": 1795200006.0,
@@ -398,7 +393,7 @@
       "version": 1
      }
     },
-    "sentence": "Of 10 new sources (7 distinct), 1 change what is held and 2 confirm it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.». 2 earlier answer(s) rest on the replaced version. Not established: source.",
+    "sentence": "Of 10 new sources (7 distinct), 0 changes what is held and 2 confirm it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.». 1 earlier answer(s) rest on the replaced version. Not established: source.",
     "source": {
      "records": [],
      "settled": false,
@@ -415,17 +410,18 @@
     },
     "updates": {
      "by_class": {
-      "changes": 1,
+      "changes": 0,
       "confirms": 2,
       "irrelevant": 2,
       "new": 1,
-      "older_period": 0,
+      "older_period": 1,
       "other_project": 1,
       "repeat": 3
      },
      "distinct": 7,
      "sources": 10
-    }
+    },
+    "updates_not_counted": 0
    }
   }
  ],

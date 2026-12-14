@@ -7,7 +7,7 @@
  "steps": [
   {
    "note": "asked from Pocket",
-   "now": 612,
+   "now": 596,
    "shown": {
     "pocket": {
      "id": "task-2"
@@ -142,7 +142,7 @@
   },
   {
    "note": "the worker researched it",
-   "now": 782,
+   "now": 744,
    "shown": {
     "worker": {
      "done": 0
@@ -162,7 +162,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -179,7 +179,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -213,7 +213,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -238,7 +238,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 0.8,
+     "since": 0.7,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -275,7 +275,7 @@
   },
   {
    "note": "the sourced report opened on the console",
-   "now": 784,
+   "now": 746,
    "shown": {
     "report": {
      "answer": [
@@ -334,7 +334,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -351,7 +351,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -385,7 +385,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -410,7 +410,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 0.8,
+     "since": 0.7,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -447,7 +447,7 @@
   },
   {
    "note": "one fact accepted for the project",
-   "now": 786,
+   "now": 748,
    "shown": {
     "accepted": {
      "id": 2,
@@ -469,7 +469,7 @@
       "progress": null,
       "rank": 5,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "executive",
       "task_id": null
@@ -486,7 +486,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -520,7 +520,7 @@
       "progress": null,
       "rank": 1,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": null
@@ -545,7 +545,7 @@
      "progress": null,
      "rank": 5,
      "secondary": [],
-     "since": 0.8,
+     "since": 0.7,
      "step": null,
      "subsystem": "executive",
      "task_id": null
@@ -582,7 +582,7 @@
   },
   {
    "note": "the watch read the new updates",
-   "now": 1994,
+   "now": 1977,
    "shown": {
     "read": 18
    },
@@ -617,7 +617,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"
@@ -731,26 +731,18 @@
   },
   {
    "note": "the follow-up answered on Pocket",
-   "now": 2008,
+   "now": 1993,
    "shown": {
     "answer": {
      "card": {
-      "accepted_constraints": [
-       {
-        "id": 2,
-        "project": "atlas",
-        "provenance": "verified_conclusion",
-        "statement": "The Atlas report deadline is 18 June 2027.",
-        "version": 1
-       }
-      ],
+      "accepted_constraints": [],
       "as_of": 2.0,
       "completed_effects": [],
       "decisions": [
        {
         "question_id": 2,
         "resolution": "accepted",
-        "resolved_at": 0.8,
+        "resolved_at": 0.7,
         "scope": "web:knowledge:2"
        },
        {
@@ -761,22 +753,22 @@
       ],
       "evidence_versions": [
        {
-        "content_sha256": "c0c4ad90bb1c757af9555fd878478b11b0b0fdd13bd76b6d1966511975e7d406",
-        "published_at": -112320.5,
+        "content_sha256": "5242a8e180293767e61c33f430c7ea1976a150447b0700f88f6b2739c6f352c4",
+        "published_at": -112320.6,
         "retrieved_at": 0.7,
         "source_id": 3,
         "url": "http://daily-f.example/news/678647"
        },
        {
-        "content_sha256": "6d6cb71449e4713da708d414564511033a5e5dcdc8c35ec74001d1789b3c1d88",
-        "published_at": -108720.5,
+        "content_sha256": "385ce4e521cf0d024ae9fdf004b1e1932e63c84834726869665be66f80250f1f",
+        "published_at": -108720.6,
         "retrieved_at": 0.7,
         "source_id": 4,
         "url": "http://letter-a.example/post/9082"
        },
        {
-        "content_sha256": "022fc928847f87d59aaccf7cfedbcfdf4e43eaec4755caf94a1a3a85263794da",
-        "published_at": -105120.5,
+        "content_sha256": "290b1a26b92a2435a1233321bc190bbe610e6ae6e32695d0f0e3b2f2e94f667b",
+        "published_at": -105120.6,
         "retrieved_at": 0.7,
         "source_id": 5,
         "url": "http://journal-a.example/news/619819"
@@ -784,7 +776,7 @@
       ],
       "goal": {
        "asked_at": 0.6,
-       "finished_at": 0.8,
+       "finished_at": 0.7,
        "mode": "quick_lookup",
        "objective": "What are the Atlas report deadline and the Atlas review budget?",
        "project": "atlas",
@@ -806,7 +798,9 @@
        }
       ],
       "pending_approvals": [],
-      "uncertain": []
+      "uncertain": [
+       "accepted_constraints"
+      ]
      },
      "kind": "what_changed",
      "project": "atlas",
@@ -882,7 +876,8 @@
        },
        "distinct": 17,
        "sources": 18
-      }
+      },
+      "updates_not_counted": 0
      }
     }
    },
@@ -917,7 +912,7 @@
       "progress": null,
       "rank": 4,
       "secondary": [],
-      "since": 0.8,
+      "since": 0.7,
       "step": null,
       "subsystem": "web_cortex",
       "task_id": "task-2"

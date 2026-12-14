@@ -19,7 +19,7 @@ is never read as evidence and never written into the folder beside the file.
   up to a persistent write or more: brief 7B; the check is here, in code) and every input and the destination still
   have the preview's digests; otherwise refused in plain words (no grant), or with what changed and a new preview.
   The bytes go to a temporary file in the same folder (one name per destination, so a file left by a write cut off
-  is removed by the next write), are synced, then replace the destination at once (os.replace): no other file of
+  is removed by the next write; one write at a time per folder, _folder_lock, so never a live one), are synced, then replace the destination at once (os.replace): no other file of
   the folder changes. Then the file is read back by a separate open of the path (never the bytes in memory): its
   digest must be the result's, and every owner edit kept must be in it. A write interrupted after the replace (the
   placement not recorded) is found on the next `write`: the destination then holds exactly the preview's result, so
@@ -30,7 +30,9 @@ the new generation is the base). No model is called; nothing here reads the netw
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import difflib
+import fcntl
 import hashlib
 import json
 import os
@@ -76,6 +78,20 @@ def _destination(destination) -> Path:
 def _partial(path: Path) -> Path:
     """The temporary file of a write to `path`: one name per destination (module doc)."""
     return path.with_name(PARTIAL + hashlib.sha256(path.name.encode("utf-8", "surrogateescape")).hexdigest()[:16])
+
+
+@contextmanager
+def _folder_lock(folder: Path):
+    """An exclusive advisory lock on the folder itself (flock of the directory: no file is added), held by a write
+    from removing a temporary file left by a cut-off write to its replace, so two writes at once, from two processes
+    or two threads, never remove each other's temporary file; the second then finds the first's result. Released when
+    the write ends, also when its process dies."""
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 def _sha(data: bytes | None) -> str | None:
@@ -270,43 +286,44 @@ def write(db, artifact_id: str, destination, inputs=(), *, now=None) -> dict:
         raise WriteRefused(f"no live grant lets your Neuro agent write files in {path.parent}, so nothing was "
                            f"written; to allow it: nsf nervous grant files {path.parent} --up-to persistent",
                            rule="no_grant", detail={"folder": str(path.parent)})
-    _partial(path).unlink(missing_ok=True)          # left by a write cut off before it replaced the destination
-    digests = {str(Path(os.path.abspath(p))): _sha(_read(Path(os.path.abspath(p)))) for p in inputs}
-    current = _read(path)
-    if shown["result"] is not None and _sha(current) == shown["result"] and _sha(current) != shown["destination"]:
-        return _confirmed(db, artifact_id, path, shown, now, already=True)      # an interrupted write had landed
-    changed = sorted(p for p in set(digests) | set(shown["inputs"]) if digests.get(p) != shown["inputs"].get(p))
-    if _sha(current) != shown["destination"]:
-        changed.append(str(path))
-    if changed:
-        raise WriteRefused("changed since the preview, so nothing was written: " + ", ".join(changed),
-                           rule="changed_since_preview",
-                           detail={"changed": changed, "preview": preview(db, artifact_id, path, inputs, now=now)})
-    if shown["action"] == "overlap":
-        raise WriteRefused("your edits and the new version change the same lines, so nothing was written",
-                           rule="overlap", detail={"conflicts": shown["conflicts"]})
-    if shown["action"] == "no_base":
-        raise WriteRefused("this file was not written here before, so your edits cannot be told from it; nothing "
-                           "was written", rule="no_base")
-    if shown["stale_inputs"]:
-        raise WriteRefused("an input is not the one this was made from; make it again first",
-                           rule="stale_input", detail={"inputs": shown["stale_inputs"]})
-    if shown["action"] == "same":
-        return _confirmed(db, artifact_id, path, shown, now, already=True)
-    data = _result_bytes(db, artifact_id, shown, current, now)
-    temp = _partial(path)
-    mode = os.stat(path).st_mode & 0o777 if current is not None else 0o600
-    try:
-        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
-        with os.fdopen(fd, "wb") as out:
-            out.write(data)
-            out.flush()
-            os.fsync(out.fileno())
-        os.chmod(temp, mode)
-        os.replace(temp, path)
-    finally:
-        temp.unlink(missing_ok=True)
-    return _confirmed(db, artifact_id, path, shown, now, already=False)
+    with _folder_lock(path.parent):           # one write at a time per folder: never another's temporary file
+        _partial(path).unlink(missing_ok=True)          # left by a write cut off before it replaced the destination
+        digests = {str(Path(os.path.abspath(p))): _sha(_read(Path(os.path.abspath(p)))) for p in inputs}
+        current = _read(path)
+        if shown["result"] is not None and _sha(current) == shown["result"] and _sha(current) != shown["destination"]:
+            return _confirmed(db, artifact_id, path, shown, now, already=True)      # an interrupted write had landed
+        changed = sorted(p for p in set(digests) | set(shown["inputs"]) if digests.get(p) != shown["inputs"].get(p))
+        if _sha(current) != shown["destination"]:
+            changed.append(str(path))
+        if changed:
+            raise WriteRefused("changed since the preview, so nothing was written: " + ", ".join(changed),
+                               rule="changed_since_preview",
+                               detail={"changed": changed, "preview": preview(db, artifact_id, path, inputs, now=now)})
+        if shown["action"] == "overlap":
+            raise WriteRefused("your edits and the new version change the same lines, so nothing was written",
+                               rule="overlap", detail={"conflicts": shown["conflicts"]})
+        if shown["action"] == "no_base":
+            raise WriteRefused("this file was not written here before, so your edits cannot be told from it; nothing "
+                               "was written", rule="no_base")
+        if shown["stale_inputs"]:
+            raise WriteRefused("an input is not the one this was made from; make it again first",
+                               rule="stale_input", detail={"inputs": shown["stale_inputs"]})
+        if shown["action"] == "same":
+            return _confirmed(db, artifact_id, path, shown, now, already=True)
+        data = _result_bytes(db, artifact_id, shown, current, now)
+        temp = _partial(path)
+        mode = os.stat(path).st_mode & 0o777 if current is not None else 0o600
+        try:
+            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+            with os.fdopen(fd, "wb") as out:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            os.chmod(temp, mode)
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+        return _confirmed(db, artifact_id, path, shown, now, already=False)
 
 
 def _result_bytes(db, artifact_id: str, shown: dict, current: bytes | None, now) -> bytes:

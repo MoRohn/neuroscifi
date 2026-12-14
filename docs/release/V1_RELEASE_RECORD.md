@@ -101,6 +101,9 @@ One row per finding, with its regression test, the commit that landed it and wha
 | J1 | acceptance journeys A, B, C and the three on one individual through ordinary entry points, a seeded update generator and an answer key the product never reads | `tests/acceptance/test_v1_journeys.py` | landed `e2d9ce7b` (lane j1, merged `20acc6cd`); results in section 4 |
 | (J2) | the repairs the journeys asked for: update triage reads the period a statement is about (not the date it states), matches a held item by its claims' keys and by shared wording, needs the same values for a copy and prefers the owner's accepted item; every update a monitor's feeds listed is counted and classed; What changed takes as the prior conclusion the version triage judged against, and after a forget names it not established; a name said twice completes the question's entity; resume no longer takes an offer to review a finished research as open work; `nsf artifact write` needs a live files grant | `tests/webcortex/test_triage_repairs.py`, `tests/webcortex/test_listed_updates.py`, `tests/webcortex/test_question_entity_repeated.py`, `tests/webcortex/test_resume_review_questions.py`, `tests/artifacts/test_v1_n2_revise.py`, `tests/acceptance/test_v1_journeys.py` | landed `43fb8763` to `e2fa0b66` (lane k4, merged `a7f98150`); key, checkers and planted inputs unchanged; written against the same five seeds, and `synthesis.py` names the journey's own "Juniper shipment" in a docstring: the review checks for fitting to the journeys |
 | (D-V5, D-V8) | the one live run of the action harness and the hardware measurements, with their scripts and raw records | `docs/nervous/evidence/2026-12-13-v1rc-live/`, `docs/release/evidence/hardware/` | landed `0aa351b9` (lane m1, merged `939dc752`); results in section 4 |
+| (n3) | the named-target-absent gate counts a name only as whole words, so a part of a record's title no longer refuses a task whose target exists; every step call leaves a step or a counted, recorded refusal the model reads (registry refusals and acts no level grounds count; the identical call again ends the task); the harness records each call's outcome | `tests/nervous/test_v1_n3_live_findings.py` | landed `8ffbacd0`, `c5167882` (lane n3, merged `848eca5e`); **stand-in only**: naive stand-in family B exhausted 70 to 6, checker pass unchanged on both stand-ins ([record](../nervous/evidence/2026-12-14-v1-n3-standin/README.md)); the live effect is **not measured**; missed verification `C/017` seed 0 not repaired |
+| (f1) | the security review's findings: voice and Pocket cannot continue an interrupted action (HIGH-1); a paired phone not marked as the owner's reads no knowledge through a resume card or the which-project question, with its own hourly count (MEDIUM-1); a folder listing cut at its limit is never verified (MEDIUM-2); an owner-marked phone follows no other phone family's tasks (LOW-1); an artifact write checks its grant on the folder it writes to (LOW-2); the checkpoint message says it holds raw captures (LOW-3) | `tests/nervous/test_v1_n2_reconcile.py`, `tests/test_pocket_f1_boundaries.py`, `tests/webcortex/test_v1_f1_family_knowledge.py`, `tests/nervous/test_v1_f1_cut_listing.py`, `tests/artifacts/test_v1_f1_revise_paths.py`, `tests/instance/test_checkpoints.py` | landed `01a91439` to `8a879b39` (lane f1, merged `9faa2db4`); security re-review owed |
+| (f2) | the code review's findings: update triage matches a held fact by the words its sentences share (not one sentence template), reads a frame year as the period only for a past value clause, confirms the same value in other words or another currency format, keeps a longer distinct name apart, and keeps a period for a fact the owner stated; voice says the what-changed sentence and what is not settled, and a task's state in plain words; a question disputing a finished research's conclusion keeps it unresolved; What changed counts an earlier answer once and says when a monitor's listing was cut at 200; two writes to one file never remove each other's temporary file; an unreadable working memory is named in the report's limitations; Discard takes only a cancelled or failed research | `tests/webcortex/test_triage_general.py`, `tests/webcortex/test_v1_f2_repairs.py`, `tests/voice/test_resume_voice.py`, `tests/artifacts/test_v1_n2_revise.py`, `tests/inference/test_inference_working_memory.py`, `tests/console/test_console_continuity.py`, `tests/js/continuity_check.mjs` | landed `e9a4a490` to `d6841fbf` (lane f2, branch `v1-f2`, not merged); held-out style check of 16 sentences in other shapes about two unrelated subjects: 15 right on the first run (13 before), the miss kept as a limit; the journeys still pass on 5 seeds |
 | C7 | not repaired: the register's executive row now says the executive is not consulted when work is dispatched | `docs/CAPABILITIES.md` | claim corrected (this lane) |
 | N7 | not built: no command family sets a file executable | | owner decision D-V4 |
 
@@ -238,6 +241,11 @@ JavaScript checks.
 | D-V7 | Nervous regulation writes live settings whenever a grant is live | open; unchanged |
 | D-V8 | Hardware measurements with the running services, read-only | owner: yes (2026-12-13); measured (lane m1, 2026-12-14) |
 
+Open owner questions:
+
+- A grant whose origins include `voice` (the default) lets a voice request start a new action; lane f1 only closed
+  continuing an interrupted one.
+
 ## 6. Floors set before tuning
 
 - False verification in the action harness: 0. "Reported verified while the checker failed": 0. Both stand-ins.
@@ -275,10 +283,12 @@ JavaScript checks.
    The run is spent.
 3. The executive is not consulted when research or an action is dispatched (C7): the claim is corrected, the wiring
    is not built.
-4. The site's recordings, made again on the repaired tree, show a triage mistake: once the owner accepts a correction,
-   an update about an older period of the same subject is classed as a change to it (it was an older period before
-   the acceptance). What changed then also counts "2 earlier answer(s)" where one task both used and produced the
-   replaced fact.
+4. The journeys' planted updates use one sentence template per domain, so A 24/24 shows the fixture works, not
+   general triage accuracy. Triage judged as a general mechanism (lane f2) still misses a fact reworded with its own
+   verb inside the subject's words, takes a lowercase modifier outside them as the same subject, reads past tense
+   from a short list of forms, does not see a period said without a year or date, matches no synonyms and reads
+   English only ([register](../CAPABILITIES.md), the triage row). Lane f2 recorded journey A's replay again: the older-period
+   mistake and the "2 earlier answer(s)" it showed are gone; the site's six screenshots were not retaken.
 5. No undo from a page: only `nsf nervous trash restore ENTRY` in a terminal, for files.
 6. Learning: no gain shown; on practice data a candidate that only defers is judged eligible by the keep rule; the
    generator, F3 and keep-rule repairs wait for a registered amendment (D-R11, D-V6).

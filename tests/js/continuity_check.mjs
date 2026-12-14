@@ -88,8 +88,13 @@ const resume = (c) => ({ kind: 'resume', project: null, task_id: ID, card: c });
     next_step: { step: 'continue', detail: 'continue the research from its checkpoint (requeue)', recoverable: true } } });
   const vm = A.fromContinuity(resume(research));
   eq(vm.line, '“What is the latest Kestrel release?” stopped before it finished. Kept: 3 sources read. Nothing restarts by itself.', 'what was kept');
-  eq(vm.thread.actions.map((a) => [a.action, a.label, a.task, a.question]), [['continue', 'Continue', ID, undefined], ['discard', 'Discard', ID, undefined]],
-    'research: continue / discard (POST /api/web/tasks/<id>/discard, the owner\'s forget of it)');
+  eq(vm.thread.actions.map((a) => [a.action, a.label, a.task, a.question]), [['continue', 'Continue', ID, undefined]],
+    'a partial research (a report finished with gaps): continue, never discard (lane f2: forgotten as research)');
+  for (const status of ['cancelled', 'failed']) {
+    eq(A.fromContinuity(resume(card(status, { card: { evidence_versions: research.evidence_versions, next_step: research.next_step } }))).thread.actions.map((a) => [a.action, a.label, a.task, a.question]),
+      [['continue', 'Continue', ID, undefined], ['discard', 'Discard', ID, undefined]],
+      `a ${status} research: continue / discard (POST /api/web/tasks/<id>/discard, the owner's forget of it)`);
+  }
   eq(A.discardConfirm('What is the latest Kestrel release?'), { title: 'Discard this research?',
     text: '“What is the latest Kestrel release?” and what it kept are forgotten: its sources read and its findings. Nothing restarts. This cannot be undone.',
     ok: 'Discard' }, 'the owner confirms what is forgotten');

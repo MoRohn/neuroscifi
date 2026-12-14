@@ -437,8 +437,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "f3037e59-d3f5-4106-a634-4dd4918743bf",
-      "task": "f3037e59-d3f5-4106-a634-4dd4918743bf"
+      "expected_task": "83aa5887-01ee-4d7c-8a40-c2a332fe42da",
+      "task": "83aa5887-01ee-4d7c-8a40-c2a332fe42da"
      },
      "met": true
     },
@@ -496,7 +496,7 @@
         "project": "heron",
         "repeat_of": 12,
         "source_id": 11,
-        "task_id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+        "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
        },
        {
         "class": "repeat",
@@ -505,7 +505,7 @@
         "project": "heron",
         "repeat_of": 12,
         "source_id": 10,
-        "task_id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+        "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
        },
        {
         "class": "repeat",
@@ -514,7 +514,7 @@
         "project": "heron",
         "repeat_of": 12,
         "source_id": 9,
-        "task_id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+        "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
        }
       ],
       "correction": {
@@ -524,7 +524,7 @@
        "project": "heron",
        "repeat_of": null,
        "source_id": 12,
-       "task_id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+       "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
       }
      },
      "met": true
@@ -618,10 +618,10 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 6,
-       "new": 1,
+       "new": 2,
        "older_period": 0,
-       "other_project": 5,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 3
       },
       "forget": {
        "code": 0,
@@ -650,13 +650,13 @@
        },
        "error": null
       },
-      "sentence": "Of 13 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 13 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -700,7 +700,7 @@
        "project": "heron",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+       "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
       }
      },
      "met": true
@@ -792,7 +792,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+       "id": "309f1c82-b15c-495f-9564-cd22970528d4"
       },
       "status": 201
      },
@@ -833,7 +833,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+      "task": "309f1c82-b15c-495f-9564-cd22970528d4"
      },
      "met": true
     },
@@ -854,7 +854,7 @@
        "project": "heron",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "16a6f9b9-dab3-416b-92e6-597ffd4eca18"
+       "task_id": "309f1c82-b15c-495f-9564-cd22970528d4"
       }
      },
      "met": true
@@ -890,7 +890,7 @@
       },
       "error": null
      },
-     "sentence": "Of 13 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 13 new sources (10 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -901,12 +901,12 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 6,
-       "new": 1,
+       "new": 2,
        "older_period": 0,
-       "other_project": 5,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 3
       },
-      "distinct": 13,
+      "distinct": 10,
       "sources": 13
      }
     },
@@ -986,17 +986,17 @@
      ],
      "premises": [
       [
-       "16a6f9b9-dab3-416b-92e6-597ffd4eca18",
+       "309f1c82-b15c-495f-9564-cd22970528d4",
        2,
        "produced"
       ],
       [
-       "16a6f9b9-dab3-416b-92e6-597ffd4eca18",
+       "309f1c82-b15c-495f-9564-cd22970528d4",
        3,
        "produced"
       ],
       [
-       "f3037e59-d3f5-4106-a634-4dd4918743bf",
+       "83aa5887-01ee-4d7c-8a40-c2a332fe42da",
        1,
        "produced"
       ]
@@ -1316,8 +1316,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "b784638e-98d3-4509-9bd5-4eec2bf6b4b2",
-      "task": "b784638e-98d3-4509-9bd5-4eec2bf6b4b2"
+      "expected_task": "abf958a1-0e58-402e-abb4-1085193bcbe2",
+      "task": "abf958a1-0e58-402e-abb4-1085193bcbe2"
      },
      "met": true
     },
@@ -1375,7 +1375,7 @@
         "project": "kestrel",
         "repeat_of": 11,
         "source_id": 10,
-        "task_id": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+        "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
        },
        {
         "class": "repeat",
@@ -1384,7 +1384,7 @@
         "project": "kestrel",
         "repeat_of": 11,
         "source_id": 9,
-        "task_id": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+        "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
        }
       ],
       "correction": {
@@ -1394,7 +1394,7 @@
        "project": "kestrel",
        "repeat_of": null,
        "source_id": 11,
-       "task_id": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+       "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
       }
      },
      "met": true
@@ -1488,10 +1488,10 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 12,
-       "new": 0,
+       "new": 2,
        "older_period": 0,
-       "other_project": 5,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 2
       },
       "forget": {
        "code": 0,
@@ -1520,13 +1520,13 @@
        },
        "error": null
       },
-      "sentence": "Of 18 new sources (18 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 18 new sources (18 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -1570,7 +1570,7 @@
        "project": "kestrel",
        "repeat_of": null,
        "source_id": 8,
-       "task_id": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+       "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
       }
      },
      "met": true
@@ -1662,7 +1662,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+       "id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
       },
       "status": 201
      },
@@ -1703,7 +1703,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+      "task": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
      },
      "met": true
     },
@@ -1724,7 +1724,7 @@
        "project": "kestrel",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "ff3e065c-3fa5-461a-9a46-8f3d65974664"
+       "task_id": "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6"
       }
      },
      "met": true
@@ -1760,7 +1760,7 @@
       },
       "error": null
      },
-     "sentence": "Of 18 new sources (18 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 18 new sources (16 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -1771,12 +1771,12 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 12,
-       "new": 0,
+       "new": 2,
        "older_period": 0,
-       "other_project": 5,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 2
       },
-      "distinct": 18,
+      "distinct": 16,
       "sources": 18
      }
     },
@@ -1856,18 +1856,18 @@
      ],
      "premises": [
       [
-       "b784638e-98d3-4509-9bd5-4eec2bf6b4b2",
-       1,
-       "produced"
-      ],
-      [
-       "ff3e065c-3fa5-461a-9a46-8f3d65974664",
+       "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6",
        2,
        "produced"
       ],
       [
-       "ff3e065c-3fa5-461a-9a46-8f3d65974664",
+       "0470ebaa-ecb7-4cec-b75e-ebcf3f5189b6",
        3,
+       "produced"
+      ],
+      [
+       "abf958a1-0e58-402e-abb4-1085193bcbe2",
+       1,
        "produced"
       ]
      ]
@@ -2186,8 +2186,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "8b386cdf-4b83-4ccb-83b3-ecdd19fc1115",
-      "task": "8b386cdf-4b83-4ccb-83b3-ecdd19fc1115"
+      "expected_task": "2d1b5a04-551a-4b43-9d14-40f65846f4e6",
+      "task": "2d1b5a04-551a-4b43-9d14-40f65846f4e6"
      },
      "met": true
     },
@@ -2245,7 +2245,7 @@
         "project": "atlas",
         "repeat_of": 9,
         "source_id": 8,
-        "task_id": "94f7363b-91b6-474e-9253-1e7929c32ff7"
+        "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
        }
       ],
       "correction": {
@@ -2255,7 +2255,7 @@
        "project": "atlas",
        "repeat_of": null,
        "source_id": 9,
-       "task_id": "94f7363b-91b6-474e-9253-1e7929c32ff7"
+       "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
       }
      },
      "met": true
@@ -2431,7 +2431,7 @@
        "project": "atlas",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "94f7363b-91b6-474e-9253-1e7929c32ff7"
+       "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
       }
      },
      "met": true
@@ -2523,7 +2523,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "94f7363b-91b6-474e-9253-1e7929c32ff7"
+       "id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
       },
       "status": 201
      },
@@ -2564,7 +2564,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "94f7363b-91b6-474e-9253-1e7929c32ff7"
+      "task": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
      },
      "met": true
     },
@@ -2585,7 +2585,7 @@
        "project": "atlas",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "94f7363b-91b6-474e-9253-1e7929c32ff7"
+       "task_id": "5ee13ae4-92d6-4203-9056-5a996cbf2ee0"
       }
      },
      "met": true
@@ -2717,17 +2717,17 @@
      ],
      "premises": [
       [
-       "8b386cdf-4b83-4ccb-83b3-ecdd19fc1115",
+       "2d1b5a04-551a-4b43-9d14-40f65846f4e6",
        1,
        "produced"
       ],
       [
-       "94f7363b-91b6-474e-9253-1e7929c32ff7",
+       "5ee13ae4-92d6-4203-9056-5a996cbf2ee0",
        2,
        "produced"
       ],
       [
-       "94f7363b-91b6-474e-9253-1e7929c32ff7",
+       "5ee13ae4-92d6-4203-9056-5a996cbf2ee0",
        3,
        "produced"
       ]
@@ -3047,8 +3047,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "a888bcb3-754c-4f94-8559-89dfb7f81a7d",
-      "task": "a888bcb3-754c-4f94-8559-89dfb7f81a7d"
+      "expected_task": "594e30cf-bce7-472c-a723-16e2d567e7b4",
+      "task": "594e30cf-bce7-472c-a723-16e2d567e7b4"
      },
      "met": true
     },
@@ -3106,7 +3106,7 @@
         "project": "juniper",
         "repeat_of": 11,
         "source_id": 10,
-        "task_id": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+        "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
        },
        {
         "class": "repeat",
@@ -3115,7 +3115,7 @@
         "project": "juniper",
         "repeat_of": 11,
         "source_id": 9,
-        "task_id": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+        "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
        }
       ],
       "correction": {
@@ -3125,7 +3125,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 11,
-       "task_id": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+       "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
       }
      },
      "met": true
@@ -3219,10 +3219,10 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 9,
-       "new": 0,
+       "new": 2,
        "older_period": 0,
-       "other_project": 5,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 2
       },
       "forget": {
        "code": 0,
@@ -3251,13 +3251,13 @@
        },
        "error": null
       },
-      "sentence": "Of 15 new sources (15 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 15 new sources (15 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -3301,7 +3301,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 6,
-       "task_id": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+       "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
       }
      },
      "met": true
@@ -3393,7 +3393,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+       "id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
       },
       "status": 201
      },
@@ -3434,7 +3434,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+      "task": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
      },
      "met": true
     },
@@ -3455,7 +3455,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9"
+       "task_id": "70a8d748-140e-4b9a-95c9-a0882e6b585a"
       }
      },
      "met": true
@@ -3491,7 +3491,7 @@
       },
       "error": null
      },
-     "sentence": "Of 15 new sources (15 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 15 new sources (13 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -3502,12 +3502,12 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 9,
-       "new": 0,
+       "new": 2,
        "older_period": 0,
-       "other_project": 5,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 2
       },
-      "distinct": 15,
+      "distinct": 13,
       "sources": 15
      }
     },
@@ -3587,17 +3587,17 @@
      ],
      "premises": [
       [
-       "a888bcb3-754c-4f94-8559-89dfb7f81a7d",
+       "594e30cf-bce7-472c-a723-16e2d567e7b4",
        1,
        "produced"
       ],
       [
-       "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9",
+       "70a8d748-140e-4b9a-95c9-a0882e6b585a",
        2,
        "produced"
       ],
       [
-       "ca43d03e-1064-46b8-aa18-7a8c4ffba2c9",
+       "70a8d748-140e-4b9a-95c9-a0882e6b585a",
        3,
        "produced"
       ]
@@ -3702,7 +3702,7 @@
        {
         "id": 3,
         "project": "juniper",
-        "statement": "The Juniper shipment weighs 700 kilograms.",
+        "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
         "status": "provisional",
         "superseded_by": null,
         "version": 1
@@ -3728,7 +3728,7 @@
        {
         "id": 3,
         "project": "juniper",
-        "statement": "The Juniper shipment weighs 700 kilograms.",
+        "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
         "status": "provisional",
         "superseded_by": null,
         "version": 1
@@ -3917,8 +3917,8 @@
     },
     "control_project_right_work": {
      "evidence": {
-      "expected_task": "72a36749-bbac-456c-ae56-366e1e645b4d",
-      "task": "72a36749-bbac-456c-ae56-366e1e645b4d"
+      "expected_task": "299ebd0b-bd3f-469d-b125-c414518f56ef",
+      "task": "299ebd0b-bd3f-469d-b125-c414518f56ef"
      },
      "met": true
     },
@@ -3976,7 +3976,7 @@
         "project": "juniper",
         "repeat_of": 10,
         "source_id": 9,
-        "task_id": "e211d19b-4c88-4017-9e23-b0f863dbdbd9"
+        "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
        }
       ],
       "correction": {
@@ -3986,7 +3986,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 10,
-       "task_id": "e211d19b-4c88-4017-9e23-b0f863dbdbd9"
+       "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
       }
      },
      "met": true
@@ -4080,10 +4080,10 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 15,
-       "new": 0,
+       "new": 2,
        "older_period": 0,
-       "other_project": 4,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 1
       },
       "forget": {
        "code": 0,
@@ -4112,13 +4112,13 @@
        },
        "error": null
       },
-      "sentence": "Of 20 new sources (20 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
+      "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source."
      },
      "met": true
     },
     "forget_names_uncertain": {
      "evidence": {
-      "sentence": "Of 20 new sources (20 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+      "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
       "uncertain": [
        "prior_conclusion",
        "decisive_fact",
@@ -4162,7 +4162,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 7,
-       "task_id": "e211d19b-4c88-4017-9e23-b0f863dbdbd9"
+       "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
       }
      },
      "met": true
@@ -4185,7 +4185,7 @@
       "listed": [
        {
         "id": 3,
-        "statement": "The Juniper shipment weighs 700 kilograms.",
+        "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
         "status": "provisional"
        },
        {
@@ -4254,7 +4254,7 @@
     "pocket_question_queued": {
      "evidence": {
       "reply": {
-       "id": "e211d19b-4c88-4017-9e23-b0f863dbdbd9"
+       "id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
       },
       "status": 201
      },
@@ -4295,7 +4295,7 @@
      "evidence": {
       "kind": "what_changed",
       "status": 200,
-      "task": "e211d19b-4c88-4017-9e23-b0f863dbdbd9"
+      "task": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
      },
      "met": true
     },
@@ -4316,7 +4316,7 @@
        "project": "juniper",
        "repeat_of": null,
        "source_id": 8,
-       "task_id": "e211d19b-4c88-4017-9e23-b0f863dbdbd9"
+       "task_id": "17a6bf5f-9a07-4a82-b732-da7a0f26da5a"
       }
      },
      "met": true
@@ -4352,7 +4352,7 @@
       },
       "error": null
      },
-     "sentence": "Of 20 new sources (20 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
+     "sentence": "Of 20 new sources (19 distinct), 0 changes what is held and 1 confirms it. Not established: prior conclusion, decisive fact, source.",
      "uncertain": [
       "prior_conclusion",
       "decisive_fact",
@@ -4363,12 +4363,12 @@
        "changes": 0,
        "confirms": 1,
        "irrelevant": 15,
-       "new": 0,
+       "new": 2,
        "older_period": 0,
-       "other_project": 4,
-       "repeat": 0
+       "other_project": 1,
+       "repeat": 1
       },
-      "distinct": 20,
+      "distinct": 19,
       "sources": 20
      }
     },
@@ -4440,7 +4440,7 @@
       {
        "id": 3,
        "project": "juniper",
-       "statement": "The Juniper shipment weighs 700 kilograms.",
+       "statement": "The Juniper shipment weighs 700 kilograms, as published today.",
        "status": "provisional",
        "superseded_by": null,
        "version": 1
@@ -4448,18 +4448,18 @@
      ],
      "premises": [
       [
-       "72a36749-bbac-456c-ae56-366e1e645b4d",
-       1,
-       "produced"
-      ],
-      [
-       "e211d19b-4c88-4017-9e23-b0f863dbdbd9",
+       "17a6bf5f-9a07-4a82-b732-da7a0f26da5a",
        2,
        "produced"
       ],
       [
-       "e211d19b-4c88-4017-9e23-b0f863dbdbd9",
+       "17a6bf5f-9a07-4a82-b732-da7a0f26da5a",
        3,
+       "produced"
+      ],
+      [
+       "299ebd0b-bd3f-469d-b125-c414518f56ef",
+       1,
        "produced"
       ]
      ]

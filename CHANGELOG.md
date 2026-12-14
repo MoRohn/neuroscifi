@@ -124,6 +124,26 @@ Journeys and the website (lanes j1, j2, k4, s1):
 - "No project" beside the ask box goes once the line says something other than a continuation or its card (it stayed
   after a report was opened, until the next Send).
 
+Repairs after the reviews (lanes n3, f1, f2, 2026-12-14):
+
+- Acting (n3, stand-in only; the live effect is not measured): a named target counts only as whole words, so a part
+  of a record's title no longer refuses a task whose target exists; every step call leaves a step or a counted
+  refusal the model reads, and the harness records each call's outcome.
+- Security review (f1): voice and Pocket cannot continue an interrupted action (only the owner on the console or the
+  command line decides); a paired phone not marked as yours reads no knowledge through a resume card or the
+  which-project question; a folder listing cut at its limit is never reported verified; a phone marked as yours
+  follows your tasks and its own family's, never another phone family's; an artifact write checks its grant on the
+  folder it writes to; the checkpoint message says it holds raw action captures and kept files.
+- Code review (f2): update triage matches a held fact by the words its sentences share, not one sentence template; a
+  year frames the period only when the value's clause is past; the same value in other words or another currency
+  format confirms; a longer distinct name is another subject; a fact you stated keeps its period, so an older-period
+  update stays one after you accept a correction. Voice says what changed and what is not settled, and a task's state
+  in plain words. A question disputing what a finished research concluded keeps it as open work. What changed counts
+  an earlier answer once and says when a monitor's listing was cut. Two writes to one file never remove each other's
+  temporary file. A working memory that cannot be read is named in the report's limitations. Discard takes only a
+  cancelled or failed research. Journey A's site replay recorded again: after the accepted correction the 2026
+  deadline stays an older period and the earlier answer is counted once (the screenshots were not retaken).
+
 Schema migrations (the individual's database: version 33 on `main` before the candidate, 36 now; [migrations](docs/operations/MIGRATIONS.md)):
 
 - 34: `web_task_premises`, what a finished task used and produced.
@@ -139,7 +159,9 @@ New commands and routes: `nsf web whatif`, `nsf web ask --project`, `nsf explain
 Known limitations of the candidate:
 
 - The journeys pass on a stand-in model only, after repairs written against the same five seeds; no live model has
-  run them ([journeys](docs/release/evidence/journeys/README.md)).
+  run them ([journeys](docs/release/evidence/journeys/README.md)). Their planted updates use one sentence template
+  per domain: journey A shows the fixture works, not general triage accuracy. Triage's limits are in the
+  [register](docs/CAPABILITIES.md).
 - No undo from a page: files an action removed come back with `nsf nervous trash restore ENTRY` only.
 - "No project" is said only beside a continuation or a card, not at rest.
 - No learning gain is shown. Real-model task success is low: in the one live run of the candidate (2026-12-13, the

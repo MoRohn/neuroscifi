@@ -301,3 +301,47 @@ def test_ng_a_temporary_file_left_by_a_write_cut_off_is_removed_by_the_next_writ
     (work / ".nsf-partial-0123456789abcdef").write_text("the owner's own file, named alike\n")   # control: not ours
     revise.preview(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 14)
     assert (work / ".nsf-partial-0123456789abcdef").exists()
+
+
+def test_ng_two_writes_to_one_destination_never_remove_each_other_s_temporary_file(folder, tmp_path, monkeypatch):
+    """Lane f2 (code review LOW): the temporary file has one name per destination and a write first removes one left
+    by a write cut off; two writes at once must not remove the other's live temporary file. The second waits for the
+    first (one write at a time per folder), then finds its result already there; control: no temporary file is left
+    and every other file of the folder is as it was."""
+    import threading
+    db, work = folder
+    first_write(db, work)
+    (work / "sales.csv").write_bytes(SECOND)
+    gen2 = make(db, work, T0 + 10)
+    revise.preview(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 11)
+    before = snapshot(work, skip={"report.html"})
+    inside, second_done, real = threading.Event(), threading.Event(), revise.os.replace
+    first = threading.current_thread()
+
+    def held(src, dst, *a, **k):              # the first write pauses between its synced temporary file and replace
+        if threading.current_thread() is first and not inside.is_set():
+            inside.set()
+            second_done.wait(1.0)
+        return real(src, dst, *a, **k)
+    monkeypatch.setattr(revise.os, "replace", held)
+    out = {}
+
+    def second():
+        other = store.open_existing(tmp_path / "i.sqlite")
+        try:
+            inside.wait(5)
+            out["second"] = revise.write(other, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 13)
+        except Exception as err:              # reported to the test thread below
+            out["second"] = err
+        finally:
+            other.close()
+            second_done.set()
+    t = threading.Thread(target=second)
+    t.start()
+    out["first"] = revise.write(db, gen2, work / "report.html", [work / "sales.csv"], now=T0 + 12)
+    t.join(10)
+    assert out["first"]["status"] == "written" and out["first"]["already"] is False
+    assert isinstance(out["second"], dict) and out["second"]["status"] == "written" and out["second"]["already"]
+    assert (work / "report.html").read_bytes() == A.read_bytes(db, gen2)
+    assert not [p.name for p in work.iterdir() if p.name.startswith(revise.PARTIAL)]
+    assert snapshot(work, skip={"report.html"}) == before
