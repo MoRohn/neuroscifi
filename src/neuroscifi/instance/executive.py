@@ -795,8 +795,13 @@ def resolve(db, pending_id, resolution, now, *, confirm=None, skip_forward=False
         if confirm is None and web is None and current["scope"].startswith("web:action:"):
             # PREDICTIVE: the answer to an action task's views question names the view that is right for its place;
             # nervous stores it as the place's correction (an answer naming no offered view records nothing)
+            from ..foresight import config as foresight_config
             from ..nervous import forethought
-            web = forethought.answer(db, current, resolution, now)
+            try:            # foresight never refuses the owner's answer (H1); off, the events are not even scanned
+                if foresight_config.mode(db) != "off":
+                    web = forethought.answer(db, current, resolution, now)
+            except Exception:                 # noqa: BLE001
+                web = None
         if confirm is not None:
             if about_web:
                 web = web_knowledge.apply_review(db, current, confirm, now)

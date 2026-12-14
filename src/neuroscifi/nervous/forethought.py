@@ -859,9 +859,14 @@ class Forethought:
         of its learned exceptions in this scope (adopted version only), or when it surprised this episode already;
         (part instinct) nor when the target's identity shifted (`identity_shifted`: the skill is revoked for this
         context and the record read again). In mode shadow the would-be veto is recorded (`vetoed`) and nothing is
-        vetoed."""
+        vetoed. The record is read again (`reread`) when this builds the veto, never inside it: skills.matching
+        makes no reading call."""
         cues = self.match_cues()
         self.vetoed = []
+        if self.part("instinct") and "identity_shifted" in cues:
+            for title in self.titles():             # the readings are made here, before skills.matching runs the veto
+                if self.shifted(title):
+                    self.reread(title)
 
         def vetoed(row) -> bool:
             shifted = self.uses("instinct") and "identity_shifted" in cues
@@ -872,9 +877,6 @@ class Forethought:
                 if shifted:
                     self.revoked.add(row["id"])          # revoked for this context: control stays with the loop
             if shifted and self.part("instinct"):
-                for title in self.titles():
-                    if self.shifted(title):
-                        self.reread(title)
                 return True
             return learned and self.part("reflex")
         return vetoed
@@ -960,40 +962,15 @@ class Forethought:
         final = foresee.final_reader(views)
         now = self.now()
         unresolved = None if goal_pass is None else not goal_pass
+        failed = None
         for d in self.open:
-            w = self.writes.get(d.write) if d.write is not None else None
-            truth, contradiction = self.settled(w, views) if w is not None else ("unknown", False)
-            if w is not None and d.point == "after_write" and d.performed_at in w.past:
-                truth, contradiction = w.past[d.performed_at]     # an observation is about its own performance
-            if w is not None and w.noop and truth == "landed":
-                truth = "unchanged"
-            retries = max(0, (w.performed if w is not None else 0) - d.performed_at)
-            seconds = d.seconds if d.reading == "not_shown" else 0.0
-            kw = {"unresolved": unresolved, "retries": retries, "seconds": round(seconds, 3)} \
-                if unresolved is not None else {}
-            observed = self.effects("landed" if truth in ("landed", "unchanged") else truth, bool(goal_pass),
-                                    contradiction)
-            if truth == "unchanged":
-                observed = [e for e in observed if e != "target_changed"]
-            if not d.executed:
-                fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
-                continue
-            if d.point == "after_write" and d.view is not None:
-                self.resolve_observation(d, w, truth, observed, kw, now)
-            elif d.point == "after_write":
-                self.resolve_outcome(d, truth, observed, kw, now)
-            elif d.point == "before_retry" and w is not None:
-                self.resolve_retry(d, truth, observed, kw, now)
-            elif d.point == "before_finish":
-                self.resolve_finish(d, goal_pass, views, final, observed, kw, now)
-            elif d.point == "skill_match" and goal_pass is not None:
-                fstore.resolve(self.db, d.id, resolution="supported" if goal_pass else "contradicted",
-                               source="independent_check", now=now,
-                               attribution="none" if goal_pass else "action_failure",
-                               observed=[] if goal_pass else ["goal_unresolved"], **kw)
-            else:
-                fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
+            try:
+                self.close_one(d, goal_pass, unresolved, views, final, now)
+            except Exception as error:       # noqa: BLE001 - one failed resolve leaves none of the others open (H1)
+                failed = failed or error
         self.open = []
+        if failed is not None:
+            raise failed
         if self.correction_used is not None and goal_pass is not None:
             fstore.count_correction(self.db, self.correction_used, supported=bool(goal_pass))
         tool, _ = self.authoritative()
@@ -1006,6 +983,41 @@ class Forethought:
             if w.performed and (truth == "unknown" or contradiction):
                 self.facts.append({"kind": "uncertain", "contradiction": contradiction})
         return {"facts": list(self.facts)} if self.facts else None
+
+    def close_one(self, d, goal_pass, unresolved, views, final, now) -> None:
+        """Resolve one open decision (`close`)."""
+        w = self.writes.get(d.write) if d.write is not None else None
+        truth, contradiction = self.settled(w, views) if w is not None else ("unknown", False)
+        if w is not None and d.point == "after_write" and d.performed_at in w.past:
+            truth, contradiction = w.past[d.performed_at]     # an observation is about its own performance
+        if w is not None and w.noop and truth == "landed":
+            truth = "unchanged"
+        retries = max(0, (w.performed if w is not None else 0) - d.performed_at)
+        seconds = d.seconds if d.reading == "not_shown" else 0.0
+        kw = {"unresolved": unresolved, "retries": retries, "seconds": round(seconds, 3)} \
+            if unresolved is not None else {}
+        observed = self.effects("landed" if truth in ("landed", "unchanged") else truth, bool(goal_pass),
+                                contradiction)
+        if truth == "unchanged":
+            observed = [e for e in observed if e != "target_changed"]
+        if not d.executed:
+            fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
+            return
+        if d.point == "after_write" and d.view is not None:
+            self.resolve_observation(d, w, truth, observed, kw, now)
+        elif d.point == "after_write":
+            self.resolve_outcome(d, truth, observed, kw, now)
+        elif d.point == "before_retry" and w is not None:
+            self.resolve_retry(d, truth, observed, kw, now)
+        elif d.point == "before_finish":
+            self.resolve_finish(d, goal_pass, views, final, observed, kw, now)
+        elif d.point == "skill_match" and goal_pass is not None:
+            fstore.resolve(self.db, d.id, resolution="supported" if goal_pass else "contradicted",
+                           source="independent_check", now=now,
+                           attribution="none" if goal_pass else "action_failure",
+                           observed=[] if goal_pass else ["goal_unresolved"], **kw)
+        else:
+            fstore.resolve(self.db, d.id, resolution="unknown", source="missing", now=now, **kw)
 
     @staticmethod
     def attribution(truth: str) -> str:
