@@ -1246,6 +1246,13 @@ INDIVIDUAL = {
         "config", "The name the owner gave each device when approving it (`nsf nervous approve FINGERPRINT --label "
         "NAME`; the label the device asked with stays in nervous_devices): the device's digest, the name and when. "
         "Written once; a restore carries the live file's rows verbatim (nervous/record.carry)."),
+    # (migration 37: the owner's standing choices about approvals, instance/approvals.py)
+    "approval_choices": Rule(
+        "config", "The owner's standing choices about approvals: a type of approval (fixed words), skip or ask, "
+        "`owner`, the surface it was chosen on (the console or the command line) and when. Only the owner writes one "
+        "(`nsf approvals skip|ask`, the console's Autonomy page, or the option on a question); rows are never "
+        "rewritten; a restore carries the live file's rows verbatim (nervous/record.carry), so it never turns a "
+        "question back on or off."),
     "nervous_requests": Rule(
         "cascade", "The operations the home delegated to a device: the operation (redacted, secrets by name only), "
         "its risk, lease and state, and its result (digests and the redacted percept summary). Forgetting the action "

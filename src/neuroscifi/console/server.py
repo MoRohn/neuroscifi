@@ -23,7 +23,7 @@ from uuid import uuid4
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .request_helpers import fields as _fields, integer as _int, number as _number, query as _query
-from ..instance import (beliefs, checkpoints, datasets, evidence, executive, governance, graphs, memory,
+from ..instance import (approvals, beliefs, checkpoints, datasets, evidence, executive, governance, graphs, memory,
                         recall, store)
 from ..instance.errors import InstanceError, ValidationError
 from .. import presence
@@ -202,15 +202,35 @@ def _pending(c, p, q, b):
         for row in out:
             if asked.get(row["id"]) in shown:
                 row["caution"] = shown[asked[row["id"]]]
+    for row in out:     # an open question of a type of approval offers "Skip the approval on these going forward"
+        offer = approvals.offered(c.db, approvals.type_of_question(row["scope"], row["question"])) \
+            if row.get("resolved_at") is None else None
+        if offer:
+            row["approval"] = offer
     return out
 
 
 def _resolve(c, p, q, b):
-    _fields(b, ("resolution",), ("confirm",))
+    _fields(b, ("resolution",), ("confirm", "skip_forward"))
     confirm = b.get("confirm")
     if "confirm" in b and not isinstance(confirm, bool):
         raise ValidationError("confirm must be true or false")
-    return executive.resolve(c.db, int(p[0]), b["resolution"], c.now, confirm=confirm)
+    if "skip_forward" in b and not isinstance(b["skip_forward"], bool):
+        raise ValidationError("skip_forward must be true or false")
+    return executive.resolve(c.db, int(p[0]), b["resolution"], c.now, confirm=confirm,
+                             skip_forward=b.get("skip_forward", False), surface="console")
+
+
+def _approvals(c, p, q, b):
+    _query(q, ())
+    return {"approvals": approvals.listing(c.db), "label": approvals.SKIP_LABEL, "allowed": approvals.ALLOWED}
+
+
+def _approvals_set(c, p, q, b):
+    """The owner's choice for one type of approval, from the console (Autonomy, or the option on a confirmation)."""
+    _fields(b, ("type", "skip"))
+    approvals.choose(c.db, b["type"], b["skip"], "console", c.now)
+    return _approvals(c, p, {}, {})
 
 
 def _match(c, p, q, b):
@@ -848,6 +868,8 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "observe", _observe),
     ("GET", "pending", _pending),
     ("POST", r"pending/(\d+)/resolve", _resolve),
+    ("GET", "approvals", _approvals),
+    ("POST", "approvals", _approvals_set),
     ("POST", "forget", _forget),
     ("POST", "promote", _promote_evidence),
     ("GET", "graphs", _graphs),

@@ -100,7 +100,7 @@ def test_a_33_file_gains_the_task_premises_its_own_records_state(tmp_path, monke
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == {"web_task_premises", *schema.PROJECT_TABLES}     # (and 36's, empty)
+    assert set(after) - set(before) == {"web_task_premises", *schema.PROJECT_TABLES, *schema.APPROVAL_TABLES}   # (36, 37: empty)
     same = set(before) - {"checkpoints", "counters", "sqlite_sequence"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same}
 
@@ -135,7 +135,7 @@ def test_a_34_file_with_forgotten_rows_keeps_every_row_and_id_and_never_gives_a_
     finally:
         db.close()
     after = _rows(path)
-    assert set(after) - set(before) == set(schema.PROJECT_TABLES)                    # 36's, empty
+    assert set(after) - set(before) == {*schema.PROJECT_TABLES, *schema.APPROVAL_TABLES}          # 36's and 37's, empty
     assert after["web_knowledge"][:2] == before["web_knowledge"]                        # every row and id as it was
     assert after["web_hypotheses"][:2] == before["web_hypotheses"]
     same = set(before) - {"checkpoints", "counters", "sqlite_sequence", "web_knowledge", "web_hypotheses"}

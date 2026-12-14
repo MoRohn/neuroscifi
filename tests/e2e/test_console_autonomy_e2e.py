@@ -174,7 +174,7 @@ def test_opt_in_needs_confirmation_and_is_recorded(owner, new_page):
     expect(page.locator("#autoDecisions")).to_contain_text("No autonomy decision yet")
 
     # Cancel leaves it off and records nothing.
-    page.locator("label.switch").click()
+    page.locator("label.switch[for=autoSwitch]").click()
     expect(page.locator("#confirmDialog")).to_be_visible()
     expect(page.locator("#confirmTitle")).to_have_text("Let your Neuro agent research without being asked?")
     expect(page.locator("#confirmText")).to_contain_text("up to 20 searches, 60 pages, 30 minutes")
@@ -198,7 +198,7 @@ def test_opt_in_needs_confirmation_and_is_recorded(owner, new_page):
     expect(page.locator("#autoDecisionList > li").first).to_contain_text("Switched on")
 
     # Switching off needs no confirmation and is recorded too.
-    page.locator("label.switch").click()
+    page.locator("label.switch[for=autoSwitch]").click()
     expect(page.locator("#autoSwitchStatus")).to_contain_text("switch-off is recorded")
     settle(page)
     expect(page.locator("#confirmDialog")).to_be_hidden()
@@ -343,10 +343,10 @@ def test_autonomy_axe(decided, new_page, size, theme):
     page.screenshot(path=str(SHOTS / f"console-autonomy-{theme}-{size[0]}.png"), full_page=True)
     page.locator("#lim-autonomous-searches").fill("6")
     page.locator("#autoReset").click()
-    page.locator("label.switch").click()   # on is recorded already (owner:cli); off, then on asks to confirm
+    page.locator("label.switch[for=autoSwitch]").click()   # on is recorded already (owner:cli); off, then on asks to confirm
     expect(page.locator("#autoSwitchStatus")).to_contain_text("switch-off is recorded")
     settle(page)
-    page.locator("label.switch").click()
+    page.locator("label.switch[for=autoSwitch]").click()
     expect(page.locator("#confirmDialog")).to_be_visible()
     dialog = page.evaluate("""axe.run(document.getElementById('confirmDialog'),{resultTypes:['violations']}).then(r =>
         r.violations.filter(v => ['serious','critical'].includes(v.impact)).map(v => v.id))""")

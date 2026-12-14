@@ -373,7 +373,30 @@ def open_question(db, scope, question, now) -> int:
     pid = db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(NULL,'ask',?,?,?)",
                      (scope, question, now)).lastrowid
     projects.tag(db, "pending", pid, projects.of_scope(db, scope))
+    _standing_choice(db, pid, scope, question, now)
     return pid
+
+
+def _standing_choice(db, pid, scope, question, now):
+    """The owner chose to skip this type of question (instance/approvals.py): answer it as approved now, through the
+    same apply_review the owner's confirmation takes, and close it marked approvals.ALLOWED, so the question and what
+    it decided are recorded as they would be for the owner's answer. A refusal of the step itself (the allowance spent,
+    the subject no longer open) leaves the question open for the owner, as asked. Caller owns the transaction."""
+    from ..instance import approvals
+    type_id = approvals.type_of_question(scope, question)
+    if type_id is None or approvals.skipped(db, type_id) is None:
+        return
+    current = {"id": pid, "epoch": None, "kind": "ask", "scope": scope, "question": question, "created_at": now}
+    db.execute("SAVEPOINT standing_choice")
+    try:
+        apply_review(db, current, True, now, standing=True)
+    except (Conflict, NotFound, ValidationError):
+        db.execute("ROLLBACK TO standing_choice")
+        db.execute("RELEASE standing_choice")
+        return
+    db.execute("RELEASE standing_choice")
+    db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?",
+               (now, approvals.allowed_note(type_id), pid))
 
 
 # An action task's questions (scope web:action:<task id>) have their own limit (NERVOUS AMENDMENTS E3: settings
@@ -608,8 +631,9 @@ def _parse_scope(scope):
     return parts[1], parts[2]
 
 
-def apply_review(db, current: dict, confirm: bool, now) -> dict:
-    """The owner's confirm/reject of a web question. Caller (executive.resolve) owns the transaction.
+def apply_review(db, current: dict, confirm: bool, now, *, standing=False) -> dict:
+    """The owner's confirm/reject of a web question. Caller (executive.resolve) owns the transaction. standing=True:
+    the owner's standing choice answers it (_standing_choice), and the records it leaves say so.
 
     web:knowledge:<id>  confirm=True -> accepted, False -> rejected
     web:monitor:<id>    confirm=True -> the proposed monitor becomes active (due now), False -> stopped
@@ -622,8 +646,11 @@ def apply_review(db, current: dict, confirm: bool, now) -> dict:
     """
     kind, ident = _parse_scope(current["scope"])
     if kind == "knowledge":
-        done = decide(db, row(db, _int(ident)), bool(confirm), now, via=f"question #{current['id']}",
-                      question_id=current["id"])
+        via = f"question #{current['id']}"
+        if standing:
+            from ..instance import approvals
+            via = f"{approvals.ALLOWED}, {via}"
+        done = decide(db, row(db, _int(ident)), bool(confirm), now, via=via, question_id=current["id"])
         out = {"kind": "knowledge", "id": done["id"], "previous_status": done["previous_status"],
                "status": done["status"]}
         return out | ({"decisions_revised": done["decisions_revised"]} if done["decisions_revised"] else {})
@@ -649,7 +676,9 @@ def apply_review(db, current: dict, confirm: bool, now) -> dict:
         if confirm:
             clamped = _within_allowance(db, ident, now)
             state.update_task(db, ident, now, stage=None)
-            state.log_event(db, ident, "decision", {"decision": "proposal authorised by the owner"} |
+            from ..instance.approvals import ALLOWED
+            state.log_event(db, ident, "decision", {"decision": "proposal authorised by the owner" + (
+                f" ({ALLOWED})" if standing else "")} |
                             ({"clamped_to_daily_allowance": clamped} if clamped else {}), now)
             return {"kind": "research", "id": ident, "status": "queued"}
         state.update_task(db, ident, now, status="cancelled", stage=None, finished_at=now,

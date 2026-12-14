@@ -156,16 +156,27 @@ Repairs after the reviews (lanes n3, f1, f2, f3, 2026-12-14):
   microphone can, within your permissions (your decision of 2026-12-14); `nsf nervous config set origins
   console,cli` takes voice out.
 
-Schema migrations (the individual's database: version 33 on `main` before the candidate, 36 now; [migrations](docs/operations/MIGRATIONS.md)):
+Approvals you can skip going forward (lane a1, the owner's request of 2026-12-14): every question your Neuro agent
+asks before it goes ahead has a type, and while you have not chosen otherwise it offers "Skip the approval on these
+going forward" (saying so when what it allows cannot be undone). Choosing it answers that question as approved and
+saves the choice; the next question of that type is answered as approved and its record says "allowed by your standing
+choice". Only you, on the console (Autonomy → Approvals, or the option on a question or a confirmation) or the command
+line (`nsf approvals list|skip|ask`, `nsf resolve --skip-forward`, `skip` at `nsf sleep now` and
+`nsf nervous trash empty`), can skip a type or ask it again; a phone cannot, and voice says it cannot. Grants, budgets
+and refusals are unchanged, and continuing an interrupted action is always asked
+([approvals](docs/guide/APPROVALS.md)).
+
+Schema migrations (the individual's database: version 33 on `main` before the candidate, 37 now; [migrations](docs/operations/MIGRATIONS.md)):
 
 - 34: `web_task_premises`, what a finished task used and produced.
 - 35: `web_knowledge` and `web_hypotheses` rebuilt as AUTOINCREMENT tables, so a forgotten number is never given
   again.
 - 36: `web_projects`, `web_surfaces` and `web_update_classes`, for projects, resume and update triage.
+- 37: `approval_choices`, your standing choices about approvals (added, never rewritten; a restore keeps them).
 
-New commands and routes: `nsf web whatif`, `nsf web ask --project`, `nsf explain --prediction ID` (with the cause),
+New commands and routes: `nsf approvals`, `nsf resolve --skip-forward`, `nsf web whatif`, `nsf web ask --project`, `nsf explain --prediction ID` (with the cause),
 `nsf artifact preview`, `nsf artifact write`, `nsf pocket own`; on the console `GET /api/web/resume`,
-`POST /api/web/tasks/{id}/whatif`, `POST /api/web/tasks/{id}/discard`, `GET /api/artifacts/{id}/preview`; on Pocket
+`POST /api/web/tasks/{id}/whatif`, `POST /api/web/tasks/{id}/discard`, `GET` and `POST /api/approvals`, `GET /api/artifacts/{id}/preview`; on Pocket
 `research_resume`.
 
 Known limitations of the candidate:

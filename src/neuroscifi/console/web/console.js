@@ -321,8 +321,10 @@ async function act(control, statusEl, work) {
   if (control) { state.busy.add(control); control.disabled = true; }
   region?.setAttribute('aria-busy', 'true');
   say(statusEl, 'Working…', 'busy');
+  const standingNote = takeStanding();   // a confirmation the owner's standing choice answered, said with the outcome
   try {
-    const text = await work();
+    const result = await work();
+    const text = result && standingNote ? `${result} ${standingNote}` : result;
     if (text) { say(statusEl, text, 'ok'); announce(text, 'ok', statusEl); }
     else statusEl.textContent = '';
   } catch (error) {
@@ -358,23 +360,68 @@ async function load(key, slots, work) {
 }
 const fresh = (key, ticket) => ticket === state.seq[key];
 
-function confirmAction(title, text, okLabel) {
+// The owner's standing choices about approvals (instance/approvals.py; GET /api/approvals): {type: row}. A confirmation
+// of a type the owner chose to skip is not shown: it is answered as approved, and the outcome says so (act()); while a
+// type is asked, the dialog offers "Skip the approval on these going forward", which saves the choice (POST
+// /api/approvals, the owner's console) and goes ahead.
+const standing = { rows: null, note: null };
+async function loadStanding() {
+  const s = await api('GET', '/api/approvals');
+  standing.rows = new Map(s.approvals.map((r) => [r.type, r]));
+  return s;
+}
+function takeStanding() { const note = standing.note; standing.note = null; return note; }
+
+async function confirmAction(title, text, okLabel, type = null) {
+  standing.note = null;
+  let row = null;
+  if (type) {
+    // Asking is always safe, so a type last read as asked opens the dialog at once (the choices are read again
+    // behind it); a type last read as skipped, or not read yet, is read again first: a question asked again since
+    // (here or at the command line) is asked at this ask.
+    const known = standing.rows?.get(type);
+    if (!known || known.skip) await loadStanding().catch(() => { standing.rows = null; });
+    else loadStanding().catch(() => null);
+    row = standing.rows?.get(type) ?? null;
+  }
+  if (row?.skip) {
+    standing.note = `Not asked: ${row.allowed}.`;
+    announce(`${title} ${standing.note}`, 'ok');
+    return true;
+  }
   const dialog = $('confirmDialog');
   $('confirmTitle').textContent = title;
   $('confirmText').textContent = text;
   $('confirmOk').textContent = okLabel;
+  const skip = $('confirmSkip');
+  skip.hidden = !row?.label;
+  skip.textContent = row?.label ?? '';
   return new Promise((resolve) => {
     const done = (value) => {
       $('confirmOk').removeEventListener('click', ok);
       $('confirmCancel').removeEventListener('click', cancel);
+      skip.removeEventListener('click', skipped);
       dialog.removeEventListener('cancel', cancel);
       if (dialog.open) dialog.close();
+      skip.hidden = true;
       resolve(value);
     };
     const ok = () => done(true);
     const cancel = (event) => { event?.preventDefault?.(); done(false); };
+    const skipped = async () => {
+      skip.disabled = true;
+      try {
+        await api('POST', '/api/approvals', { type, skip: true });
+        await loadStanding().catch(() => null);
+        standing.note = `From now on this is not asked (${row.name}); Autonomy → Approvals asks it again.`;
+        done(true);
+      } catch (error) {
+        $('confirmText').textContent = `${text} The choice was not saved: ${errorText(error)}`;
+      } finally { skip.disabled = false; }
+    };
     $('confirmOk').addEventListener('click', ok);
     $('confirmCancel').addEventListener('click', cancel);
+    skip.addEventListener('click', skipped);
     dialog.addEventListener('cancel', cancel);
     dialog.showModal();
     $('confirmCancel').focus();
@@ -883,7 +930,7 @@ async function forgetEvidence(button, e) {
   const ok = await confirmAction(`Forget evidence ${e.id}?`,
     `The ${e.channel} reading from ${e.root} (action ${e.action} → reading ${e.bit}) is deleted. Only a payload-free tombstone remains, ` +
     'so this id can never be recorded again. Beliefs are recomputed without it and checkpoints that contain it become stale. ' +
-    'Open questions stay open for now: the executive closes a question whose premise disappeared at its next recorded decision.', 'Forget evidence');
+    'Open questions stay open for now: the executive closes a question whose premise disappeared at its next recorded decision.', 'Forget evidence', 'memory.forget');
   if (!ok) return;
   await act(button, $('evidenceStatus'), async () => {
     const result = await api('POST', '/api/forget', { kind: 'evidence', target: e.id });
@@ -894,7 +941,7 @@ async function forgetEvidence(button, e) {
 
 async function promoteEvidence(button, e) {
   const ok = await confirmAction(`Keep evidence ${e.id}?`,
-    `Promoting keeps this ${e.channel} reading beyond its default lifetime: it will no longer expire. You can still forget it later.`, 'Promote evidence');
+    `Promoting keeps this ${e.channel} reading beyond its default lifetime: it will no longer expire. You can still forget it later.`, 'Promote evidence', 'evidence.keep');
   if (!ok) return;
   await act(button, $('evidenceStatus'), async () => {
     await api('POST', '/api/promote', { id: e.id });
@@ -925,7 +972,7 @@ async function loadQuestions() {
     const group = (...buttons) => h('div', { class: 'buttons', role: 'group', 'aria-label': `Quick answers to question ${q.id}` }, buttons);
     const web = webScope(q.scope);
     const parts = questionParts(q);
-    let shortcuts = null;
+    let shortcuts = null, approve = null;
     if (open && change) {
       shortcuts = group(quick('yes', 'Yes, it changed — relearn only that', { resolution: `Confirmed: ${q.scope} changed`, confirm: true }),
         quick('no', 'No, nothing changed', { resolution: `Rejected: ${q.scope} did not change`, confirm: false }));
@@ -933,15 +980,24 @@ async function loadQuestions() {
       shortcuts = group(quick('continue', 'Continue there', { resolution: `Continue with the calibration of epoch ${epochTarget}`, confirm: true }),
         quick('new', 'No, this is new', { resolution: `This is a new setup, not epoch ${epochTarget}`, confirm: false }));
     } else if (open && web.kind === 'knowledge') {
-      shortcuts = group(quick('accept', 'Accept', { resolution: 'Accepted by the owner', confirm: true }),
+      approve = { resolution: 'Accepted by the owner', confirm: true };
+      shortcuts = group(quick('accept', 'Accept', approve),
         quick('reject', 'Reject', { resolution: 'Rejected by the owner', confirm: false }));
     } else if (open && (web.kind === 'monitor' || web.kind === 'research')) {
-      shortcuts = group(quick('approve', 'Approve', { resolution: 'Approved by the owner', confirm: true }),
+      approve = { resolution: 'Approved by the owner', confirm: true };
+      shortcuts = group(quick('approve', 'Approve', approve),
         quick('decline', 'Decline', { resolution: 'Declined by the owner', confirm: false }));
+    } else if (open && web.kind === 'replaces') {
+      approve = { resolution: 'Replaced by the owner', confirm: true };
+      shortcuts = group(quick('replace', 'Yes, it replaces it', approve),
+        quick('keepboth', 'No, both stay', { resolution: 'Both kept by the owner', confirm: false }));
     } else if (open && web.kind === 'contested') {
       const values = contestedValues(q);
       if (values.length) shortcuts = group(...values.map((v, i) => quick(`value${i}`, `${v} holds`, { resolution: v })));
     }
+    // the owner's option on a question of a type of approval (instance/approvals.py): answer it as approved and do not
+    // ask its type again; Autonomy → Approvals asks it again
+    if (shortcuts && approve && q.approval) shortcuts.append(quick('skipfwd', q.approval.label, { ...approve, skip_forward: true }));
     return h('article', { class: 'card', 'data-pending': q.id, 'aria-labelledby': `q-title-${q.id}` },
       h('h2', { id: `q-title-${q.id}`, class: 'qhead', tabindex: '-1' },
         badge(q.resolved_at ? 'Resolved' : 'Open', q.resolved_at ? 'neutral' : 'info'), ` #${q.id} · ${q.kind.replace('_', ' ')} · ${web.label ?? q.scope}`),
@@ -961,7 +1017,8 @@ function webScope(scope) {
   if (head !== 'web') return { kind: null, label: scope.startsWith('epoch:') ? `earlier setup ${scope.slice(6)}` : null };
   const id = rest.join(':');
   const label = { knowledge: `knowledge #${id}`, contested: 'sources disagree', research: 'research proposal',
-                  monitor: `monitor #${id}`, finding: 'monitor finding', review: 'research review' }[kind] ?? 'web question';
+                  monitor: `monitor #${id}`, finding: 'monitor finding', review: 'research review',
+                  replaces: 'replacing what you said' }[kind] ?? 'web question';
   return { kind, label };
 }
 
@@ -1005,7 +1062,8 @@ async function answerQuestion(q, button, status, body) {
     ? ` Epoch ${q.epoch} now continues the calibration of ${q.scope.slice(6)}.`
     : web === 'knowledge' ? (body.confirm ? ' The knowledge item is accepted.' : ' The knowledge item is rejected.')
       : web ? (body.confirm === undefined ? ` Recorded: ${body.resolution}.` : '')
-        : body.confirm === true ? ' Only that factor is relearned.' : '');
+        : body.confirm === true ? ' Only that factor is relearned.' : '') +
+    (body.skip_forward ? ` From now on this is not asked (${q.approval?.name}); Autonomy → Approvals asks it again.` : '');
   let said = text;
   await act(button, status, async () => {
     const result = await api('POST', `/api/pending/${q.id}/resolve`, body);
@@ -1328,7 +1386,7 @@ function renderHeatmap(g) {
 async function forgetDataset(button, d) {
   const ok = await confirmAction(`Forget dataset #${d.id}?`,
     `The ${d.split} data of context ${d.context} is erased. Graph revisions trained or validated on it are invalidated ` +
-    '(an older intact revision is re-activated when possible) and every existing checkpoint becomes stale.', 'Forget dataset');
+    '(an older intact revision is re-activated when possible) and every existing checkpoint becomes stale.', 'Forget dataset', 'memory.forget');
   if (!ok) return;
   await act(button, $('learnStatus'), async () => {
     const result = await api('POST', '/api/forget', { kind: 'dataset', target: d.id });
@@ -1371,7 +1429,7 @@ async function pruneCheckpoints(button) {
   const keep = keepValue(status);
   if (keep === null) return;
   const ok = await confirmAction(`Prune checkpoints, keeping ${keep}?`,
-    `The archive files of every valid checkpoint beyond the newest ${keep} are deleted from disk. This cannot be undone.`, 'Prune checkpoints');
+    `The archive files of every valid checkpoint beyond the newest ${keep} are deleted from disk. This cannot be undone.`, 'Prune checkpoints', 'checkpoint.prune');
   if (!ok) return;
   await act(button, status, async () => {
     const r = await api('POST', '/api/checkpoints/prune', { keep });
@@ -1385,7 +1443,7 @@ async function rebuildCheckpoints(button) {
   const keep = keepValue(status);
   if (keep === null) return;
   const ok = await confirmAction('Rebuild stale checkpoints?',
-    `A fresh checkpoint is written, the stale archive files are deleted from disk, then valid checkpoints beyond the newest ${keep} are pruned.`, 'Rebuild');
+    `A fresh checkpoint is written, the stale archive files are deleted from disk, then valid checkpoints beyond the newest ${keep} are pruned.`, 'Rebuild', 'checkpoint.prune');
   if (!ok) return;
   await act(button, status, async () => {
     const r = await api('POST', '/api/checkpoints/rebuild', { keep, policy: $('ckRebuildPolicy').value });
@@ -1444,7 +1502,7 @@ function settingSummary(e) {
 async function forgetReading(button, r) {
   const ok = await confirmAction(`Forget consolidated reading #${r.id}?`,
     `The ${r.payload.channel} reading ${r.payload.reading} from ${r.scope.root} in epoch ${r.scope.epoch}, kept when its event expired, is deleted. ` +
-    'Beliefs are recomputed without it, its tombstone says it was forgotten, and every checkpoint becomes stale until it is rebuilt.', 'Forget reading');
+    'Beliefs are recomputed without it, its tombstone says it was forgotten, and every checkpoint becomes stale until it is rebuilt.', 'Forget reading', 'memory.forget');
   if (!ok) return;
   await act(button, $('memoryStatus'), async () => {
     const result = await api('POST', '/api/forget', { kind: 'consolidated', target: r.id });
@@ -2185,7 +2243,7 @@ function monitorActions(m) {
   const button = (verb, label, cls) => h('button', { type: 'button', id: `mon-${verb}-${m.id}`, class: cls, text: label,
     'aria-label': `${label} monitor: ${what}`, onclick: async (ev) => {
       const control = ev.currentTarget;
-      if (verb === 'stop' && !(await confirmAction('Stop this monitor?', `“${what}” will no longer be re-checked. Stopped monitors cannot be restarted; add a new one instead.`, 'Stop monitor'))) return;
+      if (verb === 'stop' && !(await confirmAction('Stop this monitor?', `“${what}” will no longer be re-checked. Stopped monitors cannot be restarted; add a new one instead.`, 'Stop monitor', 'monitor.stop'))) return;
       act(control, $('monitorStatus'), async () => {
         const out = await api('POST', `/api/web/monitors/${m.id}/${verb}`, {});
         renderMonitors(await api('GET', '/api/web/monitors'));
@@ -2314,7 +2372,7 @@ function knowledgeCard(k) {
     live ? action('refresh', 'Refresh', null, (c) => run(c, 'refresh', {}, (t) => `Re-checking knowledge #${k.id}: research task queued (${modeLabel(t.mode)}).`)) : null,
     live ? action('archive', 'Archive', null, (c) => run(c, 'archive', {}, () => `Archived knowledge #${k.id}; it is kept for history only.`)) : null,
     action('forget', 'Forget', 'danger', async (c) => {
-      if (!(await confirmAction('Forget this knowledge?', `“${what}” and every earlier version of it are deleted from memory. This cannot be undone.`, 'Forget'))) return;
+      if (!(await confirmAction('Forget this knowledge?', `“${what}” and every earlier version of it are deleted from memory. This cannot be undone.`, 'Forget', 'memory.forget'))) return;
       run(c, 'forget', {}, () => `Forgot knowledge #${k.id} and its version history.`);
     }),
   ].filter(Boolean);
@@ -2381,12 +2439,51 @@ function ownerText(by) {
 
 async function loadAutonomy() {
   loadNodes();
+  loadApprovals();
   const s = await load('autonomy', ['autoState', 'autoBudgets', 'autoCandidates', 'autoDecisions'].map($),
     () => api('GET', '/api/web/autonomy'));
   if (!s) return;
   auto.sig = '';
   renderAutonomy(s);
   scheduleAutoPoll();
+}
+
+// ---- approvals (instance/approvals.py): every type of approval with its state, and a switch to ask it each time ----
+async function loadApprovals() {
+  const s = await load('approvals', [$('approvalsList')], () => loadStanding());
+  if (s) renderApprovals(s);
+}
+
+function renderApprovals(s) {
+  fill($('approvalsList'), h('ul', { class: 'approvals', id: 'approvalsItems' }, s.approvals.map((r) => {
+    const id = `approval-${r.type.replace(/[^a-z]/g, '-')}`;
+    const head = h('p', { class: 'approvalhead' }, h('strong', { text: r.name }), ' · ',
+      h('span', { 'data-state': r.skip ? 'skipped' : 'asked', text: r.state }));
+    if (!r.built) return h('li', { 'data-type': r.type }, head, h('p', { class: 'sub', text: `${r.skipping[0].toUpperCase()}${r.skipping.slice(1)}.` }));
+    const box = h('input', { type: 'checkbox', role: 'switch', id, checked: !r.skip, 'aria-describedby': `${id}-help`,
+      onchange: (ev) => chooseApproval(r, ev.currentTarget) });
+    const word = h('span', { class: 'switchword', 'aria-hidden': 'true', text: r.skip ? 'Skipped' : 'Asked' });
+    return h('li', { 'data-type': r.type }, head,
+      h('label', { class: 'check switch', for: id }, box, h('span', { class: 'switchtrack', 'aria-hidden': 'true' }, h('span', { class: 'knob' })),
+        h('span', { text: `Ask each time: ${r.name}` }), word),
+      h('p', { class: 'sub', id: `${id}-help`, text: `Skipping it: ${r.skipping}. Asked: ${r.asked}${/[.?!]$/.test(r.asked) ? '' : '.'}` }));
+  })));
+}
+
+function chooseApproval(r, box) {
+  const ask = box.checked;
+  act(box, $('approvalsStatus'), async () => {
+    try {
+      const s = await api('POST', '/api/approvals', { type: r.type, skip: !ask });
+      standing.rows = new Map(s.approvals.map((x) => [x.type, x]));
+      renderApprovals(s);
+    } catch (error) {
+      box.checked = !ask;
+      throw error;
+    }
+    $(`approval-${r.type.replace(/[^a-z]/g, '-')}`)?.focus();
+    return ask ? `${r.name}: asked each time again, from the next time.` : `${r.name}: not asked from now on; it is answered as approved and the record says so.`;
+  });
 }
 
 // ---- research nodes (ADR-042 draft; RESEARCH_POLICY.md section 6) ----
@@ -2442,7 +2539,7 @@ function renderNodes(s) {
       n.state === 'revoked' ? null : h('div', { class: 'buttons' }, h('button', { type: 'button', text: 'Revoke', 'aria-label': `Revoke ${n.label}`,
         onclick: async (ev) => {
           const button = ev.currentTarget;
-          if (!await confirmAction(`Revoke “${n.label}”?`, 'It loses its research sessions and its key is deleted, so nothing it signs is accepted any more. It stays paired and can still ask and read research. To make it a node again, it must enrol again.', 'Revoke')) return;
+          if (!await confirmAction(`Revoke “${n.label}”?`, 'It loses its research sessions and its key is deleted, so nothing it signs is accepted any more. It stays paired and can still ask and read research. To make it a node again, it must enrol again.', 'Revoke', 'node.revoke')) return;
           act(button, $('autoNodesStatus'), async () => {
             renderNodes(await api('POST', '/api/web/nodes', { action: 'revoke', label: n.label }));
             return `Revoked “${n.label}”: its key was deleted.`;
@@ -2758,7 +2855,7 @@ function wireAutonomy() {
         `${lim.pages} pages, ${minutes(lim.seconds)} minutes of active time and $${two(lim.spend_usd)} a day, ${lim.concurrent} at a time, each with an ` +
         `expected gain of at least ${auto.status?.min_gain} bits. Nothing found this way is accepted without your review, and you are notified only of ` +
         'meaningful findings. Your decision is recorded with the time.' +
-        (auto.status?.candidates === null ? ' Web access is off, so nothing runs until you turn it on.' : ''), 'Switch on');
+        (auto.status?.candidates === null ? ' Web access is off, so nothing runs until you turn it on.' : ''), 'Switch on', 'autonomy.on');
       box.focus();
       if (!ok) { say($('autoSwitchStatus'), 'Autonomous research stays off. Nothing was recorded.', 'ok'); return; }
       box.checked = true;
@@ -2926,7 +3023,7 @@ function wire() {
     const button = ev.currentTarget, epoch = state.epoch;
     const ok = await confirmAction(`Forget every evidence row of epoch ${epoch}?`,
       'All camera, word and reference evidence of this epoch is deleted and tombstoned. Beliefs return to their priors; ' +
-      'the epoch\'s questions, decisions, belief revisions and detected changes are deleted, and checkpoints that contain the rows become stale. The epoch name stays.', 'Forget epoch');
+      'the epoch\'s questions, decisions, belief revisions and detected changes are deleted, and checkpoints that contain the rows become stale. The epoch name stays.', 'Forget epoch', 'memory.forget');
     if (!ok) return;
     act(button, $('evidenceStatus'), async () => {
       const result = await api('POST', '/api/forget', { kind: 'epoch', target: epoch });
@@ -2940,7 +3037,7 @@ function wire() {
     const root = $('partnerRoot').value.trim();
     if (!root) { say($('evidenceStatus'), 'Enter the partner root to forget.', 'error'); $('partnerRoot').focus(); return; }
     const ok = await confirmAction(`Forget partner ${root}?`,
-      `Every word evidence row from ${root}, in every epoch, is deleted and tombstoned. Beliefs about this partner's convention are dropped.`, 'Forget partner');
+      `Every word evidence row from ${root}, in every epoch, is deleted and tombstoned. Beliefs about this partner's convention are dropped.`, 'Forget partner', 'memory.forget');
     if (!ok) return;
     act($('forgetPartner'), $('evidenceStatus'), async () => {
       const result = await api('POST', '/api/forget', { kind: 'partner', target: root });
@@ -2956,7 +3053,7 @@ function wire() {
     if (!root) { say($('evidenceStatus'), 'Enter the camera root to forget.', 'error'); $('cameraRoot').focus(); return; }
     const ok = await confirmAction(`Forget camera ${root}?`,
       `Every camera reading from ${root}, in every epoch, is deleted: events in the journal are tombstoned and readings kept from expired events are removed. ` +
-      'Beliefs about this camera and the changes confirmed for it are dropped.', 'Forget camera');
+      'Beliefs about this camera and the changes confirmed for it are dropped.', 'Forget camera', 'memory.forget');
     if (!ok) return;
     act($('forgetCamera'), $('evidenceStatus'), async () => {
       const result = await api('POST', '/api/forget', { kind: 'camera', target: root });

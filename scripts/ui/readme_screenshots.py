@@ -13,7 +13,8 @@ the Growth view's Sleep card on two scratch individuals, one with sleep off and 
 default window through the real phases with the sleep test kit's seams (`--only sleep`; the background gate and the
 scheduler answer are fixed in this process, as the card's browser tests fix them), and the release candidate's forms
 (a continuation's card, What changed?, a kept calculation, a phone marked as the owner's own; `--only continuity`) on
-throwaway individuals whose records the e2e tests' helpers write.
+throwaway individuals whose records the e2e tests' helpers write, and a question offering to skip its approval
+going forward with Autonomy's Approvals list (`--only approvals`).
 No shared service on the host is contacted. In the still images the entity's state is never set by script: it is
 whatever the presence endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in
 "Reading"). Contexts emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic
@@ -485,6 +486,63 @@ def continuity(browser, tmp, raw):
         stop.set()
         worker.join(30)
         s.close()
+    return shots
+
+
+# ---- approvals (2026-12-14): a question that offers skipping its approval, and Autonomy -> Approvals --------------
+def approvals(browser, tmp, raw):
+    """The owner's standing choices about approvals (instance/approvals.py, docs/guide/APPROVALS.md), on one throwaway
+    individual whose records are written as the product writes them; nothing on the page is set by script:
+    - question: a paired phone proposed a monitor (scheduler.monitor_add, as Pocket's monitor proposal does); the
+      Questions page shows it with Approve, Decline and "Skip the approval on these going forward";
+    - settings: Autonomy -> Approvals after the owner chose, at the command line, to skip "Forget something"
+      (approvals.choose, as `nsf approvals skip memory.forget`): the list from the type that is always asked, so that
+      it shows that one, the skipped one and the next ones, each with its state and switch."""
+    from test_console_uat import Uat
+    from neuroscifi.instance import approvals as approval_choices
+    from neuroscifi.webcortex import scheduler
+    folder = tmp / "approvals"
+    folder.mkdir()
+    u = Uat(folder)
+    shots = {}
+    try:
+        with closing(u.db()) as db:
+            asked = scheduler.monitor_add(db, "numpy releases", time.time(), interval=86400,
+                                          authorized_by="pocket:" + "5e" * 8)
+            approval_choices.choose(db, "memory.forget", True, "cli", time.time())
+        ctx = context(browser, 1440, 900, "light")
+        page = ctx.new_page()
+        page.goto(u.url)
+        nav.go(page, "questions")
+        card = page.locator(f"#pendingList [data-pending='{asked['pending_id']}']")
+        expect(card.locator(f"#skipfwd-{asked['pending_id']}")).to_have_text(approval_choices.SKIP_LABEL)
+        expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            mask(page, [["#instanceId", "demo"]])
+            page.evaluate("window.scrollTo(0, 0)")
+            settle(page, 900)
+            path = raw / f"console-approval-question-{theme}.png"
+            snap(page, path, path.stem)
+            shots[("question", theme)] = path
+        nav.go(page, "autonomy")
+        expect(page.locator("#approvalsItems li[data-type='memory.forget'] [data-state]")).to_contain_text(
+            "skipped since")
+        expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            mask(page, [["#instanceId", "demo"]])
+            # the list is long: the picture starts at the type that is always asked, so that it holds it and the
+            # skipped one under it
+            page.evaluate("() => { const c = document.querySelector(\"#approvalsItems li[data-type='action.continue']\");"
+                          " window.scrollTo(0, c.getBoundingClientRect().top + scrollY - " + BELOW_HEADER + "); }")
+            settle(page, 900)
+            path = raw / f"console-approvals-{theme}.png"
+            snap(page, path, path.stem)
+            shots[("settings", theme)] = path
+        ctx.close()
+    finally:
+        u.close()
     return shots
 
 
@@ -1338,7 +1396,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity (hero also "
+                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity,approvals "
+                         "(hero also "
                          "captures the console's first open and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
@@ -1383,6 +1442,10 @@ def main():
                     for (which, theme), path in continuity(browser, tmp, raw).items():
                         written += encode(path, a.out, f"{'pocket' if which == 'own' else 'console'}-{which}-{theme}",
                                           780 if which == "own" else 1600)
+                if want("approvals"):
+                    for (which, theme), path in approvals(browser, tmp, raw).items():
+                        name = "console-approval-question" if which == "question" else "console-approvals"
+                        written += encode(path, a.out, f"{name}-{theme}", 1600)
                 if want("setup"):
                     for (which, theme), path in add_a_phone(browser, tmp, raw).items():
                         written += encode(path, a.out, f"setup-{which}-{theme}", 1280 if which == "console" else 640)

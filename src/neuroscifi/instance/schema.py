@@ -2829,6 +2829,28 @@ _MIGRATION_36 = f"""
       BEGIN DELETE FROM web_update_classes WHERE knowledge_id = OLD.id; END
     """
 
+# ---- version 37 (the owner's standing choices about approvals, 2026-12-14) --------------------------------------
+# One row per choice the owner made about a type of approval (instance/approvals.TYPES): skip the question from now
+# on (skip 1) or ask each time again (skip 0), who chose it (always the owner), on which surface (only the console or
+# the command line may) and when. Rows are never changed or deleted by the product: the last row of a type is the
+# choice in force. A forget does not touch them (the owner's settings); a restore carries the live file's rows
+# (nervous/record.carry), so a restore never brings back a question the owner switched off, or the reverse.
+APPROVALS_VERSION = 37
+APPROVAL_TABLES = ("approval_choices",)
+_MIGRATION_37 = f"""
+    CREATE TABLE IF NOT EXISTS approval_choices(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL CHECK({_txt("type")} AND length(type) BETWEEN 1 AND 64 AND type GLOB '[a-z]*'
+        AND type NOT GLOB '*[^a-z_.]*'),
+      skip INTEGER NOT NULL CHECK(skip IN (0, 1)),
+      by TEXT NOT NULL CHECK(by = 'owner'),
+      surface TEXT NOT NULL CHECK(surface IN ('console', 'cli')),
+      at REAL NOT NULL CHECK({_instant("at")}));
+    CREATE INDEX IF NOT EXISTS approval_choices_type ON approval_choices(type, id);
+    CREATE TRIGGER IF NOT EXISTS approval_choices_never_rewritten BEFORE UPDATE ON approval_choices
+      BEGIN SELECT RAISE(ABORT,'a standing choice about approvals is never rewritten'); END
+    """
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -3903,6 +3925,8 @@ MIGRATIONS = [
     _MIGRATION_35,
     # ---- version 36 (V1 K3, K4, K7: projects; the active project and last subject per surface; triage) -----------
     _MIGRATION_36,
+    # ---- version 37 (the owner's standing choices about approvals) ---------------------------------------------
+    _MIGRATION_37,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

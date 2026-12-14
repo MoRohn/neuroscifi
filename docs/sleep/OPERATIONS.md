@@ -115,7 +115,7 @@ cycle. After **Wake** in the console the cycle stays `closing` until the next pa
 | Command | What it does | What it prints |
 |---|---|---|
 | `nsf sleep status` | Nothing changes | On or off; the intensity and its budget; the open window, if any, and the next one; a zone warning; cycle records dated in the future; the open cycle (state, why it waits, phase, when it ends at the latest, a request not yet applied); a line if nothing runs sleep |
-| `nsf sleep now [--yes]` | Starts a cycle now, outside the window, then makes one pass | First the budget and "Start it now? [y/N]" (`--yes` skips the question; with `--json`, `--yes` is required); then "A cycle was started." and what the pass did |
+| `nsf sleep now [--yes]` | Starts a cycle now, outside the window, then makes one pass | First the budget, the option "Skip the approval on these going forward: answer skip." and "Start it now? [y/N/skip]" (`--yes` skips the question; with `--json`, `--yes` is required unless you skipped this approval going forward, see [Approvals](../guide/APPROVALS.md)); then "A cycle was started." and what the pass did |
 | `nsf sleep wake` | Ends the open cycle: it goes to closing and its closing steps run | What the pass did, or that the request is recorded and when it applies |
 | `nsf sleep pause` | Pauses the open cycle; its research tasks stop at their next stop check | "The cycle is paused by you.", or that the request waits |
 | `nsf sleep resume` | Lets a paused cycle go on (if the checks of section 11 pass) | The cycle's state, or why it waits |

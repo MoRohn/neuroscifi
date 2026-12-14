@@ -638,7 +638,7 @@ async function sleepNow(ev) {
   const text = `A cycle started now lasts at most ${rec.budget.duration_minutes} minutes, with ${budgetWords(rec)}.` +
     ' Research during sleep is charged to the daily allowance for autonomous research. Nothing is applied without you, and Wake ends the cycle at any time.' +
     schedulerWords(rec, 'the cycle waits');
-  if (!await s.ctx.confirmAction('Start a sleep cycle now?', text, 'Sleep now')) { button.focus(); return; }
+  if (!await s.ctx.confirmAction('Start a sleep cycle now?', text, 'Sleep now', 'sleep.start')) { button.focus(); return; }
   s.ctx.act(button, status(), async () => {
     const out = await post('/api/sleep/now', {}, 'No cycle was started');
     draw(out.sleep);
@@ -680,7 +680,7 @@ async function onSwitch(ev) {
   const box = ev.currentTarget, on = box.checked;
   if (on) {
     box.checked = false;   // stays off until the owner confirms
-    const ok = await s.ctx.confirmAction('Turn sleep on?', onText(s.rec), 'Turn on');
+    const ok = await s.ctx.confirmAction('Turn sleep on?', onText(s.rec), 'Turn on', 'sleep.on');
     box.focus();
     if (!ok) { status().textContent = 'Sleep stays off. Nothing was saved.'; status().className = 'msg ok'; return; }
     box.checked = true;

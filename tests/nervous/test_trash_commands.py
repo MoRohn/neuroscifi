@@ -296,6 +296,49 @@ def test_empty_asks_at_a_terminal_and_never_deletes_without_a_yes(owner, monkeyp
     assert not (o.ws / cli_level.TRASH / entry).exists()
 
 
+class _Terminal:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def isatty(self):
+        return True
+
+    def readline(self):
+        return self.answer
+
+
+def test_empty_offers_skipping_its_approval_and_once_skipped_empties_without_asking_and_says_so(owner, monkeypatch):
+    """The owner's standing choice about approvals (instance/approvals.py, type trash.empty): the prompt offers it,
+    answering skip saves it and empties; the next empty asks nothing and says it was allowed by the standing choice;
+    `nsf approvals ask trash.empty` asks again; a choice about another type changes nothing here."""
+    from neuroscifi.instance import approvals
+    o = owner
+    o.grant()
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (o.ws / name).write_text(name)
+    first = o.remove("a.txt", at=o.clock() - 2 * DAY)
+    approvals.choose(o.db, "memory.forget", True, "console", T0)              # control: another type changes nothing
+    monkeypatch.setattr("sys.stdin", _Terminal("no\n"))
+    code, out, err = o.nsf("trash", "empty", "--older-than", "1")
+    assert code == 0 and "Nothing was deleted." in out
+    assert "Skip the approval on these going forward (what it allows cannot be undone): answer skip." in err
+    monkeypatch.setattr("sys.stdin", _Terminal("skip\n"))
+    assert o.nsf("trash", "empty", "--older-than", "1")[0] == 0
+    assert not (o.ws / cli_level.TRASH / first).exists()
+    assert approvals.skipped(o.db, "trash.empty")["surface"] == "cli"
+    second = o.remove("b.txt", at=o.clock() - 2 * DAY)
+    monkeypatch.setattr("sys.stdin", _Terminal(""))                            # nothing would be typed: not asked
+    code, out, err = o.nsf("trash", "empty", "--older-than", "1")
+    assert code == 0 and nervous_cli.TRASH_ALLOWED in out and "Delete" not in err
+    assert nervous_cli.TRASH_ALLOWED == f"Not asked: {approvals.allowed_note('trash.empty')}."
+    assert not (o.ws / cli_level.TRASH / second).exists()
+    approvals.choose(o.db, "trash.empty", False, "cli", T0 + 1)
+    third = o.remove("c.txt", at=o.clock() - 2 * DAY)
+    monkeypatch.setattr("sys.stdin", _Terminal("no\n"))
+    code, out, _ = o.nsf("trash", "empty", "--older-than", "1")
+    assert code == 0 and "Nothing was deleted." in out and (o.ws / cli_level.TRASH / third).exists()
+
+
 # ---- links planted in the trash ----------------------------------------------------------------------------------------
 @pytest.fixture
 def outside(tmp_path):
