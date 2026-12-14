@@ -325,20 +325,28 @@ def classify(db, task_id, source_ids, *, project, topic, now) -> list[dict]:
     return out
 
 
-def counts(db, task_id) -> dict:
-    """Recomputed from the stored rows now: {"sources", "distinct" (not a repeat), "by_class"}."""
-    by = dict(db.execute("SELECT class, count(*) FROM web_update_classes WHERE task_id=? GROUP BY class",
-                         (task_id,)).fetchall())
+_OF_FAMILY = " AND source_id IN (SELECT s.id FROM web_sources s JOIN web_tasks t ON t.id = s.task_id WHERE t.family=?)"
+
+
+def counts(db, task_id, family=None) -> dict:
+    """Recomputed from the stored rows now: {"sources", "distinct" (not a repeat), "by_class"}. `family`: only the
+    sources a task of that Pocket family read (what a phone not marked as the owner's may count, whatchanged)."""
+    by = dict(db.execute("SELECT class, count(*) FROM web_update_classes WHERE task_id=?"
+                         f"{'' if family is None else _OF_FAMILY} GROUP BY class",
+                         (task_id,) if family is None else (task_id, family)).fetchall())
     total = sum(by.values())
     return {"sources": total, "distinct": total - by.get("repeat", 0), "by_class": {c: by.get(c, 0) for c in CLASSES}}
 
 
-def not_counted(db, task_id) -> int:
+def not_counted(db, task_id, family=None) -> int:
     """Updates a monitor's feeds listed that were not kept (checkpoint `listed_cut`: past orchestrator.MAX_LISTED), so
-    are neither classed nor in `counts`, summed over the runs whose sources were judged for task `task_id`."""
+    are neither classed nor in `counts`, summed over the runs whose sources were judged for task `task_id` (`family`:
+    only that Pocket family's runs, as counts)."""
     return int(db.execute("SELECT coalesce(sum(json_extract(t.checkpoint, '$.listed_cut')), 0) FROM web_tasks t WHERE "
                           "json_valid(t.checkpoint) AND t.id IN (SELECT s.task_id FROM web_update_classes u JOIN "
-                          "web_sources s ON s.id = u.source_id WHERE u.task_id=?)", (task_id,)).fetchone()[0] or 0)
+                          "web_sources s ON s.id = u.source_id WHERE u.task_id=?)"
+                          f"{'' if family is None else ' AND t.family=?'}",
+                          (task_id,) if family is None else (task_id, family)).fetchone()[0] or 0)
 
 
 def rows(db, task_id) -> list[dict]:

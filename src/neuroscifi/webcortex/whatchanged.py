@@ -135,10 +135,12 @@ def _sent(db, since):
 
 def build(db, task_id, now, *, family=None) -> dict:
     """The what-changed answer of `task_id` (module docstring). `family`: the asker is that Pocket family, not marked as
-    the owner's (v1 F3, as resume.card's). The owner's drafts and sends are withheld from it, and the earlier answers
-    named are only that family's. The fields that quote knowledge (FIELDS) stay only when every item the answer rests on
-    was made by a task of that family, what its own questions produced (its reports showed them); otherwise they are
-    withheld with the earlier answers: value None, no records, named in `withheld`, never quoted in the sentence."""
+    the owner's (v1 F3, as resume.card's): it reads only what its own questions produced. The owner's drafts and sends
+    are withheld from it, the earlier answers named are only that family's, and the updates counted are only the
+    sources that family's tasks read. The fields that quote knowledge or sources (FIELDS) stay only when every item the
+    answer rests on was made by a task of that family and every source or claim it quotes or lists was read by one
+    (its reports showed them); otherwise they are withheld with the earlier answers: value None, no records, named in
+    `withheld`, never quoted in the sentence, and `rests_on` names nothing (so it never names another task)."""
     if family is not None:
         return _for_family(db, build(db, task_id, now), family)
     from . import knowledge
@@ -253,16 +255,25 @@ def build(db, task_id, now, *, family=None) -> dict:
 
 def _for_family(db, result, family) -> dict:
     """`result` as a phone of `family` not marked as the owner's reads it (build)."""
-    ids = set(result["rests_on"]["knowledge"]) | {x["changes"] for x in result["unsettled"]["value"] or ()
-                                                  if isinstance(x.get("changes"), int)}
-    if not all(db.execute("SELECT 1 FROM web_knowledge k JOIN web_tasks t ON t.id = k.task_id WHERE k.id=? AND "
-                          "t.family=?", (kid, family)).fetchone() for kid in ids):
-        return _withheld(result)
-    out = dict(result, withheld=list(EFFECTS), uncertain=[n for n in result["uncertain"] if n not in EFFECTS],
-               affected=[a for a in result["affected"] if db.execute(
-                   "SELECT 1 FROM web_tasks WHERE id=? AND family=?", (a["task_id"], family)).fetchone()])
-    for name in EFFECTS:
-        out[name] = _field(None, False, [])
+    def mine(task_id):
+        return db.execute("SELECT 1 FROM web_tasks WHERE id=? AND family=?", (task_id, family)).fetchone() is not None
+    unsettled = result["unsettled"]["value"] or ()
+    ids = set(result["rests_on"]["knowledge"]) | {x["changes"] for x in unsettled if isinstance(x.get("changes"), int)}
+    listed = [x["source_id"] for x in unsettled if x.get("source_id") is not None]
+    tasks = set(result["rests_on"]["tasks"]) | {r[0] for sid in listed
+                                                for r in db.execute("SELECT task_id FROM web_sources WHERE id=?",
+                                                                    (sid,))}
+    if all(db.execute("SELECT 1 FROM web_knowledge k JOIN web_tasks t ON t.id = k.task_id WHERE k.id=? AND "
+                      "t.family=?", (kid, family)).fetchone() for kid in ids) and all(mine(t) for t in tasks):
+        out = dict(result, withheld=list(EFFECTS), uncertain=[n for n in result["uncertain"] if n not in EFFECTS],
+                   affected=[a for a in result["affected"] if mine(a["task_id"])])
+        for name in EFFECTS:
+            out[name] = _field(None, False, [])
+    else:
+        out = _withheld(result)
+    cut = triage.not_counted(db, result["task_id"], family)
+    out.update(updates=triage.counts(db, result["task_id"], family), updates_not_counted=cut,
+               uncertain=[n for n in out["uncertain"] if n != "updates"] + (["updates"] if cut else []))
     out["sentence"] = sentence(out)
     return out
 
@@ -274,7 +285,6 @@ def _withheld(result) -> dict:
         out[name] = _field(None, False, [])
     out["withheld"] = list(FIELDS) + ["affected"] + list(EFFECTS)
     out["uncertain"] = [n for n in out["uncertain"] if n not in EFFECTS]
-    out["sentence"] = sentence(out)
     return out
 
 
