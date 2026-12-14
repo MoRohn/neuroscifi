@@ -634,7 +634,7 @@ def _web_resume(c, p, q, b):
     checkpoint; a partial or cancelled task continues as a new task linked by parent_id."""
     from ..webcortex import orchestrator
     _fields(b)
-    return orchestrator.requeue(c.db, _task_id(p[0]), c.now, origin="console")
+    return orchestrator.requeue(c.db, _task_id(p[0]), c.now, origin="console", decides_action=True)
 
 
 def _web_knowledge(c, p, q, b):

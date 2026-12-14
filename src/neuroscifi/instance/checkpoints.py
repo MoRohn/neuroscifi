@@ -114,6 +114,9 @@ def _without_cleanup(snapshot):
 NOT_IN_CHECKPOINT = ("Not in a checkpoint, on purpose: Pocket's private database on this machine "
                      "(mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a "
                      "restore on a new machine, pair your phones again.")
+# v1 F1 (security review LOW-3): what a checkpoint holds that is raw, said each time one is made
+HOLDS_RAW = ("It holds what your Neuro agent captured while acting (pages, screens, command output and tool replies) "
+             "and the full bytes of kept files, so keep it as private as your machine.")
 
 
 def _capture_store():
@@ -149,7 +152,7 @@ def said(row, holds) -> str:
     """The checkpoint's size and what it holds, in plain words, then what it leaves out."""
     return (f"This checkpoint is {store._size(row['bytes'])} and holds your Neuro agent's memory and settings, "
             f"{_counted(holds['artifacts'], 'kept file', holds['artifact_bytes'])} and "
-            f"{_counted(holds['captures'], 'action capture', holds['capture_bytes'])}. " + NOT_IN_CHECKPOINT)
+            f"{_counted(holds['captures'], 'action capture', holds['capture_bytes'])}. {HOLDS_RAW} " + NOT_IN_CHECKPOINT)
 
 
 def create(db, db_path, out_dir, now, *, policy="cold"):

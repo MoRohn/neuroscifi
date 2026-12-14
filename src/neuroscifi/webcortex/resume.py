@@ -47,13 +47,18 @@ def unresolved(db, task) -> bool:
     return any(not q["scope"].startswith(_REVIEW_OFFERS) for q in _questions(db, task["id"], open_=True))
 
 
-def candidates(db, *, family=None, project=None) -> list[dict]:
-    """The asker's own non-autonomous tasks, newest first (module docstring)."""
+def candidates(db, *, family=None, project=None, own_family=None) -> list[dict]:
+    """The asker's own non-autonomous tasks, newest first (module docstring). `own_family` (a device the owner marked
+    as their own, V1 P-e, asking with no `family`): the owner's tasks and that family's, never another phone family's
+    (v1 F1)."""
     from .orchestrator import user_initiated
     where, params = ["1"], []
     if family is not None:
         where.append("family = ?")
         params.append(family)
+    if own_family is not None:
+        where.append("(family IS NULL OR family = ?)")
+        params.append(own_family)
     if project is not None:
         where.append("id IN (SELECT ref FROM web_projects WHERE kind='task' AND project=?)")
         params.append(project)
@@ -64,9 +69,9 @@ def candidates(db, *, family=None, project=None) -> list[dict]:
             if user_initiated(r[1])]
 
 
-def choose(db, *, family=None, project=None, surface=None) -> dict:
+def choose(db, *, family=None, project=None, surface=None, own_family=None) -> dict:
     """{"task_id"} or {"ambiguous": [tasks]} or {"task_id": None} (module docstring)."""
-    found = candidates(db, family=family, project=project)
+    found = candidates(db, family=family, project=project, own_family=own_family)
     open_work = [t for t in found if unresolved(db, t)]
     if len(open_work) >= 2:
         return {"ambiguous": open_work[:5]}
@@ -80,13 +85,13 @@ def choose(db, *, family=None, project=None, surface=None) -> dict:
     return {"task_id": found[0]["id"] if found else None}
 
 
-def resolve(db, objective, now, *, origin, family=None, surface=None, project=None) -> dict | None:
+def resolve(db, objective, now, *, origin, family=None, surface=None, project=None, own_family=None) -> dict | None:
     """The answer to a resume or what-changed request, or None when `objective` is not one (submit goes on)."""
     from . import intent
     kind = intent.resume_intent(objective)
     if kind is None:
         return None
-    out = answer(db, kind, now, family=family, project=project, surface=surface)
+    out = answer(db, kind, now, family=family, project=project, surface=surface, own_family=own_family)
     if surface is not None and out.get("task_id") is not None:
         try:                        # D-V1: the subject of this surface's follow-ups; a paused write loses only this
             from ..instance import store
@@ -98,17 +103,17 @@ def resolve(db, objective, now, *, origin, family=None, surface=None, project=No
     return out
 
 
-def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None) -> dict | None:
+def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=None, own_family=None) -> dict | None:
     """resolve's answer without its intent and without remembering the surface's subject: the pages' offer on load or
     return (V1 P-b) reads it, and a "resume" answer writes nothing (whatchanged.build records its triage). With
     `task_id` (the person chose one of a "which_task" question's candidates) that task's card, or None
     when it is not one of the candidates of this family and project."""
     if task_id is not None:
-        if not any(t["id"] == task_id for t in candidates(db, family=family, project=project)):
+        if not any(t["id"] == task_id for t in candidates(db, family=family, project=project, own_family=own_family)):
             return None
         picked = {"task_id": task_id}
     else:
-        picked = choose(db, family=family, project=project, surface=surface)
+        picked = choose(db, family=family, project=project, surface=surface, own_family=own_family)
     if "ambiguous" in picked:
         listed = "; ".join(f"«{t['objective'][:100]}» ({t['status']})" for t in picked["ambiguous"])
         return {"kind": "which_task", "intent": kind, "project": project,
@@ -119,7 +124,8 @@ def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=No
     if picked["task_id"] is None:
         return {"kind": kind, "project": project, "task_id": None, "card": None,
                 "said": "There is no earlier work of yours to pick up" + (f" in project {project}." if project else ".")}
-    out = {"kind": kind, "project": project, "task_id": picked["task_id"], "card": card(db, picked["task_id"], now)}
+    out = {"kind": kind, "project": project, "task_id": picked["task_id"],
+           "card": card(db, picked["task_id"], now, knowledge=family is None)}
     if kind == "what_changed":
         from . import whatchanged
         out["what_changed"] = whatchanged.build(db, picked["task_id"], now)
@@ -155,20 +161,22 @@ def _next_step(task, open_questions, approvals):
     return None                         # running: whether its worker is alive is read live, not stored
 
 
-def card(db, task_id, now) -> dict:
-    """The state card of a task (module docstring)."""
-    from . import knowledge
+def card(db, task_id, now, *, knowledge=True) -> dict:
+    """The state card of a task (module docstring). Without `knowledge` (the asker is a Pocket family not marked as the
+    owner's: answer's `family`, v1 F1) no knowledge row is read into it: accepted_constraints is withheld, named in
+    `uncertain` (an empty list alone would say there are none)."""
+    from . import knowledge as items
     task = state.task(db, task_id)
-    uncertain = []
+    uncertain = [] if knowledge else ["accepted_constraints"]
     goal = {"task_id": task["id"], "objective": task["objective"], "mode": task["mode"], "status": task["status"],
             "project": task.get("project"), "asked_at": task["created_at"], "finished_at": task["finished_at"]}
     used = db.execute("SELECT DISTINCT knowledge_id FROM web_task_premises WHERE task_id=?", (task_id,)).fetchall()
     ids = {r[0] for r in used} | {r[0] for r in db.execute("SELECT id FROM web_knowledge WHERE task_id=?", (task_id,))}
     project = task.get("project")
     rows = db.execute(
-        f"SELECT id, statement, {knowledge.PROJECT}, provenance, version FROM web_knowledge WHERE "
+        f"SELECT id, statement, {items.PROJECT}, provenance, version FROM web_knowledge WHERE "
         f"status='accepted' AND (id IN ({','.join('?' * len(ids)) or 'NULL'}) OR CAST(id AS TEXT) IN (SELECT ref FROM web_projects WHERE "
-        "kind='knowledge' AND project=?)) ORDER BY id", (*sorted(ids), project)).fetchall()
+        "kind='knowledge' AND project=?)) ORDER BY id", (*sorted(ids), project)).fetchall() if knowledge else []
     constraints = [dict(zip(("id", "statement", "project", "provenance", "version"), r)) for r in rows]
     open_questions = _questions(db, task_id, open_=True)
     approvals = [q for q in open_questions if q["scope"].split(":")[1] in ("research", "action")]

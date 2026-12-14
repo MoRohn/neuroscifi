@@ -923,7 +923,7 @@ def _resume(db, a, now):
 
 def _requeue(db, a, now):
     from . import orchestrator
-    return orchestrator.requeue(db, a.task, now, origin="cli")
+    return orchestrator.requeue(db, a.task, now, origin="cli", decides_action=True)
 
 
 def _discover_feeds(db, a, now):

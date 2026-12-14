@@ -153,6 +153,7 @@ PLACE_WHY = {
     "not_parsed": "the listing was not in a form that could be read",
     "withheld": "the listing carries instructions, so it was not used",
     "ambiguous": "the request names no single record",
+    "cut": "the listing of the place was cut at its limit, so what lies past it was not compared",
 }
 
 

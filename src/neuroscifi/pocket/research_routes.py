@@ -122,7 +122,7 @@ def handle(server, db, family, device, route, data, *, token_family, pocket_labe
     try:
         task = orchestrator.get(db, ident, family=family)     # NotFound for another family's task
     except NotFound:
-        if not (follows and followable(db, ident)):
+        if not (follows and followable(db, ident, family)):
             raise
         if route != "research_evidence":
             return 403, {"error": "read_only"}

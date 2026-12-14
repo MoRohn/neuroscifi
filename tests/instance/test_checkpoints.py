@@ -1166,6 +1166,8 @@ def test_the_checkpoint_says_its_size_what_it_holds_and_what_it_leaves_out(tmp_p
     assert "2 kept files" in said and "2 action captures" in said and "memory and settings" in said
     assert f"{out['bytes']:,} bytes" in said or "MB" in said or "kB" in said
     assert "Pocket" in said and "pair your phones again" in said
+    # v1 F1 (security review LOW-3): the raw action captures and the kept files' bytes it holds, in one plain sentence
+    assert checkpoints.HOLDS_RAW in said and "captured while acting" in said and "as private as your machine" in said
     code, out, _ = run_cli(capsys, "checkpoint", "restore", str(out["id"]), str(tmp_path / "r.sqlite"),
                            "--db", str(db_path))
     assert code == 0 and "Pocket" in out["not_in_checkpoint"] and "pair your phones again" in out[
