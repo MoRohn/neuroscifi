@@ -216,7 +216,7 @@ export function mountConsoleAsk(root, ctx) {
           // the owner's forget of the stopped research and what it kept, after their confirmation; nothing starts
           const objective = carded?.goal?.task_id === on.task ? carded.goal.objective : '';
           const words = discardConfirm(objective);
-          if (!objective || !(await ctx.confirmAction(words.title, words.text, words.ok))) return;
+          if (!objective || !(await ctx.confirmAction(words.title, words.text, words.ok, 'research.discard'))) return;
           await ctx.api('POST', `/api/web/tasks/${encodeURIComponent(on.task)}/discard`, {});
           if (about === on.task) about = following = lastRow = null;
           ask.setDetails(null);
@@ -259,7 +259,7 @@ export function mountConsoleAsk(root, ctx) {
     ids: IDS,
     slots: { voice: talk.node },
     onSubmit: send,
-    confirm: (action, d) => ctx.confirmAction(d.title, d.text, d.ok),
+    confirm: (action, d) => ctx.confirmAction(d.title, d.text, d.ok, action === 'send-anyway' ? 'disclosure.send' : null),
     onAction: (action, vm, on) => { act(action, vm, on ?? {}); },
     keep,
     top: () => (typeof ctx.top === 'function' ? ctx.top() : null),

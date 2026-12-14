@@ -37,11 +37,12 @@ import sys
 import time
 
 from ..agent_words import words
-from ..instance import store
+from ..instance import approvals, store
 from ..instance.errors import InstanceError, ValidationError
 from . import config, cycle, window
 
 BY = "owner:cli"
+START_TYPE = "sleep.start"      # its type of approval (instance/approvals.py)
 TIMER = "neuroscifi-webcortex-tick.timer"
 STATE_WORDS = {
     "running": "working",
@@ -466,26 +467,34 @@ def _cmd_status(db, args, now):
     return out, out["lines"]
 
 
+def _ask_now(cfg, budget):
+    print(f"A cycle started now lasts at most {config.cap_minutes(cfg)} minutes, with {_budget_words(budget)}.")
+    print(approvals.terminal_option(START_TYPE))
+    try:
+        return input("Start it now? [y/N/skip] ")
+    except EOFError:
+        return ""
+
+
 def _cmd_now(db, args, now):
     cfg = config.load(db).config
     budget = config.budget(cfg)
-    if not args.yes and args.json:  # a question would break the JSON: scripts say --yes
+    standing = approvals.skipped(db, START_TYPE) is not None   # the owner's standing choice: no question (approvals)
+    if not args.yes and args.json and not standing:  # a question would break the JSON: scripts say --yes
         raise Refused("Starting a cycle asks first, and --json prints only JSON: add --yes to start it.")
+    how = None
     if not args.yes:
-        print(
-            f"A cycle started now lasts at most {config.cap_minutes(cfg)} minutes, with {_budget_words(budget)}."
-        )
-        try:
-            answer = input("Start it now? [y/N] ")
-        except EOFError:
-            answer = ""
-        if answer.strip().lower() not in ("y", "yes"):
+        how, answer = approvals.at_terminal(db, START_TYPE, now, lambda: _ask_now(cfg, budget))
+        if how == "asked" and answer.strip().lower() not in ("y", "yes"):
             raise Refused("Nothing was started.")
     opened = cycle.start_now(db, now, by=BY)
     if opened["action"] != "opened":
         raise Refused(_because("No cycle was started", opened["reason"]))
     result = cycle.advance(db, now)
-    return {"opened": opened["cycle"], "pass": result}, ["A cycle was started.", _tick_words(result)]
+    if how != "standing":
+        return {"opened": opened["cycle"], "pass": result}, ["A cycle was started.", _tick_words(result)]
+    return {"opened": opened["cycle"], "pass": result, "allowed": approvals.ALLOWED}, \
+        ["A cycle was started.", f"Not asked: {approvals.allowed_note(START_TYPE)}.", _tick_words(result)]
 
 
 def _request(word):

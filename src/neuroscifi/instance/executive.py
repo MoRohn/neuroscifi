@@ -737,7 +737,7 @@ def _record_answer(db, current, confirm, now):
     return {"id": cid, "epoch": epoch, "scope": scope, "since_seq": seq, "created_at": now, "confirmed": bool(confirm)}
 
 
-def resolve(db, pending_id, resolution, now, *, confirm=None):
+def resolve(db, pending_id, resolution, now, *, confirm=None, skip_forward=False, surface=None):
     """Close an open question with the owner's answer; bumps teacher_interventions.
 
     confirm=True on a change question (kind 'calibrate', or an 'ask' about a change) records a confirmed
@@ -749,6 +749,10 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
     P(new setup) of match_epochs). confirm=None only closes the question. Returns the pending row
     plus "changepoint" and "link" (the recorded rows or None).
     Repeating the same answer is idempotent; a different answer to a closed question is a Conflict.
+    skip_forward=True (with confirm=True, on a question of a type of approval, instance/approvals.py): the owner chose
+    "Skip the approval on these going forward" on `surface`: the choice is saved in the same transaction (only the
+    console or the command line may: approvals.Refused, and nothing is written, for any other surface), then the
+    question is answered as approved.
     """
     if isinstance(pending_id, bool) or not isinstance(pending_id, int):
         raise ValidationError("pending id must be an integer")
@@ -756,6 +760,8 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
         raise ValidationError("resolution must be a non-blank string of at most 1024 characters")
     if confirm not in (None, True, False):
         raise ValidationError("confirm must be true, false or omitted")
+    if skip_forward is not False and (skip_forward is not True or confirm is not True):
+        raise ValidationError("skip_forward must be true or omitted, and comes with confirm=true")
     select = f"SELECT {','.join(_PENDING_COLUMNS)} FROM pending WHERE id=?"
     with store.write(db):
         beliefs.ensure_tables(db)
@@ -777,6 +783,12 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
             if current["resolution"] == resolution and (confirm is None or confirm == previous):
                 return {**current, "changepoint": recorded, "link": linked}
             raise Conflict(f"Pending question {pending_id} was already resolved: {current['resolution']!r}")
+        if skip_forward:
+            from . import approvals
+            type_id = approvals.type_of_question(current["scope"], current["question"])
+            if type_id is None or approvals.offered(db, type_id) is None and approvals.skipped(db, type_id) is None:
+                raise ValidationError(f"Question {pending_id} has no option to skip its approval going forward")
+            approvals.choose(db, type_id, True, surface, now)
         changepoint = linked = web = None
         if confirm is None and about_web:     # an informational web question: "412 km holds" decides a dispute
             web = web_knowledge.answer_contested(db, current, resolution, now)

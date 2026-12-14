@@ -235,8 +235,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "f069d11f6cbc76611cdab0e71e732782791a1ac8685e02f70bc4ea989509f45d",
-      "words": 2019
+      "words_sha256": "e668c06e0ae57b58204e82c58d6251574da4294164ae8d6affe7d26bda66b5e1",
+      "words": 2099
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
@@ -2749,6 +2749,29 @@
             "`${v} holds`",
             "${text} (question ${q.id})"
           ]
+        },
+        {
+          "role": "button",
+          "name": "Yes, it replaces it (question {id})",
+          "in": "src/neuroscifi/console/web/console.js",
+          "parts": [
+            "'Yes, it replaces it'",
+            "${text} (question ${q.id})"
+          ]
+        },
+        {
+          "role": "button",
+          "name": "No, both stay (question {id})",
+          "in": "src/neuroscifi/console/web/console.js",
+          "parts": [
+            "'No, both stay'",
+            "${text} (question ${q.id})"
+          ]
+        },
+        {
+          "role": "button",
+          "name": "{label} (question {id})",
+          "in": "src/neuroscifi/console/web/console.js"
         }
       ],
       "check": null,
@@ -4023,6 +4046,54 @@
           "in": "src/neuroscifi/console/web/index.html",
           "match": "id=\"autoSwitchStatus\"",
           "says": "the outcome of an action under “Owner switch”: Working…, the result, or the error and what to do next"
+        }
+      ]
+    },
+    {
+      "id": "console.autonomy.approvals",
+      "app": "console",
+      "current": {
+        "view": "autonomy",
+        "section": "approvalsList",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 171
+      },
+      "label": "Approvals",
+      "capability": "See every question your Neuro agent asks before going ahead, with its state (ask each time, or skipped since a day and where), skip one from now on or have it asked each time again; a question of a type you skip is answered as approved and its record says allowed by your standing choice.",
+      "note": "Added 2026-12-14 at the owner's request (instance/approvals.py, docs/guide/APPROVALS.md). The list and its switches (one per type, \"Ask each time: {name}\") are built by console.js; a type that cannot be skipped says \"always asked\" and why it is not offered. The confirmation dialog's third button, \"Skip the approval on these going forward\" (confirmSkip), shown while a type is asked, answers that confirmation and saves the choice; while a type is skipped the dialog is not opened and the action's status line says \"Not asked: allowed by your standing choice (…)\". Only the owner on the console or the command line can save a choice: Pocket has no route for it and voice's confirm refuses it with 403.",
+      "controls": [
+        "h-approvals",
+        "approvalsList",
+        "approvalsStatus",
+        "confirmSkip"
+      ],
+      "api": [
+        "GET /api/approvals",
+        "POST /api/approvals"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": "#autonomy"
+      },
+      "kind": "destination",
+      "scripted": [
+        {
+          "role": "checkbox",
+          "name": "Ask each time: {name}",
+          "in": "src/neuroscifi/console/web/console.js"
+        }
+      ],
+      "check": null,
+      "announces": [
+        {
+          "region": "approvalsStatus",
+          "in": "src/neuroscifi/console/web/index.html",
+          "match": "id=\"approvalsStatus\"",
+          "says": "the outcome of a switch under “Approvals”: Working…, the result, or the error and what to do next"
         }
       ]
     },
@@ -12889,7 +12960,7 @@
         "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3251,
+        "line": 3348,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -13063,7 +13134,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3334,
+        "line": 3431,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13796,7 +13867,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2350,
+        "line": 2408,
         "match": "AUTO_POLL_MS = 15000"
       },
       "label": "Autonomy refreshes itself",
@@ -13825,7 +13896,7 @@
         "view": "research",
         "section": "taskList",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1518,
+        "line": 1576,
         "match": "POLL_MS = 2000"
       },
       "label": "Research refreshes while a task runs",
@@ -13854,7 +13925,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3418,
+        "line": 3515,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",

@@ -511,7 +511,7 @@ function feedbackBlock(x) {
 
 async function forgetIt(x, button) {
   const ok = await ctx.confirmAction(`Forget ${x.label}?`,
-    `Its bytes and everything NeuroSciFi made from it are deleted; checkpoint archives that hold it become stale and are rewritten without it. This cannot be undone.`, 'Forget');
+    `Its bytes and everything NeuroSciFi made from it are deleted; checkpoint archives that hold it become stale and are rewritten without it. This cannot be undone.`, 'Forget', 'memory.forget');
   if (!ok) return;
   await ctx.act(button, $('artifactStatus'), async () => {
     const out = await ctx.api('POST', `/api/artifacts/${x.id}/forget`, {});

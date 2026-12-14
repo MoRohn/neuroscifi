@@ -132,8 +132,12 @@ def register(sub, *, with_db, run):
     command("pending", lambda db, a, now: executive.pending(db, epoch=a.epoch, include_resolved=a.all),
             "open questions", (("--epoch",), {}),
             (("--all",), {"action": "store_true", "help": "include resolved questions"}))
-    resolve = command("resolve", lambda db, a, now: executive.resolve(db, a.id, a.text, now, confirm=a.confirm),
-                      "answer an open question", (("id",), {"type": int}), (("text",), {}))
+    resolve = command("resolve", lambda db, a, now: executive.resolve(
+        db, a.id, a.text, now, confirm=True if a.skip_forward and a.confirm is None else a.confirm,
+        skip_forward=a.skip_forward, surface="cli"), "answer an open question", (("id",), {"type": int}), (("text",), {}),
+        (("--skip-forward",), {"action": "store_true",
+                               "help": "Skip the approval on these going forward: confirm this question and do not "
+                                       "ask its type again (`nsf approvals ask TYPE` asks again)"}))
     answer = resolve.add_mutually_exclusive_group()
     answer.add_argument("--confirm", dest="confirm", action="store_const", const=True,
                         help="the change happened: relearn only that scope from its changepoint")

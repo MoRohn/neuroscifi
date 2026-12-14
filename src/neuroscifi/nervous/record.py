@@ -60,7 +60,8 @@ GRANT_COLUMNS = ("id", "device", "environment", "scope_kind", "scope_value", "ri
 USAGE_COLUMNS = ("day", "grant_id", "tasks", "operations", "outward")
 # The tables a restore carries from the live file (AMENDMENTS B4), in insertion order (`nervous_devices`, migration 32,
 # once it exists).
-CARRIED = ("nervous_devices", "nervous_device_names", "nervous_grants", "nervous_usage")    # names: schema 33
+CARRIED = ("nervous_devices", "nervous_device_names", "nervous_grants", "nervous_usage",    # names: schema 33
+           "approval_choices")      # the owner's standing choices about approvals (schema 37, instance/approvals.py)
 # The table that owns each kind of reference owner (created by migrations 30-32): a reference whose owner row is
 # absent, or whose owner table does not exist yet, is an orphan.
 OWNER_TABLES = {"episode": "nervous_episodes", "skill": "nervous_skills", "policy": "nervous_policies",

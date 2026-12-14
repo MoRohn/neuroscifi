@@ -350,9 +350,9 @@ dialog h2 { margin-top: 0; }
 /* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
 :root.shell-root[data-mode="presence"] .foot { display: none; }
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.nodes { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
-.nodes > li { padding: 10px 0; border-top: 1px solid var(--line); }
-.nodes > li p { margin: 4px 0; }
+.nodes, .approvals { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
+.nodes > li, .approvals > li { padding: 10px 0; border-top: 1px solid var(--line); }
+.nodes > li p, .approvals > li p { margin: 4px 0; }
 code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
 
 /* where the table's own box is narrower than 880px (phones, tablets, a 1024px window beside the navigation), tables of three

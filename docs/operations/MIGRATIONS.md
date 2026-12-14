@@ -298,6 +298,13 @@ remove what names a deleted row, live and in a restore's replay. The tag is a ta
 three tables, because SQLite has no ADD COLUMN IF NOT EXISTS and these statements, like every migration's since 14,
 can run a second time on a file that has them and change nothing. No existing row changes.
 
+**Version 37 (the owner's standing choices about approvals, 2026-12-14).** One empty table, IF NOT EXISTS throughout:
+`approval_choices` (a type of approval, skip or ask, `owner`, the surface it was chosen on, `console` or `cli`, and
+when). Rows are only added, never rewritten (a trigger refuses an UPDATE); the newest row of a type is its state, and a
+type without a row is asked each time. A checkpoint restore carries the live file's rows into the restored copy
+(nervous/record.carry), as it does the grants. No existing row changes. A safety checkpoint is taken before it, as
+before 23 to 36.
+
 ## 2. Upgrade procedure
 
 **Read this first when upgrading from 0.7.0 (schema 13) or older.** From schema 14 an event that reaches its lifetime no longer disappears entirely: what a learning event taught is kept without limit as a consolidated reading, with its root name and sample id (ADR-044). This is on by default, also for an individual created by older software. To keep the old meaning of expiry, **stop every service first** (the console and the Pocket bridge expire due evidence whenever they are used, so a service that restarts after the package upgrade consolidates before you can opt out), then make `nsfs config --no-consolidation` the first command you run: it migrates the file and sets the switch without expiring anything. Only then start the services. If readings were kept before you opted out, list them with `nsfs memory consolidated` and forget them (RUNBOOK section 6).
