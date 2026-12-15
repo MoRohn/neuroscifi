@@ -2064,12 +2064,16 @@ function verdictBlock(r) {
       plain = `${plain} The sources also disagree with each other: see the ${conflicts.length} contradiction${conflicts.length === 1 ? '' : 's'} below.`;
     }
   }
-  return [section('verdict', 'Verdict',
+  // a serious verdict (disputed, conflicting, not enough evidence, not established, not evaluated: anything but
+  // supported) is never folded away (ADR-149 2: uncertain, refused or unanswered is always visible): its section opens
+  const sec = section('verdict', 'Verdict',
     h('p', { class: 'verdictline', id: 'verdictText' }, badge(word, tone), ` ${plain}`),
     facts.length ? h('p', { class: 'sub', id: 'verdictBasis', 'data-state': v.state ?? '', text: `${facts.join(' · ')}.` }) : null,
     v.statement ? h('p', { class: 'sub', id: 'claimChecked' }, h('strong', { text: 'Claim checked: ' }), v.statement) : null,
     technical(h('p', { text: `Support estimate ${pct(v.confidence)}${v.citations?.length ? ` from sources ${v.citations.map((n) => `[${n}]`).join(' ')}` : ''}.` }),
-      reasons.length ? h('ul', { class: 'reasons' }, reasons.map((x) => h('li', { text: x }))) : null))];
+      reasons.length ? h('ul', { class: 'reasons' }, reasons.map((x) => h('li', { text: x }))) : null));
+  if (tone !== 'ok') sec.open = true;
+  return [sec];
 }
 
 // Collapsed by default (owner, 2026-12-15; ADR-149): a report keeps its answer, its trust line

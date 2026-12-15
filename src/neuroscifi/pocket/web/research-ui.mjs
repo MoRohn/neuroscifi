@@ -49,7 +49,9 @@ const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:pre
   // the bubble's "Full report", a disclosure's link and an earlier turn's Open: the card, on Research
   openReport:id=>window.pocketOpenReport(id),
   // a spoken reply's research task, read when its reply plays (ask-pocket.mjs spokenAbout)
-  get:id=>call("research_get",{id}),
+  // asked only while paired, and its reply dropped once the pairing changed (unpaired, revoked) meanwhile
+  get:id=>{const g=generation;if(!paired||!research)return Promise.reject(new Error("not paired"));
+    return call("research_get",{id}).then(t=>{if(g!==generation)throw new Error("pairing changed");return t;});},
   // the card open on Research, if any (the bubble leaves the report room while it is read)
   reading:()=>current&&!$("researchview").hidden?current.id:null});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
@@ -394,7 +396,8 @@ function show(t,saved=false){
   if(r){
     const v=r.verdict;
     if(v&&VERDICT[v.label]){
-      const sec=fold(view,"verdict","Verdict");
+      // a serious verdict (anything but supported) is never folded away (ADR-149 2): its section opens
+      const sec=fold(view,"verdict","Verdict");if((v.state||v.label)!=="supported")sec.open=true;
       const p=node("p",null,"rverdict");p.append(node("strong",VERDICT[v.label]));
       if(pct(v.confidence))p.append(" · "+pct(v.confidence));
       sec.append(p);
@@ -896,9 +899,9 @@ async function refresh(){
     $("researchworker").hidden=workerRunning!==false;
     if($("researchworker").textContent!==worker)$("researchworker").textContent=worker;
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();
-    // a page opened or reloaded while a question this phone asked still runs: the line follows it again; else the one
-    // continuation of the resolver
-    loadNow(g);if(!resumeOffered){resumeOffered=true;if(pocketAsk.adopt(tasks)){drawSession();schedule();}else offerResume();}
+    // the one continuation of the resolver, as before; a question this phone asked that still runs is registered (its
+    // answer reaches the bubble), and the line follows it only when there is no continuation to say
+    loadNow(g);if(!resumeOffered){resumeOffered=true;pocketAsk.register(tasks);offerResume(g);}
     const left=away;away=null;
     const done=left?tasks.filter(t=>left.has(t.id)&&!active(t)):[];
     if(done.length)say("Finished while you were away: "+done.map(t=>"“"+t.objective+"” ("+(LABEL[t.status]||t.status)+")").join("; ")+".");
@@ -1101,9 +1104,12 @@ function askAction(action,about){
 const FOLLOWED="Read only here: asked on another of your devices. Cancel or continue it there.", FOLLOWED_SHORT="read only";
 const CONTINUITY=["resume","what_changed","which_task","which_project","project"];
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)offerResume();});
-async function offerResume(){
+async function offerResume(g=generation){
   if(!paired||!research||!pocketAsk.idle())return;   // asked only while the line is free: no request otherwise
-  try{pocketAsk.continuity(await call("research_resume",{}),true);}catch{}
+  let answer=null;
+  try{answer=await call("research_resume",{});}catch{}
+  if(g!==generation)return;   // the pairing changed (unpaired, revoked, a hidden page) meanwhile: the reply is dropped
+  if(!(answer&&pocketAsk.continuity(answer,true))&&pocketAsk.adopt(tasks)){drawSession();schedule();}
 }
 async function pickUp(id){
   try{pocketAsk.continuity(await call("research_resume",{id}));}catch(e){fail(e);}

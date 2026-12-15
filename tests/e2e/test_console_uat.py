@@ -230,8 +230,11 @@ def test_report_is_plain_and_consistent(uat, new_page):
     expect(report.locator("h4", has_text="Contradictions")).to_be_visible()
     # U-14: numbers and model words only under Technical detail; limitation codes as sentences, no doubled prefix.
     # Every section folded by default (ADR-149) is opened first, so all of it is read; Technical detail stays closed
-    for summary in report.locator("details.section > summary").all():
-        summary.click()
+    # A serious verdict is never folded away (ADR-149 2): its section is open already, so only the folded ones are opened
+    expect(report.locator("#report-verdict")).to_have_attribute("open", "")
+    for section in report.locator("details.section").all():
+        if not section.evaluate("d => d.open"):
+            section.locator(":scope > summary").click()
     expect(report.locator("details.section:not([open])")).to_have_count(0)
     shown = visible_text(page, "#report")
     for jargon in ("Posterior", "Beta(1,1)", "rate_limited", "budget_exhausted", "budget exhausted: budget exhausted"):

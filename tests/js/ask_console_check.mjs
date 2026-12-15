@@ -122,7 +122,7 @@ function console_(o = {}) {
   const ctx = {
     api: async (method, path, body) => {
       calls.api.push([method, path, body]);
-      const a = method === 'POST' && path === '/api/web/tasks' ? answers.post : method === 'GET' ? answers.get : path.endsWith('/resume') ? row({ id: 'n2' }) : {};
+      const a = method === 'POST' && path === '/api/web/tasks' ? answers.post : method === 'GET' ? (typeof answers.get === 'function' ? answers.get(path) : answers.get) : path.endsWith('/resume') ? row({ id: 'n2' }) : {};
       if (a instanceof Error) throw a;
       return a;
     },
@@ -222,13 +222,26 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
     row({ id: 'done', status: 'completed', origin: 'console', created_at: '2026-12-15T13:00:00Z' })])?.id, 'new',
   'runningAsked: the newest unfinished task of the console');
   eq(K.runningAsked('x'), null, 'runningAsked: nothing from nonsense');
-  // a page opened while one runs: offer() follows it again (its line, the poll), and its answer reaches the bubble
-  const c = console_({ get: [row({ status: 'reading', origin: 'console' })] });
+  // a page opened while one runs: the continuation comes first, as before; the running task is only registered (the
+  // poll reads it, its line is not drawn), and its answer reaches the bubble as a late answer, the line left as it is
+  const rows = [row({ status: 'reading', origin: 'console' })];
+  const WHICH = { kind: 'which_task', question: 'Which one do you mean?',
+    candidates: [{ id: 'a1b2c3', objective: 'Is numpy 2.5.5 secure?' }, { id: 'other', objective: 'Is pandas 3 out?' }] };
+  const c = console_({ get: (path) => (path.startsWith('/api/web/resume') ? WHICH : rows) });
   await c.box.offer();
-  eq([c.box.focused(), c.box.following(), c.calls.refresh], ['a1b2c3', 'a1b2c3', 1], 'reloaded: the running task is followed again');
+  const said = c.$('askStatus').textContent;
+  ok(said.includes('Which one do you mean?'), 'reloaded: the continuation is said first');
+  eq([c.box.focused(), c.box.following(), c.calls.refresh], [null, 'a1b2c3', 1], 'reloaded: the running task is registered, read by the poll');
   c.box.follow(row({ status: 'completed' }));
   const reply = all(c.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
   ok(reply && !reply.hidden && reply.textContent.length > 0, 'reloaded: its answer reaches the bubble');
+  const chosen = () => all(c.doc.body).filter((x) => x.getAttribute('data-action') === 'choose' && x.getAttribute('data-task') === 'other').length;
+  eq([c.$('askStatus').textContent, chosen(), c.box.focused(), c.box.following()], [said, 1, null, null],
+    'a late answer: the continuation and its candidates stay');
+  // no continuation to say: the line follows the running task again
+  const n = console_({ get: (path) => (path.startsWith('/api/web/resume') ? { kind: 'resume', card: null, offer: null } : rows) });
+  await n.box.offer();
+  eq([n.box.focused(), n.box.following(), n.calls.refresh], ['a1b2c3', 'a1b2c3', 1], 'no continuation: the running task is followed again');
 }
 {
   // voice: the microphone's heard and spoken events reach the bubble; openReport opens the Research page's report

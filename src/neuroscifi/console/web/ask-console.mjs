@@ -94,6 +94,9 @@ export function mountConsoleAsk(root, ctx) {
   // the tasks the ask box sent, resumed or took up again after a reload, and those whose answer the bubble already
   // has: a finished one's report goes to the bubble once (ask.answer), in page memory only
   const asked = new Set(), answered = new Set();
+  // a task this console asked that was found running on load or return: registered only (its line is not drawn while
+  // the continuation shows); the poll reads it, and its finished answer reaches the bubble as a late answer
+  let registered = null;
   function answer(task) {
     if (!answerable(task) || !asked.has(task.id) || answered.has(task.id)) return;
     answered.add(task.id);
@@ -142,7 +145,11 @@ export function mountConsoleAsk(root, ctx) {
   // line shows a message (the person's own Send, its error, a question back, web access off, the stored answer) only
   // its Cancel follows the row
   function follow(task) {
-    if (!task || typeof task !== 'object' || typeof task.id !== 'string' || task.id !== about) return;
+    if (!task || typeof task !== 'object' || typeof task.id !== 'string') return;
+    if (task.id !== about) {
+      if (task.id === registered) { answer(task); if (TERMINAL.includes(task.status)) registered = null; }
+      return;
+    }
     const had = Boolean(keep());
     lastRow = task;
     if (TERMINAL.includes(task.status) && following === task.id) following = null;
@@ -222,31 +229,33 @@ export function mountConsoleAsk(root, ctx) {
     if (render) ask.render(fromContinuity(answer, { app: 'console' }));
     if (answer?.card || node) setTimeout(() => ask.openDetails(true));
   }
-  // on load and on return: a task this console asked that still runs is followed again (a page opened or reloaded
-  // while it runs: its line, and its answer in the bubble once it finishes); else the one continuation from the
-  // resolver's card, when the line has nothing else to say
+  // on load and on return: the one continuation from the resolver's card, when the line has nothing else to say, as
+  // before. A task this console asked that still runs is registered (its answer reaches the bubble once it finishes);
+  // its line is drawn only when there is no continuation to say
   async function offer() {
     const before = ask.shown();
     if (about || before.thread || (before.line && before.from !== 'continuity') || ask.busy) return;   // no request
-    let rows = null;
-    try { rows = await ctx.api('GET', '/api/web/tasks?limit=20'); } catch { /* the continuation below still asks */ }
-    const running = runningAsked(rows);
-    if (running && !about && !ask.busy && !ask.shown().thread) {
-      asked.add(running.id);
+    const [rows, resumed] = await Promise.allSettled([ctx.api('GET', '/api/web/tasks?limit=20'), ctx.api('GET', '/api/web/resume')]);
+    const running = runningAsked(rows.status === 'fulfilled' ? rows.value : null);
+    if (running && !answered.has(running.id)) { asked.add(running.id); registered = running.id; }
+    const answer = resumed.status === 'fulfilled' ? resumed.value : null;
+    const now = ask.shown();
+    const free = !(about || now.thread || (now.line && now.from !== 'continuity') || ask.busy);
+    if (answer && typeof answer === 'object') {
+      const vm = fromContinuity(answer, { app: 'console', offer: true });
+      const offered = free && Boolean(vm.line);
+      context(projectOf(answer), offered && vm.line !== '');
+      if (offered) ask.render(vm);   // else nothing to offer, or the line says something else
+      if (offered || !free) { if (registered) ctx.refresh(); return; }   // the poll reads the registered task
+    }
+    // no continuation to say: the line follows the running task again
+    if (running && free && registered === running.id) {
       about = following = running.id;
+      registered = null;
       lastRow = running;
       ask.render(modelOf(running));
-      ctx.refresh();
-      return;
     }
-    let answer;
-    try { answer = await ctx.api('GET', '/api/web/resume'); } catch { return; }
-    if (!answer || typeof answer !== 'object') return;
-    const now = ask.shown();
-    const vm = fromContinuity(answer, { app: 'console', offer: true });
-    const offered = !(about || now.thread || (now.line && now.from !== 'continuity') || ask.busy || !vm.line);
-    context(projectOf(answer), offered && vm.line !== '');
-    if (offered) ask.render(vm);   // else nothing to offer, or the line says something else
+    if (running) ctx.refresh();
   }
   async function card(task) {
     const answer = await ctx.api('GET', `/api/web/resume?task=${encodeURIComponent(task)}`);
@@ -335,7 +344,8 @@ export function mountConsoleAsk(root, ctx) {
     follow,
     // V1 P-b: the one continuation on load or return (console.js start, and the page shown again)
     offer,
-    following: () => following,
+    // the task the poll reads: the one the ask box follows, else a running one registered on load
+    following: () => following ?? registered,
     // the page's focus task (LIVING S1), or null
     focused: () => about,
     // whether the line says this task's state now (its thread, not a message): the report leaves its status word to
@@ -356,7 +366,7 @@ export function mountConsoleAsk(root, ctx) {
       follow(task);
     },
     // a followed task the server no longer has (404): it is not asked for again
-    forget(id) { if (following === id) following = null; },
+    forget(id) { if (following === id) following = null; if (registered === id) registered = null; },
     // "Research this on the web now" (a stored answer's button): a Send of the question that was answered, with route
     // research, through the ask box itself (busy while in flight; a refusal opens its box for that question); the
     // owner's draft in the field stays as it is

@@ -287,7 +287,9 @@ export function mountPocketAsk(root, ctx) {
   // device) only its change is said and its Cancel follows the row (B2); the card says its status meanwhile
   // (saying()). No longer followed once finished (its thread stays until a new question or another task)
   function follow(task, workerMissing = false) {
-    if (!task || typeof task !== 'object' || typeof task.id !== 'string' || task.id !== about) return;
+    if (!task || typeof task !== 'object' || typeof task.id !== 'string') return;
+    // another task this phone asked (one registered on load while the continuation shows): its answer only, as a late one
+    if (task.id !== about) { answer(task); return; }
     // finished: not followed again (a later row of it that is not an ending is an older one)
     if (lastRow && lastRow.id === about && TERMINAL.includes(lastRow.status) && !TERMINAL.includes(task.status)) return;
     const had = Boolean(keep());
@@ -326,7 +328,7 @@ export function mountPocketAsk(root, ctx) {
       const offered = !(about || now.thread || now.line || resting || !vm.line);
       context(projectOf(answer), offered);
       if (offered) ask.render(vm);   // else nothing to offer, or the line says something else
-      return;
+      return offered;
     }
     context(projectOf(answer), true);
     about = following = null;
@@ -350,8 +352,15 @@ export function mountPocketAsk(root, ctx) {
     saying(id) { const s = ask.shown(); return Boolean(id && s.thread && s.thread.id === id && s.from !== 'page'); },
     track,
     follow,
-    // a page opened or reloaded while a question this phone asked still runs (research_list rows): it is the focus
-    // task again, its line followed and its answer given to the bubble once it finishes; only while the line is free
+    // a page opened or reloaded while a question this phone asked still runs (research_list rows): registered, so that
+    // its answer reaches the bubble once it finishes (a poll's row: follow); its line is not drawn
+    register(rows) {
+      const running = runningAsked(rows);
+      if (running && !answered.has(running.id)) asked.add(running.id);
+      return running ? running.id : null;
+    },
+    // ... and when there is no continuation to say, the line follows it again: it is the focus task; only while the
+    // line is free
     adopt(rows) {
       const running = runningAsked(rows);
       const now = ask.shown();

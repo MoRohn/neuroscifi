@@ -579,6 +579,20 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   r.box.follow({ id: 'run-1', status: 'completed', objective: 'q2', report: REPORT });
   ok(reply(r) && !reply(r).hidden && reply(r).textContent.length > 0, 'and its answer reaches the bubble');
   eq(pocket().box.adopt([]), null, 'nothing runs: nothing taken up');
+  // the continuation first (as before the bubble): the running question is only registered; its answer reaches the
+  // bubble as a late answer, and the continuation, its offer and the project stay on the line
+  const k = pocket();
+  eq(k.box.register([{ id: 'run-2', status: 'reading', objective: 'q3', created: 1 }]), 'run-2', 'registered');
+  eq(k.box.continuity({ kind: 'which_task', question: 'Which one do you mean?', active_project: 'atlas',
+    candidates: [{ id: 'run-2', objective: 'q3' }, { id: 'x', objective: 'q4' }] }, true), true, 'the continuation is offered');
+  const before = k.line(), picks = () => all(k.doc.body).filter((x) => x.getAttribute('data-action') === 'choose' && x.getAttribute('data-task') === 'x').length;
+  eq([before.includes('Which one do you mean?'), picks(), k.box.focused()], [true, 1, null], 'its line is not drawn');
+  k.box.follow({ id: 'run-2', status: 'completed', objective: 'q3', report: REPORT });
+  ok(reply(k) && !reply(k).hidden && reply(k).textContent.length > 0, 'a registered question: its answer reaches the bubble');
+  eq([k.line(), picks(), k.box.focused()], [before, 1, null], 'a late answer: the continuation and its candidates stay');
+  const u = pocket();
+  u.box.follow({ id: 'not-mine', status: 'completed', objective: 'q5', report: REPORT });
+  ok(!reply(u) || reply(u).hidden || reply(u).textContent === '', 'a task never asked here: no answer');
   // dictation's words while heard: provisional in the bubble; the voice events are wired
   const d = pocket();
   ok(typeof d.talk.o.onHeard === 'function' && typeof d.talk.o.onSpoken === 'function', 'the voice events are wired');

@@ -173,10 +173,16 @@ def test_console_reloaded_while_its_question_runs_answers_in_the_bubble(console,
     console_ask(page, q)
     page.goto("about:blank")
     page.goto(console.url)            # the console's URL again: the token is kept in page memory only
-    expect(page.locator("#askStatus")).to_contain_text("Queued", timeout=15_000)   # the line follows it again
+    # the continuation comes first, as before the bubble: the running task is only registered, its line not drawn
+    expect(page.locator("#askStatus")).to_contain_text(f"Pick up where you stopped: “{q}”", timeout=15_000)
+    pick = page.locator("#askBar .ask-actions button[data-action]", has_text="Pick up")
+    expect(pick).to_have_count(1)
     finish(console.path, q, F.brief())
-    replied(page, CONSOLE)
+    replied(page, CONSOLE)            # its answer reaches the bubble once it finishes, as a late answer
     folded(page, CONSOLE)
+    # the continuation and its offer stay: the late answer does not take the line's place
+    expect(page.locator("#askStatus")).to_contain_text(f"Pick up where you stopped: “{q}”")
+    expect(pick).to_have_count(1)
     assert not page.problems, page.problems
 
 
